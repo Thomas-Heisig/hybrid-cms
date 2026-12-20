@@ -1,0 +1,201 @@
+#!/usr/bin/env python3
+"""Build a read-only static demo from the real PHP starter, never from site data."""
+import argparse
+from html.parser import HTMLParser
+import os
+from pathlib import Path
+import re
+import shutil
+import socket
+import subprocess
+import tempfile
+import time
+from urllib.error import HTTPError, URLError
+from urllib.parse import urljoin, urlsplit
+from urllib.request import urlopen
+
+
+ROOT = Path(__file__).resolve().parents[1]
+CSS = ("assets/style.css", "assets/cms.css", "assets/starter.css")
+RUNTIME = (
+    "app/bootstrap.php", "app/format.php", "app/storage.php", "app/starter.php",
+    "public/index.php", *(f"public/{css}" for css in CSS),
+)
+ARTICLES = {
+    "erste-inhalte": ("erste-inhalte.html", "Eine Website, ein Inhaltsbestand"),
+    "projekt-notiz": ("projekt-notiz.html", "Projekt: Lesbare Themenseiten"),
+}
+ARTIFACT = {"index.html", ".nojekyll", *CSS, *(value[0] for value in ARTICLES.values())}
+DEMO_SENTENCE = "Öffentliche Lese-Demo mit fiktiven Inhalten. Diese Version hat keine Redaktion und speichert keine Eingaben."
+FORBIDDEN_FIXTURE = re.compile(r"(?:PRIVATE|DRAFT)_FIXTURE|interner-testentwurf", re.I)
+
+
+def require(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+
+
+def export_html(source):
+    """Only convert known starter links; fail validation if markup introduces another route."""
+    footer_link = ' · <a href="admin.php">Redaktion</a>'
+    require(source.count(footer_link) == 1, "Unerwarteter Redaktionslink im PHP-Layout.")
+    source = source.replace(footer_link, "")
+    source = source.replace('href="index.php"', 'href="index.html"')
+
+    def convert(match):
+        slug = match[1]
+        require(slug in ARTICLES, f"Unbekannter Seitenlink im Export: {slug}")
+        return f'href="{ARTICLES[slug][0]}"'
+
+    source = re.sub(r'href="index\.php\?seite=([a-z0-9-]+)"', convert, source)
+    main = '<main id="inhalt" class="starter-main" tabindex="-1">'
+    require(source.count(main) == 1, "Hauptbereich im PHP-Layout nicht eindeutig.")
+    return source.replace(main, main + '\n<aside aria-label="Demo-Hinweis"><p>' + DEMO_SENTENCE + '</p></aside>', 1)
+
+
+class DemoDocument(HTMLParser):
+    TAGS = {
+        "html", "head", "meta", "title", "link", "body", "a", "header", "main",
+        "aside", "p", "h1", "h2", "ul", "li", "article", "div", "br", "footer",
+    }
+    ATTRIBUTES = {
+        "lang", "charset", "name", "content", "rel", "href", "class", "id",
+        "tabindex", "aria-label",
+    }
+
+    def __init__(self):
+        super().__init__()
+        self.links = []
+        self.ids = set()
+
+    def handle_starttag(self, tag, attrs):
+        require(tag in self.TAGS, f"Nicht erlaubtes HTML-Element: {tag}")
+        for key, value in attrs:
+            require(key in self.ATTRIBUTES, f"Nicht erlaubtes HTML-Attribut: {key}")
+            if key == "id":
+                self.ids.add(value)
+            if key == "href":
+                require(value is not None, "Leerer Link in der Demo.")
+                self.links.append(value)
+
+
+def check_artifact(files):
+    require(set(files) == ARTIFACT, "Der dem Artefakt erlaubte Dateibestand stimmt nicht.")
+    for name in CSS:
+        css = files[name].decode("utf-8")
+        require(not re.search(r"url\s*\(|@import\b|@font-face\b", css, re.I), "CSS bindet fremde Ressourcen ein.")
+    for name in [x for x in files if x.endswith(".html")]:
+        html = files[name].decode("utf-8")
+        require(DEMO_SENTENCE in html, f"Demo-Hinweis fehlt in {name}.")
+        require(not FORBIDDEN_FIXTURE.search(html), f"Ein Entwurf wurde ausgegeben: {name}")
+        require(not re.search(r"\.php\b|/var/|password_hash|STARTERCMS", html, re.I), f"Backend-Hinweis in {name}.")
+        doc = DemoDocument()
+        doc.feed(html)
+        doc.close()
+        for link in doc.links:
+            target = urlsplit(link)
+            require(not (target.scheme or target.netloc or target.query or target.path.startswith("/")), f"Nicht relativer Link: {link}")
+            require(not set(target.path.split("/")) & {".", ".."}, f"Link verlässt Demo: {link}")
+            if target.path:
+                require(target.path in ARTIFACT, f"Defekte Referenz: {link}")
+                for prefix in ("", "hybrid-cms/", "tests/nested/"):
+                    base = f"https://pages.invalid/{prefix}{name}"
+                    require(urlsplit(urljoin(base, link)).path == f"/{prefix}{target.path}", f"Relativer Link scheitert unter {prefix}.")
+            else:
+                require(target.fragment in doc.ids, f"Fehlendes Sprungziel: {link}")
+        require(set(CSS) <= set(doc.links), f"Styles fehlen in {name}.")
+        require("index.html" in doc.links, f"Startseite nicht erreichbar: {name}")
+        if name == "index.html":
+            require({page[0] for page in ARTICLES.values()} <= set(doc.links), "Auf der Startseite fehlen Beispielinhalte.")
+        else:
+            title = next(title for path, title in ARTICLES.values() if path == name)
+            require(f"<h1>{title}</h1>" in html, f"Beispielartikel fehlt: {name}")
+
+
+def request(base, path):
+    try:
+        with urlopen(base + path, timeout=3) as response:
+            require(response.geturl() == base + path, "Unerwartete Weiterleitung im Demo-Quellrendering.")
+            require(response.headers.get_content_type() == "text/html", "Demo-Quelle ist kein HTML.")
+            return response.status, response.read(1000001).decode("utf-8")
+    except HTTPError as error:
+        return error.code, error.read(1000001).decode("utf-8")
+
+
+def render_demo():
+    # Keep application data and configuration strictly outside the published output.
+    with tempfile.TemporaryDirectory(prefix="cms-demo-php-") as directory:
+        site = Path(directory)
+        (site / "var").mkdir(mode=0o700)
+        (site / ".synthetic-demo").touch()
+        for path in RUNTIME:
+            source = ROOT / path
+            require(source.is_file() and source.resolve() == source, f"Unsichere oder fehlende Quelldatei: {path}")
+            target = site / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, target)
+        env = dict(os.environ)
+        for key in list(env):
+            if key.startswith("CMS_DB_") or key == "SITE_DB_PATH":
+                del env[key]
+        subprocess.run(["php", str(ROOT / "demo/seed.php"), str(site)],
+                       cwd=site, env=env, check=True, timeout=15)
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+        base = f"http://127.0.0.1:{port}"
+        with subprocess.Popen(["php", "-S", f"127.0.0.1:{port}", "-t", "public"],
+                              cwd=site, env=env, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL) as server:
+            try:
+                for _ in range(50):
+                    try:
+                        status, source = request(base, "/")
+                        break
+                    except URLError:
+                        require(server.poll() is None, "Isolierter PHP-Server startet nicht.")
+                        time.sleep(.05)
+                else:
+                    raise RuntimeError("Isolierter PHP-Server ist nicht erreichbar.")
+                require(status == 200 and "<h1>Hybrid CMS · Demo</h1>" in source,
+                        "Die PHP-Startseite liefert den Demo-Inhalt nicht aus.")
+                files = {"index.html": export_html(source).encode("utf-8"), ".nojekyll": b""}
+                for slug, (file, title) in ARTICLES.items():
+                    status, source = request(base, "/index.php?seite=" + slug)
+                    require(status == 200 and f"<h1>{title}</h1>" in source, "Ein veröffentlichter Artikel fehlt.")
+                    files[file] = export_html(source).encode("utf-8")
+                for path in ("/index.php?seite=interner-testentwurf", "/admin.php", "/var/content.json"):
+                    status, source = request(base, path)
+                    require(status == 404 and not FORBIDDEN_FIXTURE.search(source), "Entwurf oder Privatpfad ist sichtbar.")
+            finally:
+                server.terminate()
+                server.wait(timeout=5)
+        for css in CSS:
+            files[css] = (site / "public" / css).read_bytes()
+    check_artifact(files)
+    return files
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=ROOT / "_site")
+    args = parser.parse_args()
+    output = args.output.resolve()
+    require(not any(output == ROOT / name or ROOT / name in output.parents
+                    for name in ("app", "bin", "public", "var", ".git")),
+            "Demo nicht im Anwendungs- oder Datenverzeichnis ablegen.")
+    require(not output.exists(), "Das Demo-Ziel muss neu sein; nichts wird überschrieben.")
+    files = render_demo()
+    output.mkdir()
+    for name, data in files.items():
+        dest = output / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        with dest.open("xb") as handle:
+            handle.write(data)
+    require({path.relative_to(output).as_posix() for path in output.rglob("*") if path.is_file()} == ARTIFACT,
+            "Export enthält unerwartete Dateien.")
+    print("Geprüft: öffentliche PHP-Ausgabe, Entwurf 404, kein Backend im Export, relative Seiten- und CSS-Links.")
+
+
+if __name__ == "__main__":
+    main()

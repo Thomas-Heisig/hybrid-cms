@@ -1,0 +1,60 @@
+name: Static CMS demo
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, 'codex/pages-demo']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cms-pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring
+          coverage: none
+      - name: Render and verify the repeatable static PHP demo
+        run: |
+          php -l demo/seed.php
+          python3 demo/build.py --output _site
+          python3 demo/build.py --output "$RUNNER_TEMP/reference-demo"
+          diff -qr _site "$RUNNER_TEMP/reference-demo"
+      - name: Configure GitHub Pages
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/configure-pages@v5
+      - name: Upload only the checked static demo
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
