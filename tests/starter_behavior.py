@@ -91,6 +91,17 @@ def cli(root, env, php, args, data=None, success=True):
     return result.stdout
 
 
+def editor_snapshot(root, env, php, content_id):
+    """Read the exact editor row from the active fixture backend without a write."""
+    snapshot = cli(root, env, php, ["-r", """
+require 'app/starter.php';
+$store = starter_storage();
+$id = (int) $argv[1];
+echo json_encode($id === 0 ? $store->contents(false) : $store->editorPage($id), JSON_THROW_ON_ERROR);
+""", str(content_id)])
+    return json.loads(snapshot)
+
+
 def fixture_environment(backend):
     # Avoid inheriting connection targets, proxies, PHP overrides or credentials.
     env = {name: os.environ[name] for name in ("PATH", "LANG", "LC_ALL") if name in os.environ}
@@ -254,8 +265,8 @@ def exercise(root, sessions, env, php, backend):
         check(denied_preview[0] == 404 and TITLE not in denied_preview[1]
               and "Synthetic draft body" not in denied_preview[1],
               "Unauthenticated preview exposed a draft")
-        content_path = root / "var" / ("content.json" if driver == "json" else "site.sqlite")
-        before_preview = content_path.read_bytes()
+        before_preview = editor_snapshot(root, env, php, draft["id"])
+        check(before_preview is not None, "The active fixture backend did not return the saved draft")
         preview = writer.request(preview_path)
         check(preview[0] == 200 and TITLE in preview[1] and "Synthetic draft body" in preview[1],
               "Authenticated editor did not see the saved draft in the site layout")
@@ -268,7 +279,8 @@ def exercise(root, sessions, env, php, backend):
               f"Preview was cached: Cache-Control={preview[2].get('Cache-Control')!r}")
         check("noindex" in preview[2].get("X-Robots-Tag", ""),
               f"Preview response is not noindex: {preview[2].get('X-Robots-Tag')!r}")
-        check(content_path.read_bytes() == before_preview, "Opening preview changed stored content")
+        check(editor_snapshot(root, env, php, draft["id"]) == before_preview,
+              "Opening preview changed stored content or revision")
         verify_visibility(guest, hidden=(TITLE, "Synthetic draft body"))
         editor_after_preview = writer.request(location)
         editor_preview_href = preview_path.replace("&", "&amp;")
