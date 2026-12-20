@@ -77,6 +77,18 @@ Der PHP-Adapter ist ein Teil des vertrauenswürdigen Projektcodes, kein Upload
 und keine redaktionelle PHP-Erweiterung. Die neutrale GitHub-Pages-Demo
 liefert keinen Adapter aus.
 
+### Optionales Website-Symbol
+
+Der fest installierte Projektadapter `app/site-theme.php` kann zusätzlich
+`hybridCmsSiteFavicon(StarterStorage $store): ?int` definieren. Er liefert die ID
+eines veröffentlichten Rasterbilds oder `null`. Das CMS verwendet nur dessen
+erzeugte Miniatur; Entwürfe, zurückgezogene Bilder, PDFs und nicht verfügbare
+Dateien werden nicht als Symbol ausgegeben. Ein optionales projektseitiges
+`public/favicon.svg` dient bei aktivem Adapter als feste Rückfalloption.
+Das SVG ist ein vertrauenswürdiger Teil der Installation, kein Medien-Upload;
+symbolische Links und vom Adapter übergebene URLs sind nicht zugelassen.
+Ohne diese Funktion bleibt die Standardausgabe unverändert.
+
 ## Öffentliche Lese-Demo
 
 Den zuletzt bestätigten Stand, die dazugehörigen Workflow-Läufe und die Abgrenzung zum PHP-Betrieb findest du unter [Deployment und Live-Stand](docs/deployment.md).
