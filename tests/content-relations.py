@@ -108,11 +108,17 @@ def run_test(backend, php):
             database = str(home / "var" / "site.sqlite")
             run(php, home, "-r", """
 $pdo = new PDO('sqlite:' . $argv[1], null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$pdo->exec('DROP TABLE cms_structured_public_edges');
+$pdo->exec('DROP TABLE cms_structured_public');
+$pdo->exec('DROP TABLE cms_structured_versions');
 $pdo->exec('DROP TABLE cms_structured_relations');
 $pdo->exec('DROP TABLE cms_structured_content');
 $pdo->exec('UPDATE starter_settings SET schema_version=1 WHERE id=1');
 """, database, env=env)
         run(php, home, "bin/migrate-cms03.php", env=env)
+        if backend == "sqlite":
+            for version in ("04", "05", "04-structured"):
+                run(php, home, f"bin/migrate-cms{version}.php", env=env)
         ids = json.loads(run(php, home, "tests/content-relations-fixture.php", "relation-contract", env=env))
 
         password = secrets.token_urlsafe(24)

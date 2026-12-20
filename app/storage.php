@@ -28,6 +28,7 @@ const STORAGE_LOCK_ACQUIRE = 'SELECT GET_LOCK(?,5)';
 const STORAGE_LOCK_RELEASE = 'SELECT RELEASE_LOCK(?)';
 const STORAGE_REDIRECT_MIGRATION_REQUIRED = 'Bitte zuerst die CMS-05-Migration ausführen.';
 const STORAGE_MIGRATION_LOCKED = 'SQL-Migration bereits aktiv.';
+const STORAGE_STRUCTURED_MIGRATION_REQUIRED = 'Bitte zuerst die Migration für strukturierte Fassungen ausführen.';
 const STORAGE_UNSUPPORTED_SCHEMA = 'Nicht unterstützte SQL-Schemaversion.';
 
 /** One immutable storage selection per exported website. No silent fallback. */
@@ -206,7 +207,13 @@ interface StarterStorage // NOSONAR - CMS storage contract intentionally exposes
     public function structuredItemBySlug(string $slug, bool $public): ?\HybridCms\Content\StructuredItem;
     /** @return list<\HybridCms\Content\ContentRelation> */
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
-    public function structuredRelations(int $id, bool $incoming = false): array;
+    public function structuredRelations(int $id, bool $incoming = false, bool $public = false): array;
+
+    public function structuredVersioningReady(): bool;
+    public function migrateStructuredVersions(): void;
+    public function listStructuredVersions(int $id): array;
+    public function getStructuredVersion(int $id, int $versionId): ?array;
+    public function restoreStructuredAsDraft(int $id, int $versionId, int $expectedVersion): array;
     /** @param array<string, mixed> $input
      *  @param array<string, mixed> $relations Relation type => target ID list
      */
@@ -298,6 +305,7 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
                 'next_id'=>1,'content'=>[],'structured_content'=>[],'structured_relations'=>[],'next_structured_id'=>1,
                 'cms_versions'=>[],'cms_working_drafts'=>[],'next_version_id'=>1,
                 'cms_redirects'=>[],'next_redirect_id'=>1,
+                'cms_structured_versions'=>[],'next_structured_version_id'=>1,
             ]);
         });
     }
@@ -987,58 +995,123 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
         });
     }
 
-    // NOSONAR - Storage integration method is covered by backend regression fixtures.
+    public function structuredVersioningReady(): bool
+    {
+        return $this->access(false, static fn(array $s): bool => isset($s['cms_structured_versions']));
+    }
+
+    private static function structuredPublishedRows(array $s): array
+    {
+        $rows = $s['structured_content'] ?? [];
+        if (!isset($s['cms_structured_versions'])) {
+            return array_values(array_filter($rows, \HybridCms\Content\isPubliclyVisible(...)));
+        }
+        $versions = array_column($s['cms_structured_versions'], null, 'id');
+        $public = [];
+        foreach ($rows as $row) {
+            $pointer = $row['published_version_id'] ?? null;
+            $version = $versions[$pointer] ?? null;
+            if ($pointer !== null && is_array($version) && $version['content_id'] === $row['id'] &&
+                \HybridCms\Content\isPubliclyVisible($version['snapshot'])) {
+                $public[] = $version['snapshot'] + ['published_version_id' => $pointer];
+            }
+        }
+        return $public;
+    }
+
     public function structuredItems(bool $public, ?\HybridCms\Content\StructuredType $type = null): array
     {
         return $this->access(false, static function(array $s) use ($public, $type): array {
-            $rows = array_values(array_filter(
-                $s['structured_content'] ?? [],
-                static fn(array $row): bool =>
-                    (!$public || \HybridCms\Content\isPubliclyVisible($row)) &&
-                    ($type === null || ($row['type'] ?? null) === $type->value),
-            ));
+            $rows = $public ? self::structuredPublishedRows($s) : ($s['structured_content'] ?? []);
+            if ($type !== null) {
+                $rows = array_values(array_filter($rows, static fn(array $row): bool => $row['type'] === $type->value));
+            }
             usort($rows, static fn(array $a, array $b): int => strcmp($b['updated_at'], $a['updated_at']) ?: ($b['id'] <=> $a['id']));
             return array_map(\HybridCms\Content\StructuredItem::fromRow(...), $rows);
         });
     }
 
-    // NOSONAR - Storage integration method is covered by backend regression fixtures.
+    private static function findStructuredRow(array $s, bool $public, string $key, int|string $value): ?array
+    {
+        foreach ($public ? self::structuredPublishedRows($s) : ($s['structured_content'] ?? []) as $row) {
+            if ($row[$key] === $value) { return $row; }
+        }
+        return null;
+    }
+
     public function structuredItem(int $id, bool $public): ?\HybridCms\Content\StructuredItem
     {
         return $this->access(false, static function(array $s) use ($id, $public): ?\HybridCms\Content\StructuredItem {
-            foreach ($s['structured_content'] ?? [] as $row) {
-                if ((int)$row['id'] === $id && (!$public || \HybridCms\Content\isPubliclyVisible($row))) {
-                    return \HybridCms\Content\StructuredItem::fromRow($row);
-                }
-            }
-            return null;
+            $row = self::findStructuredRow($s, $public, 'id', $id);
+            return $row === null ? null : \HybridCms\Content\StructuredItem::fromRow($row);
         });
     }
 
-    // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function structuredItemBySlug(string $slug, bool $public): ?\HybridCms\Content\StructuredItem
     {
         return $this->access(false, static function(array $s) use ($slug, $public): ?\HybridCms\Content\StructuredItem {
-            foreach ($s['structured_content'] ?? [] as $row) {
-                if ($row['slug'] === $slug && (!$public || \HybridCms\Content\isPubliclyVisible($row))) {
-                    return \HybridCms\Content\StructuredItem::fromRow($row);
-                }
-            }
-            return null;
+            $row = self::findStructuredRow($s, $public, 'slug', $slug);
+            return $row === null ? null : \HybridCms\Content\StructuredItem::fromRow($row);
         });
     }
 
-    // NOSONAR - Storage integration method is covered by backend regression fixtures.
-    public function structuredRelations(int $id, bool $incoming = false): array
+    private static function structuredRowEdges(array $s, int $id): array
     {
-        return $this->access(false, static function(array $s) use ($id, $incoming): array {
-            $rows = [];
-            foreach ($s['structured_relations'] ?? [] as $row) {
-                if ((int)$row[$incoming ? 'target_id' : 'source_id'] === $id) {
-                    $rows[] = \HybridCms\Content\ContentRelation::fromRow($row);
+        return array_values(array_filter($s['structured_relations'] ?? [],
+            static fn(array $edge): bool => (int)$edge['source_id'] === $id));
+    }
+
+    public function structuredRelations(int $id, bool $incoming = false, bool $public = false): array
+    {
+        return $this->access(false, static function(array $s) use ($id, $incoming, $public): array {
+            $key = $incoming ? 'target_id' : 'source_id';
+            $rows = $s['structured_relations'] ?? [];
+            if ($public) {
+                $published = self::structuredPublishedRows($s);
+                $visible = array_fill_keys(array_column($published, 'id'), true);
+                if (isset($s['cms_structured_versions'])) {
+                    $rows = array_merge([], ...array_column($published, 'relations'));
                 }
+                $rows = array_filter($rows, static fn(array $r): bool =>
+                    isset($visible[$r['source_id']], $visible[$r['target_id']]));
             }
-            return $rows;
+            return array_map(\HybridCms\Content\ContentRelation::fromRow(...),
+                array_values(array_filter($rows, static fn(array $edge): bool => (int)$edge[$key] === $id)));
+        });
+    }
+
+    public function listStructuredVersions(int $id): array
+    {
+        return $this->access(false, static function(array $s) use ($id): array {
+            $row = self::findStructuredRow($s, false, 'id', $id);
+            $versions = array_filter($s['cms_structured_versions'] ?? [], static fn(array $v): bool => $v['content_id'] === $id);
+            usort($versions, static fn(array $a, array $b): int => $b['version_number'] <=> $a['version_number']);
+            return array_map(static fn(array $v): array => \HybridCms\Content\structuredVersionProjection(
+                $v, $row['published_version_id'] ?? null), $versions);
+        });
+    }
+
+    public function getStructuredVersion(int $id, int $versionId): ?array
+    {
+        foreach ($this->listStructuredVersions($id) as $version) {
+            if ($version['id'] === $versionId) { return $version; }
+        }
+        return null;
+    }
+
+    public function migrateStructuredVersions(): void
+    {
+        $this->access(true, static function(array &$s): void {
+            if (isset($s['cms_structured_versions'])) { return; }
+            $s['cms_structured_versions'] = [];
+            $s['next_structured_version_id'] = 1;
+            foreach ($s['structured_content'] ?? [] as $index => $row) {
+                $snapshot = \HybridCms\Content\structuredSnapshot($row, self::structuredRowEdges($s, (int)$row['id']));
+                $id = $s['next_structured_version_id']++;
+                $s['cms_structured_versions'][] = \HybridCms\Content\structuredRevision(
+                    $id, $snapshot, 'migration', 'Vorhandenen Datenstand übernommen');
+                $s['structured_content'][$index]['published_version_id'] = $row['status'] === 'published' ? $id : null;
+            }
         });
     }
 
@@ -1080,42 +1153,82 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function saveStructuredItem(int $id, int $version, array $input, array $relations): int
     {
+        return $this->access(true, static fn(array &$s): int => self::saveStructuredRevision($s, $id, $version, $input, $relations));
+    }
+
+    private static function saveStructuredRevision(
+        array &$s, int $id, int $version, array $input, array $relations, bool $restoring = false,
+    ): int {
+        if (!isset($s['cms_structured_versions'])) { throw new StorageValidationException(STORAGE_STRUCTURED_MIGRATION_REQUIRED); }
+        $records = $s['structured_content'] ?? [];
+        $stored = $id > 0 ? self::findStructuredRow($s, false, 'id', $id) : null;
+        $withdraw = $stored !== null && ($input['status'] ?? '') === 'withdrawn';
+        if ($withdraw) {
+            [$input, $relations] = \HybridCms\Content\structuredRestoreInput(
+                \HybridCms\Content\structuredSnapshot($stored, self::structuredRowEdges($s, $id)));
+            $input['status'] = 'withdrawn';
+        }
         $normalized = \HybridCms\Content\normalizeStructuredInput($input);
         $edges = \HybridCms\Content\normalizeRelations($relations, $id);
-        return $this->access(true, static function(array &$s) use ($id, $version, $normalized, $edges): int {
-            $records = $s['structured_content'] ?? [];
-            $existing = self::jsonStructuredIndex($records, $id, $version, $normalized['slug']);
-            $recordId = $id > 0 ? $id : (int)($s['next_structured_id'] ?? 1);
-            self::validateJsonStructuredEdges($records, $edges, $recordId, $normalized['type']);
-            $now = gmdate('c');
-            $row = [
-                'id' => $recordId,
-                'type' => $normalized['type']->value,
-                'status' => $normalized['status']->value,
-                'created_at' => $existing === null ? $now : $records[$existing]['created_at'],
-                'updated_at' => $now,
-                'slug' => $normalized['slug'],
-                'title' => $normalized['title'],
-                'summary' => $normalized['summary'],
-                'body' => $normalized['body'],
-                'version' => $existing === null ? 1 : $version + 1,
-            ];
-            if ($existing === null) {
-                $records[] = $row;
-                $s['next_structured_id'] = $recordId + 1;
-            } else {
-                $records[$existing] = $row;
+        $existing = self::jsonStructuredIndex($records, $id, $version, $normalized['slug']);
+        $recordId = $id > 0 ? $id : (int)($s['next_structured_id'] ?? 1);
+        $before = $existing === null ? [] : \HybridCms\Content\structuredSnapshot(
+            $records[$existing], self::structuredRowEdges($s, $recordId));
+        if (!$withdraw && !$restoring) { self::validateJsonStructuredEdges($records, $edges, $recordId, $normalized['type']); }
+        $now = gmdate('c');
+        $row = [
+            'id' => $recordId,
+            'type' => $normalized['type']->value,
+            'status' => $normalized['status']->value,
+            'created_at' => $before['created_at'] ?? $now,
+            'updated_at' => $now,
+            'slug' => $normalized['slug'],
+            'title' => $normalized['title'],
+            'summary' => $normalized['summary'],
+            'body' => $normalized['body'],
+            'version' => $existing === null ? 1 : $version + 1,
+        ];
+        $edgeRows = array_map(static fn($edge): array => [
+            'source_id' => $recordId, 'relation_type' => $edge->type->value, 'target_id' => $edge->targetId,
+        ], $edges);
+        $snapshot = \HybridCms\Content\structuredSnapshot($row, $edgeRows);
+        $versionId = (int)$s['next_structured_version_id']++;
+        $s['cms_structured_versions'][] = \HybridCms\Content\structuredRevision($versionId, $snapshot,
+            'admin', \HybridCms\Content\structuredChangeSummary($snapshot, $before, $restoring));
+        $row['published_version_id'] = match ($row['status']) {
+            'published' => $versionId,
+            'withdrawn' => null,
+            default => $existing === null ? null : ($records[$existing]['published_version_id'] ?? null),
+        };
+        if ($existing === null) {
+            $records[] = $row;
+            $s['next_structured_id'] = $recordId + 1;
+        } else {
+            $records[$existing] = $row;
+        }
+        $s['structured_content'] = $records;
+        $s['structured_relations'] = array_values(array_filter($s['structured_relations'] ?? [],
+            static fn(array $edge): bool => (int)$edge['source_id'] !== $recordId));
+        array_push($s['structured_relations'], ...$edgeRows);
+        return $recordId;
+    }
+
+    public function restoreStructuredAsDraft(int $id, int $versionId, int $expectedVersion): array
+    {
+        return $this->access(true, static function(array &$s) use ($id, $versionId, $expectedVersion): array {
+            $row = self::findStructuredRow($s, false, 'id', $id);
+            if ($row === null) { throw new StorageValidationException('Strukturierter Inhalt nicht gefunden.'); }
+            $version = array_column($s['cms_structured_versions'] ?? [], null, 'id')[$versionId] ?? null;
+            if ($version === null || $version['content_id'] !== $id) {
+                throw new StorageValidationException('Strukturierte Fassung nicht gefunden.');
             }
-            $s['structured_content'] = $records;
-            $remaining = array_values(array_filter(
-                $s['structured_relations'] ?? [],
-                static fn(array $edge): bool => (int)$edge['source_id'] !== $recordId,
-            ));
-            foreach ($edges as $edge) {
-                $remaining[] = ['source_id' => $recordId, 'relation_type' => $edge->type->value, 'target_id' => $edge->targetId];
+            $current = $row['version'];
+            if ($current !== $expectedVersion) {
+                return ['draft_created' => false, 'conflict' => true, 'current_version' => $current];
             }
-            $s['structured_relations'] = $remaining;
-            return $recordId;
+            [$input, $relations] = \HybridCms\Content\structuredRestoreInput($version['snapshot']);
+            self::saveStructuredRevision($s, $id, $expectedVersion, $input, $relations, true);
+            return ['draft_created' => true, 'conflict' => false, 'current_version' => $current + 1];
         });
     }
 }
@@ -1125,7 +1238,7 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function __construct(private PDO $pdo, private bool $mysql, string $installation) {
         $state = $this->state();
-        if ((string)($state['installation'] ?? '') !== $installation || !in_array((int)($state['schema_version'] ?? 0), [1, 2, 3, 4], true)) {
+        if ((string)($state['installation'] ?? '') !== $installation || !in_array((int)($state['schema_version'] ?? 0), [1, 2, 3, 4, 5], true)) {
             throw new StorageException('Falscher SQL-Datenbestand oder ungültiges Schema.');
         }
     }
@@ -1154,7 +1267,7 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
     /** Older installs still serve content until the explicit CLI migration. */
     private static function redirectsReady(array $state): bool
     {
-        return (int)$state['schema_version'] === 4;
+        return (int)$state['schema_version'] >= 4;
     }
 
     private static function cms05Schema(PDO $pdo, bool $mysql): void
@@ -1192,6 +1305,40 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
         );
     }
 
+    private static function structuredVersionsSchema(PDO $pdo, bool $mysql): void
+    {
+        $id = $mysql ? STORAGE_MYSQL_AUTO_INCREMENT : STORAGE_SQLITE_AUTO_INCREMENT;
+        $foreign = $mysql ? 'BIGINT UNSIGNED' : 'INTEGER';
+        $options = $mysql ? STORAGE_TABLE_OPTIONS : '';
+        $pdo->exec("CREATE TABLE IF NOT EXISTS cms_structured_versions (
+            id $id, content_id $foreign NOT NULL, version_number INTEGER NOT NULL,
+            created_at VARCHAR(40) NOT NULL, updated_by VARCHAR(180) NOT NULL,
+            change_summary VARCHAR(255) NOT NULL, snapshot MEDIUMTEXT NOT NULL,
+            UNIQUE(content_id,version_number),
+            FOREIGN KEY(content_id) REFERENCES cms_structured_content(id) ON DELETE CASCADE
+        )" . $options);
+        $pdo->exec("CREATE TABLE IF NOT EXISTS cms_structured_public (
+            content_id $foreign NOT NULL PRIMARY KEY, version_id $foreign NOT NULL UNIQUE,
+            FOREIGN KEY(content_id) REFERENCES cms_structured_content(id) ON DELETE CASCADE,
+            FOREIGN KEY(version_id) REFERENCES cms_structured_versions(id) ON DELETE CASCADE
+        )" . $options);
+        // This graph is a transactionally refreshed index of the immutable public snapshot.
+        $pdo->exec("CREATE TABLE IF NOT EXISTS cms_structured_public_edges (
+            source_id $foreign NOT NULL, relation_type VARCHAR(16) NOT NULL, target_id $foreign NOT NULL,
+            PRIMARY KEY(source_id,relation_type,target_id),
+            FOREIGN KEY(source_id) REFERENCES cms_structured_content(id) ON DELETE CASCADE,
+            FOREIGN KEY(target_id) REFERENCES cms_structured_content(id) ON DELETE CASCADE
+        )" . $options);
+        if ($mysql) {
+            $indexes = $pdo->query("SHOW INDEX FROM cms_structured_public_edges WHERE Key_name='structured_public_edge_target'")->fetchAll();
+            if ($indexes === []) {
+                $pdo->exec('CREATE INDEX structured_public_edge_target ON cms_structured_public_edges(target_id,source_id)');
+            }
+        } else {
+            $pdo->exec('CREATE INDEX IF NOT EXISTS structured_public_edge_target ON cms_structured_public_edges(target_id,source_id)');
+        }
+    }
+
     private static function schema(PDO $pdo, bool $mysql, string $name, string $installation): void
     {
         $id = $mysql ? STORAGE_MYSQL_AUTO_INCREMENT : 'INTEGER PRIMARY KEY';
@@ -1206,7 +1353,8 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
         $pdo->exec("CREATE VIEW public_content AS SELECT id,type,title,excerpt,body,body_format,published_at,slug FROM content WHERE status='published'");
         self::structuredSchema($pdo, $mysql);
         self::cms05Schema($pdo, $mysql);
-        $q = $pdo->prepare("INSERT INTO starter_settings (id,installation,schema_version,site_name,password_hash,failures,locked_until) VALUES (1,?,4,?,'',0,0)");
+        self::structuredVersionsSchema($pdo, $mysql);
+        $q = $pdo->prepare("INSERT INTO starter_settings (id,installation,schema_version,site_name,password_hash,failures,locked_until) VALUES (1,?,5,?,'',0,0)");
         $q->execute([$installation,$name]);
     }
 
@@ -1848,7 +1996,7 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
     {
         $migrate = function(array $state): void {
             $version = (int)$state['schema_version'];
-            if ($version < 3 || $version > 4) {
+            if ($version < 3 || $version > 5) {
                 throw new StorageException('Bitte CMS-03 und CMS-04 vollständig migrieren, bevor CMS-05 eingerichtet wird.');
             }
             self::cms05Schema($this->pdo,$this->mysql);
@@ -1939,7 +2087,7 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
         if (!$this->mysql) {
             $this->write(function(array $state) use ($backfill): void {
                 $schema = (int)$state['schema_version'];
-                if (in_array($schema, [3,4], true)) { return; }
+                if (in_array($schema, [3,4,5], true)) { return; }
                 if (!in_array($schema, [1,2], true)) { throw new StorageException(STORAGE_UNSUPPORTED_SCHEMA); }
                 self::structuredSchema($this->pdo, false);
                 self::cms04Schema($this->pdo, false);
@@ -1956,7 +2104,7 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
         $lock->closeCursor();
         try {
             $schema = (int)$this->state()['schema_version'];
-            if (in_array($schema, [3,4], true)) { return; }
+            if (in_array($schema, [3,4,5], true)) { return; }
             if (!in_array($schema, [1,2], true)) { throw new StorageException(STORAGE_UNSUPPORTED_SCHEMA); }
             // MariaDB/MySQL DDL implicitly commits; the advisory lock spans both phases.
             self::structuredSchema($this->pdo, true);
@@ -1973,7 +2121,7 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
     {
         $state = $this->state();
         $version = (int)$state['schema_version'];
-        if (in_array($version, [2,3,4], true)) {
+        if (in_array($version, [2,3,4,5], true)) {
             self::structuredSchema($this->pdo, $this->mysql);
             return;
         }
@@ -2008,53 +2156,185 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
     }
 
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
+    public function structuredVersioningReady(): bool
+    {
+        return (int)$this->state()['schema_version'] >= 5;
+    }
+
+    private function sqlStructuredRow(string $where, array $parameters, bool $public): array
+    {
+        $ready = $this->structuredVersioningReady();
+        if ($ready) {
+            $join = $public ? ' JOIN ' : ' LEFT JOIN ';
+            $select = $public ? 'v.snapshot, p.version_id AS published_version_id' :
+                'c.*, p.version_id AS published_version_id';
+            $sql = "SELECT $select FROM cms_structured_content c $join cms_structured_public p ON p.content_id=c.id";
+            if ($public) {
+                $sql .= ' JOIN cms_structured_versions v ON v.id=p.version_id AND v.content_id=c.id';
+            }
+        } else {
+            $sql = 'SELECT c.* FROM cms_structured_content c';
+        }
+        $clauses = [];
+        if ($where !== '') { $clauses[] = $where; }
+        if ($public && !$ready) { $clauses[] = "c.status='published'"; }
+        if ($clauses !== []) { $sql .= ' WHERE ' . implode(' AND ', $clauses); }
+        $statement = $this->pdo->prepare($sql);
+        $statement->execute($parameters);
+        $rows = $statement->fetchAll();
+        if ($public && $ready) {
+            $rows = array_map(static function(array $row): array {
+                $snapshot = json_decode($row['snapshot'], true, 32, JSON_THROW_ON_ERROR);
+                return $snapshot + ['published_version_id' => (int)$row['published_version_id']];
+            }, $rows);
+        }
+        if ($public) {
+            $rows = array_values(array_filter($rows, \HybridCms\Content\isPubliclyVisible(...)));
+        }
+        return $rows;
+    }
+
     public function structuredItems(bool $public, ?\HybridCms\Content\StructuredType $type = null): array
     {
-        $sql = 'SELECT * FROM cms_structured_content' . ($public ? " WHERE status='published'" : '');
-        if ($type !== null) { $sql .= ($public ? ' AND' : ' WHERE') . ' type=?'; }
-        $sql .= ' ORDER BY updated_at DESC,id DESC';
-        $statement = $this->pdo->prepare($sql);
-        if ($type !== null) { $statement->execute([$type->value]); } else { $statement->execute(); }
-        $rows = $statement->fetchAll();
-        return array_map(\HybridCms\Content\StructuredItem::fromRow(...), array_values(array_filter(
-            $rows,
-            static fn(array $row): bool => !$public || \HybridCms\Content\isPubliclyVisible($row),
-        )));
+        $rows = $this->sqlStructuredRow('', [], $public);
+        if ($type !== null) {
+            $rows = array_values(array_filter($rows, static fn(array $row): bool => $row['type'] === $type->value));
+        }
+        usort($rows, static fn(array $a, array $b): int => strcmp($b['updated_at'], $a['updated_at']) ?: ($b['id'] <=> $a['id']));
+        return array_map(\HybridCms\Content\StructuredItem::fromRow(...), $rows);
     }
 
-    // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function structuredItem(int $id, bool $public): ?\HybridCms\Content\StructuredItem
     {
-        $statement = $this->pdo->prepare(
-            'SELECT * FROM cms_structured_content WHERE id=?' . ($public ? " AND status='published'" : '')
-        );
-        $statement->execute([$id]);
-        $row = $statement->fetch();
-        return $row !== false && (!$public || \HybridCms\Content\isPubliclyVisible($row))
-            ? \HybridCms\Content\StructuredItem::fromRow($row)
-            : null;
+        $row = $this->sqlStructuredRow('c.id=?', [$id], $public)[0] ?? null;
+        return $row === null ? null : \HybridCms\Content\StructuredItem::fromRow($row);
     }
 
-    // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function structuredItemBySlug(string $slug, bool $public): ?\HybridCms\Content\StructuredItem
     {
-        $statement = $this->pdo->prepare(
-            'SELECT * FROM cms_structured_content WHERE slug=?' . ($public ? " AND status='published'" : '')
-        );
-        $statement->execute([$slug]);
-        $row = $statement->fetch();
-        return $row !== false && $row['slug'] === $slug && (!$public || \HybridCms\Content\isPubliclyVisible($row))
-            ? \HybridCms\Content\StructuredItem::fromRow($row)
-            : null;
+        $row = $this->sqlStructuredRow('c.slug=?', [$slug], $public)[0] ?? null;
+        return $row === null || $row['slug'] !== $slug ? null : \HybridCms\Content\StructuredItem::fromRow($row);
     }
 
-    // NOSONAR - Storage integration method is covered by backend regression fixtures.
-    public function structuredRelations(int $id, bool $incoming = false): array
+    private function sqlStructuredEdgeRows(int $id, bool $incoming = false, bool $public = false): array
     {
         $column = $incoming ? 'target_id' : 'source_id';
-        $statement = $this->pdo->prepare("SELECT source_id,relation_type,target_id FROM cms_structured_relations WHERE $column=? ORDER BY relation_type,target_id");
+        if (!$public) {
+            $sql = "SELECT e.* FROM cms_structured_relations e WHERE e.$column=?";
+        } elseif ($this->structuredVersioningReady()) {
+            $sql = "SELECT e.* FROM cms_structured_public_edges e
+                JOIN cms_structured_public src ON src.content_id=e.source_id
+                JOIN cms_structured_public dst ON dst.content_id=e.target_id WHERE e.$column=?";
+        } else {
+            $sql = "SELECT e.* FROM cms_structured_relations e
+                JOIN cms_structured_content src ON src.id=e.source_id
+                JOIN cms_structured_content dst ON dst.id=e.target_id
+                WHERE e.$column=? AND src.status='published' AND dst.status='published'";
+        }
+        $statement = $this->pdo->prepare($sql . ' ORDER BY e.source_id,e.relation_type,e.target_id');
         $statement->execute([$id]);
-        return array_map(\HybridCms\Content\ContentRelation::fromRow(...), $statement->fetchAll());
+        return $statement->fetchAll();
+    }
+
+    public function structuredRelations(int $id, bool $incoming = false, bool $public = false): array
+    {
+        return array_map(\HybridCms\Content\ContentRelation::fromRow(...),
+            $this->sqlStructuredEdgeRows($id, $incoming, $public));
+    }
+
+    private function putSqlStructuredRevision(array $snapshot, string $author, string $summary): int
+    {
+        $v = \HybridCms\Content\structuredRevision(0, $snapshot, $author, $summary);
+        $q = $this->pdo->prepare('INSERT INTO cms_structured_versions
+            (content_id,version_number,created_at,updated_by,change_summary,snapshot) VALUES (?,?,?,?,?,?)');
+        $q->execute([$v['content_id'], $v['version_number'], $v['created_at'], $author, $summary,
+            json_encode($snapshot, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)]);
+        return (int)$this->pdo->lastInsertId();
+    }
+
+    private function replaceSqlEdges(string $table, int $id, array $edges): void
+    {
+        $delete = $this->pdo->prepare("DELETE FROM $table WHERE source_id=?");
+        $delete->execute([$id]);
+        $insert = $this->pdo->prepare("INSERT INTO $table (source_id,relation_type,target_id) VALUES (?,?,?)");
+        foreach ($edges as $edge) { $insert->execute([$id, $edge['relation_type'], $edge['target_id']]); }
+    }
+
+    private function pinSqlStructuredVersion(int $id, ?int $revision, array $edges): void
+    {
+        $delete = $this->pdo->prepare('DELETE FROM cms_structured_public WHERE content_id=?');
+        $delete->execute([$id]);
+        if ($revision !== null) {
+            $insert = $this->pdo->prepare('INSERT INTO cms_structured_public (content_id,version_id) VALUES (?,?)');
+            $insert->execute([$id, $revision]);
+        }
+        $this->replaceSqlEdges('cms_structured_public_edges', $id, $edges);
+    }
+
+    private function sqlStructuredHistory(int $id, ?int $versionId = null): array
+    {
+        if (!$this->structuredVersioningReady()) { return []; }
+        $sql = 'SELECT v.*, p.version_id AS published_version_id FROM cms_structured_versions v
+            LEFT JOIN cms_structured_public p ON p.content_id=v.content_id WHERE v.content_id=?';
+        $params = [$id];
+        if ($versionId !== null) { $sql .= ' AND v.id=?'; $params[] = $versionId; }
+        $statement = $this->pdo->prepare($sql . ' ORDER BY v.version_number DESC');
+        $statement->execute($params);
+        return array_map(static fn(array $row): array => \HybridCms\Content\structuredVersionProjection(
+            $row, isset($row['published_version_id']) ? (int)$row['published_version_id'] : null), $statement->fetchAll());
+    }
+
+    public function listStructuredVersions(int $id): array
+    {
+        return $this->sqlStructuredHistory($id);
+    }
+
+    public function getStructuredVersion(int $id, int $versionId): ?array
+    {
+        return $this->sqlStructuredHistory($id, $versionId)[0] ?? null;
+    }
+
+    private function backfillStructuredVersions(array $state): void
+    {
+        $version = (int)$state['schema_version'];
+        if ($version === 5) { return; }
+        if ($version !== 4) { throw new StorageValidationException(STORAGE_STRUCTURED_MIGRATION_REQUIRED); }
+        $rows = $this->pdo->query('SELECT * FROM cms_structured_content ORDER BY id')->fetchAll();
+        foreach ($rows as $row) {
+            $id = (int)$row['id'];
+            $snapshot = \HybridCms\Content\structuredSnapshot($row, $this->sqlStructuredEdgeRows($id));
+            $revision = $this->putSqlStructuredRevision($snapshot, 'migration', 'Vorhandenen Datenstand übernommen');
+            if ($row['status'] === 'published') {
+                $this->pinSqlStructuredVersion($id, $revision, $snapshot['relations']);
+            }
+        }
+        $this->pdo->exec('UPDATE starter_settings SET schema_version=5 WHERE id=1 AND schema_version=4');
+    }
+
+    public function migrateStructuredVersions(): void
+    {
+        if (!$this->mysql) {
+            $this->write(function(array $state): void {
+                if ((int)$state['schema_version'] === 4) { self::structuredVersionsSchema($this->pdo, false); }
+                $this->backfillStructuredVersions($state);
+            });
+            return;
+        }
+        // DDL may commit in MariaDB/MySQL. Hold the same advisory migration lock
+        // across schema preparation and transactional backfill; publication moves only in the latter.
+        $database = (string)$this->pdo->query(STORAGE_DATABASE_SELECT)->fetchColumn();
+        $guard = 'cms-migrate-' . substr(hash('sha256', $database), 0, 44);
+        $lock = $this->pdo->prepare(STORAGE_LOCK_ACQUIRE);
+        $lock->execute([$guard]);
+        if ((int)$lock->fetchColumn() !== 1) { throw new StorageException(STORAGE_MIGRATION_LOCKED); }
+        $lock->closeCursor();
+        try {
+            if ((int)$this->state()['schema_version'] === 4) { self::structuredVersionsSchema($this->pdo, true); }
+            $this->write($this->backfillStructuredVersions(...));
+        } finally {
+            $release = $this->pdo->prepare(STORAGE_LOCK_RELEASE);
+            $release->execute([$guard]);
+        }
     }
 
     private function validateSqlStructuredContent(int $id, int $version, string $slug): void
@@ -2086,37 +2366,65 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function saveStructuredItem(int $id, int $version, array $input, array $relations): int
     {
+        return $this->write(fn(array $state): int => $this->saveSqlStructuredRevision($state,$id,$version,$input,$relations));
+    }
+
+    private function saveSqlStructuredRevision(
+        array $state, int $id, int $version, array $input, array $relations, bool $restoring = false,
+    ): int {
+        if ((int)$state['schema_version'] < 5) { throw new StorageValidationException(STORAGE_STRUCTURED_MIGRATION_REQUIRED); }
+        $existing = $id > 0 ? $this->structuredItem($id, false) : null;
+        $previous = $existing === null ? [] : \HybridCms\Content\structuredSnapshot(
+            $existing->toArray(), $this->sqlStructuredEdgeRows($id));
+        $withdraw = $existing !== null && ($input['status'] ?? '') === 'withdrawn';
+        if ($withdraw) {
+            [$input, $relations] = \HybridCms\Content\structuredRestoreInput($previous);
+            $input['status'] = 'withdrawn';
+        }
         $normalized = \HybridCms\Content\normalizeStructuredInput($input);
         $edges = \HybridCms\Content\normalizeRelations($relations, $id);
-        return $this->write(function() use ($id, $version, $normalized, $edges): int {
-            $this->validateSqlStructuredContent($id, $version, $normalized['slug']);
-            $recordId = $id;
-            $this->validateSqlStructuredEdges($recordId, $edges, $normalized['type']);
-            $now = gmdate('c');
-            if ($id === 0) {
-                $statement = $this->pdo->prepare(
-                    'INSERT INTO cms_structured_content (type,status,created_at,updated_at,slug,title,summary,body,version) VALUES (?,?,?,?,?,?,?,?,1)'
-                );
-                $statement->execute([
-                    $normalized['type']->value, $normalized['status']->value, $now, $now, $normalized['slug'],
-                    $normalized['title'], $normalized['summary'], $normalized['body'],
-                ]);
-                $recordId = (int)$this->pdo->lastInsertId();
-            } else {
-                $statement = $this->pdo->prepare(
-                    'UPDATE cms_structured_content SET type=?,status=?,updated_at=?,title=?,summary=?,body=?,version=version+1 WHERE id=? AND version=?'
-                );
-                $statement->execute([
-                    $normalized['type']->value, $normalized['status']->value, $now, $normalized['title'],
-                    $normalized['summary'], $normalized['body'], $id, $version,
-                ]);
-                if ($statement->rowCount() !== 1) { throw new StorageValidationException(STORAGE_RECORD_REVISION_CONFLICT); }
+        $this->validateSqlStructuredContent($id, $version, $normalized['slug']);
+        if (!$withdraw && !$restoring) { $this->validateSqlStructuredEdges($id, $edges, $normalized['type']); }
+        $now = gmdate('c');
+        if ($id === 0) {
+            $q = $this->pdo->prepare('INSERT INTO cms_structured_content
+                (type,status,created_at,updated_at,slug,title,summary,body,version) VALUES (?,?,?,?,?,?,?,?,1)');
+            $q->execute([$normalized['type']->value, $normalized['status']->value, $now, $now, $normalized['slug'],
+                $normalized['title'], $normalized['summary'], $normalized['body']]);
+            $id = (int)$this->pdo->lastInsertId();
+        } else {
+            $q = $this->pdo->prepare('UPDATE cms_structured_content
+                SET type=?,status=?,updated_at=?,title=?,summary=?,body=?,version=version+1 WHERE id=? AND version=?');
+            $q->execute([$normalized['type']->value, $normalized['status']->value, $now, $normalized['title'],
+                $normalized['summary'], $normalized['body'], $id, $version]);
+            if ($q->rowCount() !== 1) { throw new StorageValidationException(STORAGE_RECORD_REVISION_CONFLICT); }
+        }
+        $row = $this->structuredItem($id, false)->toArray();
+        $edgeRows = array_map(static fn($edge): array => [
+            'source_id' => $id, 'relation_type' => $edge->type->value, 'target_id' => $edge->targetId,
+        ], $edges);
+        $snapshot = \HybridCms\Content\structuredSnapshot($row, $edgeRows);
+        $this->replaceSqlEdges('cms_structured_relations', $id, $edgeRows);
+        $revision = $this->putSqlStructuredRevision($snapshot, 'admin',
+            \HybridCms\Content\structuredChangeSummary($snapshot, $previous, $restoring));
+        if ($row['status'] === 'published') { $this->pinSqlStructuredVersion($id, $revision, $edgeRows); }
+        if ($row['status'] === 'withdrawn') { $this->pinSqlStructuredVersion($id, null, []); }
+        return $id;
+    }
+
+    public function restoreStructuredAsDraft(int $id, int $versionId, int $expectedVersion): array
+    {
+        return $this->write(function(array $state) use ($id, $versionId, $expectedVersion): array {
+            $row = $this->structuredItem($id, false);
+            if ($row === null) { throw new StorageValidationException('Strukturierter Inhalt nicht gefunden.'); }
+            $version = $this->getStructuredVersion($id, $versionId);
+            if ($version === null) { throw new StorageValidationException('Strukturierte Fassung nicht gefunden.'); }
+            if ($row->version !== $expectedVersion) {
+                return ['draft_created' => false, 'conflict' => true, 'current_version' => $row->version];
             }
-            $delete = $this->pdo->prepare('DELETE FROM cms_structured_relations WHERE source_id=?');
-            $delete->execute([$recordId]);
-            $insert = $this->pdo->prepare('INSERT INTO cms_structured_relations (source_id,relation_type,target_id) VALUES (?,?,?)');
-            foreach ($edges as $edge) { $insert->execute([$recordId, $edge->type->value, $edge->targetId]); }
-            return $recordId;
+            [$input, $relations] = \HybridCms\Content\structuredRestoreInput($version['snapshot']);
+            $this->saveSqlStructuredRevision($state, $id, $expectedVersion, $input, $relations, true);
+            return ['draft_created' => true, 'conflict' => false, 'current_version' => $row->version + 1];
         });
     }
 }

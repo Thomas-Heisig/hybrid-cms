@@ -13,7 +13,7 @@ require_once __DIR__ . '/storage.php';
 function publishedRelationItems(\StarterStorage $store, int $id, RelationType $type, bool $incoming = false): array
 {
     $items = [];
-    foreach ($store->structuredRelations($id, $incoming) as $edge) {
+    foreach ($store->structuredRelations($id, $incoming, true) as $edge) {
         if ($edge->type !== $type) { continue; }
         $relatedId = $incoming ? $edge->sourceId : $edge->targetId;
         $item = $store->structuredItem($relatedId, true);
@@ -96,7 +96,7 @@ function getPublicRelationReferences(int $id): array
     $store = \starterStorage();
     if ($store->structuredItem($id, true) === null) { return []; }
     $references = [];
-    foreach ($store->structuredRelations($id) as $edge) {
+    foreach ($store->structuredRelations($id, false, true) as $edge) {
         if ($store->structuredItem($edge->targetId, true) !== null) {
             $references[] = ['type' => $edge->type->value, 'target_id' => $edge->targetId];
         }
