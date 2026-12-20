@@ -1,0 +1,252 @@
+#!/usr/bin/env python3
+"""Audit-only real Chromium interactions; runs a private, disposable JSON installation."""
+import json
+import os
+from pathlib import Path
+import shutil
+import socket
+import subprocess
+import tempfile
+import time
+from urllib.request import urlopen
+from playwright.sync_api import sync_playwright, expect
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "p0-browser-evidence"
+PASSWORD = "Synthetic-audit-only-2026!"
+OUT.mkdir(exist_ok=True)
+events = []
+failures = []
+
+
+def event(name, **detail):
+    events.append({"check": name, **detail})
+    print(json.dumps(events[-1], ensure_ascii=False), flush=True)
+
+
+def audit(name, work):
+    try:
+        work()
+        event(name, result="pass")
+    except Exception as error:
+        failures.append(name)
+        event(name, result="fail", detail=str(error)[:1500])
+
+
+def start_server(cmd, root):
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    command = [part.replace("{PORT}", str(port)) for part in cmd]
+    proc = subprocess.Popen(command, cwd=root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    base = f"http://127.0.0.1:{port}/"
+    for _ in range(60):
+        try:
+            with urlopen(base, timeout=1) as response:
+                if response.status == 200:
+                    return proc, base
+        except OSError:
+            time.sleep(.1)
+    proc.terminate()
+    raise RuntimeError("The disposable browser fixture did not start")
+
+
+def geometry(page, label):
+    result = page.evaluate("""() => ({
+      width: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth,
+      height: document.documentElement.scrollHeight, h1: document.querySelector('h1')?.innerText,
+      h2: [...document.querySelectorAll('h2')].map(e=>e.innerText),
+      controls: [...document.querySelectorAll('button, input, select, textarea')].filter(e => e.getBoundingClientRect().width).length,
+      majorOverflow: [...document.querySelectorAll('main *')].filter(e=>{
+        const r=e.getBoundingClientRect();return r.width && r.right>innerWidth + 3;
+      }).slice(0,6).map(e=>[e.tagName,e.id,e.className?.toString(),Math.round(e.getBoundingClientRect().right)])
+    })""")
+    event(label, **result)
+    assert result["scroll"] <= result["width"] + 1, "Horizontal overflow: " + json.dumps(result)
+
+
+def authenticate(page, base):
+    assert page.goto(base + "admin.php").status == 200
+    page.keyboard.press("Tab")
+    expect(page.locator("a.skip")).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(page.locator("main")).to_be_focused()
+    page.locator("input[name=password]").fill(PASSWORD)
+    page.get_by_role("button", name="Anmelden", exact=True).click()
+    expect(page.locator("#content-editor")).to_be_visible()
+
+
+def run_interactions(browser, base):
+    context = browser.new_context(viewport={"width": 1440, "height": 900}, accept_downloads=True)
+    page = context.new_page()
+    guest = browser.new_page(viewport={"width": 1440,"height": 900})
+    assert guest.goto(base + "verify-sites.php").status == 403
+    authenticate(page, base)
+    audit("desktop admin 1440x900 reflow", lambda: geometry(page, "desktop geometry"))
+    page.screenshot(path=OUT / "admin-desktop.png")
+
+    editor = page.locator("#content-editor")
+    editor.locator("[name=title]").fill("Browser-Prüfung")
+    editor.locator("[name=slug]").fill("browser-pruefung")
+    editor.locator("[name=body_format]").select_option("structured")
+    editor.locator("textarea[name=body]").fill("### Fiktiver Sprung")
+    editor.locator("[name=status]").select_option("published")
+
+    def c01():
+        with page.expect_popup() as popup:
+            page.get_by_role("button", name="Aktuelle Eingaben ansehen (neuer Tab)").click()
+        preview = popup.value
+        expect(preview.locator("main")).to_contain_text("Ungespeicherte Eingaben")
+        expect(preview.get_by_role("heading", level=4)).to_have_text("Fiktiver Sprung")
+        assert guest.goto(base + "index.php?seite=browser-pruefung").status == 404
+        preview.close()
+    audit("CMS01 unsaved real preview; anonymous page stays absent",c01)
+
+    def c02():
+        with page.expect_navigation() as response:
+            editor.get_by_role("button", name="Speichern", exact=True).click()
+        assert response.value.status == 422
+        expect(page.get_by_role("alert")).to_contain_text("Nicht veröffentlicht")
+        expect(editor.locator("textarea[name=body]")).to_have_value("### Fiktiver Sprung")
+        expect(page.get_by_role("link", name="Zu den Befunden")).to_be_focused()
+        page.keyboard.press("Enter")
+        assert page.evaluate("location.hash") == "#freigabecheck"
+        page.screenshot(path=OUT / "release-blocked.png")
+        editor.locator("[name=status]").select_option("draft")
+        editor.get_by_role("button", name="Speichern", exact=True).click()
+        expect(page.get_by_role("link", name="Gespeicherten Entwurf in der Vorschau öffnen")).to_be_visible()
+        assert guest.goto(base + "index.php?seite=browser-pruefung").status == 404
+    audit("CMS02 422 retains input and keyboard focus; draft can save",c02)
+
+    def c04():
+        editor.locator("textarea[name=body]").fill("# Öffentliche Fassung A")
+        editor.locator("[name=status]").select_option("published")
+        editor.get_by_role("button", name="Speichern", exact=True).click()
+        assert guest.goto(base + "index.php?seite=browser-pruefung").status == 200
+        expect(guest.locator("main")).to_contain_text("Öffentliche Fassung A")
+        editor.locator("textarea[name=body]").fill("# Private Fassung B")
+        editor.locator("[name=status]").select_option("draft")
+        editor.get_by_role("button", name="Speichern", exact=True).click()
+        assert guest.reload().status == 200
+        expect(guest.locator("main")).to_contain_text("Öffentliche Fassung A")
+        expect(guest.locator("main")).not_to_contain_text("Private Fassung B")
+        history = page.locator("section[aria-labelledby=version-history-title]")
+        a = history.locator("[name=version_a] option").first.get_attribute("value")
+        b = history.locator("[name=version_b] option").nth(1).get_attribute("value")
+        history.locator("[name=version_a]").select_option(a)
+        history.locator("[name=version_b]").select_option(b)
+        history.get_by_role("button",name="Fassungen vergleichen").click()
+        expect(history.get_by_role("heading",name="Vergleich")).to_be_visible()
+        page.on("dialog", lambda dialog: dialog.accept())
+        history.get_by_role("button", name="Als Entwurf wiederherstellen").last.click()
+        expect(editor.locator("textarea[name=body]")).to_have_value("### Fiktiver Sprung")
+        assert guest.reload().status == 200
+        expect(guest.locator("main")).to_contain_text("Öffentliche Fassung A")
+        page.screenshot(path=OUT / "history-desktop.png")
+    audit("CMS04 publish/draft/compare/restore preserves public A",c04)
+
+    def c05():
+        page.locator("[name=redirect_old_path]").fill("/archiv/browser-alt")
+        page.locator("[name=redirect_new_path]").fill("/browser-pruefung")
+        page.get_by_role("button",name="Redirect speichern").click()
+        expect(page.locator("#cms05")).to_contain_text("Ziel öffentlich sichtbar")
+        requests = []
+        guest.on("response", lambda r: requests.append((r.url, r.status)))
+        guest.goto(base + "archiv/browser-alt")
+        assert (base + "archiv/browser-alt", 301) in requests
+        expect(guest.locator("main")).to_contain_text("Öffentliche Fassung A")
+    audit("CMS05 real browser 301 from nested old address",c05)
+
+    def c03():
+        page.goto(base + "admin.php?strukturiert=0#cms03")
+        for slug, title, kind in (("audit-thema","Fiktives Thema","topic"),("audit-kapitel","Fiktives Kapitel","chapter")):
+            page.locator("[name=structured_title]").fill(title)
+            page.locator("[name=structured_slug]").fill(slug)
+            page.locator("[name=structured_type]").select_option(kind)
+            page.locator("[name=structured_status]").select_option("published")
+            if kind == "chapter":
+                page.locator('[name="relations[belongsTo][]"]').first.check()
+            page.get_by_role("button",name="Strukturierten Datensatz speichern").click()
+            expect(page.locator("#cms03")).to_contain_text(title)
+            page.goto(base + "admin.php?strukturiert=0#cms03")
+        assert guest.goto(base + "topics.php?slug=audit-thema").status == 200
+        expect(guest.get_by_role("link",name="Fiktives Kapitel")).to_be_visible()
+        guest.get_by_role("link",name="Fiktives Kapitel").click()
+        expect(guest.get_by_role("heading",name="Fiktives Kapitel")).to_be_visible()
+    audit("CMS03 topics, chapter and one real belongsTo relation",c03)
+
+    def c06():
+        with page.expect_download() as downloaded:
+            page.get_by_role("button",name="Backup-Datei herunterladen").click()
+        path = downloaded.value.path()
+        backup = json.loads(path.read_text())
+        assert isinstance(backup,dict) and len(backup)>1
+        assert PASSWORD not in path.read_text()
+        page.locator("input[name=backup_file]").set_input_files(path)
+        page.get_by_role("button",name="Backup prüfen",exact=True).click()
+        expect(page.get_by_role("button",name="Backup wiederherstellen")).to_be_visible()
+        page.locator("#cms06").screenshot(path=OUT / "backup-desktop.png")
+        event("backup restore limitation",detail="No overwrite of populated instance; blank-target restoration left to lifecycle tests")
+    audit("CMS06 backup export and upload validation",c06)
+
+    def c07():
+        page.get_by_role("link",name="CMS-07 · Veröffentlichten Stand prüfen").click()
+        expect(page.get_by_role("heading",level=1)).to_contain_text("Veröffentlichten Stand prüfen")
+        expect(page.get_by_role("alert")).to_contain_text("Keine Sites konfiguriert")
+        page.get_by_role("link",name="Zurück zur Redaktion").click()
+        expect(page.locator("#content-editor")).to_be_visible()
+        event("CMS07 request limitation",detail="UI accessed; no external site calls made")
+    audit("CMS07 protected UI, empty configuration, return to editor",c07)
+    context.close()
+    guest.close()
+
+
+def run_mobile(browser, base, static_base, width, height):
+    context = browser.new_context(viewport={"width":width,"height":height},is_mobile=True,has_touch=True,device_scale_factor=1)
+    page = context.new_page()
+    authenticate(page, base)
+    audit(f"mobile admin {width}x{height}", lambda: geometry(page, f"mobile admin geometry {width}"))
+    page.screenshot(path=OUT / f"admin-mobile-{width}.png")
+    page.locator("#cms06-title").scroll_into_view_if_needed()
+    page.screenshot(path=OUT / f"backup-mobile-{width}.png")
+    page.goto(static_base)
+    audit(f"mobile static demo {width}x{height}", lambda:geometry(page, f"mobile static geometry {width}"))
+    page.keyboard.press("Tab")
+    expect(page.locator("a.skip")).to_be_focused()
+    page.screenshot(path=OUT / f"pages-mobile-{width}.png")
+    context.close()
+
+
+with tempfile.TemporaryDirectory(prefix="cms-p0-audit-") as directory:
+    fixture = Path(directory)
+    for name in ("app","bin","public"):
+        shutil.copytree(ROOT / name, fixture / name)
+    (fixture / "var").mkdir(mode=0o700)
+    env = {k:v for k,v in os.environ.items() if not k.startswith("CMS_")}
+    subprocess.run(["php","bin/setup.php","Fiktives CMS-Audit","json"],cwd=fixture,check=True,env=env)
+    subprocess.run(["php","bin/set-password.php"],cwd=fixture,check=True,env=env,text=True,input=(PASSWORD+"\n")*2)
+    server, base = start_server(["php","-S","127.0.0.1:{PORT}","-t","public"],fixture)
+    static_server = None
+    try:
+        static = fixture / "static"
+        build = subprocess.run(["python3","demo/build.py","--output",str(static)],cwd=ROOT,env=env)
+        if build.returncode == 0:
+            static_server, static_base = start_server(["python3","-m","http.server","{PORT}","--bind","127.0.0.1"],static)
+        else:
+            static_base = base
+            event("static demo build",result="fail",detail="Used dynamic public template for mobile if build unavailable")
+        with sync_playwright() as playwright:
+            executable = shutil.which("google-chrome") or shutil.which("chromium")
+            browser = playwright.chromium.launch(executable_path=executable)
+            audit("desktop interactions",lambda:run_interactions(browser,base))
+            for w,h in ((390,844),(320,740)):
+                audit(f"mobile navigation and keyboard at {w}",lambda:run_mobile(browser,base,static_base,w,h))
+    finally:
+        if static_server:
+            static_server.terminate()
+            static_server.wait(timeout=5)
+        server.terminate()
+        server.wait(timeout=5)
+        (OUT / "observations.json").write_text(json.dumps(events,ensure_ascii=False,indent=2))
+    if failures:
+        raise SystemExit("Failed checks: " + ", ".join(failures))
