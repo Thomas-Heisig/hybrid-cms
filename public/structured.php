@@ -16,12 +16,31 @@ function publicContentTypeLabels(): array
     ];
 }
 
-function renderContentTypeFilter(?\HybridCms\Content\StructuredType $active): void
+function catalogueFilterUrl(?string $type, ?string $topic): string
+{
+    $query = array_filter(['type' => $type, 'topic' => $topic], static fn(?string $value): bool => $value !== null);
+    return 'structured.php' . ($query === [] ? '' : '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986));
+}
+
+function renderContentTypeFilter(?\HybridCms\Content\StructuredType $active, ?string $topic): void
 {
     echo '<nav class="public-type-filter" aria-label="Inhalte nach Typ filtern"><ul>';
     foreach (['' => 'Alle anzeigen'] + publicContentTypeLabels() as $value => $label) {
-        $url = 'structured.php' . ($value === '' ? '' : '?type=' . rawurlencode($value));
+        $url = catalogueFilterUrl($value === '' ? null : $value, $topic);
         $current = $value === ($active?->value ?? '') ? ' aria-current="true"' : '';
+        echo '<li><a href="' . h($url) . '"' . $current . '>' . h($label) . '</a></li>';
+    }
+    echo '</ul></nav>';
+}
+
+function renderTopicFilter(array $topics, ?\HybridCms\Content\StructuredType $type, ?string $active): void
+{
+    echo '<nav class="public-type-filter" aria-label="Inhalte nach Thema filtern"><ul>';
+    $options = ['' => 'Alle Themen'];
+    foreach ($topics as $topic) { $options[$topic->slug] = $topic->title; }
+    foreach ($options as $slug => $label) {
+        $url = catalogueFilterUrl($type?->value, $slug === '' ? null : $slug);
+        $current = $slug === ($active ?? '') ? ' aria-current="true"' : '';
         echo '<li><a href="' . h($url) . '"' . $current . '>' . h($label) . '</a></li>';
     }
     echo '</ul></nav>';
@@ -70,7 +89,10 @@ try {
     } else {
         $typeName = $_GET['type'] ?? null;
         $type = $typeName === null ? null : (is_string($typeName) ? \HybridCms\Content\StructuredType::tryFrom($typeName) : null);
-        if ($typeName !== null && ($type === null || !isset(publicContentTypeLabels()[$type->value]))) {
+        $topicName = $_GET['topic'] ?? null;
+        $validTopic = $topicName === null || (is_string($topicName) && strlen($topicName) <= 100 &&
+            preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D', $topicName) === 1);
+        if (($typeName !== null && ($type === null || !isset(publicContentTypeLabels()[$type->value]))) || !$validTopic) {
             http_response_code(400);
             starterPage('Ungültige Auswahl');
             echo '<h1>Ungültige Auswahl</h1><p class="public-empty"><strong>Der Inhaltstyp ist nicht verfügbar.</strong><a href="structured.php">Alle Inhalte anzeigen</a></p>';
@@ -79,24 +101,43 @@ try {
                 $store->structuredItems(true, $type),
                 static fn(\HybridCms\Content\StructuredItem $item): bool => $item->type !== \HybridCms\Content\StructuredType::topic,
             ));
+            $topics = $store->structuredItems(true, \HybridCms\Content\StructuredType::topic);
+            if ($topicName !== null) {
+                $topic = $store->structuredItemBySlug($topicName, true);
+                $ids = $topic !== null && $topic->type === \HybridCms\Content\StructuredType::topic
+                    ? array_fill_keys(array_column(\HybridCms\Content\getItemsForTopic($topic), 'id'), true) : [];
+                $items = array_values(array_filter($items, static fn($item): bool => isset($ids[$item->id])));
+            }
             starterPage('Inhalte');
             echo '<h1>Inhalte</h1>';
-            renderContentTypeFilter($type);
+            renderContentTypeFilter($type, $topicName);
+            renderTopicFilter($topics, $type, $topicName);
             $count = count($items);
             echo '<p class="public-filter-count">' . $count . ' Treffer' . '</p>';
             if ($items === []) {
-                $empty = $type === null ? 'Keine Inhalte veröffentlicht' : 'Keine Treffer für diesen Inhaltstyp';
+                $empty = $topicName !== null ? 'Keine Treffer für diese Filter' :
+                    ($type === null ? 'Keine Inhalte veröffentlicht' : 'Keine Treffer für diesen Inhaltstyp');
                 echo '<p class="public-empty"><strong>' . h($empty) . '</strong>';
-                if ($type !== null) {
-                    echo 'Wähle einen anderen Typ oder <a href="structured.php">zeige alle Inhalte an</a>.';
+                if ($type !== null || $topicName !== null) {
+                    echo 'Ändere die Filter oder <a href="structured.php">zeige alle Inhalte an</a>.';
                 }
                 echo '</p>';
             } else {
                 echo '<ul class="public-card-grid">';
                 foreach ($items as $item) {
-                    echo '<li><a href="structured.php?slug=' . rawurlencode($item->slug) . '"><p class="eyebrow">' . h($item->type->label()) . '</p><span class="public-card-title">' . h($item->title) . '</span>';
+                    $target = $item->target;
+                    if (!\HybridCms\Content\validStructuredTarget($target)) { $target = ''; }
+                    $external = str_starts_with($target, 'http://') || str_starts_with($target, 'https://');
+                    $url = $external ? $target : 'structured.php?slug=' . rawurlencode($target !== '' ? $target : $item->slug);
+                    echo '<li><a href="' . h($url) . '"' . ($external ? ' rel="noopener"' : '') . '>';
+                    if ($item->image !== '' && \HybridCms\Content\validStructuredImage($item->image)) {
+                        echo '<img class="public-card-image" src="' . h($item->image) . '" alt="" loading="lazy">';
+                    } else {
+                        echo '<span class="public-card-image public-card-image--empty" aria-hidden="true"></span>';
+                    }
+                    echo '<p class="eyebrow">' . h($item->type->label()) . '</p><span class="public-card-title">' . h($item->title) . '</span>';
                     if ($item->summary !== '') { echo '<p class="public-card-excerpt">' . h($item->summary) . '</p>'; }
-                    echo '<span class="public-card-link">Inhalt ansehen →</span></a></li>';
+                    echo '<span class="public-card-link">' . ($external ? 'Externe Website besuchen ↗' : 'Inhalt ansehen →') . '</span></a></li>';
                 }
                 echo '</ul>';
             }

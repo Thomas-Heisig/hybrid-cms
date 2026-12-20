@@ -430,3 +430,6 @@ body.starter :focus-visible{outline:3px solid #b47716;outline-offset:3px}
 .public-type-filter a{display:inline-flex;align-items:center;min-height:44px;padding:.35rem .8rem;border:1px solid currentColor;border-radius:.5rem}
 .public-type-filter a[aria-current="true"]{font-weight:750;background:var(--pub-primary);color:#fff;border-color:var(--pub-primary)}
 .public-filter-count{margin:.75rem 0 1rem}
+.public-type-filter + .public-type-filter{margin-top:.75rem}
+.public-card-image{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;margin:0 0 1rem;border-radius:.35rem}
+.public-card-image--empty{background:var(--pub-line)}
