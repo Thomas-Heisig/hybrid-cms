@@ -216,7 +216,7 @@ def exercise(root, sessions, env, php, backend):
         versions = re.findall(r'name="version_id" value="([1-9][0-9]*)"', history[1])
         check(len(versions) == 2 and versions[0] != versions[1], "CMS-04 did not expose two immutable editor revisions")
         compare = writer.request(edit_path + f"&version_a={versions[1]}&version_b={versions[0]}")
-        check(compare[0] == 200 and '<h3>Vergleich</h3>' in compare[1] and STORED in compare[1] and PUBLIC_TITLE in compare[1],
+        check(compare[0] == 200 and '<h3>Vergleich</h3>' in compare[1] and STORED in compare[1] and PUBLIC_TITLE in unescape(compare[1]),
               "CMS-04 version comparison did not show both editor revisions")
         second_writer = Browser(base)
         second_writer.sign_in(password)
