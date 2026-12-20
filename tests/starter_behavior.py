@@ -1,0 +1,298 @@
+#!/usr/bin/env python3
+"""Exercise the neutral starter's real setup CLI and work flows over loopback HTTP."""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from http.cookiejar import CookieJar
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import shutil
+import socket
+import subprocess
+import tempfile
+from threading import Barrier
+import time
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode, urljoin, urlsplit
+from urllib.request import build_opener, HTTPCookieProcessor, HTTPRedirectHandler, ProxyHandler, Request
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SQL_FIELDS = ("CMS_DB_HOST", "CMS_DB_PORT", "CMS_DB_NAME", "CMS_DB_USER", "CMS_DB_PASSWORD")
+SITE = "Synthetic starter fixture"
+TITLE = "Synthetic test article"
+SLUG = "synthetic-article"
+CSRF = re.compile(r'name="csrf" value="([a-f0-9]{64})"')
+
+
+def check(condition, message):
+    if not condition:
+        raise AssertionError(message)
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+class Browser:
+    def __init__(self, base):
+        self.base = base
+        self.opener = build_opener(ProxyHandler({}), HTTPCookieProcessor(CookieJar()), NoRedirect())
+
+    def request(self, path, form=None):
+        target = urljoin(self.base, path)
+        check(urlsplit(target).netloc == urlsplit(self.base).netloc, "Unexpected non-fixture target")
+        request = Request(target, data=None if form is None else urlencode(form).encode())
+        try:
+            response = self.opener.open(request, timeout=15)
+        except HTTPError as error:
+            response = error
+        with response:
+            return response.status, response.read().decode(), response.headers
+
+    def sign_in(self, password, expected=303):
+        response = self.request("admin.php")
+        check(response[0] == 200 and 'name="password"' in response[1], "Missing sign-in form")
+        result = self.request("admin.php", {"action": "login", "csrf": get_csrf(response), "password": password})
+        check(result[0] == expected, f"Unexpected sign-in status: {result[0]}; expected {expected}")
+        if expected == 303:
+            check(result[2].get("Location") == "admin.php", "Sign-in leaves the local editor route")
+            form = self.request("admin.php")
+            check(form[0] == 200 and 'name="action" value="save"' in form[1], "Editor is not available after sign-in")
+        return result
+
+    def editor(self, path="admin.php"):
+        response = self.request(path)
+        fields = {}
+        for key in ("id", "version"):
+            match = re.search(fr'name="{key}" value="(\d+)"', response[1])
+            check(response[0] == 200 and match, f"Missing editor field: {key}")
+            fields[key] = int(match.group(1))
+        return {"action": "save", "csrf": get_csrf(response), **fields}
+
+
+def get_csrf(response):
+    match = CSRF.search(response[1])
+    check(match, "Missing document CSRF")
+    return match.group(1)
+
+
+def cli(root, env, php, args, data=None, success=True):
+    result = subprocess.run([php, *args], cwd=root, env=env, input=data, text=True,
+                            capture_output=True, timeout=30)
+    # Error output and stdin may contain credentials. The command label is enough
+    # to identify the failing fixture stage without copying either into CI logs.
+    check((result.returncode == 0) == success,
+          f"Unexpected exit ({result.returncode}) from the {args[0]} fixture command")
+    return result.stdout
+
+
+def fixture_environment(backend):
+    # Avoid inheriting connection targets, proxies, PHP overrides or credentials.
+    env = {name: os.environ[name] for name in ("PATH", "LANG", "LC_ALL") if name in os.environ}
+    if backend != "mariadb":
+        return env
+    check(os.environ.get("HYBRID_CMS_TEST_DATABASE") == "ephemeral-mariadb",
+          "MariaDB needs the explicit disposable fixture marker")
+    for field in SQL_FIELDS:
+        check(os.environ.get(field), f"Missing fixture environment variable: {field}")
+        env[field] = os.environ[field]
+    check(env["CMS_DB_HOST"] == "127.0.0.1" and env["CMS_DB_NAME"] == "hybrid_cms_ci"
+          and env["CMS_DB_USER"] == "hybrid_cms_ci", "Refusing an unexpected SQL fixture target")
+    check(env["CMS_DB_PORT"].isdecimal() and 1024 <= int(env["CMS_DB_PORT"]) <= 65535
+          and int(env["CMS_DB_PORT"]) != 3306, "Use a dedicated ephemeral MariaDB port")
+    return env
+
+
+def verify_unused_mariadb(root, env, php):
+    result = cli(root, env, php, ["-r", """
+$dsn = 'mysql:host=127.0.0.1;port=' . getenv('CMS_DB_PORT') . ';dbname=hybrid_cms_ci';
+$pdo = new PDO($dsn, getenv('CMS_DB_USER'), getenv('CMS_DB_PASSWORD'),
+    [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+echo json_encode([
+    'version' => $pdo->query('SELECT VERSION()')->fetchColumn(),
+    'empty' => $pdo->query('SHOW FULL TABLES')->fetch() === false
+], JSON_THROW_ON_ERROR);
+"""])
+    state = json.loads(result)
+    check("mariadb" in state["version"].lower() and state["empty"],
+          "Expected a real, empty MariaDB fixture; no initialization attempted")
+
+
+@contextmanager
+def serve(root, sessions, env, php, name):
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    address = f"127.0.0.1:{port}"
+    base = f"http://{address}/"
+    with (sessions.parent / f"{name}.log").open("w") as log:
+        process = subprocess.Popen([php, "-d", f"session.save_path={sessions}",
+                                    "-S", address, "-t", "public"],
+                                   cwd=root, env=env, stdout=log, stderr=log)
+        try:
+            for _ in range(80):
+                check(process.poll() is None, f"PHP test server {name} stopped before it was ready")
+                try:
+                    Browser(base).request("index.php")
+                    break
+                except (URLError, OSError):
+                    time.sleep(0.05)
+            else:
+                raise RuntimeError(f"PHP test server {name} did not become ready")
+            yield base
+        finally:
+            process.terminate()
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=5)
+
+
+def verify_visibility(browser, visible=None, hidden=()):
+    listing = browser.request("index.php")
+    article = browser.request("index.php?seite=" + SLUG)
+    check(listing[0] == 200, "Public index unavailable")
+    if visible is None:
+        check(article[0] == 404 and f"seite={SLUG}" not in listing[1],
+              "A private draft or withdrawn article is publicly listed or readable")
+    else:
+        check(article[0] == 200 and visible in article[1] and f"seite={SLUG}" in listing[1],
+              "Published winner is not publicly visible")
+    combined = listing[1] + article[1]
+    for marker in hidden:
+        check(marker not in combined, "Private or rejected synthetic content leaked")
+
+
+def save_form(editor, **updates):
+    return {"title": TITLE, "slug": SLUG, "excerpt": "Synthetic summary",
+            "body": "Synthetic draft body", "type": "post", "status": "draft", **editor, **updates}
+
+
+def exercise(root, sessions, env, php, backend):
+    driver = "mysql" if backend == "mariadb" else backend
+    password = secrets.token_urlsafe(27)
+    with serve(root, sessions, env, php, "server-a") as base:
+        guest = Browser(base)
+        unavailable = guest.request("index.php")
+        check(unavailable[0] == 503 and str(root) not in unavailable[1], "Unconfigured site does not fail closed")
+        if backend == "mariadb":
+            verify_unused_mariadb(root, env, php)
+        cli(root, env, php, ["bin/setup.php", SITE, driver])
+        descriptor = root / "var" / "storage.json"
+        initial = descriptor.read_bytes()
+        config = json.loads(initial)
+        check(config["driver"] == driver and re.fullmatch(r"[a-f0-9]{32}", config["installation"]),
+              "Install did not preserve the requested storage driver and its ID")
+        cli(root, env, php, ["bin/setup.php", "Another synthetic site", "json" if driver != "json" else "sqlite"],
+            success=False)
+        check(descriptor.read_bytes() == initial, "A second setup changed the installation")
+        check(("target" in config) == (driver == "mysql")
+              and set(config) == ({"schema", "driver", "installation", "target"} if driver == "mysql"
+                                  else {"schema", "driver", "installation"}),
+              "Storage descriptor contains unexpected data")
+        for file, owned_by in (("content.json", "json"), ("site.sqlite", "sqlite")):
+            check((root / "var" / file).is_file() == (driver == owned_by),
+                  "The installation created or used a fallback backend")
+        for path in ("var/storage.json", "app/storage.php", "bin/setup.php"):
+            check(guest.request(path)[0] == 404, "Non-public installation file is reachable")
+
+        unconfigured = guest.sign_in(password, expected=200)
+        check("muss zunächst eingerichtet werden" in unconfigured[1], "Unconfigured editor accepted a password")
+        cli(root, env, php, ["bin/set-password.php"], f"{password}\n{password}\n")
+        rejection = guest.sign_in("different-synthetic-password", expected=200)
+        check("Anmeldung fehlgeschlagen" in rejection[1], "Invalid password was not rejected")
+        unauthorized = guest.request("admin.php", save_form({"action": "save",
+                                     "id": 0, "version": 1, "csrf": get_csrf(guest.request("admin.php"))}))
+        check(unauthorized[0] == 403, "An unauthenticated fixture could write")
+        verify_visibility(guest, hidden=(TITLE,))
+
+        writer = Browser(base)
+        writer.sign_in(password)
+        initial_editor = writer.editor()
+        rejected_csrf = writer.request("admin.php", save_form(initial_editor, csrf=""))
+        check(rejected_csrf[0] == 403, "Editor accepted a write without a CSRF token")
+        created = writer.request("admin.php", save_form(initial_editor))
+        location = created[2].get("Location", "")
+        check(created[0] == 303 and re.fullmatch(r"admin\.php\?bearbeiten=[1-9]\d*", location),
+              "Draft could not be created through the editor")
+        draft = writer.editor(location)
+        check(draft["version"] == 1, "A missing-CSRF attempt or other phantom write changed the revision")
+        verify_visibility(guest, hidden=(TITLE, "Synthetic draft body"))
+
+        # Two PHP dev servers listen on distinct loopback ports so the requests
+        # can really overlap, without session locking serializing one browser.
+        with serve(root, sessions, env, php, "server-b") as second_base:
+            second = Browser(second_base)
+            second.sign_in(password)
+            second_draft = second.editor(location)
+            check(draft["id"] == second_draft["id"] and draft["version"] == second_draft["version"],
+                  "Independent server cannot read the same draft revision")
+            ready = Barrier(2)
+
+            def publish(browser, editor, marker):
+                ready.wait(timeout=10)
+                result = browser.request(location, save_form(editor, status="published", body=marker))
+                return result[0], result[1], result[2].get("Location"), marker
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                tasks = [pool.submit(publish, writer, draft, "Synthetic publication alpha"),
+                         pool.submit(publish, second, second_draft, "Synthetic publication beta")]
+                changes = [task.result(timeout=30) for task in tasks]
+            check(sorted(change[0] for change in changes) == [303, 422],
+                  f"Concurrent publishing did not serialize to one winner and one conflict: {[change[0] for change in changes]}")
+            winner = next(change for change in changes if change[0] == 303)
+            stale = next(change for change in changes if change[0] == 422)
+            check(winner[2] == location and "Inhalt oder Fassung geändert" in stale[1],
+                  "Concurrent editor got the wrong success or conflict response")
+            verify_visibility(guest, visible=winner[3], hidden=(stale[3], "Synthetic draft body"))
+            verify_visibility(Browser(second_base), visible=winner[3], hidden=(stale[3],))
+
+            published = second.editor(location)
+            check(published["version"] == draft["version"] + 1, "The rejected edit changed the stored revision")
+            withdrawn = second.request(location, save_form(published, body=winner[3]))
+            check(withdrawn[0] == 303, "Published article could not be withdrawn through the editor")
+            verify_visibility(guest, hidden=(TITLE, winner[3], stale[3]))
+            check(writer.editor(location)["version"] == published["version"] + 1,
+                  "Withdrawal is not persisted for the other server")
+
+            new_password = secrets.token_urlsafe(27)
+            cli(root, env, php, ["bin/set-password.php"], f"{new_password}\n{new_password}\n")
+            ended = writer.request(location)
+            check(ended[0] == 200 and 'name="password"' in ended[1]
+                  and 'name="action" value="save"' not in ended[1],
+                  "Rotating the password did not terminate an old editor session")
+            second.sign_in(new_password)
+            logged_out = second.request("admin.php", {"action": "logout", "csrf": get_csrf(second.request("admin.php"))})
+            check(logged_out[0] == 303 and 'name="password"' in second.request(location)[1],
+                  "Explicit logout did not terminate the editor session")
+    print(f"PASS {backend}: setup, login, draft, concurrent publish, conflict, withdrawal, and session revocation")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--backend", choices=("json", "sqlite", "mariadb"), required=True)
+    parser.add_argument("--php", default="php")
+    options = parser.parse_args()
+    env = fixture_environment(options.backend)
+    with tempfile.TemporaryDirectory(prefix="hybrid-cms-ci-") as directory:
+        sandbox = Path(directory)
+        root, sessions = sandbox / "starter", sandbox / "sessions"
+        root.mkdir(mode=0o700)
+        sessions.mkdir(mode=0o700)
+        for part in ("app", "bin", "public"):
+            source = ROOT / part
+            check(not source.is_symlink() and not any(entry.is_symlink() for entry in source.rglob("*")),
+                  "A source directory contains a symbolic link")
+            shutil.copytree(source, root / part)
+        (root / "var").mkdir(mode=0o700)
+        exercise(root, sessions, env, options.php, options.backend)
+
+
+if __name__ == "__main__":
+    main()
