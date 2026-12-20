@@ -60,7 +60,8 @@ def exercise(root, backend):
         owner = Browser(base_a)
         owner.sign_in(pass_a)
         status, page, headers = owner.request("site-portfolio.php")
-        check(status == 200 and headers.get("Cache-Control") == "no-store", "Portfolio unavailable or cacheable")
+        check(status == 200, f"Portfolio unavailable (HTTP {status})")
+        check(headers.get("Cache-Control") == "no-store", "Portfolio cache policy is not no-store")
         check("Alpha Werkstatt" in page and "Beta Redaktion" in page, "Portfolio is not multi-site")
         check('href="https://www.alpha.example.test/admin.php"' in page and
               'href="https://www.beta.example.test/admin.php"' in page, "Wrong per-site editors")
