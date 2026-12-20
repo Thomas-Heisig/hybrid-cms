@@ -64,9 +64,9 @@ jobs:
                 "id": "heisig-naturstein",
                 "base_url": "https://www.heisig-naturstein.de/",
                 "canonical_host": "heisig-naturstein.de",
-                "expected_title": "Naturstein.",
+                "expected_title": "Naturstein. Handwerk. Charakter. · Heisig Naturstein",
                 "detail_pages": [
-                  "vertragsinformationen.php"
+                  { "path": "vertragsinformationen.php", "expected_title": "AGB und Widerruf · Heisig Naturstein" }
                 ]
               }
             ]
