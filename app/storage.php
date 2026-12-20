@@ -500,7 +500,6 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
         ];
     }
 
-    // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function save(int $id, int $version, array $input): int
     {
         return $this->access(true,static function(array &$s) use ($id,$version,$input): int {
@@ -510,36 +509,41 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
             foreach ($s['content'] as &$row) {
                 if ($row['id'] !== $id) { continue; }
                 if ($row['version'] !== $version) { break; }
-                self::assertClassicSlugAvailable($s,$id,(string)$input['slug']);
-                $before = $row;
-                $oldSlug = self::publicProjection($row,array_column($s['cms_versions'],null,'id'))['slug'] ?? null;
-                $summary = \HybridCms\Diff\changeSummary($before,$input);
-                $record = starterRecord($input,$id,$version+1,$row['published_at']);
-                $record['published_version_id'] = $row['published_version_id'] ?? null;
-                $snapshot = \HybridCms\Versions\normalizeSnapshot($input);
-                $versionId = (int)$s['next_version_id']++;
-                $newPublished = $input['status'] === 'published';
-                $s['cms_versions'][] = [
-                    'id'=>$versionId,'content_id'=>$id,'version_number'=>$version+1,'created_at'=>gmdate('c'),
-                    'change_summary'=>$summary,'snapshot'=>json_encode($snapshot,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),
-                    'updated_by'=>'admin','published'=>$newPublished,
-                ];
-                if ($newPublished) {
-                    $record['published_version_id'] = $versionId;
-                    if (($row['published_at'] ?? '') === '') { $record['published_at'] = gmdate('c'); }
-                } elseif (($input['withdraw'] ?? false) === true) {
-                    $record['published_version_id'] = null;
-                    $record['published_at'] = '';
-                }
-                $row = $record;
-                self::addJsonSlugRedirect($s, $oldSlug, $input);
-                $s['cms_working_drafts'][$id] = [
-                    'content_id'=>$id,'base_version_id'=>$versionId,'snapshot'=>$snapshot,'updated_at'=>gmdate('c'),'updated_by'=>'admin','conflict_marker'=>'',
-                ];
+                self::saveJsonRevision($s,$row,$id,$version,$input);
                 return $id;
             }
             throw new StorageValidationException(STORAGE_REVISION_CONFLICT);
         });
+    }
+
+    private static function saveJsonRevision(array &$s, array &$row, int $id, int $version, array $input): void
+    {
+        self::assertClassicSlugAvailable($s,$id,(string)$input['slug']);
+        $before = $row;
+        $oldSlug = self::publicProjection($row,array_column($s['cms_versions'],null,'id'))['slug'] ?? null;
+        $summary = \HybridCms\Diff\changeSummary($before,$input);
+        $record = starterRecord($input,$id,$version+1,$row['published_at']);
+        $record['published_version_id'] = $row['published_version_id'] ?? null;
+        $snapshot = \HybridCms\Versions\normalizeSnapshot($input);
+        $versionId = (int)$s['next_version_id']++;
+        $newPublished = $input['status'] === 'published';
+        $s['cms_versions'][] = [
+            'id'=>$versionId,'content_id'=>$id,'version_number'=>$version+1,'created_at'=>gmdate('c'),
+            'change_summary'=>$summary,'snapshot'=>json_encode($snapshot,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),
+            'updated_by'=>'admin','published'=>$newPublished,
+        ];
+        if ($newPublished) {
+            $record['published_version_id'] = $versionId;
+            if (($row['published_at'] ?? '') === '') { $record['published_at'] = gmdate('c'); }
+        } elseif (($input['withdraw'] ?? false) === true) {
+            $record['published_version_id'] = null;
+            $record['published_at'] = '';
+        }
+        $row = $record;
+        self::addJsonSlugRedirect($s, $oldSlug, $input);
+        $s['cms_working_drafts'][$id] = [
+            'content_id'=>$id,'base_version_id'=>$versionId,'snapshot'=>$snapshot,'updated_at'=>gmdate('c'),'updated_by'=>'admin','conflict_marker'=>'',
+        ];
     }
 
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
@@ -1401,7 +1405,6 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
         }
     }
 
-    // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function save(int $id, int $version, array $input): int
     {
         return $this->write(function() use ($id,$version,$input): int {
@@ -1429,21 +1432,26 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
                 $u = $this->pdo->prepare(STORAGE_PUBLISHED_UPDATE);
                 $u->execute([$versionId,$id]);
             }
-            if ($this->mysql) {
-                $d = $this->pdo->prepare(
-                    STORAGE_WORKING_DRAFT_INSERT . ' '
-                    . 'ON DUPLICATE KEY UPDATE base_version_id=VALUES(base_version_id),snapshot=VALUES(snapshot),updated_at=VALUES(updated_at),updated_by=VALUES(updated_by),conflict_marker=\'\''
-                );
-            } else {
-                $d = $this->pdo->prepare(
-                    STORAGE_WORKING_DRAFT_INSERT . ' '
-                    . 'ON CONFLICT(content_id) DO UPDATE SET base_version_id=excluded.base_version_id,snapshot=excluded.snapshot,updated_at=excluded.updated_at,updated_by=excluded.updated_by,conflict_marker=\'\''
-                );
-            }
-            $d->execute([$id,$versionId,$raw,gmdate('c'),'admin']);
+            $this->saveSqlWorkingDraft($id,$versionId,$raw);
             $this->addSqlSlugRedirect($oldSlug, $input);
             return $id;
         });
+    }
+
+    private function saveSqlWorkingDraft(int $id, int $versionId, string $raw): void
+    {
+        if ($this->mysql) {
+            $d = $this->pdo->prepare(
+                STORAGE_WORKING_DRAFT_INSERT . ' '
+                . 'ON DUPLICATE KEY UPDATE base_version_id=VALUES(base_version_id),snapshot=VALUES(snapshot),updated_at=VALUES(updated_at),updated_by=VALUES(updated_by),conflict_marker=\'\''
+            );
+        } else {
+            $d = $this->pdo->prepare(
+                STORAGE_WORKING_DRAFT_INSERT . ' '
+                . 'ON CONFLICT(content_id) DO UPDATE SET base_version_id=excluded.base_version_id,snapshot=excluded.snapshot,updated_at=excluded.updated_at,updated_by=excluded.updated_by,conflict_marker=\'\''
+            );
+        }
+        $d->execute([$id,$versionId,$raw,gmdate('c'),'admin']);
     }
 
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
@@ -2090,7 +2098,14 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
 function starterStorage(): StarterStorage
 {
     static $instance = null;
-    if ($instance !== null) { return $instance; }
+    if ($instance === null) {
+        $instance = createStarterStorage();
+    }
+    return $instance;
+}
+
+function createStarterStorage(): StarterStorage
+{
     $config = starterReadJson(starterPrivateFile('storage.json'),4096);
     $installation = $config['installation'] ?? '';
     if (($config['schema'] ?? null) !== 1 || !is_string($installation) || !preg_match('/\A[a-f0-9]{32}\z/D',$installation)) {
@@ -2101,13 +2116,12 @@ function starterStorage(): StarterStorage
         $target = starterMysqlTarget();
         if (starterMysqlId($target) !== ($config['target'] ?? null)) { throw new StorageException('SQL-Ziel weicht von der Initialisierung ab.'); }
     }
-    $instance = match ($driver) {
+    return match ($driver) {
         'json' => new StarterJsonStorage($installation),
         'sqlite' => new StarterSqlStorage(starterSqliteConnect(),false,$installation),
         'mysql' => new StarterSqlStorage(starterMysqlConnect($target),true,$installation),
         default => throw new StorageException('Der gewählte Speicher ist ungültig.'),
     };
-    return $instance;
 }
 
 function starterInitializeSqlite(string $name, string $installation): void
