@@ -11,11 +11,24 @@
 3. In der Übersicht **Seiten & Beiträge** wählen, dann **Neuer Entwurf**. Dort Titel, Seitenadresse und Inhalt eintragen und zunächst als **Entwurf** speichern. Entwürfe erscheinen nicht öffentlich. Die Redaktion ist als eigenes Backend mit Seitenleiste, Übersicht mit Kennzahlen und getrennten Arbeitsbereichen aufgebaut; die öffentliche Website nutzt weiterhin ihr eigenes Layout.
 4. Zum Veröffentlichen den Eintrag öffnen, **Veröffentlicht** wählen und speichern. Danach die öffentliche Seite in einem privaten Browserfenster prüfen. Zum Zurückziehen eines **klassischen** Inhalts die eigene Aktion **Veröffentlichung zurücknehmen und als Entwurf speichern** wählen. Nur den Arbeitsentwurf zu speichern, lässt die bisherige Fassung online. Für **strukturierte Inhalte** gibt es die getrennten Schritte **Als Arbeitsentwurf speichern**, **Gespeicherten Arbeitsentwurf veröffentlichen** und **Öffentliche Fassung zurückziehen**. Die öffentliche Fassung einschließlich ihrer Beziehungen bleibt bis zur Freigabe unverändert.
 
+## Wo finde ich was?
+
+| Seitenleiste | Aufgabe |
+| --- | --- |
+| **Übersicht** | Inhalt, Status und Einstieg in die Arbeitsbereiche. |
+| **Seiten & Beiträge** | Klassische Inhalte bearbeiten, Vorschau öffnen, Fassungen vergleichen und veröffentlichen. |
+| **Strukturierte Inhalte** | Leistungen, Referenzen, Projekte, Kapitel, Quellen und Themen sowie deren Beziehungen pflegen. |
+| **Weiterleitungen** | Alte Adressen mit veröffentlichten Zielen verbinden. |
+| **Sicherung** | Speicher und Sicherungsstatus prüfen. Einen Speicherwechsel erst nach einem getesteten Export und Import durchführen. |
+| **Website prüfen** | Eine konfigurierte Website nach Veröffentlichung prüfen. Der Knopf löst kein Deployment aus. |
+
 ## Demo oder eigenes CMS?
 
 - Die [öffentliche GitHub-Pages-Demo](https://thomas-heisig.github.io/hybrid-cms/) zeigt fertige Seiten mit fiktiven Inhalten. Dort gibt es keinen Login, keine Redaktion und keine schreibende Datenbank.
 - Für Redaktion und Speicher braucht es PHP. Nur `public/` darf der Dokumentenstamm sein; `var/`, `app/`, `bin/` und Backups bleiben außerhalb.
 - Die [öffentliche Lese-API](../api/content-api.md) und [Schema.org-Daten](../api/structured-data.md) müssen bewusst eingerichtet werden. Sie veröffentlichen keine Entwürfe.
+
+[Deployment und bestätigter Live-Stand](../deployment.md)
 
 ## Häufige Fragen
 

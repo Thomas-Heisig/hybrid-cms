@@ -5,6 +5,7 @@ Die zentrale Dokumentation liegt in thematischen Unterordnern. Die [Repository-R
 ## Start
 
 - [Hilfe für Redaktion und Betrieb](help/README.md)
+- [Deployment und Live-Stand](deployment.md)
 - [Roadmap und To-do](roadmap/TODO.md)
 - [Website-Vergleich](roadmap/website-vergleich.md)
 

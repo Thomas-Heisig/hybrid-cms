@@ -13,9 +13,9 @@ Ein schlankes PHP-CMS für eigenständige Websites. Redaktion und öffentliche H
 - Seiten, Beiträge und Projekte als Entwurf speichern, veröffentlichen und zurückziehen. [Geschützte Vorschau](docs/features/cms-01/cms-01-readme.md) für gespeicherte Entwürfe und ungespeicherte Eingaben.
 - [Freigabecheck](docs/features/cms-02/cms-02-readme.md) prüft den tatsächlichen Inhalt dieses Editors vor Veröffentlichung. Fehler blockieren Veröffentlichung, Entwürfe bleiben speicherbar.
 - [CMS-03](docs/features/cms-03/cms-03-readme.md) ergänzt einen separaten Klartexteditor für strukturierte Typen, Themen und Beziehungen.
-- Bearbeitung über eine passwortgeschützte Redaktion; Entwürfe sind für Besucher nicht erreichbar. Eine ältere Formularversion überschreibt keine neuere Bearbeitung.
+- Passwortgeschützte Redaktion mit Seitenleiste: Übersicht, Seiten & Beiträge, Strukturierte Inhalte, Weiterleitungen, Sicherung und Website prüfen. Entwürfe sind für Besucher nicht erreichbar; alte Formulare überschreiben keine neueren Änderungen.
 - JSON, SQLite oder eine eigene MySQL-/MariaDB-Datenbank für Neuinstallationen. SQLite ist die Voreinstellung.
-- Statische GitHub-Pages-Demo aus der tatsächlichen öffentlichen PHP-Ansicht. Kein Redaktionszugriff auf Pages.
+- Eigenes Layout für die öffentliche Website mit Navigation und Themenkarten. Die GitHub-Pages-Demo verwendet diese öffentliche Ansicht, ohne Redaktion oder PHP auf Pages.
 - [CMS-07](docs/features/cms-07/cms-07-readme.md) prüft konfigurierte veröffentlichte Sites über HTTPS; CI und Nachbarprojekte ersetzen diesen Nachweis nicht.
 - Optionale [öffentliche Lese-API](docs/api/content-api.md) und [Schema.org-JSON-LD mit kanonischen URLs](docs/api/structured-data.md). Beide greifen nur auf veröffentlichte Inhalte zu und sind standardmäßig aus.
 
@@ -42,6 +42,8 @@ Die Redaktion verweigert Anmeldungen ohne HTTPS. Das Sitzungs-Cookie setzt `Secu
 Nur `public/` darf der Dokumentenstamm sein. `app/`, `bin/` und `var/` bleiben außerhalb. Datenbank, Medien, Anmeldedaten und Sicherungen nicht in Git einchecken. Vor Veröffentlichung pro Site u. a. TLS, Redaktion/Backups und Rechtstexte prüfen. Dieser Starter liefert noch keine fertige Multisite-, Rollen-, Medien- oder Audit-Verwaltung.
 
 ## Öffentliche Lese-Demo
+
+Den zuletzt bestätigten Stand, die dazugehörigen Workflow-Läufe und die Abgrenzung zum PHP-Betrieb findest du unter [Deployment und Live-Stand](docs/deployment.md).
 
 Die [GitHub-Pages-Demo](https://thomas-heisig.github.io/hybrid-cms/) zeigt die tatsächliche öffentliche PHP-Ansicht als statischen Export mit fiktiven Beispielinhalten. Sie ist **keine laufende PHP-Installation**: Anmeldung, Redaktion und Schreibfunktionen stehen nur in einer eigenen Installation zur Verfügung. Pages enthält nur HTML, CSS und den MIT-Lizenzhinweis, keine Datenbank, Zugangsdaten, Entwürfe oder PHP-Dateien.
 
@@ -90,7 +92,7 @@ Diese Ausgaben verwenden dieselbe Veröffentlichungssicht wie die HTML-Website. 
 ## Dokumentation
 
 - [Dokumentationsübersicht](docs/README.md) und [Hilfe für Redaktion und Betrieb](docs/help/README.md)
-- [Dokumentationsübersicht](docs/README.md)
+- [Deployment und Live-Stand](docs/deployment.md)
 - [Roadmap und To-do](docs/roadmap/TODO.md): priorisierte Aufgaben und vollständiger Funktionskatalog
 - [Website-Vergleich](docs/roadmap/website-vergleich.md): Stärken der Referenzseiten und konkrete Anforderungen an das CMS
 
