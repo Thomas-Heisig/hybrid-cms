@@ -100,4 +100,12 @@ expect(str_contains($nestedPreview, '<a id="valid-id" href="/path?x=1&amp;y=2">T
     !str_contains($nestedPreview, 'invalid id') && str_contains($nestedPreview, 'Bild 1:') &&
     str_contains($nestedPreview, 'Bild 2:'), 'Nested preview rendering changed');
 
+$linkPreview = renderSafePreview(
+    '<h1>Vorschau</h1><a href="https://example.test:99999/plan">Ungültige Adresse</a>' .
+    '<a href="https://example.test/plan">Gültige Adresse</a>'
+);
+expect(str_contains($linkPreview, '<a>Ungültige Adresse</a>') &&
+    str_contains($linkPreview, '<a href="https://example.test/plan">Gültige Adresse</a>'),
+    'A malformed URL should remain readable without its link; the valid link must not change');
+
 echo "PASS accessibility release check\n";

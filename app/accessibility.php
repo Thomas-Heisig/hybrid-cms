@@ -6,6 +6,7 @@ namespace HybridCms\Accessibility;
 use DOMDocument;
 use DOMElement;
 use DOMNode;
+use DOMNodeList;
 use DOMXPath;
 use InvalidArgumentException;
 
@@ -77,7 +78,7 @@ function parseFragment(string $html, int $maxBytes = 65536): DOMElement
     }
 
     $matches = (new DOMXPath($document))->query('//*[@data-release-check-root="' . $marker . '"]');
-    $root = $matches?->item(0);
+    $root = $matches instanceof DOMNodeList ? $matches->item(0) : null;
     if (!$root instanceof DOMElement) {
         throw new InvalidArgumentException('Der HTML-Ausschnitt konnte nicht gelesen werden.');
     }
@@ -396,15 +397,15 @@ function safePreviewHref(string $href): ?string
     if ($href === '' || preg_match('/[\x00-\x20\x7f\\\\]/', $href) || str_starts_with($href, '//')) {
         return null;
     }
-    $scheme = parse_url($href, PHP_URL_SCHEME);
-    if ($scheme !== null && !in_array(strtolower($scheme), ['http', 'https', 'mailto', 'tel'], true)) {
+    $parts = parse_url($href);
+    if (!is_array($parts)) { return null; }
+    $scheme = $parts['scheme'] ?? null;
+    if ($scheme === null) { return $href; }
+    $scheme = strtolower($scheme);
+    if (!in_array($scheme, ['http', 'https', 'mailto', 'tel'], true)) { return null; }
+    if (in_array($scheme, ['http', 'https'], true) &&
+        (!isset($parts['host']) || $parts['host'] === '' || isset($parts['user']) || isset($parts['pass']))) {
         return null;
-    }
-    if ($scheme !== null && in_array(strtolower($scheme), ['http', 'https'], true)) {
-        $parts = parse_url($href);
-        if (!is_array($parts) || isset($parts['user']) || isset($parts['pass'])) {
-            $href = null;
-        }
     }
     return $href;
 }
