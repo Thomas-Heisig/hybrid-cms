@@ -53,8 +53,29 @@ Optional kann eine PHP-Installation ihre eigenen Regeln als echte Datei
 `public/assets/site.css` ablegen. Das CMS bindet sie nach
 `public/assets/public.css` ein, ohne den gemeinsamen Programmcode zu ändern.
 Es gibt keinen konfigurierbaren Dateipfad; symbolische Links werden nicht
-eingebunden. Die neutrale GitHub-Pages-Demo verwendet nur die mitgelieferten
-Basisstile.
+eingebunden.
+
+Für mehrere feste Projekt-Themes kann eine vertrauenswürdige, mit dem
+Programmcode ausgelieferte Datei `app/site-theme.php` optional die Funktion
+`hybridCmsSiteTheme(): array` definieren. Sie kann eine zusätzliche
+`theme-…`-Body-Klasse und bis zu acht CSS-Dateinamen liefern:
+
+```php
+<?php
+function hybridCmsSiteTheme(): array
+{
+    return ['class' => 'theme-mein-projekt', 'styles' => ['theme-mein-projekt.css']];
+}
+```
+
+Stile werden in dieser Reihenfolge geladen: `public.css`, optional
+`site.css`, dann die in der Reihenfolge des Adapters zugelassenen Dateien.
+Adapter-Stile müssen als echte, nicht verlinkte Dateien direkt in
+`public/assets/` liegen. Ungültige, doppelte und nicht vorhandene Dateien
+werden ausgelassen. Die Basis-Klassen `theme-stone starter` bleiben erhalten.
+Der PHP-Adapter ist ein Teil des vertrauenswürdigen Projektcodes, kein Upload
+und keine redaktionelle PHP-Erweiterung. Die neutrale GitHub-Pages-Demo
+liefert keinen Adapter aus.
 
 ## Öffentliche Lese-Demo
 

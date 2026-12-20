@@ -6,6 +6,49 @@ require_once __DIR__ . '/media.php';
 require_once __DIR__ . '/format.php';
 require_once __DIR__ . '/plugins.php';
 
+$siteThemeAdapter = __DIR__ . DIRECTORY_SEPARATOR . 'site-theme.php';
+if (starterRegularLocalFile($siteThemeAdapter)) {
+    require_once $siteThemeAdapter;
+}
+unset($siteThemeAdapter);
+
+function starterRegularLocalFile(string $path): bool
+{
+    return is_file($path) && !is_link($path) && realpath($path) === $path;
+}
+
+function starterTheme(): array
+{
+    $theme = function_exists('hybridCmsSiteTheme') ? hybridCmsSiteTheme() : [];
+    $theme = is_array($theme) ? $theme : [];
+    $class = $theme['class'] ?? null;
+    $class = is_string($class) && $class !== 'theme-stone' && preg_match('/\Atheme-[a-z0-9-]{1,63}\z/D', $class) === 1
+        ? $class : '';
+    $styles = $theme['styles'] ?? [];
+    if (!is_array($styles) || !array_is_list($styles) || count($styles) > 8) {
+        $styles = [];
+    }
+    return ['class' => $class, 'styles' => starterThemeStyles($styles)];
+}
+
+function starterThemeStyles(array $styles): array
+{
+    $assets = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'public' . DIRECTORY_SEPARATOR . 'assets';
+    $approved = starterRegularLocalFile($assets . DIRECTORY_SEPARATOR . 'site.css') ? ['site.css'] : [];
+    foreach ($styles as $style) {
+        if (!is_string($style) || preg_match('/\A[a-z0-9][a-z0-9-]{0,62}\.css\z/D', $style) !== 1) {
+            continue;
+        }
+        if ($style === 'public.css' || in_array($style, $approved, true)) {
+            continue;
+        }
+        if (starterRegularLocalFile($assets . DIRECTORY_SEPARATOR . $style)) {
+            $approved[] = $style;
+        }
+    }
+    return $approved;
+}
+
 function starterAuthenticated(): bool
 {
     startSession();
@@ -187,6 +230,7 @@ function starterPage(
 ): void
 {
     $name = starterStorage()->name();
+    $theme = starterTheme();
     $metadata = $isPreview ? null : starterPageMetadata($name, $schemaHome, $schemaContent);
     $release = starterPublicReleaseId($schemaHome, $schemaContent, $isPreview);
     $stickyHeader = starterStickyEnabled('CMS_STICKY_HEADER');
@@ -208,13 +252,12 @@ if ($metadata !== null) {
 }
 ?><link rel="stylesheet" href="assets/public.css">
 <?php
-$siteStylesheet = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'public' . DIRECTORY_SEPARATOR . 'assets' . DIRECTORY_SEPARATOR . 'site.css';
-if (is_file($siteStylesheet) && !is_link($siteStylesheet) && realpath($siteStylesheet) === $siteStylesheet) {
-    echo '<link rel="stylesheet" href="assets/site.css">' . PHP_EOL;
+foreach ($theme['styles'] as $style) {
+    echo '<link rel="stylesheet" href="assets/' . h($style) . '">' . PHP_EOL;
 }
 ?>
 </head>
-<body class="theme-stone starter"<?= $isPreview ? ' data-preview="true"' : '' ?><?= $stickyHeader ? ' data-sticky-header="true"' : '' ?><?= $stickyFooter ? ' data-sticky-footer="true"' : '' ?>>
+<body class="theme-stone starter<?= $theme['class'] === '' ? '' : ' ' . h($theme['class']) ?>"<?= $isPreview ? ' data-preview="true"' : '' ?><?= $stickyHeader ? ' data-sticky-header="true"' : '' ?><?= $stickyFooter ? ' data-sticky-footer="true"' : '' ?>>
 <a class="skip" href="#inhalt">Zum Inhalt springen</a>
 <header class="header"<?= $stickyHeader ? ' data-sticky="true"' : '' ?>>
 <a class="brand" href="index.php"><?= h($name) ?></a>
