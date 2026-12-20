@@ -23,6 +23,12 @@ const STORAGE_VERSION_INSERT = 'INSERT INTO cms_content_versions (content_id,ver
 const STORAGE_PUBLISHED_UPDATE = 'UPDATE content SET published_version_id=? WHERE id=?';
 const STORAGE_WORKING_DRAFT_INSERT = "INSERT INTO cms_working_drafts (content_id,base_version_id,snapshot,updated_at,updated_by,conflict_marker) VALUES (?,?,?,?,?,'')";
 const STORAGE_REDIRECT_SELECT = 'SELECT id FROM cms_redirects WHERE old_path=?';
+const STORAGE_DATABASE_SELECT = 'SELECT DATABASE()';
+const STORAGE_LOCK_ACQUIRE = 'SELECT GET_LOCK(?,5)';
+const STORAGE_LOCK_RELEASE = 'SELECT RELEASE_LOCK(?)';
+const STORAGE_REDIRECT_MIGRATION_REQUIRED = 'Bitte zuerst die CMS-05-Migration ausführen.';
+const STORAGE_MIGRATION_LOCKED = 'SQL-Migration bereits aktiv.';
+const STORAGE_UNSUPPORTED_SCHEMA = 'Nicht unterstützte SQL-Schemaversion.';
 
 /** One immutable storage selection per exported website. No silent fallback. */
 function starterPrivate(): string
@@ -254,8 +260,9 @@ function starterCredentialVersion(string $hash): string
 
 function starterLoginTransition(string $password, string $hash, int $failures, int $locked, int $time): array
 {
-    if ($locked > $time) { return ['limited','',$failures,$locked]; }
-    if ($hash === '') { return ['unconfigured','',$failures,$locked]; }
+    if ($locked > $time || $hash === '') {
+        return [$locked > $time ? 'limited' : 'unconfigured','',$failures,$locked];
+    }
     if (strlen($password) <= 72 && !str_contains($password,"\0") && password_verify($password,$hash)) {
         return ['accepted',starterCredentialVersion($hash),0,0];
     }
@@ -375,9 +382,11 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
                     $rows,
                 )));
             }
-            usort($rows,$public
-                ? static fn(array $a,array $b) => strcmp($b['published_at'],$a['published_at']) ?: ($b['id'] <=> $a['id'])
-                : static fn(array $a,array $b) => $b['id'] <=> $a['id']);
+            if ($public) {
+                usort($rows, static fn(array $a,array $b) => strcmp($b['published_at'],$a['published_at']) ?: ($b['id'] <=> $a['id']));
+            } else {
+                usort($rows, static fn(array $a,array $b) => $b['id'] <=> $a['id']);
+            }
             $keys = array_flip($public ? ['slug','title','excerpt'] : ['id','title','status']);
             return array_map(static fn(array $row) => array_intersect_key($row,$keys),array_slice($rows,0,50));
         });
@@ -413,16 +422,21 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
                 if ($id <= $after) { continue; }
                 $public = self::publicProjection($row, $versions);
                 if ($public === null || ($type !== null && $public['type'] !== $type)) { continue; }
-                if (count($window) === $limit) {
-                    $max = max(array_keys($window));
-                    if ($id >= $max) { continue; }
-                    unset($window[$max]);
-                }
-                $window[$id] = array_intersect_key($public, $keys);
+                self::addToPublicWindow($window, $id, $limit, array_intersect_key($public, $keys));
             }
             ksort($window, SORT_NUMERIC);
             return array_values($window);
         });
+    }
+
+    private static function addToPublicWindow(array &$window, int $id, int $limit, array $summary): void
+    {
+        if (count($window) === $limit) {
+            $max = max(array_keys($window));
+            if ($id >= $max) { return; }
+            unset($window[$max]);
+        }
+        $window[$id] = $summary;
     }
 
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
@@ -447,32 +461,51 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
         });
     }
 
+    private static function createJsonContent(array &$state, array $input): int
+    {
+        self::assertClassicSlugAvailable($state,0,(string)$input['slug']);
+        $id = $state['next_id']++;
+        $state['content'][] = starterRecord($input,$id,1,'');
+        $rowIndex = count($state['content']) - 1;
+        $publishedId = 0;
+        $snapshot = \HybridCms\Versions\normalizeSnapshot($input);
+        $versionId = (int)$state['next_version_id']++;
+        $state['cms_versions'][] = [
+            'id'=>$versionId,'content_id'=>$id,'version_number'=>1,'created_at'=>gmdate('c'),
+            'change_summary'=>'Erste Fassung angelegt','snapshot'=>json_encode($snapshot,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),
+            'updated_by'=>'admin','published'=>$input['status']==='published',
+        ];
+        if ($input['status'] === 'published') {
+            $publishedId = $versionId;
+            $state['content'][$rowIndex]['published_at'] = gmdate('c');
+        }
+        $state['content'][$rowIndex]['published_version_id'] = $publishedId > 0 ? $publishedId : null;
+        $state['cms_working_drafts'][$id] = [
+            'content_id'=>$id,'base_version_id'=>$versionId,'snapshot'=>$snapshot,'updated_at'=>gmdate('c'),'updated_by'=>'admin','conflict_marker'=>'',
+        ];
+        return $id;
+    }
+
+    private static function addJsonSlugRedirect(array &$state, ?string $oldSlug, array $input): void
+    {
+        if ($input['status'] !== 'published' || $oldSlug === null || $oldSlug === (string)$input['slug']) { return; }
+        $oldPath = \HybridCms\Redirects\oldPathForSlug($oldSlug);
+        foreach ($state['cms_redirects'] as $redirect) {
+            if ((string)$redirect['old_path'] === $oldPath) { return; }
+        }
+        $redirectId = (int)$state['next_redirect_id']++;
+        $state['cms_redirects'][] = [
+            'id'=>$redirectId,'old_path'=>$oldPath,'new_path'=>\HybridCms\Redirects\newPathForSlug((string)$input['slug']),
+            'created_at'=>gmdate('c'),'source'=>'slug_change',
+        ];
+    }
+
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function save(int $id, int $version, array $input): int
     {
         return $this->access(true,static function(array &$s) use ($id,$version,$input): int {
             if ($id === 0) {
-                self::assertClassicSlugAvailable($s,0,(string)$input['slug']);
-                $new = $s['next_id']++;
-                $s['content'][] = starterRecord($input,$new,1,'');
-                $rowIndex = count($s['content']) - 1;
-                $publishedId = 0;
-                $snapshot = \HybridCms\Versions\normalizeSnapshot($input);
-                $versionId = (int)$s['next_version_id']++;
-                $s['cms_versions'][] = [
-                    'id'=>$versionId,'content_id'=>$new,'version_number'=>1,'created_at'=>gmdate('c'),
-                    'change_summary'=>'Erste Fassung angelegt','snapshot'=>json_encode($snapshot,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),
-                    'updated_by'=>'admin','published'=>$input['status']==='published',
-                ];
-                if ($input['status'] === 'published') {
-                    $publishedId = $versionId;
-                    $s['content'][$rowIndex]['published_at'] = gmdate('c');
-                }
-                $s['content'][$rowIndex]['published_version_id'] = $publishedId > 0 ? $publishedId : null;
-                $s['cms_working_drafts'][$new] = [
-                    'content_id'=>$new,'base_version_id'=>$versionId,'snapshot'=>$snapshot,'updated_at'=>gmdate('c'),'updated_by'=>'admin','conflict_marker'=>'',
-                ];
-                return $new;
+                return self::createJsonContent($s, $input);
             }
             foreach ($s['content'] as &$row) {
                 if ($row['id'] !== $id) { continue; }
@@ -499,21 +532,7 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
                     $record['published_at'] = '';
                 }
                 $row = $record;
-                if ($input['status'] === 'published' && $oldSlug !== null && $oldSlug !== (string)$input['slug']) {
-                    $oldPath = \HybridCms\Redirects\oldPathForSlug($oldSlug);
-                    $newPath = \HybridCms\Redirects\newPathForSlug((string)$input['slug']);
-                    $existingOld = false;
-                    foreach ($s['cms_redirects'] as $redirect) {
-                        if ((string)$redirect['old_path'] === $oldPath) { $existingOld = true; break; }
-                    }
-                    if (!$existingOld) {
-                        $redirectId = (int)$s['next_redirect_id']++;
-                        $s['cms_redirects'][] = [
-                            'id'=>$redirectId,'old_path'=>$oldPath,'new_path'=>$newPath,
-                            'created_at'=>gmdate('c'),'source'=>'slug_change',
-                        ];
-                    }
-                }
+                self::addJsonSlugRedirect($s, $oldSlug, $input);
                 $s['cms_working_drafts'][$id] = [
                     'content_id'=>$id,'base_version_id'=>$versionId,'snapshot'=>$snapshot,'updated_at'=>gmdate('c'),'updated_by'=>'admin','conflict_marker'=>'',
                 ];
@@ -554,6 +573,49 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
         return null;
     }
 
+    private static function findJsonVersion(array $versions, int $versionId, ?int $contentId = null): ?array
+    {
+        foreach ($versions as $version) {
+            if ((int)$version['id'] === $versionId &&
+                ($contentId === null || (int)$version['content_id'] === $contentId)) {
+                return $version;
+            }
+        }
+        return null;
+    }
+
+    private static function latestJsonVersion(array $versions, int $contentId): ?array
+    {
+        $latest = null;
+        foreach ($versions as $version) {
+            if ((int)$version['content_id'] === $contentId &&
+                ($latest === null || (int)$version['version_number'] > (int)$latest['version_number'])) {
+                $latest = $version;
+            }
+        }
+        return $latest;
+    }
+
+    private static function jsonDraftHasConflict(mixed $working, array $versions): bool
+    {
+        if (!is_array($working)) { return false; }
+        $base = self::findJsonVersion($versions, (int)($working['base_version_id'] ?? 0));
+        if ($base === null) { return false; }
+        $snapshot = is_array($working['snapshot'] ?? null) ? $working['snapshot'] : [];
+        return \HybridCms\Versions\normalizeSnapshot($snapshot) !== \HybridCms\Versions\decodeSnapshot($base);
+    }
+
+    private static function restoreJsonContent(array &$state, int $contentId, array $snapshot): void
+    {
+        foreach ($state['content'] as &$row) {
+            if ((int)$row['id'] !== $contentId) { continue; }
+            self::assertClassicSlugAvailable($state,$contentId,(string)$snapshot['slug']);
+            $snapshot['status'] = 'draft';
+            $row = array_merge($row,$snapshot,['status'=>'draft','version'=>(int)$row['version']+1]);
+            break;
+        }
+    }
+
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function restoreAsDraft(int $contentId, int $versionId, string $userId, int $expectedVersion): array
     {
@@ -566,34 +628,12 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
             if ($current !== $expectedVersion) {
                 return ['conflict'=>true,'expected_version'=>$expectedVersion,'current_version'=>$current];
             }
-            $target = null;
-            foreach ($s['cms_versions'] ?? [] as $version) {
-                if ((int)$version['content_id'] === $contentId && (int)$version['id'] === $versionId) {
-                    $target = $version;
-                    break;
-                }
-            }
+            $versions = $s['cms_versions'] ?? [];
+            $target = self::findJsonVersion($versions, $versionId, $contentId);
             if ($target === null) { throw new StorageValidationException('Die gewünschte Fassung existiert nicht.'); }
-            $latestDraft = null;
-            foreach ($s['cms_versions'] ?? [] as $version) {
-                if ((int)$version['content_id'] === $contentId &&
-                    ($latestDraft === null || (int)$version['version_number'] > (int)$latestDraft['version_number'])) {
-                    $latestDraft = $version;
-                }
-            }
-            $working = $s['cms_working_drafts'][$contentId] ?? null;
+            $latestDraft = self::latestJsonVersion($versions, $contentId);
             $targetSnapshot = \HybridCms\Versions\decodeSnapshot($target);
-            $conflict = false;
-            if (is_array($working)) {
-                $baseId = (int)($working['base_version_id'] ?? 0);
-                $base = null;
-                foreach ($s['cms_versions'] ?? [] as $version) {
-                    if ((int)$version['id'] === $baseId) { $base = $version; break; }
-                }
-                $baseSnapshot = $base !== null ? \HybridCms\Versions\decodeSnapshot($base) : [];
-                $currentSnapshot = \HybridCms\Versions\normalizeSnapshot(is_array($working['snapshot'] ?? null) ? $working['snapshot'] : []);
-                $conflict = $base !== null && $currentSnapshot !== $baseSnapshot;
-            }
+            $conflict = self::jsonDraftHasConflict($s['cms_working_drafts'][$contentId] ?? null, $versions);
             $result = [
                 'conflict'=>$conflict,
                 'base_version_id'=>$versionId,
@@ -603,17 +643,7 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
                 $s['cms_working_drafts'][$contentId]['conflict_marker'] = 'Zwischenzeitliche Bearbeitung erkannt';
                 return $result;
             }
-            foreach ($s['content'] as &$row) {
-                if ((int)$row['id'] !== $contentId) { continue; }
-                $restored = $targetSnapshot;
-                self::assertClassicSlugAvailable($s,$contentId,(string)$restored['slug']);
-                $restored['status'] = 'draft';
-                $row = array_merge($row,$restored,[
-                    'status'=>'draft',
-                    'version'=>(int)$row['version']+1,
-                ]);
-                break;
-            }
+            self::restoreJsonContent($s, $contentId, $targetSnapshot);
             $now = gmdate('c');
             $s['cms_working_drafts'][$contentId] = [
                 'content_id'=>$contentId,'base_version_id'=>$versionId,'snapshot'=>$targetSnapshot,
@@ -748,18 +778,12 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
             } catch (\InvalidArgumentException) {
                 continue;
             }
-            $exists = false;
-            foreach ($this->listRedirects() as $row) {
-                if ((string)$row['old_path'] === $normalized['old_path']) {
-                    $exists = true;
-                    $duplicates[] = $normalized['old_path'];
-                    break;
-                }
+            if ($this->redirectExists($normalized['old_path'])) {
+                $duplicates[] = $normalized['old_path'];
+                continue;
             }
-            if (!$exists) {
-                $this->saveRedirect(0,$normalized);
-                $created++;
-            }
+            $this->saveRedirect(0,$normalized);
+            $created++;
         }
         return ['created'=>$created,'duplicates'=>array_values(array_unique($duplicates))];
     }
@@ -768,14 +792,9 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
     public function exportSnapshot(array $options): array
     {
         return $this->access(false, static function(array $s) use ($options): array {
-            $content = [];
-            if (($options['contents'] ?? true)) {
-                foreach ($s['content'] as $row) {
-                    if (!($options['drafts'] ?? true) && ($row['status'] ?? '') !== 'published') {
-                        continue;
-                    }
-                    $content[] = $row;
-                }
+            $content = ($options['contents'] ?? true) ? $s['content'] : [];
+            if (!($options['drafts'] ?? true)) {
+                $content = array_values(array_filter($content, static fn(array $row): bool => ($row['status'] ?? '') === 'published'));
             }
             $structured = ($options['relations'] ?? true) ? ($s['structured_content'] ?? []) : [];
             $relations = ($options['relations'] ?? true) ? ($s['structured_relations'] ?? []) : [];
@@ -803,26 +822,16 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
                 throw new InvalidArgumentException('Das Ziel ist nicht leer; Wiederherstellung wurde abgebrochen.');
             }
             $data = $backup['data'] ?? [];
-            $content = $data['content'] ?? [];
-            $structured = $data['structured_content'] ?? [];
-            $relations = $data['structured_relations'] ?? [];
-            $versions = $data['versions'] ?? [];
-            $working = $data['working_drafts'] ?? [];
-            $redirects = $data['redirects'] ?? [];
-            $s['content'] = is_array($content) ? array_values($content) : [];
-            $s['structured_content'] = is_array($structured) ? array_values($structured) : [];
-            $s['structured_relations'] = is_array($relations) ? array_values($relations) : [];
-            $s['cms_versions'] = is_array($versions) ? array_values($versions) : [];
-            $s['cms_working_drafts'] = is_array($working) ? $working : [];
-            $s['cms_redirects'] = is_array($redirects) ? array_values($redirects) : [];
-            $contentIds = array_map(static fn(array $row): int => (int)($row['id'] ?? 0), $s['content']);
-            $s['next_id'] = count($contentIds) > 0 ? max($contentIds) + 1 : 1;
-            $structuredIds = array_map(static fn(array $row): int => (int)($row['id'] ?? 0), $s['structured_content']);
-            $s['next_structured_id'] = count($structuredIds) > 0 ? max($structuredIds) + 1 : 1;
-            $versionIds = array_map(static fn(array $row): int => (int)($row['id'] ?? 0), $s['cms_versions']);
-            $s['next_version_id'] = count($versionIds) > 0 ? max($versionIds) + 1 : 1;
-            $redirectIds = array_map(static fn(array $row): int => (int)($row['id'] ?? 0), $s['cms_redirects']);
-            $s['next_redirect_id'] = count($redirectIds) > 0 ? max($redirectIds) + 1 : 1;
+            $s['content'] = self::snapshotRows($data, 'content');
+            $s['structured_content'] = self::snapshotRows($data, 'structured_content');
+            $s['structured_relations'] = self::snapshotRows($data, 'structured_relations');
+            $s['cms_versions'] = self::snapshotRows($data, 'versions');
+            $s['cms_working_drafts'] = self::snapshotRows($data, 'working_drafts', false);
+            $s['cms_redirects'] = self::snapshotRows($data, 'redirects');
+            $s['next_id'] = self::nextSnapshotId($s['content']);
+            $s['next_structured_id'] = self::nextSnapshotId($s['structured_content']);
+            $s['next_version_id'] = self::nextSnapshotId($s['cms_versions']);
+            $s['next_redirect_id'] = self::nextSnapshotId($s['cms_redirects']);
             $siteName = $backup['settings']['site_name'] ?? null;
             if (is_string($siteName) && $siteName !== '') { $s['name'] = $siteName; }
             $counts = [
@@ -834,6 +843,19 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
             ];
             return ['restored'=>true,'target'=>'json','counts'=>$counts];
         });
+    }
+
+    private static function snapshotRows(array $data, string $key, bool $reindex = true): array
+    {
+        $rows = $data[$key] ?? [];
+        if (!is_array($rows)) { return []; }
+        return $reindex ? array_values($rows) : $rows;
+    }
+
+    private static function nextSnapshotId(array $rows): int
+    {
+        $ids = array_map(static fn(array $row): int => (int)($row['id'] ?? 0), $rows);
+        return count($ids) > 0 ? max($ids) + 1 : 1;
     }
 
     public function backupStatus(): array
@@ -885,54 +907,64 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
         });
     }
 
+    private static function jsonMigrationHistory(array $state): array
+    {
+        if (!is_array($state['cms_versions']) || !array_is_list($state['cms_versions']) ||
+            !is_array($state['cms_working_drafts']) || !is_int($state['next_version_id']) || $state['next_version_id'] < 1) {
+            throw new StorageException('JSON-Fassungsbestand ist beschädigt.');
+        }
+        $history = [];
+        $highestId = 0;
+        foreach ($state['cms_versions'] as $entry) {
+            if (!is_array($entry) || !is_int($entry['id'] ?? null) || $entry['id'] < 1 ||
+                !is_int($entry['content_id'] ?? null) || $entry['content_id'] < 1) {
+                throw new StorageException('JSON-Fassungsbestand ist beschädigt.');
+            }
+            $history[$entry['content_id']] = true;
+            $highestId = max($highestId, $entry['id']);
+        }
+        if ($highestId === PHP_INT_MAX) { throw new StorageException('Keine weitere Fassungsnummer verfügbar.'); }
+        return [$history, max($highestId + 1, $state['next_version_id'])];
+    }
+
+    private static function migrateJsonContent(array &$state, array &$row, array &$history, int &$nextId, string $now): void
+    {
+        $id = $row['id'] ?? null;
+        $version = $row['version'] ?? null;
+        $status = $row['status'] ?? null;
+        if (!is_int($id) || $id < 1 || !is_int($version) || $version < 1 || !in_array($status, ['draft','published'], true)) {
+            throw new StorageException('Bestehender JSON-Inhalt hat keine gültige Fassung.');
+        }
+        if (isset($history[$id])) { return; }
+        if (($row['published_version_id'] ?? null) !== null || $nextId === PHP_INT_MAX) {
+            throw new StorageException('Bestehende Fassungsverknüpfung kann nicht sicher übernommen werden.');
+        }
+        $versionId = $nextId++;
+        $snapshot = \HybridCms\Versions\normalizeSnapshot($row);
+        $published = $status === 'published';
+        $created = $published && is_string($row['published_at'] ?? null) && $row['published_at'] !== '' ? $row['published_at'] : $now;
+        $state['cms_versions'][] = [
+            'id'=>$versionId, 'content_id'=>$id, 'version_number'=>$version, 'created_at'=>$created,
+            'change_summary'=>'Bestehende Fassung übernommen',
+            'snapshot'=>json_encode($snapshot, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),
+            'updated_by'=>'migration', 'published'=>$published,
+        ];
+        $row['published_version_id'] = $published ? $versionId : null;
+        $state['cms_working_drafts'][$id] ??= [
+            'content_id'=>$id, 'base_version_id'=>$versionId, 'snapshot'=>$snapshot,
+            'updated_at'=>$now, 'updated_by'=>'migration', 'conflict_marker'=>'',
+        ];
+        $history[$id] = true;
+    }
+
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function migrateVersions(): void
     {
         $this->access(true, static function(array &$s): void {
-            if (!is_array($s['cms_versions']) || !array_is_list($s['cms_versions']) ||
-                !is_array($s['cms_working_drafts']) || !is_int($s['next_version_id']) || $s['next_version_id'] < 1) {
-                throw new StorageException('JSON-Fassungsbestand ist beschädigt.');
-            }
-            $hasHistory = [];
-            $highestId = 0;
-            foreach ($s['cms_versions'] as $entry) {
-                if (!is_array($entry) || !is_int($entry['id'] ?? null) || $entry['id'] < 1 ||
-                    !is_int($entry['content_id'] ?? null) || $entry['content_id'] < 1) {
-                    throw new StorageException('JSON-Fassungsbestand ist beschädigt.');
-                }
-                $hasHistory[$entry['content_id']] = true;
-                $highestId = max($highestId, $entry['id']);
-            }
-            if ($highestId === PHP_INT_MAX) { throw new StorageException('Keine weitere Fassungsnummer verfügbar.'); }
-            $nextId = max($highestId + 1, $s['next_version_id']);
+            [$hasHistory, $nextId] = self::jsonMigrationHistory($s);
             $now = gmdate('c');
             foreach ($s['content'] as &$row) {
-                $id = $row['id'] ?? null;
-                $version = $row['version'] ?? null;
-                $status = $row['status'] ?? null;
-                if (!is_int($id) || $id < 1 || !is_int($version) || $version < 1 || !in_array($status, ['draft','published'], true)) {
-                    throw new StorageException('Bestehender JSON-Inhalt hat keine gültige Fassung.');
-                }
-                if (isset($hasHistory[$id])) { continue; }
-                if (($row['published_version_id'] ?? null) !== null || $nextId === PHP_INT_MAX) {
-                    throw new StorageException('Bestehende Fassungsverknüpfung kann nicht sicher übernommen werden.');
-                }
-                $versionId = $nextId++;
-                $snapshot = \HybridCms\Versions\normalizeSnapshot($row);
-                $published = $status === 'published';
-                $created = $published && is_string($row['published_at'] ?? null) && $row['published_at'] !== '' ? $row['published_at'] : $now;
-                $s['cms_versions'][] = [
-                    'id'=>$versionId, 'content_id'=>$id, 'version_number'=>$version, 'created_at'=>$created,
-                    'change_summary'=>'Bestehende Fassung übernommen',
-                    'snapshot'=>json_encode($snapshot, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),
-                    'updated_by'=>'migration', 'published'=>$published,
-                ];
-                $row['published_version_id'] = $published ? $versionId : null;
-                $s['cms_working_drafts'][$id] ??= [
-                    'content_id'=>$id, 'base_version_id'=>$versionId, 'snapshot'=>$snapshot,
-                    'updated_at'=>$now, 'updated_by'=>'migration', 'conflict_marker'=>'',
-                ];
-                $hasHistory[$id] = true;
+                self::migrateJsonContent($s, $row, $hasHistory, $nextId, $now);
             }
             unset($row);
             $s['next_version_id'] = $nextId;
@@ -994,6 +1026,41 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
         });
     }
 
+    private static function jsonStructuredIndex(array $records, int $id, int $version, string $slug): ?int
+    {
+        $existing = null;
+        foreach ($records as $index => $row) {
+            if ((int)$row['id'] === $id) { $existing = $index; break; }
+        }
+        if (($id === 0 && $version !== 0) ||
+            ($id > 0 && ($existing === null || (int)$records[$existing]['version'] !== $version))) {
+            throw new StorageValidationException(STORAGE_RECORD_REVISION_CONFLICT);
+        }
+        foreach ($records as $index => $row) {
+            if ($row['slug'] === $slug && $index !== $existing) {
+                throw new StorageValidationException(STORAGE_ADDRESS_CONFLICT);
+            }
+        }
+        return $existing;
+    }
+
+    private static function validateJsonStructuredEdges(array $records, array $edges, int $recordId, \HybridCms\Content\StructuredType $type): void
+    {
+        foreach ($edges as $edge) {
+            if ($edge->targetId === $recordId) {
+                throw new StorageValidationException('Ein Datensatz kann nicht mit sich selbst verknüpft werden.');
+            }
+        }
+        $targets = [];
+        foreach ($records as $row) { $targets[(int)$row['id']] = $row; }
+        foreach ($edges as $edge) {
+            $target = $targets[$edge->targetId] ?? null;
+            if ($target === null || !\HybridCms\Content\structuredRelationAllows($type, $edge->type, \HybridCms\Content\StructuredType::from($target['type']))) {
+                throw new StorageValidationException('Beziehung zeigt auf einen fehlenden oder unpassenden Datensatz.');
+            }
+        }
+    }
+
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function saveStructuredItem(int $id, int $version, array $input, array $relations): int
     {
@@ -1001,33 +1068,9 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
         $edges = \HybridCms\Content\normalizeRelations($relations, $id);
         return $this->access(true, static function(array &$s) use ($id, $version, $normalized, $edges): int {
             $records = $s['structured_content'] ?? [];
-            $existing = null;
-            foreach ($records as $index => $row) {
-                if ((int)$row['id'] === $id) { $existing = $index; break; }
-            }
-            if (($id === 0 && $version !== 0) ||
-                ($id > 0 && ($existing === null || (int)$records[$existing]['version'] !== $version))) {
-                throw new StorageValidationException(STORAGE_RECORD_REVISION_CONFLICT);
-            }
-            foreach ($records as $index => $row) {
-                if ($row['slug'] === $normalized['slug'] && $index !== $existing) {
-                    throw new StorageValidationException(STORAGE_ADDRESS_CONFLICT);
-                }
-            }
+            $existing = self::jsonStructuredIndex($records, $id, $version, $normalized['slug']);
             $recordId = $id > 0 ? $id : (int)($s['next_structured_id'] ?? 1);
-            foreach ($edges as $edge) {
-                if ($edge->targetId === $recordId) {
-                    throw new StorageValidationException('Ein Datensatz kann nicht mit sich selbst verknüpft werden.');
-                }
-            }
-            $targets = [];
-            foreach ($records as $row) { $targets[(int)$row['id']] = $row; }
-            foreach ($edges as $edge) {
-                $target = $targets[$edge->targetId] ?? null;
-                if ($target === null || !\HybridCms\Content\structuredRelationAllows($normalized['type'], $edge->type, \HybridCms\Content\StructuredType::from($target['type']))) {
-                    throw new StorageValidationException('Beziehung zeigt auf einen fehlenden oder unpassenden Datensatz.');
-                }
-            }
+            self::validateJsonStructuredEdges($records, $edges, $recordId, $normalized['type']);
             $now = gmdate('c');
             $row = [
                 'id' => $recordId,
@@ -1162,9 +1205,9 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
 
         // MariaDB/MySQL DDL commits implicitly. Provision only a verified empty,
         // dedicated database, never transform or clear existing data.
-        $database = (string)$pdo->query('SELECT DATABASE()')->fetchColumn();
+        $database = (string)$pdo->query(STORAGE_DATABASE_SELECT)->fetchColumn();
         $guard = 'cms-starter-' . substr(hash('sha256',$database),0,44);
-        $q = $pdo->prepare('SELECT GET_LOCK(?,5)');
+        $q = $pdo->prepare(STORAGE_LOCK_ACQUIRE);
         $q->execute([$guard]);
         if ((int)$q->fetchColumn() !== 1) { throw new StorageException('SQL-Initialisierung bereits aktiv.'); }
         try {
@@ -1173,7 +1216,7 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
             }
             self::schema($pdo,true,$name,$installation);
         } finally {
-            $q = $pdo->prepare('SELECT RELEASE_LOCK(?)');
+            $q = $pdo->prepare(STORAGE_LOCK_RELEASE);
             $q->execute([$guard]);
         }
     }
@@ -1319,29 +1362,50 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
         return $row !== false ? $row : null;
     }
 
+    private function createSqlContent(array $input): int
+    {
+        $this->assertClassicSlugAvailable(0,(string)$input['slug']);
+        $r = starterRecord($input,0,1,'');
+        $q = $this->pdo->prepare('INSERT INTO content (title,slug,excerpt,body,type,status,published_at,body_format,version,published_version_id) VALUES (?,?,?,?,?,?,?,?,1,NULL)');
+        $q->execute([$r['title'],$r['slug'],$r['excerpt'],$r['body'],$r['type'],$r['status'],$r['published_at'],$r['body_format']]);
+        $newId = (int)$this->pdo->lastInsertId();
+        $snapshot = \HybridCms\Versions\normalizeSnapshot($input);
+        $raw = json_encode($snapshot, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
+        $v = $this->pdo->prepare(STORAGE_VERSION_INSERT);
+        $v->execute([$newId,1,gmdate('c'),'Erste Fassung angelegt',$raw,'admin',$input['status']==='published'?1:0]);
+        $versionId = (int)$this->pdo->lastInsertId();
+        if ($input['status'] === 'published') {
+            $u = $this->pdo->prepare(STORAGE_PUBLISHED_UPDATE);
+            $u->execute([$versionId,$newId]);
+        }
+        $d = $this->pdo->prepare(STORAGE_WORKING_DRAFT_INSERT);
+        $d->execute([$newId,$versionId,$raw,gmdate('c'),'admin']);
+        return $newId;
+    }
+
+    private function addSqlSlugRedirect(?string $oldSlug, array $input): void
+    {
+        if ($input['status'] !== 'published' || $oldSlug === null || $oldSlug === (string)$input['slug']) { return; }
+        if (!self::redirectsReady($this->state())) {
+            throw new StorageValidationException('Für Adressänderungen zuerst die CMS-05-Migration ausführen.');
+        }
+        $oldPath = \HybridCms\Redirects\oldPathForSlug($oldSlug);
+        $newPath = \HybridCms\Redirects\newPathForSlug((string)$input['slug']);
+        $check = $this->pdo->prepare(STORAGE_REDIRECT_SELECT);
+        $check->execute([$oldPath]);
+        if ($check->fetchColumn() === false) {
+            $insert = $this->pdo->prepare(
+                'INSERT INTO cms_redirects (old_path,new_path,created_at,source) VALUES (?,?,?,\'slug_change\')'
+            );
+            $insert->execute([$oldPath,$newPath,gmdate('c')]);
+        }
+    }
+
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function save(int $id, int $version, array $input): int
     {
         return $this->write(function() use ($id,$version,$input): int {
-            if ($id === 0) {
-                $this->assertClassicSlugAvailable(0,(string)$input['slug']);
-                $r = starterRecord($input,0,1,'');
-                $q = $this->pdo->prepare('INSERT INTO content (title,slug,excerpt,body,type,status,published_at,body_format,version,published_version_id) VALUES (?,?,?,?,?,?,?,?,1,NULL)');
-                $q->execute([$r['title'],$r['slug'],$r['excerpt'],$r['body'],$r['type'],$r['status'],$r['published_at'],$r['body_format']]);
-                $newId = (int)$this->pdo->lastInsertId();
-                $snapshot = \HybridCms\Versions\normalizeSnapshot($input);
-                $raw = json_encode($snapshot, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
-                $v = $this->pdo->prepare(STORAGE_VERSION_INSERT);
-                $v->execute([$newId,1,gmdate('c'),'Erste Fassung angelegt',$raw,'admin',$input['status']==='published'?1:0]);
-                $versionId = (int)$this->pdo->lastInsertId();
-                if ($input['status'] === 'published') {
-                    $u = $this->pdo->prepare(STORAGE_PUBLISHED_UPDATE);
-                    $u->execute([$versionId,$newId]);
-                }
-                $d = $this->pdo->prepare(STORAGE_WORKING_DRAFT_INSERT);
-                $d->execute([$newId,$versionId,$raw,gmdate('c'),'admin']);
-                return $newId;
-            }
+            if ($id === 0) { return $this->createSqlContent($input); }
             $existing = $this->editorPage($id);
             if ($existing === null || (int)$existing['version'] !== $version) {
                 throw new StorageValidationException(STORAGE_REVISION_CONFLICT);
@@ -1377,21 +1441,7 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
                 );
             }
             $d->execute([$id,$versionId,$raw,gmdate('c'),'admin']);
-            if ($input['status'] === 'published' && $oldSlug !== null && $oldSlug !== (string)$input['slug']) {
-                if (!self::redirectsReady($this->state())) {
-                    throw new StorageValidationException('Für Adressänderungen zuerst die CMS-05-Migration ausführen.');
-                }
-                $oldPath = \HybridCms\Redirects\oldPathForSlug($oldSlug);
-                $newPath = \HybridCms\Redirects\newPathForSlug((string)$input['slug']);
-                $check = $this->pdo->prepare(STORAGE_REDIRECT_SELECT);
-                $check->execute([$oldPath]);
-                if ($check->fetchColumn() === false) {
-                    $insert = $this->pdo->prepare(
-                        'INSERT INTO cms_redirects (old_path,new_path,created_at,source) VALUES (?,?,?,\'slug_change\')'
-                    );
-                    $insert->execute([$oldPath,$newPath,gmdate('c')]);
-                }
-            }
+            $this->addSqlSlugRedirect($oldSlug, $input);
             return $id;
         });
     }
@@ -1423,6 +1473,19 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
         return null;
     }
 
+    private function sqlDraftHasConflict(int $contentId): bool
+    {
+        $working = $this->pdo->prepare('SELECT * FROM cms_working_drafts WHERE content_id=?');
+        $working->execute([$contentId]);
+        $row = $working->fetch();
+        if (!is_array($row)) { return false; }
+        $base = $this->getVersion($contentId,(int)($row['base_version_id'] ?? 0));
+        if ($base === null) { return false; }
+        $currentRaw = json_decode((string)$row['snapshot'], true);
+        $current = is_array($currentRaw) ? \HybridCms\Versions\normalizeSnapshot($currentRaw) : [];
+        return $current !== ($base['snapshot'] ?? []);
+    }
+
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function restoreAsDraft(int $contentId, int $versionId, string $userId, int $expectedVersion): array
     {
@@ -1437,18 +1500,7 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
             if ($target === null) { throw new StorageValidationException('Die gewünschte Fassung existiert nicht.'); }
             $latest = $this->listVersions($contentId);
             $latestDraft = $latest[0] ?? null;
-            $working = $this->pdo->prepare('SELECT * FROM cms_working_drafts WHERE content_id=?');
-            $working->execute([$contentId]);
-            $workingRow = $working->fetch();
-            $conflict = false;
-            if (is_array($workingRow)) {
-                $baseId = (int)($workingRow['base_version_id'] ?? 0);
-                $base = $this->getVersion($contentId,$baseId);
-                $currentRaw = json_decode((string)$workingRow['snapshot'], true);
-                $current = is_array($currentRaw) ? \HybridCms\Versions\normalizeSnapshot($currentRaw) : [];
-                $baseSnapshot = $base['snapshot'] ?? [];
-                $conflict = $base !== null && $current !== $baseSnapshot;
-            }
+            $conflict = $this->sqlDraftHasConflict($contentId);
             $result = [
                 'conflict'=>$conflict,
                 'base_version_id'=>$versionId,
@@ -1505,7 +1557,7 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
         $normalized = \HybridCms\Redirects\validateRedirect($input);
         return $this->write(function() use ($id,$normalized): int {
             if (!self::redirectsReady($this->state())) {
-                throw new StorageValidationException('Bitte zuerst die CMS-05-Migration ausführen.');
+                throw new StorageValidationException(STORAGE_REDIRECT_MIGRATION_REQUIRED);
             }
             $check = $this->pdo->prepare(STORAGE_REDIRECT_SELECT . ($id > 0 ? ' AND id<>?' : ''));
             if ($id > 0) { $check->execute([$normalized['old_path'],$id]); }
@@ -1532,7 +1584,7 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
     {
         $this->write(function() use ($id): void {
             if (!self::redirectsReady($this->state())) {
-                throw new StorageValidationException('Bitte zuerst die CMS-05-Migration ausführen.');
+                throw new StorageValidationException(STORAGE_REDIRECT_MIGRATION_REQUIRED);
             }
             $q = $this->pdo->prepare('DELETE FROM cms_redirects WHERE id=?');
             $q->execute([$id]);
@@ -1572,7 +1624,7 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
         if ($oldPath === '/'.strtolower($newSlug)) { return false; }
         return $this->write(function() use ($oldPath,$newPath): bool {
             if (!self::redirectsReady($this->state())) {
-                throw new StorageValidationException('Bitte zuerst die CMS-05-Migration ausführen.');
+                throw new StorageValidationException(STORAGE_REDIRECT_MIGRATION_REQUIRED);
             }
             $q = $this->pdo->prepare(STORAGE_REDIRECT_SELECT);
             $q->execute([$oldPath]);
@@ -1617,7 +1669,7 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
         self::cms05Schema($this->pdo,$this->mysql);
         self::structuredSchema($this->pdo,$this->mysql);
         $content = [];
-        if (($options['contents'] ?? true)) {
+        if ($options['contents'] ?? true) {
             $sql = 'SELECT id,type,title,excerpt,body,published_at,status,slug,body_format,version,published_version_id FROM content';
             if (!($options['drafts'] ?? true)) { $sql .= " WHERE status='published'"; }
             $content = $this->pdo->query($sql)->fetchAll();
@@ -1635,7 +1687,7 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
     public function restoreSnapshot(array $backup, array $options): array
     {
         $data = $backup['data'] ?? [];
-        return $this->write(function(array $state) use ($data): array {
+        return $this->write(function() use ($data): array {
             self::cms04Schema($this->pdo,$this->mysql);
             self::cms05Schema($this->pdo,$this->mysql);
             self::structuredSchema($this->pdo,$this->mysql);
@@ -1652,76 +1704,81 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
                     throw new InvalidArgumentException('Das Ziel ist nicht leer; Wiederherstellung wurde abgebrochen.');
                 }
             }
-            $content = is_array($data['content'] ?? null) ? $data['content'] : [];
-            foreach ($content as $row) {
-                $q = $this->pdo->prepare(
-                    'INSERT INTO content (id,type,title,excerpt,body,published_at,status,slug,body_format,version,published_version_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)'
-                );
-                $q->execute([
-                    (int)$row['id'],(string)$row['type'],(string)$row['title'],(string)$row['excerpt'],
-                    (string)$row['body'],(string)$row['published_at'],(string)$row['status'],(string)$row['slug'],
-                    (string)($row['body_format'] ?? 'plain'),(int)$row['version'],
-                    $row['published_version_id'] !== null ? (int)$row['published_version_id'] : null,
-                ]);
-            }
-            $structured = is_array($data['structured_content'] ?? null) ? $data['structured_content'] : [];
-            foreach ($structured as $row) {
-                $q = $this->pdo->prepare(
-                    'INSERT INTO cms_structured_content (id,type,status,created_at,updated_at,slug,title,summary,body,version) VALUES (?,?,?,?,?,?,?,?,?,?)'
-                );
-                $q->execute([
-                    (int)$row['id'],(string)$row['type'],(string)$row['status'],(string)$row['created_at'],
-                    (string)$row['updated_at'],(string)$row['slug'],(string)$row['title'],
-                    (string)$row['summary'],(string)$row['body'],(int)$row['version'],
-                ]);
-            }
-            $relations = is_array($data['structured_relations'] ?? null) ? $data['structured_relations'] : [];
-            foreach ($relations as $row) {
-                $q = $this->pdo->prepare('INSERT INTO cms_structured_relations (source_id,relation_type,target_id) VALUES (?,?,?)');
-                $q->execute([(int)$row['source_id'],(string)$row['relation_type'],(int)$row['target_id']]);
-            }
-            $versions = is_array($data['versions'] ?? null) ? $data['versions'] : [];
-            foreach ($versions as $row) {
-                $snapshot = is_string($row['snapshot'] ?? null) ? $row['snapshot'] : json_encode($row['snapshot'] ?? [],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
-                $q = $this->pdo->prepare(
-                    'INSERT INTO cms_content_versions (id,content_id,version_number,created_at,change_summary,snapshot,updated_by,published) VALUES (?,?,?,?,?,?,?,?)'
-                );
-                $q->execute([
-                    (int)$row['id'],(int)$row['content_id'],(int)$row['version_number'],(string)$row['created_at'],
-                    (string)$row['change_summary'],$snapshot,(string)($row['updated_by'] ?? 'admin'),
-                    ($row['published'] ?? false)?1:0,
-                ]);
-            }
-            $working = is_array($data['working_drafts'] ?? null) ? $data['working_drafts'] : [];
-            foreach ($working as $row) {
-                $snapshot = is_string($row['snapshot'] ?? null) ? $row['snapshot'] : json_encode($row['snapshot'] ?? [],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
-                $q = $this->pdo->prepare(
-                    'INSERT INTO cms_working_drafts (content_id,base_version_id,snapshot,updated_at,updated_by,conflict_marker) VALUES (?,?,?,?,?,?)'
-                );
-                $q->execute([
-                    (int)$row['content_id'],$row['base_version_id'] !== null?(int)$row['base_version_id']:null,
-                    $snapshot,(string)$row['updated_at'],(string)$row['updated_by'],(string)($row['conflict_marker'] ?? ''),
-                ]);
-            }
-            $redirects = is_array($data['redirects'] ?? null) ? $data['redirects'] : [];
-            foreach ($redirects as $row) {
-                $q = $this->pdo->prepare(
-                    'INSERT INTO cms_redirects (id,old_path,new_path,created_at,source) VALUES (?,?,?,?,?)'
-                );
-                $q->execute([
-                    (int)$row['id'],(string)$row['old_path'],(string)$row['new_path'],
-                    (string)$row['created_at'],(string)$row['source'],
-                ]);
-            }
-            $counts = [
-                'content'=>count($content),
-                'structured_content'=>count($structured),
-                'relations'=>count($relations),
-                'versions'=>count($versions),
-                'redirects'=>count($redirects),
-            ];
+            $counts = $this->restoreSqlContentData($data);
+            $counts += $this->restoreSqlHistoryData($data);
             return ['restored'=>true,'target'=>$this->mysql?'mysql':'sqlite','counts'=>$counts];
         });
+    }
+
+    private function restoreSqlContentData(array $data): array
+    {
+        $content = is_array($data['content'] ?? null) ? $data['content'] : [];
+        foreach ($content as $row) {
+            $q = $this->pdo->prepare(
+                'INSERT INTO content (id,type,title,excerpt,body,published_at,status,slug,body_format,version,published_version_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)'
+            );
+            $q->execute([
+                (int)$row['id'],(string)$row['type'],(string)$row['title'],(string)$row['excerpt'],
+                (string)$row['body'],(string)$row['published_at'],(string)$row['status'],(string)$row['slug'],
+                (string)($row['body_format'] ?? 'plain'),(int)$row['version'],
+                $row['published_version_id'] !== null ? (int)$row['published_version_id'] : null,
+            ]);
+        }
+        $structured = is_array($data['structured_content'] ?? null) ? $data['structured_content'] : [];
+        foreach ($structured as $row) {
+            $q = $this->pdo->prepare(
+                'INSERT INTO cms_structured_content (id,type,status,created_at,updated_at,slug,title,summary,body,version) VALUES (?,?,?,?,?,?,?,?,?,?)'
+            );
+            $q->execute([
+                (int)$row['id'],(string)$row['type'],(string)$row['status'],(string)$row['created_at'],
+                (string)$row['updated_at'],(string)$row['slug'],(string)$row['title'],
+                (string)$row['summary'],(string)$row['body'],(int)$row['version'],
+            ]);
+        }
+        $relations = is_array($data['structured_relations'] ?? null) ? $data['structured_relations'] : [];
+        foreach ($relations as $row) {
+            $q = $this->pdo->prepare('INSERT INTO cms_structured_relations (source_id,relation_type,target_id) VALUES (?,?,?)');
+            $q->execute([(int)$row['source_id'],(string)$row['relation_type'],(int)$row['target_id']]);
+        }
+        return ['content'=>count($content),'structured_content'=>count($structured),'relations'=>count($relations)];
+    }
+
+    private function restoreSqlHistoryData(array $data): array
+    {
+        $versions = is_array($data['versions'] ?? null) ? $data['versions'] : [];
+        foreach ($versions as $row) {
+            $snapshot = is_string($row['snapshot'] ?? null) ? $row['snapshot'] : json_encode($row['snapshot'] ?? [],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
+            $q = $this->pdo->prepare(
+                'INSERT INTO cms_content_versions (id,content_id,version_number,created_at,change_summary,snapshot,updated_by,published) VALUES (?,?,?,?,?,?,?,?)'
+            );
+            $q->execute([
+                (int)$row['id'],(int)$row['content_id'],(int)$row['version_number'],(string)$row['created_at'],
+                (string)$row['change_summary'],$snapshot,(string)($row['updated_by'] ?? 'admin'),
+                ($row['published'] ?? false)?1:0,
+            ]);
+        }
+        $working = is_array($data['working_drafts'] ?? null) ? $data['working_drafts'] : [];
+        foreach ($working as $row) {
+            $snapshot = is_string($row['snapshot'] ?? null) ? $row['snapshot'] : json_encode($row['snapshot'] ?? [],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
+            $q = $this->pdo->prepare(
+                'INSERT INTO cms_working_drafts (content_id,base_version_id,snapshot,updated_at,updated_by,conflict_marker) VALUES (?,?,?,?,?,?)'
+            );
+            $q->execute([
+                (int)$row['content_id'],$row['base_version_id'] !== null?(int)$row['base_version_id']:null,
+                $snapshot,(string)$row['updated_at'],(string)$row['updated_by'],(string)($row['conflict_marker'] ?? ''),
+            ]);
+        }
+        $redirects = is_array($data['redirects'] ?? null) ? $data['redirects'] : [];
+        foreach ($redirects as $row) {
+            $q = $this->pdo->prepare(
+                'INSERT INTO cms_redirects (id,old_path,new_path,created_at,source) VALUES (?,?,?,?,?)'
+            );
+            $q->execute([
+                (int)$row['id'],(string)$row['old_path'],(string)$row['new_path'],
+                (string)$row['created_at'],(string)$row['source'],
+            ]);
+        }
+        return ['versions'=>count($versions),'redirects'=>count($redirects)];
     }
 
     public function backupStatus(): array
@@ -1758,7 +1815,7 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
         $migrate = function(array $state): void {
             $version = (int)$state['schema_version'];
             if ($version < 3 || $version > 4) {
-                throw new \RuntimeException('Bitte CMS-03 und CMS-04 vollständig migrieren, bevor CMS-05 eingerichtet wird.');
+                throw new StorageException('Bitte CMS-03 und CMS-04 vollständig migrieren, bevor CMS-05 eingerichtet wird.');
             }
             self::cms05Schema($this->pdo,$this->mysql);
             $this->pdo->exec('UPDATE starter_settings SET schema_version=4 WHERE id=1 AND schema_version=3');
@@ -1766,75 +1823,90 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
         if (!$this->mysql) { $this->write($migrate); return; }
 
         // MariaDB/MySQL DDL commits implicitly: serialize schema changes outside a content transaction.
-        $database = (string)$this->pdo->query('SELECT DATABASE()')->fetchColumn();
+        $database = (string)$this->pdo->query(STORAGE_DATABASE_SELECT)->fetchColumn();
         $guard = 'cms-migrate-' . substr(hash('sha256', $database), 0, 44);
-        $lock = $this->pdo->prepare('SELECT GET_LOCK(?,5)');
+        $lock = $this->pdo->prepare(STORAGE_LOCK_ACQUIRE);
         $lock->execute([$guard]);
-        if ((int)$lock->fetchColumn() !== 1) { throw new \RuntimeException('SQL-Migration bereits aktiv.'); }
+        if ((int)$lock->fetchColumn() !== 1) { throw new StorageException(STORAGE_MIGRATION_LOCKED); }
         try {
             $migrate($this->state());
         } finally {
-            $release = $this->pdo->prepare('SELECT RELEASE_LOCK(?)');
+            $release = $this->pdo->prepare(STORAGE_LOCK_RELEASE);
             $release->execute([$guard]);
         }
+    }
+
+    private function findOrCreateMigrationVersion(array $row, array $snapshot, string $raw, string $now, array $queries): int
+    {
+        $id = (int)$row['id'];
+        $version = (int)$row['version'];
+        $published = $row['status'] === 'published';
+        $queries['findVersion']->execute([$id,$version]);
+        $existing = $queries['findVersion']->fetch();
+        $queries['findVersion']->closeCursor();
+        if ($existing === false) {
+            $created = $published && (string)$row['published_at'] !== '' ? (string)$row['published_at'] : $now;
+            $queries['insertVersion']->execute([$id,$version,$created,'Bestehende Fassung übernommen',$raw,'migration',$published ? 1 : 0]);
+            return (int)$this->pdo->lastInsertId();
+        }
+        $decoded = json_decode((string)$existing['snapshot'], true, 32, JSON_THROW_ON_ERROR);
+        if (!is_array($decoded) || \HybridCms\Versions\normalizeSnapshot($decoded) !== $snapshot ||
+            (bool)$existing['published'] !== $published) {
+            throw new StorageException('Eine bestehende Fassung passt nicht zur Altdatenmigration.');
+        }
+        return (int)$existing['id'];
+    }
+
+    private function migrateSqlContentVersion(array $row, string $now, array $queries): void
+    {
+        $id = (int)$row['id'];
+        $version = (int)$row['version'];
+        if ($id < 1 || $version < 1 || !in_array($row['status'], ['draft','published'], true)) {
+            throw new StorageException('Bestehender SQL-Inhalt hat keine gültige Fassung.');
+        }
+        $published = $row['status'] === 'published';
+        $snapshot = \HybridCms\Versions\normalizeSnapshot($row);
+        $raw = json_encode($snapshot, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
+        $versionId = $this->findOrCreateMigrationVersion($row, $snapshot, $raw, $now, $queries);
+        $previous = $row['published_version_id'] === null ? null : (int)$row['published_version_id'];
+        if ($versionId < 1 || ($previous !== null && (!$published || $previous !== $versionId))) {
+            throw new StorageException('Bestehende Fassungsverknüpfung kann nicht sicher übernommen werden.');
+        }
+        if ($published && $previous === null) { $queries['setPublished']->execute([$versionId,$id]); }
+        $queries['findWorking']->execute([$id]);
+        $hasWorking = $queries['findWorking']->fetchColumn() !== false;
+        $queries['findWorking']->closeCursor();
+        if (!$hasWorking) { $queries['insertWorking']->execute([$id,$versionId,$raw,$now,'migration']); }
+    }
+
+    private function backfillSqlVersions(array $state): void
+    {
+        $schema = (int)$state['schema_version'];
+        if ($schema === 3) { return; }
+        if (!in_array($schema, [1,2], true)) { throw new StorageException(STORAGE_UNSUPPORTED_SCHEMA); }
+        $now = gmdate('c');
+        $rows = $this->pdo->query('SELECT * FROM content ORDER BY id')->fetchAll();
+        $queries = [
+            'findVersion' => $this->pdo->prepare('SELECT id,snapshot,published FROM cms_content_versions WHERE content_id=? AND version_number=?'),
+            'insertVersion' => $this->pdo->prepare(STORAGE_VERSION_INSERT),
+            'setPublished' => $this->pdo->prepare(STORAGE_PUBLISHED_UPDATE),
+            'findWorking' => $this->pdo->prepare('SELECT content_id FROM cms_working_drafts WHERE content_id=?'),
+            'insertWorking' => $this->pdo->prepare(STORAGE_WORKING_DRAFT_INSERT),
+        ];
+        foreach ($rows as $row) { $this->migrateSqlContentVersion($row, $now, $queries); }
+        $this->pdo->exec('UPDATE starter_settings SET schema_version=3 WHERE id=1');
     }
 
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function migrateVersions(): void
     {
-        $backfill = function(array $state): void {
-            $schema = (int)$state['schema_version'];
-            if ($schema === 3) { return; }
-            if (!in_array($schema, [1,2], true)) { throw new StorageException('Nicht unterstützte SQL-Schemaversion.'); }
-            $now = gmdate('c');
-            $rows = $this->pdo->query('SELECT * FROM content ORDER BY id')->fetchAll();
-            $findVersion = $this->pdo->prepare('SELECT id,snapshot,published FROM cms_content_versions WHERE content_id=? AND version_number=?');
-            $insertVersion = $this->pdo->prepare(STORAGE_VERSION_INSERT);
-            $setPublished = $this->pdo->prepare(STORAGE_PUBLISHED_UPDATE);
-            $findWorking = $this->pdo->prepare('SELECT content_id FROM cms_working_drafts WHERE content_id=?');
-            $insertWorking = $this->pdo->prepare(STORAGE_WORKING_DRAFT_INSERT);
-            foreach ($rows as $row) {
-                $id = (int)$row['id'];
-                $version = (int)$row['version'];
-                if ($id < 1 || $version < 1 || !in_array($row['status'], ['draft','published'], true)) {
-                    throw new StorageException('Bestehender SQL-Inhalt hat keine gültige Fassung.');
-                }
-                $published = $row['status'] === 'published';
-                $snapshot = \HybridCms\Versions\normalizeSnapshot($row);
-                $raw = json_encode($snapshot, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
-                $findVersion->execute([$id,$version]);
-                $existing = $findVersion->fetch();
-                $findVersion->closeCursor();
-                if ($existing === false) {
-                    $created = $published && (string)$row['published_at'] !== '' ? (string)$row['published_at'] : $now;
-                    $insertVersion->execute([$id,$version,$created,'Bestehende Fassung übernommen',$raw,'migration',$published ? 1 : 0]);
-                    $versionId = (int)$this->pdo->lastInsertId();
-                } else {
-                    $decoded = json_decode((string)$existing['snapshot'], true, 32, JSON_THROW_ON_ERROR);
-                    if (!is_array($decoded) || \HybridCms\Versions\normalizeSnapshot($decoded) !== $snapshot ||
-                        (bool)$existing['published'] !== $published) {
-                        throw new StorageException('Eine bestehende Fassung passt nicht zur Altdatenmigration.');
-                    }
-                    $versionId = (int)$existing['id'];
-                }
-                $previous = $row['published_version_id'] === null ? null : (int)$row['published_version_id'];
-                if ($versionId < 1 || ($previous !== null && (!$published || $previous !== $versionId))) {
-                    throw new StorageException('Bestehende Fassungsverknüpfung kann nicht sicher übernommen werden.');
-                }
-                if ($published && $previous === null) { $setPublished->execute([$versionId,$id]); }
-                $findWorking->execute([$id]);
-                $hasWorking = $findWorking->fetchColumn() !== false;
-                $findWorking->closeCursor();
-                if (!$hasWorking) { $insertWorking->execute([$id,$versionId,$raw,$now,'migration']); }
-            }
-            $this->pdo->exec('UPDATE starter_settings SET schema_version=3 WHERE id=1');
-        };
+        $backfill = $this->backfillSqlVersions(...);
 
         if (!$this->mysql) {
             $this->write(function(array $state) use ($backfill): void {
                 $schema = (int)$state['schema_version'];
                 if (in_array($schema, [3,4], true)) { return; }
-                if (!in_array($schema, [1,2], true)) { throw new StorageException('Nicht unterstützte SQL-Schemaversion.'); }
+                if (!in_array($schema, [1,2], true)) { throw new StorageException(STORAGE_UNSUPPORTED_SCHEMA); }
                 self::structuredSchema($this->pdo, false);
                 self::cms04Schema($this->pdo, false);
                 $backfill($state);
@@ -1842,22 +1914,22 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
             return;
         }
 
-        $database = (string)$this->pdo->query('SELECT DATABASE()')->fetchColumn();
+        $database = (string)$this->pdo->query(STORAGE_DATABASE_SELECT)->fetchColumn();
         $guard = 'cms-migrate-' . substr(hash('sha256', $database), 0, 44);
-        $lock = $this->pdo->prepare('SELECT GET_LOCK(?,5)');
+        $lock = $this->pdo->prepare(STORAGE_LOCK_ACQUIRE);
         $lock->execute([$guard]);
-        if ((int)$lock->fetchColumn() !== 1) { throw new StorageException('SQL-Migration bereits aktiv.'); }
+        if ((int)$lock->fetchColumn() !== 1) { throw new StorageException(STORAGE_MIGRATION_LOCKED); }
         $lock->closeCursor();
         try {
             $schema = (int)$this->state()['schema_version'];
             if (in_array($schema, [3,4], true)) { return; }
-            if (!in_array($schema, [1,2], true)) { throw new StorageException('Nicht unterstützte SQL-Schemaversion.'); }
+            if (!in_array($schema, [1,2], true)) { throw new StorageException(STORAGE_UNSUPPORTED_SCHEMA); }
             // MariaDB/MySQL DDL implicitly commits; the advisory lock spans both phases.
             self::structuredSchema($this->pdo, true);
             self::cms04Schema($this->pdo, true);
             $this->write($backfill);
         } finally {
-            $release = $this->pdo->prepare('SELECT RELEASE_LOCK(?)');
+            $release = $this->pdo->prepare(STORAGE_LOCK_RELEASE);
             $release->execute([$guard]);
         }
     }
@@ -1871,19 +1943,19 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
             self::structuredSchema($this->pdo, $this->mysql);
             return;
         }
-        if ($version !== 1) { throw new StorageException('Nicht unterstützte SQL-Schemaversion.'); }
+        if ($version !== 1) { throw new StorageException(STORAGE_UNSUPPORTED_SCHEMA); }
 
         if ($this->mysql) {
-            $database = (string)$this->pdo->query('SELECT DATABASE()')->fetchColumn();
+            $database = (string)$this->pdo->query(STORAGE_DATABASE_SELECT)->fetchColumn();
             $guard = 'cms-migrate-' . substr(hash('sha256', $database), 0, 44);
-            $lock = $this->pdo->prepare('SELECT GET_LOCK(?,5)');
+            $lock = $this->pdo->prepare(STORAGE_LOCK_ACQUIRE);
             $lock->execute([$guard]);
-            if ((int)$lock->fetchColumn() !== 1) { throw new StorageException('SQL-Migration bereits aktiv.'); }
+            if ((int)$lock->fetchColumn() !== 1) { throw new StorageException(STORAGE_MIGRATION_LOCKED); }
             try {
                 self::structuredSchema($this->pdo, true);
                 $this->pdo->exec('UPDATE starter_settings SET schema_version=2 WHERE id=1 AND schema_version=1');
             } finally {
-                $release = $this->pdo->prepare('SELECT RELEASE_LOCK(?)');
+                $release = $this->pdo->prepare(STORAGE_LOCK_RELEASE);
                 $release->execute([$guard]);
             }
             return;
@@ -1904,9 +1976,9 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function structuredItems(bool $public, ?\HybridCms\Content\StructuredType $type = null): array
     {
-        $sql = 'SELECT * FROM cms_structured_content' . ($public ? " WHERE status='published'" : '')
-            . ($type === null ? '' : (($public ? ' AND' : ' WHERE') . ' type=?'))
-            . ' ORDER BY updated_at DESC,id DESC';
+        $sql = 'SELECT * FROM cms_structured_content' . ($public ? " WHERE status='published'" : '');
+        if ($type !== null) { $sql .= ($public ? ' AND' : ' WHERE') . ' type=?'; }
+        $sql .= ' ORDER BY updated_at DESC,id DESC';
         $statement = $this->pdo->prepare($sql);
         if ($type !== null) { $statement->execute([$type->value]); } else { $statement->execute(); }
         $rows = $statement->fetchAll();
@@ -1951,31 +2023,41 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
         return array_map(\HybridCms\Content\ContentRelation::fromRow(...), $statement->fetchAll());
     }
 
+    private function validateSqlStructuredContent(int $id, int $version, string $slug): void
+    {
+        $existing = $id > 0 ? $this->structuredItem($id, false) : null;
+        if (($id === 0 && $version !== 0) || ($id > 0 && ($existing === null || $existing->version !== $version))) {
+            throw new StorageValidationException(STORAGE_RECORD_REVISION_CONFLICT);
+        }
+        if ($id === 0) {
+            $check = $this->pdo->prepare('SELECT id FROM content WHERE slug=? UNION SELECT id FROM cms_structured_content WHERE slug=?');
+            $check->execute([$slug, $slug]);
+            if ($check->fetchColumn() !== false) { throw new StorageValidationException(STORAGE_ADDRESS_CONFLICT); }
+        } elseif ($existing->slug !== $slug) {
+            throw new StorageValidationException('Die Adresse eines Datensatzes kann nicht nachträglich geändert werden.');
+        }
+    }
+
+    private function validateSqlStructuredEdges(int $recordId, array $edges, \HybridCms\Content\StructuredType $type): void
+    {
+        foreach ($edges as $edge) {
+            if ($edge->targetId === $recordId) { throw new StorageValidationException('Ein Datensatz kann nicht mit sich selbst verknüpft werden.'); }
+            $target = $this->structuredItem($edge->targetId, false);
+            if ($target === null || !\HybridCms\Content\structuredRelationAllows($type, $edge->type, $target->type)) {
+                throw new StorageValidationException('Beziehung zeigt auf einen fehlenden oder unpassenden Datensatz.');
+            }
+        }
+    }
+
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function saveStructuredItem(int $id, int $version, array $input, array $relations): int
     {
         $normalized = \HybridCms\Content\normalizeStructuredInput($input);
         $edges = \HybridCms\Content\normalizeRelations($relations, $id);
         return $this->write(function() use ($id, $version, $normalized, $edges): int {
-            $existing = $id > 0 ? $this->structuredItem($id, false) : null;
-            if (($id === 0 && $version !== 0) || ($id > 0 && ($existing === null || $existing->version !== $version))) {
-                throw new StorageValidationException(STORAGE_RECORD_REVISION_CONFLICT);
-            }
+            $this->validateSqlStructuredContent($id, $version, $normalized['slug']);
             $recordId = $id;
-            if ($recordId === 0) {
-                $check = $this->pdo->prepare('SELECT id FROM content WHERE slug=? UNION SELECT id FROM cms_structured_content WHERE slug=?');
-                $check->execute([$normalized['slug'], $normalized['slug']]);
-                if ($check->fetchColumn() !== false) { throw new StorageValidationException(STORAGE_ADDRESS_CONFLICT); }
-            } else {
-                if ($existing->slug !== $normalized['slug']) { throw new StorageValidationException('Die Adresse eines Datensatzes kann nicht nachträglich geändert werden.'); }
-            }
-            foreach ($edges as $edge) {
-                if ($edge->targetId === $recordId) { throw new StorageValidationException('Ein Datensatz kann nicht mit sich selbst verknüpft werden.'); }
-                $target = $this->structuredItem($edge->targetId, false);
-                if ($target === null || !\HybridCms\Content\structuredRelationAllows($normalized['type'], $edge->type, $target->type)) {
-                    throw new StorageValidationException('Beziehung zeigt auf einen fehlenden oder unpassenden Datensatz.');
-                }
-            }
+            $this->validateSqlStructuredEdges($recordId, $edges, $normalized['type']);
             $now = gmdate('c');
             if ($id === 0) {
                 $statement = $this->pdo->prepare(
@@ -2015,14 +2097,28 @@ function starterStorage(): StarterStorage
         throw new StorageException('Speicher-Konfiguration ungültig.');
     }
     $driver = $config['driver'] ?? null;
-    if ($driver === 'json') { return $instance = new StarterJsonStorage($installation); }
-    if ($driver === 'sqlite') { return $instance = new StarterSqlStorage(starterSqliteConnect(),false,$installation); }
     if ($driver === 'mysql') {
         $target = starterMysqlTarget();
         if (starterMysqlId($target) !== ($config['target'] ?? null)) { throw new StorageException('SQL-Ziel weicht von der Initialisierung ab.'); }
-        return $instance = new StarterSqlStorage(starterMysqlConnect($target),true,$installation);
     }
-    throw new StorageException('Der gewählte Speicher ist ungültig.');
+    $instance = match ($driver) {
+        'json' => new StarterJsonStorage($installation),
+        'sqlite' => new StarterSqlStorage(starterSqliteConnect(),false,$installation),
+        'mysql' => new StarterSqlStorage(starterMysqlConnect($target),true,$installation),
+        default => throw new StorageException('Der gewählte Speicher ist ungültig.'),
+    };
+    return $instance;
+}
+
+function starterInitializeSqlite(string $name, string $installation): void
+{
+    if (!in_array('sqlite',PDO::getAvailableDrivers(),true)) { throw new StorageException('PDO SQLite fehlt.'); }
+    $path = starterPrivateFile('site.sqlite');
+    $mask = umask(0077);
+    try { $fresh = fopen($path,'x'); } finally { umask($mask); }
+    if ($fresh === false) { throw new StorageException('SQLite-Datei konnte nicht exklusiv angelegt werden.'); }
+    fclose($fresh);
+    StarterSqlStorage::initialize(starterSqliteConnect(),false,$name,$installation);
 }
 
 function starterSetup(string $name, string $driver): void
@@ -2037,13 +2133,7 @@ function starterSetup(string $name, string $driver): void
         if ($driver === 'json') {
             StarterJsonStorage::initialize($name,$installation);
         } elseif ($driver === 'sqlite') {
-            if (!in_array('sqlite',PDO::getAvailableDrivers(),true)) { throw new StorageException('PDO SQLite fehlt.'); }
-            $path = starterPrivateFile('site.sqlite');
-            $mask = umask(0077);
-            try { $fresh = fopen($path,'x'); } finally { umask($mask); }
-            if ($fresh === false) { throw new StorageException('SQLite-Datei konnte nicht exklusiv angelegt werden.'); }
-            fclose($fresh);
-            StarterSqlStorage::initialize(starterSqliteConnect(),false,$name,$installation);
+            starterInitializeSqlite($name,$installation);
         } elseif ($driver === 'mysql') {
             $target = starterMysqlTarget();
             StarterSqlStorage::initialize(starterMysqlConnect($target),true,$name,$installation);
