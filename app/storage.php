@@ -2164,6 +2164,7 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
             $ready = (int)$state['schema_version'] >= 5;
             $structured = $this->sqlStructuredRow('', [], false);
             usort($structured, static fn(array $a, array $b): int => (int)$a['id'] <=> (int)$b['id']);
+            $mediaState = $this->mediaState();
             return [
                 'content' => $this->pdo->query('SELECT * FROM content ORDER BY id')->fetchAll(),
                 'structured_content' => $structured,
@@ -2173,7 +2174,8 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
                 'redirects' => $this->pdo->query('SELECT * FROM cms_redirects ORDER BY id')->fetchAll(),
                 'plugin_state' => ($plugins = $this->pluginState()) === null ? [] : [['id'=>1, 'state'=>$plugins]],
                 'calculator_state' => ($calculators = $this->optionalCalculatorState()) === null ? [] : [['id'=>1, 'state'=>$calculators]],
-            ] + ($ready ? ['structured_versions' => $this->pdo->query('SELECT * FROM cms_structured_versions ORDER BY id')->fetchAll()] : []);
+            ] + ($ready ? ['structured_versions' => $this->pdo->query('SELECT * FROM cms_structured_versions ORDER BY id')->fetchAll()] : [])
+              + ($mediaState !== null ? ['media_state'=>$mediaState] : []);
         });
     }
 
@@ -2198,6 +2200,18 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
                 }
             }
             $data = $backup['data'];
+            if (isset($data['media_state'])) {
+                if (!$this->tableExists('cms_media_state')) {
+                    throw new StorageException('CMS-09-Medienbibliothek nicht vorbereitet.');
+                }
+                $currentMedia = $this->mediaState();
+                if ($currentMedia !== null && $currentMedia['items'] !== []) {
+                    throw new InvalidArgumentException('Das Ziel enthält bereits Medien.');
+                }
+                $mediaState = starterMediaState($data['media_state']);
+                $media = $this->pdo->prepare('UPDATE cms_media_state SET revision=?,payload=? WHERE id=1');
+                $media->execute([$mediaState['revision'],json_encode($mediaState, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+            }
             if (($data['plugin_state'] ?? []) !== []) {
                 $current = $this->pluginState();
                 if ($current === null) { throw new StorageException('Bitte zuerst bin/migrate-plugins.php ausführen.'); }
@@ -2216,6 +2230,7 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
             $counts = $this->restoreSqlContentData($data);
             $counts += $this->restoreSqlHistoryData($data);
             $counts['structured_versions'] = $this->restoreStructuredVersionData($data);
+            $counts['media'] = isset($data['media_state']) ? count($data['media_state']['items']) : 0;
             $siteName = $backup['settings']['site_name'] ?? null;
             if (is_string($siteName) && $siteName !== '') {
                 $update = $this->pdo->prepare('UPDATE starter_settings SET site_name=? WHERE id=1');
@@ -2333,6 +2348,8 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
         foreach (['relations'=>'cms_structured_relations','versions'=>'cms_content_versions','redirects'=>'cms_redirects'] as $key => $table) {
             $counts[$key] = (int)$this->pdo->query('SELECT COUNT(*) FROM ' . $table)->fetchColumn();
         }
+        $mediaState = $this->mediaState();
+        $counts['media'] = $mediaState === null ? 0 : count($mediaState['items']);
         return ['storage'=>$this->backupStorageName(),'schema_version'=>1,'counts'=>$counts,'status'=>$status];
     }
 
