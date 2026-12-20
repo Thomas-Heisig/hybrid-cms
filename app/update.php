@@ -102,18 +102,88 @@ final class UpdateChecker
         }
     }
 
+    public function localCommit(): string
+    {
+        $current = trim(($this->git)(['rev-parse', '--verify', 'HEAD'], false));
+        if (!preg_match('/\A[0-9a-f]{40,64}\z/D', $current)) {
+            throw new \RuntimeException('Der lokale Git-Stand konnte nicht bestimmt werden.');
+        }
+        return $current;
+    }
+
+    /** @return list<string> */
+    public function recentLog(): array
+    {
+        $directory = $this->privateDirectory() . DIRECTORY_SEPARATOR . 'log';
+        $path = $directory . DIRECTORY_SEPARATOR . 'update.log';
+        if (is_link($directory) || is_link($path)) {
+            throw new \RuntimeException('Die Update-Logdatei ist nicht sicher.');
+        }
+        if (!file_exists($path)) { return []; }
+        $size = filesize($path);
+        if ($size === false) {
+            throw new \RuntimeException('Die Update-Logdatei kann nicht gelesen werden.');
+        }
+        $offset = max(0, $size - 65536);
+        $data = file_get_contents($path, false, null, $offset, 65536);
+        if (!is_string($data)) {
+            throw new \RuntimeException('Die Update-Logdatei kann nicht gelesen werden.');
+        }
+        if ($offset > 0) {
+            $newline = strpos($data, "\n");
+            if ($newline === false) {
+                throw new \RuntimeException('Die Update-Logdatei enthält einen zu langen Eintrag.');
+            }
+            $data = substr($data, $newline + 1);
+        }
+        $lines = array_values(array_filter(explode("\n", $data), static fn(string $line): bool => $line !== ''));
+        return array_reverse(array_slice($lines, -10));
+    }
+
+    private function verifyTagCommit(string $ref, string $expected): string
+    {
+        $directory = $this->privateDirectory() . DIRECTORY_SEPARATOR . '.update-check-' . bin2hex(random_bytes(12));
+        $old = umask(0077);
+        try { $created = mkdir($directory, 0700); } finally { umask($old); }
+        if (!$created) {
+            throw new \RuntimeException('Die private Update-Zwischenablage konnte nicht erstellt werden.');
+        }
+        try {
+            ($this->git)(['init', '--bare', '--template=', $directory], false);
+            ($this->git)([
+                '-C', $directory, 'fetch', '--no-tags', '--no-recurse-submodules', '--depth=1',
+                REPOSITORY_URL, $ref,
+            ], true);
+            $commit = trim(($this->git)(['-C', $directory, 'rev-parse', '--verify', 'FETCH_HEAD^{commit}'], false));
+            if (!preg_match('/\A[0-9a-f]{40,64}\z/D', $commit) || $commit !== $expected) {
+                throw new \RuntimeException('Der Tag verweist nicht auf den geprüften Commit oder wurde inzwischen geändert.');
+            }
+            return $commit;
+        } finally {
+            $items = new \RecursiveIteratorIterator(
+                new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS),
+                \RecursiveIteratorIterator::CHILD_FIRST,
+            );
+            foreach ($items as $item) {
+                $path = $item->getPathname();
+                if ($item->isDir() && !$item->isLink()) {
+                    if (!rmdir($path)) { throw new \RuntimeException('Die Update-Zwischenablage konnte nicht entfernt werden.'); }
+                } elseif (!unlink($path)) {
+                    throw new \RuntimeException('Die Update-Zwischenablage konnte nicht entfernt werden.');
+                }
+            }
+            if (!rmdir($directory)) {
+                throw new \RuntimeException('Die Update-Zwischenablage konnte nicht entfernt werden.');
+            }
+        }
+    }
+
     /** @return array{status:string,current_commit?:string,commit?:string,version?:string,available?:bool,summary?:string,error?:string} */
     public function check(): array
     {
         try {
             $config = $this->configuration();
-            if ($config['ref_type'] !== 'branch') {
-                throw new \RuntimeException('Die Prüfung von Tags und Releases ist noch nicht verfügbar.');
-            }
-            $current = trim(($this->git)(['rev-parse', '--verify', 'HEAD'], false));
-            if (!preg_match('/\A[0-9a-f]{40,64}\z/D', $current)) {
-                throw new \RuntimeException('Der lokale Git-Stand konnte nicht bestimmt werden.');
-            }
+            $current = $this->localCommit();
             $ref = ($config['ref_type'] === 'branch' ? 'refs/heads/' : 'refs/tags/') . $config['ref_name'];
             $output = ($this->git)([
                 'ls-remote', '--exit-code', REPOSITORY_URL, $ref, $ref . '^{}',
@@ -127,6 +197,9 @@ final class UpdateChecker
             $commit = $refs[$ref . '^{}'] ?? $refs[$ref] ?? null;
             if ($commit === null) {
                 throw new \RuntimeException('Die konfigurierte Referenz wurde im Repository nicht gefunden.');
+            }
+            if ($config['ref_type'] !== 'branch') {
+                $commit = $this->verifyTagCommit($ref, $commit);
             }
             $result = [
                 'status' => 'success', 'current_commit' => $current, 'commit' => $commit,

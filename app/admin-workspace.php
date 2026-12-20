@@ -12,6 +12,7 @@ function adminWorkspaceLinks(): array
         'weiterleitungen' => ['Weiterleitungen', 'admin.php?bereich=weiterleitungen', 'Alte Adressen pflegen und WordPress-Weiterleitungen importieren.'],
         'sicherung' => ['Sicherung', 'admin.php?bereich=sicherung', 'Backups exportieren, prüfen und in einer leeren Instanz wiederherstellen.'],
         'erweiterungen' => ['Erweiterungen', 'admin.php?bereich=erweiterungen', 'Geprüfte Erweiterungen installieren, aktivieren und entfernen.'],
+        'updates' => ['Updates', 'admin.php?bereich=updates', 'Die konfigurierte Update-Quelle prüfen.'],
         'pruefung' => ['Website prüfen', 'verify-sites.php', 'Die veröffentlichte Website anhand ihrer Zielkonfiguration prüfen.'],
     ];
 }
@@ -26,6 +27,7 @@ function adminWorkspaceSection(array $query, mixed $action): string
         'save-redirect', 'delete-redirect', 'import-redirects' => 'weiterleitungen',
         'export-backup', 'validate-backup', 'restore-backup' => 'sicherung',
         'install-plugin', 'enable-plugin', 'disable-plugin', 'remove-plugin' => 'erweiterungen',
+        'check-update' => 'updates',
         default => null,
     };
     if ($fromAction !== null) {
@@ -39,7 +41,7 @@ function adminWorkspaceSection(array $query, mixed $action): string
         default => $query['bereich'] ?? null,
     };
     if ($fromLink === 'rechner' && \HybridCms\Calculator\enabled()) { return 'rechner'; }
-    return in_array($fromLink, ['inhalte','struktur','medien','weiterleitungen','sicherung','erweiterungen'], true) ? $fromLink : 'uebersicht';
+    return in_array($fromLink, ['inhalte','struktur','medien','weiterleitungen','sicherung','erweiterungen','updates'], true) ? $fromLink : 'uebersicht';
 }
 
 function adminWorkspaceNavigation(string $active): void

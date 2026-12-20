@@ -141,6 +141,19 @@ if ($mode === 'withdraw') {
     if ($mode === 'check') {
         require_once __DIR__ . '/../app/admin-structured.php';
         $invalid = ":::cms10\n:::lernbaustein\nTitel: Unvollständig\n:::";
+        $rejected = false;
+        try {
+            $store->saveStructuredItem($chapter->id, $chapter->version, [
+                'type'=>'chapter', 'status'=>'draft', 'slug'=>'kapitel-natur',
+                'title'=>'Fehlerhaft', 'summary'=>'', 'body'=>$invalid,
+            ], []);
+        } catch (InvalidArgumentException) {
+            $rejected = true;
+        }
+        $unchanged = $store->structuredItemBySlug('kapitel-natur', false);
+        checkSearch($rejected && $unchanged !== null && $unchanged->version === $chapter->version
+            && $unchanged->body === $chapter->body,
+            'Ungültige Kapitel müssen auch direkt beim Speichern ohne Änderungen abgelehnt werden.');
         $attempt = \HybridCms\AdminStructured\handleAction($store, 'save-structured', [
             'structured_id'=>'0', 'structured_version'=>'0', 'structured_type'=>'chapter',
             'structured_slug'=>'fehlerhaft', 'structured_title'=>'Fehlerhaft', 'structured_summary'=>'',

@@ -1,26 +1,44 @@
 # Automatische Updates
 
-**Status: nicht implementiert.** Die folgenden Angaben beschreiben die
-Anforderungen; es gibt noch keinen Update-Befehl und keine Update-Funktion
-in der Redaktion.
+**Status: nur die manuelle Update-Prüfung ist implementiert.** Anwendung und
+Rollback sind nicht implementiert und melden ausdrücklich einen Fehler. In
+der Redaktion ist die Anwendung deaktiviert.
 
 ## Quelle und Konfiguration
 
-Vorgesehen ist eine lokale Konfiguration außerhalb von `public/`, etwa
-`var/update.json`. Sie muss die fest erlaubte öffentliche Repository-Adresse
+Die lokale Konfiguration `var/update.json` liegt außerhalb von `public/`.
+Sie muss die fest erlaubte öffentliche Repository-Adresse
 `https://github.com/Thomas-Heisig/hybrid-cms.git`, den Referenztyp (`branch`,
 `tag` oder `release`) und den Namen dieser Referenz enthalten. Eine andere
 Repository-Adresse oder fehlende Pflichtangaben müssen zum Abbruch führen.
 Zugangsdaten und andere Geheimnisse gehören nicht in die Update-Konfiguration.
+Beispiel:
 
-Eine automatische Prüfung ist optional und standardmäßig ausgeschaltet.
-Eine Prüfung allein darf niemals ein Update anwenden. Insbesondere darf ein
-Aufruf keine andere Quelle oder Referenz als die konfigurierte auswählen.
+```json
+{
+  "repository_url": "https://github.com/Thomas-Heisig/hybrid-cms.git",
+  "ref_type": "branch",
+  "ref_name": "main",
+  "auto_check": false
+}
+```
+
+Eine automatische Prüfung ist noch nicht implementiert; `auto_check` muss
+fehlen oder `false` sein. `check_interval` und `rollback_dir` können für
+spätere Implementierungen angegeben werden, haben derzeit aber keine Wirkung.
+Eine Prüfung allein wendet niemals ein Update an. Sie fragt ausschließlich
+die konfigurierte Branch- oder Tag-Referenz der fest erlaubten HTTPS-Adresse
+ab, ohne Git-Zugangsdaten oder Umleitungen zu verwenden. Ein Release wird
+anhand seines Git-Tags geprüft. Tags werden in einem privaten temporären
+Repository zusätzlich auf den referenzierten Commit geprüft.
 
 ## Prüfung, Anwendung und Wiederherstellung
 
-- Die Prüfung soll lokalen Stand, verfügbaren Commit und, soweit verfügbar,
-  eine Änderungszusammenfassung anzeigen. Netzwerkfehler müssen sichtbar sein.
+- Die Prüfung zeigt den lokalen Git-Commit und den verfügbaren Commit an.
+  Sie erfordert Git und einen Git-Checkout; nicht eingecheckte Änderungen
+  werden dabei nicht als eigener Stand berücksichtigt. Eine
+  Änderungszusammenfassung ist noch nicht verfügbar. Netzwerkfehler werden
+  gemeldet.
 - Die Anwendung soll erst nach expliziter Bestätigung erfolgen und zuvor
   lokale Änderungen an den betroffenen Programmdateien erkennen, statt sie
   stillschweigend zu überschreiben.
@@ -33,11 +51,12 @@ Aufruf keine andere Quelle oder Referenz als die konfigurierte auswählen.
   Webroots mit Zeit und Ergebnis protokolliert werden, ohne Zugangsdaten
   oder Geheimnisse zu protokollieren.
 
-Die beabsichtigte CLI ist `php bin/update.php --check`,
-`php bin/update.php --apply` beziehungsweise
-`php bin/update.php --rollback <backup-id>`. Fehler sollen Exit-Code 1 liefern.
-In der Redaktion sind eine Statusanzeige, Prüfung und bestätigte Anwendung
-vorgesehen.
+`php bin/update.php --check` führt nur die Prüfung aus. Die Aufrufe
+`php bin/update.php --apply` und `php bin/update.php --rollback <backup-id>`
+melden derzeit einen Fehler und verändern keine Programmdateien. Fehler
+liefern Exit-Code 1. In der Redaktion zeigt **Updates** die konfigurierte
+Quelle, den Git-Stand und die letzten Log-Einträge; dort kann die Prüfung
+manuell ausgelöst werden. Ein Update lässt sich dort noch nicht anwenden.
 
 ## Schutz lokaler Daten und Kompatibilität
 
@@ -74,6 +93,7 @@ Zielstand und den Grund für eine fehlende Installierbarkeit anzeigen.
 
 Derzeit gibt es weder ein solches Manifest noch eine Implementierung seiner
 Prüfung; bestehende Repository-Stände sind daher nicht automatisch freigegeben.
+Die Update-Prüfung beurteilt die Kompatibilität noch nicht.
 
 Die Beschränkung auf eine fest erlaubte Quelle und eine konfigurierte
 Referenz verhindert, dass die Update-Funktion versehentlich einen anderen

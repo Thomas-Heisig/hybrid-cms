@@ -41,6 +41,13 @@ assertCms10(str_contains($html, 'href="#abschnitt-2"') && str_contains($html, 'i
     && str_contains($html, '10 Minuten') && str_contains($html, 'Bäume bestimmen')
     && str_contains($html, '&lt;script&gt;') && !str_contains($html, '<script>'),
     'Inhaltsverzeichnis, Lernfelder oder HTML-Escaping.');
+$singleHeading = str_replace("## Vertiefung\n", '', str_replace('#abschnitt-2', '#abschnitt-1', $body));
+$singleHtml = renderLearningChapter($singleHeading);
+assertCms10(str_contains($singleHtml, 'In diesem Kapitel')
+    && str_contains($singleHtml, 'href="#abschnitt-1"') && str_contains($singleHtml, 'id="abschnitt-1"'),
+    'Ein Kapitel mit einer Überschrift benötigt ein Inhaltsverzeichnis.');
+assertCms10(tableOfContents("# Überschrift\nText", 'structured') === '',
+    'Das bisherige Inhaltsverzeichnis anderer Inhalte muss unverändert bleiben.');
 
 foreach ([
     str_replace('Dauer: 10', 'Dauer: 0', $body),

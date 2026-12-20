@@ -48,9 +48,9 @@ document.querySelectorAll('[data-learning-builder]').forEach((builder) => {
             duration?.focus();
             return;
         }
-        const existing = body.value.trim();
-        const marked = /^:::cms10(?:\r\n|\r|\n|$)/.test(existing);
-        if (!marked && existing && !window.confirm('Den vorhandenen Text als Lernkapitel formatieren?')) {
+        const existing = body.value;
+        const marked = /^:::cms10(?:\r\n|\r|\n|$)/.test(existing.trimStart());
+        if (!marked && existing.trim() && !window.confirm('Den vorhandenen Text als Lernkapitel formatieren?')) {
             return;
         }
         const text = marked ? existing : `:::cms10\n${existing}`;
@@ -63,7 +63,7 @@ document.querySelectorAll('[data-learning-builder]').forEach((builder) => {
             return;
         }
         const lines = fields.map((field) => `${field.dataset.learningField}: ${field.value.trim()}`);
-        body.value = `${text.trimEnd()}\n\n:::lernbaustein\n${lines.join('\n')}\n:::`;
+        body.value = `${text}\n\n:::lernbaustein\n${lines.join('\n')}\n:::`;
         fields.forEach((field) => { field.value = ''; });
         feedback.textContent = 'Lernbaustein eingefügt. Bitte das Kapitel speichern.';
         body.focus();

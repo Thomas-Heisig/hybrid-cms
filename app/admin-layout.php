@@ -18,6 +18,7 @@ function adminNavItems(): array
         'weiterleitungen' => ['Weiterleitungen', 'admin.php?bereich=weiterleitungen', 'redirects'],
         'sicherung' => ['Sicherung', 'admin.php?bereich=sicherung', 'backup'],
         'erweiterungen' => ['Erweiterungen', 'admin.php?bereich=erweiterungen', 'plugins'],
+        'updates' => ['Updates', 'admin.php?bereich=updates', 'verify'],
         'pruefung' => ['Website prüfen', 'verify-sites.php', 'verify'],
     ];
     if (\HybridCms\Calculator\enabled()) {

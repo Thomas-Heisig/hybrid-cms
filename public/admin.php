@@ -13,6 +13,7 @@ require_once __DIR__ . '/../app/admin-workspace.php';
 require_once __DIR__ . '/../app/admin-structured.php';
 require_once __DIR__ . '/../app/admin-calculator.php';
 require_once __DIR__ . '/../app/admin-media.php';
+require_once __DIR__ . '/../app/update.php';
 starterHeaders(true);
 
 function starter_action(string $action): void
@@ -93,6 +94,7 @@ try {
     $structuredResult = [];
     $calculatorResult = [];
     $mediaResult = [];
+    $updateResult = null;
     $versionHistory = [];
     $restoreResult = null;
     $redirectNotice = '';
@@ -122,6 +124,12 @@ try {
             $_SESSION = [];
             session_destroy();
             redirect('admin.php');
+        } elseif ($action === 'check-update' && $authenticated) {
+            $updateResult = \HybridCms\Update\checkForUpdate();
+            if ($updateResult['status'] !== 'success') {
+                http_response_code(422);
+                $error = $updateResult['error'];
+            }
         } elseif ($action === 'export-backup' && $authenticated) {
             $options = [
                 'contents' => ($_POST['backup_contents'] ?? null) === '1',
@@ -393,6 +401,7 @@ try {
         'weiterleitungen' => ['Weiterleitungen', 'Alte Adressen pflegen und WordPress-Weiterleitungen importieren.'],
         'sicherung' => ['Sicherung', 'Backups exportieren, prüfen und in einer leeren Instanz wiederherstellen.'],
         'erweiterungen' => ['Erweiterungen', 'Geprüfte Erweiterungen aus dem Katalog installieren, aktivieren und entfernen.'],
+        'updates' => ['Updates', 'Die festgelegte Update-Quelle prüfen.'],
     ];
     [$sectionTitle, $sectionSubtitle] = $sectionTitles[$adminSection] ?? $sectionTitles['uebersicht'];
     adminShellStart($sectionTitle, $adminSection, $store->name(), $sectionSubtitle);
@@ -411,6 +420,59 @@ try {
     }
     if ($adminSection === 'uebersicht') {
         adminWorkspaceOverview();
+    }
+    if ($adminSection === 'updates') {
+        $checker = new \HybridCms\Update\UpdateChecker(dirname(__DIR__));
+        $updateConfig = null;
+        $updateCommit = null;
+        $updateLog = null;
+        $updateStatusErrors = [];
+        try {
+            $updateConfig = $checker->configuration();
+        } catch (RuntimeException $problem) {
+            $updateStatusErrors[] = $problem->getMessage();
+        }
+        try {
+            $updateCommit = $checker->localCommit();
+        } catch (RuntimeException $problem) {
+            $updateStatusErrors[] = $problem->getMessage();
+        }
+        try {
+            $updateLog = $checker->recentLog();
+        } catch (RuntimeException $problem) {
+            $updateStatusErrors[] = $problem->getMessage();
+        }
+        adminPageHeader('Updates', 'Update-Prüfung und Update-Anwendung sind getrennt.');
+        ?>
+<section class="admin-card">
+<header class="admin-card-header"><h2>Update-Status</h2></header>
+<div class="admin-card-body">
+<p>Lokale Konfiguration, Daten und Zugangsdaten bleiben unverändert.</p>
+<?php foreach ($updateStatusErrors as $problem): ?><?php adminAlert($problem); ?><?php endforeach; ?>
+<?php if ($updateConfig !== null): ?>
+<dl class="admin-status-list">
+<div><dt>Quelle</dt><dd><?= h($updateConfig['repository_url']) ?></dd></div>
+<div><dt>Referenz</dt><dd><?= h($updateConfig['ref_type'] . ': ' . $updateConfig['ref_name']) ?></dd></div>
+</dl>
+<?php endif; ?>
+<?php if ($updateCommit !== null): ?><p>Aktueller Commit: <code><?= h($updateCommit) ?></code></p><?php endif; ?>
+<form method="post" class="admin-form" action="admin.php?bereich=updates">
+<?php starter_action('check-update'); ?>
+<button type="submit" class="admin-button">Nach Update prüfen</button>
+</form>
+<?php if ($updateResult !== null && $updateResult['status'] === 'success'): ?>
+<p role="status"><?= $updateResult['available'] ? 'Neuer Stand verfügbar:' : 'Kein neuer Stand:' ?> <?= h($updateResult['commit']) ?></p>
+<p><?= h($updateResult['summary']) ?></p>
+<?php endif; ?>
+<p class="admin-field-help">Die Anwendung und Wiederherstellung sind noch nicht verfügbar; es werden keine Programmdateien verändert.</p>
+<button type="button" class="admin-button" disabled>Update anwenden</button>
+<h3>Letzte Log-Einträge</h3>
+<?php if ($updateLog === []): ?><p>Keine Einträge vorhanden.</p><?php elseif ($updateLog !== null): ?>
+<ul><?php foreach ($updateLog as $line): ?><li><code><?= h($line) ?></code></li><?php endforeach; ?></ul>
+<?php endif; ?>
+</div>
+</section>
+<?php
     }
     if ($adminSection === 'inhalte') {
         $filter = filter_var($_GET['bearbeiten'] ?? null,FILTER_VALIDATE_INT);

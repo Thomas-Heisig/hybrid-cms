@@ -26,8 +26,16 @@ def run_test(backend, php):
         run(php, home, "tests/q-01-suche.php", "check", env=env)
         with serve(php, home, env) as host:
             client = Client(host)
+            status, page, _ = client.request("/structured.php?type=chapter&topic=natur")
+            check(status == 200 and "<h1>Bibliothek</h1>" in page and "Ökologie" in page
+                  and "kapitel-technik" not in page, "Public library topic filter failed.")
+            status, page, _ = client.request("/structured.php?slug=kapitel-natur")
+            check(status == 200 and 'href="#abschnitt-2"' in page and 'id="abschnitt-2"' in page
+                  and "Blattbestimmung" in page and "10 Minuten" in page,
+                  "Published learning chapter or its anchor is missing.")
             status, page, _ = client.request("/suche")
-            check(status == 200 and "mindestens zwei Zeichen" in page and "Natur (1)" in page,
+            check(status == 200 and "mindestens zwei Zeichen" in page and "Natur (1)" in page
+                  and 'href="structured.php?type=chapter">Bibliothek</a>' in page,
                   "Initial search form or public topic facets missing.")
             status, page, _ = client.request("/suche?q=BAEUME&topic=natur")
             check(status == 200 and "Ökologie" in page and "Natur (1)" in page
@@ -50,10 +58,16 @@ def run_test(backend, php):
             status, page, _ = client.request("/suche?q=baeume&topic=natur")
             check(status == 200 and "Ökologie" in page and "NEUER GEHEIMER" not in page,
                   "Unpublished working revision leaked into search.")
+            status, page, _ = client.request("/structured.php?slug=kapitel-natur")
+            check(status == 200 and "Blattbestimmung" in page and "NEUER GEHEIMER" not in page,
+                  "Unpublished working revision leaked into the public chapter.")
             run(php, home, "tests/q-01-suche.php", "withdraw", env=env)
             status, page, _ = client.request("/suche?q=baeume&topic=natur")
             check(status == 200 and "Keine Treffer" in page and "Ökologie" not in page
                   and "Natur (0)" in page, "Withdrawn item remained in HTTP search.")
+            status, page, _ = client.request("/structured.php?slug=kapitel-natur")
+            check(status == 404 and "Blattbestimmung" not in page,
+                  "Withdrawn chapter remained publicly accessible.")
     print(f"{backend}: search, facets and public visibility passed.")
 
 
