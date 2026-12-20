@@ -58,7 +58,9 @@ function starter_public_base_url(): ?string
 /** The supplied record must be the same publicPage() projection already rendered in HTML. */
 function starter_page_metadata(string $name, bool $home, ?array $published): ?array
 {
-    if ((!$home && $published === null) || http_response_code() >= 400) { return null; }
+    if (($published !== null && !\HybridCms\Content\isPubliclyVisible($published)) ||
+        (!$home && $published === null) ||
+        http_response_code() >= 400) { return null; }
     $base = starter_public_base_url();
     if ($base === null) { return null; }
     if ($home && $published === null) {
@@ -96,25 +98,32 @@ function starter_page_metadata(string $name, bool $home, ?array $published): ?ar
         JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)];
 }
 
-function starter_page(string $title, bool $schemaHome = false, ?array $schemaContent = null): void
+function starter_page(
+    string $title,
+    bool $schemaHome = false,
+    ?array $schemaContent = null,
+    bool $isPreview = false,
+): void
 {
     $name = starter_storage()->name();
-    $metadata = starter_page_metadata($name, $schemaHome, $schemaContent); ?>
+    $metadata = $isPreview ? null : starter_page_metadata($name, $schemaHome, $schemaContent); ?>
 <!doctype html>
 <html lang="de">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= h($title . ' · ' . $name) ?></title>
+<?php if ($isPreview) { echo '<meta name="robots" content="noindex,nofollow">' . PHP_EOL; } ?>
 <?php if ($metadata !== null) { echo '<link rel="canonical" href="' . h($metadata['url']) . '">' . PHP_EOL .
     '<script type="application/ld+json">' . $metadata['json'] . '</script>' . PHP_EOL; } ?><link rel="stylesheet" href="assets/style.css">
 <link rel="stylesheet" href="assets/cms.css">
 <link rel="stylesheet" href="assets/starter.css">
 </head>
-<body class="theme-stone starter">
+<body class="theme-stone starter"<?= $isPreview ? ' data-preview="true"' : '' ?>>
 <a class="skip" href="#inhalt">Zum Inhalt springen</a>
 <header class="header"><a class="brand" href="index.php"><?= h($name) ?></a></header>
 <main id="inhalt" class="starter-main" tabindex="-1">
+<?php if ($isPreview) { echo '<aside class="preview-banner" role="status">Entwurfsvorschau · nicht veröffentlicht · diese Ansicht ändert den Status nicht</aside>' . PHP_EOL; } ?>
 <?php
 }
 

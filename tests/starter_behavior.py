@@ -249,6 +249,32 @@ def exercise(root, sessions, env, php, backend):
         draft = writer.editor(location)
         check(draft["version"] == 1, "A missing-CSRF attempt or other phantom write changed the revision")
         verify_visibility(guest, hidden=(TITLE, "Synthetic draft body"))
+        preview_path = f"preview.php?id={draft['id']}&version={draft['version']}"
+        denied_preview = guest.request(preview_path)
+        check(denied_preview[0] == 404 and TITLE not in denied_preview[1]
+              and "Synthetic draft body" not in denied_preview[1],
+              "Unauthenticated preview exposed a draft")
+        content_path = root / "var" / ("content.json" if driver == "json" else "site.sqlite")
+        before_preview = content_path.read_bytes()
+        preview = writer.request(preview_path)
+        check(preview[0] == 200 and TITLE in preview[1] and "Synthetic draft body" in preview[1],
+              "Authenticated editor did not see the saved draft in the site layout")
+        for marker in ('data-preview="true"', 'name="robots" content="noindex,nofollow"',
+                       "Entwurfsvorschau", "class=\"starter-main\""):
+            check(marker in preview[1], f"Preview context or real layout marker missing: {marker}")
+        check("application/ld+json" not in preview[1] and 'rel="canonical"' not in preview[1],
+              "Preview exposed public canonical or structured metadata")
+        check(preview[2].get("Cache-Control") == "no-store",
+              f"Preview was cached: Cache-Control={preview[2].get('Cache-Control')!r}")
+        check("noindex" in preview[2].get("X-Robots-Tag", ""),
+              f"Preview response is not noindex: {preview[2].get('X-Robots-Tag')!r}")
+        check(content_path.read_bytes() == before_preview, "Opening preview changed stored content")
+        verify_visibility(guest, hidden=(TITLE, "Synthetic draft body"))
+        editor_after_preview = writer.request(location)
+        editor_preview_href = preview_path.replace("&", "&amp;")
+        check(f'href="{editor_preview_href}" target="_blank"' in editor_after_preview[1]
+              and " (Entwurf)</li>" in editor_after_preview[1],
+              "Preview link missing from editor or preview changed the draft status")
 
         # Two PHP dev servers listen on distinct loopback ports so the requests
         # can really overlap, without session locking serializing one browser.
@@ -280,6 +306,10 @@ def exercise(root, sessions, env, php, backend):
 
             published = second.editor(location)
             check(published["version"] == draft["version"] + 1, "The rejected edit changed the stored revision")
+            check(second.request(preview_path)[0] == 404,
+                  "A stale preview version exposed a newer published revision")
+            check(second.request(f"preview.php?id={published['id']}&version={published['version']}")[0] == 404,
+                  "Published content remained accessible through the draft preview route")
             withdrawn = second.request(location, save_form(published, body=winner[3]))
             check(withdrawn[0] == 303, "Published article could not be withdrawn through the editor")
             verify_visibility(guest, hidden=(TITLE, winner[3], stale[3]))

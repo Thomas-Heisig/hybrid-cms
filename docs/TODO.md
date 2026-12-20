@@ -8,7 +8,7 @@ Diese nummerierten Aufgaben sind die **Umsetzungsreihenfolge**. Der Funktionskat
 
 ### P0 · Veröffentlichen und betreiben können
 
-- [ ] **CMS-01 · Entwurfsvorschau.** Die Redaktion sieht die aktuelle oder gespeicherte Entwurfsfassung im echten Seitenlayout. **Abnahme:** Ohne Anmeldung bleibt die Vorschau unerreichbar; der Entwurf fehlt in HTML-Listen, Suche, API, Schema.org und statischem Export. Öffnen der Vorschau ändert den Status nicht.
+- [x] **CMS-01 · Entwurfsvorschau.** Die Redaktion sieht die gespeicherte Entwurfsfassung im echten Seitenlayout. Ohne gültige Sitzung, bei veralteter Fassung oder nach Veröffentlichung liefert die geschützte Route nur 404. Öffnen ist ein lese-only Vorgang. Öffentliche HTML-, API-, Schema.org- und statische Demo-Ausgaben filtern Entwürfe; Suche ist noch nicht implementiert. [Spec & Abnahme](cms-01-entwurfsvorschau.md), [Nutzungsanleitung](cms-01-readme.md).
 - [x] **CMS-02 · Barrierefreiheitscheck vor Freigabe.** Überschriftenfolge, Linktexte sowie informative und dekorative Bilder im Editor prüfen. **Abnahme:** Ein informatives Bild ohne Alt-Text wird vor Veröffentlichung beanstandet; ein bewusst dekoratives Bild wird mit `alt=""` ausgegeben. Hinweise sind per Tastatur erreichbar; Mobilansicht und Fokus werden manuell geprüft. [Checkliste](freigabecheck.md), [Nutzungsanleitung](freigabecheck-readme.md).
 - [ ] **CMS-03 · Typen, Themen und Beziehungen.** Leistungen, Referenzen, Projekte, Kapitel und Quellen als strukturierte Datensätze verknüpfen. **Abnahme:** Dieselbe Referenz ist ohne Textkopie in zwei Themen auffindbar. Ein zurückgezogener Datensatz verschwindet beim nächsten Abruf aus den dynamischen Ausgaben und nach der nächsten Veröffentlichung aus dem statischen Export; im Editor bleibt die Beziehung nachvollziehbar.
 - [ ] **CMS-04 · Fassungen vergleichen und wiederherstellen.** Beim Speichern Fassungen mit Datum und Änderung speichern; ältere Fassung vergleichen und als Entwurf wiederherstellen. **Abnahme:** Eine Wiederherstellung ändert weder die aktuelle öffentliche Fassung noch überschreibt sie zwischenzeitliche Bearbeitungen.
@@ -148,6 +148,7 @@ Diese nummerierten Aufgaben sind die **Umsetzungsreihenfolge**. Der Funktionskat
 - [ ] Custom Code und isolierte Plugins mit Sandboxing unterstützen.
 - [x] PHP-Lint, HTTP-Verhalten mit JSON/SQLite/MariaDB, API- und JSON-LD-Prüfungen sowie reproduzierbarer Pages-Demo-Build in GitHub Actions.
 - [ ] Für echte Installationen einen vom Demo-Deploy getrennten Release-, Sicherungs- und Rollback-Prozess dokumentieren. Live-Verifikation muss erwarteten Inhalt und kanonischen Host prüfen, nicht bloß HTTP 200.
+- [ ] Automatische Updates aus dem fest konfigurierten öffentlichen Git-Repository ermöglichen. **Abnahme:** Nur die erlaubte Repository-Quelle und ein festgelegter Branch oder Release werden aktualisiert; Update-Ergebnis und Fehler sind nachvollziehbar, vorherige Dateien lassen sich wiederherstellen, und lokale Konfiguration, Daten sowie Zugangsdaten bleiben unverändert und werden nicht veröffentlicht.
 - [ ] Staging- und Produktionsumgebungen definieren und betreiben.
 - [ ] Container/Kubernetes, horizontale Skalierung und Multi-Region-Betrieb unterstützen.
 - [ ] Monitoring, Logging, APM und Uptime/SLA etablieren.

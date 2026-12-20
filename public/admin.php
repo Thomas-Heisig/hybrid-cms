@@ -124,6 +124,9 @@ try {
 <?php endforeach; ?>
 </select></label>
 <label>Sichtbarkeit<select name="status"><option value="draft" <?= $item['status']==='draft' ? 'selected' : '' ?>>Entwurf</option><option value="published" <?= $item['status']==='published' ? 'selected' : '' ?>>Veröffentlicht</option></select></label>
+<?php if ((int)$item['id'] > 0 && $item['status'] === 'draft'): ?>
+<p><a class="preview-link" href="preview.php?id=<?= (int)$item['id'] ?>&amp;version=<?= (int)$item['version'] ?>" target="_blank" rel="noopener">Gespeicherten Entwurf in der Vorschau öffnen</a></p>
+<?php endif; ?>
 <button>Speichern</button>
 </form>
 <section class="release-check" id="freigabecheck" aria-labelledby="freigabecheck-title">

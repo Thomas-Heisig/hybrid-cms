@@ -9,6 +9,8 @@ Hier liegt die zentrale Dokumentation des Hybrid CMS. Die [README im Repository]
 | [Hilfe für Redaktion und Betrieb](help/README.md) | Einstieg für Bedienungs- und spätere Hilfeartikel |
 | [Lese-API v1](content-api.md) | Freigabe, Datenumfang, Abfragen und Grenzen |
 | [Schema.org und Canonical-URLs](structured-data.md) | Strukturierte Daten und öffentliche Website-Adresse |
+| [CMS-01 · Entwurfsvorschau](cms-01-entwurfsvorschau.md) | Architektur, öffentliche Sichtbarkeitsgrenze und Abnahmekriterien |
+| [CMS-01 verwenden](cms-01-readme.md) | Vorschau für gespeicherte Entwürfe öffnen |
 | [Freigabecheck-Checkliste](freigabecheck.md) | Manuelle Prüfung von Struktur, Links, Bildern und Vorschau |
 | [Freigabecheck verwenden](freigabecheck-readme.md) | Anleitung zum eingebauten redaktionellen Check |
 

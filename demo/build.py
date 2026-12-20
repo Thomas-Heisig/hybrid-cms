@@ -18,8 +18,9 @@ from urllib.request import urlopen
 ROOT = Path(__file__).resolve().parents[1]
 CSS = ("assets/style.css", "assets/cms.css", "assets/starter.css")
 RUNTIME = (
-    "app/bootstrap.php", "app/format.php", "app/storage.php", "app/starter.php",
-    "public/index.php", *(f"public/{css}" for css in CSS),
+    "app/bootstrap.php", "app/format.php", "app/visibility.php", "app/storage.php",
+    "app/starter.php", "app/preview.php", "public/index.php", "public/preview.php",
+    *(f"public/{css}" for css in CSS),
 )
 ARTICLES = {
     "erste-inhalte": ("erste-inhalte.html", "Eine Website, ein Inhaltsbestand"),
@@ -164,7 +165,8 @@ def render_demo():
                     status, source = request(base, "/index.php?seite=" + slug)
                     require(status == 200 and f"<h1>{title}</h1>" in source, "Ein veröffentlichter Artikel fehlt.")
                     files[file] = export_html(source).encode("utf-8")
-                for path in ("/index.php?seite=interner-testentwurf", "/admin.php", "/var/content.json"):
+                for path in ("/index.php?seite=interner-testentwurf", "/admin.php",
+                             "/preview.php?id=3&version=1", "/var/content.json"):
                     status, source = request(base, path)
                     require(status == 404 and not FORBIDDEN_FIXTURE.search(source), "Entwurf oder Privatpfad ist sichtbar.")
             finally:
@@ -176,7 +178,7 @@ def render_demo():
     require(license_path.is_file() and license_path.resolve() == license_path,
             "Die öffentliche MIT-Lizenz fehlt.")
     license_text = license_path.read_bytes()
-    require(license_text.decode("utf-8").startswith("MIT License\n") and len(license_text) < 16000,
+    require(license_text.decode("utf-8").splitlines()[0] == "MIT License" and len(license_text) < 16000,
             "Unerwarteter Lizenztext im Demo-Paket.")
     files["LICENSE.txt"] = license_text
     check_artifact(files)

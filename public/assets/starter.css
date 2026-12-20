@@ -11,6 +11,8 @@
 .starter-form button{justify-self:start;background:#403d34;color:white}
 .starter-list li{margin-block:1rem}
 .starter-footer{border-top:1px solid var(--line);padding-block:1.25rem}
+.preview-link{display:inline-block;padding:.65rem .85rem;border:1px solid #185463;border-radius:.2rem}
+.preview-banner{margin-block:0 1.5rem;padding:1rem;border:2px solid #684500;background:#fff3cd;color:#3f2d00;font-weight:700}
 .release-check{margin-block:3rem;padding-block:1.5rem;border-top:2px solid var(--line)}
 .release-manual-tests{display:grid;gap:.75rem;padding:1rem;border:1px solid #68605a}
 .starter-form .release-manual-tests label{display:flex;align-items:flex-start;gap:.65rem}

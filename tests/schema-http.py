@@ -17,8 +17,9 @@ from urllib.request import Request, urlopen
 ROOT = Path(__file__).resolve().parents[1]
 # Use the same runtime file boundary as the static demo.
 RUNTIME = (
-    "app/bootstrap.php", "app/format.php", "app/storage.php", "app/starter.php",
-    "public/index.php", "public/admin.php", "bin/setup.php",
+    "app/bootstrap.php", "app/format.php", "app/accessibility.php", "app/visibility.php", "app/storage.php",
+    "app/starter.php", "app/preview.php", "public/index.php", "public/admin.php",
+    "public/preview.php", "bin/setup.php",
 )
 BASE = "https://cms.example.test/dokumentation/"
 TITLE = 'Ein Artikel </sCrIpT><span id="metadata-fixture">Test</span>'
@@ -144,8 +145,10 @@ def positive(base, home, headers):
     for path in ("/index.php?seite=entwurf", "/index.php?seite=nicht-da", "/index.php?seite%5B%5D=bad"):
         status, page, _ = request(base, path)
         assert status == 404 and parsed(page) is None and "INTERNER_TESTINHALT" not in page
-    _, admin, admin_headers = request(base, "/admin.php")
-    assert parsed(admin) is None and "noindex" in admin_headers["X-Robots-Tag"]
+    admin_status, admin, admin_headers = request(base, "/admin.php")
+    assert admin_status == 200 and parsed(admin) is None and "noindex" in (admin_headers.get("X-Robots-Tag") or ""), (
+        f"Unexpected editor response: HTTP {admin_status}, headers={dict(admin_headers.items())}, body={admin[:160]!r}"
+    )
     return headers["Content-Security-Policy"]
 
 
@@ -165,6 +168,12 @@ def main():
                        check=True, timeout=20)
         fixture = """
         require 'app/starter.php';
+        putenv('CMS_PUBLIC_BASE_URL=https://cms.example.test/dokumentation/');
+        if (starter_page_metadata('Beispielredaktion', false, [
+            'status'=>'draft', 'type'=>'post', 'slug'=>'entwurf', 'title'=>'INTERNER_TESTINHALT'
+        ]) !== null) {
+            throw new RuntimeException('Draft metadata escaped the public visibility filter.');
+        }
         $example = ['body'=>'Nicht Teil der Metadaten.', 'body_format'=>'plain', 'excerpt'=>''];
         $s = starter_storage();
         $s->save(0, 1, array_replace($example, ['slug'=>'oeffentlich','title'=>$argv[1],

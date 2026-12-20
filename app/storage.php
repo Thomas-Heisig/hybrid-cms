@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/visibility.php';
 
 /** One immutable storage selection per exported website. No silent fallback. */
 function starter_private(): string
@@ -196,8 +197,6 @@ final class StarterJsonStorage implements StarterStorage
 {
     public function __construct(private string $installation) {}
 
-    private static function published(array $row): bool { return ($row['status'] ?? null) === 'published'; }
-
     public static function initialize(string $name, string $installation): void
     {
         starter_locked('content.lock',LOCK_EX,static function() use ($name,$installation): void {
@@ -251,7 +250,10 @@ final class StarterJsonStorage implements StarterStorage
     public function contents(bool $public): array
     {
         return $this->access(false,static function(array $s) use ($public): array {
-            $rows = $public ? array_values(array_filter($s['content'],static fn(array $row) => self::published($row))) : $s['content'];
+            $rows = $public ? array_values(array_filter(
+                $s['content'],
+                static fn(array $row): bool => \HybridCms\Content\isPubliclyVisible($row),
+            )) : $s['content'];
             usort($rows,$public
                 ? static fn(array $a,array $b) => strcmp($b['published_at'],$a['published_at']) ?: ($b['id'] <=> $a['id'])
                 : static fn(array $a,array $b) => $b['id'] <=> $a['id']);
@@ -264,8 +266,10 @@ final class StarterJsonStorage implements StarterStorage
     {
         return $this->access(false,static function(array $s) use ($slug): ?array {
             foreach ($s['content'] as $row) {
-                if ($row['slug'] === $slug && self::published($row)) {
-                    return array_intersect_key($row,array_flip(['id','type','title','excerpt','body','body_format','published_at','slug']));
+                if ($row['slug'] === $slug && \HybridCms\Content\isPubliclyVisible($row)) {
+                    return array_intersect_key($row,array_flip([
+                        'id','type','title','excerpt','body','body_format','published_at','slug','status',
+                    ]));
                 }
             }
             return null;
@@ -281,7 +285,8 @@ final class StarterJsonStorage implements StarterStorage
             $window = [];
             $keys = array_flip(['id', 'slug', 'type', 'title', 'excerpt']);
             foreach ($s['content'] as $row) {
-                if (!self::published($row) || $row['id'] <= $after || ($type !== null && $row['type'] !== $type)) {
+                if (!\HybridCms\Content\isPubliclyVisible($row) ||
+                    $row['id'] <= $after || ($type !== null && $row['type'] !== $type)) {
                     continue;
                 }
                 $id = $row['id'];
@@ -301,7 +306,7 @@ final class StarterJsonStorage implements StarterStorage
     {
         return $this->access(false, static function(array $s) use ($id): ?array {
             foreach ($s['content'] as $row) {
-                if ($row['id'] === $id && self::published($row)) {
+                if ($row['id'] === $id && \HybridCms\Content\isPubliclyVisible($row)) {
                     return array_intersect_key($row, array_flip(['id', 'slug', 'type', 'title', 'excerpt']));
                 }
             }
@@ -436,40 +441,60 @@ final class StarterSqlStorage implements StarterStorage
 
     public function contents(bool $public): array
     {
-        return $this->pdo->query($public
-            ? 'SELECT slug,title,excerpt FROM public_content ORDER BY published_at DESC,id DESC LIMIT 50'
-            : 'SELECT id,title,status FROM content ORDER BY id DESC LIMIT 50')->fetchAll();
+        if (!$public) {
+            return $this->pdo->query('SELECT id,title,status FROM content ORDER BY id DESC LIMIT 50')->fetchAll();
+        }
+        $rows = $this->pdo->query(
+            "SELECT id,slug,title,excerpt,status FROM content WHERE status='published' ORDER BY published_at DESC,id DESC LIMIT 50"
+        )->fetchAll();
+        return array_map(
+            static fn(array $row): array => array_intersect_key($row, array_flip(['slug','title','excerpt'])),
+            array_values(array_filter($rows, static fn(array $row): bool => \HybridCms\Content\isPubliclyVisible($row))),
+        );
     }
 
     public function publicPage(string $slug): ?array
     {
-        $q = $this->pdo->prepare('SELECT * FROM public_content WHERE slug=?');
+        $q = $this->pdo->prepare("SELECT * FROM content WHERE slug=? AND status='published'");
         $q->execute([$slug]);
         $row = $q->fetch();
         // Preserve the exact slug contract despite case-insensitive server collation.
-        return $row !== false && $row['slug'] === $slug ? $row : null;
+        if ($row === false || $row['slug'] !== $slug || !\HybridCms\Content\isPubliclyVisible($row)) {
+            return null;
+        }
+        return array_intersect_key($row, array_flip([
+            'id','type','title','excerpt','body','body_format','published_at','slug','status',
+        ]));
     }
 
     public function publicContentWindow(int $after, int $limit, ?string $type): array
     {
         starter_assert_public_window($after, $limit, $type);
-        $sql = 'SELECT id,slug,type,title,excerpt FROM public_content WHERE id > ?'
+        $sql = "SELECT id,slug,type,title,excerpt,status FROM content WHERE status='published' AND id > ?"
             . ($type === null ? '' : ' AND type = ?') . ' ORDER BY id LIMIT ?';
         $statement = $this->pdo->prepare($sql);
         $statement->bindValue(1, $after, PDO::PARAM_INT);
         if ($type !== null) { $statement->bindValue(2, $type); }
         $statement->bindValue($type === null ? 2 : 3, $limit, PDO::PARAM_INT);
         $statement->execute();
-        return $statement->fetchAll();
+        $rows = $statement->fetchAll();
+        return array_map(
+            static fn(array $row): array => array_intersect_key($row, array_flip(['id','slug','type','title','excerpt'])),
+            array_values(array_filter($rows, static fn(array $row): bool => \HybridCms\Content\isPubliclyVisible($row))),
+        );
     }
 
     public function publicContentSummary(int $id): ?array
     {
-        $statement = $this->pdo->prepare('SELECT id,slug,type,title,excerpt FROM public_content WHERE id = ?');
+        $statement = $this->pdo->prepare(
+            "SELECT id,slug,type,title,excerpt,status FROM content WHERE id = ? AND status='published'"
+        );
         $statement->bindValue(1, $id, PDO::PARAM_INT);
         $statement->execute();
         $row = $statement->fetch();
-        return $row === false ? null : $row;
+        return $row !== false && \HybridCms\Content\isPubliclyVisible($row)
+            ? array_intersect_key($row, array_flip(['id','slug','type','title','excerpt']))
+            : null;
     }
 
     public function editorPage(int $id): ?array
