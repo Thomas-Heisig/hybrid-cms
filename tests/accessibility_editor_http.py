@@ -86,7 +86,7 @@ def case(driver):
             code, _, blocked = request(editor, "admin.php", item)
             assert code == 422 and "Nicht veröffentlicht" in blocked
             assert "Zu tiefe Überschrift" in blocked and "Kurztext &amp; Zeichen" in blocked
-            assert 'value="structured" selected' in blocked and 'href="#freigabecheck" autofocus' in blocked
+            assert 'value="structured" selected' in blocked and 'href="#freigabecheck" data-admin-focus' in blocked
             assert request(anonymous, "index.php?seite=zugang")[0] == 404
 
             code, headers, _ = request(editor, "admin.php", {**item, "status": "draft"})
