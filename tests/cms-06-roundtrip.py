@@ -20,7 +20,8 @@ PUBLIC = "Visible after backup roundtrip"
 PRIVATE = "PRIVATE_EDITOR_BACKUP_MARKER"
 SLUG = "backup-roundtrip"
 CHILD_ONLY = "PRIVATE_STANDALONE_BACKUP_MARKER"
-MARKERS = (PRIVATE, CHILD_ONLY, "DRAFT_CMS03_MARKER", "WITHDRAWN_CMS03_MARKER")
+STRUCTURED_PRIVATE = "STRUCTURED_WORKING_BACKUP_MARKER"
+MARKERS = (PRIVATE, CHILD_ONLY, STRUCTURED_PRIVATE, "DRAFT_CMS03_MARKER", "WITHDRAWN_CMS03_MARKER")
 
 
 def install(parent, php, env, driver, name=SITE, password=None):
@@ -46,7 +47,9 @@ def save(editor, title, slug, body, status):
 
 
 def fixture(root, sessions, env, php, password):
-    cli(root, env, php, ["tests/content-relations-fixture.php"])
+    fixture_ids = json.loads(cli(root, env, php, ["tests/content-relations-fixture.php"]))
+    cli(root, env, php, ["tests/content-relations-fixture.php", "backup-private-edit",
+                        *(str(fixture_ids[k]) for k in ("reference", "topic_a", "source", "draft"))])
     with serve(root, sessions, env, php, "backup-source") as base:
         admin = Browser(base)
         admin.sign_in(password)
@@ -80,7 +83,8 @@ def assert_visible(guest):
     check(redirects[0] == 301 and (redirects[2].get("Location") or "").endswith("index.php?seite=" + SLUG),
           "An active public redirect was lost")
     project = guest.request("topics.php?slug=theme-one")
-    check(project[0] == 200 and "Shared reference fixture" in project[1], "Public relationship disconnected")
+    check(project[0] == 200 and "Shared reference fixture" in project[1] and STRUCTURED_PRIVATE not in project[1],
+          "Public relationship or published revision disconnected")
 
 
 def admin_export(admin, **options):
@@ -110,7 +114,7 @@ def assert_scope_exports(admin, guest):
           "Export without history added irrelevant history or created an orphaned reference")
     structured = json.loads(admin_export(admin, backup_relations="1", backup_drafts="1", backup_versions="1")[1])["data"]
     check(not structured["content"] and not structured["versions"] and not structured["working_drafts"]
-          and len(structured["structured_relations"]) == 3, "Structured-only backup has orphaned classic data")
+          and len(structured["structured_relations"]) == 3 and len(structured["structured_versions"]) == 7, "Structured-only backup has orphaned classic data")
 
 
 def assert_portable(backup):
@@ -118,12 +122,19 @@ def assert_portable(backup):
           and set(backup) == {"schema_version","exported_at","source_storage","scope","settings","data","counts"},
           "Portable backup exported unexpected data or lost site settings")
     data = backup["data"]
-    check(set(data) == {"content","versions","redirects","structured_content","structured_relations","working_drafts"}
-          and [len(data[k]) for k in ("content","versions","redirects","structured_content","structured_relations","working_drafts")]
-          == [2,4,1,5,3,2], "Portable backup lost data, included access credentials or has the wrong scope")
+    check(backup["schema_version"] == 2, "Structured backup was exported under the legacy schema")
+    check(set(data) == {"content","versions","redirects","structured_content","structured_relations","working_drafts","structured_versions"}
+          and [len(data[k]) for k in ("content","versions","redirects","structured_content","structured_relations","working_drafts","structured_versions")]
+          == [2,4,1,5,3,2,7], "Portable backup lost data, included access credentials or has the wrong scope")
     check({row["content_id"] for row in data["working_drafts"]} == {row["id"] for row in data["content"]}
           and all(isinstance(row["snapshot"], dict) for row in data["working_drafts"]),
           "Working drafts are not in the portable format")
+    working = next(row for row in data["structured_content"] if row["slug"] == "shared-reference")
+    pinned = next(v for v in data["structured_versions"] if v["id"] == working["published_version_id"])
+    check(working["status"] == "draft" and STRUCTURED_PRIVATE in working["body"]
+          and pinned["snapshot"]["title"] == "Shared reference fixture"
+          and len(pinned["snapshot"]["relations"]) == 3,
+          "Portable backup lost the structured working draft or published relations")
 
 
 def verify_restore_version(admin, item_id, backup):
@@ -189,6 +200,13 @@ def exercise(base, env, php, backend):
         malformed["data"]["working_drafts"][0]["base_version_id"] = 999
         rejected = writer.request("admin.php", {**action, "backup_json":json.dumps(malformed)})
         check(rejected[0] == 422 and "falschen Fassungsbezug" in rejected[1], "Invalid reference was not flagged")
+        malformed_edge = copy.deepcopy(switched)
+        pinned = next(v for v in malformed_edge["data"]["structured_versions"]
+                      if v["snapshot"]["slug"] == "shared-reference" and v["snapshot"]["status"] == "published")
+        pinned["snapshot"]["relations"][0]["target_id"] = 9999
+        rejected_edge = writer.request("admin.php", {**action, "backup_json":json.dumps(malformed_edge)})
+        check(rejected_edge[0] == 422 and "fehlenden Datensatz" in rejected_edge[1],
+              "An unresolved structured snapshot relationship was not refused")
         restore = {"action":"restore-backup", "csrf":action["csrf"]}
         check(writer.request("admin.php", {**restore, "confirm_empty":"1"})[0] == 422,
               "Rejected validation kept a previous candidate eligible for restore")
@@ -217,6 +235,29 @@ def exercise(base, env, php, backend):
     restored_cli = json.loads(cli(target_cli, env, php, ["bin/export-backup.php"]))
     check(restored_cli["data"] == original["data"] and restored_cli["settings"] == original["settings"],
           "Actual CLI import did not produce the same site")
+
+
+    # Import the old portable format as it actually represented one mutable
+    # CMS03 record per identity; no separate public draft can be inferred.
+    old_backup = copy.deepcopy(switched)
+    old_backup["schema_version"] = 1
+    old_backup["data"].pop("structured_versions")
+    for row in old_backup["data"]["structured_content"]:
+        row.pop("published_version_id")
+    old_file = base / "portable-v1.json"
+    old_file.write_text(json.dumps(old_backup), encoding="utf-8")
+    old_target, _ = install(base / "legacy-receiver", php, env, "json", "Legacy receiver")
+    cli(old_target, env, php, ["bin/import-backup.php", str(old_file), "--confirm-empty-target"])
+    upgraded = json.loads(cli(old_target, env, php, ["bin/export-backup.php"]))
+    old_rows = old_backup["data"]["structured_content"]
+    upgraded_rows = upgraded["data"]["structured_content"]
+    actual_rows = [{key: value for key, value in row.items() if key != "published_version_id"}
+                   for row in upgraded_rows]
+    check(upgraded["schema_version"] == 2 and actual_rows == old_rows
+          and len(upgraded["data"]["structured_versions"]) == len(old_rows)
+          and all((row["published_version_id"] is not None) == (row["status"] == "published")
+                  for row in upgraded_rows),
+          "Legacy restore guessed publication or lost data instead of creating one baseline revision")
 
 
 if __name__ == "__main__":

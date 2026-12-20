@@ -18,7 +18,7 @@ try {
             echo '<h1>Nicht gefunden</h1><p>Dieser Inhalt ist nicht verfügbar.</p>';
         } else {
             starterPage($item->title, schemaContent: $item->toArray());
-            echo '<article><p class="eyebrow">' . h($item->type->value) . '</p><h1>' . h($item->title) . '</h1>';
+            echo '<article><p class="eyebrow">' . h($item->type->label()) . '</p><h1>' . h($item->title) . '</h1>';
             if ($item->summary !== '') { echo '<p class="lead">' . h($item->summary) . '</p>'; }
             if ($item->body !== '') { echo '<div class="article-body">' . renderBody($item->body, 'plain') . '</div>'; }
             $topics = \HybridCms\Content\getTopicsFor($item);
@@ -63,7 +63,7 @@ try {
             else {
                 echo '<ul class="starter-list">';
                 foreach ($items as $item) {
-                    echo '<li><p class="eyebrow">' . h($item->type->value) . '</p><a href="structured.php?slug=' .
+                    echo '<li><p class="eyebrow">' . h($item->type->label()) . '</p><a href="structured.php?slug=' .
                         rawurlencode($item->slug) . '">' . h($item->title) . '</a>';
                     if ($item->summary !== '') { echo '<p>' . h($item->summary) . '</p>'; }
                     echo '</li>';

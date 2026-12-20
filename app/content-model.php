@@ -11,6 +11,18 @@ enum StructuredType: string
     case chapter = 'chapter';
     case source = 'source';
     case topic = 'topic';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::service => 'Leistung',
+            self::reference => 'Referenz',
+            self::project => 'Projekt',
+            self::chapter => 'Kapitel',
+            self::source => 'Quelle',
+            self::topic => 'Thema',
+        };
+    }
 }
 
 enum ContentStatus: string
@@ -53,6 +65,7 @@ final readonly class StructuredItem
         public string $summary,
         public string $body,
         public int $version,
+        public ?int $publishedVersionId = null,
     ) {}
 
     /**
@@ -76,6 +89,7 @@ final readonly class StructuredItem
             (string)$row['summary'],
             (string)$row['body'],
             (int)$row['version'],
+            isset($row['published_version_id']) ? (int)$row['published_version_id'] : null,
         );
     }
 
@@ -192,4 +206,75 @@ function normalizeRelations(array $relations, int $sourceId): array
         }
     }
     return array_values($normalized);
+}
+
+/** Snapshot an entire structured revision without installation or credential fields. */
+function structuredSnapshot(array $row, array $relations): array
+{
+    return StructuredItem::fromRow($row)->toArray() + ['relations' => array_map(
+        static fn(array $edge): array => [
+            'source_id' => (int)$edge['source_id'],
+            'relation_type' => (string)$edge['relation_type'],
+            'target_id' => (int)$edge['target_id'],
+        ],
+        $relations
+    )];
+}
+
+/** Revision data returned to authenticated editors; published means *currently* pinned. */
+function structuredVersionProjection(array $row, ?int $pointer): array
+{
+    $id = (int)$row['id'];
+    $snapshot = $row['snapshot'];
+    if (is_string($snapshot)) {
+        $snapshot = json_decode($snapshot, true, 32, JSON_THROW_ON_ERROR);
+    }
+    return [
+        'id' => $id,
+        'content_id' => (int)$row['content_id'],
+        'version_number' => (int)$row['version_number'],
+        'created_at' => $row['created_at'],
+        'updated_by' => $row['updated_by'],
+        'change_summary' => $row['change_summary'],
+        'published' => $id === $pointer,
+        'snapshot' => structuredSnapshot($snapshot, $snapshot['relations']),
+    ];
+}
+
+function structuredRevision(int $id, array $snapshot, string $author, string $summary): array
+{
+    return [
+        'id' => $id,
+        'content_id' => $snapshot['id'],
+        'version_number' => $snapshot['version'],
+        'created_at' => gmdate('c'),
+        'updated_by' => $author,
+        'change_summary' => $summary,
+        'snapshot' => $snapshot,
+    ];
+}
+
+function structuredChangeSummary(array $current, array $previous, bool $restoring = false): string
+{
+    if ($restoring) { return 'Ältere Fassung als Entwurf wiederhergestellt'; }
+    if ($previous === []) { return 'Strukturierten Inhalt angelegt'; }
+    $labels = [
+        'title' => 'Titel', 'summary' => 'Kurzbeschreibung', 'body' => 'Text',
+        'type' => 'Typ', 'status' => 'Status', 'relations' => 'Beziehungen',
+    ];
+    $changed = [];
+    foreach ($labels as $key => $label) {
+        if ($current[$key] !== $previous[$key]) { $changed[] = $label; }
+    }
+    return $changed === [] ? 'Ohne Inhaltsänderung gespeichert' : implode(', ', $changed);
+}
+
+/** Restore literal edge IDs, not copied target content or target visibility. */
+function structuredRestoreInput(array $snapshot): array
+{
+    $relations = [];
+    foreach ($snapshot['relations'] as $edge) {
+        $relations[$edge['relation_type']][] = $edge['target_id'];
+    }
+    return [array_replace($snapshot, ['status' => 'draft']), $relations];
 }

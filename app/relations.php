@@ -13,11 +13,17 @@ require_once __DIR__ . '/storage.php';
 function publishedRelationItems(\StarterStorage $store, int $id, RelationType $type, bool $incoming = false): array
 {
     $items = [];
-    foreach ($store->structuredRelations($id, $incoming) as $edge) {
+    $current = $store->structuredItem($id, true);
+    if ($current === null) { return []; }
+    foreach ($store->structuredRelations($id, $incoming, true) as $edge) {
         if ($edge->type !== $type) { continue; }
         $relatedId = $incoming ? $edge->sourceId : $edge->targetId;
         $item = $store->structuredItem($relatedId, true);
-        if ($item !== null) { $items[$item->id] = $item; }
+        if ($item !== null && ($incoming
+            ? structuredRelationAllows($item->type, $type, $current->type)
+            : structuredRelationAllows($current->type, $type, $item->type))) {
+            $items[$item->id] = $item;
+        }
     }
     return $items;
 }
@@ -94,10 +100,12 @@ function getEditorRelations(int $id): array
 function getPublicRelationReferences(int $id): array
 {
     $store = \starterStorage();
-    if ($store->structuredItem($id, true) === null) { return []; }
+    $source = $store->structuredItem($id, true);
+    if ($source === null) { return []; }
     $references = [];
-    foreach ($store->structuredRelations($id) as $edge) {
-        if ($store->structuredItem($edge->targetId, true) !== null) {
+    foreach ($store->structuredRelations($id, false, true) as $edge) {
+        $target = $store->structuredItem($edge->targetId, true);
+        if ($target !== null && structuredRelationAllows($source->type, $edge->type, $target->type)) {
             $references[] = ['type' => $edge->type->value, 'target_id' => $edge->targetId];
         }
     }

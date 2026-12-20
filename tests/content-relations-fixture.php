@@ -38,6 +38,57 @@ if (($argv[1] ?? '') === 'legacy') {
     echo json_encode(['legacy' => $legacyId], JSON_THROW_ON_ERROR);
     exit;
 }
+if (($argv[1] ?? '') === 'backup-private-edit') {
+    $id = (int)$argv[2];
+    $version = $store->structuredItem($id, false)->version;
+    // Retain three working edges but replace one topic relationship.
+    $store->saveStructuredItem($id, $version, [
+        'slug'=>'shared-reference', 'title'=>'Private reassignment', 'summary'=>'',
+        'body'=>'STRUCTURED_WORKING_BACKUP_MARKER', 'type'=>'reference', 'status'=>'draft',
+    ], ['belongsTo'=>[(int)$argv[3]], 'cites'=>[(int)$argv[4]], 'relatedTo'=>[(int)$argv[5]]]);
+    exit;
+}
+if (($argv[1] ?? '') === 'version-step') {
+    $id = (int)$argv[2];
+    $topic = (int)$argv[3];
+    $version = $store->structuredItem($id, false)->version;
+    $fields = ['slug'=>'shared-reference', 'summary'=>'New summary', 'title'=>'VISIBLE_SNAPSHOT_C',
+        'body'=>'PUBLIC_C_BODY', 'type'=>'reference', 'status'=>'draft'];
+    switch ($argv[4]) {
+        case 'draft':
+            $store->saveStructuredItem($id, $version, $fields, ['belongsTo'=>[$topic]]);
+            $store->saveStructuredItem($id, $version + 1, array_replace($fields, [
+                'title'=>'PRIVATE_SNAPSHOT_B','body'=>'PRIVATE_B_BODY',
+            ]), []);
+            $history = $store->listStructuredVersions($id);
+            requireRelationFixture(count($history) === 3 && $history[2]['published'] && !$history[0]['published'],
+                'Expected three distinct structured revisions and a pinned original');
+            try {
+                $store->saveStructuredItem($id, $version, $fields, []);
+                throw new LogicException('Stale save accepted');
+            } catch (StorageValidationException) {}
+            $stale = $store->restoreStructuredAsDraft($id, $history[1]['id'], $version);
+            requireRelationFixture($stale['conflict'] && !$stale['draft_created'], 'Stale restore accepted');
+            $restored = $store->restoreStructuredAsDraft($id, $history[1]['id'], $version + 2);
+            requireRelationFixture($restored['draft_created'] && !$restored['conflict'], 'Could not restore historic draft');
+            requireRelationFixture($store->structuredItem($id, false)->title === 'VISIBLE_SNAPSHOT_C' &&
+                $store->listStructuredVersions($id)[0]['snapshot']['relations'][0]['target_id'] === $topic,
+                'Restore did not restore data and relationship together');
+            break;
+        case 'publish':
+            $store->saveStructuredItem($id, $version, array_replace($fields, ['status'=>'published']), ['belongsTo'=>[$topic]]);
+            break;
+        case 'withdraw':
+            $store->saveStructuredItem($id, $version, ['status'=>'withdrawn','title'=>'IGNORED_WITHDRAWAL'],
+                ['invalid relation'=>[9999]]);
+            requireRelationFixture($store->structuredItem($id, false)->title === 'VISIBLE_SNAPSHOT_C' &&
+                $store->structuredRelations($id)[0]->targetId === $topic, 'Withdrawal changed working data or edges');
+            break;
+        default:
+            throw new LogicException('Unknown lifecycle stage');
+    }
+    exit;
+}
 foreach ([
     static fn() => StructuredItem::fromRow(['type' => 'unknown', 'status' => 'draft']),
     static fn() => StructuredItem::fromRow(['type' => 'topic', 'status' => 'unknown']),

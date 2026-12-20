@@ -67,4 +67,12 @@ $store->saveStructuredItem($reference, 1, [
     'title' => 'Gemeinsame Beispielreferenz', 'summary' => 'Ein Datensatz, der zwei Themen zugeordnet ist.',
     'body' => 'Die Themen verweisen auf denselben Datensatz, ohne den Inhalt zu kopieren.',
 ], ['belongsTo' => [$history, $research], 'cites' => [$withdrawn]]);
+// This private edit must neither replace the public title/body nor detach
+// the published relation from the second topic in the static build.
+$store->saveStructuredItem($reference, 2, [
+    'type' => 'reference', 'status' => 'draft', 'slug' => 'beispielreferenz',
+    'title' => 'DRAFT_FIXTURE_STRUCTURED_WORKING_TITLE',
+    'summary' => 'DRAFT_FIXTURE_STRUCTURED_WORKING_SUMMARY',
+    'body' => 'DRAFT_FIXTURE_STRUCTURED_WORKING_BODY',
+], ['belongsTo' => [$history]]);
 echo "Synthetische Inhalte eingerichtet.\n";

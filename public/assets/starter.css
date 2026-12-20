@@ -36,3 +36,16 @@
 .starter .article-body img{display:block;max-width:100%;height:auto}
 .starter #editor-text-help{overflow-wrap:anywhere}
 .starter-form :is(input,textarea,select){min-width:0}
+
+/* Task navigation and overview for the administration workspace. */
+.admin-workspace-nav ul,.admin-workspace-grid{display:grid;list-style:none;padding:0;gap:.65rem}
+.admin-workspace-nav ul{grid-template-columns:repeat(auto-fit,minmax(min(100%,9.25rem),1fr))}
+.admin-workspace-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));margin-block:1rem 2rem}
+.admin-workspace-nav a,.admin-workspace-grid a{display:block;color:inherit;background:#fff;border:1px solid #68605a;border-radius:.375rem;padding:.65rem;overflow-wrap:anywhere}
+.admin-workspace-grid a{height:100%;padding:1rem}
+.admin-workspace-grid span{display:block;font-size:.95rem;margin-top:.25rem}
+.admin-workspace-nav [aria-current=page]{background:#153f49;color:#fff;text-decoration-thickness:2px}
+.admin-logout{display:flex;justify-content:flex-end;margin-block:.6rem 1.25rem}
+.admin-logout button{padding:.35rem .65rem}
+.version-history{margin-block:1rem;border:1px solid #68605a;padding:.7rem;border-radius:.375rem}
+.version-history summary{cursor:pointer;font-weight:600}

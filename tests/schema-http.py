@@ -24,6 +24,7 @@ RUNTIME = (
     "app/content-model.php", "app/storage.php", "app/relations.php",
     "app/diff.php", "app/versions.php", "app/restore.php", "app/redirects.php",
     "app/backup.php", "app/backup-integrity.php",
+    "app/admin-workspace.php", "app/admin-structured.php", "app/views/admin-structured.php",
     "app/starter.php", "app/preview.php", "public/index.php", "public/admin.php",
     "public/preview.php", "bin/setup.php",
 )
@@ -43,6 +44,7 @@ class Head(HTMLParser):
         self.blocks: list[str] = []
         self.in_metadata: bool = False
         self.markers: list[str] = []
+        self.releases: list[str | None] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         values = dict(attrs)
@@ -51,6 +53,8 @@ class Head(HTMLParser):
         if tag == "script" and values.get("type") == "application/ld+json":
             self.blocks.append("")
             self.in_metadata = True
+        if tag == "meta" and values.get("name") == "cms-release":
+            self.releases.append(values.get("content"))
         if values.get("id") == "metadata-fixture":
             self.markers.append(tag)
 
@@ -120,15 +124,23 @@ def run_server(
             server.wait(timeout=10)
 
 
+def release_markers(html: str) -> list[str | None]:
+    head = Head()
+    head.feed(html)
+    head.close()
+    return head.releases
+
+
 def no_metadata(base: str, home: str, headers: Message) -> str:
-    assert parsed(home) is None
+    assert parsed(home) is None and release_markers(home) == []
     status, content, _ = request(base, "/index.php?seite=oeffentlich")
     assert status == 200 and EXCERPT.replace("&", "&amp;").replace('"', "&quot;") in content, content
-    assert parsed(content) is None
+    assert parsed(content) is None and release_markers(content) == []
     return headers["Content-Security-Policy"]
 
 
 def positive(base: str, home: str, headers: Message) -> str:
+    assert release_markers(home) == ["cms7-test-release.01"], "Configured public home release is missing"
     assert parsed(home) == {
         **PROJECTION, "@type": "WebSite", "name": "Beispielredaktion",
         "url": BASE, "@id": BASE + "#website",
@@ -139,7 +151,7 @@ def positive(base: str, home: str, headers: Message) -> str:
     })[1]) == parsed(home), "Host cannot choose canonical identity"
     path = "/index.php?seite=oeffentlich"
     status, article, _ = request(base, path)
-    assert status == 200
+    assert status == 200 and release_markers(article) == ["cms7-test-release.01"]
     data = parsed(article)
     assert data is not None
     date_published = data.pop("datePublished", None)
@@ -159,11 +171,12 @@ def positive(base: str, home: str, headers: Message) -> str:
     }
     for path in ("/index.php?seite=entwurf", "/index.php?seite=nicht-da", "/index.php?seite%5B%5D=bad"):
         status, page, _ = request(base, path)
-        assert status == 404 and parsed(page) is None and "INTERNER_TESTINHALT" not in page
+        assert status == 404 and parsed(page) is None and release_markers(page) == [] and "INTERNER_TESTINHALT" not in page
     admin_status, admin, admin_headers = request(base, "/admin.php")
     assert admin_status == 200 and parsed(admin) is None and "noindex" in (admin_headers.get("X-Robots-Tag") or ""), (
         f"Unexpected editor response: HTTP {admin_status}, headers={dict(admin_headers.items())}, body={admin[:160]!r}"
     )
+    assert release_markers(admin) == [], "The editor login must not emit a release marker"
     return headers["Content-Security-Policy"]
 
 
@@ -179,6 +192,7 @@ def main() -> None:
             shutil.copyfile(ROOT / file, dst)
         env = dict(os.environ)
         env.pop("CMS_PUBLIC_BASE_URL", None)
+        env.pop("CMS_PUBLIC_RELEASE_ID", None)
         subprocess.run(["php", "bin/setup.php", "Beispielredaktion", driver], cwd=site, env=env,
                        check=True, timeout=20)
         fixture = """
@@ -200,7 +214,9 @@ def main() -> None:
         """
         subprocess.run(["php", "-r", fixture, TITLE, EXCERPT], cwd=site, env=env, check=True, timeout=20)
         original_csp = run_server(site, env, no_metadata)
-        assert run_server(site, dict(env, CMS_PUBLIC_BASE_URL=BASE), positive) == original_csp
+        assert run_server(site, dict(env, CMS_PUBLIC_BASE_URL=BASE, CMS_PUBLIC_RELEASE_ID="cms7-test-release.01"),
+                          positive) == original_csp
+        run_server(site, dict(env, CMS_PUBLIC_RELEASE_ID='invalid "<release>'), no_metadata)
         invalid = (
             "https://127.0.0.1:8000", "https://localhost", "https://dev.site.localhost",
             "http://cms.example.test", "https://user:pass@cms.example.test",

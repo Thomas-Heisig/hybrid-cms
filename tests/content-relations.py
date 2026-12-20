@@ -108,11 +108,17 @@ def run_test(backend, php):
             database = str(home / "var" / "site.sqlite")
             run(php, home, "-r", """
 $pdo = new PDO('sqlite:' . $argv[1], null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$pdo->exec('DROP TABLE cms_structured_public_edges');
+$pdo->exec('DROP TABLE cms_structured_public');
+$pdo->exec('DROP TABLE cms_structured_versions');
 $pdo->exec('DROP TABLE cms_structured_relations');
 $pdo->exec('DROP TABLE cms_structured_content');
 $pdo->exec('UPDATE starter_settings SET schema_version=1 WHERE id=1');
 """, database, env=env)
         run(php, home, "bin/migrate-cms03.php", env=env)
+        if backend == "sqlite":
+            for version in ("04", "05", "04-structured"):
+                run(php, home, f"bin/migrate-cms{version}.php", env=env)
         ids = json.loads(run(php, home, "tests/content-relations-fixture.php", "relation-contract", env=env))
 
         password = secrets.token_urlsafe(24)
@@ -127,6 +133,7 @@ $pdo->exec('UPDATE starter_settings SET schema_version=1 WHERE id=1');
                 status, page, _ = client.request("/topics.php?slug=" + slug)
                 check(status == 200 and "Shared reference fixture" in page,
                       "The shared reference is not available from both topics.")
+                check('class="eyebrow">Referenz' in page, "The public page exposed a raw internal type label.")
                 check("WITHDRAWN_CMS03_MARKER" not in page, "Withdrawn content leaked into a topic page.")
 
             status, related, _ = client.request("/structured.php?slug=related-primary")
@@ -175,6 +182,35 @@ $pdo->exec('UPDATE starter_settings SET schema_version=1 WHERE id=1');
             check(status == 200 and all(markers),
                   f"Editor relation visibility failed (HTTP {status}, checks {markers}): " +
                   (home / "php-server.log").read_text(errors="replace")[-2000:])
+            def current_projection(expected_title, expected_topics):
+                status, detail, _ = client.request("/structured.php?slug=shared-reference")
+                data = re.search(r'<script type="application/ld\+json">(.*?)</script>', detail)
+                check(status == 200 and data and json.loads(data.group(1))["name"] == expected_title
+                      and "PRIVATE_SNAPSHOT_B" not in detail and "PRIVATE_B_BODY" not in detail,
+                      "Structured HTML/JSON-LD used an unpinned revision")
+                status, response, _ = client.request(f"/structured-content-v1.php?id={ids['reference']}")
+                item = json.loads(response)["item"]
+                check(status == 200 and item["title"] == expected_title
+                      and {edge["target_id"] for edge in item["relations"]} == expected_topics,
+                      "Structured API used working content or relations")
+                for name, key in (("theme-one", "topic_a"), ("theme-two", "topic_b")):
+                    page = client.request("/topics.php?slug=" + name)
+                    check(page[0] == 200 and (expected_title in page[1]) == (ids[key] in expected_topics),
+                          "Topic membership disagrees with pinned relations")
+
+            for step in ("draft", "publish", "withdraw"):
+                run(php, home, "tests/content-relations-fixture.php", "version-step",
+                    str(ids["reference"]), str(ids["topic_b"]), step, env=env)
+                if step == "draft":
+                    current_projection("Shared reference fixture", {ids["topic_a"], ids["topic_b"]})
+                elif step == "publish":
+                    current_projection("VISIBLE_SNAPSHOT_C", {ids["topic_b"]})
+                else:
+                    for path in ("/structured.php?slug=shared-reference",
+                                 f"/structured-content-v1.php?id={ids['reference']}"):
+                        result = client.request(path)
+                        check(result[0] == 404 and "VISIBLE_SNAPSHOT_C" not in result[1],
+                              "Withdrawn structured revision is still public")
     print(f"{backend}: structured relations, visibility, schema.org, editor and migration passed.")
 
 

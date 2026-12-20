@@ -27,7 +27,7 @@ try {
             else {
                 echo '<ul class="starter-list">';
                 foreach ($items as $item) {
-                    echo '<li><p class="eyebrow">' . h($item->type->value) . '</p><a href="structured.php?slug=' .
+                    echo '<li><p class="eyebrow">' . h($item->type->label()) . '</p><a href="structured.php?slug=' .
                         rawurlencode($item->slug) . '">' . h($item->title) . '</a>';
                     if ($item->summary !== '') { echo '<p>' . h($item->summary) . '</p>'; }
                     echo '</li>';
