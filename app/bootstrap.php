@@ -1,0 +1,72 @@
+<?php
+declare(strict_types=1);
+
+const ROOT = __DIR__ . '/..';
+define('DB_FILE', getenv('SITE_DB_PATH') ?: ROOT . '/var/site.sqlite');
+
+function db(): PDO
+{
+    static $db;
+    if ($db instanceof PDO) {
+        return $db;
+    }
+    if (!is_file(DB_FILE)) {
+        throw new RuntimeException('Die Datenbank fehlt. Bitte zuerst die Einrichtung auf der Kommandozeile ausführen.');
+    }
+    $db = new PDO('sqlite:' . DB_FILE, null, null, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+    ]);
+    $db->exec('PRAGMA foreign_keys = ON');
+    $db->exec('PRAGMA busy_timeout = 5000');
+    return $db;
+}
+
+function h(?string $value): string
+{
+    return htmlspecialchars($value ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+function start_session(): void
+{
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        return;
+    }
+    ini_set('session.use_strict_mode', '1');
+    ini_set('session.use_only_cookies', '1');
+    session_set_cookie_params([
+        'httponly' => true,
+        'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+        'samesite' => 'Strict',
+        'path' => '/',
+    ]);
+    session_start();
+}
+
+function csrf_token(): string
+{
+    start_session();
+    if (!isset($_SESSION['csrf'])) {
+        $_SESSION['csrf'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf'];
+}
+
+function check_csrf(): void
+{
+    if (!isset($_POST['csrf']) || !is_string($_POST['csrf']) || !hash_equals(csrf_token(), $_POST['csrf'])) {
+        http_response_code(403);
+        exit('Ungültige Anfrage. Bitte die Seite neu laden.');
+    }
+}
+
+function redirect(string $url): never
+{
+    header('Location: ' . $url, true, 303);
+    exit;
+}
+
+function image_url(string $url): bool
+{
+    return $url === '' || (filter_var($url, FILTER_VALIDATE_URL) !== false && parse_url($url, PHP_URL_SCHEME) === 'https');
+}

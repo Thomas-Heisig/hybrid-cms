@@ -1,0 +1,13 @@
+.starter .header{min-height:4rem;padding:1rem clamp(1rem,5vw,4rem);border-bottom:1px solid var(--line)}
+.starter-main,.starter-footer{width:min(calc(100% - 2rem),65ch);margin-inline:auto}
+.starter-main{padding:clamp(2rem,7vw,5rem) 0}
+.starter h1{font-size:clamp(2rem,7vw,4rem);overflow-wrap:anywhere}
+.starter h2{font-size:clamp(1.35rem,4vw,2rem)}
+.starter a{text-decoration:underline;text-underline-offset:.14em}
+.starter :focus-visible{outline:3px solid #185463;outline-offset:3px}
+.starter-form{display:grid;gap:1rem;margin-block:1.5rem}
+.starter-form label{display:grid;gap:.3rem}
+.starter-form :is(input,textarea,select,button){border:1px solid #68605a;padding:.7rem;border-radius:.2rem;background:#fff;color:#282823}
+.starter-form button{justify-self:start;background:#403d34;color:white}
+.starter-list li{margin-block:1rem}
+.starter-footer{border-top:1px solid var(--line);padding-block:1.25rem}

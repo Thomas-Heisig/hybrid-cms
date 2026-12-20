@@ -1,2 +1,40 @@
-# hybrid-cms
-Schlankes PHP-Hybrid-CMS mit wählbarer Speicherung in JSON, SQLite oder MySQL/MariaDB.
+# Hybrid CMS
+
+Kleine PHP-Redaktion mit öffentlicher HTML-Ausgabe und einem wählbaren Speicher pro Installation. Dieses Repository enthält die neutrale Entwicklungsvorlage und keine Daten einer bestehenden Website.
+
+Voraussetzung: PHP 8.3+ mit mbstring sowie die Erweiterung für den gewählten Speicher.
+
+Nach einem frischen Git-Klon das lokale Datenverzeichnis anlegen. Unter Windows die Zugriffsrechte zusätzlich im Dateisystem auf das Betriebskonto beschränken.
+
+```sh
+php -r "is_dir('var') || mkdir('var', 0700);"
+php bin/setup.php "Name der Website" sqlite
+php bin/set-password.php
+php -S 127.0.0.1:8000 -t public
+```
+
+Öffentliche Vorschau: http://127.0.0.1:8000/  
+Redaktion: http://127.0.0.1:8000/admin.php
+
+Zuerst einen Entwurf erstellen. Erst die Wahl „Veröffentlicht“ und Speichern macht ihn auf der Startseite und unter seiner Adresse sichtbar. Kein Standardkonto; Passwort nur an einer privaten Konsole festlegen. PHP-Entwicklungsserver nicht öffentlich verwenden.
+
+Nur `public/` darf der Dokumentenstamm sein. `app/`, `bin/` und `var/` bleiben außerhalb. Datenbank, Medien, Anmeldedaten und Sicherungen nicht in Git einchecken. Vor Veröffentlichung pro Site u. a. TLS, Redaktion/Backups und Rechtstexte prüfen. Dieser Starter liefert noch keine fertige Multisite-, Rollen-, Medien- oder Audit-Verwaltung.
+
+## Speicherwahl bei einer neuen Installation
+
+| Befehl für die erste Einrichtung | Speicher |
+| --- | --- |
+| `php bin/setup.php "Beispiel"` oder `php bin/setup.php "Beispiel" sqlite` | `var/site.sqlite` im Dateisystem. Voreinstellung; PHP PDO SQLite nötig. |
+| `php bin/setup.php "Beispiel" json` | `var/content.json` im Dateisystem. Unter Linux mit lokaler Platte empfohlen; PHP-Sperren und atomarer Dateiaustausch sind erforderlich. |
+| `php bin/setup.php "Beispiel" mysql` | Eigene, **leere** MySQL- oder MariaDB-Datenbank. PHP PDO MySQL nötig. |
+
+Für `mysql` vor der Einrichtung die PHP-Umgebung auf dem Server mit `CMS_DB_HOST`, `CMS_DB_PORT`, `CMS_DB_NAME`, `CMS_DB_USER` und `CMS_DB_PASSWORD` versorgen; derselbe Datenbankzugang muss der CLI und dem Web-PHP zur Verfügung stehen. Bei einem entfernten Datenbankserver zusätzlich `CMS_DB_CA` auf die vertrauenswürdige CA-Datei außerhalb von `public/` setzen; TLS und Serveridentität werden geprüft. Unverschlüsselt sind nur `127.0.0.1` oder `localhost` vorgesehen. Die Einrichtung braucht das Anlegen von Tabellen und einer Ansicht im eigenen leeren Schema; der laufende Betrieb benötigt keine administrativen Globalrechte. Zugangsdaten nicht in die Kommandozeile, in Git, in die öffentliche Website oder in Support-Nachrichten schreiben. Dienste getrennt konfigurieren.
+
+Die Einrichtung speichert die Wahl und eine Installationskennung in `var/storage.json`, **ohne Datenbankpasswort**. Inhalte, Admin-Passworthash, Sperrzähler und Versionsnummern gehören zum gewählten Speicher. Bei fehlender Konfiguration, gestörter Datenbank oder beschädigtem JSON wechselt die Website nicht auf ein Ersatzsystem. Kopiere `var/storage.json` mit der passenden Daten-Sicherung. JSON nutzt eine getrennte Sperrdatei und ersetzt die Datendatei erst nach vollständigem Schreiben; die JSON-Datei ist auf 16 MiB begrenzt. Für größere Datenbestände oder parallel arbeitende PHP-Server eine dedizierte Server-Datenbank vorziehen.
+
+Dies sind Optionen für **Neuinstallationen**. Eine bestehende Site wird damit nicht umgestellt. Nicht den Treiber in `var/storage.json` editieren, keine alten Daten in den neuen Speicher kopieren und bei fehlgeschlagenem SQL-Setup keine Tabellen löschen. Für einen späteren Wechsel braucht es einen getrennten, getesteten Export/Import mit Sicherung und Abgleich.
+
+
+## Entwicklungsstand
+
+Die REST-Lese-API und Schema.org-Ausgabe sollen dieselben freigegebenen Inhalte wie die Website verwenden. Sie sind in diesem neutralen Startstand noch nicht enthalten. Es gibt keine automatische Veröffentlichung auf einer produktiven Website. Für diesen Stand ist keine Open-Source-Lizenz festgelegt.

@@ -1,0 +1,7 @@
+/var/
+*.sqlite
+*.sqlite-*
+*.sql
+*.sql.gz
+.env
+.env.*
