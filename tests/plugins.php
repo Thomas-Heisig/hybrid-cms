@@ -138,4 +138,22 @@ checkPlugins(!install('unbekannt', true)['ok'], 'An extension outside the catalo
 checkPlugins(!setEnabled('unbekannt', true)['ok'] && !remove('unbekannt')['ok'],
     'Unknown extensions were accepted by enable or remove.');
 
+$manifestPath = dirname(__DIR__) . '/config/plugins/manifests/beispiel-hinweis.json';
+$original = file_get_contents($manifestPath);
+checkPlugins(is_string($original) && str_contains($original, "\n") && !str_contains($original, "\r\n"),
+    'The shipped manifest must use the exact LF bytes referenced by the catalog.');
+try {
+    checkPlugins(file_put_contents($manifestPath, str_replace("\n", "\r\n", $original)) !== false,
+        'Could not change the isolated fixture manifest.');
+    $changedCatalog = loadCatalog();
+    checkPlugins(!in_array('beispiel-hinweis', array_column($changedCatalog['entries'], 'id'), true)
+        && str_contains(problemText($changedCatalog), 'Prüfsumme'),
+        'Changing manifest line endings must fail the exact-byte integrity check.');
+} finally {
+    if (file_put_contents($manifestPath, $original) === false) {
+        throw new RuntimeException('Could not restore the isolated fixture manifest.');
+    }
+}
+checkPlugins(loadCatalog()['problems'] === [], 'Restoring the original manifest bytes did not restore the catalog.');
+
 fwrite(STDOUT, "PASS plugins: manifest validation, catalog integrity, install/enable/remove and escaped slots\n");

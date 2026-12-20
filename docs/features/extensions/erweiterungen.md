@@ -79,6 +79,7 @@ Es gibt kein automatisches Nachladen aus dem Netz und keinen Bezug aus einer fre
 
 - Die installierten Fassungen und der aktive Zustand stehen im privaten Datenverzeichnis in `plugins.json`, unabhängig vom gewählten Inhaltsspeicher. Den Zustand samt passenden Katalogdateien separat sichern; der portable CMS-06-Inhaltsexport übernimmt ihn nicht.
 - Bei einer Fehlermeldung unter **Erweiterungen → Status** zuerst Kennung, Version und Prüfsumme abgleichen. Die Prüfsumme gilt für die exakten Dateibytes einschließlich der Zeilenenden. Bei beschädigtem Zustand die passende Sicherung erst in einer getrennten Installation prüfen.
+- Die mitgelieferten Manifeste verwenden LF-Zeilenenden. `.gitattributes` legt LF für neue Checkouts fest, korrigiert aber keine bereits vorhandenen Dateien. Wurden sie nachträglich nach CRLF umgewandelt, die unveränderten Originaldateien mit LF aus einer vertrauenswürdigen Kopie wiederherstellen und die Prüfsumme erneut prüfen; den Katalogwert nicht ungeprüft anpassen.
 - Der mitgelieferte Redaktionslink ist ein Platzhalter. Für eigene Links wird das lokale Manifest bearbeitet und anschließend neu eingelesen. WordPress- und Elementor-Plugins können nicht importiert werden.
 
 ## Grenzen
