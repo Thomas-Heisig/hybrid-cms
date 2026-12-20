@@ -330,7 +330,6 @@ function stateFile(): string
 /** @return array{schema:int,plugins:list<array<string,mixed>>,problems:list<string>} */
 function readState(): array
 {
-    $empty = ['schema' => SCHEMA, 'plugins' => [], 'problems' => []];
     try {
         $state = \starterStorage()->pluginState();
     } catch (\Throwable) {
@@ -357,7 +356,8 @@ function readLegacyState(): array
 
 function validateState(array $state): array
 {
-    if (($state['schema'] ?? null) !== SCHEMA || !isset($state['plugins']) ||
+    if (array_diff(array_keys($state), ['schema', 'plugins']) !== [] ||
+        ($state['schema'] ?? null) !== SCHEMA || !isset($state['plugins']) ||
         !is_array($state['plugins']) || !array_is_list($state['plugins'])) {
         return ['schema' => SCHEMA, 'plugins' => [], 'problems' => ['Der Erweiterungszustand ist ungültig.']];
     }
@@ -365,7 +365,9 @@ function validateState(array $state): array
     $problems = [];
     $seen = [];
     foreach ($state['plugins'] as $record) {
-        if (!is_array($record) || !is_string($record['id'] ?? null) || preg_match(ID_PATTERN, $record['id']) !== 1) {
+        if (!is_array($record) || array_diff(array_keys($record), ['id','enabled','installed_at','manifest_sha256','manifest']) !== []
+            || !is_string($record['id'] ?? null) || preg_match(ID_PATTERN, $record['id']) !== 1
+            || !is_bool($record['enabled'] ?? null) || !is_string($record['installed_at'] ?? null)) {
             problem($problems, 'Ein gespeicherter Eintrag ist ungültig.');
             continue;
         }

@@ -220,6 +220,14 @@ def exercise(base, env, php, backend):
         rejected_edge = writer.request("admin.php", {**action, "backup_json":json.dumps(malformed_edge)})
         check(rejected_edge[0] == 422 and "fehlenden Datensatz" in rejected_edge[1],
               "An unresolved structured snapshot relationship was not refused")
+        malformed_extra = copy.deepcopy(switched)
+        malformed_extra["data"]["plugin_state"][0]["state"]["plugins"][0]["enabled"] = "yes"
+        check(writer.request("admin.php", {**action, "backup_json":json.dumps(malformed_extra)})[0] == 422,
+              "An invalid extension state was accepted")
+        malformed_extra = copy.deepcopy(switched)
+        malformed_extra["data"]["calculator_state"][0]["state"]["revision"] = -1
+        check(writer.request("admin.php", {**action, "backup_json":json.dumps(malformed_extra)})[0] == 422,
+              "An invalid calculator revision was accepted")
         restore = {"action":"restore-backup", "csrf":action["csrf"]}
         check(writer.request("admin.php", {**restore, "confirm_empty":"1"})[0] == 422,
               "Rejected validation kept a previous candidate eligible for restore")
@@ -255,6 +263,8 @@ def exercise(base, env, php, backend):
     old_backup = copy.deepcopy(switched)
     old_backup["schema_version"] = 1
     old_backup["data"].pop("structured_versions")
+    old_backup["data"].pop("plugin_state")
+    old_backup["data"].pop("calculator_state")
     for row in old_backup["data"]["structured_content"]:
         row.pop("published_version_id")
     old_file = base / "portable-v1.json"

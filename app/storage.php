@@ -257,6 +257,9 @@ interface StarterStorage // NOSONAR - CMS storage contract intentionally exposes
     /** @return array{revision:int,definitions:array} */
     public function calculatorState(): array;
     public function saveCalculatorState(int $expectedRevision, array $definitions): void;
+    public function migrateMedia(): void;
+    public function mediaState(): ?array;
+    public function saveMediaState(int $expectedRevision, array $state): void;
     public function pluginState(): ?array;
     public function initializePluginState(array $state): bool;
     public function savePluginState(array $state): void;
@@ -289,6 +292,17 @@ function starterCalculatorState(mixed $value): array
         throw new StorageException('CMS-17-Speicher ist beschädigt oder nicht vorbereitet. Bitte bin/migrate-cms17.php ausführen.');
     }
     starterCalculatorPayload($value['definitions']);
+    return $value;
+}
+
+function starterMediaState(mixed $value): array
+{
+    if (!is_array($value) || !is_int($value['revision'] ?? null) || $value['revision'] < 0 ||
+        !is_int($value['next_id'] ?? null) || $value['next_id'] < 1 ||
+        !is_array($value['items'] ?? null) || !array_is_list($value['items']) ||
+        !is_array($value['versions'] ?? null) || !array_is_list($value['versions'])) {
+        throw new StorageException('CMS-09-Medienbestand ist beschädigt oder nicht vorbereitet.');
+    }
     return $value;
 }
 
@@ -390,6 +404,36 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
         });
     }
 
+    public function migrateMedia(): void
+    {
+        $this->access(true, static function(array &$state): void {
+            $state['cms_media'] ??= ['revision'=>0,'next_id'=>1,'items'=>[],'versions'=>[]];
+            starterMediaState($state['cms_media']);
+        });
+    }
+
+    public function mediaState(): ?array
+    {
+        return $this->access(false, static fn(array $state): ?array =>
+            isset($state['cms_media']) ? starterMediaState($state['cms_media']) : null);
+    }
+
+    public function saveMediaState(int $expectedRevision, array $mediaState): void
+    {
+        starterMediaState($mediaState);
+        $this->access(true, static function(array &$state) use ($expectedRevision, $mediaState): void {
+            if (!isset($state['cms_media'])) {
+                throw new StorageException('Medienbibliothek nicht vorbereitet. Bitte bin/migrate-cms09.php ausführen.');
+            }
+            $current = starterMediaState($state['cms_media']);
+            if ($current['revision'] !== $expectedRevision) {
+                throw new StorageValidationException(STORAGE_RECORD_REVISION_CONFLICT);
+            }
+            $mediaState['revision'] = $expectedRevision + 1;
+            $state['cms_media'] = $mediaState;
+        });
+    }
+
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function __construct(private string $installation) {}
 
@@ -405,6 +449,7 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
                 'cms_redirects'=>[],'next_redirect_id'=>1,
                 'cms_structured_versions'=>[],'next_structured_version_id'=>1,
                 'cms_plugins'=>['schema'=>1,'plugins'=>[]],
+                'cms_media'=>['revision'=>0,'next_id'=>1,'items'=>[],'versions'=>[]],
             ]);
         });
     }
@@ -932,7 +977,8 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
             'redirects' => $state['cms_redirects'],
             'plugin_state' => isset($state['cms_plugins']) ? [['id'=>1, 'state'=>starterPluginState($state['cms_plugins'])]] : [],
             'calculator_state' => isset($state['cms_calculators']) ? [['id'=>1, 'state'=>starterCalculatorState($state['cms_calculators'])]] : [],
-        ] + (isset($state['cms_structured_versions']) ? ['structured_versions' => $state['cms_structured_versions']] : []));
+        ] + (isset($state['cms_structured_versions']) ? ['structured_versions' => $state['cms_structured_versions']] : [])
+          + (isset($state['cms_media']) ? ['media_state'=>starterMediaState($state['cms_media'])] : []));
     }
 
     public function restoreSnapshot(array $backup, array $options): array
@@ -941,7 +987,8 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
             $hasContent = count($s['content']) > 0 || count($s['structured_content'] ?? []) > 0 ||
                 count($s['cms_versions'] ?? []) > 0 || count($s['cms_working_drafts'] ?? []) > 0 ||
                 count($s['cms_redirects'] ?? []) > 0 || count($s['structured_relations'] ?? []) > 0 ||
-                count($s['cms_structured_versions'] ?? []) > 0;
+                count($s['cms_structured_versions'] ?? []) > 0 ||
+                count($s['cms_media']['items'] ?? []) > 0;
             if ($hasContent) {
                 throw new InvalidArgumentException('Das Ziel ist nicht leer; Wiederherstellung wurde abgebrochen.');
             }
@@ -955,6 +1002,12 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
                     throw new InvalidArgumentException('Das Ziel enthält Rechnerdaten.');
                 }
                 $s['cms_calculators'] = $data['calculator_state'][0]['state'];
+            }
+            if (isset($data['media_state'])) {
+                if (!isset($s['cms_media'])) {
+                    throw new StorageException('CMS-09-Medienbibliothek nicht vorbereitet.');
+                }
+                $s['cms_media'] = starterMediaState($data['media_state']);
             }
             $s['content'] = self::snapshotRows($data, 'content');
             $s['structured_content'] = self::snapshotRows($data, 'structured_content');
@@ -981,6 +1034,7 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
                 'versions' => count($s['cms_versions']),
                 'structured_versions' => count($s['cms_structured_versions']),
                 'redirects' => count($s['cms_redirects']),
+                'media' => count($s['cms_media']['items'] ?? []),
             ];
             return ['restored'=>true,'target'=>'json','counts'=>$counts];
         });
@@ -1443,6 +1497,47 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
         });
     }
 
+    public function migrateMedia(): void
+    {
+        $this->pdo->exec('CREATE TABLE IF NOT EXISTS cms_media_state (id INTEGER PRIMARY KEY, revision INTEGER NOT NULL, payload MEDIUMTEXT NOT NULL)' .
+            ($this->mysql ? STORAGE_TABLE_OPTIONS : ''));
+        $this->write(function(): void {
+            if ($this->pdo->query('SELECT id FROM cms_media_state WHERE id=1')->fetchColumn() === false) {
+                $state = ['revision'=>0,'next_id'=>1,'items'=>[],'versions'=>[]];
+                $query = $this->pdo->prepare('INSERT INTO cms_media_state (id,revision,payload) VALUES (1,0,?)');
+                $query->execute([json_encode($state, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]);
+            }
+            $this->mediaState();
+        });
+    }
+
+    public function mediaState(): ?array
+    {
+        if (!$this->tableExists('cms_media_state')) { return null; }
+        $row = $this->pdo->query('SELECT revision,payload FROM cms_media_state WHERE id=1')->fetch();
+        if ($row === false) { throw new StorageException('CMS-09-Medienzustand fehlt.'); }
+        $state = json_decode((string)$row['payload'], true, 64, JSON_THROW_ON_ERROR);
+        if (!is_array($state) || (int)$row['revision'] !== ($state['revision'] ?? null)) {
+            throw new StorageException('CMS-09-Medienzustand ist beschädigt.');
+        }
+        return starterMediaState($state);
+    }
+
+    public function saveMediaState(int $expectedRevision, array $mediaState): void
+    {
+        starterMediaState($mediaState);
+        $this->write(function() use ($expectedRevision, $mediaState): void {
+            if (!$this->tableExists('cms_media_state')) {
+                throw new StorageException('Medienbibliothek nicht vorbereitet. Bitte bin/migrate-cms09.php ausführen.');
+            }
+            $mediaState['revision'] = $expectedRevision + 1;
+            $payload = json_encode($mediaState, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $query = $this->pdo->prepare('UPDATE cms_media_state SET revision=revision+1,payload=? WHERE id=1 AND revision=?');
+            $query->execute([$payload, $expectedRevision]);
+            if ($query->rowCount() !== 1) { throw new StorageValidationException(STORAGE_RECORD_REVISION_CONFLICT); }
+        });
+    }
+
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function __construct(private PDO $pdo, private bool $mysql, string $installation) {
         $state = $this->state();
@@ -1564,6 +1659,8 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
         self::structuredVersionsSchema($pdo, $mysql);
         $pdo->exec('CREATE TABLE cms_plugin_state (id INTEGER PRIMARY KEY, payload MEDIUMTEXT NOT NULL)' . $tableOptions);
         $pdo->exec('INSERT INTO cms_plugin_state (id,payload) VALUES (1,\'{"schema":1,"plugins":[]}\')');
+        $pdo->exec('CREATE TABLE cms_media_state (id INTEGER PRIMARY KEY, revision INTEGER NOT NULL, payload MEDIUMTEXT NOT NULL)' . $tableOptions);
+        $pdo->exec('INSERT INTO cms_media_state (id,revision,payload) VALUES (1,0,\'{"revision":0,"next_id":1,"items":[],"versions":[]}\')');
         $q = $pdo->prepare("INSERT INTO starter_settings (id,installation,schema_version,site_name,password_hash,failures,locked_until) VALUES (1,?,5,?,'',0,0)");
         $q->execute([$installation,$name]);
     }
