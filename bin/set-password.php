@@ -5,7 +5,7 @@ if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 require __DIR__ . '/../app/starter.php';
 
 try {
-    $store = starter_storage();
+    $store = starterStorage();
     echo 'Administrator-Passwort (mindestens 12 Zeichen, Eingabe sichtbar): ';
     $password = rtrim((string) fgets(STDIN), "\r\n");
     if (!mb_check_encoding($password, 'UTF-8') || mb_strlen($password) < 12 ||

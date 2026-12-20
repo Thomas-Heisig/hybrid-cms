@@ -9,7 +9,7 @@ if (PHP_SAPI !== 'cli') {
 require_once dirname(__DIR__) . '/app/storage.php';
 
 try {
-    starter_storage()->migrateStructured();
+    starterStorage()->migrateStructured();
     fwrite(STDOUT, "CMS-03-Speicher ist bereit.\n");
 } catch (Throwable $error) {
     fwrite(STDERR, 'CMS-03-Migration fehlgeschlagen: ' . $error->getMessage() . "\n");

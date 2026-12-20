@@ -15,7 +15,7 @@ function starter_action(string $action): void
 }
 
 try {
-    $store = starter_storage();
+    $store = starterStorage();
     session_name('STARTERCMS');
     $authenticated = starter_authenticated();
     $requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/admin.php', PHP_URL_PATH);

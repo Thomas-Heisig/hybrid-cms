@@ -9,7 +9,7 @@ if (PHP_SAPI !== 'cli') {
 require_once dirname(__DIR__) . '/app/storage.php';
 
 try {
-    starter_storage()->migrateVersions();
+    starterStorage()->migrateVersions();
     fwrite(STDOUT, "CMS-04-Fassungen sind bereit.\n");
 } catch (Throwable $error) {
     fwrite(STDERR, 'CMS-04-Migration fehlgeschlagen: ' . $error->getMessage() . "\n");

@@ -9,7 +9,7 @@ if (PHP_SAPI !== 'cli') {
 require_once dirname(__DIR__) . '/app/storage.php';
 
 try {
-    starter_storage()->migrateRedirects();
+    starterStorage()->migrateRedirects();
     fwrite(STDOUT, "CMS-05-Redirects sind bereit.\n");
 } catch (Throwable $error) {
     fwrite(STDERR, 'CMS-05-Migration fehlgeschlagen: ' . $error->getMessage() . "\n");

@@ -8,79 +8,83 @@ require_once __DIR__ . '/diff.php';
 require_once __DIR__ . '/versions.php';
 require_once __DIR__ . '/redirects.php';
 
+class StorageException extends RuntimeException {}
+class StorageConfigurationException extends StorageException {}
+class StorageValidationException extends InvalidArgumentException {}
+
 /** One immutable storage selection per exported website. No silent fallback. */
-function starter_private(): string
+function starterPrivate(): string
 {
     $root = realpath(dirname(__DIR__));
     if ($root === false) {
-        throw new RuntimeException('Das private Datenverzeichnis fehlt oder ist ein symbolischer Link.');
+        throw new StorageException('Das private Datenverzeichnis fehlt oder ist ein symbolischer Link.');
     }
     $path = $root . DIRECTORY_SEPARATOR . 'var';
     $realPath = realpath($path);
     if ($realPath === false || is_link($path) || $realPath !== $path) {
-        throw new RuntimeException('Das private Datenverzeichnis fehlt oder ist ein symbolischer Link.');
+        throw new StorageException('Das private Datenverzeichnis fehlt oder ist ein symbolischer Link.');
     }
     return $realPath;
 }
 
-function starter_private_file(string $name): string
+function starterPrivateFile(string $name): string
 {
-    $path = starter_private() . '/' . $name;
-    if (is_link($path)) { throw new RuntimeException('Eine private Datei ist ein symbolischer Link.'); }
+    $path = starterPrivate() . '/' . $name;
+    if (is_link($path)) { throw new StorageException('Eine private Datei ist ein symbolischer Link.'); }
     return $path;
 }
 
 /** All callers raise exceptions rather than continuing with a partial write. */
-function starter_atomic_json(string $path, array $value): void
+function starterAtomicJson(string $path, array $value): void
 {
     $bytes = json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n";
-    if (strlen($bytes) > 16 * 1024 * 1024) { throw new RuntimeException('Das JSON-Speicherlimit wurde erreicht.'); }
+    if (strlen($bytes) > 16 * 1024 * 1024) { throw new StorageException('Das JSON-Speicherlimit wurde erreicht.'); }
     $temporary = dirname($path) . '/.save-' . bin2hex(random_bytes(12));
     $mask = umask(0077);
     try { $file = fopen($temporary, 'xb'); } finally { umask($mask); }
-    if ($file === false) { throw new RuntimeException('Private Zwischenablage nicht beschreibbar.'); }
+    if ($file === false) { throw new StorageException('Private Zwischenablage nicht beschreibbar.'); }
     try {
         $offset = 0;
         while ($offset < strlen($bytes)) {
             $written = fwrite($file, substr($bytes,$offset,65536));
-            if (!$written) { throw new RuntimeException('Private Datei nicht vollständig gespeichert.'); }
+            if (!$written) { throw new StorageException('Private Datei nicht vollständig gespeichert.'); }
             $offset += $written;
         }
-        if (!fflush($file) || !fsync($file)) { throw new RuntimeException('Private Datei nicht synchronisiert.'); }
+        if (!fflush($file) || !fsync($file)) { throw new StorageException('Private Datei nicht synchronisiert.'); }
         fclose($file);
         $file = null;
-        if (!rename($temporary,$path)) { throw new RuntimeException('Ersetzen der privaten Datei fehlgeschlagen.'); }
+        if (!rename($temporary,$path)) { throw new StorageException('Ersetzen der privaten Datei fehlgeschlagen.'); }
     } finally {
         if (is_resource($file)) { fclose($file); }
         if (is_file($temporary)) { unlink($temporary); }
     }
 }
 
-function starter_read_json(string $path, int $max = 16 * 1024 * 1024): array
+function starterReadJson(string $path, int $max = 16 * 1024 * 1024): array
 {
-    if (!is_file($path)) { throw new RuntimeException('Private Datei fehlt.'); }
+    if (!is_file($path)) { throw new StorageException('Private Datei fehlt.'); }
     $raw = file_get_contents($path,false,null,0,$max+1);
-    if ($raw === false || strlen($raw) > $max) { throw new RuntimeException('Private Datei nicht lesbar oder zu groß.'); }
+    if ($raw === false || strlen($raw) > $max) { throw new StorageException('Private Datei nicht lesbar oder zu groß.'); }
     $decoded = json_decode($raw,true,32,JSON_THROW_ON_ERROR);
-    if (!is_array($decoded)) { throw new RuntimeException('Private Datei ist ungültig.'); }
+    if (!is_array($decoded)) { throw new StorageException('Private Datei ist ungültig.'); }
     return $decoded;
 }
 
-function starter_locked(string $name, int $kind, callable $work): mixed
+function starterLocked(string $name, int $kind, callable $work): mixed
 {
-    $path = starter_private_file($name);
+    $path = starterPrivate_file($name);
     $old = umask(0077);
     try { $lock = fopen($path,'c+b'); } finally { umask($old); }
-    if ($lock === false) { throw new RuntimeException('Private Sperrdatei nicht verfügbar.'); }
+    if ($lock === false) { throw new StorageException('Private Sperrdatei nicht verfügbar.'); }
     try {
-        if (!flock($lock,$kind)) { throw new RuntimeException('Private Sperre nicht verfügbar.'); }
+        if (!flock($lock,$kind)) { throw new StorageException('Private Sperre nicht verfügbar.'); }
         return $work();
     } finally {
         fclose($lock);
     }
 }
 
-function starter_mysql_target(): array
+function starterMysqlTarget(): array
 {
     $host = getenv('CMS_DB_HOST');
     $port = getenv('CMS_DB_PORT');
@@ -94,14 +98,14 @@ function starter_mysql_target(): array
         !is_string($name) || !preg_match('/\A[a-zA-Z0-9_]{1,64}\z/D',$name) ||
         !is_string($user) || !preg_match('/\A[a-zA-Z0-9_.-]{1,64}\z/D',$user) ||
         !is_string($password) || $password === '') {
-        throw new RuntimeException('MySQL/MariaDB-Zugang in der Serverumgebung unvollständig.');
+        throw new StorageException('MySQL/MariaDB-Zugang in der Serverumgebung unvollständig.');
     }
     $caPath = is_string($ca) && $ca !== '' ? realpath($ca) : false;
     $public = realpath(dirname(__DIR__) . '/public');
     if ((!$local || (is_string($ca) && $ca !== '')) &&
         ($caPath === false || !is_readable($caPath) || !is_file($caPath) ||
          $public === false || str_starts_with($caPath,$public . '/'))) {
-        throw new RuntimeException('Für entfernte MySQL/MariaDB-Server ist ein vertrauenswürdiges CA-Zertifikat außerhalb von public nötig.');
+        throw new StorageException('Für entfernte MySQL/MariaDB-Server ist ein vertrauenswürdiges CA-Zertifikat außerhalb von public nötig.');
     }
     return [
         'host'=>$host,'port'=>(int)$port,'name'=>$name,'user'=>$user,'password'=>$password,
@@ -109,16 +113,16 @@ function starter_mysql_target(): array
     ];
 }
 
-function starter_mysql_id(array $target): string
+function starterMysqlId(array $target): string
 {
     // Do not store the database password in the web project.
     return hash('sha256',json_encode([$target['host'],$target['port'],$target['name'],$target['user'],$target['ca'] !== null],JSON_THROW_ON_ERROR));
 }
 
-function starter_mysql_connect(array $target): PDO
+function starterMysqlConnect(array $target): PDO
 {
     if (!in_array('mysql',PDO::getAvailableDrivers(),true)) {
-        throw new RuntimeException('PDO MySQL fehlt.');
+        throw new StorageException('PDO MySQL fehlt.');
     }
     $options = [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC,PDO::ATTR_EMULATE_PREPARES=>false,PDO::ATTR_TIMEOUT=>5];
     if ($target['ca'] !== null) {
@@ -131,16 +135,16 @@ function starter_mysql_connect(array $target): PDO
     );
     if ($target['ca'] !== null) {
         $ssl = $pdo->query("SHOW SESSION STATUS LIKE 'Ssl_cipher'")->fetch(PDO::FETCH_NUM);
-        if (!is_array($ssl) || $ssl[1] === '') { throw new RuntimeException('Datenbankverbindung nicht über TLS abgesichert.'); }
+        if (!is_array($ssl) || $ssl[1] === '') { throw new StorageException('Datenbankverbindung nicht über TLS abgesichert.'); }
     }
     return $pdo;
 }
 
-function starter_sqlite_connect(): PDO
+function starterSqliteConnect(): PDO
 {
-    if (!in_array('sqlite',PDO::getAvailableDrivers(),true)) { throw new RuntimeException('PDO SQLite fehlt.'); }
-    $path = starter_private_file('site.sqlite');
-    if (!is_file($path)) { throw new RuntimeException('Die konfigurierte SQLite-Datei fehlt.'); }
+    if (!in_array('sqlite',PDO::getAvailableDrivers(),true)) { throw new StorageException('PDO SQLite fehlt.'); }
+    $path = starterPrivate_file('site.sqlite');
+    if (!is_file($path)) { throw new StorageException('Die konfigurierte SQLite-Datei fehlt.'); }
     $db = new PDO('sqlite:' . $path,null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
     $db->exec('PRAGMA foreign_keys = ON');
     $db->exec('PRAGMA busy_timeout = 5000');
@@ -190,31 +194,31 @@ interface StarterStorage
     public function migrateRedirects(): void;
 }
 
-function starter_assert_public_window(int $after, int $limit, ?string $type): void
+function starterAssertPublicWindow(int $after, int $limit, ?string $type): void
 {
     if ($after < 0 || $limit < 1 || $limit > 51
         || ($type !== null && !in_array($type, ['page', 'post', 'project'], true))) {
-        throw new InvalidArgumentException('Ungültiges öffentliches Inhaltsfenster.');
+        throw new StorageValidationException('Ungültiges öffentliches Inhaltsfenster.');
     }
 }
 
-function starter_credential_version(string $hash): string
+function starterCredentialVersion(string $hash): string
 {
     return $hash === '' ? '' : hash('sha256',$hash);
 }
 
-function starter_login_transition(string $password, string $hash, int $failures, int $locked, int $time): array
+function starterLoginTransition(string $password, string $hash, int $failures, int $locked, int $time): array
 {
     if ($locked > $time) { return ['limited','',$failures,$locked]; }
     if ($hash === '') { return ['unconfigured','',$failures,$locked]; }
     if (strlen($password) <= 72 && !str_contains($password,"\0") && password_verify($password,$hash)) {
-        return ['accepted',starter_credential_version($hash),0,0];
+        return ['accepted',starterCredentialVersion($hash),0,0];
     }
     $failures = $locked > 0 ? 1 : $failures + 1;
     return ['denied','',$failures,$failures >= 5 ? $time + 900 : 0];
 }
 
-function starter_record(array $input, int $id, int $version, string $published): array
+function starterRecord(array $input, int $id, int $version, string $published): array
 {
     return [
         'id'=>$id,'version'=>$version,'title'=>$input['title'],'slug'=>$input['slug'],
@@ -231,10 +235,10 @@ final class StarterJsonStorage implements StarterStorage
 
     public static function initialize(string $name, string $installation): void
     {
-        starter_locked('content.lock',LOCK_EX,static function() use ($name,$installation): void {
-            $path = starter_private_file('content.json');
-            if (file_exists($path)) { throw new RuntimeException('JSON-Datenbestand existiert bereits.'); }
-            starter_atomic_json($path,[
+        starterLocked('content.lock',LOCK_EX,static function() use ($name,$installation): void {
+            $path = starterPrivate_file('content.json');
+            if (file_exists($path)) { throw new StorageException('JSON-Datenbestand existiert bereits.'); }
+            starterAtomicJson($path,[
                 'schema'=>1,'installation'=>$installation,'name'=>$name,'password_hash'=>'','failures'=>0,'locked_until'=>0,
                 'next_id'=>1,'content'=>[],'structured_content'=>[],'structured_relations'=>[],'next_structured_id'=>1,
                 'cms_versions'=>[],'cms_working_drafts'=>[],'next_version_id'=>1,
@@ -245,15 +249,15 @@ final class StarterJsonStorage implements StarterStorage
 
     private function access(bool $write, callable $work): mixed
     {
-        return starter_locked('content.lock',$write ? LOCK_EX : LOCK_SH,function() use ($write,$work) {
-            $path = starter_private_file('content.json');
-            $state = starter_read_json($path);
+        return starterLocked('content.lock',$write ? LOCK_EX : LOCK_SH,function() use ($write,$work) {
+            $path = starterPrivate_file('content.json');
+            $state = starterReadJson($path);
             if (($state['schema'] ?? null) !== 1 || ($state['installation'] ?? null) !== $this->installation || !is_string($state['name'] ?? null) ||
                 !is_string($state['password_hash'] ?? null) || !is_int($state['failures'] ?? null) || $state['failures'] < 0 ||
                 !is_int($state['locked_until'] ?? null) || $state['locked_until'] < 0 ||
                 !is_int($state['next_id'] ?? null) || $state['next_id'] < 1 ||
                 !is_array($state['content'] ?? null) || !array_is_list($state['content'])) {
-                throw new RuntimeException('JSON-Inhaltsbestand ist beschädigt.');
+                throw new StorageException('JSON-Inhaltsbestand ist beschädigt.');
             }
             $state['cms_versions'] ??= [];
             $state['cms_working_drafts'] ??= [];
@@ -262,13 +266,13 @@ final class StarterJsonStorage implements StarterStorage
             $state['next_redirect_id'] ??= 1;
             $before = $write ? $state : null;
             $result = $work($state);
-            if ($write && $state !== $before) { starter_atomic_json($path,$state); }
+            if ($write && $state !== $before) { starterAtomicJson($path,$state); }
             return $result;
         });
     }
 
     public function name(): string { return $this->access(false,static fn(array $s) => $s['name']); }
-    public function passwordVersion(): string { return $this->access(false,static fn(array $s) => starter_credential_version($s['password_hash'])); }
+    public function passwordVersion(): string { return $this->access(false,static fn(array $s) => starterCredentialVersion($s['password_hash'])); }
     public function setPassword(string $hash): void
     {
         $this->access(true,static function(array &$s) use ($hash): void {
@@ -281,7 +285,7 @@ final class StarterJsonStorage implements StarterStorage
     public function attemptLogin(string $password): array
     {
         return $this->access(true,static function(array &$s) use ($password) {
-            [$result,$version,$s['failures'],$s['locked_until']] = starter_login_transition($password,$s['password_hash'],$s['failures'],$s['locked_until'],time());
+            [$result,$version,$s['failures'],$s['locked_until']] = starterLoginTransition($password,$s['password_hash'],$s['failures'],$s['locked_until'],time());
             return [$result,$version];
         });
     }
@@ -304,7 +308,7 @@ final class StarterJsonStorage implements StarterStorage
         foreach ($state['content'] as $row) {
             if ((int)$row['id'] === $id) { continue; }
             if ($row['slug'] === $slug || (self::publicProjection($row,$versions)['slug'] ?? null) === $slug) {
-                throw new InvalidArgumentException('Die Adresse ist bereits vergeben.');
+                throw new StorageValidationException('Die Adresse ist bereits vergeben.');
             }
         }
     }
@@ -345,7 +349,7 @@ final class StarterJsonStorage implements StarterStorage
 
     public function publicContentWindow(int $after, int $limit, ?string $type): array
     {
-        starter_assert_public_window($after, $limit, $type);
+        starterAssertPublicWindow($after, $limit, $type);
         return $this->access(false, static function(array $s) use ($after, $limit, $type): array {
             // The JSON document is capped. Retain at most $limit summaries.
             $versions = array_column($s['cms_versions'], null, 'id');
@@ -394,7 +398,7 @@ final class StarterJsonStorage implements StarterStorage
             if ($id === 0) {
                 self::assertClassicSlugAvailable($s,0,(string)$input['slug']);
                 $new = $s['next_id']++;
-                $s['content'][] = starter_record($input,$new,1,'');
+                $s['content'][] = starterRecord($input,$new,1,'');
                 $rowIndex = count($s['content']) - 1;
                 $publishedId = 0;
                 $snapshot = \HybridCms\Versions\normalizeSnapshot($input);
@@ -421,7 +425,7 @@ final class StarterJsonStorage implements StarterStorage
                 $before = $row;
                 $oldSlug = self::publicProjection($row,array_column($s['cms_versions'],null,'id'))['slug'] ?? null;
                 $summary = \HybridCms\Diff\changeSummary($before,$input);
-                $record = starter_record($input,$id,$version+1,$row['published_at']);
+                $record = starterRecord($input,$id,$version+1,$row['published_at']);
                 $record['published_version_id'] = $row['published_version_id'] ?? null;
                 $snapshot = \HybridCms\Versions\normalizeSnapshot($input);
                 $versionId = (int)$s['next_version_id']++;
@@ -459,7 +463,7 @@ final class StarterJsonStorage implements StarterStorage
                 ];
                 return $id;
             }
-            throw new InvalidArgumentException('Inhalt oder Fassung geändert. Bitte neu öffnen.');
+            throw new StorageValidationException('Inhalt oder Fassung geändert. Bitte neu öffnen.');
         });
     }
 
@@ -499,7 +503,7 @@ final class StarterJsonStorage implements StarterStorage
             foreach ($s['content'] as $entry) {
                 if ((int)$entry['id'] === $contentId) { $current = (int)$entry['version']; break; }
             }
-            if ($current === null) { throw new InvalidArgumentException('Der Inhalt existiert nicht.'); }
+            if ($current === null) { throw new StorageValidationException('Der Inhalt existiert nicht.'); }
             if ($current !== $expectedVersion) {
                 return ['conflict'=>true,'expected_version'=>$expectedVersion,'current_version'=>$current];
             }
@@ -510,7 +514,7 @@ final class StarterJsonStorage implements StarterStorage
                     break;
                 }
             }
-            if ($target === null) { throw new InvalidArgumentException('Die gewünschte Fassung existiert nicht.'); }
+            if ($target === null) { throw new StorageValidationException('Die gewünschte Fassung existiert nicht.'); }
             $latestDraft = null;
             foreach ($s['cms_versions'] ?? [] as $version) {
                 if ((int)$version['content_id'] === $contentId &&
@@ -587,7 +591,7 @@ final class StarterJsonStorage implements StarterStorage
         return $this->access(true, static function(array &$s) use ($id,$normalized): int {
             foreach ($s['cms_redirects'] ?? [] as $row) {
                 if ((int)$row['id'] !== $id && (string)$row['old_path'] === $normalized['old_path']) {
-                    throw new InvalidArgumentException('Der alte Pfad ist bereits als Redirect vorhanden.');
+                    throw new StorageValidationException('Der alte Pfad ist bereits als Redirect vorhanden.');
                 }
             }
             if ($id > 0) {
@@ -597,7 +601,7 @@ final class StarterJsonStorage implements StarterStorage
                         return $id;
                     }
                 }
-                throw new InvalidArgumentException('Redirect wurde nicht gefunden.');
+                throw new StorageValidationException('Redirect wurde nicht gefunden.');
             }
             $newId = (int)$s['next_redirect_id']++;
             $s['cms_redirects'][] = array_merge($normalized,['id'=>$newId,'created_at'=>gmdate('c')]);
@@ -715,19 +719,19 @@ final class StarterJsonStorage implements StarterStorage
         $this->access(true, static function(array &$s): void {
             if (!is_array($s['cms_versions']) || !array_is_list($s['cms_versions']) ||
                 !is_array($s['cms_working_drafts']) || !is_int($s['next_version_id']) || $s['next_version_id'] < 1) {
-                throw new RuntimeException('JSON-Fassungsbestand ist beschädigt.');
+                throw new StorageException('JSON-Fassungsbestand ist beschädigt.');
             }
             $hasHistory = [];
             $highestId = 0;
             foreach ($s['cms_versions'] as $entry) {
                 if (!is_array($entry) || !is_int($entry['id'] ?? null) || $entry['id'] < 1 ||
                     !is_int($entry['content_id'] ?? null) || $entry['content_id'] < 1) {
-                    throw new RuntimeException('JSON-Fassungsbestand ist beschädigt.');
+                    throw new StorageException('JSON-Fassungsbestand ist beschädigt.');
                 }
                 $hasHistory[$entry['content_id']] = true;
                 $highestId = max($highestId, $entry['id']);
             }
-            if ($highestId === PHP_INT_MAX) { throw new RuntimeException('Keine weitere Fassungsnummer verfügbar.'); }
+            if ($highestId === PHP_INT_MAX) { throw new StorageException('Keine weitere Fassungsnummer verfügbar.'); }
             $nextId = max($highestId + 1, $s['next_version_id']);
             $now = gmdate('c');
             foreach ($s['content'] as &$row) {
@@ -735,11 +739,11 @@ final class StarterJsonStorage implements StarterStorage
                 $version = $row['version'] ?? null;
                 $status = $row['status'] ?? null;
                 if (!is_int($id) || $id < 1 || !is_int($version) || $version < 1 || !in_array($status, ['draft','published'], true)) {
-                    throw new RuntimeException('Bestehender JSON-Inhalt hat keine gültige Fassung.');
+                    throw new StorageException('Bestehender JSON-Inhalt hat keine gültige Fassung.');
                 }
                 if (isset($hasHistory[$id])) { continue; }
                 if (($row['published_version_id'] ?? null) !== null || $nextId === PHP_INT_MAX) {
-                    throw new RuntimeException('Bestehende Fassungsverknüpfung kann nicht sicher übernommen werden.');
+                    throw new StorageException('Bestehende Fassungsverknüpfung kann nicht sicher übernommen werden.');
                 }
                 $versionId = $nextId++;
                 $snapshot = \HybridCms\Versions\normalizeSnapshot($row);
@@ -826,17 +830,17 @@ final class StarterJsonStorage implements StarterStorage
             }
             if (($id === 0 && $version !== 0) ||
                 ($id > 0 && ($existing === null || (int)$records[$existing]['version'] !== $version))) {
-                throw new InvalidArgumentException('Datensatz oder Fassung geändert. Bitte neu öffnen.');
+                throw new StorageValidationException('Datensatz oder Fassung geändert. Bitte neu öffnen.');
             }
             foreach ($records as $index => $row) {
                 if ($row['slug'] === $normalized['slug'] && $index !== $existing) {
-                    throw new InvalidArgumentException('Die Adresse ist bereits vergeben.');
+                    throw new StorageValidationException('Die Adresse ist bereits vergeben.');
                 }
             }
             $recordId = $id > 0 ? $id : (int)($s['next_structured_id'] ?? 1);
             foreach ($edges as $edge) {
                 if ($edge->targetId === $recordId) {
-                    throw new InvalidArgumentException('Ein Datensatz kann nicht mit sich selbst verknüpft werden.');
+                    throw new StorageValidationException('Ein Datensatz kann nicht mit sich selbst verknüpft werden.');
                 }
             }
             $targets = [];
@@ -844,7 +848,7 @@ final class StarterJsonStorage implements StarterStorage
             foreach ($edges as $edge) {
                 $target = $targets[$edge->targetId] ?? null;
                 if ($target === null || !\HybridCms\Content\structuredRelationAllows($normalized['type'], $edge->type, \HybridCms\Content\StructuredType::from($target['type']))) {
-                    throw new InvalidArgumentException('Beziehung zeigt auf einen fehlenden oder unpassenden Datensatz.');
+                    throw new StorageValidationException('Beziehung zeigt auf einen fehlenden oder unpassenden Datensatz.');
                 }
             }
             $now = gmdate('c');
@@ -885,7 +889,7 @@ final class StarterSqlStorage implements StarterStorage
     public function __construct(private PDO $pdo, private bool $mysql, string $installation) {
         $state = $this->state();
         if ((string)($state['installation'] ?? '') !== $installation || !in_array((int)($state['schema_version'] ?? 0), [1, 2, 3, 4], true)) {
-            throw new RuntimeException('Falscher SQL-Datenbestand oder ungültiges Schema.');
+            throw new StorageException('Falscher SQL-Datenbestand oder ungültiges Schema.');
         }
     }
 
@@ -984,10 +988,10 @@ final class StarterSqlStorage implements StarterStorage
         $guard = 'cms-starter-' . substr(hash('sha256',$database),0,44);
         $q = $pdo->prepare('SELECT GET_LOCK(?,5)');
         $q->execute([$guard]);
-        if ((int)$q->fetchColumn() !== 1) { throw new RuntimeException('SQL-Initialisierung bereits aktiv.'); }
+        if ((int)$q->fetchColumn() !== 1) { throw new StorageException('SQL-Initialisierung bereits aktiv.'); }
         try {
             if ($pdo->query('SHOW FULL TABLES')->fetch() !== false) {
-                throw new RuntimeException('Für den Starter ist eine neue, leere SQL-Datenbank nötig.');
+                throw new StorageException('Für den Starter ist eine neue, leere SQL-Datenbank nötig.');
             }
             self::schema($pdo,true,$name,$installation);
         } finally {
@@ -1000,7 +1004,7 @@ final class StarterSqlStorage implements StarterStorage
     {
         $q = $this->pdo->query('SELECT * FROM starter_settings WHERE id=1' . ($lock && $this->mysql ? ' FOR UPDATE' : ''));
         $row = $q->fetch();
-        if ($row === false) { throw new RuntimeException('Einstellungen fehlen.'); }
+        if ($row === false) { throw new StorageException('Einstellungen fehlen.'); }
         return $row;
     }
 
@@ -1023,7 +1027,7 @@ final class StarterSqlStorage implements StarterStorage
     }
 
     public function name(): string { return $this->state()['site_name']; }
-    public function passwordVersion(): string { return starter_credential_version($this->state()['password_hash']); }
+    public function passwordVersion(): string { return starterCredentialVersion($this->state()['password_hash']); }
     public function setPassword(string $hash): void
     {
         $this->write(function(array $state) use ($hash) {
@@ -1035,7 +1039,7 @@ final class StarterSqlStorage implements StarterStorage
     public function attemptLogin(string $password): array
     {
         return $this->write(function(array $state) use ($password) {
-            [$result,$version,$fails,$locked] = starter_login_transition($password,$state['password_hash'],(int)$state['failures'],(int)$state['locked_until'],time());
+            [$result,$version,$fails,$locked] = starterLoginTransition($password,$state['password_hash'],(int)$state['failures'],(int)$state['locked_until'],time());
             if ($fails !== (int)$state['failures'] || $locked !== (int)$state['locked_until']) {
                 $q = $this->pdo->prepare('UPDATE starter_settings SET failures=?,locked_until=? WHERE id=1');
                 $q->execute([$fails,$locked]);
@@ -1058,7 +1062,7 @@ final class StarterSqlStorage implements StarterStorage
             . $this->publicSlugExpression() . '=?) LIMIT 1'
         );
         $q->execute([$id,$slug,$slug]);
-        if ($q->fetchColumn() !== false) { throw new InvalidArgumentException('Die Adresse ist bereits vergeben.'); }
+        if ($q->fetchColumn() !== false) { throw new StorageValidationException('Die Adresse ist bereits vergeben.'); }
     }
 
     private function publicRows(string $where, array $parameters, array $keys): array
@@ -1099,7 +1103,7 @@ final class StarterSqlStorage implements StarterStorage
 
     public function publicContentWindow(int $after, int $limit, ?string $type): array
     {
-        starter_assert_public_window($after, $limit, $type);
+        starterAssertPublicWindow($after, $limit, $type);
         $where = 'WHERE c.id > ?';
         $parameters = [$after];
         if ($type !== null) {
@@ -1131,7 +1135,7 @@ final class StarterSqlStorage implements StarterStorage
         return $this->write(function(array $state) use ($id,$version,$input): int {
             if ($id === 0) {
                 $this->assertClassicSlugAvailable(0,(string)$input['slug']);
-                $r = starter_record($input,0,1,'');
+                $r = starterRecord($input,0,1,'');
                 $q = $this->pdo->prepare('INSERT INTO content (title,slug,excerpt,body,type,status,published_at,body_format,version,published_version_id) VALUES (?,?,?,?,?,?,?,?,1,NULL)');
                 $q->execute([$r['title'],$r['slug'],$r['excerpt'],$r['body'],$r['type'],$r['status'],$r['published_at'],$r['body_format']]);
                 $newId = (int)$this->pdo->lastInsertId();
@@ -1150,17 +1154,17 @@ final class StarterSqlStorage implements StarterStorage
             }
             $existing = $this->editorPage($id);
             if ($existing === null || (int)$existing['version'] !== $version) {
-                throw new InvalidArgumentException('Inhalt oder Fassung geändert. Bitte neu öffnen.');
+                throw new StorageValidationException('Inhalt oder Fassung geändert. Bitte neu öffnen.');
             }
             $this->assertClassicSlugAvailable($id,(string)$input['slug']);
             $oldSlug = $this->publicContentSummary($id)['slug'] ?? null;
-            $r = starter_record($input,$id,$version+1,$existing['published_at']);
+            $r = starterRecord($input,$id,$version+1,$existing['published_at']);
             $withdraw = $input['status'] === 'draft' && ($input['withdraw'] ?? false) === true;
             $publishedId = $withdraw ? null : ($existing['published_version_id'] ?? null);
             if ($withdraw) { $r['published_at'] = ''; }
             $q = $this->pdo->prepare('UPDATE content SET slug=?,title=?,excerpt=?,body=?,type=?,status=?,published_at=?,body_format=?,version=version+1,published_version_id=? WHERE id=? AND version=?');
             $q->execute([$r['slug'],$r['title'],$r['excerpt'],$r['body'],$r['type'],$r['status'],$r['published_at'],$r['body_format'],$publishedId,$id,$version]);
-            if ($q->rowCount() !== 1) { throw new InvalidArgumentException('Inhalt oder Fassung geändert. Bitte neu öffnen.'); }
+            if ($q->rowCount() !== 1) { throw new StorageValidationException('Inhalt oder Fassung geändert. Bitte neu öffnen.'); }
             $snapshot = \HybridCms\Versions\normalizeSnapshot($input);
             $raw = json_encode($snapshot, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
             $summary = \HybridCms\Diff\changeSummary($existing,$input);
@@ -1185,7 +1189,7 @@ final class StarterSqlStorage implements StarterStorage
             $d->execute([$id,$versionId,$raw,gmdate('c'),'admin']);
             if ($input['status'] === 'published' && $oldSlug !== null && $oldSlug !== (string)$input['slug']) {
                 if (!self::redirectsReady($state)) {
-                    throw new InvalidArgumentException('Für Adressänderungen zuerst die CMS-05-Migration ausführen.');
+                    throw new StorageValidationException('Für Adressänderungen zuerst die CMS-05-Migration ausführen.');
                 }
                 $oldPath = \HybridCms\Redirects\oldPathForSlug($oldSlug);
                 $newPath = \HybridCms\Redirects\newPathForSlug((string)$input['slug']);
@@ -1231,13 +1235,13 @@ final class StarterSqlStorage implements StarterStorage
     {
         return $this->write(function(array $state) use ($contentId,$versionId,$userId,$expectedVersion): array {
             $existing = $this->editorPage($contentId);
-            if ($existing === null) { throw new InvalidArgumentException('Der Inhalt existiert nicht.'); }
+            if ($existing === null) { throw new StorageValidationException('Der Inhalt existiert nicht.'); }
             $current = (int)$existing['version'];
             if ($current !== $expectedVersion) {
                 return ['conflict'=>true,'expected_version'=>$expectedVersion,'current_version'=>$current];
             }
             $target = $this->getVersion($contentId,$versionId);
-            if ($target === null) { throw new InvalidArgumentException('Die gewünschte Fassung existiert nicht.'); }
+            if ($target === null) { throw new StorageValidationException('Die gewünschte Fassung existiert nicht.'); }
             $latest = $this->listVersions($contentId);
             $latestDraft = $latest[0] ?? null;
             $working = $this->pdo->prepare('SELECT * FROM cms_working_drafts WHERE content_id=?');
@@ -1305,19 +1309,19 @@ final class StarterSqlStorage implements StarterStorage
         $normalized = \HybridCms\Redirects\validateRedirect($input);
         return $this->write(function(array $state) use ($id,$normalized): int {
             if (!self::redirectsReady($state)) {
-                throw new InvalidArgumentException('Bitte zuerst die CMS-05-Migration ausführen.');
+                throw new StorageValidationException('Bitte zuerst die CMS-05-Migration ausführen.');
             }
             $check = $this->pdo->prepare('SELECT id FROM cms_redirects WHERE old_path=?' . ($id > 0 ? ' AND id<>?' : ''));
             if ($id > 0) { $check->execute([$normalized['old_path'],$id]); }
             else { $check->execute([$normalized['old_path']]); }
             if ($check->fetchColumn() !== false) {
-                throw new InvalidArgumentException('Der alte Pfad ist bereits als Redirect vorhanden.');
+                throw new StorageValidationException('Der alte Pfad ist bereits als Redirect vorhanden.');
             }
             if ($id > 0) {
                 $q = $this->pdo->prepare('UPDATE cms_redirects SET old_path=?,new_path=?,source=? WHERE id=?');
                 $q->execute([$normalized['old_path'],$normalized['new_path'],$normalized['source'],$id]);
                 if ($q->rowCount() !== 1 && $this->getRedirect($id) === null) {
-                    throw new InvalidArgumentException('Redirect wurde nicht gefunden.');
+                    throw new StorageValidationException('Redirect wurde nicht gefunden.');
                 }
                 return $id;
             }
@@ -1331,7 +1335,7 @@ final class StarterSqlStorage implements StarterStorage
     {
         $this->write(function(array $state) use ($id): void {
             if (!self::redirectsReady($state)) {
-                throw new InvalidArgumentException('Bitte zuerst die CMS-05-Migration ausführen.');
+                throw new StorageValidationException('Bitte zuerst die CMS-05-Migration ausführen.');
             }
             $q = $this->pdo->prepare('DELETE FROM cms_redirects WHERE id=?');
             $q->execute([$id]);
@@ -1368,7 +1372,7 @@ final class StarterSqlStorage implements StarterStorage
         if ($oldPath === '/'.strtolower($newSlug)) { return false; }
         return $this->write(function(array $state) use ($oldPath,$newPath): bool {
             if (!self::redirectsReady($state)) {
-                throw new InvalidArgumentException('Bitte zuerst die CMS-05-Migration ausführen.');
+                throw new StorageValidationException('Bitte zuerst die CMS-05-Migration ausführen.');
             }
             $q = $this->pdo->prepare('SELECT id FROM cms_redirects WHERE old_path=?');
             $q->execute([$oldPath]);
@@ -1436,7 +1440,7 @@ final class StarterSqlStorage implements StarterStorage
         $backfill = function(array $state): void {
             $schema = (int)$state['schema_version'];
             if ($schema === 3) { return; }
-            if (!in_array($schema, [1,2], true)) { throw new RuntimeException('Nicht unterstützte SQL-Schemaversion.'); }
+            if (!in_array($schema, [1,2], true)) { throw new StorageException('Nicht unterstützte SQL-Schemaversion.'); }
             $now = gmdate('c');
             $rows = $this->pdo->query('SELECT * FROM content ORDER BY id')->fetchAll();
             $findVersion = $this->pdo->prepare('SELECT id,snapshot,published FROM cms_content_versions WHERE content_id=? AND version_number=?');
@@ -1448,7 +1452,7 @@ final class StarterSqlStorage implements StarterStorage
                 $id = (int)$row['id'];
                 $version = (int)$row['version'];
                 if ($id < 1 || $version < 1 || !in_array($row['status'], ['draft','published'], true)) {
-                    throw new RuntimeException('Bestehender SQL-Inhalt hat keine gültige Fassung.');
+                    throw new StorageException('Bestehender SQL-Inhalt hat keine gültige Fassung.');
                 }
                 $published = $row['status'] === 'published';
                 $snapshot = \HybridCms\Versions\normalizeSnapshot($row);
@@ -1464,13 +1468,13 @@ final class StarterSqlStorage implements StarterStorage
                     $decoded = json_decode((string)$existing['snapshot'], true, 32, JSON_THROW_ON_ERROR);
                     if (!is_array($decoded) || \HybridCms\Versions\normalizeSnapshot($decoded) !== $snapshot ||
                         (bool)$existing['published'] !== $published) {
-                        throw new RuntimeException('Eine bestehende Fassung passt nicht zur Altdatenmigration.');
+                        throw new StorageException('Eine bestehende Fassung passt nicht zur Altdatenmigration.');
                     }
                     $versionId = (int)$existing['id'];
                 }
                 $previous = $row['published_version_id'] === null ? null : (int)$row['published_version_id'];
                 if ($versionId < 1 || ($previous !== null && (!$published || $previous !== $versionId))) {
-                    throw new RuntimeException('Bestehende Fassungsverknüpfung kann nicht sicher übernommen werden.');
+                    throw new StorageException('Bestehende Fassungsverknüpfung kann nicht sicher übernommen werden.');
                 }
                 if ($published && $previous === null) { $setPublished->execute([$versionId,$id]); }
                 $findWorking->execute([$id]);
@@ -1485,7 +1489,7 @@ final class StarterSqlStorage implements StarterStorage
             $this->write(function(array $state) use ($backfill): void {
                 $schema = (int)$state['schema_version'];
                 if (in_array($schema, [3,4], true)) { return; }
-                if (!in_array($schema, [1,2], true)) { throw new RuntimeException('Nicht unterstützte SQL-Schemaversion.'); }
+                if (!in_array($schema, [1,2], true)) { throw new StorageException('Nicht unterstützte SQL-Schemaversion.'); }
                 self::structuredSchema($this->pdo, false);
                 self::cms04Schema($this->pdo, false);
                 $backfill($state);
@@ -1497,12 +1501,12 @@ final class StarterSqlStorage implements StarterStorage
         $guard = 'cms-migrate-' . substr(hash('sha256', $database), 0, 44);
         $lock = $this->pdo->prepare('SELECT GET_LOCK(?,5)');
         $lock->execute([$guard]);
-        if ((int)$lock->fetchColumn() !== 1) { throw new RuntimeException('SQL-Migration bereits aktiv.'); }
+        if ((int)$lock->fetchColumn() !== 1) { throw new StorageException('SQL-Migration bereits aktiv.'); }
         $lock->closeCursor();
         try {
             $schema = (int)$this->state()['schema_version'];
             if (in_array($schema, [3,4], true)) { return; }
-            if (!in_array($schema, [1,2], true)) { throw new RuntimeException('Nicht unterstützte SQL-Schemaversion.'); }
+            if (!in_array($schema, [1,2], true)) { throw new StorageException('Nicht unterstützte SQL-Schemaversion.'); }
             // MariaDB/MySQL DDL implicitly commits; the advisory lock spans both phases.
             self::structuredSchema($this->pdo, true);
             self::cms04Schema($this->pdo, true);
@@ -1521,14 +1525,14 @@ final class StarterSqlStorage implements StarterStorage
             self::structuredSchema($this->pdo, $this->mysql);
             return;
         }
-        if ($version !== 1) { throw new RuntimeException('Nicht unterstützte SQL-Schemaversion.'); }
+        if ($version !== 1) { throw new StorageException('Nicht unterstützte SQL-Schemaversion.'); }
 
         if ($this->mysql) {
             $database = (string)$this->pdo->query('SELECT DATABASE()')->fetchColumn();
             $guard = 'cms-migrate-' . substr(hash('sha256', $database), 0, 44);
             $lock = $this->pdo->prepare('SELECT GET_LOCK(?,5)');
             $lock->execute([$guard]);
-            if ((int)$lock->fetchColumn() !== 1) { throw new RuntimeException('SQL-Migration bereits aktiv.'); }
+            if ((int)$lock->fetchColumn() !== 1) { throw new StorageException('SQL-Migration bereits aktiv.'); }
             try {
                 self::structuredSchema($this->pdo, true);
                 $this->pdo->exec('UPDATE starter_settings SET schema_version=2 WHERE id=1 AND schema_version=1');
@@ -1604,21 +1608,21 @@ final class StarterSqlStorage implements StarterStorage
         return $this->write(function(array $state) use ($id, $version, $normalized, $edges): int {
             $existing = $id > 0 ? $this->structuredItem($id, false) : null;
             if (($id === 0 && $version !== 0) || ($id > 0 && ($existing === null || $existing->version !== $version))) {
-                throw new InvalidArgumentException('Datensatz oder Fassung geändert. Bitte neu öffnen.');
+                throw new StorageValidationException('Datensatz oder Fassung geändert. Bitte neu öffnen.');
             }
             $recordId = $id;
             if ($recordId === 0) {
                 $check = $this->pdo->prepare('SELECT id FROM content WHERE slug=? UNION SELECT id FROM cms_structured_content WHERE slug=?');
                 $check->execute([$normalized['slug'], $normalized['slug']]);
-                if ($check->fetchColumn() !== false) { throw new InvalidArgumentException('Die Adresse ist bereits vergeben.'); }
+                if ($check->fetchColumn() !== false) { throw new StorageValidationException('Die Adresse ist bereits vergeben.'); }
             } else {
-                if ($existing->slug !== $normalized['slug']) { throw new InvalidArgumentException('Die Adresse eines Datensatzes kann nicht nachträglich geändert werden.'); }
+                if ($existing->slug !== $normalized['slug']) { throw new StorageValidationException('Die Adresse eines Datensatzes kann nicht nachträglich geändert werden.'); }
             }
             foreach ($edges as $edge) {
-                if ($edge->targetId === $recordId) { throw new InvalidArgumentException('Ein Datensatz kann nicht mit sich selbst verknüpft werden.'); }
+                if ($edge->targetId === $recordId) { throw new StorageValidationException('Ein Datensatz kann nicht mit sich selbst verknüpft werden.'); }
                 $target = $this->structuredItem($edge->targetId, false);
                 if ($target === null || !\HybridCms\Content\structuredRelationAllows($normalized['type'], $edge->type, $target->type)) {
-                    throw new InvalidArgumentException('Beziehung zeigt auf einen fehlenden oder unpassenden Datensatz.');
+                    throw new StorageValidationException('Beziehung zeigt auf einen fehlenden oder unpassenden Datensatz.');
                 }
             }
             $now = gmdate('c');
@@ -1639,7 +1643,7 @@ final class StarterSqlStorage implements StarterStorage
                     $normalized['type']->value, $normalized['status']->value, $now, $normalized['title'],
                     $normalized['summary'], $normalized['body'], $id, $version,
                 ]);
-                if ($statement->rowCount() !== 1) { throw new InvalidArgumentException('Datensatz oder Fassung geändert. Bitte neu öffnen.'); }
+                if ($statement->rowCount() !== 1) { throw new StorageValidationException('Datensatz oder Fassung geändert. Bitte neu öffnen.'); }
             }
             $delete = $this->pdo->prepare('DELETE FROM cms_structured_relations WHERE source_id=?');
             $delete->execute([$recordId]);
@@ -1650,53 +1654,53 @@ final class StarterSqlStorage implements StarterStorage
     }
 }
 
-function starter_storage(): StarterStorage
+function starterStorage(): StarterStorage
 {
     static $instance = null;
     if ($instance !== null) { return $instance; }
-    $config = starter_read_json(starter_private_file('storage.json'),4096);
+    $config = starterReadJson(starterPrivate_file('storage.json'),4096);
     $installation = $config['installation'] ?? '';
     if (($config['schema'] ?? null) !== 1 || !is_string($installation) || !preg_match('/\A[a-f0-9]{32}\z/D',$installation)) {
-        throw new RuntimeException('Speicher-Konfiguration ungültig.');
+        throw new StorageException('Speicher-Konfiguration ungültig.');
     }
     $driver = $config['driver'] ?? null;
     if ($driver === 'json') { return $instance = new StarterJsonStorage($installation); }
-    if ($driver === 'sqlite') { return $instance = new StarterSqlStorage(starter_sqlite_connect(),false,$installation); }
+    if ($driver === 'sqlite') { return $instance = new StarterSqlStorage(starterSqliteConnect(),false,$installation); }
     if ($driver === 'mysql') {
-        $target = starter_mysql_target();
-        if (starter_mysql_id($target) !== ($config['target'] ?? null)) { throw new RuntimeException('SQL-Ziel weicht von der Initialisierung ab.'); }
-        return $instance = new StarterSqlStorage(starter_mysql_connect($target),true,$installation);
+        $target = starterMysqlTarget();
+        if (starterMysqlId($target) !== ($config['target'] ?? null)) { throw new StorageException('SQL-Ziel weicht von der Initialisierung ab.'); }
+        return $instance = new StarterSqlStorage(starterMysqlConnect($target),true,$installation);
     }
-    throw new RuntimeException('Der gewählte Speicher ist ungültig.');
+    throw new StorageException('Der gewählte Speicher ist ungültig.');
 }
 
-function starter_setup(string $name, string $driver): void
+function starterSetup(string $name, string $driver): void
 {
-    starter_locked('install.lock',LOCK_EX,static function() use ($name,$driver): void {
-        $configPath = starter_private_file('storage.json');
+    starterLocked('install.lock',LOCK_EX,static function() use ($name,$driver): void {
+        $configPath = starterPrivate_file('storage.json');
         foreach (['storage.json','content.json','site.sqlite'] as $entry) {
-            if (file_exists(starter_private_file($entry))) { throw new RuntimeException('Bestehender Datenbestand. Es wird nichts überschrieben oder umgestellt.'); }
+            if (file_exists(starterPrivate_file($entry))) { throw new StorageException('Bestehender Datenbestand. Es wird nichts überschrieben oder umgestellt.'); }
         }
         $installation = bin2hex(random_bytes(16));
         $config = ['schema'=>1,'driver'=>$driver,'installation'=>$installation];
         if ($driver === 'json') {
             StarterJsonStorage::initialize($name,$installation);
         } elseif ($driver === 'sqlite') {
-            if (!in_array('sqlite',PDO::getAvailableDrivers(),true)) { throw new RuntimeException('PDO SQLite fehlt.'); }
-            $path = starter_private_file('site.sqlite');
+            if (!in_array('sqlite',PDO::getAvailableDrivers(),true)) { throw new StorageException('PDO SQLite fehlt.'); }
+            $path = starterPrivate_file('site.sqlite');
             $mask = umask(0077);
             try { $fresh = fopen($path,'x'); } finally { umask($mask); }
-            if ($fresh === false) { throw new RuntimeException('SQLite-Datei konnte nicht exklusiv angelegt werden.'); }
+            if ($fresh === false) { throw new StorageException('SQLite-Datei konnte nicht exklusiv angelegt werden.'); }
             fclose($fresh);
-            StarterSqlStorage::initialize(starter_sqlite_connect(),false,$name,$installation);
+            StarterSqlStorage::initialize(starterSqliteConnect(),false,$name,$installation);
         } elseif ($driver === 'mysql') {
-            $target = starter_mysql_target();
-            StarterSqlStorage::initialize(starter_mysql_connect($target),true,$name,$installation);
-            $config['target'] = starter_mysql_id($target);
+            $target = starterMysqlTarget();
+            StarterSqlStorage::initialize(starterMysqlConnect($target),true,$name,$installation);
+            $config['target'] = starterMysqlId($target);
         } else {
-            throw new RuntimeException('Unbekannter Speichertyp.');
+            throw new StorageException('Unbekannter Speichertyp.');
         }
         // Activate only after a fully initialized store exists.
-        starter_atomic_json($configPath,$config);
+        starterAtomicJson($configPath,$config);
     });
 }

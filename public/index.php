@@ -5,7 +5,7 @@ require __DIR__ . '/../app/starter.php';
 starter_headers();
 
 try {
-    $store = starter_storage();
+    $store = starterStorage();
     $slug = $_GET['seite'] ?? null;
     $validSlug = is_string($slug) && strlen($slug) <= 100 && preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D', $slug);
     $page = $validSlug ? $store->publicPage($slug) : null;

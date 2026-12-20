@@ -77,7 +77,7 @@ try {
 
 try {
     require_once __DIR__ . '/../app/relations.php';
-    $storage = starter_storage();
+    $storage = starterStorage();
     if ($id !== null) {
         $item = $storage->structuredItem($id, true);
         structured_api_reply($item === null ? 404 : 200,

@@ -10,7 +10,7 @@ try {
         !in_array($driver,['sqlite','json','mysql'],true)) {
         throw new InvalidArgumentException('Aufruf: php bin/setup.php "Name der neuen Website" [sqlite|json|mysql]');
     }
-    starter_setup(trim($argv[1]),$driver);
+    starterSetup(trim($argv[1]),$driver);
     echo "Leerer Speicher angelegt ($driver). Jetzt ein eigenes Administrator-Passwort setzen.\n";
 } catch (PDOException) {
     fwrite(STDERR,"SQL-Speicher nicht eingerichtet. Erreichbarkeit, Berechtigungen und leeres Datenbankziel prüfen.\n");

@@ -67,7 +67,7 @@ try {
 
 try {
     require_once __DIR__ . '/../app/storage.php';
-    $storage = starter_storage();
+    $storage = starterStorage();
     if ($id !== null) {
         $row = $storage->publicContentSummary($id);
         content_api_reply($row === null ? 404 : 200,

@@ -6,7 +6,7 @@ require_once __DIR__ . '/../app/relations.php';
 starter_headers();
 
 try {
-    $store = starter_storage();
+    $store = starterStorage();
     $slug = $_GET['slug'] ?? null;
     if ($slug !== null) {
         $item = is_string($slug) && strlen($slug) <= 100 &&

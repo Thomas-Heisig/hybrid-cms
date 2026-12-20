@@ -20,7 +20,7 @@ if (!is_string($csv) || $csv === '' || strlen($csv) > 65536) {
 }
 
 try {
-    $result = starter_storage()->importRedirectCsv($csv);
+    $result = starterStorage()->importRedirectCsv($csv);
     fwrite(STDOUT, 'CMS-05-Import: ' . $result['created'] . " angelegt\n");
     if ($result['duplicates'] !== []) {
         fwrite(STDOUT, 'Duplikate nicht überschrieben: ' . implode(', ', $result['duplicates']) . "\n");

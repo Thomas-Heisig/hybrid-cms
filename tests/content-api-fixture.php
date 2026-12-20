@@ -4,7 +4,7 @@ declare(strict_types=1);
 if (PHP_SAPI !== 'cli') { exit(1); }
 require __DIR__ . '/../app/starter.php';
 
-$store = starter_storage();
+$store = starterStorage();
 if (($argv[1] ?? '') === 'withdraw') {
     $id = (int)($argv[2] ?? 0);
     $row = $store->editorPage($id);

@@ -14,7 +14,7 @@ function getRelated(int $id, RelationType|string $relationType): array
 {
     $type = is_string($relationType) ? RelationType::tryFrom($relationType) : $relationType;
     if ($type === null) { throw new \InvalidArgumentException('Ungültiger Beziehungstyp.'); }
-    $store = \starter_storage();
+    $store = \starterStorage();
     $source = $store->structuredItem($id, true);
     if ($source === null) { return []; }
 
@@ -51,7 +51,7 @@ function getTopicsFor(int|StructuredItem|array $item): array
 function getItemsForTopic(int|StructuredItem|array $topic): array
 {
     $id = $topic instanceof StructuredItem ? $topic->id : (is_array($topic) ? (int)($topic['id'] ?? 0) : $topic);
-    $store = \starter_storage();
+    $store = \starterStorage();
     $item = $store->structuredItem($id, true);
     if ($item === null || $item->type !== StructuredType::topic) { return []; }
 
@@ -71,7 +71,7 @@ function getItemsForTopic(int|StructuredItem|array $topic): array
  */
 function getEditorRelations(int $id): array
 {
-    $store = \starter_storage();
+    $store = \starterStorage();
     $resolved = [];
     foreach ($store->structuredRelations($id) as $edge) {
         $resolved[] = ['relation' => $edge, 'item' => $store->structuredItem($edge->targetId, false)];
@@ -84,7 +84,7 @@ function getEditorRelations(int $id): array
  */
 function getPublicRelationReferences(int $id): array
 {
-    $store = \starter_storage();
+    $store = \starterStorage();
     if ($store->structuredItem($id, true) === null) { return []; }
     $references = [];
     foreach ($store->structuredRelations($id) as $edge) {

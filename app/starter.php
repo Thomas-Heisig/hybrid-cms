@@ -8,7 +8,7 @@ function starter_authenticated(): bool
 {
     start_session();
     if (empty($_SESSION['admin'])) { return false; }
-    $version = starter_storage()->passwordVersion();
+    $version = starterStorage()->passwordVersion();
     $valid = $version !== '' && (int)($_SESSION['last_activity'] ?? 0) >= time()-3600 &&
         is_string($_SESSION['password_version'] ?? null) && hash_equals($version,$_SESSION['password_version']);
     if (!$valid) {
@@ -122,7 +122,7 @@ function starter_page(
     bool $isPreview = false,
 ): void
 {
-    $name = starter_storage()->name();
+    $name = starterStorage()->name();
     $metadata = $isPreview ? null : starter_page_metadata($name, $schemaHome, $schemaContent); ?>
 <!doctype html>
 <html lang="de">

@@ -24,7 +24,7 @@ function loadDraft(int $pageId, int $version): ?array
     if ($pageId < 1 || $version < 1) {
         return null;
     }
-    $draft = starter_storage()->editorPage($pageId);
+    $draft = starterStorage()->editorPage($pageId);
     if ($draft === null || ($draft['status'] ?? null) !== 'draft' ||
         (int)($draft['version'] ?? 0) !== $version) {
         return null;

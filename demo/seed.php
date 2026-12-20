@@ -14,8 +14,8 @@ if ($site === false || !is_file($site . '/.synthetic-demo') ||
 }
 require $site . '/app/storage.php';
 
-starter_setup('Hybrid CMS · Demo','json');
-$store = starter_storage();
+starterSetup('Hybrid CMS · Demo','json');
+$store = starterStorage();
 $fixtures = [
     [
         'slug'=>'erste-inhalte',

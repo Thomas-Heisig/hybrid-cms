@@ -16,8 +16,8 @@ if ($driver === 'mysql') {
         && getenv('CMS_DB_HOST') === '127.0.0.1' && getenv('CMS_DB_NAME') === 'hybrid_cms_ci',
         'The SQL migration fixture requires a disposable loopback database.');
 }
-starter_setup('Synthetische Migration CMS-04',$driver);
-$store = starter_storage();
+starterSetup('Synthetische Migration CMS-04',$driver);
+$store = starterStorage();
 $base = ['title'=>'Fiktive Seite äö','excerpt'=>'Jetzt','body'=>'Originalfassung','body_format'=>'plain','type'=>'page'];
 $published = $store->save(0,0,$base + ['slug'=>'legacy-public','status'=>'published']);
 $draft = $store->save(0,0,$base + ['slug'=>'legacy-draft','status'=>'draft']);
@@ -29,16 +29,16 @@ $publishedBefore = $store->publicPage('legacy-public');
 checkMigration(($publishedBefore['body'] ?? '') === 'Originalfassung' && $store->publicPage('legacy-draft') === null,'Fixture precondition');
 
 if ($driver === 'json') {
-    starter_locked('content.lock',LOCK_EX,static function(): void {
-        $path = starter_private_file('content.json');
-        $state = starter_read_json($path);
+    starterLocked('content.lock',LOCK_EX,static function(): void {
+        $path = starterPrivate_file('content.json');
+        $state = starterReadJson($path);
         unset($state['cms_versions'],$state['cms_working_drafts'],$state['next_version_id']);
         foreach ($state['content'] as &$row) { unset($row['published_version_id']); }
         unset($row);
-        starter_atomic_json($path,$state);
+        starterAtomicJson($path,$state);
     });
 } else {
-    $db = $driver === 'mysql' ? starter_mysql_connect(starter_mysql_target()) : starter_sqlite_connect();
+    $db = $driver === 'mysql' ? starterMysqlConnect(starterMysqlTarget()) : starterSqliteConnect();
     $db->exec('DROP TABLE cms_working_drafts');
     $db->exec('DROP TABLE cms_content_versions');
     $db->exec('ALTER TABLE content DROP COLUMN published_version_id');
@@ -59,8 +59,8 @@ checkMigration(($publicAfter['id'] ?? null) == $published && ($publicAfter['body
 checkMigration($store->publicContentSummary($published) !== null && $store->publicContentSummary($draft) === null,'API visibility changed');
 checkMigration($store->publicPage('legacy-draft') === null && $store->editorPage($draft) !== null,'Draft became public or was lost');
 checkMigration($store->structuredItem($structured,true)?->title === 'Bestehendes Thema','Migration changed previous CMS-03 contents');
-$before = $driver === 'json' ? file_get_contents(starter_private_file('content.json')) : null;
+$before = $driver === 'json' ? file_get_contents(starterPrivate_file('content.json')) : null;
 $store->migrateVersions();
 checkMigration($store->listVersions($published) === $publicVersion && $store->listVersions($draft) === $draftVersion,'Migration is not idempotent');
-checkMigration($driver !== 'json' || file_get_contents(starter_private_file('content.json')) === $before,'JSON changed on second migration');
+checkMigration($driver !== 'json' || file_get_contents(starterPrivate_file('content.json')) === $before,'JSON changed on second migration');
 echo "PASS CMS-04 migration ($driver)\n";
