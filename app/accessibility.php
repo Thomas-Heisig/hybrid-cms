@@ -167,36 +167,43 @@ function linkLabel(DOMElement $link, DOMElement $root): string
         return $label;
     }
 
+    $label = labelledByText($link, $root);
+    if ($label !== '') {
+        return $label;
+    }
+
+    $label = normalizedText($link->textContent);
+    if ($label === '') {
+        $imageLabels = [];
+        foreach ($link->getElementsByTagName('img') as $image) {
+            if ($image instanceof DOMElement && $image->hasAttribute('alt')) {
+                $alt = normalizedText($image->getAttribute('alt'));
+                if ($alt !== '') {
+                    $imageLabels[] = $alt;
+                }
+            }
+        }
+        $label = normalizedText(implode(' ', $imageLabels));
+    }
+    return $label;
+}
+
+function labelledByText(DOMElement $link, DOMElement $root): string
+{
     $labelledByValue = trim($link->getAttribute('aria-labelledby'));
-    $labelledBy = $labelledByValue === '' ? [] : (preg_split('/\s+/', $labelledByValue) ?: []);
+    $labelledBy = [];
+    if ($labelledByValue !== '') {
+        $labelledBy = preg_split('/\s+/', $labelledByValue) ?: [];
+    }
+    $parts = [];
     if ($labelledBy !== []) {
-        $parts = [];
         foreach ($root->getElementsByTagName('*') as $element) {
             if ($element instanceof DOMElement && in_array($element->getAttribute('id'), $labelledBy, true)) {
                 $parts[] = $element->textContent;
             }
         }
-        $label = normalizedText(implode(' ', $parts));
-        if ($label !== '') {
-            return $label;
-        }
     }
-
-    $label = normalizedText($link->textContent);
-    if ($label !== '') {
-        return $label;
-    }
-
-    $imageLabels = [];
-    foreach ($link->getElementsByTagName('img') as $image) {
-        if ($image instanceof DOMElement && $image->hasAttribute('alt')) {
-            $alt = normalizedText($image->getAttribute('alt'));
-            if ($alt !== '') {
-                $imageLabels[] = $alt;
-            }
-        }
-    }
-    return normalizedText(implode(' ', $imageLabels));
+    return normalizedText(implode(' ', $parts));
 }
 
 /**
@@ -239,7 +246,13 @@ function inspectImage(DOMElement $image, int $index): ImageReview
 {
     $hasAlt = $image->hasAttribute('alt');
     $alt = $hasAlt ? $image->getAttribute('alt') : '';
-    $altStatus = !$hasAlt ? 'missing' : ($alt === '' ? 'empty' : (normalizedText($alt) === '' ? 'whitespace' : 'provided'));
+    if (!$hasAlt) {
+        $altStatus = 'missing';
+    } elseif ($alt === '') {
+        $altStatus = 'empty';
+    } else {
+        $altStatus = normalizedText($alt) === '' ? 'whitespace' : 'provided';
+    }
     $purpose = strtolower($image->getAttribute('data-a11y-purpose'));
     $role = strtolower($image->getAttribute('role'));
     $hidden = strtolower($image->getAttribute('aria-hidden')) === 'true';
@@ -384,13 +397,10 @@ function safePreviewHref(string $href): ?string
         return null;
     }
     $scheme = parse_url($href, PHP_URL_SCHEME);
-    if ($scheme === null) {
-        return $href;
-    }
-    if (!in_array(strtolower($scheme), ['http', 'https', 'mailto', 'tel'], true)) {
+    if ($scheme !== null && !in_array(strtolower($scheme), ['http', 'https', 'mailto', 'tel'], true)) {
         return null;
     }
-    if (in_array(strtolower($scheme), ['http', 'https'], true)) {
+    if ($scheme !== null && in_array(strtolower($scheme), ['http', 'https'], true)) {
         $parts = parse_url($href);
         if (!is_array($parts) || isset($parts['user']) || isset($parts['pass'])) {
             return null;
@@ -421,6 +431,22 @@ function imagePlaceholder(ImageReview $image): string
     return '<figure class="release-image-card"><div class="release-image-placeholder" aria-hidden="true">Bildvorschau nicht geladen</div>' .
         '<figcaption><strong>Bild ' . $image->index . ': ' . $role . '</strong><br>' .
         escapePreview($altStatus) . '<br><code>' . escapePreview($source) . '</code></figcaption></figure>';
+}
+
+function renderPreviewAttributes(DOMElement $node, string $tag): string
+{
+    $attributes = '';
+    $id = $node->getAttribute('id');
+    if ($id !== '' && preg_match('/\A[A-Za-z][A-Za-z0-9_.:-]*\z/D', $id)) {
+        $attributes .= ' id="' . escapePreview($id) . '"';
+    }
+    if ($tag === 'a') {
+        $href = safePreviewHref($node->getAttribute('href'));
+        if ($href !== null) {
+            $attributes .= ' href="' . escapePreview($href) . '"';
+        }
+    }
+    return $attributes;
 }
 
 /**
@@ -461,17 +487,7 @@ function renderPreviewNodes(array $nodes, int &$imageIndex): string
             $output .= $inner;
             continue;
         }
-        $attributes = '';
-        $id = $node->getAttribute('id');
-        if ($id !== '' && preg_match('/\A[A-Za-z][A-Za-z0-9_.:-]*\z/D', $id)) {
-            $attributes .= ' id="' . escapePreview($id) . '"';
-        }
-        if ($tag === 'a') {
-            $href = safePreviewHref($node->getAttribute('href'));
-            if ($href !== null) {
-                $attributes .= ' href="' . escapePreview($href) . '"';
-            }
-        }
+        $attributes = renderPreviewAttributes($node, $tag);
         if ($tag === 'br' || $tag === 'hr') {
             $output .= '<' . $tag . $attributes . '>';
         } else {

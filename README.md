@@ -31,8 +31,8 @@ php bin/set-password.php
 php -S 127.0.0.1:8000 -t public
 ```
 
-Öffentliche Vorschau: http://127.0.0.1:8000/  
-Redaktion: http://127.0.0.1:8000/admin.php
+[Öffentliche Vorschau](http://127.0.0.1:8000/)  
+[Redaktion](http://127.0.0.1:8000/admin.php)
 
 Zuerst einen Entwurf erstellen. Erst die Wahl „Veröffentlicht“ und Speichern macht ihn auf der Startseite und unter seiner Adresse sichtbar. Kein Standardkonto; Passwort nur an einer privaten Konsole festlegen. PHP-Entwicklungsserver nicht öffentlich verwenden.
 
@@ -67,9 +67,8 @@ Die Einrichtung speichert die Wahl und eine Installationskennung in `var/storage
 
 Dies sind Optionen für **Neuinstallationen**. Eine bestehende Site wird damit nicht umgestellt. Nicht den Treiber in `var/storage.json` editieren, keine alten Daten in den neuen Speicher kopieren und bei fehlgeschlagenem SQL-Setup keine Tabellen löschen. Für einen späteren Wechsel braucht es einen getrennten, getesteten Export/Import mit Sicherung und Abgleich.
 
-
 ## Lese-API und strukturierte Daten
-     
+
 ### Bestehende Installationen auf CMS-04 und CMS-05 aktualisieren
 
 Vor dem Wechsel die aktive JSON-Datei bzw. SQL-Datenbank sowie `var/storage.json` sichern und Schreibzugriffe unterbrechen. Mit der neuen Programmversion im Installationsverzeichnis zuerst `php bin/migrate-cms04.php`, danach `php bin/migrate-cms05.php` ausführen. Erst nach Erfolg die PHP-Installation wieder freigeben. Die Migration übernimmt vorhandene Veröffentlichungen und Entwürfe; sie ändert keine bestehenden URLs. Neue Installationen sind bereits vorbereitet. Für die statische GitHub-Pages-Demo ist keine Migration notwendig.
