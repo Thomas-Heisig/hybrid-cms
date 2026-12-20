@@ -33,3 +33,6 @@
 .relation-picker{display:grid;gap:.65rem;padding:1rem;border:1px solid #68605a}
 .starter-form .relation-option{display:flex;align-items:flex-start;gap:.65rem}
 .starter-form .relation-option input{width:1.1rem;height:1.1rem;flex:none;margin:.15rem 0 0;padding:0}
+.starter .article-body img{display:block;max-width:100%;height:auto}
+.starter #editor-text-help{overflow-wrap:anywhere}
+.starter-form :is(input,textarea,select){min-width:0}
