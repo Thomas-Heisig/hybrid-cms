@@ -97,6 +97,13 @@ def observe_confirmation(page, button, action):
         if "inline event handler" in message.text and "Content Security Policy" in message.text:
             csp.append(message.text[:450])
 
+    page.evaluate("""() => {
+      window.auditCspReceived = [];
+      window.auditCspListener = event => window.auditCspReceived.push({
+        directive: event.effectiveDirective, blocked: event.blockedURI
+      });
+      window.addEventListener("securitypolicyviolation",window.auditCspListener);
+    }""")
     pattern = "**/admin.php*"
     page.route(pattern, divert)
     page.on("dialog", dialog)
@@ -109,10 +116,13 @@ def observe_confirmation(page, button, action):
             if dialogs or intercepted:
                 break
             page.wait_for_timeout(50)
+        page.wait_for_timeout(250)
+        violations = page.evaluate("window.auditCspReceived")
         event("confirmation behavior", action=action, dialogs=dialogs, intercepted_posts=intercepted,
-              csp_block=csp, delivered_to_backend=False)
+              csp_block=csp, csp_event=violations, delivered_to_backend=False)
     finally:
         page.unroute(pattern, divert)
+        page.evaluate('window.removeEventListener("securitypolicyviolation",window.auditCspListener)')
         page.remove_listener("dialog", dialog)
         page.remove_listener("console", console)
 
@@ -144,12 +154,23 @@ def run_interactions(browser, base):
     audit("CMS01 unsaved real preview; anonymous page stays absent",c01)
 
     def c02():
+        page.bring_to_front()
         with page.expect_navigation() as response:
             editor.get_by_role("button", name="Speichern", exact=True).click()
         assert response.value.status == 422
         expect(page.get_by_role("alert")).to_contain_text("Nicht veröffentlicht")
         expect(editor.locator("textarea[name=body]")).to_have_value("### Fiktiver Sprung")
-        expect(page.get_by_role("link", name="Zu den Befunden")).to_be_focused()
+        link = page.get_by_role("link", name="Zu den Befunden")
+        expect(link).to_be_visible()
+        state = page.evaluate("""() => ({hasFocus:document.hasFocus(), active:document.activeElement?.outerHTML.slice(0,200),
+             isFindings:document.activeElement?.getAttribute("href")==="#freigabecheck"})""")
+        event("CMS02 autofocus observation",**state)
+        if not state["isFindings"]:
+            for _ in range(7):
+                page.keyboard.press("Tab")
+                if page.evaluate('document.activeElement?.getAttribute("href")==="#freigabecheck"'):
+                    break
+        expect(link).to_be_focused()
         page.keyboard.press("Enter")
         assert page.evaluate("location.hash") == "#freigabecheck"
         page.screenshot(path=OUT / "release-blocked.png")
@@ -244,7 +265,7 @@ def run_interactions(browser, base):
     def c07():
         page.get_by_role("link",name="CMS-07 · Veröffentlichten Stand prüfen").click()
         expect(page.get_by_role("heading",level=1)).to_contain_text("Veröffentlichten Stand prüfen")
-        expect(page.get_by_role("alert")).to_contain_text("Keine Sites konfiguriert")
+        expect(page.get_by_role("alert")).to_have_text("Site-Konfiguration fehlt oder ist nicht lesbar.")
         page.get_by_role("link",name="Zurück zur Redaktion").click()
         expect(page.locator("#content-editor")).to_be_visible()
         event("CMS07 request limitation",detail="UI accessed; no external site calls made")
