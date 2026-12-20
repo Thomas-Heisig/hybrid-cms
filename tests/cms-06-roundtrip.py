@@ -1,0 +1,224 @@
+#!/usr/bin/env python3
+"""Exercise the actual backup UI, CLI, restored data and offline switch with synthetic content."""
+
+import argparse
+import copy
+import json
+import os
+from pathlib import Path
+import secrets
+import shutil
+import stat
+import tempfile
+
+from starter_behavior import (
+    Browser, ROOT, check, cli, fixture_environment, get_csrf, serve, verify_unused_mariadb,
+)
+
+SITE = "Synthetic backup source"
+PUBLIC = "Visible after backup roundtrip"
+PRIVATE = "PRIVATE_EDITOR_BACKUP_MARKER"
+SLUG = "backup-roundtrip"
+CHILD_ONLY = "PRIVATE_STANDALONE_BACKUP_MARKER"
+MARKERS = (PRIVATE, CHILD_ONLY, "DRAFT_CMS03_MARKER", "WITHDRAWN_CMS03_MARKER")
+
+
+def install(parent, php, env, driver, name=SITE, password=None):
+    target = parent / "install"
+    target.mkdir(parents=True)
+    for folder in ("app", "bin", "public"):
+        shutil.copytree(ROOT / folder, target / folder)
+    (target / "var").mkdir()
+    (target / "tests").mkdir()
+    shutil.copyfile(ROOT / "tests/content-relations-fixture.php", target / "tests/content-relations-fixture.php")
+    sessions = parent / "sessions"
+    sessions.mkdir()
+    if driver:
+        cli(target, env, php, ["bin/setup.php", name, driver])
+    if password is not None:
+        cli(target, env, php, ["bin/set-password.php"], f"{password}\n{password}\n")
+    return target, sessions
+
+
+def save(editor, title, slug, body, status):
+    return {**editor, "title": title, "slug": slug, "excerpt": "Synthetic summary",
+            "body": body, "type": "post", "body_format": "plain", "status": status}
+
+
+def fixture(root, sessions, env, php, password):
+    cli(root, env, php, ["tests/content-relations-fixture.php"])
+    with serve(root, sessions, env, php, "backup-source") as base:
+        admin = Browser(base)
+        admin.sign_in(password)
+        page = admin.request("admin.php", save(admin.editor(), "Unpublished first revision", SLUG,
+                                               "Synthetic original draft", "draft"))
+        editor = page[2].get("Location", "")
+        check(page[0] == 303 and editor.startswith("admin.php?bearbeiten="), "Cannot create original CMS06 fixture")
+        published = admin.request(editor, save(admin.editor(editor), PUBLIC, SLUG, "Visible synthetic body", "published"))
+        check(published[0] == 303, "Cannot publish the fixture's second revision")
+        changed = admin.request(editor, save(admin.editor(editor), PRIVATE, "private-edit-address", "Private revised text", "draft"))
+        check(changed[0] == 303, "Cannot store the private edit of an already published record")
+        alone = admin.request("admin.php", save(admin.editor(), CHILD_ONLY, "private-standalone", "Private separate body", "draft"))
+        check(alone[0] == 303, "Cannot create standalone draft")
+        csrf = get_csrf(admin.request("admin.php"))
+        redirected = admin.request("admin.php", {"action": "save-redirect", "csrf": csrf, "redirect_old_path": "/legacy-backup",
+                                  "redirect_new_path": "/" + SLUG, "redirect_source": "manual"})
+        check(redirected[0] == 303, "Cannot create a retained public redirect")
+        anonymous = Browser(base)
+        assert_visible(anonymous)
+        assert_scope_exports(admin, anonymous)
+        return admin.editor(editor)["id"]
+
+
+def assert_visible(guest):
+    article = guest.request("index.php?seite=" + SLUG)
+    check(article[0] == 200 and PUBLIC in article[1], "Latest public revision was lost")
+    check(all(marker not in article[1] for marker in MARKERS), "A private edit escaped into public HTML")
+    check(guest.request("index.php?seite=private-edit-address")[0] == 404, "Private address became public")
+    check(guest.request("index.php?seite=private-standalone")[0] == 404, "Private record became public")
+    redirects = guest.request("index.php?seite=legacy-backup")
+    check(redirects[0] == 301 and (redirects[2].get("Location") or "").endswith("index.php?seite=" + SLUG),
+          "An active public redirect was lost")
+    project = guest.request("topics.php?slug=theme-one")
+    check(project[0] == 200 and "Shared reference fixture" in project[1], "Public relationship disconnected")
+
+
+def admin_export(admin, **options):
+    return admin.request("admin.php", {"action": "export-backup", "csrf": get_csrf(admin.request("admin.php")), **options})
+
+
+def assert_scope_exports(admin, guest):
+    guest_reply = admin_export(guest, backup_contents="1")
+    check(guest_reply[0] == 403 and "application/json" not in guest_reply[2].get("Content-Type", ""),
+          "Anonymous export was not denied")
+    response = admin_export(admin, backup_contents="1", backup_versions="1", backup_relations="1", backup_redirects="1")
+    check(response[0] == 200 and response[2].get("Cache-Control") == "no-store"
+          and "attachment" in response[2].get("Content-Disposition", "") and all(m not in response[1] for m in MARKERS),
+          "The public-only admin download includes private data or does not behave as a download")
+    data = json.loads(response[1])["data"]
+    check(len(data["content"]) == len(data["versions"]) == 1 and not data["working_drafts"]
+          and len(data["structured_content"]) == 3 and len(data["structured_relations"]) == 2,
+          "The public-only snapshot included private/withdrawn data or lost public relations")
+    row = data["content"][0]
+    check(row["slug"] == SLUG and row["title"] == PUBLIC and row["published_version_id"] == data["versions"][0]["id"],
+          "Public-only export used the private editor projection")
+    no_history = json.loads(admin_export(admin, backup_contents="1", backup_drafts="1")[1])["data"]
+    check(len(no_history["versions"]) == 3 and len(no_history["working_drafts"]) == 2,
+          "Export without history dropped needed publication or editor base versions")
+    check({v["id"] for v in no_history["versions"]} == {row["published_version_id"],
+          *(d["base_version_id"] for d in no_history["working_drafts"])},
+          "Export without history added irrelevant history or created an orphaned reference")
+    structured = json.loads(admin_export(admin, backup_relations="1", backup_drafts="1", backup_versions="1")[1])["data"]
+    check(not structured["content"] and not structured["versions"] and not structured["working_drafts"]
+          and len(structured["structured_relations"]) == 3, "Structured-only backup has orphaned classic data")
+
+
+def assert_portable(backup):
+    check(backup["settings"] == {"site_name": SITE}
+          and set(backup) == {"schema_version","exported_at","source_storage","scope","settings","data","counts"},
+          "Portable backup exported unexpected data or lost site settings")
+    data = backup["data"]
+    check(set(data) == {"content","versions","redirects","structured_content","structured_relations","working_drafts"}
+          and [len(data[k]) for k in ("content","versions","redirects","structured_content","structured_relations","working_drafts")]
+          == [2,4,1,5,3,2], "Portable backup lost data, included access credentials or has the wrong scope")
+    check({row["content_id"] for row in data["working_drafts"]} == {row["id"] for row in data["content"]}
+          and all(isinstance(row["snapshot"], dict) for row in data["working_drafts"]),
+          "Working drafts are not in the portable format")
+
+
+def verify_restore_version(admin, item_id, backup):
+    editor = f"admin.php?bearbeiten={item_id}"
+    row = admin.editor(editor)
+    public = next(r for r in backup["data"]["versions"] if r["content_id"] == item_id and r["published"])
+    result = admin.request(editor, {"action":"restore-version", "csrf":row["csrf"], "content_id": item_id,
+                                     "version_id":public["id"], "expected_version":row["version"]})
+    check(result[0] == 303 and admin.editor(editor)["version"] == row["version"] + 1,
+          "The working-draft snapshot after import no longer compares/restores correctly")
+
+
+def exercise(base, env, php, backend):
+    source_driver = "sqlite" if backend == "sqlite" else "json"
+    switch_driver = {"json": "sqlite", "sqlite": "json", "mariadb": "mysql"}[backend]
+    original_password = secrets.token_urlsafe(27)
+    restore_password = secrets.token_urlsafe(27)
+    root, sessions = install(base / "source", php, env, source_driver, password=original_password)
+    if backend == "mariadb":
+        verify_unused_mariadb(root, env, php)
+    item_id = fixture(root, sessions, env, php, original_password)
+    dump = base / "portable.json"
+    cli(root, env, php, ["bin/export-backup.php", str(dump)])
+    before = dump.read_bytes()
+    if os.name == "posix":
+        check(stat.S_IMODE(dump.stat().st_mode) == 0o600, "Sensitive backup is readable by other system users")
+    cli(root, env, php, ["bin/export-backup.php", str(dump)], success=False)
+    check(dump.read_bytes() == before, "Export overwrote a previously created backup")
+    original = json.loads(before)
+    assert_portable(original)
+
+    # Real offline switch: no process serves/writes the source while CLI runs.
+    descriptor = root / "var" / "storage.json"
+    old_config = descriptor.read_bytes()
+    switch = ["bin/switch-storage.php", switch_driver, "--confirm-switch", "--confirm-empty-target"]
+    cli(root, env, php, switch, success=False)
+    check(descriptor.read_bytes() == old_config, "Unconfirmed switch activated a different store")
+    cli(root, env, php, [*switch, "--confirm-quiescent-source"])
+    check(json.loads(descriptor.read_bytes())["driver"] == switch_driver
+          and (root / "var" / ("site.sqlite" if source_driver == "sqlite" else "content.json")).is_file(),
+          "Activation failed or discarded the source database")
+    switched = json.loads(cli(root, env, php, ["bin/export-backup.php"]))
+    check(switched["data"] == original["data"] and switched["settings"] == original["settings"],
+          "Actual switch changed file content, immutable history, relations, redirects, or site settings")
+    with serve(root, sessions, env, php, "after-switch") as url:
+        assert_visible(Browser(url))
+        admin = Browser(url)
+        admin.sign_in(original_password)
+
+    # Restore a SQL-produced export into JSON and exercise the real admin flow.
+    # The target login is intentionally different and must not be changed by import.
+    target, target_sessions = install(base / "restore", php, env, "json", "Synthetic empty receiver", restore_password)
+    with serve(target, target_sessions, env, php, "after-import") as url:
+        writer = Browser(url)
+        writer.sign_in(restore_password)
+        action = {"action":"validate-backup", "csrf":get_csrf(writer.request("admin.php"))}
+        raw = json.dumps(switched)
+        check(writer.request("admin.php", {**action, "backup_json":raw})[0] == 200, "Valid upload was rejected")
+        malformed = copy.deepcopy(switched)
+        malformed["data"]["working_drafts"][0]["base_version_id"] = 999
+        rejected = writer.request("admin.php", {**action, "backup_json":json.dumps(malformed)})
+        check(rejected[0] == 422 and "falschen Fassungsbezug" in rejected[1], "Invalid reference was not flagged")
+        restore = {"action":"restore-backup", "csrf":action["csrf"]}
+        check(writer.request("admin.php", {**restore, "confirm_empty":"1"})[0] == 422,
+              "Rejected validation kept a previous candidate eligible for restore")
+        check(writer.request("admin.php", {**action, "backup_json":raw})[0] == 200, "Valid backup cannot be selected again")
+        check(writer.request("admin.php", restore)[0] == 422, "Admin restored without the empty-target confirmation")
+        done = writer.request("admin.php", {**restore, "confirm_empty":"1"})
+        check(done[0] == 200 and "Wiederherstellung abgeschlossen" in done[1], "Actual admin restore did not complete")
+        assert_visible(Browser(url))
+        fresh = Browser(url)
+        fresh.sign_in(restore_password)
+        original_login = Browser(url)
+        original_login.sign_in(original_password, expected=200)
+        after = json.loads(cli(target, env, php, ["bin/export-backup.php"]))
+        check(after["data"] == original["data"] and after["settings"] == original["settings"],
+              "The imported database was not identical on CLI readback")
+        cli(target, env, php, ["bin/import-backup.php", str(dump), "--confirm-empty-target"], success=False)
+        unchanged = json.loads(cli(target, env, php, ["bin/export-backup.php"]))
+        check(unchanged["data"] == after["data"], "Nonempty target changed despite restore refusal")
+        verify_restore_version(fresh, item_id, original)
+
+    target_cli, _ = install(base / "cli-restore", php, env, "sqlite", "Synthetic CLI receiver", restore_password)
+    cli(target_cli, env, php, ["bin/import-backup.php", str(dump), "--confirm-empty-target"])
+    restored_cli = json.loads(cli(target_cli, env, php, ["bin/export-backup.php"]))
+    check(restored_cli["data"] == original["data"] and restored_cli["settings"] == original["settings"],
+          "Actual CLI import did not produce the same site")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--backend", choices=("json","sqlite","mariadb"), required=True)
+    args = parser.parse_args()
+    interpreter = shutil.which("php")
+    check(interpreter, "PHP is required")
+    with tempfile.TemporaryDirectory(prefix="hybrid-cms-06-") as directory:
+        exercise(Path(directory), fixture_environment(args.backend), interpreter, args.backend)
+    print(f"{args.backend}: backup UI, CLI, offline switch, credentials and data continuity passed")

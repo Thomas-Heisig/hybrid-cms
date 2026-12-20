@@ -175,6 +175,8 @@ interface StarterStorage // NOSONAR - CMS storage contract intentionally exposes
     public function name(): string;
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function passwordVersion(): string;
+    public function copySwitchAuthenticationTo(StarterStorage $target): void;
+    public function initializeSwitchAuthentication(string $hash, int $failures, int $lockedUntil): void;
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function setPassword(string $hash): void;
     /** Return result and credential version from the same atomic state change. */
@@ -239,7 +241,7 @@ interface StarterStorage // NOSONAR - CMS storage contract intentionally exposes
     public function importRedirectCsv(string $csv): array;
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function migrateRedirects(): void;
-    public function exportSnapshot(array $options): array;
+    public function exportSnapshot(): array;
     public function restoreSnapshot(array $backup, array $options): array;
     public function backupStatus(): array;
     public function backupStorageName(): string;
@@ -328,6 +330,25 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
     public function name(): string { return $this->access(false,static fn(array $s) => $s['name']); }
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function passwordVersion(): string { return $this->access(false,static fn(array $s) => starterCredentialVersion($s['password_hash'])); }
+
+    public function copySwitchAuthenticationTo(StarterStorage $target): void
+    {
+        $this->access(false, static function(array $state) use ($target): void {
+            $target->initializeSwitchAuthentication($state['password_hash'], $state['failures'], $state['locked_until']);
+        });
+    }
+
+    public function initializeSwitchAuthentication(string $hash, int $failures, int $lockedUntil): void
+    {
+        $this->access(true, static function(array &$state) use ($hash,$failures,$lockedUntil): void {
+            if ($hash === '' || $state['password_hash'] !== '') {
+                throw new StorageValidationException('Anmeldung für den Speicherwechsel ist nicht übertragbar.');
+            }
+            $state['password_hash'] = $hash;
+            $state['failures'] = $failures;
+            $state['locked_until'] = $lockedUntil;
+        });
+    }
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function setPassword(string $hash): void
     {
@@ -789,27 +810,16 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
     }
 
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
-    public function exportSnapshot(array $options): array
+    public function exportSnapshot(): array
     {
-        return $this->access(false, static function(array $s) use ($options): array {
-            $content = ($options['contents'] ?? true) ? $s['content'] : [];
-            if (!($options['drafts'] ?? true)) {
-                $content = array_values(array_filter($content, static fn(array $row): bool => ($row['status'] ?? '') === 'published'));
-            }
-            $structured = ($options['relations'] ?? true) ? ($s['structured_content'] ?? []) : [];
-            $relations = ($options['relations'] ?? true) ? ($s['structured_relations'] ?? []) : [];
-            $versions = ($options['versions'] ?? true) ? ($s['cms_versions'] ?? []) : [];
-            $working = ($options['drafts'] ?? true) ? ($s['cms_working_drafts'] ?? []) : [];
-            $redirects = ($options['redirects'] ?? true) ? ($s['cms_redirects'] ?? []) : [];
-            return [
-                'content' => $content,
-                'structured_content' => $structured,
-                'structured_relations' => $relations,
-                'versions' => $versions,
-                'working_drafts' => $working,
-                'redirects' => $redirects,
-            ];
-        });
+        return $this->access(false, static fn(array $state): array => [
+            'content' => $state['content'],
+            'structured_content' => $state['structured_content'] ?? [],
+            'structured_relations' => $state['structured_relations'] ?? [],
+            'versions' => $state['cms_versions'],
+            'working_drafts' => array_values($state['cms_working_drafts']),
+            'redirects' => $state['cms_redirects'],
+        ]);
     }
 
     public function restoreSnapshot(array $backup, array $options): array
@@ -826,7 +836,11 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
             $s['structured_content'] = self::snapshotRows($data, 'structured_content');
             $s['structured_relations'] = self::snapshotRows($data, 'structured_relations');
             $s['cms_versions'] = self::snapshotRows($data, 'versions');
-            $s['cms_working_drafts'] = self::snapshotRows($data, 'working_drafts', false);
+            $s['cms_working_drafts'] = [];
+            foreach (self::snapshotRows($data, 'working_drafts') as $draft) {
+                $draft['snapshot'] = \HybridCms\Versions\decodeSnapshot($draft);
+                $s['cms_working_drafts'][(int)$draft['content_id']] = $draft;
+            }
             $s['cms_redirects'] = self::snapshotRows($data, 'redirects');
             $s['next_id'] = self::nextSnapshotId($s['content']);
             $s['next_structured_id'] = self::nextSnapshotId($s['structured_content']);
@@ -845,11 +859,9 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
         });
     }
 
-    private static function snapshotRows(array $data, string $key, bool $reindex = true): array
+    private static function snapshotRows(array $data, string $key): array
     {
-        $rows = $data[$key] ?? [];
-        if (!is_array($rows)) { return []; }
-        return $reindex ? array_values($rows) : $rows;
+        return array_values($data[$key]);
     }
 
     private static function nextSnapshotId(array $rows): int
@@ -860,7 +872,7 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
 
     public function backupStatus(): array
     {
-        $snapshot = $this->exportSnapshot(['contents'=>true,'drafts'=>true,'versions'=>true,'relations'=>true,'redirects'=>true,'settings'=>true]);
+        $snapshot = $this->exportSnapshot();
         $status = ['draft'=>0,'published'=>0,'withdrawn'=>0];
         foreach ($snapshot['content'] as $row) {
             $key = (string)($row['status'] ?? '');
@@ -1253,6 +1265,23 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
     public function name(): string { return $this->state()['site_name']; }
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function passwordVersion(): string { return starterCredentialVersion($this->state()['password_hash']); }
+
+    public function copySwitchAuthenticationTo(StarterStorage $target): void
+    {
+        $state = $this->state();
+        $target->initializeSwitchAuthentication($state['password_hash'], (int)$state['failures'], (int)$state['locked_until']);
+    }
+
+    public function initializeSwitchAuthentication(string $hash, int $failures, int $lockedUntil): void
+    {
+        $this->write(function(array $state) use ($hash,$failures,$lockedUntil): void {
+            if ($hash === '' || $state['password_hash'] !== '') {
+                throw new StorageValidationException('Anmeldung für den Speicherwechsel ist nicht übertragbar.');
+            }
+            $q = $this->pdo->prepare('UPDATE starter_settings SET password_hash=?,failures=?,locked_until=? WHERE id=1');
+            $q->execute([$hash,$failures,$lockedUntil]);
+        });
+    }
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function setPassword(string $hash): void
     {
@@ -1663,49 +1692,49 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
     }
 
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
-    public function exportSnapshot(array $options): array
+    public function exportSnapshot(): array
     {
-        self::cms04Schema($this->pdo,$this->mysql);
-        self::cms05Schema($this->pdo,$this->mysql);
-        self::structuredSchema($this->pdo,$this->mysql);
-        $content = [];
-        if ($options['contents'] ?? true) {
-            $sql = 'SELECT id,type,title,excerpt,body,published_at,status,slug,body_format,version,published_version_id FROM content';
-            if (!($options['drafts'] ?? true)) { $sql .= " WHERE status='published'"; }
-            $content = $this->pdo->query($sql)->fetchAll();
+        // Use the ordinary transaction/lock for an internally consistent export;
+        // schema upgrades remain explicit CLI operations.
+        return $this->write(function(array $state): array {
+            self::requireBackupSchema($state);
+            return [
+                'content' => $this->pdo->query('SELECT * FROM content ORDER BY id')->fetchAll(),
+                'structured_content' => $this->pdo->query('SELECT * FROM cms_structured_content ORDER BY id')->fetchAll(),
+                'structured_relations' => $this->pdo->query('SELECT * FROM cms_structured_relations ORDER BY source_id,relation_type,target_id')->fetchAll(),
+                'versions' => $this->pdo->query('SELECT * FROM cms_content_versions ORDER BY id')->fetchAll(),
+                'working_drafts' => $this->pdo->query('SELECT * FROM cms_working_drafts ORDER BY content_id')->fetchAll(),
+                'redirects' => $this->pdo->query('SELECT * FROM cms_redirects ORDER BY id')->fetchAll(),
+            ];
+        });
+    }
+
+    private static function requireBackupSchema(array $state): void
+    {
+        if (!self::redirectsReady($state)) {
+            throw new StorageValidationException(STORAGE_REDIRECT_MIGRATION_REQUIRED);
         }
-        return [
-            'content'=>$content,
-            'structured_content'=>($options['relations'] ?? true)?$this->pdo->query('SELECT * FROM cms_structured_content')->fetchAll():[],
-            'structured_relations'=>($options['relations'] ?? true)?$this->pdo->query('SELECT * FROM cms_structured_relations')->fetchAll():[],
-            'versions'=>($options['versions'] ?? true)?$this->pdo->query('SELECT * FROM cms_content_versions')->fetchAll():[],
-            'working_drafts'=>($options['drafts'] ?? true)?$this->pdo->query('SELECT * FROM cms_working_drafts')->fetchAll():[],
-            'redirects'=>($options['redirects'] ?? true)?$this->pdo->query('SELECT * FROM cms_redirects')->fetchAll():[],
-        ];
     }
 
     public function restoreSnapshot(array $backup, array $options): array
     {
-        $data = $backup['data'] ?? [];
-        return $this->write(function() use ($data): array {
-            self::cms04Schema($this->pdo,$this->mysql);
-            self::cms05Schema($this->pdo,$this->mysql);
-            self::structuredSchema($this->pdo,$this->mysql);
-            $counts = [
-                'content'=>$this->pdo->query('SELECT COUNT(*) FROM content')->fetchColumn(),
-                'structured_content'=>$this->pdo->query('SELECT COUNT(*) FROM cms_structured_content')->fetchColumn(),
-                'relations'=>$this->pdo->query('SELECT COUNT(*) FROM cms_structured_relations')->fetchColumn(),
-                'versions'=>$this->pdo->query('SELECT COUNT(*) FROM cms_content_versions')->fetchColumn(),
-                'working_drafts'=>$this->pdo->query('SELECT COUNT(*) FROM cms_working_drafts')->fetchColumn(),
-                'redirects'=>$this->pdo->query('SELECT COUNT(*) FROM cms_redirects')->fetchColumn(),
-            ];
-            foreach ($counts as $tableCount) {
-                if ((int)$tableCount !== 0) {
+        return $this->write(function(array $state) use ($backup): array {
+            self::requireBackupSchema($state);
+            // MariaDB DDL implicitly commits; restore never alters schema.
+            foreach (['content','cms_structured_content','cms_structured_relations',
+                      'cms_content_versions','cms_working_drafts','cms_redirects'] as $table) {
+                if ($this->pdo->query('SELECT 1 FROM ' . $table . ' LIMIT 1')->fetchColumn() !== false) {
                     throw new InvalidArgumentException('Das Ziel ist nicht leer; Wiederherstellung wurde abgebrochen.');
                 }
             }
+            $data = $backup['data'];
             $counts = $this->restoreSqlContentData($data);
             $counts += $this->restoreSqlHistoryData($data);
+            $siteName = $backup['settings']['site_name'] ?? null;
+            if (is_string($siteName) && $siteName !== '') {
+                $update = $this->pdo->prepare('UPDATE starter_settings SET site_name=? WHERE id=1');
+                $update->execute([$siteName]);
+            }
             return ['restored'=>true,'target'=>$this->mysql?'mysql':'sqlite','counts'=>$counts];
         });
     }
@@ -1783,26 +1812,23 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
 
     public function backupStatus(): array
     {
-        $snapshot = $this->exportSnapshot(['contents'=>true,'drafts'=>true,'versions'=>true,'relations'=>true,'redirects'=>true,'settings'=>true]);
+        if (!self::redirectsReady($this->state())) {
+            return ['available'=>false, 'reason'=>STORAGE_REDIRECT_MIGRATION_REQUIRED];
+        }
+        // The dashboard only needs counters, not a fully materialized export.
+        $counts = [];
         $status = ['draft'=>0,'published'=>0,'withdrawn'=>0];
-        foreach ($snapshot['content'] as $row) {
-            $key=(string)$row['status']; if(isset($status[$key])){$status[$key]++;}
+        foreach (['content'=>'content','structured_content'=>'cms_structured_content'] as $key => $table) {
+            $counts[$key] = 0;
+            foreach ($this->pdo->query('SELECT status, COUNT(*) AS quantity FROM ' . $table . ' GROUP BY status') as $row) {
+                $counts[$key] += (int)$row['quantity'];
+                $status[$row['status']] += (int)$row['quantity'];
+            }
         }
-        foreach ($snapshot['structured_content'] as $row) {
-            $key=(string)$row['status']; if(isset($status[$key])){$status[$key]++;}
+        foreach (['relations'=>'cms_structured_relations','versions'=>'cms_content_versions','redirects'=>'cms_redirects'] as $key => $table) {
+            $counts[$key] = (int)$this->pdo->query('SELECT COUNT(*) FROM ' . $table)->fetchColumn();
         }
-        return [
-            'storage'=>$this->mysql?'mysql':'sqlite',
-            'schema_version'=>1,
-            'counts'=>[
-                'content'=>count($snapshot['content']),
-                'structured_content'=>count($snapshot['structured_content']),
-                'relations'=>count($snapshot['structured_relations']),
-                'versions'=>count($snapshot['versions']),
-                'redirects'=>count($snapshot['redirects']),
-            ],
-            'status'=>$status,
-        ];
+        return ['storage'=>$this->backupStorageName(),'schema_version'=>1,'counts'=>$counts,'status'=>$status];
     }
 
     public function backupStorageName(): string

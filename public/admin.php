@@ -132,6 +132,7 @@ try {
             echo json_encode($backup, JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
             exit;
         } elseif ($action === 'validate-backup' && $authenticated) {
+            unset($_SESSION['cms06_backup']);
             $raw = '';
             $posted = $_POST['backup_json'] ?? null;
             if (is_string($posted) && trim($posted) !== '') {
@@ -145,11 +146,17 @@ try {
                 }
             }
             try {
-                if ($raw === '') { throw new InvalidArgumentException('Keine Backup-Datei ausgewählt.'); }
+                if ($raw === '' || strlen($raw) > 33554432) {
+                    throw new InvalidArgumentException('Keine Backup-Datei ausgewählt oder Datei ist zu groß.');
+                }
                 $backup = json_decode($raw, true, 64, JSON_THROW_ON_ERROR);
                 if (!is_array($backup)) { throw new InvalidArgumentException('Backup ist keine JSON-Struktur.'); }
                 $backupValidation = \HybridCms\Backup\validateBackup($backup);
-                $_SESSION['cms06_backup'] = $backup;
+                if ($backupValidation['valid']) {
+                    $_SESSION['cms06_backup'] = $backup;
+                } else {
+                    http_response_code(422);
+                }
             } catch (JsonException|InvalidArgumentException $problem) {
                 http_response_code(422);
                 $error = $problem->getMessage();
@@ -172,6 +179,9 @@ try {
                     try {
                         $backupImportResult = \HybridCms\Backup\importBackup($store, $backup, ['target_must_be_empty'=>true]);
                         unset($_SESSION['cms06_backup']);
+                    } catch (PDOException $problem) {
+                        http_response_code(422);
+                        $error = 'Wiederherstellung im Zielspeicher fehlgeschlagen. Es wurde nichts übernommen.';
                     } catch (Throwable $problem) {
                         http_response_code(422);
                         $error = 'Wiederherstellung abgebrochen: ' . $problem->getMessage();
@@ -547,6 +557,9 @@ Alt-Text: <?= h(match ($image->altStatus) {
 <h2 id="cms06-title">CMS-06 · Sicherung, Wiederherstellung und Speicherwechsel</h2>
 <p><strong>Aktiver Speicher:</strong> <?= h($store->backupStorageName()) ?></p>
 <?php $backupStatus = $store->backupStatus(); ?>
+<?php if (!($backupStatus['available'] ?? true)): ?>
+<p role="status"><?= h($backupStatus['reason']) ?></p>
+<?php else: ?>
 <p>Letzter Export: <?= h(is_string($_SESSION['cms06_last_export'] ?? null) ? $_SESSION['cms06_last_export'] : 'in dieser Sitzung noch keiner') ?></p>
 <p>Datensätze: <?= (int)$backupStatus['counts']['content'] ?> Inhalte,
 <?= (int)$backupStatus['counts']['structured_content'] ?> strukturierte Datensätze,
@@ -562,13 +575,13 @@ Zurückgezogen <?= (int)$backupStatus['status']['withdrawn'] ?>.</p>
 <?php starter_action('export-backup'); ?>
 <fieldset>
 <legend>Sicherungsumfang</legend>
-<label><input type="checkbox" name="backup_contents" value="1" checked> Inhalte und Entwürfe</label>
-<label><input type="checkbox" name="backup_drafts" value="1" checked> Arbeitsentwürfe</label>
-<label><input type="checkbox" name="backup_versions" value="1" checked> CMS-04-Fassungen</label>
-<label><input type="checkbox" name="backup_relations" value="1" checked> CMS-03-Beziehungen</label>
+<label><input type="checkbox" name="backup_contents" value="1" checked> Beiträge, Projekte und Seiten</label>
+<label><input type="checkbox" name="backup_drafts" value="1" checked> Private Inhalte und Arbeitsentwürfe</label>
+<label><input type="checkbox" name="backup_versions" value="1" checked> Fassungsverlauf (mit privaten Inhalten)</label>
+<label><input type="checkbox" name="backup_relations" value="1" checked> Strukturierte Inhalte und Beziehungen</label>
 <label><input type="checkbox" name="backup_redirects" value="1" checked> CMS-05-Redirects</label>
 </fieldset>
-<p>Nicht exportiert werden Zugangsdaten und Passwort-Hashes.</p>
+<p>Ohne private Inhalte werden nur aktuell öffentliche Inhalte und ihre öffentlichen Fassungen gesichert. Ohne Fassungsverlauf bleiben die für Veröffentlichung und Arbeitsentwürfe nötigen Fassungen erhalten. Zugangsdaten und Passwort-Hashes sind nie Teil der Datei.</p>
 <button>Backup-Datei herunterladen</button>
 </form>
 <h3>Backup prüfen und wiederherstellen</h3>
@@ -603,6 +616,7 @@ Zurückgezogen <?= (int)$backupStatus['status']['withdrawn'] ?>.</p>
 <p role="status">Wiederherstellung abgeschlossen: <?= (int)$backupImportResult['counts']['content'] ?> Inhalte,
 <?= (int)$backupImportResult['counts']['relations'] ?> Beziehungen,
 <?= (int)$backupImportResult['counts']['versions'] ?> Fassungen.</p>
+<?php endif; ?>
 <?php endif; ?>
 </section>
 <section class="redirect-admin" id="cms05" aria-labelledby="cms05-title">

@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace HybridCms\Backup;
 
+require_once __DIR__ . '/backup-integrity.php';
+
 const SCHEMA_VERSION = 1;
 
 class BackupValidationException extends \RuntimeException {}
@@ -36,43 +38,35 @@ function validateBackupHeader(array $backup, array &$problems): void
     if (!is_string($backup['exported_at'] ?? null) || $backup['exported_at'] === '') {
         addBackupProblem($problems, 'Das Exportdatum fehlt.', 'Das Backup erneut aus einer CMS-Installation erzeugen.');
     }
-    if (!isset($backup['source_storage']) || !is_string($backup['source_storage'])) {
+    if (!in_array($backup['source_storage'] ?? null, ['json','sqlite','mysql'], true)) {
         addBackupProblem($problems, 'Der Quellspeicher ist nicht dokumentiert.', 'Das Backup erneut exportieren.');
     }
     $settings = $backup['settings'] ?? [];
-    $secretFound = isset($backup['password_hash']) || isset($backup['password']) || isset($backup['database_password'])
-        || (is_array($settings) && (
-            array_key_exists('password_hash', $settings)
-            || array_key_exists('password', $settings)
-            || array_key_exists('database_password', $settings)
-        ));
-    if ($secretFound) {
-        addBackupProblem($problems, 'Das Backup enthält Zugangsdaten oder einen Passwort-Hash.', 'Das Backup verwerfen und einen neuen Export ohne Zugangsdaten erstellen.');
+    if (!is_array($settings) || array_diff(array_keys($settings), ['site_name']) !== []
+        || array_intersect(['password','password_hash','database_password'], array_keys($backup)) !== []) {
+        addBackupProblem($problems, 'Das Backup enthält unbekannte Einstellungen oder Zugangsdaten.', BACKUP_INVALID_RESTORE);
+    }
+    $name = $settings['site_name'] ?? null;
+    if ($name !== null && (!is_string($name) || trim($name) === '' || mb_strlen($name) > 120)) {
+        addBackupProblem($problems, 'Der gesicherte Seitenname ist ungültig.', BACKUP_INVALID_RESTORE);
     }
 }
 
 function validateBackupContent(array $content, array &$problems, array &$statusCounts): array
 {
     $ids = [];
+    $slugs = [];
     foreach ($content as $index => $row) {
-        if (!is_array($row)) {
-            addBackupProblem($problems, "Inhalt $index ist kein Datensatz.", 'Fehlerhafte Datensätze aus dem Backup entfernen.');
+        $id = is_array($row) ? backupId($row['id'] ?? null) : null;
+        if ($id === null || !validClassicBackupFields($row) || backupId($row['version'] ?? null) === null
+            || !backupFieldsAreStrings($row, ['excerpt','body','published_at'])
+            || !array_key_exists('published_version_id', $row)
+            || isset($ids[$id]) || isset($slugs[$row['slug']])) {
+            addBackupProblem($problems, "Inhalt $index ist ungültig oder doppelt.", BACKUP_INVALID_RESTORE);
             continue;
         }
-        $id = (int)($row['id'] ?? 0);
-        $status = (string)($row['status'] ?? '');
-        if ($id < 1 || (string)($row['title'] ?? '') === '' || (string)($row['slug'] ?? '') === '') {
-            addBackupProblem($problems, "Inhalt $index hat eine fehlende ID, einen Titel oder eine Adresse.", 'Pflichtfelder im Quellspeicher ergänzen und erneut exportieren.');
-        }
-        if (isset($ids[$id])) {
-            addBackupProblem($problems, "Die Inhalts-ID $id kommt mehrfach vor.", 'Inhaltsdaten erneut exportieren.');
-        }
-        $ids[$id] = true;
-        if (!in_array($status, ['draft', 'published'], true)) {
-            addBackupProblem($problems, "Ungültiger Status '$status' bei Inhalt $id.", 'Nur draft oder published verwenden.');
-        } else {
-            $statusCounts[$status]++;
-        }
+        $ids[$id] = $slugs[$row['slug']] = true;
+        $statusCounts[$row['status']]++;
     }
     return $ids;
 }
@@ -80,57 +74,62 @@ function validateBackupContent(array $content, array &$problems, array &$statusC
 function validateBackupStructured(array $structured, array &$problems, array &$statusCounts): array
 {
     $ids = [];
-    foreach ($structured as $row) {
-        if (!is_array($row)) {
-            addBackupProblem($problems, 'Ein strukturierter Datensatz ist ungültig.', 'Datensatz wiederherstellen oder exportieren.');
+    $slugs = [];
+    foreach ($structured as $index => $row) {
+        $id = is_array($row) ? backupId($row['id'] ?? null) : null;
+        if ($id === null || !backupFieldsAreStrings($row, ['title','slug','summary','body','created_at','updated_at'])
+            || trim($row['title']) === '' || mb_strlen($row['title']) > 180
+            || strlen($row['slug']) > 100 || preg_match('~\A[a-z0-9]+(?:-[a-z0-9]+)*\z~D', $row['slug']) !== 1
+            || !in_array($row['type'] ?? null, ['service','reference','project','chapter','source','topic'], true)
+            || !in_array($row['status'] ?? null, ['draft','published','withdrawn'], true)
+            || backupId($row['version'] ?? null) === null || isset($ids[$id]) || isset($slugs[$row['slug']])) {
+            addBackupProblem($problems, "Strukturierter Datensatz $index ist ungültig oder doppelt.", BACKUP_INVALID_RESTORE);
             continue;
         }
-        $id = (int)($row['id'] ?? 0);
-        $status = (string)($row['status'] ?? '');
-        if ($id < 1) {
-            addBackupProblem($problems, 'Ein strukturierter Datensatz hat keine gültige ID.', 'Datensatz-ID ergänzen.');
-        }
-        $ids[$id] = true;
-        if (!in_array($status, ['draft', 'published', 'withdrawn'], true)) {
-            addBackupProblem($problems, "Ungültiger Status '$status' bei strukturiertem Datensatz $id.", 'Einen gültigen CMS-03-Status verwenden.');
-        } else {
-            $statusCounts[$status]++;
-        }
+        $ids[$id] = $slugs[$row['slug']] = true;
+        $statusCounts[$row['status']]++;
     }
     return $ids;
 }
 
 function validateBackupRelations(array $relations, array $structuredIds, array &$problems): void
 {
+    $keys = [];
     foreach ($relations as $index => $relation) {
-        if (!is_array($relation)) {
-            addBackupProblem($problems, "Beziehung $index ist ungültig.", 'Beziehung entfernen oder korrigieren.');
+        $source = is_array($relation) ? backupId($relation['source_id'] ?? null) : null;
+        $target = is_array($relation) ? backupId($relation['target_id'] ?? null) : null;
+        $type = is_array($relation) ? ($relation['relation_type'] ?? null) : null;
+        if (!isset($structuredIds[$source], $structuredIds[$target])
+            || !in_array($type, ['belongsTo','references','partOf','cites','relatedTo'], true)
+            || isset($keys[$source][$type][$target])) {
+            addBackupProblem($problems, "Beziehung $index ist ungültig oder verweist auf fehlende Datensätze.", BACKUP_INVALID_RESTORE);
             continue;
         }
-        $source = (int)($relation['source_id'] ?? 0);
-        $target = (int)($relation['target_id'] ?? 0);
-        if (!isset($structuredIds[$source]) || !isset($structuredIds[$target])) {
-            addBackupProblem($problems, "Beziehung $index verweist auf fehlende Datensätze.", 'Quellen- und Ziel-ID korrigieren.');
-        }
+        $keys[$source][$type][$target] = true;
     }
 }
 
 function validateBackupRedirects(array $redirects, array &$problems): void
 {
     $oldPaths = [];
+    $ids = [];
     foreach ($redirects as $index => $redirect) {
-        if (!is_array($redirect)) {
-            addBackupProblem($problems, "Redirect $index ist ungültig.", 'Redirect-Datensatz korrigieren.');
-            continue;
+        $id = is_array($redirect) ? backupId($redirect['id'] ?? null) : null;
+        try {
+            if ($id === null || !backupFieldsAreStrings($redirect, ['old_path','new_path','created_at','source'])) {
+                throw new BackupValidationException();
+            }
+            $canonical = \HybridCms\Redirects\validateRedirect($redirect);
+            if ($canonical !== array_replace($canonical, array_intersect_key($redirect, $canonical))) {
+                throw new BackupValidationException();
+            }
+            if (isset($oldPaths[$canonical['old_path']]) || isset($ids[$id])) {
+                throw new BackupValidationException();
+            }
+            $oldPaths[$canonical['old_path']] = $ids[$id] = true;
+        } catch (\InvalidArgumentException|BackupValidationException) {
+            addBackupProblem($problems, "Redirect $index ist ungültig oder kommt mehrfach vor.", BACKUP_INVALID_RESTORE);
         }
-        $old = (string)($redirect['old_path'] ?? '');
-        if ($old === '' || !str_starts_with($old, '/')) {
-            addBackupProblem($problems, "Redirect $index hat keinen gültigen alten Pfad.", 'Alter Pfad muss mit / beginnen.');
-        }
-        if (isset($oldPaths[$old])) {
-            addBackupProblem($problems, "Der alte Redirect-Pfad '$old' kommt mehrfach vor.", 'Duplikat entfernen.');
-        }
-        $oldPaths[$old] = true;
     }
 }
 
@@ -143,8 +142,15 @@ function validateBackup(array $backup): array
     $relations = normalizeBackupList($backup, 'structured_relations', 'Die Beziehungsliste fehlt.', 'Beziehungen erneut exportieren.', $problems);
     $versions = normalizeBackupList($backup, 'versions', 'Die Fassungsliste fehlt.', 'Ein Backup mit Fassungen oder der Option CMS-04 erzeugen.', $problems);
     $redirects = normalizeBackupList($backup, 'redirects', 'Die Redirect-Liste fehlt.', 'Ein neues Backup erzeugen.', $problems);
+    $drafts = $backup['data']['working_drafts'] ?? null;
+    // The original JSON writer stored these rows in a map keyed by content ID.
+    if (!is_array($drafts)) {
+        addBackupProblem($problems, 'Die Liste der Arbeitsentwürfe fehlt.', BACKUP_INVALID_RESTORE);
+        $drafts = [];
+    }
     $statusCounts = ['draft' => 0, 'published' => 0, 'withdrawn' => 0];
-    validateBackupContent($content, $problems, $statusCounts);
+    $contentIds = validateBackupContent($content, $problems, $statusCounts);
+    validateBackupHistory($content, $contentIds, $versions, $drafts, $problems);
     $structuredIds = validateBackupStructured($structured, $problems, $statusCounts);
     validateBackupRelations($relations, $structuredIds, $problems);
     validateBackupRedirects($redirects, $problems);
@@ -153,6 +159,7 @@ function validateBackup(array $backup): array
         'structured_content' => count($structured),
         'relations' => count($relations),
         'versions' => count($versions),
+        'working_drafts' => count($drafts),
         'redirects' => count($redirects),
         'status' => $statusCounts,
     ];
@@ -170,32 +177,39 @@ function exportBackup(\StarterStorage $store, array $options = []): array
         'redirects' => (bool)($options['redirects'] ?? true),
         'settings' => (bool)($options['settings'] ?? true),
     ];
-    $snapshot = $store->exportSnapshot($normalized);
+    $snapshot = $store->exportSnapshot();
     $backup = [
         'schema_version' => SCHEMA_VERSION,
         'exported_at' => gmdate('c'),
-        'source_storage' => $store->name() !== '' ? $store->name() : 'unknown',
+        'source_storage' => $store->backupStorageName(),
         'scope' => $normalized,
         'settings' => $normalized['settings'] ? ['site_name' => $store->name()] : ['site_name' => null],
         'data' => $snapshot,
     ];
-    if (isset($backup['settings']['password_hash'])) {
-        unset($backup['settings']['password_hash']);
-    }
-    $backup['source_storage'] = $store->backupStorageName();
-    $backup['counts'] = validateBackup($backup)['counts'];
+    assertValidBackup($backup);
+    $backup['data'] = selectBackupData(canonicalBackupData($snapshot), $normalized);
+    $backup['counts'] = assertValidBackup($backup)['counts'];
     return $backup;
 }
 
-function importBackup(\StarterStorage $store, array $backup, array $options = []): array
+function assertValidBackup(array $backup): array
 {
     $validation = validateBackup($backup);
     if (!$validation['valid']) {
         throw new BackupValidationException('Backup-Prüfung fehlgeschlagen: ' . implode(' ', array_column($validation['problems'], 'message')));
     }
+    return $validation;
+}
+
+function importBackup(\StarterStorage $store, array $backup, array $options = []): array
+{
+    assertValidBackup($backup);
     if (($options['target_must_be_empty'] ?? true) !== true) {
         throw new BackupTargetException('Die Wiederherstellung benötigt eine bestätigte neue oder leere Zielinstanz.');
     }
+    $backup['data'] = canonicalBackupData(array_intersect_key($backup['data'], array_flip([
+        'content','structured_content','structured_relations','versions','working_drafts','redirects',
+    ])));
     return $store->restoreSnapshot($backup, $options);
 }
 
@@ -204,12 +218,19 @@ function switchStorage(string $target): array
     if (!in_array($target, ['json', 'sqlite', 'mysql'], true)) {
         throw new BackupTargetException('Ungültiges Zielsystem.');
     }
+    return \starterLocked('install.lock', LOCK_EX, static fn(): array => switchLockedStorage($target));
+}
+
+function switchLockedStorage(string $target): array
+{
     $source = \starterStorage();
-    $backup = exportBackup($source);
-    $validation = validateBackup($backup);
-    if (!$validation['valid']) {
-        throw new BackupValidationException('Speicherwechsel abgebrochen; Exportprüfung meldet Lücken.');
+    if ($source->backupStorageName() === $target) {
+        throw new BackupTargetException('Der gewählte Speicher ist bereits aktiv.');
     }
+    if ($source->passwordVersion() === '') {
+        throw new BackupSwitchException('Zuerst die Administrator-Anmeldung der Quellinstallation einrichten.');
+    }
+    $backup = exportBackup($source);
     $installation = bin2hex(random_bytes(16));
     $name = $source->name();
     $targetStore = null;
@@ -223,11 +244,7 @@ function switchStorage(string $target): array
         $path = \starterPrivateFile('site.sqlite');
         if (file_exists($path)) { throw new BackupTargetException('SQLite-Ziel ist nicht leer.'); }
         if (!in_array('sqlite', \PDO::getAvailableDrivers(), true)) { throw new BackupSwitchException('PDO SQLite fehlt.'); }
-        $mask = umask(0077);
-        try { $fresh = fopen($path,'x'); } finally { umask($mask); }
-        if ($fresh === false) { throw new BackupSwitchException('SQLite-Ziel konnte nicht angelegt werden.'); }
-        fclose($fresh);
-        \StarterSqlStorage::initialize(\starterSqliteConnect(),false,$name,$installation);
+        \starterInitializeSqlite($name,$installation);
         $targetStore = new \StarterSqlStorage(\starterSqliteConnect(),false,$installation);
     } else {
         $targetSql = \starterMysqlTarget();
@@ -240,6 +257,17 @@ function switchStorage(string $target): array
         $targetConfig['target'] = \starterMysqlId($targetSql);
     }
     $result = importBackup($targetStore,$backup,['target_must_be_empty'=>true]);
+    $restored = exportBackup($targetStore);
+    $latest = exportBackup($source);
+    if ($restored['data'] !== $backup['data'] || $restored['settings'] !== $backup['settings']
+        || $latest['data'] !== $backup['data'] || $latest['settings'] !== $backup['settings']) {
+        throw new BackupSwitchException('Quell- und Zielbestand stimmen nicht exakt überein; die Quelle bleibt aktiv.');
+    }
+    // A same-site move transfers authentication internally, never via an export.
+    $source->copySwitchAuthenticationTo($targetStore);
+    if (!hash_equals($source->passwordVersion(), $targetStore->passwordVersion())) {
+        throw new BackupSwitchException('Administrator-Anmeldung stimmt nach dem Wechsel nicht überein.');
+    }
     $configPath = \starterPrivateFile('storage.json');
     \starterAtomicJson($configPath,$targetConfig);
     return [
