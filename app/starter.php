@@ -102,11 +102,46 @@ function starterAuthenticated(): bool
     return true;
 }
 
-/** Sticky header/footer are on unless explicitly disabled in the PHP environment. */
+/** Sticky headers are on unless explicitly disabled in the PHP environment. */
 function starterStickyEnabled(string $key): bool
 {
     $value = getenv($key);
     return !is_string($value) || !in_array(strtolower($value), ['0', 'false', 'no', 'off'], true);
+}
+
+/** A valid host environment setting overrides the optional site theme adapter. */
+function starterFooterMode(): string
+{
+    static $mode = null;
+    if ($mode === null) {
+        $mode = starterNormalizeFooterMode(getenv('CMS_STICKY_FOOTER')) ?? starterSiteFooterMode();
+    }
+    return $mode;
+}
+
+function starterNormalizeFooterMode(mixed $value): ?string
+{
+    return is_string($value) ? match (strtolower(trim($value))) {
+        '0', 'false', 'no', 'off', 'static' => 'static',
+        '1', 'true', 'yes', 'on', 'sticky' => 'sticky',
+        'fixed' => 'fixed',
+        default => null,
+    } : null;
+}
+
+function starterSiteFooterMode(): string
+{
+    if (function_exists('hybridCmsSiteFooterMode')) {
+        try {
+            $value = hybridCmsSiteFooterMode();
+            if (in_array($value, ['static', 'sticky', 'fixed'], true)) {
+                return $value;
+            }
+        } catch (\Throwable $problem) {
+            error_log('CMS site footer mode unavailable: ' . get_class($problem));
+        }
+    }
+    return 'sticky';
 }
 
 function starterHeaders(bool $admin = false): void
@@ -274,7 +309,7 @@ function starterPage(
     $metadata = $isPreview ? null : starterPageMetadata($name, $schemaHome, $schemaContent);
     $release = starterPublicReleaseId($schemaHome, $schemaContent, $isPreview);
     $stickyHeader = starterStickyEnabled('CMS_STICKY_HEADER');
-    $stickyFooter = starterStickyEnabled('CMS_STICKY_FOOTER'); ?>
+    $footerMode = starterFooterMode(); ?>
 <!doctype html>
 <html lang="de">
 <head>
@@ -300,7 +335,7 @@ foreach ($theme['styles'] as $style) {
 }
 ?>
 </head>
-<body class="theme-stone starter<?= $theme['class'] === '' ? '' : ' ' . h($theme['class']) ?>"<?= $isPreview ? ' data-preview="true"' : '' ?><?= $stickyHeader ? ' data-sticky-header="true"' : '' ?><?= $stickyFooter ? ' data-sticky-footer="true"' : '' ?>>
+<body class="theme-stone starter<?= $theme['class'] === '' ? '' : ' ' . h($theme['class']) ?>" data-footer-mode="<?= h($footerMode) ?>"<?= $isPreview ? ' data-preview="true"' : '' ?><?= $stickyHeader ? ' data-sticky-header="true"' : '' ?><?= $footerMode === 'sticky' ? ' data-sticky-footer="true"' : '' ?>>
 <a class="skip" href="#inhalt">Zum Inhalt springen</a>
 <header class="header"<?= $stickyHeader ? ' data-sticky="true"' : '' ?>>
 <a class="brand" href="index.php"><?= h($name) ?></a>
@@ -326,12 +361,16 @@ function starterArticle(array $page): void
 {
     echo '<article><h1>' . h($page['title']) . '</h1>';
     if ($page['excerpt'] !== '') { echo '<p class="lead">' . h($page['excerpt']) . '</p>'; }
-    echo '<div class="article-body">' . renderBody($page['body'], $page['body_format'] ?? 'plain') . '</div></article>';
+    $format = $page['body_format'] ?? 'plain';
+    echo tableOfContents($page['body'], $format);
+    echo '<div class="article-body">' . renderBody($page['body'], $format) . '</div></article>';
 }
 
 function starterEnd(): void
 {
-    echo '</main><footer class="starter-footer"' . (starterStickyEnabled('CMS_STICKY_FOOTER') ? ' data-sticky="true"' : '') . '><span class="starter-footer-brand">Hybrid CMS</span><a href="index.php">Startseite</a><a href="structured.php">Inhalte</a><a href="topics.php">Themen</a><a href="suche">Suche</a><a href="admin.php">Redaktion</a>' . \HybridCms\Plugins\renderSlot('public.footer.note') . '<span class="starter-footer-note">Öffentliche Ansicht · Entwürfe bleiben privat</span></footer></body></html>';
+    $footerMode = starterFooterMode();
+    $legacySticky = $footerMode === 'sticky' ? ' data-sticky="true"' : '';
+    echo '</main><footer class="starter-footer" data-footer-mode="' . h($footerMode) . '"' . $legacySticky . '><span class="starter-footer-brand">Hybrid CMS</span><a href="index.php">Startseite</a><a href="structured.php">Inhalte</a><a href="topics.php">Themen</a><a href="suche">Suche</a><a href="admin.php">Redaktion</a>' . \HybridCms\Plugins\renderSlot('public.footer.note') . '<span class="starter-footer-note">Öffentliche Ansicht · Entwürfe bleiben privat</span></footer></body></html>';
 }
 
 function starterText(array $input, string $key, int $max): string
