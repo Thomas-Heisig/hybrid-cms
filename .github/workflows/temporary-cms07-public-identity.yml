@@ -1,0 +1,79 @@
+name: CMS-07 public identity baseline (no deployment)
+on:
+  push:
+    branches: ['codex/cms07-operational-probe-20261220']
+permissions:
+  contents: read
+jobs:
+  public-identity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: dom, curl
+          coverage: none
+      - name: Run stock CMS-07 independently for each public site
+        shell: bash
+        run: |
+          cat > config/sites.json <<'CMS07_CONFIG'
+          {
+            "version": 1,
+            "sites": [
+              {
+                "id": "thomas-heisig",
+                "base_url": "https://www.thomas-heisig.de/",
+                "canonical_host": "www.thomas-heisig.de",
+                "expected_title": "Willkommen · Thomas Heisig",
+                "detail_pages": [
+                  {
+                    "path": "index.php?seite=hybrid-cms",
+                    "expected_title": "Hybrid CMS: Eine Vorlage für meine Websites · Thomas Heisig"
+                  }
+                ]
+              },
+              {
+                "id": "gandrikesarde",
+                "base_url": "https://gandrikesarde.de/",
+                "canonical_host": "gandrikesarde.de",
+                "expected_title": "Gandrikesarde – Geschichten rund um Ganderkesee",
+                "detail_pages": [
+                  {
+                    "path": "geschichte/fruehgeschichte/bronzezeit/",
+                    "expected_title": "Bronzezeit – Gandrikesarde"
+                  }
+                ]
+              },
+              {
+                "id": "zehn-prozent",
+                "base_url": "https://10-prozent.org/",
+                "canonical_host": "10-prozent.org",
+                "expected_title": "10 Prozent – Eine Idee für ein anderes Steuersystem",
+                "detail_pages": [
+                  {
+                    "path": "offener-brief-regierungsflugzeuge.html",
+                    "expected_title": "Sechs neue Regierungsflugzeuge: Was kostet die Entscheidung wirklich? · 10 Prozent"
+                  }
+                ]
+              },
+              {
+                "id": "heisig-naturstein",
+                "base_url": "https://www.heisig-naturstein.de/",
+                "canonical_host": "heisig-naturstein.de",
+                "expected_title": "Naturstein.",
+                "detail_pages": [
+                  "vertragsinformationen.php"
+                ]
+              }
+            ]
+          }
+          CMS07_CONFIG
+          for site in thomas-heisig gandrikesarde zehn-prozent heisig-naturstein; do
+            rc=0
+            php bin/verify-site.php "$site" || rc=$?
+            echo "CMS-07 result $site exit=$rc"
+          done
