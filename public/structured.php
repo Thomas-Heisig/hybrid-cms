@@ -66,13 +66,15 @@ try {
                 echo \HybridCms\Media\imageBlockMarkup((int)$mediaId[1]);
             }
             $chronology = \HybridCms\Chronology\readable($item->body);
-            $narrative = $chronology['content'];
+            $research = \HybridCms\Research\readable($chronology['content']);
+            $narrative = $research['content'];
             if ($narrative !== '') {
                 echo $item->type === \HybridCms\Content\StructuredType::chapter && \HybridCms\Library\isLearningChapter($narrative)
                     ? \HybridCms\Library\renderLearningChapter($narrative)
                     : '<div class="article-body">' . renderBody($narrative, 'plain') . '</div>';
             }
             echo \HybridCms\Chronology\renderProvenance($chronology['meta']);
+            echo \HybridCms\Research\render($research['meta']);
             $articleSlug = $chronology['meta']['article_slug'] ?? '';
             if ($articleSlug !== '' && ($article = $store->publicPage($articleSlug)) !== null) {
                 echo '<p><a href="index.php?seite=' . h(rawurlencode($articleSlug)) . '">Verknüpfter Beitrag: ' .

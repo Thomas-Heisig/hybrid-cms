@@ -143,7 +143,8 @@ function fieldText(array $meta): string
 function searchText(string $body): string
 {
     $entry = readable($body);
-    return $entry['meta'] === [] ? $entry['content'] : $entry['content'] . ' ' . fieldText($entry['meta']);
+    $text = \HybridCms\Research\searchText($entry['content']);
+    return $entry['meta'] === [] ? $text : $text . ' ' . fieldText($entry['meta']);
 }
 
 /** Keep undated entries last. Precision is preserved in display; sorting uses the start of the stated period. */
@@ -169,7 +170,7 @@ function publicEntries(iterable $records, string $query, string $kind, string $s
         $entry = readable($item->body);
         $meta = $entry['meta'];
         if ($meta === [] || ($kind !== '' && $meta['kind'] !== $kind)) { continue; }
-        $haystack = $item->title . ' ' . $item->summary . ' ' . $entry['content'] . ' ' . fieldText($meta);
+        $haystack = $item->title . ' ' . $item->summary . ' ' . \HybridCms\Research\searchText($entry['content']) . ' ' . fieldText($meta);
         if ($query !== '' && mb_stripos($haystack, $query, 0, 'UTF-8') === false) { continue; }
         $entries[] = ['item'=>$item, 'meta'=>$meta];
     }
