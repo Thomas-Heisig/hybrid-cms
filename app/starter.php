@@ -49,6 +49,44 @@ function starterThemeStyles(array $styles): array
     return $approved;
 }
 
+/** @return array{href:string,type:string}|null */
+function starterSiteFavicon(StarterStorage $store): ?array
+{
+    if (!function_exists('hybridCmsSiteFavicon')) {
+        return null;
+    }
+    try {
+        $id = hybridCmsSiteFavicon($store);
+        if (is_int($id) && $id > 0) {
+            $media = starterMediaFavicon($store, $id);
+            if ($media !== null) {
+                return $media;
+            }
+        }
+    } catch (\Throwable $problem) {
+        error_log('CMS site favicon unavailable: ' . get_class($problem));
+    }
+    $fallback = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'public' . DIRECTORY_SEPARATOR . 'favicon.svg';
+    return starterRegularLocalFile($fallback) ? ['href' => 'favicon.svg', 'type' => 'image/svg+xml'] : null;
+}
+
+/** @return array{href:string,type:string}|null */
+function starterMediaFavicon(StarterStorage $store, int $id): ?array
+{
+    if ($store->mediaState() === null) {
+        return null;
+    }
+    $item = \HybridCms\Media\item($store, $id, true);
+    if ($item === null || !in_array($item['mimeType'], ['image/png','image/jpeg','image/webp','image/gif'], true)) {
+        return null;
+    }
+    $path = $item['variants']['thumbnail']['path'] ?? '';
+    if ($path === '' || $store->mediaFileSize($path) < 1) {
+        return null;
+    }
+    return ['href' => \HybridCms\Media\url($id, 'thumbnail'), 'type' => $item['mimeType']];
+}
+
 function starterAuthenticated(): bool
 {
     startSession();
@@ -229,8 +267,10 @@ function starterPage(
     bool $isPreview = false,
 ): void
 {
-    $name = starterStorage()->name();
+    $store = starterStorage();
+    $name = $store->name();
     $theme = starterTheme();
+    $favicon = starterSiteFavicon($store);
     $metadata = $isPreview ? null : starterPageMetadata($name, $schemaHome, $schemaContent);
     $release = starterPublicReleaseId($schemaHome, $schemaContent, $isPreview);
     $stickyHeader = starterStickyEnabled('CMS_STICKY_HEADER');
@@ -241,8 +281,11 @@ function starterPage(
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= h($title . ' · ' . $name) ?></title>
-<?php if ($isPreview) { echo '<meta name="robots" content="noindex,nofollow">' . PHP_EOL; } ?>
 <?php
+if ($favicon !== null) {
+    echo '<link rel="icon" href="' . h($favicon['href']) . '" type="' . h($favicon['type']) . '">' . PHP_EOL;
+}
+if ($isPreview) { echo '<meta name="robots" content="noindex,nofollow">' . PHP_EOL; }
 if ($release !== null) {
     echo '<meta name="cms-release" content="' . h($release) . '">' . PHP_EOL;
 }

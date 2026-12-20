@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # The editor and public entrypoints share app/ modules. Copy the full runtime
 # directory so additions (including storage traits) are exercised, not omitted.
 # Keep the fixture webroot limited to the entrypoints under test.
-ENTRYPOINTS = ("public/index.php", "public/admin.php", "public/preview.php", "bin/setup.php")
+ENTRYPOINTS = ("public/index.php", "public/admin.php", "public/preview.php", "public/media.php", "bin/setup.php")
 BASE = "https://cms.example.test/dokumentation/"
 TITLE = 'Ein Artikel </sCrIpT><span id="metadata-fixture">Test</span>'
 EXCERPT = 'Ein Auszug mit & und "Zitat".'
@@ -35,6 +35,7 @@ class Head(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
         self.canonicals: list[str | None] = []
+        self.icons: list[tuple[str | None, str | None]] = []
         self.blocks: list[str] = []
         self.in_metadata: bool = False
         self.markers: list[str] = []
@@ -44,6 +45,8 @@ class Head(HTMLParser):
         values = dict(attrs)
         if tag == "link" and values.get("rel") == "canonical":
             self.canonicals.append(values.get("href"))
+        if tag == "link" and values.get("rel") == "icon":
+            self.icons.append((values.get("href"), values.get("type")))
         if tag == "script" and values.get("type") == "application/ld+json":
             self.blocks.append("")
             self.in_metadata = True
@@ -236,6 +239,93 @@ def check_project_theme_adapter(site: Path, env: dict[str, str], assets: Path) -
     )
 
 
+def check_favicon(base: str, home: str, headers: Message, expected: tuple[str, str] | None) -> str:
+    status, article, _ = request(base, "/index.php?seite=oeffentlich")
+    assert status == 200
+    for html in (home, article):
+        head = Head()
+        head.feed(html)
+        head.close()
+        assert head.icons == ([] if expected is None else [expected]), head.icons
+    if expected is not None:
+        href, mime = expected
+        with urlopen(base + "/" + href, timeout=3) as response:
+            assert response.status == 200 and response.headers.get_content_type() == mime
+            assert response.read(), "Configured icon did not return content."
+    return headers["Content-Security-Policy"]
+
+
+def check_site_favicon_adapter(site: Path, env: dict[str, str], expected_csp: str) -> None:
+    adapter = site / "app" / "site-theme.php"
+    icon = site / "public" / "favicon.svg"
+    svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 2"><circle cx="1" cy="1" r="1"/></svg>'
+    original = run_server(site, env, lambda _base, home, _headers: home)
+    icon.write_text(svg, encoding="utf-8")
+    assert run_server(site, env, lambda _base, home, _headers: home) == original, (
+        "Adding a local SVG without an adapter must not change the neutral output."
+    )
+
+    def hook(result: str) -> None:
+        adapter.write_text(
+            "<?php\nfunction hybridCmsSiteFavicon(StarterStorage $store): mixed { return " + result + "; }\n",
+            encoding="utf-8",
+        )
+
+    def check(expected: tuple[str, str] | None) -> None:
+        csp = run_server(site, env, lambda base, home, headers: check_favicon(base, home, headers, expected))
+        assert csp == expected_csp
+
+    hook("null")
+    check(("favicon.svg", "image/svg+xml"))
+    icon.unlink()
+    if os.name != "nt":
+        candidate = site / "public" / "candidate.svg"
+        candidate.write_text(svg, encoding="utf-8")
+        icon.symlink_to(candidate)
+        check(None)
+        icon.unlink()
+    hook("'https://example.test/not-an-allowed-icon.svg'")
+    check(None)
+
+    fixtures = r"""
+    require 'app/starter.php';
+    $store = starterStorage();
+    $store->migrateMedia();
+    $image = imagecreatetruecolor(2, 2);
+    ob_start();
+    imagepng($image);
+    $bytes = ob_get_clean();
+    $fields = ['alt_text'=>'Synthetic icon','creator'=>'Fixture','license'=>'Fixture rights'];
+    $make = static function(string $bytes, string $name) use ($store, $fields): int {
+        return HybridCms\Media\storeBytes($store, $bytes, $name,
+            $fields + ['revision'=>HybridCms\Media\state($store)['revision']]);
+    };
+    $publish = static function(int $id) use ($store): void {
+        HybridCms\Media\update($store, ['revision'=>HybridCms\Media\state($store)['revision'],
+            'media_id'=>$id,'media_version'=>1], 'publish-media');
+    };
+    $draft = $make($bytes, 'draft.png');
+    $published = $make($bytes, 'published.png');
+    $publish($published);
+    $pdf = $make("%PDF-1.4\n%%EOF\n", 'file.pdf');
+    $publish($pdf);
+    $thumb = HybridCms\Media\item($store, $published)['variants']['thumbnail']['path'];
+    echo json_encode([$draft, $published, $pdf, $thumb], JSON_THROW_ON_ERROR);
+    """
+    draft, published, pdf, thumb = json.loads(subprocess.run(
+        ["php", "-r", fixtures], cwd=site, env=env, check=True, timeout=20, capture_output=True, text=True,
+    ).stdout)
+    hook(str(draft))
+    check(None)
+    hook(str(pdf))
+    check(None)
+    hook(str(published))
+    check((f"media.php?id={published}&variant=thumbnail", "image/png"))
+    (site / "var" / thumb).unlink()
+    icon.write_text(svg, encoding="utf-8")
+    check(("favicon.svg", "image/svg+xml"))
+
+
 def main() -> None:
     driver = sys.argv[1]
     assert driver in {"json", "sqlite", "mysql"}
@@ -296,6 +386,7 @@ def main() -> None:
         style.write_text("body{color:inherit}", encoding="utf-8")
         run_server(site, env, lambda base, home, headers: check_site_stylesheet(base, home, headers, True))
         check_project_theme_adapter(site, env, asset_dir)
+        check_site_favicon_adapter(site, env, original_csp)
     print(f"JSON-LD HTTP checks passed ({driver}).")
 
 
