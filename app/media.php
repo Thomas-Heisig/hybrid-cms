@@ -629,7 +629,7 @@ function validateFileBundle(array $rawState, array $bundle): void
                 throw new InvalidArgumentException('CMS-09-Dateiarchiv überschreitet das Medienlimit.');
             }
             $bytes = base64_decode($encoded, true);
-            if (!is_string($bytes) || $bytes === '' || $total > MAX_LIBRARY_BYTES - strlen($bytes)) {
+            if (!is_string($bytes) || $bytes === '' || $total > $limit - strlen($bytes)) {
                 throw new InvalidArgumentException('CMS-09-Dateiarchiv ist zu groß oder ungültig.');
             }
             $total += strlen($bytes);

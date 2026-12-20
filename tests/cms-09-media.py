@@ -179,7 +179,9 @@ try {
 } catch (HybridCms\Backup\BackupFileException) {}
 ''', env=archive)
     large = directory / "archive-backup.json"
-    run(php, source, "-d", "memory_limit=1024M", "bin/export-backup.php", str(large), env=archive)
+    exported = subprocess.run([php, "-d", "memory_limit=1024M", "bin/export-backup.php", str(large)],
+                             cwd=source, env=archive, text=True, capture_output=True, timeout=30, check=False)
+    check(exported.returncode == 0, exported.stderr)
     check(large.stat().st_size > 32*1024*1024, "Fixture must exceed the conventional raw backup cap.")
     restored = directory / "archive-target"
     restored.mkdir()
@@ -193,8 +195,8 @@ try {
     for target_env, memory_limit in ((default, "1024M"), (archive, "128M")):
         result = rejected(target_env, memory_limit)
         check(result.returncode == 1 and "Archivprofil" in result.stderr, result.stderr)
-    run(php, restored, "-d", "memory_limit=1024M", "bin/import-backup.php",
-        str(large), "--confirm-empty-target", env=archive)
+    imported = rejected(archive)
+    check(imported.returncode == 0, imported.stderr)
     restored_bytes = sum(p.stat().st_size for p in (restored / "var" / "media").glob("*/*"))
     check(restored_bytes > 30 * 1024 * 1024, "The archive roundtrip lost private media files.")
 
