@@ -33,7 +33,7 @@ Der Editor ersetzt die Beziehungen eines Datensatzes nur beim Speichern des Form
 - `public/topics.php` zeigt Themen und löst deren veröffentlichte Inhalte über IDs auf.
 - `public/structured-content-v1.php` stellt dieselben Inhalte optional als JSON bereit. Die Route ist standardmäßig deaktiviert und wird nur mit `CMS_STRUCTURED_API_ENABLED=1` freigeschaltet. Datensatz-IDs und Beziehungen zu nicht öffentlichen Zielen werden nicht ausgegeben.
 - Schema.org und Canonical-URLs werden nur für öffentlich sichtbare Datensätze erzeugt.
-- Im bestehenden Projekt ist noch keine Suche implementiert. Wird eine Suche ergänzt, muss sie dieselbe zentrale Sichtbarkeitsregel verwenden.
+- Die [Suche](../querschnitt/q-01-suche.md) verwendet dieselbe zentrale Sichtbarkeitsregel und öffentliche Themenbeziehungen.
 
 `draft` und `withdrawn` passieren die öffentliche Sichtbarkeitsprüfung nicht. Status, Titel und Text solcher Datensätze werden nicht in öffentliche Antworten projiziert. Der Editor darf sie dagegen lesen, damit Beziehungen nachvollziehbar bleiben.
 

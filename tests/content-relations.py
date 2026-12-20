@@ -147,6 +147,24 @@ $pdo->exec('UPDATE starter_settings SET schema_version=1 WHERE id=1');
                   and 'href="structured.php?slug=shared-reference"' in catalog
                   and "DRAFT_CMS03_MARKER" not in catalog and "WITHDRAWN_CMS03_MARKER" not in catalog,
                   "The public catalogue lost its reset state, lost a published reference, or leaked private items.")
+            check('<img class="public-card-image" src="assets/images/reference.jpg" alt=""' in catalog
+                  and 'class="public-card-image public-card-image--empty" aria-hidden="true"' in catalog
+                  and "assets/images/draft.jpg" not in catalog and "assets/images/withdrawn.jpg" not in catalog,
+                  "Card images or their public visibility are incorrect.")
+            check('href="https://example.test/path?one=1&amp;two=2" rel="noopener"' in catalog
+                  and "Externe Website besuchen" in catalog
+                  and re.search(r'href="structured\.php\?slug=shared-reference"[^>]*>.*?Internal card',
+                                catalog, re.S),
+                  "Alternative external or internal card destinations are incorrect.")
+            status, combined, _ = client.request("/structured.php?type=project&topic=theme-one")
+            check(status == 200 and '<p class="public-filter-count">1 Treffer</p>' in combined
+                  and "External card" in combined and "Internal card" not in combined
+                  and 'href="structured.php?type=reference&amp;topic=theme-one"' in combined
+                  and 'href="structured.php?type=project&amp;topic=theme-two"' in combined,
+                  "Combined filters did not preserve the intersection or navigation state.")
+            status, no_match, _ = client.request("/structured.php?type=reference&topic=missing")
+            check(status == 200 and "0 Treffer" in no_match and "Keine Treffer für diese Filter" in no_match,
+                  "A missing topic must have an understandable empty state.")
             status, filtered, _ = client.request("/structured.php?type=reference")
             cards = re.findall(r'<li><a href="structured\.php\?slug=[a-z0-9-]+">', filtered)
             check(status == 200 and 'href="structured.php?type=reference" aria-current="true"' in filtered
@@ -157,7 +175,7 @@ $pdo->exec('UPDATE starter_settings SET schema_version=1 WHERE id=1');
             status, empty, _ = client.request("/structured.php?type=source")
             check(status == 200 and "0 Treffer" in empty and "Keine Treffer für diesen Inhaltstyp" in empty
                   and "WITHDRAWN_CMS03_MARKER" not in empty, "A withdrawn source leaked into the empty filter.")
-            for query in ("type=topic", "type=invalid", "type%5B%5D=reference"):
+            for query in ("type=topic", "type=invalid", "type%5B%5D=reference", "topic%5B%5D=theme-one"):
                 status, invalid, _ = client.request("/structured.php?" + query)
                 check(status == 400 and 'href="structured.php">Alle Inhalte anzeigen</a>' in invalid,
                       "Invalid catalogue filter did not offer a safe return.")
@@ -223,8 +241,17 @@ $pdo->exec('UPDATE starter_settings SET schema_version=1 WHERE id=1');
                     str(ids["reference"]), str(ids["topic_b"]), step, env=env)
                 if step == "draft":
                     current_projection("Shared reference fixture", {ids["topic_a"], ids["topic_b"]})
+                    status, catalog, _ = client.request("/structured.php?type=reference")
+                    check(status == 200 and "assets/images/reference.jpg" in catalog
+                          and "assets/images/private-snapshot.jpg" not in catalog
+                          and "example.test/private" not in catalog,
+                          "An unpublished card image or target leaked into the catalogue.")
                 elif step == "publish":
                     current_projection("VISIBLE_SNAPSHOT_C", {ids["topic_b"]})
+                    status, catalog, _ = client.request("/structured.php?type=reference&topic=theme-two")
+                    check(status == 200 and "assets/images/new-snapshot.jpg" in catalog
+                          and 'href="https://example.test/new" rel="noopener"' in catalog,
+                          "Publishing did not update the image and target together.")
                 else:
                     for path in ("/structured.php?slug=shared-reference",
                                  f"/structured-content-v1.php?id={ids['reference']}"):

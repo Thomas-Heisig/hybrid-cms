@@ -32,6 +32,7 @@ Die zentrale Dokumentation liegt in thematischen Unterordnern. Die [Repository-R
 - [CMS-07 · Betrieb je Zielsite](features/cms-07/cms-07-betrieb.md)
 - [CMS-07 im Betrieb verwenden](features/cms-07/cms-07-betrieb-readme.md)
 - [CMS-08 · Öffentliche Inhalte nach Typ filtern](features/cms-08/typfilter.md), erster Teil
+- [Q-01 · Volltext- und Facettensuche](features/querschnitt/q-01-suche.md) und [Nutzung](features/querschnitt/q-01-suche-readme.md)
 
 ## Schnittstellen
 

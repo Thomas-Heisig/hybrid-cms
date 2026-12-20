@@ -53,12 +53,14 @@ if (($argv[1] ?? '') === 'version-step') {
     $topic = (int)$argv[3];
     $version = $store->structuredItem($id, false)->version;
     $fields = ['slug'=>'shared-reference', 'summary'=>'New summary', 'title'=>'VISIBLE_SNAPSHOT_C',
-        'body'=>'PUBLIC_C_BODY', 'type'=>'reference', 'status'=>'draft'];
+        'body'=>'PUBLIC_C_BODY', 'type'=>'reference', 'status'=>'draft',
+        'image'=>'assets/images/new-snapshot.jpg', 'target'=>'https://example.test/new'];
     switch ($argv[4]) {
         case 'draft':
             $store->saveStructuredItem($id, $version, $fields, ['belongsTo'=>[$topic]]);
             $store->saveStructuredItem($id, $version + 1, array_replace($fields, [
                 'title'=>'PRIVATE_SNAPSHOT_B','body'=>'PRIVATE_B_BODY',
+                'image'=>'assets/images/private-snapshot.jpg', 'target'=>'https://example.test/private',
             ]), []);
             $history = $store->listStructuredVersions($id);
             requireRelationFixture(count($history) === 3 && $history[2]['published'] && !$history[0]['published'],
@@ -125,11 +127,12 @@ $topicB = $store->saveStructuredItem(0, 0, [
 ], []);
 $sourceId = $store->saveStructuredItem(0, 0, [
     'type' => 'source', 'status' => 'published', 'slug' => 'withdrawn-source',
-    'title' => 'WITHDRAWN_CMS03_MARKER', 'summary' => 'Source summary', 'body' => '',
+    'title' => 'WITHDRAWN_CMS03_MARKER', 'summary' => 'Source summary', 'body' => '', 'image'=>'assets/images/withdrawn.jpg',
 ], []);
 $referenceId = $store->saveStructuredItem(0, 0, [
     'type' => 'reference', 'status' => 'published', 'slug' => 'shared-reference',
     'title' => 'Shared reference fixture', 'summary' => 'A single related record', 'body' => 'Reference body',
+    'image' => 'assets/images/reference.jpg',
 ], ['belongsTo' => [$topicA, $topicB], 'cites' => [$sourceId]]);
 $store->saveStructuredItem($sourceId, 1, [
     'type' => 'source', 'status' => 'withdrawn', 'slug' => 'withdrawn-source',
@@ -137,7 +140,7 @@ $store->saveStructuredItem($sourceId, 1, [
 ], []);
 $draftId = $store->saveStructuredItem(0, 0, [
     'type' => 'service', 'status' => 'draft', 'slug' => 'private-service',
-    'title' => 'DRAFT_CMS03_MARKER', 'summary' => 'Private summary', 'body' => '',
+    'title' => 'DRAFT_CMS03_MARKER', 'summary' => 'Private summary', 'body' => '', 'image'=>'assets/images/draft.jpg',
 ], []);
 
 // The backup suite uses the base fixture and its exact row counts.
@@ -171,6 +174,23 @@ if (($argv[1] ?? '') === 'relation-contract') {
     requireRelationFixture($topic !== null, 'Expected a public fixture topic.');
     foreach ([$topic, $topicA, ['id' => (string)$topicA]] as $input) {
         requireRelationFixture(array_column(getItemsForTopic($input), 'id') === [$referenceId], 'Expected only the published item.');
+    }
+    $store->saveStructuredItem(0, 0, [
+        'type'=>'project', 'status'=>'published', 'slug'=>'external-card', 'title'=>'External card',
+        'summary'=>'', 'body'=>'', 'target'=>'https://example.test/path?one=1&two=2',
+    ], ['belongsTo'=>[$topicA]]);
+    $store->saveStructuredItem(0, 0, [
+        'type'=>'project', 'status'=>'published', 'slug'=>'internal-card', 'title'=>'Internal card',
+        'summary'=>'', 'body'=>'', 'target'=>'shared-reference',
+    ], ['belongsTo'=>[$topicB]]);
+    foreach (['javascript:alert(1)', '//example.test', 'https://user@example.test/'] as $badTarget) {
+        try {
+            \HybridCms\Content\normalizeStructuredInput([
+                'type'=>'project', 'status'=>'draft', 'slug'=>'invalid-target', 'title'=>'Invalid',
+                'summary'=>'', 'body'=>'', 'target'=>$badTarget,
+            ]);
+            throw new LogicException('Invalid target accepted');
+        } catch (InvalidArgumentException) {}
     }
 }
 

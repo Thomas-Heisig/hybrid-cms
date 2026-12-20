@@ -26,7 +26,7 @@ Der Befehl ist für JSON ebenfalls sicher wiederholbar. Bestehende Legacy-Seiten
 - `/structured.php` und `/structured.php?slug=mein-datensatz` zeigen veröffentlichte strukturierte Datensätze.
 - `/structured-content-v1.php` ist standardmäßig deaktiviert. Für die JSON-Ausgabe muss die Serverumgebung `CMS_STRUCTURED_API_ENABLED=1` setzen.
 - Schema.org und Canonical-URLs werden nur für veröffentlichte Datensätze ausgegeben.
-- Im CMS ist noch keine Suche vorhanden. Eine spätere Suchfunktion muss Entwürfe und zurückgezogene Inhalte ebenfalls filtern.
+- Die [Suche](../querschnitt/q-01-suche-readme.md) findet veröffentlichte Inhalte über Text und öffentliche Themen.
 
 Der dynamische Abruf prüft den Status bei jeder Anfrage; nach dem Zurückziehen ist der Datensatz beim nächsten Abruf verborgen. Der Editor bleibt lesend zugriffsberechtigt, um Beziehungen zu erklären.
 

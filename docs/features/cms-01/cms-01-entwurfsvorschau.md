@@ -15,7 +15,7 @@ Angemeldete Redaktion kann eine gespeicherte Entwurfsfassung und ihre aktuellen 
 - Die Vorschau liest ausschließlich. Sie ruft keine Speicheroperation zum Speichern oder Veröffentlichen auf und ändert weder Status noch Fassungsnummer.
 - Ohne gültige Redaktionssitzung, bei fehlendem Datensatz, falscher Fassung oder bereits veröffentlichtem Inhalt antwortet die Route mit einem nicht unterscheidbaren 404 ohne Entwurfsdaten.
 - Öffentliche HTML-Listen und Detailseiten, die REST-Lese-API sowie Canonical-/Schema.org-Ausgabe prüfen den zentralen Sichtbarkeitsfilter `HybridCms\Content\isPubliclyVisible()`. Der Filter lässt ausschließlich `status=published` passieren.
-- Ein Suchendpunkt ist in dieser Installation noch nicht implementiert. Jede spätere Suche oder jeder Feed muss denselben öffentlichen Sichtbarkeitsfilter anwenden.
+- Die [Suche](../querschnitt/q-01-suche.md) verwendet denselben öffentlichen Sichtbarkeitsfilter; auch spätere Feeds müssen ihn anwenden.
 - Der statische Demo-Export erzeugt nur aus den öffentlichen HTML-Routen seine festgelegten Ausgabedateien. Er nimmt weder die Vorschau-Route noch private Inhalte in das Artefakt auf.
 
 ## Abnahmekriterien
@@ -23,7 +23,7 @@ Angemeldete Redaktion kann eine gespeicherte Entwurfsfassung und ihre aktuellen 
 - [x] Die angemeldete Redaktion kann die gespeicherte Fassung und aktuelle ungespeicherte Eingaben im echten Seitenlayout öffnen.
 - [x] Ohne gültige Redaktionssitzung ist die Preview-Route nicht erreichbar; Antworten legen keine Entwurfsinhalte offen.
 - [x] Entwürfe erscheinen nicht in öffentlichen HTML-Listen oder Detailseiten, der REST-Lese-API, Canonical-/Schema.org-Ausgaben oder dem statischen Demo-Export.
-- [x] Ein Suchendpunkt existiert derzeit nicht; ein späterer Endpunkt muss den zentralen Sichtbarkeitsfilter verwenden.
+- [x] Die Suche verwendet den zentralen Sichtbarkeitsfilter und zeigt keine Entwurfsfassungen.
 - [x] Öffnen der Vorschau ändert weder Veröffentlichungsstatus noch Versionsnummer oder gespeicherten Inhalt.
 - [x] Preview-Ausgabe ist vom öffentlichen Kontext durch Markierung, `noindex`, `no-store` und ausgelassene öffentliche Metadaten getrennt.
 - [x] Integrationstests prüfen abgewiesenen anonymen Zugriff, eingeloggte Vorschau, öffentliche Filter und unveränderten Speicher.
