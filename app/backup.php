@@ -235,7 +235,7 @@ function exportBackup(\StarterStorage $store, array $options = []): array
     ];
     $snapshot = $store->exportSnapshot();
     if (isset($snapshot['media_state'])) {
-        $snapshot['media_files'] = \HybridCms\Media\exportFiles($snapshot['media_state']);
+        $snapshot['media_files'] = \HybridCms\Media\exportFiles($store, $snapshot['media_state']);
     }
     if (!in_array(false, $normalized, true) && ($snapshot['plugin_state'] ?? []) === []
         && is_file(\HybridCms\Plugins\stateFile())) {
@@ -281,7 +281,7 @@ function importBackup(\StarterStorage $store, array $backup, array $options = []
     }
     if (isset($backup['data']['media_state'])) {
         if ($store->mediaState() === null) { $store->migrateMedia(); }
-        \HybridCms\Media\restoreFiles($backup['data']['media_state'], $backup['data']['media_files']);
+        \HybridCms\Media\restoreFiles($store, $backup['data']['media_state'], $backup['data']['media_files']);
     }
     return $store->restoreSnapshot($backup, $options);
 }

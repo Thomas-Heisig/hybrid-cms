@@ -100,8 +100,9 @@ function editor(StarterStorage $store, array $query, array $result): void
 <div class="admin-media-copy">
 <h3><?= \h($item['originalName']) ?></h3>
 <p><?= \h($item['mimeType']) ?> · <?= number_format($item['size'] / 1024, 1, ',', '.') ?> KiB · <?= \adminStatusBadge($item['status']) ?></p>
+<p class="admin-field-help">Referenz: <code>media:<?= (int)$item['id'] ?></code></p>
 <?php if ($item['variants'] !== []): ?>
-<p class="admin-field-help"><?php foreach ($item['variants'] as $variant): ?><?= \h($variant['name']) ?> <?= (int)$variant['width'] ?>×<?= (int)$variant['height'] ?><?= $variant === end($item['variants']) ? '' : ' · ' ?><?php endforeach; ?></p>
+<p class="admin-field-help">Vorschau: <?php foreach ($item['variants'] as $variant): ?><a href="media.php?id=<?= (int)$item['id'] ?>&amp;variant=<?= \h($variant['name']) ?>&amp;preview=1" target="_blank" rel="noopener"><?= \h($variant['name']) ?> <?= (int)$variant['width'] ?>×<?= (int)$variant['height'] ?></a><?= $variant === end($item['variants']) ? '' : ' · ' ?><?php endforeach; ?></p>
 <?php endif; ?>
 <details class="admin-details">
 <summary>Metadaten und Verlauf</summary>

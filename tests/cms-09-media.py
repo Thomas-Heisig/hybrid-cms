@@ -11,6 +11,7 @@ import struct
 import tempfile
 import zlib
 from urllib.error import HTTPError
+from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -34,8 +35,8 @@ PNG = (
 )
 
 
-def request_bytes(client, path, body=None, headers=None):
-    request = Request(client.base + path, data=body, headers=headers or {})
+def request_bytes(client, path, body=None, headers=None, method=None):
+    request = Request(client.base + path, data=body, headers=headers or {}, method=method)
     try:
         response = client.opener.open(request, timeout=10)
     except HTTPError as error:
@@ -95,6 +96,8 @@ def perform_action(client, action, media_id, version):
 def make_fixture(php, home, backend, env):
     for folder in ("app", "bin", "public"):
         shutil.copytree(ROOT / folder, home / folder)
+    (home / "tests").mkdir()
+    shutil.copyfile(ROOT / "tests" / "cms-09-storage.php", home / "tests" / "cms-09-storage.php")
     (home / "var").mkdir(mode=0o700)
     storage_backend = "mysql" if backend == "mariadb" else backend
     run(php, home, "bin/setup.php", "Media fixture", storage_backend, env=env)
@@ -108,6 +111,7 @@ def run_test(backend, php):
         home = Path(directory) / "source"
         home.mkdir()
         make_fixture(php, home, backend, env)
+        run(php, home, "tests/cms-09-storage.php", env=env)
         password = secrets.token_urlsafe(24)
         run(php, home, "bin/set-password.php", input_text=f"{password}\n{password}\n", env=env)
 
@@ -140,9 +144,19 @@ def run_test(backend, php):
             check(status == 200 and image_match, "Uploaded image is absent from the editor.")
             image_id = int(image_match.group(1))
             check("thumbnail 1×1" in editor, "The image variant preview metadata is missing.")
-            status, body, headers = request_bytes(client, f"/media.php?id={image_id}&variant=thumbnail")
-            check(status == 404 and body != PNG and headers.get("Content-Disposition") is None,
-                  "Draft image was served publicly.")
+            check(f"media:{image_id}</code>" in editor and "variant=large&amp;preview=1" in editor,
+                  "The media reference or variant preview links are missing.")
+            image_directory = next((home / "var" / "media").iterdir())
+            for variant in ("original", "thumbnail", "medium", "large"):
+                for method in ("GET", "HEAD"):
+                    status, body, headers = request_bytes(
+                        client, f"/media.php?id={image_id}&variant={variant}", method=method
+                    )
+                    check(status == 404 and not body and headers.get("Content-Disposition") is None
+                          and headers.get("Content-Length") is None,
+                          f"Draft image {variant} exposed file data or headers.")
+            status, body, _ = request_bytes(client, f"/media/{image_directory.name}/original.png")
+            check(status == 404 and body != PNG, "Draft image has a direct public file address.")
             status, body, headers = request_bytes(
                 client, f"/media.php?id={image_id}&variant=thumbnail&preview=1"
             )
@@ -158,11 +172,41 @@ def run_test(backend, php):
             )
             check(status == 404 and not body, "An unapproved media variant was served.")
 
+            status, structured_editor, _ = client.request("/admin.php?strukturiert=0")
+            status, _, headers = client.request("/admin.php?strukturiert=0", {
+                "action": "save-structured", "csrf": csrf(structured_editor),
+                "structured_id": "0", "structured_version": "0",
+                "structured_type": "reference", "structured_slug": "media-reference",
+                "structured_title": "Media reference", "structured_summary": "",
+                "structured_body": "", "structured_image": f"media:{image_id}",
+                "structured_target": "",
+            })
+            check(status == 303, "Structured media association could not be saved.")
+            structured_id = parse_qs(urlsplit(headers["Location"]).query)["strukturiert"][0]
+            status, structured_editor, _ = client.request(f"/admin.php?strukturiert={structured_id}")
+            match = re.search(r'name="structured_version" value="(\d+)"', structured_editor)
+            check(status == 200 and match, "Structured editor revision is missing.")
+            status, _, _ = client.request("/admin.php", {
+                "action": "publish-structured", "csrf": csrf(structured_editor),
+                "structured_id": structured_id, "structured_version": match.group(1),
+            })
+            check(status == 303, "Structured record could not be published.")
+            status, public_page, _ = guest.request("/structured.php?slug=media-reference")
+            check(status == 200 and f"media.php?id={image_id}" not in public_page
+                  and "Fixture image" not in public_page and "CMS test" not in public_page,
+                  "Draft media leaked through a published structured record.")
+
             perform_action(client, "publish-media", image_id, 1)
-            status, body, headers = request_bytes(client, f"/media.php?id={image_id}&variant=large")
-            check(status == 200 and headers.get_content_type() == "image/png"
-                  and headers.get("Cache-Control") == "no-store",
-                  "Published image variant has incorrect visibility or headers.")
+            for variant in ("thumbnail", "medium", "large"):
+                status, body, headers = request_bytes(client, f"/media.php?id={image_id}&variant={variant}")
+                check(status == 200 and body and headers.get_content_type() == "image/png"
+                      and headers.get("Cache-Control") == "no-store",
+                      f"Published {variant} has incorrect visibility or headers.")
+            for path in ("/structured.php?slug=media-reference", "/structured.php"):
+                status, public_page, _ = guest.request(path)
+                check(status == 200 and 'alt="Fixture image"' in public_page and "CMS test" in public_page
+                      and "srcset=" in public_page,
+                      "Published structured output lost media alt text, credit or responsive variants.")
             markup = run(
                 php,
                 home,
@@ -192,7 +236,11 @@ def run_test(backend, php):
                   "PDF is missing from the filtered media list.")
             pdf_id = int(pdf_match.group(1))
             status, body, headers = request_bytes(client, f"/media.php?id={pdf_id}")
-            check(status == 404 and body != PDF, "Draft PDF was served publicly.")
+            check(status == 404 and not body and headers.get("Content-Disposition") is None
+                  and headers.get("Content-Length") is None, "Draft PDF was served publicly.")
+            pdf_directory = next(path for path in (home / "var" / "media").iterdir() if path != image_directory)
+            status, body, _ = request_bytes(client, f"/media/{pdf_directory.name}/original.pdf")
+            check(status == 404 and body != PDF, "Draft PDF has a direct public file address.")
             perform_action(client, "publish-media", pdf_id, 1)
             status, body, headers = request_bytes(client, f"/media.php?id={pdf_id}")
             check(status == 200 and body == PDF and headers.get_content_type() == "application/pdf"
@@ -211,10 +259,25 @@ def run_test(backend, php):
             check('alt="Fixture image"' in rendered and "CMS test" in rendered
                   and f'href="media.php?id={pdf_id}&amp;variant=original"' in rendered,
                   "Classic content did not render media metadata or the PDF download link.")
+            decorative = run(
+                php, home, "-r",
+                'require "app/starter.php"; echo renderBody("!{decorative}(media:" . $argv[1] . ")", "structured");',
+                str(image_id), env=env,
+            )
+            check('alt=""' in decorative and "CMS test" in decorative and "srcset=" in decorative
+                  and f"media.php?id={image_id}" in decorative,
+                  "Decorative media did not use controlled variants or retain its credit.")
 
             perform_action(client, "withdraw-media", image_id, 2)
             status, body, _ = request_bytes(client, f"/media.php?id={image_id}&variant=medium")
             check(status == 404 and not body, "Withdrawn image variant is still publicly accessible.")
+            decorative = run(
+                php, home, "-r",
+                'require "app/starter.php"; echo renderBody("!{decorative}(media:" . $argv[1] . ")", "structured");',
+                str(image_id), env=env,
+            )
+            check("media:" not in decorative and "media.php" not in decorative and "CMS test" not in decorative,
+                  "Decorative output exposed withdrawn media.")
 
         backup = Path(directory) / "media-backup.json"
         run(php, home, "bin/export-backup.php", str(backup), env=env)

@@ -46,10 +46,12 @@ function documentImageBlock(string $line): ?array
     $block = ['kind'=>'invalid-image', 'text'=>$line];
     if (preg_match('~\A!\[([^\]\r\n]{0,400})\]\(' . $path . '\)\z~uD', $line, $match)) {
         $block = str_starts_with($match[2], 'media:')
-            ? ['kind'=>'media-image','media_id'=>(int)substr($match[2], 6)]
+            ? ['kind'=>'media-image','media_id'=>(int)substr($match[2], 6),'decorative'=>false]
             : ['kind'=>'image','purpose'=>'informative','alt'=>$match[1],'src'=>$match[2]];
     } elseif (preg_match('~\A!\{decorative\}\(' . $path . '\)\z~D', $line, $match)) {
-        $block = ['kind'=>'image','purpose'=>'decorative','alt'=>'','src'=>$match[1]];
+        $block = str_starts_with($match[1], 'media:')
+            ? ['kind'=>'media-image','media_id'=>(int)substr($match[1], 6),'decorative'=>true]
+            : ['kind'=>'image','purpose'=>'decorative','alt'=>'','src'=>$match[1]];
     }
     return $block;
 }
@@ -176,7 +178,7 @@ function renderDocumentList(string $tag, array $items): string
 function renderDocumentBlock(array $block): string
 {
     return match ($block['kind']) {
-        'media-image' => \HybridCms\Media\imageBlockMarkup($block['media_id']),
+        'media-image' => \HybridCms\Media\imageBlockMarkup($block['media_id'], $block['decorative']),
         'image' => '<p><img src="' . h($block['src']) . '" alt="' . h($block['alt']) .
             '" data-a11y-purpose="' . h($block['purpose']) . '"></p>',
         'invalid-image' => '<p>' . h($block['text']) . '</p>',

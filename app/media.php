@@ -38,7 +38,7 @@ function item(StarterStorage $store, int $id, bool $publicOnly = false): ?array
     if ($id < 1) { return null; }
     foreach (state($store)['items'] as $candidate) {
         if ($candidate['id'] === $id && !($candidate['deleted'] ?? false) &&
-            (!$publicOnly || $candidate['status'] === 'published')) {
+            (!$publicOnly || \HybridCms\Content\isPubliclyVisible($candidate))) {
             return $candidate;
         }
     }
@@ -167,90 +167,6 @@ function safeRelativePath(string $path): string
     return $path;
 }
 
-function mediaRoot(bool $create = false): string
-{
-    $private = \starterPrivate();
-    $root = $private . DIRECTORY_SEPARATOR . 'media';
-    if (is_link($root)) { throw new StorageException('Das Medienverzeichnis darf kein symbolischer Link sein.'); }
-    if (!is_dir($root) && $create && !mkdir($root, 0700) && !is_dir($root)) {
-        throw new StorageException('Das private Medienverzeichnis konnte nicht angelegt werden.');
-    }
-    if (!is_dir($root)) {
-        throw new StorageException('Das private Medienverzeichnis fehlt.');
-    }
-    $real = realpath($root);
-    if ($real === false || $real !== $root || dirname($real) !== $private) {
-        throw new StorageException('Das private Medienverzeichnis ist unsicher.');
-    }
-    return $real;
-}
-
-function mediaDirectory(string $key, bool $create = false): string
-{
-    if (!preg_match('/\A[a-f0-9]{32}\z/D', $key)) { throw new StorageException('CMS-09-Speicherschlüssel ist ungültig.'); }
-    $root = mediaRoot($create);
-    $directory = $root . DIRECTORY_SEPARATOR . $key;
-    if (is_link($directory)) { throw new StorageException('Ein Medienpfad ist ein symbolischer Link.'); }
-    if (!is_dir($directory) && $create && !mkdir($directory, 0700) && !is_dir($directory)) {
-        throw new StorageException('Der private Medienordner konnte nicht angelegt werden.');
-    }
-    if (!is_dir($directory)) { throw new StorageException('Die private Mediendatei fehlt.'); }
-    $real = realpath($directory);
-    if ($real === false || dirname($real) !== $root || $real !== $directory) {
-        throw new StorageException('Ein Medienpfad liegt außerhalb des privaten Verzeichnisses.');
-    }
-    return $real;
-}
-
-function absoluteFile(string $relative, bool $mustExist = true): string
-{
-    safeRelativePath($relative);
-    [, $key, $filename] = explode('/', $relative);
-    $directory = mediaDirectory($key);
-    $path = $directory . DIRECTORY_SEPARATOR . $filename;
-    if (is_link($path)) { throw new StorageException('Eine Mediendatei ist ein symbolischer Link.'); }
-    if ($mustExist) {
-        $real = realpath($path);
-        if ($real === false || dirname($real) !== $directory || $real !== $path || !is_file($real)) {
-            throw new StorageException('Die Mediendatei fehlt oder liegt außerhalb des privaten Verzeichnisses.');
-        }
-        return $real;
-    }
-    return $path;
-}
-
-function writePrivateFile(string $path, string $bytes): void
-{
-    $mask = umask(0077);
-    try { $file = fopen($path, 'xb'); } finally { umask($mask); }
-    if ($file === false) { throw new StorageException('Private Mediendatei konnte nicht exklusiv angelegt werden.'); }
-    try {
-        $offset = 0;
-        while ($offset < strlen($bytes)) {
-            $written = fwrite($file, substr($bytes, $offset, 65536));
-            if (!$written) { throw new StorageException('Private Mediendatei konnte nicht vollständig geschrieben werden.'); }
-            $offset += $written;
-        }
-        if (!fflush($file) || !fsync($file)) { throw new StorageException('Private Mediendatei konnte nicht synchronisiert werden.'); }
-    } finally {
-        fclose($file);
-    }
-}
-
-function deleteStoredFiles(string $key): void
-{
-    $directory = mediaDirectory($key);
-    foreach (['original.jpg','original.png','original.gif','original.webp','original.pdf',
-        'thumbnail.jpg','thumbnail.png','thumbnail.gif','thumbnail.webp',
-        'medium.jpg','medium.png','medium.gif','medium.webp',
-        'large.jpg','large.png','large.gif','large.webp'] as $name) {
-        $path = $directory . DIRECTORY_SEPARATOR . $name;
-        if (is_link($path)) { throw new StorageException('Ein Medienpfad ist ein symbolischer Link.'); }
-        if (is_file($path) && !unlink($path)) { throw new StorageException('Mediendatei konnte nicht gelöscht werden.'); }
-    }
-    if (!rmdir($directory)) { throw new StorageException('Der Medienordner konnte nicht entfernt werden.'); }
-}
-
 function safeOriginalName(string $name): string
 {
     $name = basename(str_replace('\\', '/', $name));
@@ -273,22 +189,28 @@ function imageExtension(string $mime): string
     };
 }
 
-function saveImageResource(\GdImage $image, string $mime, string $path): void
+function encodeImageResource(\GdImage $image, string $mime): string
 {
-    $ok = match ($mime) {
-        'image/jpeg' => imagejpeg($image, $path, 86),
-        'image/png' => imagepng($image, $path, 6),
-        'image/gif' => imagegif($image, $path),
-        'image/webp' => function_exists('imagewebp') && imagewebp($image, $path, 86),
-        default => false,
-    };
-    if (!$ok || !is_file($path) || filesize($path) === 0) {
+    ob_start();
+    try {
+        $ok = match ($mime) {
+            'image/jpeg' => imagejpeg($image, null, 86),
+            'image/png' => imagepng($image, null, 6),
+            'image/gif' => imagegif($image),
+            'image/webp' => function_exists('imagewebp') && imagewebp($image, null, 86),
+            default => false,
+        };
+        $bytes = ob_get_contents();
+    } finally {
+        ob_end_clean();
+    }
+    if (!$ok || !is_string($bytes) || $bytes === '') {
         throw new StorageException('Eine Bildvariante konnte nicht erzeugt werden.');
     }
-    chmod($path, 0600);
+    return $bytes;
 }
 
-function prepareImageFiles(string $bytes, string $mime, string $key): array
+function prepareImageFiles(StarterStorage $store, string $bytes, string $mime, string $key): array
 {
     $image = @imagecreatefromstring($bytes);
     if (!$image instanceof \GdImage) { throw new InvalidArgumentException('Das Bild konnte nicht verarbeitet werden.'); }
@@ -299,12 +221,10 @@ function prepareImageFiles(string $bytes, string $mime, string $key): array
         throw new InvalidArgumentException('Die Bildabmessungen überschreiten das zulässige Limit.');
     }
     $extension = imageExtension($mime);
-    $directory = mediaDirectory($key, true);
     $paths = [];
     try {
-        $original = $directory . DIRECTORY_SEPARATOR . 'original.' . $extension;
-        writePrivateFile($original, $bytes);
         $paths['original'] = 'media/' . $key . '/original.' . $extension;
+        $store->writeMediaFile($paths['original'], $bytes);
         $variants = [];
         foreach (VARIANT_LIMITS as $name => [$maxWidth, $maxHeight]) {
             $scale = min(1, $maxWidth / $width, $maxHeight / $height);
@@ -322,32 +242,33 @@ function prepareImageFiles(string $bytes, string $mime, string $key): array
                 imagedestroy($variantImage);
                 throw new StorageException('Bildvariante konnte nicht skaliert werden.');
             }
-            $file = $directory . DIRECTORY_SEPARATOR . $name . '.' . $extension;
-            saveImageResource($variantImage, $mime, $file);
-            imagedestroy($variantImage);
             $path = 'media/' . $key . '/' . $name . '.' . $extension;
+            try { $encoded = encodeImageResource($variantImage, $mime); }
+            finally { imagedestroy($variantImage); }
+            $store->writeMediaFile($path, $encoded);
             $paths[$name] = $path;
             $variants[$name] = ['name'=>$name,'width'=>$variantWidth,'height'=>$variantHeight,'path'=>$path];
         }
         return ['path'=>$paths['original'],'variants'=>$variants,'files'=>array_values($paths)];
     } catch (\Throwable $error) {
-        imagedestroy($image);
-        try { deleteStoredFiles($key); } catch (\Throwable) {}
+        if ($paths !== []) {
+            try { $store->deleteMediaFiles($key); }
+            catch (\Throwable $cleanupError) { error_log('CMS-09-Bereinigung fehlgeschlagen: ' . $cleanupError->getMessage()); }
+        }
         throw $error;
     } finally {
         if ($image instanceof \GdImage) { imagedestroy($image); }
     }
 }
 
-function currentLibraryBytes(array $state): int
+function currentLibraryBytes(StarterStorage $store, array $state): int
 {
     $bytes = 0;
     foreach ($state['items'] as $entry) {
         if ($entry['deleted'] ?? false) { continue; }
         foreach ([$entry['path'], ...array_column($entry['variants'], 'path')] as $path) {
-            $file = absoluteFile($path);
-            $size = filesize($file);
-            if ($size === false || $bytes > MAX_LIBRARY_BYTES - $size) {
+            $size = $store->mediaFileSize($path);
+            if ($bytes > MAX_LIBRARY_BYTES - $size) {
                 throw new StorageException('Die Medienbibliothek überschreitet ihr Speicherlimit.');
             }
             $bytes += $size;
@@ -385,18 +306,7 @@ function upload(StarterStorage $store, array $file, array $post): int
     if ($expected === false || $expected !== $state['revision']) {
         throw new StorageValidationException(\STORAGE_RECORD_REVISION_CONFLICT);
     }
-    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_string($file['tmp_name'] ?? null) ||
-        !is_uploaded_file($file['tmp_name'])) {
-        throw new InvalidArgumentException('Bitte eine Datei auswählen und den Upload erneut versuchen.');
-    }
-    $size = $file['size'] ?? null;
-    if (!is_int($size) || $size < 1 || $size > MAX_UPLOAD_BYTES) {
-        throw new InvalidArgumentException('Die Datei muss zwischen 1 Byte und 8 MiB groß sein.');
-    }
-    $bytes = file_get_contents($file['tmp_name'], false, null, 0, MAX_UPLOAD_BYTES + 1);
-    if (!is_string($bytes) || strlen($bytes) !== $size || strlen($bytes) > MAX_UPLOAD_BYTES) {
-        throw new InvalidArgumentException('Die hochgeladene Datei ist unvollständig oder zu groß.');
-    }
+    $bytes = $store->readMediaUpload($file, MAX_UPLOAD_BYTES);
     $finfo = new \finfo(FILEINFO_MIME_TYPE);
     $mime = $finfo->buffer($bytes);
     if (!is_string($mime)) { throw new InvalidArgumentException('Der Dateityp konnte nicht geprüft werden.'); }
@@ -410,30 +320,28 @@ function upload(StarterStorage $store, array $file, array $post): int
     $prepared = null;
     if ($mime === 'application/pdf') {
         if (!str_starts_with($bytes, '%PDF-')) { throw new InvalidArgumentException('Die PDF-Datei ist ungültig.'); }
-        $directory = mediaDirectory($key, true);
         $filename = 'original.pdf';
-        writePrivateFile($directory . DIRECTORY_SEPARATOR . $filename, $bytes);
         $prepared = ['path'=>'media/' . $key . '/' . $filename,'variants'=>[]];
+        $store->writeMediaFile($prepared['path'], $bytes);
     } else {
         $mime = is_string($mime) ? $mime : '';
         imageExtension($mime);
-        $imageInfo = @getimagesize($file['tmp_name']);
+        $imageInfo = @getimagesizefromstring($bytes);
         if (!is_array($imageInfo) || ($imageInfo['mime'] ?? null) !== $mime) {
             throw new InvalidArgumentException('Der Bildinhalt passt nicht zum erkannten Dateityp.');
         }
-        $prepared = prepareImageFiles($bytes, $mime, $key);
-    }
-    $additional = 0;
-    foreach ([$prepared['path'], ...array_column($prepared['variants'], 'path')] as $path) {
-        $size = filesize(absoluteFile($path));
-        if ($size === false || $additional > MAX_LIBRARY_BYTES - $size) {
-            deleteStoredFiles($key);
-            throw new InvalidArgumentException('Die erzeugten Dateien überschreiten das Medienlimit.');
-        }
-        $additional += $size;
+        $prepared = prepareImageFiles($store, $bytes, $mime, $key);
     }
     try {
-        if (currentLibraryBytes($state) > MAX_LIBRARY_BYTES - $additional) {
+        $additional = 0;
+        foreach ([$prepared['path'], ...array_column($prepared['variants'], 'path')] as $path) {
+            $size = $store->mediaFileSize($path);
+            if ($additional > MAX_LIBRARY_BYTES - $size) {
+                throw new InvalidArgumentException('Die erzeugten Dateien überschreiten das Medienlimit.');
+            }
+            $additional += $size;
+        }
+        if (currentLibraryBytes($store, $state) > MAX_LIBRARY_BYTES - $additional) {
             throw new InvalidArgumentException('Die Medienbibliothek ist voll (maximal 16 MiB einschließlich Varianten).');
         }
         $item = [
@@ -459,7 +367,8 @@ function upload(StarterStorage $store, array $file, array $post): int
         $store->saveMediaState($expected, $state);
         return $item['id'];
     } catch (\Throwable $error) {
-        deleteStoredFiles($key);
+        try { $store->deleteMediaFiles($key); }
+        catch (\Throwable $cleanupError) { error_log('CMS-09-Bereinigung fehlgeschlagen: ' . $cleanupError->getMessage()); }
         throw $error;
     }
 }
@@ -509,7 +418,7 @@ function update(StarterStorage $store, array $post, string $action): int
     $state['items'][$index] = $item;
     snapshot($state, $item, $summary);
     $store->saveMediaState($expected, $state);
-    if ($action === 'delete-media') { deleteStoredFiles($item['storageKey']); }
+    if ($action === 'delete-media') { $store->deleteMediaFiles($item['storageKey']); }
     return $id;
 }
 
@@ -520,9 +429,9 @@ function history(StarterStorage $store, int $id): array
     return array_values($entries);
 }
 
-function fileFor(array $item, string $variant, bool $allowDraft = false): ?array
+function fileFor(StarterStorage $store, array $item, string $variant, bool $allowDraft = false): ?array
 {
-    if (($item['deleted'] ?? false) || (!$allowDraft && $item['status'] !== 'published')) { return null; }
+    if (($item['deleted'] ?? false) || (!$allowDraft && !\HybridCms\Content\isPubliclyVisible($item))) { return null; }
     if ($variant === 'original') {
         $path = $item['path'];
     } elseif (isset(VARIANT_LIMITS[$variant], $item['variants'][$variant])) {
@@ -530,7 +439,7 @@ function fileFor(array $item, string $variant, bool $allowDraft = false): ?array
     } else {
         return null;
     }
-    return ['path'=>absoluteFile($path),'mimeType'=>$item['mimeType'],'item'=>$item];
+    return ['bytes'=>$store->readMediaFile($path),'mimeType'=>$item['mimeType'],'item'=>$item];
 }
 
 function url(int $id, string $variant = 'original'): string
@@ -538,7 +447,7 @@ function url(int $id, string $variant = 'original'): string
     return 'media.php?id=' . $id . '&variant=' . rawurlencode($variant);
 }
 
-function imageMarkup(int $id, string $class = 'public-card-image'): string
+function imageMarkup(int $id, string $class = 'public-card-image', bool $decorative = false): string
 {
     $item = publicItem(\starterStorage(), $id);
     if ($item === null || !str_starts_with($item['mimeType'], 'image/')) { return ''; }
@@ -555,7 +464,7 @@ function imageMarkup(int $id, string $class = 'public-card-image'): string
     }
     $html = '<img class="' . \h($class) . '" src="' . \h(url($id, 'medium')) . '"';
     if ($srcset !== []) { $html .= ' srcset="' . implode(', ', $srcset) . '" sizes="(max-width: 720px) 100vw, 720px"'; }
-    $html .= ' alt="' . \h($item['altText']) . '" loading="lazy">';
+    $html .= ' alt="' . \h($decorative ? '' : $item['altText']) . '" loading="lazy">';
     return $html;
 }
 
@@ -567,9 +476,9 @@ function publicCredit(int $id): string
     return $parts === [] ? '' : '<span class="media-credit">' . \h(implode(' · ', $parts)) . '</span>';
 }
 
-function imageBlockMarkup(int $id): string
+function imageBlockMarkup(int $id, bool $decorative = false): string
 {
-    $image = imageMarkup($id, 'content-image');
+    $image = imageMarkup($id, 'content-image', $decorative);
     if ($image === '') { return ''; }
     $credit = publicCredit($id);
     return '<figure class="media-figure">' . $image .
@@ -584,7 +493,7 @@ function pdfLinkMarkup(int $id, string $label): string
     return '<a href="' . \h(url($id)) . '" title="' . \h($title) . '">' . \h($label) . '</a>';
 }
 
-function exportFiles(array $rawState): array
+function exportFiles(StarterStorage $store, array $rawState): array
 {
     $state = normalizeState($rawState);
     $bundle = [];
@@ -593,9 +502,8 @@ function exportFiles(array $rawState): array
         if ($item['deleted']) { continue; }
         $files = [];
         foreach ([$item['path'], ...array_column($item['variants'], 'path')] as $relative) {
-            $path = absoluteFile($relative);
-            $bytes = file_get_contents($path);
-            if (!is_string($bytes) || $total > MAX_LIBRARY_BYTES - strlen($bytes)) {
+            $bytes = $store->readMediaFile($relative);
+            if ($total > MAX_LIBRARY_BYTES - strlen($bytes)) {
                 throw new StorageException('CMS-09-Dateien überschreiten das Backup-Limit.');
             }
             $total += strlen($bytes);
@@ -643,7 +551,7 @@ function validateFileBundle(array $rawState, array $bundle): void
     if (count($seen) !== count($active)) { throw new InvalidArgumentException('CMS-09-Dateiarchiv enthält nicht alle Medien.'); }
 }
 
-function restoreFiles(array $rawState, array $bundle): void
+function restoreFiles(StarterStorage $store, array $rawState, array $bundle): void
 {
     $state = normalizeState($rawState);
     validateFileBundle($state, $bundle);
@@ -682,22 +590,14 @@ function restoreFiles(array $rawState, array $bundle): void
     $created = [];
     try {
         foreach ($prepared as [$relative, $bytes]) {
-            [, $key] = explode('/', $relative);
-            $directory = mediaDirectory($key, true);
-            $path = absoluteFile($relative, false);
-            if (is_file($path)) {
-                if (!hash_equals(hash_file('sha256', $path), hash('sha256', $bytes))) {
-                    throw new InvalidArgumentException('Vorhandene Mediendatei stimmt nicht mit dem Backup überein.');
-                }
-                continue;
+            if ($store->writeMediaFile($relative, $bytes, true)) {
+                $created[] = $relative;
             }
-            writePrivateFile($path, $bytes);
-            $created[] = [$directory, $path];
         }
     } catch (\Throwable $error) {
-        foreach ($created as [$directory, $path]) {
-            if (is_file($path) && !is_link($path)) { unlink($path); }
-            if (count(scandir($directory) ?: []) <= 2) { rmdir($directory); }
+        foreach (array_reverse($created) as $relative) {
+            try { $store->deleteMediaFile($relative); }
+            catch (\Throwable $cleanupError) { error_log('CMS-09-Bereinigung fehlgeschlagen: ' . $cleanupError->getMessage()); }
         }
         throw $error;
     }

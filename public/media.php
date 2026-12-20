@@ -31,7 +31,7 @@ try {
         exit;
     }
     $item = \HybridCms\Media\item($store, $id, !$preview);
-    $file = $item === null ? null : \HybridCms\Media\fileFor($item, $variant, $preview);
+    $file = $item === null ? null : \HybridCms\Media\fileFor($store, $item, $variant, $preview);
     if ($file === null) {
         http_response_code(404);
         exit;
@@ -47,11 +47,9 @@ try {
     } else {
         header('Content-Disposition: inline');
     }
-    $size = filesize($file['path']);
-    if ($size === false) { throw new RuntimeException('Mediendateigröße konnte nicht gelesen werden.'); }
-    header('Content-Length: ' . $size);
+    header('Content-Length: ' . strlen($file['bytes']));
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') {
-        readfile($file['path']);
+        echo $file['bytes'];
     }
 } catch (Throwable $error) {
     starterError($error);

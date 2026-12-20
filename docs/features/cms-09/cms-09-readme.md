@@ -17,6 +17,10 @@ klassischem Inhalt mit `![Alt-Text](media:ID)` referenziert werden. PDFs
 können mit `[Download](media:ID)` verlinkt werden. Nur veröffentlichte Medien
 werden öffentlich ausgegeben. Ein zurückgezogenes oder gelöschtes Medium
 liefert auch über eine gespeicherte Referenz keine Datei aus.
+Die Medienliste zeigt die Referenz `media:ID`; für Bibliotheksbilder stammt
+der ausgegebene Alt-Text aus den Medienmetadaten. Für ausdrücklich dekorative
+Bilder erzeugt `!{decorative}(media:ID)` ein leeres Alt-Attribut; die
+Urheberschaft bleibt sichtbar.
 
 ## Dateigrenzen und Varianten
 
@@ -26,10 +30,13 @@ liefert auch über eine gespeicherte Referenz keine Datei aus.
   bis 1920×1920 Pixel. Bilder werden nicht vergrößert.
 - Unterstützt werden JPEG, PNG, GIF, WebP und PDF. Bilder dürfen höchstens
   10.000 Pixel je Kante und 40 Millionen Pixel insgesamt haben.
+- PHP benötigt `fileinfo` zur Typprüfung und `gd` zur Bildverarbeitung mit
+  Unterstützung für die gewünschten Bildformate.
 
 Die Uploadgrenze von 8 MiB ist der aktuelle Standardwert. Dateien und
 Varianten liegen unter `var/media`, also außerhalb des öffentlichen
-Dokumentenstamms. Die Auslieferung wählt eine Datei nur über Medien-ID und
+Dokumentenstamms. Die Storage-Abstraktion verwaltet alle Mediendateien.
+Die Auslieferung wählt eine Datei nur über Medien-ID und
 erlaubten Variantennamen aus. Antworten werden nicht öffentlich
 zwischengespeichert; PDFs erhalten `Content-Disposition: attachment`.
 

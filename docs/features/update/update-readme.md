@@ -54,6 +54,27 @@ Hinweisen für die manuelle Aktualisierung erforderlich. Eine Prüfung mit
 CMS-07 kann nach der Aktualisierung zusätzlich die veröffentlichte Website
 verifizieren; sie ersetzt keine lokale Sicherung oder Kompatibilitätsprüfung.
 
+### Verbindliche Kompatibilitätsfreigabe
+
+Ein künftiger automatisch installierbarer Zielstand muss ein versioniertes,
+maschinenlesbares Kompatibilitätsmanifest enthalten. Dieses muss mindestens
+das Format des Manifests, die unterstützten Ausgangsstände und die
+Kompatibilität der bestehenden Daten und lokalen Konfiguration ausdrücklich
+angeben. Die Freigabe muss für alle unterstützten Speicherarten gelten oder
+die jeweils unterstützten Speicherarten eindeutig benennen. Erforderliche
+Migrationen dürfen nicht stillschweigend übersprungen werden.
+
+Fehlt das Manifest, ist es ungültig oder unbekannt, oder deckt es den
+installierten Ausgangsstand beziehungsweise den aktiven Speicher nicht ab,
+muss die Anwendung vor Änderungen abbrechen. Auch eine fehlende oder
+unbekannte Angabe zu Datenmigrationen oder lokalen Konfigurationsänderungen
+ist ein Abbruchgrund. Eine Betreiberbestätigung ersetzt diese Freigabe nicht.
+Die reine Update-Prüfung bleibt davon getrennt und darf den verfügbaren
+Zielstand und den Grund für eine fehlende Installierbarkeit anzeigen.
+
+Derzeit gibt es weder ein solches Manifest noch eine Implementierung seiner
+Prüfung; bestehende Repository-Stände sind daher nicht automatisch freigegeben.
+
 Die Beschränkung auf eine fest erlaubte Quelle und eine konfigurierte
 Referenz verhindert, dass die Update-Funktion versehentlich einen anderen
 Repository- oder Branch-Stand übernimmt.

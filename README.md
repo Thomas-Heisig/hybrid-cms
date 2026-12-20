@@ -26,7 +26,7 @@ Ein schlankes PHP-CMS für eigenständige Websites. Redaktion und öffentliche H
 
 ## Lokaler Start
 
-Voraussetzung: PHP 8.3+ mit `mbstring`, `dom` und `gd` sowie die Erweiterung für den gewählten Speicher.
+Voraussetzung: PHP 8.3+ mit `mbstring`, `dom`, `fileinfo` und `gd` sowie die Erweiterung für den gewählten Speicher.
 
 Nach einem frischen Git-Klon das lokale Datenverzeichnis anlegen. Unter Windows die Zugriffsrechte zusätzlich im Dateisystem auf das Betriebskonto beschränken.
 
