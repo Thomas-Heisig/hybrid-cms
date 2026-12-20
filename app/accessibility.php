@@ -53,10 +53,10 @@ final readonly class Report
     public function __construct(public array $findings, public array $images) {}
 }
 
-function parseFragment(string $html): DOMElement
+function parseFragment(string $html, int $maxBytes = 65536): DOMElement
 {
-    if (strlen($html) > 65536) {
-        throw new InvalidArgumentException('Der HTML-Ausschnitt darf höchstens 65536 Bytes umfassen.');
+    if (strlen($html) > $maxBytes) {
+        throw new InvalidArgumentException('Der HTML-Ausschnitt ist zu groß.');
     }
 
     $marker = bin2hex(random_bytes(12));
@@ -101,9 +101,9 @@ function elements(DOMElement $root, string $tag): array
 /**
  * @return list<Finding>
  */
-function checkHeadingOrder(string $html): array
+function checkHeadingOrder(string $html, int $maxBytes = 65536): array
 {
-    $root = parseFragment($html);
+    $root = parseFragment($html, $maxBytes);
     $headings = [];
     foreach ($root->getElementsByTagName('*') as $element) {
         if ($element instanceof DOMElement && preg_match('/\Ah([1-6])\z/i', $element->tagName, $match)) {
@@ -138,6 +138,10 @@ function checkHeadingOrder(string $html): array
     foreach ($headings as $heading) {
         $level = $heading['level'];
         $counts[$level] = ($counts[$level] ?? 0) + 1;
+        if (normalizedText($heading['element']->textContent) === '') {
+            $findings[] = new Finding(Severity::error, 'h' . $level . ' #' . $counts[$level],
+                'Die Überschrift ist leer.', 'Ergänze eine kurze, aussagekräftige Überschrift.');
+        }
         if ($previousLevel !== null && $level > $previousLevel + 1) {
             $findings[] = new Finding(
                 Severity::error,
@@ -153,7 +157,7 @@ function checkHeadingOrder(string $html): array
 
 function normalizedText(string $text): string
 {
-    return trim(preg_replace('/\s+/u', ' ', $text) ?? $text);
+    return trim(preg_replace('/[\s\p{Z}\p{Cf}]+/u', ' ', $text) ?? $text);
 }
 
 function linkLabel(DOMElement $link, DOMElement $root): string
@@ -198,9 +202,9 @@ function linkLabel(DOMElement $link, DOMElement $root): string
 /**
  * @return list<Finding>
  */
-function checkLinkTexts(string $html): array
+function checkLinkTexts(string $html, int $maxBytes = 65536): array
 {
-    $root = parseFragment($html);
+    $root = parseFragment($html, $maxBytes);
     $findings = [];
     $weakLabels = [
         'hier', 'hier klicken', 'klicken sie hier', 'mehr', 'mehr erfahren', 'weiter',
@@ -235,7 +239,7 @@ function inspectImage(DOMElement $image, int $index): ImageReview
 {
     $hasAlt = $image->hasAttribute('alt');
     $alt = $hasAlt ? $image->getAttribute('alt') : '';
-    $altStatus = !$hasAlt ? 'missing' : ($alt === '' ? 'empty' : (trim($alt) === '' ? 'whitespace' : 'provided'));
+    $altStatus = !$hasAlt ? 'missing' : ($alt === '' ? 'empty' : (normalizedText($alt) === '' ? 'whitespace' : 'provided'));
     $purpose = strtolower($image->getAttribute('data-a11y-purpose'));
     $role = strtolower($image->getAttribute('role'));
     $hidden = strtolower($image->getAttribute('aria-hidden')) === 'true';
@@ -261,10 +265,10 @@ function inspectImage(DOMElement $image, int $index): ImageReview
  *
  * @return list<ImageReview>
  */
-function classifyImages(string $html): array
+function classifyImages(string $html, int $maxBytes = 65536): array
 {
     $images = [];
-    foreach (elements(parseFragment($html), 'img') as $index => $image) {
+    foreach (elements(parseFragment($html, $maxBytes), 'img') as $index => $image) {
         $images[] = inspectImage($image, $index + 1);
     }
     return $images;
@@ -319,13 +323,50 @@ function imageFindings(array $images): array
     return $findings;
 }
 
-function analyzeHtml(string $html): Report
+function analyzeHtml(string $html, int $maxBytes = 65536): Report
 {
-    $images = classifyImages($html);
+    $images = classifyImages($html, $maxBytes);
     return new Report(
-        [...checkHeadingOrder($html), ...checkLinkTexts($html), ...imageFindings($images)],
+        [...checkHeadingOrder($html, $maxBytes), ...checkLinkTexts($html, $maxBytes), ...imageFindings($images)],
         $images,
     );
+}
+
+/** The same content fields and formatter as the public article. No authored HTML is trusted. */
+function contentReleaseHtml(array $item): string
+{
+    $html = '<h1>' . \h($item['title']) . '</h1>';
+    if ($item['excerpt'] !== '') { $html .= '<p>' . \h($item['excerpt']) . '</p>'; }
+    return $html . \render_body($item['body'], $item['body_format'] ?? 'plain');
+}
+
+function analyzeContent(array $item): Report
+{
+    // HTML escaping and markup expansion can exceed the raw editor field's 64 KiB.
+    $report = analyzeHtml(contentReleaseHtml($item), 1024 * 1024);
+    if (($item['body_format'] ?? 'plain') !== 'structured') { return $report; }
+    $extra = [];
+    foreach (\document_blocks($item['body']) as $index => $block) {
+        if ($block['kind'] === 'invalid-image') {
+            $extra[] = new Finding(Severity::error, 'Textblock ' . ($index + 1),
+                'Die Bildangabe ist ungültig.',
+                'Bilder stehen allein in einer Zeile und verwenden ausschließlich lokale Rasterbilder unter assets/images/.');
+        } elseif ($block['kind'] === 'image' && !localContentImageExists($block['src'])) {
+            $extra[] = new Finding(Severity::error, 'Textblock ' . ($index + 1),
+                'Die angegebene lokale Bilddatei fehlt oder liegt nicht im öffentlichen Bilderordner.',
+                'Lass das Rasterbild im vorgesehenen öffentlichen Ordner bereitstellen und überprüfe den Dateinamen.');
+        }
+    }
+    return new Report([...$report->findings, ...$extra], $report->images);
+}
+
+function localContentImageExists(string $source): bool
+{
+    // $source comes only from document_image_block's allowlist, never from arbitrary HTML.
+    $public = realpath(dirname(__DIR__) . '/public');
+    if ($public === false) { return false; }
+    $expected = $public . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $source);
+    return realpath($expected) === $expected && is_file($expected) && is_readable($expected);
 }
 
 function safePreviewHref(string $href): ?string
@@ -432,9 +473,9 @@ function renderPreviewNodes(array $nodes, int &$imageIndex): string
     return $output;
 }
 
-function renderSafePreview(string $html): string
+function renderSafePreview(string $html, int $maxBytes = 65536): string
 {
-    $root = parseFragment($html);
+    $root = parseFragment($html, $maxBytes);
     $children = [];
     foreach ($root->childNodes as $child) {
         $children[] = $child;

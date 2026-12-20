@@ -189,7 +189,7 @@ function starter_record(array $input, int $id, int $version, string $published):
         'id'=>$id,'version'=>$version,'title'=>$input['title'],'slug'=>$input['slug'],
         'excerpt'=>$input['excerpt'],'body'=>$input['body'],'type'=>$input['type'],'status'=>$input['status'],
         'published_at'=>($published === '' && $input['status'] === 'published') ? gmdate('c') : $published,
-        'body_format'=>'plain',
+        'body_format'=>($input['body_format'] ?? 'plain') === 'structured' ? 'structured' : 'plain',
     ];
 }
 
@@ -499,7 +499,7 @@ final class StarterSqlStorage implements StarterStorage
 
     public function editorPage(int $id): ?array
     {
-        $q = $this->pdo->prepare('SELECT id,title,excerpt,body,type,status,slug,version,published_at FROM content WHERE id=?');
+        $q = $this->pdo->prepare('SELECT id,title,excerpt,body,type,status,slug,version,published_at,body_format FROM content WHERE id=?');
         $q->execute([$id]);
         $row = $q->fetch();
         return $row !== false ? $row : null;
@@ -522,8 +522,8 @@ final class StarterSqlStorage implements StarterStorage
                 throw new InvalidArgumentException('Inhalt oder Fassung geändert. Bitte neu öffnen.');
             }
             $r = starter_record($input,$id,$version+1,$existing['published_at']);
-            $q = $this->pdo->prepare('UPDATE content SET title=?,excerpt=?,body=?,type=?,status=?,published_at=?,version=version+1 WHERE id=? AND version=?');
-            $q->execute([$r['title'],$r['excerpt'],$r['body'],$r['type'],$r['status'],$r['published_at'],$id,$version]);
+            $q = $this->pdo->prepare('UPDATE content SET title=?,excerpt=?,body=?,type=?,status=?,published_at=?,body_format=?,version=version+1 WHERE id=? AND version=?');
+            $q->execute([$r['title'],$r['excerpt'],$r['body'],$r['type'],$r['status'],$r['published_at'],$r['body_format'],$id,$version]);
             if ($q->rowCount() !== 1) { throw new InvalidArgumentException('Inhalt oder Fassung geändert. Bitte neu öffnen.'); }
             return $id;
         });

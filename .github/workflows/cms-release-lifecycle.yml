@@ -2,7 +2,7 @@ name: CMS release lifecycle
 
 on:
   push:
-    branches: [main, 'codex/cms-release-lifecycle']
+    branches: [main, 'codex/cms-release-lifecycle*']
   pull_request:
     branches: [main]
 

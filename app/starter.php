@@ -127,6 +127,14 @@ function starter_page(
 <?php
 }
 
+/** The same article presentation is used for public and private views. */
+function starter_article(array $page): void
+{
+    echo '<article><h1>' . h($page['title']) . '</h1>';
+    if ($page['excerpt'] !== '') { echo '<p class="lead">' . h($page['excerpt']) . '</p>'; }
+    echo '<div class="article-body">' . render_body($page['body'], $page['body_format'] ?? 'plain') . '</div></article>';
+}
+
 function starter_end(): void
 {
     echo '</main><footer class="starter-footer"><a href="index.php">Startseite</a> · <a href="admin.php">Redaktion</a></footer></body></html>';
