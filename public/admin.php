@@ -190,7 +190,7 @@ Bilder als eigene Zeile: <code>![Beschreibung](assets/images/datei.png)</code> o
 <?php if ($releaseReport instanceof \HybridCms\Accessibility\Report): ?>
 <section class="release-results" aria-labelledby="release-results-title" aria-live="polite">
 <h3 id="release-results-title">Automatische Befunde <?= $releaseFromEditor ? 'für die aktuellen Eingaben' : 'für den separaten HTML-Ausschnitt' ?></h3>
-<p>Diese Hinweise ersetzen keine manuelle Prüfung und belegen keine Barrierefreiheit oder WCAG-Konformität.</p>
+<p>Diese Hinweise ersetzen keine manuelle Prüfung und sind keine Konformitätsaussage nach WCAG.</p>
 <?php if ($releaseReport->findings === []): ?>
 <p>Für die geprüften Merkmale wurden keine automatischen Auffälligkeiten gefunden.</p>
 <?php else: ?>
