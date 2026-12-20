@@ -7,6 +7,11 @@ require_once __DIR__ . '/../app/admin-layout.php';
 require_once __DIR__ . '/../app/admin-workspace.php';
 starterHeaders(true);
 
+function starter_action(string $action): void
+{
+    echo '<input type="hidden" name="csrf" value="' . h(csrfToken()) . '"><input type="hidden" name="action" value="' . h($action) . '">';
+}
+
 try {
     session_name('STARTERCMS');
     if (!starterAuthenticated()) {

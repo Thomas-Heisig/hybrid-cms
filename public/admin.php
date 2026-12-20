@@ -416,7 +416,7 @@ adminPageHeader(
 <ul class="admin-content-list">
 <?php foreach ($contentRows as $row): ?>
 <?php $rowStatus = (string)$row['status']; ?>
-<li class="admin-content-row admin-content-row--<?= h($rowStatus) ?>"><a href="admin.php?bearbeiten=<?= (int) $row['id'] ?>"><span class="admin-content-title"><?= h($row['title'] !== '' ? $row['title'] : 'Ohne Titel') ?></span></a><?= adminStatusBadge($rowStatus) ?><span class="admin-content-status-text"> (<?= $rowStatus === 'published' ? 'Veröffentlicht' : ($rowStatus === 'withdrawn' ? 'Zurückgezogen' : 'Entwurf') ?>)</span></li>
+<li class="admin-content-row admin-content-row--<?= h($rowStatus) ?>"><a href="admin.php?bearbeiten=<?= (int) $row['id'] ?>"><span class="admin-content-title"><?= h($row['title'] !== '' ? $row['title'] : 'Ohne Titel') ?></span></a> (<?= $rowStatus === 'published' ? 'Veröffentlicht' : ($rowStatus === 'withdrawn' ? 'Zurückgezogen' : 'Entwurf') ?>)<?= adminStatusBadge($rowStatus) ?></li>
 <?php endforeach; ?>
 </ul>
 <?php endif; ?>
@@ -818,7 +818,6 @@ require __DIR__ . '/../app/views/admin-structured.php';
 ?>
 <?php
         }
-    }
     adminShellEnd();
 } catch (Throwable $error) {
     starterError($error);
