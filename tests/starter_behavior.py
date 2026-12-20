@@ -424,10 +424,22 @@ def exercise(root, sessions, env, php, backend):
               and api_item[0] == 404 and unsaved_marker not in api_item[1],
               "The public content API exposed a stored or unsaved preview")
 
+        check('aria-label="Inhaltsverzeichnis"' not in typed_article,
+              "A one-heading classic article unexpectedly showed a table of contents")
         contenders = ("Synthetic publication alpha", "Synthetic publication beta")
+
+        def publication(marker):
+            return {"body": f"# Einstieg & Material\n\n{marker}\n\n# Ergebnis", "body_format": "structured"}
+
         candidate_articles = {marker: private_article(writer.request(
-            "preview.php", save_form(draft, preview="inputs", status="published", body=marker)))
+            "preview.php", save_form(draft, preview="inputs", status="published", **publication(marker))))
             for marker in contenders}
+        for article in candidate_articles.values():
+            check('aria-label="Inhaltsverzeichnis"' in article and all(
+                f'href="#abschnitt-{i}">{heading}</a>' in article
+                and f'<h2 id="abschnitt-{i}">{heading}</h2>' in article
+                for i, heading in enumerate(("Einstieg &amp; Material", "Ergebnis"), 1)),
+                "Classic table of contents did not render accessible links to escaped article headings")
         check(editor_snapshot(root, env, php, draft["id"]) == before_preview, "Preview affected a planned publication")
 
         # Two PHP dev servers listen on distinct loopback ports so the requests
@@ -442,7 +454,7 @@ def exercise(root, sessions, env, php, backend):
 
             def publish(browser, editor, marker):
                 ready.wait(timeout=10)
-                result = browser.request(location, save_form(editor, status="published", body=marker))
+                result = browser.request(location, save_form(editor, status="published", **publication(marker)))
                 return result[0], result[1], result[2].get("Location"), marker
 
             with ThreadPoolExecutor(max_workers=2) as pool:
@@ -492,6 +504,40 @@ def exercise(root, sessions, env, php, backend):
     print(f"PASS {backend}: setup, private stored/unsaved previews and public parity, concurrent publish, withdrawal, session revocation")
 
 
+def exercise_presentation(root, sessions, env, php):
+    adapter = root / "app" / "site-theme.php"
+
+    def check_mode(expected, override=None):
+        config = env.copy()
+        if override is not None:
+            config["CMS_STICKY_FOOTER"] = override
+        with serve(root, sessions, config, php, "presentation") as base:
+            reader = Browser(base)
+            status, home, _ = reader.request("index.php")
+            check(status == 200 and '<a href="structured.php?type=chapter">Bibliothek</a>' in home,
+                  "Library missing from the actual public header")
+            status_library, library, _ = reader.request("structured.php?type=chapter")
+            check(status_library == 200 and "<h1>Bibliothek</h1>" in library,
+                  "Public library link does not open the chapter catalogue")
+            for tag in ("body", "footer"):
+                attributes = re.search(fr"<{tag} ([^>]+)>", home)
+                check(attributes is not None and f'data-footer-mode="{expected}"' in attributes[1],
+                      f"Wrong {tag} footer mode for configuration {override!r}")
+            check(('data-sticky-footer="true"' in home) == (expected == "sticky")
+                  and ('<footer class="starter-footer" data-footer-mode="sticky" data-sticky="true">' in home)
+                  == (expected == "sticky"), "Legacy footer markers no longer match sticky mode")
+
+    check_mode("sticky")
+    adapter.write_text("<?php function hybridCmsSiteFooterMode() { return 'fixed'; }\n", encoding="utf-8")
+    check_mode("fixed")
+    check_mode("fixed", "unknown")
+    check_mode("static", "off")
+    check_mode("sticky", "ON")
+    adapter.write_text("<?php function hybridCmsSiteFooterMode() { return ['invalid']; }\n", encoding="utf-8")
+    check_mode("sticky")
+    print("PASS library, fixed/sticky/static footer modes and safe fallback over HTTP")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--backend", choices=("json", "sqlite", "mariadb"), required=True)
@@ -512,6 +558,8 @@ def main():
         (root / "var").mkdir(mode=0o700)
         fixture = exercise_demo if options.demo_only else exercise
         fixture(root, sessions, env, options.php, options.backend)
+        if not options.demo_only and options.backend == "json":
+            exercise_presentation(root, sessions, env, options.php)
 
 
 if __name__ == "__main__":

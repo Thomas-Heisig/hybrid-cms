@@ -108,12 +108,12 @@ def export_html(source):
 class DemoDocument(HTMLParser):
     TAGS = {
         "html", "head", "meta", "title", "link", "body", "a", "header", "main",
-        "aside", "p", "h1", "h2", "h3", "ul", "li", "article", "section", "div", "br", "footer", "nav", "span", "strong",
+        "aside", "p", "h1", "h2", "h3", "ul", "ol", "li", "article", "section", "div", "br", "footer", "nav", "span", "strong",
     }
     ATTRIBUTES = {
         "lang", "charset", "name", "content", "rel", "href", "class", "id",
         "tabindex", "aria-label", "aria-labelledby", "aria-current", "aria-hidden", "data-preview", "data-sticky",
-        "data-sticky-header", "data-sticky-footer",
+        "data-sticky-header", "data-sticky-footer", "data-footer-mode",
     }
 
     def __init__(self):
@@ -125,6 +125,9 @@ class DemoDocument(HTMLParser):
         require(tag in self.TAGS, f"Nicht erlaubtes HTML-Element: {tag}")
         for key, value in attrs:
             require(key in self.ATTRIBUTES, f"Nicht erlaubtes HTML-Attribut: {key}")
+            if key == "data-footer-mode":
+                require(tag in {"body", "footer"} and value in {"fixed", "static", "sticky"},
+                        "Ungültiger Footer-Modus im Demo-Layout.")
             if key == "id":
                 self.ids.add(value)
             if key == "href":
