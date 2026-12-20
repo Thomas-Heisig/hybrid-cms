@@ -256,6 +256,19 @@ interface StarterStorage // NOSONAR - CMS storage contract intentionally exposes
     /** @return array{revision:int,definitions:array} */
     public function calculatorState(): array;
     public function saveCalculatorState(int $expectedRevision, array $definitions): void;
+    public function pluginState(): ?array;
+    public function initializePluginState(array $state): bool;
+    public function savePluginState(array $state): void;
+}
+
+function starterPluginState(array $state): array
+{
+    if (($state['schema'] ?? null) !== 1 || !is_array($state['plugins'] ?? null)
+        || !array_is_list($state['plugins']) || count($state['plugins']) > 64
+        || strlen(json_encode($state, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)) > 262144) {
+        throw new StorageValidationException('Erweiterungszustand ist ungültig oder zu groß.');
+    }
+    return $state;
 }
 
 function starterCalculatorPayload(array $definitions): string
@@ -316,6 +329,33 @@ function starterRecord(array $input, int $id, int $version, string $published): 
 
 final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON backend intentionally mirrors the shared storage contract.
 {
+    public function pluginState(): ?array
+    {
+        return $this->access(false, static fn(array $state): ?array =>
+            array_key_exists('cms_plugins', $state) ? starterPluginState($state['cms_plugins']) : null);
+    }
+
+    public function initializePluginState(array $state): bool
+    {
+        starterPluginState($state);
+        return $this->access(true, static function(array &$data) use ($state): bool {
+            if (array_key_exists('cms_plugins', $data)) { return false; }
+            $data['cms_plugins'] = $state;
+            return true;
+        });
+    }
+
+    public function savePluginState(array $state): void
+    {
+        starterPluginState($state);
+        $this->access(true, static function(array &$data) use ($state): void {
+            if (!array_key_exists('cms_plugins', $data)) {
+                throw new StorageException('Erweiterungsspeicher nicht vorbereitet. Bitte bin/migrate-plugins.php ausführen.');
+            }
+            $data['cms_plugins'] = $state;
+        });
+    }
+
     public function migrateCalculators(): void
     {
         $this->access(true, static function(array &$state): void {
@@ -357,6 +397,7 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
                 'cms_versions'=>[],'cms_working_drafts'=>[],'next_version_id'=>1,
                 'cms_redirects'=>[],'next_redirect_id'=>1,
                 'cms_structured_versions'=>[],'next_structured_version_id'=>1,
+                'cms_plugins'=>['schema'=>1,'plugins'=>[]],
             ]);
         });
     }
@@ -1292,6 +1333,54 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
 
 final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL backend intentionally mirrors the shared storage contract.
 {
+    private function pluginTableExists(): bool
+    {
+        if ($this->mysql) {
+            $query = $this->pdo->prepare('SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name=?');
+            $query->execute(['cms_plugin_state']);
+        } else {
+            $query = $this->pdo->prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?");
+            $query->execute(['cms_plugin_state']);
+        }
+        return $query->fetchColumn() !== false;
+    }
+
+    public function pluginState(): ?array
+    {
+        if (!$this->pluginTableExists()) { return null; }
+        $payload = $this->pdo->query('SELECT payload FROM cms_plugin_state WHERE id=1')->fetchColumn();
+        if (!is_string($payload)) { throw new StorageException('Erweiterungszustand fehlt.'); }
+        $state = json_decode($payload, true, 32, JSON_THROW_ON_ERROR);
+        if (!is_array($state)) { throw new StorageException('Erweiterungszustand ist ungültig.'); }
+        return starterPluginState($state);
+    }
+
+    public function initializePluginState(array $state): bool
+    {
+        $state = starterPluginState($state);
+        if ($this->pluginTableExists()) { $this->pluginState(); return false; }
+        $this->pdo->exec('CREATE TABLE cms_plugin_state (id INTEGER PRIMARY KEY, payload MEDIUMTEXT NOT NULL)' .
+            ($this->mysql ? STORAGE_TABLE_OPTIONS : ''));
+        $query = $this->pdo->prepare('INSERT INTO cms_plugin_state (id,payload) VALUES (1,?)');
+        $query->execute([json_encode($state, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]);
+        return true;
+    }
+
+    public function savePluginState(array $state): void
+    {
+        $payload = json_encode(starterPluginState($state), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+        if (!$this->pluginTableExists()) {
+            throw new StorageException('Erweiterungsspeicher nicht vorbereitet. Bitte bin/migrate-plugins.php ausführen.');
+        }
+        $this->write(function() use ($payload): void {
+            $query = $this->pdo->prepare('UPDATE cms_plugin_state SET payload=? WHERE id=1');
+            $query->execute([$payload]);
+            if ($query->rowCount() === 0 && $this->pluginState() === null) {
+                throw new StorageException('Erweiterungszustand fehlt.');
+            }
+        });
+    }
+
     public function migrateCalculators(): void
     {
         $this->pdo->exec('CREATE TABLE IF NOT EXISTS cms_calculators (id INTEGER PRIMARY KEY, revision INTEGER NOT NULL, definitions TEXT NOT NULL)' .
@@ -1441,6 +1530,8 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
         self::structuredSchema($pdo, $mysql);
         self::cms05Schema($pdo, $mysql);
         self::structuredVersionsSchema($pdo, $mysql);
+        $pdo->exec('CREATE TABLE cms_plugin_state (id INTEGER PRIMARY KEY, payload MEDIUMTEXT NOT NULL)' . $tableOptions);
+        $pdo->exec('INSERT INTO cms_plugin_state (id,payload) VALUES (1,\'{"schema":1,"plugins":[]}\')');
         $q = $pdo->prepare("INSERT INTO starter_settings (id,installation,schema_version,site_name,password_hash,failures,locked_until) VALUES (1,?,5,?,'',0,0)");
         $q->execute([$installation,$name]);
     }

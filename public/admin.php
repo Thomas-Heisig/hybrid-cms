@@ -691,6 +691,10 @@ Zurückgezogen <?= (int)$backupStatus['status']['withdrawn'] ?>.</p>
 <p class="admin-backup-warning">Ein Export ist eine Sicherung. Eine Wiederherstellung erfolgt nur in eine neue oder ausdrücklich leere Instanz. Das Original bleibt unangetastet; es gibt keinen stillen Speicher-Fallback.</p>
 </div>
 </section>
+<?php
+require_once __DIR__ . '/../app/admin-storage.php';
+renderStorageSwitchGuide($store->backupStorageName(), $_GET);
+?>
 <div class="admin-form-grid">
 <section class="admin-card">
 <header class="admin-card-header"><h2>Sicherung exportieren</h2></header>

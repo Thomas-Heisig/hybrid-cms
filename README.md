@@ -18,6 +18,7 @@ Ein schlankes PHP-CMS für eigenständige Websites. Redaktion und öffentliche H
 - [Öffentlicher Katalog](docs/features/cms-08/typfilter.md) mit Typfiltern, Trefferzahl und Leerzustand; auch in der statischen Demo. Kartenbilder und weitere Filter sind noch offen.
 - Eigenes Layout für die öffentliche Website mit Navigation und Themenkarten. Die GitHub-Pages-Demo verwendet diese öffentliche Ansicht, ohne Redaktion oder PHP auf Pages.
 - [Volltext- und Facettensuche](docs/features/querschnitt/q-01-suche-readme.md) für veröffentlichte Inhalte und Themen in der PHP-Installation.
+- Optionale [Rechner und Tabellen (CMS-17)](docs/features/cms-17/cms-17-readme.md) mit getrennten Eingaben, Einheiten, Formeln und Hinweisen, sicherer Mathematik-Auswertung und eigenem Redaktionsbereich. Projektspezifische Steuerformeln bleiben außerhalb des Kerns.
 - [CMS-07](docs/features/cms-07/cms-07-readme.md) prüft konfigurierte veröffentlichte Sites über HTTPS; CI und Nachbarprojekte ersetzen diesen Nachweis nicht.
 - Optionale [öffentliche Lese-API](docs/api/content-api.md) und [Schema.org-JSON-LD mit kanonischen URLs](docs/api/structured-data.md). Beide greifen nur auf veröffentlichte Inhalte zu und sind standardmäßig aus.
 - [Erweiterungen](docs/features/extensions/erweiterungen.md) sind geprüfte Konfiguration, kein fremder Code: Ein Manifest darf nur feste Fähigkeiten füllen, ein Katalog prüft die Prüfsumme. Aktivieren und Entfernen wirken sofort auf die öffentliche Ausgabe.

@@ -25,6 +25,7 @@ RUNTIME = (
     "app/diff.php", "app/versions.php", "app/restore.php", "app/redirects.php",
     "app/backup.php", "app/backup-integrity.php",
     "app/admin-layout.php", "app/admin-workspace.php", "app/admin-structured.php", "app/views/admin-structured.php",
+    "app/calculator.php", "app/admin-calculator.php",
     "app/starter.php", "app/preview.php", "public/index.php", "public/admin.php",
     "public/preview.php", "bin/setup.php",
 )

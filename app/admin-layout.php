@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/calculator.php';
+
 /**
  * Shared administration shell. The public website keeps its own layout;
  * the backend uses a dedicated sidebar, top bar and component stylesheet.
