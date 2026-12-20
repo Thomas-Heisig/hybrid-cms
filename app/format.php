@@ -18,6 +18,9 @@ function renderInlinePart(string $part): string
         return '<strong>' . h(substr($part, 2, -2)) . '</strong>';
     }
     $link = preg_match('~^\[([^\]]+)\]\(([^\s)]+)\)$~u', $part, $match);
+    if ($link === 1 && preg_match('/\Amedia:([1-9][0-9]{0,8})\z/D', $match[2], $media) === 1) {
+        return \HybridCms\Media\pdfLinkMarkup((int)$media[1], $match[1]);
+    }
     return $link === 1 && validDocumentLink($match[2])
         ? '<a href="' . h($match[2]) . '">' . h($match[1]) . '</a>'
         : h($part);
@@ -25,7 +28,8 @@ function renderInlinePart(string $part): string
 
 function validDocumentLink(string $url): bool
 {
-    return preg_match('~^index\.php\?[a-zA-Z0-9_=&%+.-]+$~D', $url) === 1 ||
+    return preg_match('/\Amedia:[1-9][0-9]{0,8}\z/D', $url) === 1 ||
+        preg_match('~^index\.php\?[a-zA-Z0-9_=&%+.-]+$~D', $url) === 1 ||
         (filter_var($url, FILTER_VALIDATE_URL) !== false &&
             in_array(parse_url($url, PHP_URL_SCHEME), ['http', 'https'], true) &&
             parse_url($url, PHP_URL_USER) === null) ||
@@ -38,10 +42,12 @@ function documentImageBlock(string $line): ?array
     $line = trim($line);
     if (!str_starts_with($line, '![') && !str_starts_with($line, '!{decorative}')) { return null; }
 
-    $path = '(assets/images/[a-zA-Z0-9][a-zA-Z0-9_-]{0,100}\.(?:avif|gif|jpe?g|png|webp))';
+    $path = '(assets/images/[a-zA-Z0-9][a-zA-Z0-9_-]{0,100}\.(?:avif|gif|jpe?g|png|webp)|media:[1-9][0-9]{0,8})';
     $block = ['kind'=>'invalid-image', 'text'=>$line];
     if (preg_match('~\A!\[([^\]\r\n]{0,400})\]\(' . $path . '\)\z~uD', $line, $match)) {
-        $block = ['kind'=>'image','purpose'=>'informative','alt'=>$match[1],'src'=>$match[2]];
+        $block = str_starts_with($match[2], 'media:')
+            ? ['kind'=>'media-image','media_id'=>(int)substr($match[2], 6)]
+            : ['kind'=>'image','purpose'=>'informative','alt'=>$match[1],'src'=>$match[2]];
     } elseif (preg_match('~\A!\{decorative\}\(' . $path . '\)\z~D', $line, $match)) {
         $block = ['kind'=>'image','purpose'=>'decorative','alt'=>'','src'=>$match[1]];
     }
@@ -170,6 +176,8 @@ function renderDocumentList(string $tag, array $items): string
 function renderDocumentBlock(array $block): string
 {
     return match ($block['kind']) {
+        'media-image' => \HybridCms\Media\imageMarkup($block['media_id'], 'content-image') .
+            \HybridCms\Media\publicCredit($block['media_id']),
         'image' => '<p><img src="' . h($block['src']) . '" alt="' . h($block['alt']) .
             '" data-a11y-purpose="' . h($block['purpose']) . '"></p>',
         'invalid-image' => '<p>' . h($block['text']) . '</p>',

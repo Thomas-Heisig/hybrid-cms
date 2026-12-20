@@ -5,8 +5,9 @@ namespace HybridCms\Backup;
 
 require_once __DIR__ . '/backup-integrity.php';
 require_once __DIR__ . '/plugins.php';
+require_once __DIR__ . '/media.php';
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 class BackupValidationException extends \RuntimeException {}
 class BackupTargetException extends \InvalidArgumentException {}
@@ -34,7 +35,7 @@ function normalizeBackupList(array $backup, string $key, string $missingMessage,
 
 function validateBackupHeader(array $backup, array &$problems): void
 {
-    if (!in_array($backup['schema_version'] ?? null, [1, SCHEMA_VERSION], true)) {
+    if (!in_array($backup['schema_version'] ?? null, [1, 2, SCHEMA_VERSION], true)) {
         addBackupProblem($problems, 'Die Backup-Schema-Version wird nicht unterstützt.', 'Eine kompatible CMS-06-Version oder das unveränderte Originalformat verwenden.');
     }
     if (!is_string($backup['exported_at'] ?? null) || $backup['exported_at'] === '') {
@@ -156,7 +157,7 @@ function validateBackup(array $backup): array
     $structuredIds = validateBackupStructured($structured, $problems, $statusCounts);
     validateBackupRelations($relations, $structuredIds, $problems);
     $structuredVersions = [];
-    if (($backup['schema_version'] ?? null) === SCHEMA_VERSION) {
+    if (in_array($backup['schema_version'] ?? null, [2, SCHEMA_VERSION], true)) {
         $structuredVersions = normalizeBackupList($backup, 'structured_versions',
             'Liste der strukturierten Fassungen fehlt.', BACKUP_INVALID_RESTORE, $problems);
         // Skip dependent validation if an earlier primitive already failed.
@@ -165,6 +166,21 @@ function validateBackup(array $backup): array
         addBackupProblem($problems, 'Versionsliste in einem alten Backup ist nicht zulässig.', BACKUP_INVALID_RESTORE);
     }
     validateBackupRedirects($redirects, $problems);
+    $mediaState = $backup['data']['media_state'] ?? null;
+    $mediaFiles = $backup['data']['media_files'] ?? null;
+    if (($backup['schema_version'] ?? null) === SCHEMA_VERSION) {
+        try {
+            if (!is_array($mediaState) || !is_array($mediaFiles) || !array_is_list($mediaFiles)) {
+                throw new \InvalidArgumentException();
+            }
+            \HybridCms\Media\normalizeState($mediaState);
+            \HybridCms\Media\validateFileBundle($mediaState, $mediaFiles);
+        } catch (\Throwable) {
+            addBackupProblem($problems, 'CMS-09-Mediendaten oder eingebettete Dateien sind ungültig.', BACKUP_INVALID_RESTORE);
+        }
+    } elseif ($mediaState !== null || $mediaFiles !== null) {
+        addBackupProblem($problems, 'CMS-09-Medien in einem älteren Backupformat sind nicht zulässig.', BACKUP_INVALID_RESTORE);
+    }
     foreach (['plugin_state', 'calculator_state'] as $key) {
         if (!array_key_exists($key, $backup['data'] ?? [])) { continue; }
         $rows = $backup['data'][$key];
@@ -200,6 +216,7 @@ function validateBackup(array $backup): array
         'working_drafts' => count($drafts),
         'structured_versions' => count($structuredVersions),
         'redirects' => count($redirects),
+        'media' => is_array($mediaState) ? count($mediaState['items'] ?? []) : 0,
         'status' => $statusCounts,
     ];
     $hasErrors = array_filter($problems, static fn(array $problem): bool => $problem['severity'] === 'error');
@@ -217,12 +234,15 @@ function exportBackup(\StarterStorage $store, array $options = []): array
         'settings' => (bool)($options['settings'] ?? true),
     ];
     $snapshot = $store->exportSnapshot();
+    if (isset($snapshot['media_state'])) {
+        $snapshot['media_files'] = \HybridCms\Media\exportFiles($snapshot['media_state']);
+    }
     if (!in_array(false, $normalized, true) && ($snapshot['plugin_state'] ?? []) === []
         && is_file(\HybridCms\Plugins\stateFile())) {
         throw new BackupValidationException('Bitte vor der vollständigen Sicherung bin/migrate-plugins.php ausführen.');
     }
     $backup = [
-        'schema_version' => isset($snapshot['structured_versions']) ? SCHEMA_VERSION : 1,
+        'schema_version' => isset($snapshot['media_state']) ? SCHEMA_VERSION : (isset($snapshot['structured_versions']) ? 2 : 1),
         'exported_at' => gmdate('c'),
         'source_storage' => $store->backupStorageName(),
         'scope' => $normalized,
@@ -251,13 +271,17 @@ function importBackup(\StarterStorage $store, array $backup, array $options = []
         throw new BackupTargetException('Die Wiederherstellung benötigt eine bestätigte neue oder leere Zielinstanz.');
     }
     $backup['data'] = canonicalBackupData(array_intersect_key($backup['data'], array_flip([
-        'content','structured_content','structured_relations','versions','working_drafts','redirects','structured_versions','plugin_state','calculator_state',
+        'content','structured_content','structured_relations','versions','working_drafts','redirects','structured_versions','plugin_state','calculator_state','media_state','media_files',
     ])));
     if ($backup['schema_version'] === 1) {
         $backup['data'] = hydrateLegacyStructuredBackup($backup['data']);
     }
     if (($backup['data']['calculator_state'] ?? []) !== [] && $store->optionalCalculatorState() === null) {
         $store->migrateCalculators();
+    }
+    if (isset($backup['data']['media_state'])) {
+        if ($store->mediaState() === null) { $store->migrateMedia(); }
+        \HybridCms\Media\restoreFiles($backup['data']['media_state'], $backup['data']['media_files']);
     }
     return $store->restoreSnapshot($backup, $options);
 }

@@ -106,6 +106,30 @@ function validateBackupHistory(array $content, array $ids, array $versions, arra
 function canonicalBackupData(array $data): array
 {
     foreach ($data as $name => &$rows) {
+        if ($name === 'media_state') {
+            $rows['items'] = array_values($rows['items'] ?? []);
+            usort($rows['items'], static fn(array $a, array $b): int => $a['id'] <=> $b['id']);
+            $rows['versions'] = array_values($rows['versions'] ?? []);
+            usort($rows['versions'], static fn(array $a, array $b): int => $a['id'] <=> $b['id']);
+            foreach ($rows['items'] as &$item) { ksort($item); }
+            unset($item);
+            foreach ($rows['versions'] as &$version) {
+                if (is_array($version['snapshot'] ?? null)) { ksort($version['snapshot']); }
+                ksort($version);
+            }
+            unset($version);
+            ksort($rows);
+            continue;
+        }
+        if ($name === 'media_files') {
+            foreach ($rows as &$entry) {
+                if (is_array($entry['files'] ?? null)) { ksort($entry['files']); }
+                ksort($entry);
+            }
+            unset($entry);
+            usort($rows, static fn(array $a, array $b): int => $a['storage_key'] <=> $b['storage_key']);
+            continue;
+        }
         $rows = array_values($rows);
         foreach ($rows as &$row) {
             foreach (['id','version','content_id','source_id','target_id','version_number','published_version_id','base_version_id'] as $key) {
@@ -173,6 +197,35 @@ function selectBackupData(array $data, array $scope): array
         $data['redirects'] = array_values(array_filter(
             $data['redirects'],
             static fn(array $r): bool => isset($slugs[\HybridCms\Redirects\targetSlug($r['new_path'])])
+        ));
+    }
+    if (isset($data['media_state'])) {
+        $visible = array_fill_keys(array_map('intval', array_column($data['media_state']['items'], 'id')), true);
+        if (!$scope['drafts']) {
+            $published = array_values(array_filter($data['media_state']['items'], static fn(array $item): bool =>
+                ($item['status'] ?? null) === 'published' && !($item['deleted'] ?? false)));
+            $visible = array_fill_keys(array_map('intval', array_column($published, 'id')), true);
+            $data['media_state']['items'] = $published;
+            $data['media_state']['versions'] = array_values(array_filter(
+                $data['media_state']['versions'],
+                static fn(array $version): bool => isset($visible[$version['media_id']]) &&
+                    ($version['snapshot']['status'] ?? null) === 'published'
+            ));
+        } elseif (!$scope['versions']) {
+            $latest = [];
+            foreach ($data['media_state']['items'] as $item) {
+                if (!($item['deleted'] ?? false)) { $latest[$item['id']] = $item['version']; }
+            }
+            $data['media_state']['versions'] = array_values(array_filter(
+                $data['media_state']['versions'],
+                static fn(array $version): bool => ($latest[$version['media_id']] ?? null) === $version['version_number']
+            ));
+        }
+        $keys = array_fill_keys(array_map(static fn(array $item): string => $item['storageKey'],
+            array_values(array_filter($data['media_state']['items'], static fn(array $item): bool => !($item['deleted'] ?? false)))), true);
+        $data['media_files'] = array_values(array_filter(
+            $data['media_files'],
+            static fn(array $entry): bool => isset($keys[$entry['storage_key']])
         ));
     }
     return $data;

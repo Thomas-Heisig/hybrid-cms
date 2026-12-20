@@ -21,6 +21,7 @@ function adminWorkspaceSection(array $query, mixed $action): string
     $fromAction = match ($action) {
         'save', 'release-check', 'restore-version' => 'inhalte',
         'save-structured', 'restore-structured-version', 'publish-structured', 'withdraw-structured' => 'struktur',
+        'upload-media', 'save-media', 'publish-media', 'withdraw-media', 'delete-media' => 'medien',
         'save-calculator', 'preview-calculator', 'delete-calculator' => \HybridCms\Calculator\enabled() ? 'rechner' : null,
         'save-redirect', 'delete-redirect', 'import-redirects' => 'weiterleitungen',
         'export-backup', 'validate-backup', 'restore-backup' => 'sicherung',
@@ -38,7 +39,7 @@ function adminWorkspaceSection(array $query, mixed $action): string
         default => $query['bereich'] ?? null,
     };
     if ($fromLink === 'rechner' && \HybridCms\Calculator\enabled()) { return 'rechner'; }
-    return in_array($fromLink, ['inhalte','struktur','weiterleitungen','sicherung','erweiterungen'], true) ? $fromLink : 'uebersicht';
+    return in_array($fromLink, ['inhalte','struktur','medien','weiterleitungen','sicherung','erweiterungen'], true) ? $fromLink : 'uebersicht';
 }
 
 function adminWorkspaceNavigation(string $active): void

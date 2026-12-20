@@ -142,7 +142,9 @@ final readonly class ContentRelation
 
 function validStructuredImage(string $image): bool
 {
-    return $image === '' || preg_match('~\Aassets/images/[a-zA-Z0-9][a-zA-Z0-9_-]{0,100}\.(?:avif|gif|jpe?g|png|webp)\z~D', $image) === 1;
+    return $image === '' ||
+        preg_match('/\Amedia:[1-9][0-9]{0,8}\z/D', $image) === 1 ||
+        preg_match('~\Aassets/images/[a-zA-Z0-9][a-zA-Z0-9_-]{0,100}\.(?:avif|gif|jpe?g|png|webp)\z~D', $image) === 1;
 }
 
 function validStructuredTarget(string $target): bool

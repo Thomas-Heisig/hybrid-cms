@@ -130,7 +130,10 @@ try {
                     $external = str_starts_with($target, 'http://') || str_starts_with($target, 'https://');
                     $url = $external ? $target : 'structured.php?slug=' . rawurlencode($target !== '' ? $target : $item->slug);
                     echo '<li><a href="' . h($url) . '"' . ($external ? ' rel="noopener"' : '') . '>';
-                    if ($item->image !== '' && \HybridCms\Content\validStructuredImage($item->image)) {
+                    if (preg_match('/\Amedia:([1-9][0-9]{0,8})\z/D', $item->image, $mediaId) === 1) {
+                        echo \HybridCms\Media\imageMarkup((int)$mediaId[1]);
+                        echo \HybridCms\Media\publicCredit((int)$mediaId[1]);
+                    } elseif ($item->image !== '' && \HybridCms\Content\validStructuredImage($item->image)) {
                         echo '<img class="public-card-image" src="' . h($item->image) . '" alt="" loading="lazy">';
                     } else {
                         echo '<span class="public-card-image public-card-image--empty" aria-hidden="true"></span>';

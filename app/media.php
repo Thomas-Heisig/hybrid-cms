@@ -22,7 +22,7 @@ function state(StarterStorage $store): array
     if ($state === null) {
         throw new StorageException('Die Medienbibliothek ist nicht eingerichtet. Bitte bin/migrate-cms09.php ausführen.');
     }
-    return $state;
+    return normalizeState($state);
 }
 
 function items(StarterStorage $store, bool $includeDeleted = false): array
@@ -57,7 +57,7 @@ function publicItem(StarterStorage $store, int $id): ?array
 function normalizeState(array $state): array
 {
     $state = \starterMediaState($state);
-    if ($state['next_version_id'] ?? null) {
+    if (array_key_exists('next_version_id', $state)) {
         if (!is_int($state['next_version_id']) || $state['next_version_id'] < 1) {
             throw new StorageException('CMS-09-Fassungsspeicher ist beschädigt.');
         }
@@ -256,10 +256,7 @@ function prepareImageFiles(string $bytes, string $mime, string $key): array
     $paths = [];
     try {
         $original = $directory . DIRECTORY_SEPARATOR . 'original.' . $extension;
-        if (file_put_contents($original, $bytes, LOCK_EX) !== strlen($bytes)) {
-            throw new StorageException('Das Original konnte nicht gespeichert werden.');
-        }
-        chmod($original, 0600);
+        writePrivateFile($original, $bytes);
         $paths['original'] = 'media/' . $key . '/original.' . $extension;
         $variants = [];
         foreach (VARIANT_LIMITS as $name => [$maxWidth, $maxHeight]) {
@@ -476,9 +473,9 @@ function history(StarterStorage $store, int $id): array
     return array_values($entries);
 }
 
-function fileFor(array $item, string $variant): ?array
+function fileFor(array $item, string $variant, bool $allowDraft = false): ?array
 {
-    if (($item['deleted'] ?? false) || $item['status'] !== 'published') { return null; }
+    if (($item['deleted'] ?? false) || (!$allowDraft && $item['status'] !== 'published')) { return null; }
     if ($variant === 'original') {
         $path = $item['path'];
     } elseif (isset(VARIANT_LIMITS[$variant], $item['variants'][$variant])) {
@@ -548,9 +545,47 @@ function exportFiles(array $rawState): array
     return $bundle;
 }
 
+function validateFileBundle(array $rawState, array $bundle): void
+{
+    $state = normalizeState($rawState);
+    $active = [];
+    foreach ($state['items'] as $item) {
+        if (!$item['deleted']) { $active[$item['storageKey']] = $item; }
+    }
+    $seen = [];
+    $total = 0;
+    foreach ($bundle as $entry) {
+        if (!is_array($entry) || !is_string($entry['storage_key'] ?? null) ||
+            !isset($active[$entry['storage_key']]) || isset($seen[$entry['storage_key']]) ||
+            !is_array($entry['files'] ?? null) || array_is_list($entry['files'])) {
+            throw new InvalidArgumentException('CMS-09-Dateiarchiv ist ungültig.');
+        }
+        $item = $active[$entry['storage_key']];
+        $expectedPaths = [$item['path'], ...array_column($item['variants'], 'path')];
+        $expectedNames = array_map('basename', $expectedPaths);
+        if (array_diff(array_keys($entry['files']), $expectedNames) !== [] ||
+            array_diff($expectedNames, array_keys($entry['files'])) !== []) {
+            throw new InvalidArgumentException('CMS-09-Dateiarchiv ist unvollständig.');
+        }
+        foreach ($expectedNames as $name) {
+            if (!is_string($entry['files'][$name] ?? null)) {
+                throw new InvalidArgumentException('CMS-09-Dateiarchiv enthält ungültige Daten.');
+            }
+            $bytes = base64_decode($entry['files'][$name], true);
+            if (!is_string($bytes) || $bytes === '' || $total > MAX_LIBRARY_BYTES - strlen($bytes)) {
+                throw new InvalidArgumentException('CMS-09-Dateiarchiv ist zu groß oder ungültig.');
+            }
+            $total += strlen($bytes);
+        }
+        $seen[$entry['storage_key']] = true;
+    }
+    if (count($seen) !== count($active)) { throw new InvalidArgumentException('CMS-09-Dateiarchiv enthält nicht alle Medien.'); }
+}
+
 function restoreFiles(array $rawState, array $bundle): void
 {
     $state = normalizeState($rawState);
+    validateFileBundle($state, $bundle);
     $active = [];
     foreach ($state['items'] as $item) {
         if (!$item['deleted']) { $active[$item['storageKey']] = $item; }

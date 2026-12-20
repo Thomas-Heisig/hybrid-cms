@@ -16,6 +16,11 @@ $structuredItem = $structuredView['item'];
 $structuredHistory = $structuredView['history'];
 $structuredPublic = $structuredView['public'];
 $structuredConflict = $structuredView['conflict'];
+$mediaState = $store->mediaState();
+$selectableMedia = $mediaState === null ? [] : array_values(array_filter(
+    \HybridCms\Media\items($store),
+    static fn(array $media): bool => str_starts_with($media['mimeType'], 'image/')
+));
 ?>
 <?php
 adminPageHeader(
@@ -121,7 +126,16 @@ Derzeit ist keine Fassung öffentlich.
 <?php endforeach; ?>
 </select></label>
 <label class="admin-field admin-field--full"><span>Kurzbeschreibung</span><textarea name="structured_summary" rows="3" maxlength="1000"><?= h($structuredValues['summary']) ?></textarea></label>
-<label class="admin-field admin-field--full"><span>Kartenbild (optional)</span><input name="structured_image" value="<?= h($structuredValues['image'] ?? '') ?>" maxlength="128"><span class="admin-field-help">Öffentlicher Bildpfad, z. B. assets/images/beispiel.jpg. Das Bild ist dekorativ und benötigt keinen eigenen Alt-Text.</span></label>
+<label class="admin-field admin-field--full"><span>Kartenbild (optional)</span><input id="structured-image" name="structured_image" value="<?= h($structuredValues['image'] ?? '') ?>" maxlength="128"><span class="admin-field-help">Bestehende Bildpfade wie <code>assets/images/beispiel.jpg</code> funktionieren weiterhin. Alternativ ein Medium aus der Bibliothek wählen; dort gepflegter Alt-Text und Urheber werden öffentlich verwendet.</span></label>
+<?php if ($mediaState !== null): ?>
+<label class="admin-field admin-field--full"><span>Bild aus der Medienbibliothek einsetzen</span><select data-media-select="#structured-image"><option value="">Medium wählen</option>
+<?php foreach ($selectableMedia as $media): ?>
+<option value="media:<?= (int)$media['id'] ?>"><?= h($media['originalName']) ?> · <?= h($media['status']) ?> · #<?= (int)$media['id'] ?></option>
+<?php endforeach; ?>
+</select></label>
+<?php else: ?>
+<p class="admin-field-help">Für die Medienauswahl zuerst <code>php bin/migrate-cms09.php</code> ausführen.</p>
+<?php endif; ?>
 <label class="admin-field admin-field--full"><span>Kartenziel (optional)</span><input name="structured_target" value="<?= h($structuredValues['target'] ?? '') ?>" maxlength="2048"><span class="admin-field-help">Interner Datensatz-Slug oder vollständige http(s)-Adresse. Leer führt zur eigenen Detailseite.</span></label>
 <label class="admin-field admin-field--full"><span>Text</span><textarea class="admin-editor-body" name="structured_body" rows="12" maxlength="65536"><?= h($structuredValues['body']) ?></textarea></label>
 </div>

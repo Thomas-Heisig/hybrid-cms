@@ -12,6 +12,7 @@ require_once __DIR__ . '/../app/admin-layout.php';
 require_once __DIR__ . '/../app/admin-workspace.php';
 require_once __DIR__ . '/../app/admin-structured.php';
 require_once __DIR__ . '/../app/admin-calculator.php';
+require_once __DIR__ . '/../app/admin-media.php';
 starterHeaders(true);
 
 function starter_action(string $action): void
@@ -91,6 +92,7 @@ try {
     $manualChecks = ['keyboard' => false, 'focus' => false, 'mobile' => false];
     $structuredResult = [];
     $calculatorResult = [];
+    $mediaResult = [];
     $versionHistory = [];
     $restoreResult = null;
     $redirectNotice = '';
@@ -337,6 +339,9 @@ try {
         } elseif ($authenticated && \HybridCms\AdminStructured\isAction($action)) {
             $structuredResult = \HybridCms\AdminStructured\handleAction($store, $action, $_POST);
             $error = $structuredResult['error'];
+        } elseif ($authenticated && \HybridCms\AdminMedia\isAction($action)) {
+            $mediaResult = \HybridCms\AdminMedia\handleAction($store, $action, $_POST, $_FILES);
+            $error = $mediaResult['error'];
         } else {
             http_response_code(403);
             $error = 'Aktion nicht erlaubt.';
@@ -383,6 +388,7 @@ try {
         'uebersicht' => ['Übersicht', 'Die wichtigsten Bereiche und der aktuelle Stand deiner Website.'],
         'inhalte' => ['Seiten & Beiträge', 'Klassische Seiten, Beiträge und Projekte mit Vorschau, Freigabe und Fassungsverlauf.'],
         'struktur' => ['Strukturierte Inhalte', 'Themen, Referenzen, Quellen und weitere verknüpfte Datensätze.'],
+        'medien' => ['Medienbibliothek', 'Bilder, PDFs und ihre veröffentlichten Varianten verwalten.'],
         'rechner' => ['Rechner und Tabellen', 'Optionale generische Definitionen und Beispieldaten.'],
         'weiterleitungen' => ['Weiterleitungen', 'Alte Adressen pflegen und WordPress-Weiterleitungen importieren.'],
         'sicherung' => ['Sicherung', 'Backups exportieren, prüfen und in einer leeren Instanz wiederherstellen.'],
@@ -422,6 +428,8 @@ try {
         if ($releaseReport === null && $releaseHtml === '') {
             $releaseHtml = \HybridCms\Accessibility\contentReleaseHtml($item);
         }
+        $mediaState = $store->mediaState();
+        $editorMedia = $mediaState === null ? [] : \HybridCms\Media\items($store);
 ?>
 <?php
 adminPageHeader(
@@ -550,6 +558,24 @@ Bilder als eigene Zeile: <code>![Beschreibung](assets/images/datei.png)</code> o
 <code>!{decorative}(assets/images/datei.png)</code> für rein dekorative Bilder. Kein HTML oder Upload.</p>
 </div>
 <label class="admin-field admin-field--full"><span>Text</span><textarea class="admin-editor-body" id="editor-body" name="body" rows="16" maxlength="65536" aria-describedby="editor-text-help"><?= h($item['body']) ?></textarea></label>
+<?php if ($mediaState !== null): ?>
+<div class="admin-field admin-field--full">
+<label for="editor-media-select">Medium in den Text einsetzen</label>
+<div class="admin-inline-media">
+<select id="editor-media-select"><option value="">Medium wählen</option>
+<?php foreach ($editorMedia as $media): ?>
+<option value="<?= (int)$media['id'] ?>" data-kind="<?= str_starts_with($media['mimeType'], 'image/') ? 'image' : 'pdf' ?>" data-alt="<?= h($media['altText']) ?>" data-name="<?= h($media['originalName']) ?>">
+<?= h($media['originalName']) ?> · <?= h($media['status']) ?> · #<?= (int)$media['id'] ?>
+</option>
+<?php endforeach; ?>
+</select>
+<button type="button" class="admin-button" data-insert-media="#editor-body"<?= $editorMedia === [] ? ' disabled' : '' ?>>Referenz einsetzen</button>
+</div>
+<p class="admin-field-help">Bilder und PDFs bleiben durch die veröffentlichte Inhaltsfassung referenziert. Entwürfe werden öffentlich nicht ausgeliefert.</p>
+</div>
+<?php else: ?>
+<p class="admin-field-help admin-field--full">Für die Medienauswahl zuerst <code>php bin/migrate-cms09.php</code> ausführen.</p>
+<?php endif; ?>
 </div>
 <div class="admin-form-actions">
 <button class="admin-button admin-button--primary">Speichern</button>
@@ -950,6 +976,8 @@ echo h(implode(', ', $labels)); ?></td>
 </div>
 <?php } elseif ($adminSection === 'rechner' && \HybridCms\Calculator\enabled()) { ?>
 <?php \HybridCms\AdminCalculator\editor($store, $_GET, $calculatorResult); ?>
+<?php } elseif ($adminSection === 'medien') { ?>
+<?php \HybridCms\AdminMedia\editor($store, $_GET, $mediaResult); ?>
 <?php } elseif ($adminSection === 'struktur') { ?>
 <?php
 $structuredView = \HybridCms\AdminStructured\viewState($store, $_GET, $structuredResult);
