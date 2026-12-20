@@ -7,6 +7,7 @@ use function HybridCms\Verification\fetchPage;
 use function HybridCms\Verification\publicIp;
 use function HybridCms\Verification\resolveLocation;
 use function HybridCms\Verification\verifySiteWithRequester;
+use function HybridCms\Verification\verificationResponse;
 
 function checkCms07(bool $condition, string $message): void
 {
@@ -78,6 +79,21 @@ checkCms07(isset(fetchPage($base, ['www.example.test'], $external)['error']) && 
     'Redirect auf fremden Host wird vor der Anfrage abgewiesen.');
 checkCms07(resolveLocation($base . 'dir/old', '../neu/?x=1') === $base . 'neu/?x=1',
     'Relative Redirects bewahren Pfad und Query.');
+checkCms07(resolveLocation($base . 'dir/old', '?x=2') === $base . 'dir/old?x=2' &&
+    resolveLocation($base, '//www.example.test/new') === $base . 'new',
+    'Query-only und netz-relative Redirects behalten ihre HTTPS-Semantik.');
+$hops = 0;
+$bounded = static function (string $url) use (&$hops): array {
+    $hops++;
+    return ['status' => 302, 'location' => '/hop-' . $hops, 'body' => ''];
+};
+checkCms07(fetchPage($base, ['www.example.test'], $bounded) === ['error' => 'Zu viele Redirects.'] && $hops === 6,
+    'Redirect-Grenze bleibt unverändert.');
+checkCms07(
+    verificationResponse(false, 0, '', null, true) === ['error' => 'Die Antwort überschreitet 2 MiB.'] &&
+    verificationResponse(false, 0, '', null, false) === ['error' => 'HTTPS-Anfrage oder TLS-Prüfung fehlgeschlagen.'],
+    'Transport- und Größenfehler bleiben unterscheidbar.'
+);
 checkCms07(!publicIp('127.0.0.1') && !publicIp('10.0.0.1') && !publicIp('100.64.0.1') &&
     !publicIp('::1') && !publicIp('::ffff:127.0.0.1') && !publicIp('2002:7f00:1::') &&
     publicIp('8.8.8.8'), 'Nur öffentliche Zieladressen.');
@@ -87,6 +103,18 @@ checkCms07(count($verify($bad)) === 3 && !$allOk($verify($bad)), 'Fehlende Pflic
 $bad = $site;
 $bad['canonical_host'] = 'www.example.test/path';
 checkCms07(!$allOk($verify($bad)), 'Canonical-Host darf keinen Pfad enthalten.');
+$neverContacted = static function (): never {
+    throw new LogicException('Bei ungültiger Konfiguration darf keine Anfrage erfolgen.');
+};
+$invalid = verifySiteWithRequester([], 'http://www.example.test/', $neverContacted);
+checkCms07(count($invalid) === 5 && array_column($invalid, 'check') === array_fill(0, 5, 'configuration'),
+    'Ungültige Eingaben liefern alle fünf Konfigurationsfehler vor Netzwerkzugriff.');
+$failurePage = static fn(string $url): array => ['error' => 'synthetischer Transportfehler'];
+$transport = verifySiteWithRequester($site, $base, $failurePage);
+checkCms07($statuses($transport) === [
+    'home_status' => 'FEHLER', 'home_identity' => 'FEHLER', 'canonical_host' => 'FEHLER', 'detail_1' => 'FEHLER',
+] && str_contains($transport[3]['message'], 'synthetischer Transportfehler'),
+    'Fehlgeschlagene Start- und Detailanfragen bleiben getrennte Findings.');
 $routes[$base]['body'] = '<html><head><title>Default</title></head><body>Default</body></html>';
 $site['github_action'] = 'green';
 $site['neighbor_project'] = 'green';
@@ -117,6 +145,8 @@ try {
     file_put_contents($fixture . '/config/sites.json', '{"version":1,"sites":[{"id":"a"},{"id":"b"}]}');
     $allCli = $runCli('--all');
     $unknownCli = $runCli('unknown');
+    file_put_contents($fixture . '/config/sites.json', '{');
+    $badJsonCli = $runCli('--all');
 } finally {
     foreach (['/config/sites.json', '/app/verification.php', '/bin/verify-site.php'] as $file) {
         if (is_file($fixture . $file)) { unlink($fixture . $file); }
@@ -130,5 +160,8 @@ checkCms07($emptyCli[0] === 1 && str_contains($emptyCli[2], 'Keine Sites'), 'Lee
 checkCms07($allCli[0] === 1 && str_contains($allCli[1], 'a / configuration') &&
     str_contains($allCli[1], 'b / configuration'), 'CLI meldet Fehler aller ausgewählten Sites.');
 checkCms07($unknownCli[0] === 1 && str_contains($unknownCli[2], 'FEHLER'), 'Unbekannte Site scheitert in der CLI.');
+checkCms07($badJsonCli[0] === 1 && str_contains($badJsonCli[2], 'CMS-07 FEHLER') &&
+    str_contains($badJsonCli[2], 'ungültiges JSON') && $badJsonCli[1] === '',
+    'Die CLI meldet fehlerhafte Konfiguration ohne PHP-Stacktrace.');
 
 fwrite(STDOUT, "PASS CMS-07: site verification\n");

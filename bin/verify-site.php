@@ -8,6 +8,7 @@ if (PHP_SAPI !== 'cli') {
 
 require_once dirname(__DIR__) . '/app/verification.php';
 
+use HybridCms\Verification\SiteVerificationConfigurationException;
 use function HybridCms\Verification\loadSites;
 use function HybridCms\Verification\verifySite;
 
@@ -18,11 +19,11 @@ if ($argc !== 2 || $argv[1] === '') {
 try {
     $sites = loadSites();
     if ($sites === []) {
-        throw new RuntimeException('Keine Sites konfiguriert.');
+        throw new SiteVerificationConfigurationException('Keine Sites konfiguriert.');
     }
     if ($argv[1] !== '--all') {
         if (!isset($sites[$argv[1]])) {
-            throw new RuntimeException('Site-ID nicht konfiguriert.');
+            throw new SiteVerificationConfigurationException('Site-ID nicht konfiguriert.');
         }
         $sites = [$argv[1] => $sites[$argv[1]]];
     }
@@ -38,7 +39,7 @@ try {
         }
     }
     exit($failed ? 1 : 0);
-} catch (RuntimeException $error) {
+} catch (SiteVerificationConfigurationException $error) {
     fwrite(STDERR, 'CMS-07 FEHLER: ' . $error->getMessage() . "\n");
     exit(1);
 }

@@ -6,29 +6,31 @@ namespace HybridCms\Verification;
 const CONFIG_FILE = __DIR__ . '/../config/sites.json';
 const MAX_BYTES = 2097152;
 
+final class SiteVerificationConfigurationException extends \RuntimeException {}
+
 function loadSites(): array
 {
     if (!is_file(CONFIG_FILE) || !is_readable(CONFIG_FILE)) {
-        throw new \RuntimeException('Site-Konfiguration fehlt oder ist nicht lesbar.');
+        throw new SiteVerificationConfigurationException('Site-Konfiguration fehlt oder ist nicht lesbar.');
     }
     $raw = @file_get_contents(CONFIG_FILE, false, null, 0, 1048577);
     if ($raw === false || strlen($raw) > 1048576) {
-        throw new \RuntimeException('Site-Konfiguration ist nicht lesbar oder überschreitet 1 MiB.');
+        throw new SiteVerificationConfigurationException('Site-Konfiguration ist nicht lesbar oder überschreitet 1 MiB.');
     }
     try {
         $data = json_decode($raw, true, 64, JSON_THROW_ON_ERROR);
     } catch (\JsonException) {
-        throw new \RuntimeException('Site-Konfiguration enthält ungültiges JSON.');
+        throw new SiteVerificationConfigurationException('Site-Konfiguration enthält ungültiges JSON.');
     }
     if (!is_array($data) || ($data['version'] ?? null) !== 1 ||
         !isset($data['sites']) || !is_array($data['sites']) || !array_is_list($data['sites'])) {
-        throw new \RuntimeException('Site-Konfiguration benötigt Version 1 und eine Sites-Liste.');
+        throw new SiteVerificationConfigurationException('Site-Konfiguration benötigt Version 1 und eine Sites-Liste.');
     }
     $sites = [];
     foreach ($data['sites'] as $site) {
         if (!is_array($site) || !is_string($site['id'] ?? null) ||
             !preg_match('/\A[a-z0-9][a-z0-9-]{0,63}\z/D', $site['id']) || isset($sites[$site['id']])) {
-            throw new \RuntimeException('Site-ID fehlt, ist ungültig oder doppelt.');
+            throw new SiteVerificationConfigurationException('Site-ID fehlt, ist ungültig oder doppelt.');
         }
         $sites[$site['id']] = $site;
     }
@@ -42,18 +44,20 @@ function httpsUrl(string $url): ?array
         return null;
     }
     $parts = parse_url($url);
-    if (!is_array($parts) || strtolower($parts['scheme'] ?? '') !== 'https' ||
+    return is_array($parts) && allowedHttpsParts($parts) ? $parts : null;
+}
+
+function allowedHttpsParts(array $parts): bool
+{
+    if (strtolower($parts['scheme'] ?? '') !== 'https' ||
         isset($parts['user']) || isset($parts['pass']) || isset($parts['fragment']) ||
         (isset($parts['port']) && $parts['port'] !== 443)) {
-        return null;
+        return false;
     }
     $host = strtolower($parts['host'] ?? '');
-    if (!filter_var($host, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME) ||
-        !preg_match('/\.[a-z][a-z0-9-]*\z/D', $host) ||
-        str_ends_with($host, '.local') || str_ends_with($host, '.localhost')) {
-        return null;
-    }
-    return $parts;
+    return filter_var($host, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME) !== false &&
+        preg_match('/\.[a-z][a-z0-9-]*\z/D', $host) === 1 &&
+        !str_ends_with($host, '.local') && !str_ends_with($host, '.localhost');
 }
 
 function publicIp(string $ip): bool
@@ -62,15 +66,20 @@ function publicIp(string $ip): bool
         return false;
     }
     $packed = inet_pton($ip);
-    if ($packed === false) {
-        return false;
-    }
-    if (strlen($packed) === 16) {
-        return (ord($packed[0]) & 0xe0) === 0x20 &&
-            substr($packed, 0, 4) !== "\x20\x01\x0d\xb8" &&
-            substr($packed, 0, 4) !== "\x20\x01\x00\x00" &&
-            substr($packed, 0, 2) !== "\x20\x02";
-    }
+    if ($packed === false) { return false; }
+    return strlen($packed) === 16 ? publicIpv6($packed) : publicIpv4($packed);
+}
+
+function publicIpv6(string $packed): bool
+{
+    return (ord($packed[0]) & 0xe0) === 0x20 &&
+        substr($packed, 0, 4) !== "\x20\x01\x0d\xb8" &&
+        substr($packed, 0, 4) !== "\x20\x01\x00\x00" &&
+        substr($packed, 0, 2) !== "\x20\x02";
+}
+
+function publicIpv4(string $packed): bool
+{
     $first = ord($packed[0]);
     $second = ord($packed[1]);
     return !($first === 0 || $first >= 224 || ($first === 100 && $second >= 64 && $second <= 127) ||
@@ -88,7 +97,12 @@ function request(string $url): array
     if ($parts === null) {
         return ['error' => 'Die Zieladresse ist keine zulässige HTTPS-Adresse.'];
     }
-    $host = strtolower($parts['host']);
+    $resolved = resolvePublicHost(strtolower($parts['host']));
+    return isset($resolved['error']) ? $resolved : performBoundedRequest($url, $resolved['resolve']);
+}
+
+function resolvePublicHost(string $host): array
+{
     $records = @dns_get_record($host, DNS_A | DNS_AAAA);
     if (!is_array($records) || $records === []) {
         return ['error' => 'Der Host konnte nicht aufgelöst werden.'];
@@ -101,22 +115,47 @@ function request(string $url): array
         }
         $addresses[] = $ip;
     }
-    if ($addresses === []) {
-        return ['error' => 'Der Host hat keine verwendbare öffentliche Adresse.'];
-    }
     $resolved = array_map(static fn(string $ip): string => str_contains($ip, ':') ? '[' . $ip . ']' : $ip, array_unique($addresses));
-    $body = '';
-    $location = null;
-    $tooLarge = false;
+    return $resolved === [] ? ['error' => 'Der Host hat keine verwendbare öffentliche Adresse.'] :
+        ['resolve' => $host . ':443:' . implode(',', $resolved)];
+}
+
+function performBoundedRequest(string $url, string $resolve): array
+{
     $curl = curl_init($url);
     if ($curl === false) {
         return ['error' => 'Die HTTP-Anfrage konnte nicht initialisiert werden.'];
     }
-    $configured = curl_setopt_array($curl, [
+    $body = '';
+    $location = null;
+    $tooLarge = false;
+    try {
+        if (!curl_setopt_array($curl, verificationCurlOptions($resolve, $body, $location, $tooLarge))) {
+            return ['error' => 'Die HTTPS-Anfrage konnte nicht sicher konfiguriert werden.'];
+        }
+        $ok = curl_exec($curl);
+        $status = (int)curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+        return verificationResponse($ok !== false, $status, $body, $location, $tooLarge);
+    } finally {
+        curl_close($curl);
+    }
+}
+
+function verificationResponse(bool $success, int $status, string $body, ?string $location, bool $tooLarge): array
+{
+    if (!$success) {
+        return ['error' => $tooLarge ? 'Die Antwort überschreitet 2 MiB.' : 'HTTPS-Anfrage oder TLS-Prüfung fehlgeschlagen.'];
+    }
+    return ['status' => $status, 'body' => $body, 'location' => $location];
+}
+
+function verificationCurlOptions(string $resolve, string &$body, ?string &$location, bool &$tooLarge): array
+{
+    return [
         CURLOPT_FOLLOWLOCATION => false,
         CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
         CURLOPT_PROXY => '',
-        CURLOPT_RESOLVE => [$host . ':443:' . implode(',', $resolved)],
+        CURLOPT_RESOLVE => [$resolve],
         CURLOPT_CONNECTTIMEOUT => 5,
         CURLOPT_TIMEOUT => 15,
         CURLOPT_SSL_VERIFYPEER => true,
@@ -136,18 +175,7 @@ function request(string $url): array
             $body .= $chunk;
             return strlen($chunk);
         },
-    ]);
-    if (!$configured) {
-        curl_close($curl);
-        return ['error' => 'Die HTTPS-Anfrage konnte nicht sicher konfiguriert werden.'];
-    }
-    $ok = curl_exec($curl);
-    $status = (int)curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
-    curl_close($curl);
-    if ($ok === false) {
-        return ['error' => $tooLarge ? 'Die Antwort überschreitet 2 MiB.' : 'HTTPS-Anfrage oder TLS-Prüfung fehlgeschlagen.'];
-    }
-    return ['status' => $status, 'body' => $body, 'location' => $location];
+    ];
 }
 
 function resolveLocation(string $url, string $location): ?string
@@ -155,22 +183,27 @@ function resolveLocation(string $url, string $location): ?string
     if ($location === '' || preg_match('/[\x00-\x20\x7f\\\\#]/', $location)) {
         return null;
     }
-    if (preg_match('~\A[a-z][a-z0-9+.-]*:~i', $location)) {
-        return $location;
+    $networkPath = str_starts_with($location, '//');
+    if ($networkPath || preg_match('~\A[a-z][a-z0-9+.-]*:~i', $location)) {
+        return $networkPath ? 'https:' . $location : $location;
     }
+    return resolveRelativeLocation($url, $location);
+}
+
+function resolveRelativeLocation(string $url, string $location): ?string
+{
     $parts = parse_url($url);
-    if (!is_array($parts)) {
-        return null;
-    }
-    if (str_starts_with($location, '//')) {
-        return 'https:' . $location;
-    }
+    if (!is_array($parts)) { return null; }
     $origin = 'https://' . $parts['host'];
-    if (str_starts_with($location, '?')) {
-        return $origin . ($parts['path'] ?? '/') . $location;
-    }
+    $basePath = $parts['path'] ?? '/';
+    if (str_starts_with($location, '?')) { return $origin . $basePath . $location; }
     $path = str_starts_with($location, '/') ? $location :
-        substr($parts['path'] ?? '/', 0, (int)strrpos($parts['path'] ?? '/', '/') + 1) . $location;
+        substr($basePath, 0, (int)strrpos($basePath, '/') + 1) . $location;
+    return $origin . normalizeLocationPath($path);
+}
+
+function normalizeLocationPath(string $path): string
+{
     [$pathOnly, $query] = array_pad(explode('?', $path, 2), 2, null);
     $trailingSlash = str_ends_with($pathOnly, '/');
     $segments = [];
@@ -180,21 +213,26 @@ function resolveLocation(string $url, string $location): ?string
     }
     $pathOnly = '/' . implode('/', $segments);
     if ($trailingSlash && $pathOnly !== '/') { $pathOnly .= '/'; }
-    return $origin . $pathOnly . ($query === null ? '' : '?' . $query);
+    return $pathOnly . ($query === null ? '' : '?' . $query);
+}
+
+function redirectFailure(string $url, array $allowedHosts, array $seen): ?string
+{
+    $parts = httpsUrl($url);
+    if ($parts === null || !in_array(strtolower($parts['host']), $allowedHosts, true)) {
+        return 'Redirect oder Ziel liegt außerhalb der erlaubten HTTPS-Hosts.';
+    }
+    return isset($seen[$url]) ? 'Redirect-Schleife erkannt.' : null;
 }
 
 /** The requester is injectable for deterministic tests; production always uses request(). */
 function fetchPage(string $url, array $allowedHosts, callable $requester): array
 {
     $seen = [];
+    $failure = 'Zu viele Redirects.';
     for ($i = 0; $i <= 5; $i++) {
-        $parts = httpsUrl($url);
-        if ($parts === null || !in_array(strtolower($parts['host']), $allowedHosts, true)) {
-            return ['error' => 'Redirect oder Ziel liegt außerhalb der erlaubten HTTPS-Hosts.'];
-        }
-        if (isset($seen[$url])) {
-            return ['error' => 'Redirect-Schleife erkannt.'];
-        }
+        $routeError = redirectFailure($url, $allowedHosts, $seen);
+        if ($routeError !== null) { $failure = $routeError; break; }
         $seen[$url] = true;
         $response = $requester($url);
         if (isset($response['error'])) { return $response; }
@@ -203,10 +241,10 @@ function fetchPage(string $url, array $allowedHosts, callable $requester): array
             return $response;
         }
         $next = is_string($response['location'] ?? null) ? resolveLocation($url, $response['location']) : null;
-        if ($next === null) { return ['error' => 'Redirect-Ziel fehlt oder ist ungültig.']; }
+        if ($next === null) { $failure = 'Redirect-Ziel fehlt oder ist ungültig.'; break; }
         $url = $next;
     }
-    return ['error' => 'Zu viele Redirects.'];
+    return ['error' => $failure];
 }
 
 function document(string $html): \DOMDocument
@@ -242,93 +280,159 @@ function verifySite(array $siteConfig, string $baseUrl): array
 
 function verifySiteWithRequester(array $siteConfig, string $baseUrl, callable $requester): array
 {
-    $id = is_string($siteConfig['id'] ?? null) && preg_match('/\A[a-z0-9][a-z0-9-]{0,63}\z/D', $siteConfig['id'])
-        ? $siteConfig['id'] : '(ungültige Site-ID)';
-    $problems = [];
-    $base = httpsUrl($baseUrl);
-    $canonical = $siteConfig['canonical_host'] ?? null;
-    $title = $siteConfig['expected_title'] ?? null;
-    $marker = $siteConfig['content_marker'] ?? null;
-    $details = $siteConfig['detail_pages'] ?? null;
-    if ($id === '(ungültige Site-ID)') { $problems[] = 'Eine gültige Site-ID fehlt.'; }
-    if ($base === null || isset($base['query']) || !isset($base['path']) || !str_ends_with($base['path'], '/')) {
-        $problems[] = 'base_url muss eine HTTPS-Basisadresse ohne Query mit abschließendem / sein.';
-    }
-    if (!is_string($canonical) || $canonical !== strtolower($canonical) ||
-        !preg_match('/\A[a-z0-9.-]+\z/D', $canonical) ||
-        httpsUrl('https://' . $canonical . '/') === null) {
-        $problems[] = 'canonical_host muss ein gültiger HTTPS-Hostname ohne Port sein.';
-    }
-    if (($title !== null && (!is_string($title) || trim($title) === '')) ||
-        ($marker !== null && (!is_string($marker) || trim($marker) === '')) ||
-        ($title === null && $marker === null)) {
-        $problems[] = 'expected_title oder content_marker muss nicht leer sein.';
-    }
-    if (!is_array($details) || !array_is_list($details) || $details === []) {
-        $problems[] = 'Mindestens eine Detailseite fehlt.';
-    } else {
-        foreach ($details as $path) {
-            if (!is_string($path) || $path === '' || str_starts_with($path, '//') ||
-                preg_match('~\A[a-z][a-z0-9+.-]*:~i', $path) ||
-                $base === null || ($url = resolveLocation($baseUrl, $path)) === null ||
-                httpsUrl($url) === null || $url === $baseUrl) {
-                $problems[] = 'Ein Detailseitenpfad ist ungültig oder bezeichnet die Startseite.';
-                break;
-            }
-        }
-    }
-    if ($problems !== []) {
-        return array_map(static fn(string $problem): array => finding($id, 'configuration', false, $problem, 'Site-Konfiguration korrigieren.'), $problems);
+    $config = verificationInput($siteConfig, $baseUrl);
+    $id = $config['id'];
+    if ($config['problems'] !== []) {
+        return array_map(static fn(string $problem): array =>
+            finding($id, 'configuration', false, $problem, 'Site-Konfiguration korrigieren.'), $config['problems']);
     }
     if (!class_exists(\DOMDocument::class)) {
         return [finding($id, 'configuration', false, 'Die PHP-Erweiterung DOM fehlt.', 'DOM für PHP aktivieren.')];
     }
-    $hosts = array_unique([strtolower($base['host']), $canonical]);
-    $findings = [];
+
+    $canonical = $config['canonical'];
+    $hosts = array_unique([$config['baseHost'], $canonical]);
     $home = fetchPage($baseUrl, $hosts, $requester);
-    $homeOk = !isset($home['error']) && $home['status'] === 200;
-    $findings[] = finding($id, 'home_status', $homeOk,
-        $homeOk ? 'Startseite liefert HTTP 200.' : 'Startseite nicht erreichbar oder kein HTTP 200' . (isset($home['error']) ? ': ' . $home['error'] : ' (HTTP ' . $home['status'] . ').'),
-        $homeOk ? '' : 'HTTPS-Erreichbarkeit, Hosting und Redirects prüfen.');
-    $homeText = null;
-    if ($homeOk) {
-        $dom = document($home['body']);
-        $actualTitle = trim($dom->getElementsByTagName('title')->item(0)?->textContent ?? '');
-        $text = bodyText($dom);
-        $homeText = $text;
-        $identity = ($title !== null && $actualTitle === $title) || ($marker !== null && str_contains($text, $marker));
-        $findings[] = finding($id, 'home_identity', $identity,
-            $identity ? 'Erwarteter Titel oder Inhaltsmarker gefunden.' : 'HTTP 200 ohne erwarteten Titel oder Inhaltsmarker: mögliche Hosting-Standardseite.',
-            $identity ? '' : 'Domain-Zuordnung, Deployment und erwarteten Titel oder Marker prüfen.');
-        $canonicalLinks = [];
-        foreach ($dom->getElementsByTagName('link') as $link) {
-            if (in_array('canonical', preg_split('/\s+/', strtolower(trim($link->getAttribute('rel')))) ?: [], true)) {
-                $canonicalLinks[] = httpsUrl($link->getAttribute('href'));
-            }
-        }
-        $final = httpsUrl($home['url']);
-        $hostOk = count($canonicalLinks) === 1 && $canonicalLinks[0] !== null &&
-            strtolower($canonicalLinks[0]['host']) === $canonical && $final !== null &&
-            strtolower($final['host']) === $canonical;
-        $findings[] = finding($id, 'canonical_host', $hostOk,
-            $hostOk ? 'Kanonischer HTTPS-Host und aufgelöstes Ziel stimmen.' : 'Kanonischer HTTPS-Host fehlt oder stimmt nicht: mögliche Hosting-Standardseite.',
-            $hostOk ? '' : 'HTTPS-Ziel und genau einen passenden absoluten Canonical-Link konfigurieren.');
-    } else {
-        $findings[] = finding($id, 'home_identity', false, 'Titel oder Marker konnte nicht geprüft werden.', 'Zuerst die Startseite erreichbar machen.');
-        $findings[] = finding($id, 'canonical_host', false, 'Kanonischer Host konnte nicht geprüft werden.', 'Zuerst die Startseite erreichbar machen.');
-    }
-    foreach ($details as $index => $path) {
-        $page = fetchPage(resolveLocation($baseUrl, $path), $hosts, $requester);
-        $detailText = !isset($page['error']) && $page['status'] === 200 ? bodyText(document($page['body'])) : '';
-        $ok = !isset($page['error']) && $page['status'] === 200 &&
-            (!isset($home['url']) || $page['url'] !== $home['url']) &&
-            strtolower(httpsUrl($page['url'])['host']) === $canonical &&
-            $detailText !== '' && ($homeText === null || $detailText !== $homeText);
-        $message = $ok ? 'Detailseite ' . ($index + 1) . ' liefert HTTP 200 und Inhalt.' :
-            'Detailseite ' . ($index + 1) . ' nicht erreichbar, leer, wie die Startseite oder auf ein falsches Ziel umgeleitet' .
-            (isset($page['error']) ? ': ' . $page['error'] : (isset($page['status']) ? ' (HTTP ' . $page['status'] . ').' : '.'));
-        $findings[] = finding($id, 'detail_' . ($index + 1), $ok, $message,
-            $ok ? '' : 'Veröffentlichten Detailseitenpfad, HTTPS-Ziel und Redirects prüfen.');
+    [$findings, $homeText] = verifyHomePage($id, $home, $canonical, $config['title'], $config['marker']);
+    foreach ($config['detailUrls'] as $index => $url) {
+        $page = fetchPage($url, $hosts, $requester);
+        $findings[] = verifyDetailPage($id, $index + 1, $page, $home, $homeText, $canonical);
     }
     return $findings;
+}
+
+function verificationInput(array $config, string $baseUrl): array
+{
+    $rawId = $config['id'] ?? null;
+    $validId = is_string($rawId) && preg_match('/\A[a-z0-9][a-z0-9-]{0,63}\z/D', $rawId) === 1;
+    $id = $validId ? $rawId : '(ungültige Site-ID)';
+    $base = httpsUrl($baseUrl);
+    $canonical = $config['canonical_host'] ?? null;
+    $title = $config['expected_title'] ?? null;
+    $marker = $config['content_marker'] ?? null;
+    $problems = [];
+    if (!$validId) { $problems[] = 'Eine gültige Site-ID fehlt.'; }
+    if (!verificationBaseValid($base)) {
+        $problems[] = 'base_url muss eine HTTPS-Basisadresse ohne Query mit abschließendem / sein.';
+    }
+    if (!verificationCanonicalValid($canonical)) {
+        $problems[] = 'canonical_host muss ein gültiger HTTPS-Hostname ohne Port sein.';
+    }
+    if (!verificationIdentityValid($title, $marker)) {
+        $problems[] = 'expected_title oder content_marker muss nicht leer sein.';
+    }
+    [$detailUrls, $detailProblem] = verificationDetailUrls($config['detail_pages'] ?? null, $baseUrl, $base);
+    if ($detailProblem !== null) { $problems[] = $detailProblem; }
+    return [
+        'id' => $id,
+        'baseHost' => strtolower($base['host'] ?? ''),
+        'canonical' => $canonical,
+        'title' => $title,
+        'marker' => $marker,
+        'detailUrls' => $detailUrls,
+        'problems' => $problems,
+    ];
+}
+
+function verificationBaseValid(?array $base): bool
+{
+    return $base !== null && !isset($base['query']) && isset($base['path']) && str_ends_with($base['path'], '/');
+}
+
+function verificationCanonicalValid(mixed $canonical): bool
+{
+    return is_string($canonical) && $canonical === strtolower($canonical) &&
+        preg_match('/\A[a-z0-9.-]+\z/D', $canonical) === 1 && httpsUrl('https://' . $canonical . '/') !== null;
+}
+
+function verificationIdentityValid(mixed $title, mixed $marker): bool
+{
+    return ($title === null || (is_string($title) && trim($title) !== '')) &&
+        ($marker === null || (is_string($marker) && trim($marker) !== '')) &&
+        !($title === null && $marker === null);
+}
+
+function verificationDetailUrls(mixed $details, string $baseUrl, ?array $base): array
+{
+    if (!is_array($details) || !array_is_list($details) || $details === []) {
+        return [[], 'Mindestens eine Detailseite fehlt.'];
+    }
+    $urls = [];
+    foreach ($details as $path) {
+        if (!is_string($path) || $path === '' || str_starts_with($path, '//') ||
+            preg_match('~\A[a-z][a-z0-9+.-]*:~i', $path) ||
+            $base === null || ($url = resolveLocation($baseUrl, $path)) === null ||
+            httpsUrl($url) === null || $url === $baseUrl) {
+            return [[], 'Ein Detailseitenpfad ist ungültig oder bezeichnet die Startseite.'];
+        }
+        $urls[] = $url;
+    }
+    return [$urls, null];
+}
+
+function responseOk(array $response): bool
+{
+    return !isset($response['error']) && ($response['status'] ?? null) === 200;
+}
+
+function failureSuffix(array $response): string
+{
+    if (isset($response['error'])) { return ': ' . $response['error']; }
+    if (isset($response['status'])) { return ' (HTTP ' . $response['status'] . ').'; }
+    return '.';
+}
+
+function verifyHomePage(string $id, array $response, string $canonical, ?string $title, ?string $marker): array
+{
+    $ok = responseOk($response);
+    $findings = [finding($id, 'home_status', $ok,
+        $ok ? 'Startseite liefert HTTP 200.' : 'Startseite nicht erreichbar oder kein HTTP 200' . failureSuffix($response),
+        $ok ? '' : 'HTTPS-Erreichbarkeit, Hosting und Redirects prüfen.')];
+    if (!$ok) {
+        $findings[] = finding($id, 'home_identity', false, 'Titel oder Marker konnte nicht geprüft werden.', 'Zuerst die Startseite erreichbar machen.');
+        $findings[] = finding($id, 'canonical_host', false, 'Kanonischer Host konnte nicht geprüft werden.', 'Zuerst die Startseite erreichbar machen.');
+        return [$findings, null];
+    }
+    $dom = document($response['body']);
+    $actualTitle = trim($dom->getElementsByTagName('title')->item(0)?->textContent ?? '');
+    $text = bodyText($dom);
+    $identity = ($title !== null && $actualTitle === $title) || ($marker !== null && str_contains($text, $marker));
+    $findings[] = finding($id, 'home_identity', $identity,
+        $identity ? 'Erwarteter Titel oder Inhaltsmarker gefunden.' : 'HTTP 200 ohne erwarteten Titel oder Inhaltsmarker: mögliche Hosting-Standardseite.',
+        $identity ? '' : 'Domain-Zuordnung, Deployment und erwarteten Titel oder Marker prüfen.');
+    $hostOk = canonicalHostMatches($dom, $response['url'], $canonical);
+    $findings[] = finding($id, 'canonical_host', $hostOk,
+        $hostOk ? 'Kanonischer HTTPS-Host und aufgelöstes Ziel stimmen.' : 'Kanonischer HTTPS-Host fehlt oder stimmt nicht: mögliche Hosting-Standardseite.',
+        $hostOk ? '' : 'HTTPS-Ziel und genau einen passenden absoluten Canonical-Link konfigurieren.');
+    return [$findings, $text];
+}
+
+function matchesHttpsHost(string $url, string $expectedHost): bool
+{
+    $parts = httpsUrl($url);
+    return $parts !== null && strtolower($parts['host']) === $expectedHost;
+}
+
+function canonicalHostMatches(\DOMDocument $dom, string $finalUrl, string $canonical): bool
+{
+    $links = [];
+    foreach ($dom->getElementsByTagName('link') as $link) {
+        if (in_array('canonical', preg_split('/\s+/', strtolower(trim($link->getAttribute('rel')))) ?: [], true)) {
+            $links[] = $link->getAttribute('href');
+        }
+    }
+    return count($links) === 1 && matchesHttpsHost($links[0], $canonical) && matchesHttpsHost($finalUrl, $canonical);
+}
+
+function verifyDetailPage(string $id, int $number, array $page, array $home, ?string $homeText, string $canonical): array
+{
+    $reachable = responseOk($page);
+    $detailText = $reachable ? bodyText(document($page['body'])) : '';
+    $ok = $reachable && (!isset($home['url']) || $page['url'] !== $home['url']) &&
+        matchesHttpsHost($page['url'], $canonical) && $detailText !== '' && ($homeText === null || $detailText !== $homeText);
+    $label = 'Detailseite ' . $number;
+    $message = $ok ? $label . ' liefert HTTP 200 und Inhalt.' :
+        $label . ' nicht erreichbar, leer, wie die Startseite oder auf ein falsches Ziel umgeleitet' . failureSuffix($page);
+    return finding($id, 'detail_' . $number, $ok, $message,
+        $ok ? '' : 'Veröffentlichten Detailseitenpfad, HTTPS-Ziel und Redirects prüfen.');
 }
