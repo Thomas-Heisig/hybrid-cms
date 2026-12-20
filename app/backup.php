@@ -14,6 +14,40 @@ class BackupTargetException extends \InvalidArgumentException {}
 class BackupSwitchException extends \RuntimeException {}
 class BackupFileException extends \RuntimeException {}
 
+const MAX_STANDARD_CLI_IMPORT_BYTES = 32 * 1024 * 1024;
+const MAX_CLI_IMPORT_BYTES = 256 * 1024 * 1024;
+
+function cliImportLimit(): int
+{
+    return \HybridCms\Media\archiveBackupAllowed() ? MAX_CLI_IMPORT_BYTES : MAX_STANDARD_CLI_IMPORT_BYTES;
+}
+
+/** Limit the allocation overhead of a large JSON document before decoding it. */
+function assertArchiveJsonSize(string $raw): void
+{
+    $length = strlen($raw);
+    if ($length <= MAX_STANDARD_CLI_IMPORT_BYTES) {
+        return;
+    }
+    $offset = 0;
+    $structure = 0;
+    $quoted = false;
+    while ($offset < $length) {
+        $offset += strcspn($raw, $quoted ? "\"\\" : '"{}[],:', $offset);
+        if ($offset >= $length) {
+            break;
+        }
+        $character = $raw[$offset++];
+        if ($character === '"') {
+            $quoted = !$quoted;
+        } elseif ($quoted) {
+            $offset++; // Skip an escaped byte.
+        } elseif (++$structure > 1000000) {
+            throw new BackupFileException('Die Struktur des Archiv-Backups ist zu groß.');
+        }
+    }
+}
+
 function addBackupProblem(array &$problems, string $message, string $fixHint): void
 {
     $problems[] = [

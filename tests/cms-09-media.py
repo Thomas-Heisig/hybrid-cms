@@ -8,6 +8,7 @@ import runpy
 import secrets
 import shutil
 import struct
+import subprocess
 import tempfile
 import zlib
 from urllib.error import HTTPError
@@ -102,6 +103,100 @@ def make_fixture(php, home, backend, env):
     storage_backend = "mysql" if backend == "mariadb" else backend
     run(php, home, "bin/setup.php", "Media fixture", storage_backend, env=env)
     run(php, home, "bin/migrate-cms09.php", env=env)
+
+
+def archive_profile_test(php, directory, source, env):
+    env = dict(env)
+    env.pop("CMS_MEDIA_LIBRARY_PROFILE", None)
+    default = env
+    archive = dict(default, CMS_MEDIA_LIBRARY_PROFILE="archive")
+    wrong = dict(default, CMS_MEDIA_LIBRARY_PROFILE="Archive")
+    for option in (default, dict(default, CMS_MEDIA_LIBRARY_PROFILE=""), wrong):
+        check(run(php, source, "-d", "memory_limit=1024M", "-r",
+                  'require "app/backup.php"; echo \\HybridCms\\Media\\libraryLimit(), " ", \\HybridCms\\Backup\\cliImportLimit();',
+                  env=option) == "16777216 33554432", "Invalid archive profiles changed default limits.")
+    limits = 'require "app/backup.php"; echo \\HybridCms\\Media\\libraryLimit(), " ", \\HybridCms\\Backup\\cliImportLimit();'
+    check(run(php, source, "-d", "memory_limit=-1", "-r", limits, env=archive) == "134217728 33554432",
+          "Unlimited PHP memory must not implicitly enable large JSON backup reads.")
+    check(run(php, source, "-d", "memory_limit=1024M", "-r", limits, env=archive) == "134217728 268435456",
+          "Archive CLI media and backup quotas are incorrect.")
+
+    picture = directory / "review.png"
+    picture.write_bytes(PNG)
+    run(php, source, "-r", r'''
+require "app/starter.php";
+use HybridCms\Media as Media;
+$store = starterStorage();
+$bytes = file_get_contents($argv[1]);
+$metadata = ["alt_text"=>"Archivtest", "creator"=>Media\ARCHIVE_REVIEW_REQUIRED,
+    "license"=>Media\ARCHIVE_REVIEW_REQUIRED, "revision"=>Media\state($store)["revision"]];
+$key = str_repeat("a", 32);
+$orphan = "media/" . $key . "/original.png";
+$store->writeMediaFile($orphan, $bytes);
+try {
+    Media\storeBytes($store, $bytes, "collision.png", $metadata, $key);
+    throw new LogicException("Expected occupied file to be rejected.");
+} catch (StorageException) {
+    if ($store->readMediaFile($orphan) !== $bytes) { throw new LogicException("Existing file was changed."); }
+}
+$store->deleteMediaFile($orphan);
+$id = Media\storeBytes($store, $bytes, "review.png", $metadata, $key);
+$item = Media\item($store, $id);
+if ($item["status"] !== "draft" || Media\publicItem($store,$id) !== null) {
+    throw new LogicException("Archive image is public before review.");
+}
+$publish = array_replace($metadata, ["revision"=>Media\state($store)["revision"],"media_id"=>$id,
+    "media_version"=>$item["version"]]);
+try { Media\storeBytes($store, $bytes, "repeat.png", $publish, $key); throw new LogicException("Duplicate key accepted."); }
+catch (InvalidArgumentException) {}
+try { Media\update($store,$publish,"publish-media"); throw new LogicException("Unreviewed rights accepted."); }
+catch (InvalidArgumentException) {}
+try { Media\validateItem(array_replace($item,["status"=>"published"])); throw new LogicException("Unreviewed backup accepted."); }
+catch (StorageException) {}
+if (Media\publicItem($store,$id) !== null || Media\state($store)["revision"] !== $publish["revision"]) {
+    throw new LogicException("Rejected update changed the library.");
+}
+Media\update($store,array_replace($publish,["creator"=>"Test author","license"=>"Test reuse permission"]),"save-media");
+Media\update($store,array_replace($publish,["revision"=>Media\state($store)["revision"],
+    "media_version"=>Media\item($store,$id)["version"]]),"publish-media");
+if (Media\publicItem($store,$id) === null) { throw new LogicException("Reviewed image failed to publish."); }
+''', str(picture), env=archive)
+
+    run(php, source, "-d", "memory_limit=1024M", "-r", r'''
+require "app/starter.php";
+require "app/backup.php";
+use HybridCms\Media as Media;
+$store = starterStorage();
+for ($i=0; $i<5; $i++) {
+    Media\storeBytes($store, "%PDF-1.4\n" . str_repeat(" ",6*1024*1024-9), "archive-$i.pdf",
+        ["revision"=>Media\state($store)["revision"]]);
+}
+$long = '["' . str_repeat("x",33554432) . '",';
+HybridCms\Backup\assertArchiveJsonSize($long . '"quotes: \\" and commas ,,",0]');
+try {
+    HybridCms\Backup\assertArchiveJsonSize($long . str_repeat("0,",1000001) . "0]");
+    throw new LogicException("Large JSON's structural complexity was not bounded.");
+} catch (HybridCms\Backup\BackupFileException) {}
+''', env=archive)
+    large = directory / "archive-backup.json"
+    run(php, source, "-d", "memory_limit=1024M", "bin/export-backup.php", str(large), env=archive)
+    check(large.stat().st_size > 32*1024*1024, "Fixture must exceed the conventional raw backup cap.")
+    restored = directory / "archive-target"
+    restored.mkdir()
+    make_fixture(php, restored, "json", archive)
+
+    def rejected(target_env, limit="1024M"):
+        return subprocess.run([php, "-d", "memory_limit=" + limit, "bin/import-backup.php",
+                               str(large), "--confirm-empty-target"], cwd=restored, env=target_env,
+                              text=True, capture_output=True, timeout=30, check=False)
+
+    for target_env, memory_limit in ((default, "1024M"), (archive, "128M")):
+        result = rejected(target_env, memory_limit)
+        check(result.returncode == 1 and "Archivprofil" in result.stderr, result.stderr)
+    run(php, restored, "-d", "memory_limit=1024M", "bin/import-backup.php",
+        str(large), "--confirm-empty-target", env=archive)
+    restored_bytes = sum(p.stat().st_size for p in (restored / "var" / "media").glob("*/*"))
+    check(restored_bytes > 30 * 1024 * 1024, "The archive roundtrip lost private media files.")
 
 
 def run_test(backend, php):
@@ -306,6 +401,9 @@ def run_test(backend, php):
                   "Restored published PDF is not available.")
             status, body, _ = request_bytes(restored, "/media.php?id=1&variant=thumbnail")
             check(status == 404 and not body, "Restored withdrawn image became publicly accessible.")
+
+        if backend == "json":
+            archive_profile_test(php, Path(directory), home, env)
 
     print(f"{backend}: CMS-09 upload, draft privacy, publication, withdrawal and backup restore passed.")
 

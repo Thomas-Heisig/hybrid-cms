@@ -18,11 +18,18 @@ try {
     if (!$confirmed) {
         throw new InvalidArgumentException('Wiederherstellung verweigert: --confirm-empty-target fehlt.');
     }
-    $raw = file_get_contents($path, false, null, 0, 33554433);
-    if (!is_string($raw) || $raw === '' || strlen($raw) > 33554432) {
-        throw new \HybridCms\Backup\BackupFileException('Backup-Datei ist leer oder zu groß.');
+    $maximum = \HybridCms\Backup\cliImportLimit();
+    $size = filesize($path);
+    if (!is_int($size) || $size < 1 || $size > $maximum) {
+        throw new \HybridCms\Backup\BackupFileException('Backup-Datei ist leer oder zu groß. Große Backups benötigen das Archivprofil und PHP memory_limit=1024M.');
     }
+    $raw = file_get_contents($path, false, null, 0, $maximum + 1);
+    if (!is_string($raw) || strlen($raw) !== $size) {
+        throw new \HybridCms\Backup\BackupFileException('Backup-Datei ist unvollständig oder hat sich beim Lesen geändert.');
+    }
+    \HybridCms\Backup\assertArchiveJsonSize($raw);
     $backup = json_decode($raw, true, 64, JSON_THROW_ON_ERROR);
+    unset($raw);
     if (!is_array($backup)) {
         throw new \HybridCms\Backup\BackupFileException('Backup ist keine gültige JSON-Struktur.');
     }

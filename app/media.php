@@ -10,11 +10,45 @@ use StorageValidationException;
 
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 const MAX_LIBRARY_BYTES = 16 * 1024 * 1024;
+const MAX_ARCHIVE_LIBRARY_BYTES = 128 * 1024 * 1024;
+const ARCHIVE_BACKUP_MEMORY = 1024 * 1024 * 1024;
+const ARCHIVE_REVIEW_REQUIRED = 'Unbekannt – bitte prüfen';
 const VARIANT_LIMITS = [
     'thumbnail' => [320, 320],
     'medium' => [1280, 1280],
     'large' => [1920, 1920],
 ];
+
+function libraryLimit(): int
+{
+    return getenv('CMS_MEDIA_LIBRARY_PROFILE') === 'archive' ? MAX_ARCHIVE_LIBRARY_BYTES : MAX_LIBRARY_BYTES;
+}
+
+function configuredMemoryLimit(): ?int
+{
+    $value = trim((string)ini_get('memory_limit'));
+    if (!preg_match('/\A([0-9]{1,10})\s*([KMG]?)\z/iD', $value, $match)) {
+        return null;
+    }
+    return (int)$match[1] * match (strtoupper($match[2])) {
+        'K' => 1024, 'M' => 1024 * 1024, 'G' => 1024 * 1024 * 1024, default => 1,
+    };
+}
+
+function archiveBackupAllowed(): bool
+{
+    $limit = configuredMemoryLimit();
+    return PHP_SAPI === 'cli' && libraryLimit() === MAX_ARCHIVE_LIBRARY_BYTES
+        && $limit !== null && $limit >= ARCHIVE_BACKUP_MEMORY
+        && $limit - memory_get_usage(true) >= 768 * 1024 * 1024;
+}
+
+function unresolvedArchiveRights(string $creator, string $license): bool
+{
+    $marker = mb_strtolower(ARCHIVE_REVIEW_REQUIRED, 'UTF-8');
+    return $marker === mb_strtolower(trim($creator), 'UTF-8') ||
+        $marker === mb_strtolower(trim($license), 'UTF-8');
+}
 
 function state(StarterStorage $store): array
 {
@@ -139,6 +173,9 @@ function validateItem(array $item): void
          trim($item['creator']) === '' || trim($item['license']) === '')) {
         throw new StorageException('CMS-09-Bildmetadaten sind unvollständig.');
     }
+    if ($item['status'] === 'published' && unresolvedArchiveRights($item['creator'], $item['license'])) {
+        throw new StorageException('Ein Archivmedium mit ungeprüften Rechten darf nicht veröffentlicht sein.');
+    }
     safeRelativePath($item['path']);
     if ($item['mimeType'] !== 'application/pdf' && array_diff(array_keys(VARIANT_LIMITS), array_keys($item['variants'])) !== []) {
         throw new StorageException('CMS-09-Bildvarianten fehlen.');
@@ -212,19 +249,27 @@ function encodeImageResource(\GdImage $image, string $mime): string
 
 function prepareImageFiles(StarterStorage $store, string $bytes, string $mime, string $key): array
 {
-    $image = @imagecreatefromstring($bytes);
-    if (!$image instanceof \GdImage) { throw new InvalidArgumentException('Das Bild konnte nicht verarbeitet werden.'); }
-    $width = imagesx($image);
-    $height = imagesy($image);
+    $info = @getimagesizefromstring($bytes);
+    if (!is_array($info) || ($info['mime'] ?? null) !== $mime) {
+        throw new InvalidArgumentException('Der Bildinhalt passt nicht zum erkannten Dateityp.');
+    }
+    $width = (int)$info[0];
+    $height = (int)$info[1];
     if ($width < 1 || $height < 1 || $width > 10000 || $height > 10000 || $width * $height > 40000000) {
-        imagedestroy($image);
         throw new InvalidArgumentException('Die Bildabmessungen überschreiten das zulässige Limit.');
     }
+    $limit = configuredMemoryLimit();
+    if ($limit !== null && $limit - memory_get_usage(true) < $width * $height * 8 + 48 * 1024 * 1024) {
+        throw new InvalidArgumentException('Für die Bildverarbeitung steht nicht genug PHP-Arbeitsspeicher zur Verfügung.');
+    }
     $extension = imageExtension($mime);
+    $image = @imagecreatefromstring($bytes);
+    if (!$image instanceof \GdImage) { throw new InvalidArgumentException('Das Bild konnte nicht verarbeitet werden.'); }
     $paths = [];
     try {
-        $paths['original'] = 'media/' . $key . '/original.' . $extension;
-        $store->writeMediaFile($paths['original'], $bytes);
+        $original = 'media/' . $key . '/original.' . $extension;
+        $store->writeMediaFile($original, $bytes);
+        $paths['original'] = $original;
         $variants = [];
         foreach (VARIANT_LIMITS as $name => [$maxWidth, $maxHeight]) {
             $scale = min(1, $maxWidth / $width, $maxHeight / $height);
@@ -251,24 +296,31 @@ function prepareImageFiles(StarterStorage $store, string $bytes, string $mime, s
         }
         return ['path'=>$paths['original'],'variants'=>$variants,'files'=>array_values($paths)];
     } catch (\Throwable $error) {
-        if ($paths !== []) {
-            try { $store->deleteMediaFiles($key); }
-            catch (\Throwable $cleanupError) { error_log('CMS-09-Bereinigung fehlgeschlagen: ' . $cleanupError->getMessage()); }
-        }
+        cleanNewFiles($store, $paths);
         throw $error;
     } finally {
         if ($image instanceof \GdImage) { imagedestroy($image); }
     }
 }
 
+/** Only remove this operation's successfully created files, never a colliding key's directory. */
+function cleanNewFiles(StarterStorage $store, array $paths): void
+{
+    foreach (array_reverse($paths) as $path) {
+        try { $store->deleteMediaFile($path); }
+        catch (\Throwable $cleanupError) { error_log('CMS-09-Bereinigung fehlgeschlagen: ' . $cleanupError->getMessage()); }
+    }
+}
+
 function currentLibraryBytes(StarterStorage $store, array $state): int
 {
     $bytes = 0;
+    $limit = libraryLimit();
     foreach ($state['items'] as $entry) {
         if ($entry['deleted'] ?? false) { continue; }
         foreach ([$entry['path'], ...array_column($entry['variants'], 'path')] as $path) {
             $size = $store->mediaFileSize($path);
-            if ($bytes > MAX_LIBRARY_BYTES - $size) {
+            if ($bytes > $limit - $size) {
                 throw new StorageException('Die Medienbibliothek überschreitet ihr Speicherlimit.');
             }
             $bytes += $size;
@@ -301,48 +353,68 @@ function snapshot(array &$state, array $item, string $summary): void
 
 function upload(StarterStorage $store, array $file, array $post): int
 {
-    $state = normalizeState(state($store));
+    $current = state($store);
+    $expected = filter_var($post['revision'] ?? null, FILTER_VALIDATE_INT);
+    if ($expected === false || $expected !== $current['revision']) {
+        throw new StorageValidationException(\STORAGE_RECORD_REVISION_CONFLICT);
+    }
+    $bytes = $store->readMediaUpload($file, MAX_UPLOAD_BYTES);
+    return storeBytes($store, $bytes, (string)($file['name'] ?? ''), $post);
+}
+
+function storeBytes(StarterStorage $store, string $bytes, string $name, array $post, ?string $storageKey = null): int
+{
+    $state = state($store);
     $expected = filter_var($post['revision'] ?? null, FILTER_VALIDATE_INT);
     if ($expected === false || $expected !== $state['revision']) {
         throw new StorageValidationException(\STORAGE_RECORD_REVISION_CONFLICT);
     }
-    $bytes = $store->readMediaUpload($file, MAX_UPLOAD_BYTES);
+    if ($bytes === '' || strlen($bytes) > MAX_UPLOAD_BYTES) {
+        throw new InvalidArgumentException('Die Datei überschreitet das zulässige Größenlimit.');
+    }
     $finfo = new \finfo(FILEINFO_MIME_TYPE);
     $mime = $finfo->buffer($bytes);
     if (!is_string($mime)) { throw new InvalidArgumentException('Der Dateityp konnte nicht geprüft werden.'); }
-    $originalName = safeOriginalName((string)($file['name'] ?? ''));
+    $originalName = safeOriginalName($name);
     $metadata = [
         'altText'=>validateText($post['alt_text'] ?? '', 'Alt-Text', 500, str_starts_with($mime, 'image/')),
         'creator'=>validateText($post['creator'] ?? '', 'Urheber', 180, str_starts_with($mime, 'image/')),
         'license'=>validateText($post['license'] ?? '', 'Nutzungsrecht', 240, str_starts_with($mime, 'image/')),
     ];
-    $key = bin2hex(random_bytes(16));
-    $prepared = null;
+    $key = $storageKey ?? bin2hex(random_bytes(16));
+    if (!preg_match('/\A[a-f0-9]{32}\z/D', $key)) {
+        throw new InvalidArgumentException('Ungültiger Speicherschlüssel.');
+    }
+    foreach ($state['items'] as $entry) {
+        if ($entry['storageKey'] === $key) {
+            throw new InvalidArgumentException('Dieser Speicherschlüssel ist bereits vergeben.');
+        }
+    }
+    $libraryLimit = libraryLimit();
+    $existingBytes = currentLibraryBytes($store, $state);
+    if ($existingBytes > $libraryLimit - strlen($bytes)) {
+        throw new InvalidArgumentException('Die Medienbibliothek hat nicht genug freien Speicher.');
+    }
     if ($mime === 'application/pdf') {
         if (!str_starts_with($bytes, '%PDF-')) { throw new InvalidArgumentException('Die PDF-Datei ist ungültig.'); }
         $filename = 'original.pdf';
-        $prepared = ['path'=>'media/' . $key . '/' . $filename,'variants'=>[]];
-        $store->writeMediaFile($prepared['path'], $bytes);
+        $path = 'media/' . $key . '/' . $filename;
+        $store->writeMediaFile($path, $bytes);
+        $prepared = ['path'=>$path,'variants'=>[],'files'=>[$path]];
     } else {
-        $mime = is_string($mime) ? $mime : '';
-        imageExtension($mime);
-        $imageInfo = @getimagesizefromstring($bytes);
-        if (!is_array($imageInfo) || ($imageInfo['mime'] ?? null) !== $mime) {
-            throw new InvalidArgumentException('Der Bildinhalt passt nicht zum erkannten Dateityp.');
-        }
         $prepared = prepareImageFiles($store, $bytes, $mime, $key);
     }
     try {
         $additional = 0;
         foreach ([$prepared['path'], ...array_column($prepared['variants'], 'path')] as $path) {
             $size = $store->mediaFileSize($path);
-            if ($additional > MAX_LIBRARY_BYTES - $size) {
+            if ($additional > $libraryLimit - $size) {
                 throw new InvalidArgumentException('Die erzeugten Dateien überschreiten das Medienlimit.');
             }
             $additional += $size;
         }
-        if (currentLibraryBytes($store, $state) > MAX_LIBRARY_BYTES - $additional) {
-            throw new InvalidArgumentException('Die Medienbibliothek ist voll (maximal 16 MiB einschließlich Varianten).');
+        if ($existingBytes > $libraryLimit - $additional) {
+            throw new InvalidArgumentException('Die Medienbibliothek ist voll (maximal ' . intdiv($libraryLimit, 1024 * 1024) . ' MiB einschließlich Varianten).');
         }
         $item = [
             'id'=>$state['next_id']++,
@@ -367,8 +439,7 @@ function upload(StarterStorage $store, array $file, array $post): int
         $store->saveMediaState($expected, $state);
         return $item['id'];
     } catch (\Throwable $error) {
-        try { $store->deleteMediaFiles($key); }
-        catch (\Throwable $cleanupError) { error_log('CMS-09-Bereinigung fehlgeschlagen: ' . $cleanupError->getMessage()); }
+        cleanNewFiles($store, $prepared['files']);
         throw $error;
     }
 }
@@ -405,6 +476,9 @@ function update(StarterStorage $store, array $post, string $action): int
         if (str_starts_with($item['mimeType'], 'image/') &&
             ($item['altText'] === '' || $item['creator'] === '' || $item['license'] === '')) {
             throw new InvalidArgumentException('Vor der Veröffentlichung müssen Alt-Text, Urheber und Nutzungsrecht ausgefüllt sein.');
+        }
+        if (unresolvedArchiveRights($item['creator'], $item['license'])) {
+            throw new InvalidArgumentException('Vor der Veröffentlichung müssen Urheber und Nutzungsrecht geprüft und ergänzt werden.');
         }
         $item['status'] = 'published';
     } elseif ($action === 'withdraw-media') {
@@ -493,9 +567,18 @@ function pdfLinkMarkup(int $id, string $label): string
     return '<a href="' . \h(url($id)) . '" title="' . \h($title) . '">' . \h($label) . '</a>';
 }
 
+function backupLibraryLimit(): int
+{
+    return archiveBackupAllowed() ? MAX_ARCHIVE_LIBRARY_BYTES : MAX_LIBRARY_BYTES;
+}
+
 function exportFiles(StarterStorage $store, array $rawState): array
 {
     $state = normalizeState($rawState);
+    $limit = backupLibraryLimit();
+    if (currentLibraryBytes($store, $state) > $limit) {
+        throw new StorageException('Große Mediensicherungen benötigen die CLI mit Archivprofil und PHP memory_limit=1024M.');
+    }
     $bundle = [];
     $total = 0;
     foreach ($state['items'] as $item) {
@@ -503,7 +586,7 @@ function exportFiles(StarterStorage $store, array $rawState): array
         $files = [];
         foreach ([$item['path'], ...array_column($item['variants'], 'path')] as $relative) {
             $bytes = $store->readMediaFile($relative);
-            if ($total > MAX_LIBRARY_BYTES - strlen($bytes)) {
+            if ($total > $limit - strlen($bytes)) {
                 throw new StorageException('CMS-09-Dateien überschreiten das Backup-Limit.');
             }
             $total += strlen($bytes);
@@ -523,6 +606,7 @@ function validateFileBundle(array $rawState, array $bundle): void
     }
     $seen = [];
     $total = 0;
+    $limit = backupLibraryLimit();
     foreach ($bundle as $entry) {
         if (!is_array($entry) || !is_string($entry['storage_key'] ?? null) ||
             !isset($active[$entry['storage_key']]) || isset($seen[$entry['storage_key']]) ||
@@ -540,7 +624,11 @@ function validateFileBundle(array $rawState, array $bundle): void
             if (!is_string($entry['files'][$name] ?? null)) {
                 throw new InvalidArgumentException('CMS-09-Dateiarchiv enthält ungültige Daten.');
             }
-            $bytes = base64_decode($entry['files'][$name], true);
+            $encoded = $entry['files'][$name];
+            if (strlen($encoded) > 4 * (int)ceil(($limit - $total) / 3)) {
+                throw new InvalidArgumentException('CMS-09-Dateiarchiv überschreitet das Medienlimit.');
+            }
+            $bytes = base64_decode($encoded, true);
             if (!is_string($bytes) || $bytes === '' || $total > MAX_LIBRARY_BYTES - strlen($bytes)) {
                 throw new InvalidArgumentException('CMS-09-Dateiarchiv ist zu groß oder ungültig.');
             }
@@ -555,43 +643,19 @@ function restoreFiles(StarterStorage $store, array $rawState, array $bundle): vo
 {
     $state = normalizeState($rawState);
     validateFileBundle($state, $bundle);
-    $active = [];
-    foreach ($state['items'] as $item) {
-        if (!$item['deleted']) { $active[$item['storageKey']] = $item; }
-    }
-    $seen = [];
-    $prepared = [];
-    $total = 0;
-    foreach ($bundle as $entry) {
-        if (!is_array($entry) || !is_string($entry['storage_key'] ?? null) ||
-            !isset($active[$entry['storage_key']]) || isset($seen[$entry['storage_key']]) ||
-            !is_array($entry['files'] ?? null)) {
-            throw new InvalidArgumentException('CMS-09-Dateiarchiv ist ungültig.');
-        }
-        $item = $active[$entry['storage_key']];
-        $expectedPaths = [$item['path'], ...array_column($item['variants'], 'path')];
-        $expectedNames = array_map('basename', $expectedPaths);
-        if (array_diff(array_keys($entry['files']), $expectedNames) !== [] ||
-            array_diff($expectedNames, array_keys($entry['files'])) !== []) {
-            throw new InvalidArgumentException('CMS-09-Dateiarchiv ist unvollständig.');
-        }
-        foreach ($expectedPaths as $relative) {
-            $name = basename($relative);
-            $bytes = base64_decode($entry['files'][$name], true);
-            if (!is_string($bytes) || $bytes === '' || $total > MAX_LIBRARY_BYTES - strlen($bytes)) {
-                throw new InvalidArgumentException('CMS-09-Dateiarchiv ist zu groß oder ungültig.');
-            }
-            $total += strlen($bytes);
-            $prepared[] = [$relative, $bytes];
-        }
-        $seen[$entry['storage_key']] = true;
-    }
-    if (count($seen) !== count($active)) { throw new InvalidArgumentException('CMS-09-Dateiarchiv enthält nicht alle Medien.'); }
     $created = [];
     try {
-        foreach ($prepared as [$relative, $bytes]) {
-            if ($store->writeMediaFile($relative, $bytes, true)) {
-                $created[] = $relative;
+        foreach ($bundle as $entry) {
+            foreach ($entry['files'] as $filename => $encoded) {
+                $relative = 'media/' . $entry['storage_key'] . '/' . $filename;
+                $bytes = base64_decode($encoded, true);
+                if (!is_string($bytes)) {
+                    throw new InvalidArgumentException('CMS-09-Dateiarchiv enthält ungültige Daten.');
+                }
+                if ($store->writeMediaFile($relative, $bytes, true)) {
+                    $created[] = $relative;
+                }
+                unset($bytes);
             }
         }
     } catch (\Throwable $error) {
