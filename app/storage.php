@@ -175,7 +175,7 @@ interface StarterStorage
     /** @return list<array<string,mixed>> */
     public function listVersions(int $contentId): array;
     public function getVersion(int $contentId, int $versionId): ?array;
-    public function restoreAsDraft(int $contentId, int $versionId, string $userId): array;
+    public function restoreAsDraft(int $contentId, int $versionId, string $userId, int $expectedVersion): array;
 }
 
 function starter_assert_public_window(int $after, int $limit, ?string $type): void
@@ -450,9 +450,17 @@ final class StarterJsonStorage implements StarterStorage
         return null;
     }
 
-    public function restoreAsDraft(int $contentId, int $versionId, string $userId): array
+    public function restoreAsDraft(int $contentId, int $versionId, string $userId, int $expectedVersion): array
     {
-        return $this->access(true, static function(array &$s) use ($contentId,$versionId,$userId): array {
+        return $this->access(true, static function(array &$s) use ($contentId,$versionId,$userId,$expectedVersion): array {
+            $current = null;
+            foreach ($s['content'] as $entry) {
+                if ((int)$entry['id'] === $contentId) { $current = (int)$entry['version']; break; }
+            }
+            if ($current === null) { throw new InvalidArgumentException('Der Inhalt existiert nicht.'); }
+            if ($current !== $expectedVersion) {
+                return ['conflict'=>true,'expected_version'=>$expectedVersion,'current_version'=>$current];
+            }
             $target = null;
             foreach ($s['cms_versions'] ?? [] as $version) {
                 if ((int)$version['content_id'] === $contentId && (int)$version['id'] === $versionId) {
@@ -986,9 +994,15 @@ final class StarterSqlStorage implements StarterStorage
         return null;
     }
 
-    public function restoreAsDraft(int $contentId, int $versionId, string $userId): array
+    public function restoreAsDraft(int $contentId, int $versionId, string $userId, int $expectedVersion): array
     {
-        return $this->write(function(array $state) use ($contentId,$versionId,$userId): array {
+        return $this->write(function(array $state) use ($contentId,$versionId,$userId,$expectedVersion): array {
+            $existing = $this->editorPage($contentId);
+            if ($existing === null) { throw new InvalidArgumentException('Der Inhalt existiert nicht.'); }
+            $current = (int)$existing['version'];
+            if ($current !== $expectedVersion) {
+                return ['conflict'=>true,'expected_version'=>$expectedVersion,'current_version'=>$current];
+            }
             $target = $this->getVersion($contentId,$versionId);
             if ($target === null) { throw new InvalidArgumentException('Die gewünschte Fassung existiert nicht.'); }
             $latest = $this->listVersions($contentId);
@@ -1016,8 +1030,6 @@ final class StarterSqlStorage implements StarterStorage
                 return $result;
             }
             $snapshot = $target['snapshot'];
-            $existing = $this->editorPage($contentId);
-            if ($existing === null) { throw new InvalidArgumentException('Der Inhalt existiert nicht.'); }
             $u = $this->pdo->prepare(
                 'UPDATE content SET title=?,excerpt=?,body=?,type=?,status=?,body_format=?,version=version+1 WHERE id=?'
             );

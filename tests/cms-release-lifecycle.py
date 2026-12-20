@@ -5,6 +5,7 @@ Uses the real neutral starter over loopback HTTP. No existing installation,
 real content, or deployment endpoint is touched.
 """
 import argparse
+from html import unescape
 from html.parser import HTMLParser
 import json
 import re
@@ -217,12 +218,23 @@ def exercise(root, sessions, env, php, backend):
         compare = writer.request(edit_path + f"&version_a={versions[1]}&version_b={versions[0]}")
         check(compare[0] == 200 and '<h3>Vergleich</h3>' in compare[1] and STORED in compare[1] and PUBLIC_TITLE in compare[1],
               "CMS-04 version comparison did not show both editor revisions")
-        restored = writer.request(edit_path, {
-            "action": "restore-version", "csrf": published["csrf"], "content_id": identifier, "version_id": versions[1],
-        })
+        second_writer = Browser(base)
+        second_writer.sign_in(password)
+        stale_editor = second_writer.editor(edit_path)
+        restore_fields = {
+            "action": "restore-version", "csrf": published["csrf"], "content_id": identifier,
+            "version_id": versions[1], "expected_version": published["version"],
+        }
+        restored = writer.request(edit_path, restore_fields)
         check(restored[0] == 303 and restored[2].get("Location") == edit_path, "Historic draft was not restored")
         restored_editor = writer.editor(edit_path)
         check(restored_editor["version"] == published["version"] + 1, "Restore did not advance editor optimistic lock")
+        stale = second_writer.request(edit_path, {
+            **restore_fields, "csrf": stale_editor["csrf"], "version_id": versions[0],
+            "expected_version": stale_editor["version"],
+        })
+        check(stale[0] == 409 and "Konflikt:" in stale[1] and writer.editor(edit_path)["version"] == restored_editor["version"],
+              "A stale second session overwrote the newly restored draft")
         private_preview(writer.request(
             f"preview.php?id={identifier}&version={restored_editor['version']}"
         ), STORED)
@@ -238,7 +250,7 @@ def exercise(root, sessions, env, php, backend):
         after_edit = writer.editor(edit_path)
         unchanged = guest.request(PUBLIC_PATH)
         check(unchanged[0] == 200 and Document(unchanged[1]).jsonld == doc.jsonld
-              and WITHDRAWN not in unchanged[1] and PUBLIC_SUMMARY in guest.request("index.php")[1]
+              and WITHDRAWN not in unchanged[1] and PUBLIC_SUMMARY in unescape(guest.request("index.php")[1])
               and parsed_api(guest.request("content-api-v1.php?type=post"), 200)["items"] == [api]
               and parsed_api(guest.request("content-api-v1.php?type=page"), 200)["items"] == [],
               "The saved draft replaced or changed the public snapshot")

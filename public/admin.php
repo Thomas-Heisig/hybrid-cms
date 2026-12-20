@@ -58,8 +58,20 @@ try {
         }
         if ($method === 'POST' && $versionId !== null && $action === 'restore') {
             check_csrf();
-            $result = $store->restoreAsDraft($contentId,$versionId,'admin');
-            echo json_encode(['restore'=>$result], JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
+            $expected = filter_var($_POST['expected_version'] ?? null,FILTER_VALIDATE_INT);
+            if ($expected === false || $expected < 1) {
+                http_response_code(422);
+                echo json_encode(['error'=>'invalid_editor_version']);
+                exit;
+            }
+            try {
+                $result = $store->restoreAsDraft($contentId,$versionId,'admin',$expected);
+                if ($result['conflict'] ?? false) { http_response_code(409); }
+                echo json_encode(['restore'=>$result], JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
+            } catch (InvalidArgumentException) {
+                http_response_code(404);
+                echo json_encode(['error'=>'not_found']);
+            }
             exit;
         }
         http_response_code(404);
@@ -102,13 +114,20 @@ try {
         } elseif ($action === 'restore-version' && $authenticated) {
             $contentId = filter_var($_POST['content_id'] ?? null,FILTER_VALIDATE_INT);
             $versionId = filter_var($_POST['version_id'] ?? null,FILTER_VALIDATE_INT);
-            if ($contentId === false || $contentId < 1 || $versionId === false || $versionId < 1) {
+            $expected = filter_var($_POST['expected_version'] ?? null,FILTER_VALIDATE_INT);
+            if ($contentId === false || $contentId < 1 || $versionId === false || $versionId < 1 || $expected === false || $expected < 1) {
                 http_response_code(422);
-                $error = 'Die wiederherzustellende Fassung ist ungültig.';
+                $error = 'Die wiederherzustellende Fassung oder der Editorstand ist ungültig.';
             } else {
-                $restoreResult = $store->restoreAsDraft($contentId,$versionId,'admin');
-                if (!($restoreResult['conflict'] ?? false) && ($restoreResult['draft_created'] ?? false)) {
-                    redirect('admin.php?bearbeiten=' . $contentId);
+                try {
+                    $restoreResult = $store->restoreAsDraft($contentId,$versionId,'admin',$expected);
+                    if ($restoreResult['conflict'] ?? false) { http_response_code(409); }
+                    elseif ($restoreResult['draft_created'] ?? false) {
+                        redirect('admin.php?bearbeiten=' . $contentId);
+                    }
+                } catch (InvalidArgumentException $problem) {
+                    http_response_code(422);
+                    $error = $problem->getMessage();
                 }
             }
         } elseif ($action === 'release-check' && $authenticated) {
@@ -274,6 +293,7 @@ try {
 <?php starter_action('restore-version'); ?>
 <input type="hidden" name="content_id" value="<?= (int)$savedItem['id'] ?>">
 <input type="hidden" name="version_id" value="<?= (int)$version['id'] ?>">
+<input type="hidden" name="expected_version" value="<?= (int)$savedItem['version'] ?>">
 <button>Als Entwurf wiederherstellen</button>
 </form>
 </li>
