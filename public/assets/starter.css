@@ -49,3 +49,9 @@
 .admin-logout button{padding:.35rem .65rem}
 .version-history{margin-block:1rem;border:1px solid #68605a;padding:.7rem;border-radius:.375rem}
 .version-history summary{cursor:pointer;font-weight:600}
+
+/* Keep labels and revision comparisons inside the narrow editor column. */
+.structured-editor :is(fieldset,details,.version-compare-text){min-inline-size:0;max-inline-size:100%}
+.structured-editor .starter-form .relation-option{display:grid;grid-template-columns:1.1rem minmax(0,1fr)}
+.structured-editor .relation-option-copy,.structured-editor .version-compare-text{min-inline-size:0;overflow-wrap:anywhere}
+.structured-editor .relation-option-copy strong{display:block;margin-block-start:.2rem}
