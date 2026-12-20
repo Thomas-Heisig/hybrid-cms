@@ -8,7 +8,7 @@ In der Redaktion unter **CMS-06 · Sicherung, Wiederherstellung und Speicherwech
 php bin/export-backup.php sicherung.json
 ```
 
-Exportiert werden Inhalte, Entwürfe, Fassungen, Beziehungen und Redirects entsprechend den gewählten Optionen. Nicht exportiert werden Anmeldung, Passwort-Hash und Datenbankzugang.
+Exportiert werden Inhalte, Entwürfe, Fassungen, Beziehungen und Redirects entsprechend den gewählten Optionen. Nicht exportiert werden Anmeldung, Passwort-Hash und Datenbankzugang. Das portable Backup ist keine vollständige Installationssicherung: [Erweiterungszustand](../extensions/erweiterungen.md), [CMS-17-Definitionen](../cms-17/cms-17-readme.md), lokale Konfiguration und separat abgelegte Bilddateien zusätzlich sichern. Vorher mit einem getrennten Ziel prüfen, was sich wiederherstellen lässt.
 
 ## Backup wiederherstellen
 
@@ -22,7 +22,9 @@ Die Prüfung läuft vor dem Schreiben. Ungültige Status, fehlende Beziehungen, 
 
 ## Speicher wechseln
 
-Der aktive Speicher wird zuerst exportiert und geprüft. Der Wechsel verlangt drei ausdrückliche Bestätigungen:
+Unter **Sicherung → Speicherwechsel vorbereiten** einen anderen Zielspeicher auswählen, Sicherung, leeres Ziel und geplanten Offline-Betrieb bestätigen und **Offline-Befehl anzeigen** wählen. Das Formular zeigt nur den Befehl an; es ändert weder Daten noch Konfiguration.
+
+Der CLI-Wechsel exportiert und prüft zunächst den aktiven CMS-06-Inhaltsbestand. CMS-17-Definitionen werden dabei **nicht übertragen**: vor dem Wechsel separat sichern und nach der Migration im Zielspeicher wieder anlegen und prüfen, bevor die Site freigegeben wird. Der Wechsel verlangt drei ausdrückliche Bestätigungen:
 
 ```sh
 php bin/switch-storage.php sqlite --confirm-switch --confirm-empty-target --confirm-quiescent-source

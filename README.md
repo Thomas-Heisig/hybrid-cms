@@ -13,9 +13,9 @@ Ein schlankes PHP-CMS für eigenständige Websites. Redaktion und öffentliche H
 - Seiten, Beiträge und Projekte als Entwurf speichern, veröffentlichen und zurückziehen. [Geschützte Vorschau](docs/features/cms-01/cms-01-readme.md) für gespeicherte Entwürfe und ungespeicherte Eingaben.
 - [Freigabecheck](docs/features/cms-02/cms-02-readme.md) prüft den tatsächlichen Inhalt dieses Editors vor Veröffentlichung. Fehler blockieren Veröffentlichung, Entwürfe bleiben speicherbar.
 - [CMS-03](docs/features/cms-03/cms-03-readme.md) ergänzt einen separaten Klartexteditor für strukturierte Typen, Themen und Beziehungen.
-- Passwortgeschützte Redaktion mit Seitenleiste: Übersicht, Seiten & Beiträge, Strukturierte Inhalte, Weiterleitungen, Sicherung, Erweiterungen und Website prüfen. Entwürfe sind für Besucher nicht erreichbar; alte Formulare überschreiben keine neueren Änderungen.
+- Passwortgeschützte Redaktion mit Seitenleiste: Übersicht, Seiten & Beiträge, Strukturierte Inhalte, Weiterleitungen, Sicherung, Erweiterungen und Website prüfen; bei aktivem CMS-17 zusätzlich Rechner und Tabellen. Entwürfe sind für Besucher nicht erreichbar; alte Formulare überschreiben keine neueren Änderungen.
 - JSON, SQLite oder eine eigene MySQL-/MariaDB-Datenbank für Neuinstallationen. SQLite ist die Voreinstellung.
-- [Öffentlicher Katalog](docs/features/cms-08/typfilter.md) mit Typfiltern, Trefferzahl und Leerzustand; auch in der statischen Demo. Kartenbilder und weitere Filter sind noch offen.
+- [Öffentlicher Katalog](docs/features/cms-08/typfilter.md) mit Kartenbildern, alternativen Kartenzielen und kombinierbaren Typ- und Themenfiltern in PHP. Die statische Demo hat nur den Typfilter.
 - Eigenes Layout für die öffentliche Website mit Navigation und Themenkarten. Die GitHub-Pages-Demo verwendet diese öffentliche Ansicht, ohne Redaktion oder PHP auf Pages.
 - [Volltext- und Facettensuche](docs/features/querschnitt/q-01-suche-readme.md) für veröffentlichte Inhalte und Themen in der PHP-Installation.
 - Optionale [Rechner und Tabellen (CMS-17)](docs/features/cms-17/cms-17-readme.md) mit getrennten Eingaben, Einheiten, Formeln und Hinweisen, sicherer Mathematik-Auswertung und eigenem Redaktionsbereich. Projektspezifische Steuerformeln bleiben außerhalb des Kerns.
@@ -74,15 +74,21 @@ Für `mysql` vor der Einrichtung die PHP-Umgebung auf dem Server mit `CMS_DB_HOS
 
 Die Einrichtung speichert die Wahl und eine Installationskennung in `var/storage.json`, **ohne Datenbankpasswort**. Inhalte, Admin-Passworthash, Sperrzähler und Versionsnummern gehören zum gewählten Speicher. Bei fehlender Konfiguration, gestörter Datenbank oder beschädigtem JSON wechselt die Website nicht auf ein Ersatzsystem. Kopiere `var/storage.json` mit der passenden Daten-Sicherung. JSON nutzt eine getrennte Sperrdatei und ersetzt die Datendatei erst nach vollständigem Schreiben; die JSON-Datei ist auf 16 MiB begrenzt. Für größere Datenbestände oder parallel arbeitende PHP-Server eine dedizierte Server-Datenbank vorziehen.
 
-Dies sind Optionen für **Neuinstallationen**. Eine bestehende Site wird damit nicht umgestellt. Nicht den Treiber in `var/storage.json` editieren, keine alten Daten in den neuen Speicher kopieren und bei fehlgeschlagenem SQL-Setup keine Tabellen löschen. Für einen späteren Wechsel braucht es einen getrennten, getesteten Export/Import mit Sicherung und Abgleich.
+Dies sind Optionen für **Neuinstallationen**. Eine bestehende Site wird damit nicht umgestellt. Nicht den Treiber in `var/storage.json` editieren, keine alten Daten in den neuen Speicher kopieren und bei fehlgeschlagenem SQL-Setup keine Tabellen löschen. Für einen späteren Wechsel unter **Sicherung → Speicherwechsel vorbereiten** den Offline-Befehl anzeigen lassen. Der Assistent wechselt nichts selbst. [Sicherungsumfang, Wiederherstellung und Wechsel](docs/features/cms-06/cms-06-readme.md) vorab prüfen; Rechner und Tabellen sind separat zu sichern und zu übertragen.
 
-## Lese-API und strukturierte Daten
+## Bestehende Installationen aktualisieren
 
 ### Bestehende Installationen auf CMS-04 und CMS-05 aktualisieren
 
 Vor dem Wechsel die aktive JSON-Datei bzw. SQL-Datenbank sowie `var/storage.json` sichern und Schreibzugriffe unterbrechen. Mit der neuen Programmversion im Installationsverzeichnis zuerst `php bin/migrate-cms04.php`, danach `php bin/migrate-cms05.php` und für strukturierte Fassungen `php bin/migrate-cms04-structured.php` ausführen. Erst nach Erfolg die PHP-Installation wieder freigeben. Die Migration übernimmt vorhandene Veröffentlichungen und Entwürfe; sie ändert keine bestehenden URLs. Neue Installationen sind bereits vorbereitet. Für die statische GitHub-Pages-Demo ist keine Migration notwendig.
 
 Klassische und strukturierte Inhalte haben jeweils eine getrennte öffentliche Fassung und Arbeitsfassung. Der eigene Editor für strukturierte Inhalte bewahrt dabei auch die Beziehungen der veröffentlichten Fassung. Zum Entfernen einer laufenden Veröffentlichung gibt es eine eigene Aktion; ein Entwurf ersetzt sie nicht.
+
+### Optionale Rechner und Tabellen aktivieren
+
+Nach der Datensicherung auf der eingerichteten PHP-Instanz `php bin/migrate-cms17.php` ausführen und erst danach `CMS_CALCULATOR_ENABLED=1` setzen. Der [CMS-17-Leitfaden](docs/features/cms-17/cms-17-readme.md) erklärt Vorschau, Veröffentlichung und separate Sicherung. Ein automatisches Update aus Git ist noch nicht verfügbar; siehe [manuellen Betrieb](docs/deployment.md#eine-eigene-php-installation-aktualisieren).
+
+## Lese-API und strukturierte Daten
 
 Diese Optionen gelten für eine eigene PHP-Installation, nicht für die statische Demo:
 
@@ -105,7 +111,7 @@ Diese Ausgaben verwenden dieselbe Veröffentlichungssicht wie die HTML-Website. 
 ## Tests und Grenzen
 
 - GitHub Actions prüft PHP-Syntax sowie das Verhalten mit JSON, SQLite und MariaDB 11.4: Anmeldung, Entwürfe, konkurrierende Bearbeitung, Veröffentlichung und Rücknahme. Separate HTTP-Tests prüfen die Leseschnittstelle und strukturierte Daten. Oracle MySQL und einzelne Hosting-Tarife wurden nicht separat getestet. Der [Pages-Workflow](.github/workflows/pages-demo.yml) rendert die Demo zweimal und vergleicht die Ausgaben. Er prüft veröffentlichte Links sowie den Ausschluss von Entwürfen und internen Dateien.
-- Die Suche ist dynamisch und steht nicht in der statischen Demo bereit. CMS-07 prüft unabhängig davon weiterhin ausdrücklich konfigurierte Detailseiten.
+- Suche und Rechner sind dynamisch und stehen nicht in der statischen Demo bereit. CMS-07 prüft unabhängig davon weiterhin ausdrücklich konfigurierte Detailseiten.
 - Für den Betrieb einen PHP-fähigen Webserver mit HTTPS, private Datenverzeichnisse und eigene Backups nutzen. GitHub Pages ist nur für den statischen Export vorgesehen. Eine Aktualisierung der Pages-Demo ändert keine installierte Website.
 - Ein Konto pro Installation. Rollen, getrennte redaktionelle Freigaben, Medienbibliothek, Mandantenverwaltung und Audit-Protokoll sind noch nicht Bestandteil dieses Standes.
 - Erweiterungen führen keinen fremden Code aus. Ein Marktplatz, signierte Fremdpakete und Sandboxing sind noch nicht vorhanden.
