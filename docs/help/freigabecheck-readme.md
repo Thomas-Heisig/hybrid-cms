@@ -1,9 +1,11 @@
 # Freigabecheck verwenden
 
-Der Freigabecheck ist in die angemeldete Redaktion unter `public/admin.php` eingebaut. Melde dich an und prüfe unter **„Freigabecheck: Barrierefreiheit & Vorschau“** den HTML-Ausschnitt. Er ist mit der zuletzt gespeicherten Fassung vorbefüllt; berücksichtige ungespeicherte Änderungen im Ausschnitt selbst. Wähle **„Prüfen und Vorschau anzeigen“**. Der Ausschnitt wird nicht gespeichert.
+Der [Freigabecheck im Editor](../features/cms-02/cms-02-freigabe-im-editor.md) prüft Seiten, Beiträge und Projekte beim Veröffentlichen. [CMS-03](../features/cms-03/cms-03-readme.md) hat einen separaten Klartexteditor. **„Aktuelle Eingaben prüfen, ohne zu speichern“** startet die gleiche Prüfung bereits während der Bearbeitung. Fehler müssen korrigiert werden; Warnungen bitte im Kontext beurteilen. Neue oder bereits nicht öffentliche Inhalte kannst du weiter als Entwurf speichern.
 
-Die Prüfung meldet Überschriften mit fehlender oder übersprungener Ebene, nicht aussagekräftige Linktexte sowie Bildklassifikation und Alt-Text-Status. Für die redaktionelle Einordnung kann ein Bild mit `data-a11y-purpose="informative"` oder `data-a11y-purpose="decorative"` markiert werden. Ohne diese Angabe leitet der Check die Einordnung vorsichtig aus dem Alt-Text beziehungsweise `role="presentation"` ab. Unklare Bilder erfordern eine Entscheidung durch eine Person.
+**Bei veröffentlichten Seiten, Beiträgen und Projekten:** Wenn du den Status auf „Entwurf“ stellst und speicherst, wird der bestehende Eintrag aus der öffentlichen Ansicht genommen. Soll die bisherige Fassung online bleiben, nutze die Vorschau der aktuellen Eingaben, ohne zu speichern. Eine getrennt speicherbare Arbeitsfassung ist unter [CMS-04](../roadmap/TODO.md) vorgesehen.
 
-Die Vorschau lässt aktive Elemente und externe Bildquellen absichtlich nicht laden. Sie zeigt stattdessen sichere Bild-Platzhalter mit Klassifikation und Alt-Text-Status. Die drei manuellen Checkboxen werden nicht gespeichert; markiere sie nur nach dem jeweiligen Tastatur-, Fokus- oder Mobiltest.
+Die separate HTML-Prüfung bleibt als redaktionelles Hilfsmittel erhalten. Ihr Ausschnitt und die Häkchen der manuellen Prüfliste werden nicht gespeichert und haben keinen Einfluss auf die Freigabe der Seite. Aktive Inhalte und externe Bilder lädt diese Vorschau nicht.
 
-Automatische Prüfungen erkennen nur ausgewählte, maschinenlesbare Hinweise. Sie beurteilen weder die inhaltliche Qualität eines Alt-Texts noch die vollständige Barrierefreiheit einer Seite. Verwende deshalb zusätzlich die [Freigabecheckliste](freigabecheck.md), führe die manuellen Tests aus und formuliere konkrete Hinweise statt einer pauschalen Konformitätsaussage.
+Automatische Prüfungen erkennen nur ausgewählte Fehler. Nutze zusätzlich die [Checkliste für Tastatur, Fokus und Mobilansicht](freigabecheck.md). Ein leerer Bericht ist kein Nachweis vollständiger Barrierefreiheit.
+
+[Geschützte Entwurfsvorschau benutzen](../features/cms-01/cms-01-readme.md).

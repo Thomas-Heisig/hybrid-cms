@@ -2,11 +2,11 @@
 
 ## Zweck
 
-CMS-02 verbindet automatische Prüfungen mit einem dokumentierten manuellen Barrierefreiheitstest. Die Prüfung läuft sowohl bei einer internen Vorschau als auch unmittelbar vor dem Speichern mit dem Status `Veröffentlicht`.
+CMS-02 verbindet automatische Prüfungen mit einem dokumentierten manuellen Barrierefreiheitstest. Die Prüfung läuft auf Anforderung im Editor und unmittelbar vor dem Speichern mit Status `Veröffentlicht`. Eine reine [Entwurfsvorschau](../cms-01/cms-01-readme.md) speichert und veröffentlicht nichts; sie ist keine Freigabeprüfung.
 
 ## Automatische Prüfung
 
-- Das Beitragsformat muss HTML darstellen können, damit Überschriften, Links und Bilder geprüft werden können.
+- Der Server prüft das aus den aktuellen Feldern gerenderte HTML. Klartext bleibt escaped; nur der strukturierte Text erzeugt eingegebene Überschriften, Links und Bilder.
 - Überschriften folgen einer vorgegebenen Ebenenfolge; übersprungene oder fehlende Ebenen werden gemeldet.
 - Links müssen aussagekräftige sichtbare Texte enthalten.
 - Informative Bilder benötigen einen nicht leeren Alt-Text.
@@ -27,6 +27,10 @@ Strukturierte Texte verwenden:
 - `!{decorative}(assets/images/trennlinie.png)` für dekorative Bilder
 
 Der Titel des Beitrags wird als H1 verwendet.
+
+Lokale Bildpfade sind auf Rasterbilder unter `public/assets/images/` begrenzt. Die Datei muss vorhanden sein und Bildtyp und Endung müssen zusammenpassen. Dateien in diesem Ordner sind direkt öffentlich, auch wenn ein Beitrag Entwurf ist. Dort nur bereits zur Veröffentlichung freigegebene Bilder ablegen. Es gibt keinen Upload und keine externen Bildquellen.
+
+Der Check gilt für den Editor der Seiten, Beiträge und Projekte. CMS-03 behält den separaten Klartexteditor für strukturierte Datensätze.
 
 ## Manuelle Prüfung
 

@@ -10,7 +10,9 @@ Ein schlankes PHP-CMS für eigenständige Websites. Redaktion und öffentliche H
 
 ## Was heute funktioniert
 
-- Seiten, Beiträge und Projekte erstellen, als Entwurf speichern, veröffentlichen und wieder zurückziehen.
+- Seiten, Beiträge und Projekte als Entwurf speichern, veröffentlichen und zurückziehen. [Geschützte Vorschau](docs/features/cms-01/cms-01-readme.md) für gespeicherte Entwürfe und ungespeicherte Eingaben.
+- [Freigabecheck](docs/features/cms-02/cms-02-readme.md) prüft den tatsächlichen Inhalt dieses Editors vor Veröffentlichung. Fehler blockieren Veröffentlichung, Entwürfe bleiben speicherbar.
+- [CMS-03](docs/features/cms-03/cms-03-readme.md) ergänzt einen separaten Klartexteditor für strukturierte Typen, Themen und Beziehungen.
 - Bearbeitung über eine passwortgeschützte Redaktion; Entwürfe sind für Besucher nicht erreichbar. Eine ältere Formularversion überschreibt keine neuere Bearbeitung.
 - JSON, SQLite oder eine eigene MySQL-/MariaDB-Datenbank für Neuinstallationen. SQLite ist die Voreinstellung.
 - Statische GitHub-Pages-Demo aus der tatsächlichen öffentlichen PHP-Ansicht. Kein Redaktionszugriff auf Pages.
@@ -18,7 +20,7 @@ Ein schlankes PHP-CMS für eigenständige Websites. Redaktion und öffentliche H
 
 ## Lokaler Start
 
-Voraussetzung: PHP 8.3+ mit mbstring sowie die Erweiterung für den gewählten Speicher.
+Voraussetzung: PHP 8.3+ mit `mbstring` und `dom` sowie die Erweiterung für den gewählten Speicher.
 
 Nach einem frischen Git-Klon das lokale Datenverzeichnis anlegen. Unter Windows die Zugriffsrechte zusätzlich im Dateisystem auf das Betriebskonto beschränken.
 
@@ -89,7 +91,7 @@ Diese Ausgaben verwenden dieselbe Veröffentlichungssicht wie die HTML-Website. 
 - GitHub Actions prüft PHP-Syntax sowie das Verhalten mit JSON, SQLite und MariaDB 11.4: Anmeldung, Entwürfe, konkurrierende Bearbeitung, Veröffentlichung und Rücknahme. Separate HTTP-Tests prüfen die Leseschnittstelle und strukturierte Daten. Oracle MySQL und einzelne Hosting-Tarife wurden nicht separat getestet. Der [Pages-Workflow](.github/workflows/pages-demo.yml) rendert die Demo zweimal und vergleicht die Ausgaben. Er prüft veröffentlichte Links sowie den Ausschluss von Entwürfen und internen Dateien.
 - Für den Betrieb einen PHP-fähigen Webserver mit HTTPS, private Datenverzeichnisse und eigene Backups nutzen. GitHub Pages ist nur für den statischen Export vorgesehen. Eine Aktualisierung der Pages-Demo ändert keine installierte Website.
 - Ein Konto pro Installation. Rollen, getrennte redaktionelle Freigaben, Medienbibliothek, Mandantenverwaltung und Audit-Protokoll sind noch nicht Bestandteil dieses Standes.
-- Als Nächstes: redaktionelle Prüfungen für Alt-Texte und Überschriften, danach Rollen mit nachvollziehbarer Freigabe. Eine Schreib-API oder KI-Freigaben sind noch nicht vorhanden.
+- Die automatische Prüfung ist kein Nachweis vollständiger Barrierefreiheit. Rollen und Vier-Augen-Freigaben sowie eine öffentliche Schreib-API sind noch nicht vorhanden.
 
 ## Credits
 
