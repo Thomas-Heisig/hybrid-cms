@@ -120,6 +120,7 @@ $options = array_filter($structuredItems, static fn($candidate): bool =>
 <?php if ($options === []): ?><p>Keine passenden Ziele vorhanden.</p><?php endif; ?>
 <?php foreach ($options as $option): ?>
 <label class="relation-option"><input type="checkbox" name="relations[<?= h($relationName) ?>][]" value="<?= $option->id ?>" <?= in_array($option->id, $chosen, true) ? 'checked' : '' ?>>
+<span class="relation-option-copy">
 <?= h($option->title) ?> (<?= h(typeLabel($option->type)) ?> · <?= h(statusLabel($option)) ?>)
 <?php if ($option->status === ContentStatus::withdrawn): ?>
 <strong>Zurückgezogen – bleibt im Editor sichtbar, wird öffentlich ausgefiltert.</strong>
@@ -127,6 +128,7 @@ $options = array_filter($structuredItems, static fn($candidate): bool =>
 <?php if (!in_array($option->type, $allowedTypes, true)): ?>
 <strong>Der Typ des Ziels wurde geändert. Bitte diese Verbindung prüfen.</strong>
 <?php endif; ?>
+</span>
 </label>
 <?php endforeach; ?>
 </details>
