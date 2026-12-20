@@ -207,10 +207,69 @@ def save_form(editor, **updates):
             "body": "Synthetic draft body", "type": "post", "status": "draft", **editor, **updates}
 
 
+def exercise_demo(root, sessions, env, php, backend):
+    driver = "mysql" if backend == "mariadb" else backend
+    password = secrets.token_urlsafe(27)
+    if backend == "mariadb":
+        verify_unused_mariadb(root, env, php)
+    cli(root, env, php, ["bin/setup.php", SITE, driver])
+    cli(root, env, php, ["bin/set-password.php"], f"{password}\n{password}\n")
+    descriptor = (root / "var" / "storage.json").read_bytes()
+    consent = {"action": "load-demo-data", "enable_demo_data": "1"}
+
+    with serve(root, sessions, env, php, "demo-disabled") as base:
+        browser = Browser(base)
+        browser.sign_in(password)
+        overview = browser.request("admin.php")
+        check("Optionale Demo-Daten" not in overview[1], "Demo editing exposed without the operator flag")
+        response = browser.request("admin.php", {**consent, "csrf": get_csrf(overview)})
+        check(response[0] == 403 and editor_snapshot(root, env, php, 0) == [],
+              "A POST enabled demo data without the operator flag")
+
+    with serve(root, sessions, dict(env, CMS_ENABLE_DEMO_DATA="1"), php, "demo-enabled") as base:
+        guest = Browser(base)
+        public_before = guest.request("index.php?seite=demo-willkommen")
+        check(public_before[0] == 404, "Demo data was present before operator consent")
+        forced_guest = guest.request("admin.php", {**consent, "csrf": get_csrf(guest.request("admin.php"))})
+        check(forced_guest[0] == 403, "Unauthenticated demo seeding was accepted")
+
+        writer = Browser(base)
+        writer.sign_in(password)
+        overview = writer.request("admin.php")
+        check(overview[0] == 200 and "Optionale Demo-Daten" in overview[1]
+              and 'name="enable_demo_data" value="1" required' in overview[1], "Empty site did not offer consent")
+        missing = writer.request("admin.php", {"action": "load-demo-data", "csrf": get_csrf(overview)})
+        invalid = writer.request("admin.php", {**consent, "csrf": "invalid"})
+        check(missing[0] == 422 and invalid[0] == 403 and editor_snapshot(root, env, php, 0) == [],
+              "Missing consent or invalid CSRF allowed demo seeding")
+        result = writer.request("admin.php", {**consent, "csrf": get_csrf(overview)})
+        items = editor_snapshot(root, env, php, 0)
+        check(result[0] == 200 and "Drei fiktive Demo-Inhalte" in result[1] and len(items) == 3,
+              "Opt-in did not create exactly three records")
+        details = [editor_snapshot(root, env, php, item["id"]) for item in items]
+        check({row["type"] for row in details if row is not None} == {"page", "post", "project"}
+              and all(row["status"] == "published" and row["title"].startswith("DEMO ·") for row in items),
+              "Fictional page, project and post are not all explicitly identified")
+        check(all(row is not None and "fiktiv" in row["body"].lower() for row in details),
+              "A synthetic article did not mark its content as fictional")
+        public_after = guest.request("index.php?seite=demo-willkommen")
+        check(public_after[0] == 200 and "DEMO · Willkommen in Beispielort" in public_after[1],
+              "Published synthetic content is not visible via the real entrypoint")
+        readback = writer.request("admin.php")
+        check("Optionale Demo-Daten" not in readback[1], "The demo form returned after seeding")
+        repeated = writer.request("admin.php", {**consent, "csrf": get_csrf(readback)})
+        check(repeated[0] == 409 and editor_snapshot(root, env, php, 0) == items,
+              "Repeated consent overwrote or duplicated a non-empty installation")
+        check((root / "var" / "storage.json").read_bytes() == descriptor and SITE in public_after[1],
+              "Demo operation changed the storage descriptor or site name")
+        Browser(base).sign_in(password)
+    print(f"PASS {backend}: operator opt-in, explicit editor consent, synthetic visibility and empty-target guard")
+
+
 def exercise(root, sessions, env, php, backend):
     driver = "mysql" if backend == "mariadb" else backend
     password = secrets.token_urlsafe(27)
-    with serve(root, sessions, env, php, "server-a") as base:
+    with serve(root, sessions, dict(env, CMS_ENABLE_DEMO_DATA="1"), php, "server-a") as base:
         guest = Browser(base)
         unavailable = guest.request("index.php")
         check(unavailable[0] == 503 and str(root) not in unavailable[1], "Unconfigured site does not fail closed")
@@ -310,6 +369,14 @@ def exercise(root, sessions, env, php, backend):
         rejected_csrf = writer.request("admin.php", save_form(initial_editor, csrf=""))
         check(rejected_csrf[0] == 403, "Editor accepted a write without a CSRF token")
         created = writer.request("admin.php", save_form(initial_editor))
+        current = editor_snapshot(root, env, php, 0)
+        guarded = writer.request("admin.php")
+        check("Optionale Demo-Daten" not in guarded[1], "A normal site with a stored draft offered demo seeding")
+        refused = writer.request("admin.php", {"action": "load-demo-data", "enable_demo_data": "1",
+                                               "csrf": get_csrf(guarded)})
+        check(refused[0] == 409 and editor_snapshot(root, env, php, 0) == current,
+              "Demo seeding affected a real editorial record")
+
         location = created[2].get("Location", "")
         check(created[0] == 303 and re.fullmatch(r"admin\.php\?bearbeiten=[1-9]\d*", location),
               "Draft could not be created through the editor")
@@ -429,6 +496,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--backend", choices=("json", "sqlite", "mariadb"), required=True)
     parser.add_argument("--php", default="php")
+    parser.add_argument("--demo-only", action="store_true", help="Run the independent synthetic demo fixture")
     options = parser.parse_args()
     env = fixture_environment(options.backend)
     with tempfile.TemporaryDirectory(prefix="hybrid-cms-ci-") as directory:
@@ -442,7 +510,8 @@ def main():
                   "A source directory contains a symbolic link")
             shutil.copytree(source, root / part)
         (root / "var").mkdir(mode=0o700)
-        exercise(root, sessions, env, options.php, options.backend)
+        fixture = exercise_demo if options.demo_only else exercise
+        fixture(root, sessions, env, options.php, options.backend)
 
 
 if __name__ == "__main__":

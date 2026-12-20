@@ -89,6 +89,18 @@ Das SVG ist ein vertrauenswürdiger Teil der Installation, kein Medien-Upload;
 symbolische Links und vom Adapter übergebene URLs sind nicht zugelassen.
 Ohne diese Funktion bleibt die Standardausgabe unverändert.
 
+### Fiktive Inhalte in einer leeren Testinstallation
+
+Nur für eine separate, leere Hybrid-CMS-Testinstallation kann der Betreiber
+in der PHP-Prozessumgebung `CMS_ENABLE_DEMO_DATA=1` setzen. In **Redaktion →
+Übersicht → Optionale Demo-Daten** legt eine ausdrückliche Bestätigung drei
+klar als **DEMO** gekennzeichnete, fiktive Inhalte an und veröffentlicht sie:
+eine Seite, einen Beitrag und ein Projekt. Die Anwendung lädt ohne diese
+beiden Freigaben nichts. Eine belegte Installation wird nicht überschrieben,
+auch nicht bei paralleler Bearbeitung oder erneutem Absenden. Website-Name,
+Anmeldung und Speicherwahl bleiben unverändert. Ohne Umgebungsvariable ist die
+Funktion nicht verfügbar. Die statische GitHub-Pages-Demo ist davon unabhängig.
+
 ## Öffentliche Lese-Demo
 
 Den zuletzt bestätigten Stand, die dazugehörigen Workflow-Läufe und die Abgrenzung zum PHP-Betrieb findest du unter [Deployment und Live-Stand](docs/deployment.md).

@@ -991,7 +991,7 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
 
     public function restoreSnapshot(array $backup, array $options): array
     {
-        return $this->access(true, static function(array &$s) use ($backup): array {
+        return $this->access(true, static function(array &$s) use ($backup, $options): array {
             $hasContent = count($s['content']) > 0 || count($s['structured_content'] ?? []) > 0 ||
                 count($s['cms_versions'] ?? []) > 0 || count($s['cms_working_drafts'] ?? []) > 0 ||
                 count($s['cms_redirects'] ?? []) > 0 || count($s['structured_relations'] ?? []) > 0 ||
@@ -1000,6 +1000,11 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
                 count($s['cms_media']['versions'] ?? []) > 0;
             if ($hasContent) {
                 throw new InvalidArgumentException('Das Ziel ist nicht leer; Wiederherstellung wurde abgebrochen.');
+            }
+            if (($options['demo_must_be_empty'] ?? false) === true &&
+                (!empty($s['cms_plugins']['plugins']) || !empty($s['cms_calculators']['definitions']) ||
+                    ($s['cms_calculators']['revision'] ?? 0) !== 0)) {
+                throw new InvalidArgumentException('Das Ziel enthält Erweiterungs- oder Rechnerdaten.');
             }
             $data = $backup['data'] ?? [];
             if (($data['plugin_state'] ?? []) !== []) {
@@ -2199,7 +2204,7 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
 
     public function restoreSnapshot(array $backup, array $options): array
     {
-        return $this->write(function(array $state) use ($backup): array {
+        return $this->write(function(array $state) use ($backup, $options): array {
             self::requireBackupSchema($state);
             // MariaDB DDL implicitly commits; restore never alters schema.
             if ((int)$state['schema_version'] < 5) { throw new StorageValidationException(STORAGE_STRUCTURED_MIGRATION_REQUIRED); }
@@ -2208,6 +2213,15 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
                       'cms_structured_versions','cms_structured_public','cms_structured_public_edges'] as $table) {
                 if ($this->pdo->query('SELECT 1 FROM ' . $table . ' LIMIT 1')->fetchColumn() !== false) {
                     throw new InvalidArgumentException('Das Ziel ist nicht leer; Wiederherstellung wurde abgebrochen.');
+                }
+            }
+            if (($options['demo_must_be_empty'] ?? false) === true) {
+                $media = $this->mediaState();
+                $plugins = $this->pluginState();
+                $calculator = $this->optionalCalculatorState();
+                if (!empty($media['items']) || !empty($media['versions']) || !empty($plugins['plugins']) ||
+                    !empty($calculator['definitions']) || ($calculator['revision'] ?? 0) !== 0) {
+                    throw new InvalidArgumentException('Das Ziel enthält Medien, Erweiterungen oder Rechnerdaten.');
                 }
             }
             $data = $backup['data'];

@@ -80,4 +80,28 @@ $store->saveStructuredItem($reference, 2, [
     'summary' => 'DRAFT_FIXTURE_STRUCTURED_WORKING_SUMMARY',
     'body' => 'DRAFT_FIXTURE_STRUCTURED_WORKING_BODY',
 ], ['belongsTo' => [$history]]);
+// The catalogue orders public snapshots by timestamp before applying its ID tie-breaker.
+// Normalize only this fresh, marker-guarded JSON fixture, after using the real editor paths.
+// At a wall-clock second boundary the re-published reference would otherwise change order.
+starterLocked('content.lock', LOCK_EX, static function (): void {
+    $fixtureDate = '2026-01-01T00:00:00+00:00';
+    $path = starterPrivateFile('content.json');
+    $state = starterReadJson($path);
+    foreach ($state['content'] as &$row) {
+        if ($row['published_at'] !== '') {
+            $row['published_at'] = $fixtureDate;
+        }
+    }
+    unset($row);
+    foreach ($state['structured_content'] as &$row) {
+        $row['created_at'] = $row['updated_at'] = $fixtureDate;
+    }
+    unset($row);
+    foreach ($state['cms_structured_versions'] as &$version) {
+        $version['created_at'] = $fixtureDate;
+        $version['snapshot']['created_at'] = $version['snapshot']['updated_at'] = $fixtureDate;
+    }
+    unset($version);
+    starterAtomicJson($path, $state);
+});
 echo "Synthetische Inhalte eingerichtet.\n";
