@@ -47,6 +47,15 @@ Die Redaktion verweigert Anmeldungen ohne HTTPS. Das Sitzungs-Cookie setzt `Secu
 
 Nur `public/` darf der Dokumentenstamm sein. `app/`, `bin/` und `var/` bleiben außerhalb. Datenbank, Medien, Anmeldedaten und Sicherungen nicht in Git einchecken. Vor Veröffentlichung pro Site u. a. TLS, Redaktion/Backups und Rechtstexte prüfen. Dieser Starter liefert noch keine fertige Multisite-, Rollen- oder Audit-Verwaltung.
 
+## Eigene Gestaltung der öffentlichen Website
+
+Optional kann eine PHP-Installation ihre eigenen Regeln als echte Datei
+`public/assets/site.css` ablegen. Das CMS bindet sie nach
+`public/assets/public.css` ein, ohne den gemeinsamen Programmcode zu ändern.
+Es gibt keinen konfigurierbaren Dateipfad; symbolische Links werden nicht
+eingebunden. Die neutrale GitHub-Pages-Demo verwendet nur die mitgelieferten
+Basisstile.
+
 ## Öffentliche Lese-Demo
 
 Den zuletzt bestätigten Stand, die dazugehörigen Workflow-Läufe und die Abgrenzung zum PHP-Betrieb findest du unter [Deployment und Live-Stand](docs/deployment.md).
