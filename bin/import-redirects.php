@@ -13,8 +13,8 @@ if ($path !== 'php://stdin' && (!is_file($path) || !is_readable($path))) {
     fwrite(STDERR, "CSV-Datei fehlt oder ist nicht lesbar.\n");
     exit(1);
 }
-$csv = file_get_contents($path);
-if (!is_string($csv) || strlen($csv) > 65536) {
+$csv = file_get_contents($path, false, null, 0, 65537);
+if (!is_string($csv) || $csv === '' || strlen($csv) > 65536) {
     fwrite(STDERR, "CSV-Datei ist leer oder zu groß.\n");
     exit(1);
 }

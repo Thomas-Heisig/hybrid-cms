@@ -134,10 +134,18 @@ try {
                     if (is_string($loaded) && strlen($loaded) <= 65536) { $csv = $loaded; }
                 }
             }
-            $import = $store->importRedirectCsv($csv);
-            $redirectNotice = 'Import: ' . $import['created'] . ' angelegt';
-            if ($import['duplicates'] !== []) {
-                $redirectNotice .= '; Duplikate: ' . implode(', ', $import['duplicates']);
+            try {
+                if ($csv === '' || strlen($csv) > 65536) {
+                    throw new InvalidArgumentException('Die CSV-Datei ist leer oder zu groß.');
+                }
+                $import = $store->importRedirectCsv($csv);
+                $redirectNotice = 'Import: ' . $import['created'] . ' angelegt';
+                if ($import['duplicates'] !== []) {
+                    $redirectNotice .= '; Duplikate: ' . implode(', ', $import['duplicates']);
+                }
+            } catch (InvalidArgumentException $problem) {
+                http_response_code(422);
+                $error = $problem->getMessage();
             }
         } elseif ($action === 'restore-version' && $authenticated) {
             $contentId = filter_var($_POST['content_id'] ?? null,FILTER_VALIDATE_INT);
@@ -200,11 +208,7 @@ try {
                     }
                 }
                 if (!$checkOnly) {
-                    $oldSlug = $id > 0 ? (($store->editorPage($id)['slug'] ?? null)) : null;
                     $id = $store->save($id,$version,$submitted);
-                    if (is_string($oldSlug) && $oldSlug !== $slug) {
-                        $redirectNotice = 'Slug geändert: Für /' . h($oldSlug) . ' wurde ein Redirect zu /' . h($slug) . ' angelegt.';
-                    }
                     redirect('admin.php?bearbeiten=' . $id);
                 }
             } catch (InvalidArgumentException $problem) {
@@ -481,7 +485,7 @@ $publicTarget = $slug !== null ? $store->publicPage($slug) : null;
 <br>Quelle: <?= h($redirect['source']) ?> · <?= h($redirect['created_at']) ?>
 <br><strong><?= $publicTarget !== null ? 'Ziel öffentlich sichtbar' : 'Ziel nicht öffentlich; kein Redirect' ?></strong>
 <a href="admin.php?redirect=<?= (int)$redirect['id'] ?>#cms05">Bearbeiten</a>
-<form method="post" class="starter-form" onsubmit="return confirm('Redirect wirklich löschen?');">
+<form method="post" class="starter-form">
 <?php starter_action('delete-redirect'); ?>
 <input type="hidden" name="redirect_id" value="<?= (int)$redirect['id'] ?>">
 <button>Löschen</button>

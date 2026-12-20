@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CMS-05 redirect HTTP regression for JSON and SQLite fixtures."""
+"""CMS-05 redirect HTTP regression for JSON, SQLite and disposable MariaDB fixtures."""
 
 import argparse
 from pathlib import Path
@@ -7,7 +7,7 @@ import secrets
 import shutil
 import tempfile
 
-from starter_behavior import Browser, check, cli, fixture_environment, serve
+from starter_behavior import Browser, check, cli, fixture_environment, serve, verify_unused_mariadb
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,7 +31,19 @@ def save_fields(editor, **updates):
 
 def exercise(root, sessions, env, php, backend):
     driver = "mysql" if backend == "mariadb" else backend
+    if driver == "mysql":
+        verify_unused_mariadb(root, env, php)
     cli(root, env, php, ["bin/setup.php", "CMS05 synthetic", driver])
+    if driver in ("mysql", "sqlite"):
+        cli(root, env, php, ["-r", """
+require 'app/storage.php';
+$db = $argv[1] === 'mysql' ? starter_mysql_connect(starter_mysql_target()) : starter_sqlite_connect();
+$db->exec('DROP TABLE cms_redirects');
+$db->exec('UPDATE starter_settings SET schema_version=3 WHERE id=1');
+""", driver])
+    for _ in range(2):
+        cli(root, env, php, ["bin/migrate-cms05.php"])
+
     password = secrets.token_urlsafe(27)
     cli(root, env, php, ["bin/set-password.php"], f"{password}\n{password}\n")
 
@@ -56,7 +68,7 @@ def exercise(root, sessions, env, php, backend):
         })
         check(created_redirect[0] == 303, "Manual redirect could not be created")
         old = guest.request("index.php?seite=cms05-alt")
-        check(old[0] == 301 and old[2].get("Location") == "index.php?seite=cms05-public",
+        check(old[0] == 301 and old[2].get("Location") == "/index.php?seite=cms05-public",
               "Published redirect did not return the expected 301")
 
         self_form = writer.request("admin.php")
@@ -69,9 +81,9 @@ def exercise(root, sessions, env, php, backend):
         loop = guest.request("index.php?seite=cms05-loop")
         check(loop[0] == 404, "Self redirect was not blocked")
 
-        private_form = save_fields(published, slug="cms05-private", status="draft",
+        private_form = save_fields(writer.editor(), slug="cms05-private", status="draft",
                                    title="CMS05 Private", body="PRIVATE_CMS05_MARKER")
-        writer.request(location, private_form)
+        check(writer.request("admin.php", private_form)[0] == 303, "Private CMS-05 fixture was not saved")
         private_redirect = writer.request("admin.php", {
             "action": "save-redirect", "csrf": csrf, "redirect_id": "0",
             "redirect_old_path": "/cms05-private-alt", "redirect_new_path": "/cms05-private",
@@ -81,6 +93,25 @@ def exercise(root, sessions, env, php, backend):
         private = guest.request("index.php?seite=cms05-private-alt")
         check(private[0] == 404 and "PRIVATE_CMS05_MARKER" not in private[1],
               "Private redirect exposed content")
+
+        for old_path, request in (("/archiv/2025/anfang/", "archiv/2025/anfang/"),
+                                  ("/?p=145", "?p=145")):
+            check(writer.request("admin.php", {
+                "action": "save-redirect", "csrf": csrf, "redirect_id": "0",
+                "redirect_old_path": old_path, "redirect_new_path": "/index.php?seite=cms05-public",
+                "redirect_source": "manual",
+            })[0] == 303, "Legacy path could not be stored")
+            response = guest.request(request)
+            check(response[0] == 301 and response[2]["Location"] == "/index.php?seite=cms05-public",
+                  "Legacy path did not resolve at the application's root")
+            check("CMS05 public body" in guest.request(response[2]["Location"])[1],
+                  "Legacy Location did not lead to the real published page")
+
+        reserved = writer.request("admin.php", {
+            "action": "save-redirect", "csrf": csrf, "redirect_id": "0",
+            "redirect_old_path": "/", "redirect_new_path": "/cms05-public", "redirect_source": "manual",
+        })
+        check(reserved[0] == 422 and guest.request("")[0] == 200, "The canonical homepage must remain visible")
 
         # A->B->C must stop instead of resolving C.
         for old_path, new_path in (("/cms05-a", "/cms05-b"), ("/cms05-b", "/cms05-public")):
@@ -114,7 +145,7 @@ def exercise(root, sessions, env, php, backend):
         check(slug_changed[0] == 303, "Slug change could not be saved")
         slug_redirect = guest.request("index.php?seite=cms05-slug-old")
         check(slug_redirect[0] == 301
-              and slug_redirect[2].get("Location") == "index.php?seite=cms05-slug-new",
+              and slug_redirect[2].get("Location") == "/index.php?seite=cms05-slug-new",
               "Slug change did not create a working 301")
 
     print(f"PASS {backend}: CMS-05 301, private target, loop, chain and CSV duplicate behavior")
@@ -122,7 +153,7 @@ def exercise(root, sessions, env, php, backend):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--backend", choices=("json", "sqlite"), required=True)
+    parser.add_argument("--backend", choices=("json", "sqlite", "mariadb"), required=True)
     parser.add_argument("--php", default=PHP_DEFAULT)
     options = parser.parse_args()
     env = fixture_environment(options.backend)

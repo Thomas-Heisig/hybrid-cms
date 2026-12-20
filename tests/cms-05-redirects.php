@@ -24,7 +24,7 @@ $validated = \HybridCms\Redirects\validateRedirect([
     'new_path' => '/Neu',
     'source' => 'wordpress',
 ]);
-checkCms05($validated['old_path'] === '/alt' && $validated['new_path'] === '/neu',
+checkCms05($validated['old_path'] === '/alt' && $validated['new_path'] === '/index.php?seite=neu',
     'CSV/Manuell-Daten werden normalisiert.');
 checkCms05($validated['source'] === 'wordpress',
     'WordPress-Importe werden als WordPress-Quelle markiert.');

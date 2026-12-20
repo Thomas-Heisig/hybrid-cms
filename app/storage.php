@@ -453,7 +453,7 @@ final class StarterJsonStorage implements StarterStorage
                     $record['published_at'] = '';
                 }
                 $row = $record;
-                if ($oldSlug !== (string)$input['slug']) {
+                if ($newPublished && ($before['status'] ?? '') === 'published' && $oldSlug !== (string)$input['slug']) {
                     $oldPath = \HybridCms\Redirects\oldPathForSlug($oldSlug);
                     $newPath = \HybridCms\Redirects\newPathForSlug((string)$input['slug']);
                     $existingOld = false;
@@ -622,7 +622,7 @@ final class StarterJsonStorage implements StarterStorage
 
     public function redirectExists(string $requestPath): bool
     {
-        $path = \HybridCms\Redirects\normalizePath($requestPath);
+        $path = \HybridCms\Redirects\sourceKey($requestPath);
         return $this->access(false, static function(array $s) use ($path): bool {
             foreach ($s['cms_redirects'] ?? [] as $row) {
                 if ((string)$row['old_path'] === $path) { return true; }
@@ -633,50 +633,19 @@ final class StarterJsonStorage implements StarterStorage
 
     public function resolveRedirect(string $requestPath): ?array
     {
-        $path = \HybridCms\Redirects\normalizePath($requestPath);
-        return $this->access(false, static function(array $s) use ($path): ?array {
-            $visited = [];
-            $current = $path;
-            $redirect = null;
-            for ($hop = 0; $hop < 2; $hop++) {
-                if (isset($visited[$current])) { return null; }
-                $visited[$current] = true;
-                $redirect = null;
-                foreach ($s['cms_redirects'] ?? [] as $row) {
-                    if ((string)$row['old_path'] === $current) { $redirect = $row; break; }
-                }
-                if ($redirect === null) { return null; }
-                $target = \HybridCms\Redirects\normalizePath((string)$redirect['new_path']);
-                $isChain = false;
-                foreach ($s['cms_redirects'] ?? [] as $row) {
-                    if ((string)$row['old_path'] === $target) { $isChain = true; break; }
-                }
-                if ($isChain) { return null; }
-                $slug = \HybridCms\Redirects\targetSlug($target);
-                if ($slug === null) { return null; }
-                foreach ($s['content'] as $row) {
-                    if ((string)$row['slug'] !== $slug) { continue; }
-                    $publishedId = (int)($row['published_version_id'] ?? 0);
-                    $public = null;
-                    if ($publishedId > 0) {
-                        foreach ($s['cms_versions'] ?? [] as $version) {
-                            if ((int)$version['id'] === $publishedId && (int)$version['content_id'] === (int)$row['id']) {
-                                $public = array_merge($row,\HybridCms\Versions\decodeSnapshot($version),['status'=>'published']);
-                                break;
-                            }
-                        }
-                    } elseif (($row['status'] ?? '') === 'published') {
-                        $public = $row;
-                    }
-                    if ($public !== null && \HybridCms\Content\isPubliclyVisible($public)) {
-                        return ['target'=>$target,'status'=>301];
-                    }
-                    return null;
-                }
-                return null;
+        $path = \HybridCms\Redirects\sourceKey($requestPath);
+        if ($path === '') { return null; }
+        $target = $this->access(false, static function(array $s) use ($path): ?string {
+            foreach ($s['cms_redirects'] ?? [] as $row) {
+                if ((string)$row['old_path'] === $path) { return (string)$row['new_path']; }
             }
             return null;
         });
+        $slug = $target !== null ? \HybridCms\Redirects\targetSlug($target) : null;
+        if ($slug === null || $path === \HybridCms\Redirects\oldPathForSlug($slug) || $this->publicPage($slug) === null) {
+            return null;
+        }
+        return ['target'=>\HybridCms\Redirects\newPathForSlug($slug), 'status'=>301];
     }
 
     public function ensureSlugRedirect(string $oldSlug, string $newSlug): bool
@@ -703,7 +672,7 @@ final class StarterJsonStorage implements StarterStorage
         $created = 0;
         $duplicates = [];
         foreach ($rows as $index => $line) {
-            $fields = str_getcsv(trim($line));
+            $fields = str_getcsv(trim($line), ',', '"', '');
             if ($index === 0 && isset($fields[0]) && strtolower(trim($fields[0])) === 'old_path') { continue; }
             if (count($fields) < 2) { continue; }
             try {
@@ -900,6 +869,12 @@ final class StarterSqlStorage implements StarterStorage
         }
         $pdo->exec("CREATE TABLE IF NOT EXISTS cms_content_versions (id $versionId, content_id $foreignId, version_number INTEGER NOT NULL, created_at VARCHAR(40) NOT NULL, change_summary TEXT NOT NULL, snapshot MEDIUMTEXT NOT NULL, updated_by VARCHAR(180) NOT NULL, published BOOLEAN NOT NULL DEFAULT 0, UNIQUE(content_id,version_number), FOREIGN KEY(content_id) REFERENCES content(id) ON DELETE CASCADE)" . $tableOptions);
         $pdo->exec("CREATE TABLE IF NOT EXISTS cms_working_drafts (content_id $foreignId PRIMARY KEY, base_version_id $nullableId, snapshot MEDIUMTEXT NOT NULL, updated_at VARCHAR(40) NOT NULL, updated_by VARCHAR(180) NOT NULL, conflict_marker TEXT NOT NULL, FOREIGN KEY(content_id) REFERENCES content(id) ON DELETE CASCADE)" . $tableOptions);
+    }
+
+    /** Older installs still serve content until the explicit CLI migration. */
+    private static function redirectsReady(array $state): bool
+    {
+        return (int)$state['schema_version'] === 4;
     }
 
     private static function cms05Schema(PDO $pdo, bool $mysql): void
@@ -1192,7 +1167,10 @@ final class StarterSqlStorage implements StarterStorage
                 );
             }
             $d->execute([$id,$versionId,$raw,gmdate('c'),'admin']);
-            if ($oldSlug !== (string)$input['slug']) {
+            if ($input['status'] === 'published' && $existing['status'] === 'published' && $oldSlug !== (string)$input['slug']) {
+                if (!self::redirectsReady($state)) {
+                    throw new InvalidArgumentException('Für Adressänderungen zuerst die CMS-05-Migration ausführen.');
+                }
                 $oldPath = \HybridCms\Redirects\oldPathForSlug($oldSlug);
                 $newPath = \HybridCms\Redirects\newPathForSlug((string)$input['slug']);
                 $check = $this->pdo->prepare('SELECT id FROM cms_redirects WHERE old_path=?');
@@ -1288,12 +1266,14 @@ final class StarterSqlStorage implements StarterStorage
 
     public function listRedirects(): array
     {
+        if (!self::redirectsReady($this->state())) { return []; }
         $q = $this->pdo->query('SELECT * FROM cms_redirects ORDER BY created_at DESC,id DESC');
         return $q->fetchAll();
     }
 
     public function getRedirect(int $id): ?array
     {
+        if (!self::redirectsReady($this->state())) { return null; }
         $q = $this->pdo->prepare('SELECT * FROM cms_redirects WHERE id=?');
         $q->execute([$id]);
         $row = $q->fetch();
@@ -1304,6 +1284,9 @@ final class StarterSqlStorage implements StarterStorage
     {
         $normalized = \HybridCms\Redirects\validateRedirect($input);
         return $this->write(function(array $state) use ($id,$normalized): int {
+            if (!self::redirectsReady($state)) {
+                throw new InvalidArgumentException('Bitte zuerst die CMS-05-Migration ausführen.');
+            }
             $check = $this->pdo->prepare('SELECT id FROM cms_redirects WHERE old_path=?' . ($id > 0 ? ' AND id<>?' : ''));
             if ($id > 0) { $check->execute([$normalized['old_path'],$id]); }
             else { $check->execute([$normalized['old_path']]); }
@@ -1313,7 +1296,9 @@ final class StarterSqlStorage implements StarterStorage
             if ($id > 0) {
                 $q = $this->pdo->prepare('UPDATE cms_redirects SET old_path=?,new_path=?,source=? WHERE id=?');
                 $q->execute([$normalized['old_path'],$normalized['new_path'],$normalized['source'],$id]);
-                if ($q->rowCount() !== 1) { throw new InvalidArgumentException('Redirect wurde nicht gefunden.'); }
+                if ($q->rowCount() !== 1 && $this->getRedirect($id) === null) {
+                    throw new InvalidArgumentException('Redirect wurde nicht gefunden.');
+                }
                 return $id;
             }
             $q = $this->pdo->prepare("INSERT INTO cms_redirects (old_path,new_path,created_at,source) VALUES (?,?,?,?)");
@@ -1325,6 +1310,9 @@ final class StarterSqlStorage implements StarterStorage
     public function deleteRedirect(int $id): void
     {
         $this->write(function(array $state) use ($id): void {
+            if (!self::redirectsReady($state)) {
+                throw new InvalidArgumentException('Bitte zuerst die CMS-05-Migration ausführen.');
+            }
             $q = $this->pdo->prepare('DELETE FROM cms_redirects WHERE id=?');
             $q->execute([$id]);
         });
@@ -1332,7 +1320,8 @@ final class StarterSqlStorage implements StarterStorage
 
     public function redirectExists(string $requestPath): bool
     {
-        $path = \HybridCms\Redirects\normalizePath($requestPath);
+        if (!self::redirectsReady($this->state())) { return false; }
+        $path = \HybridCms\Redirects\sourceKey($requestPath);
         $q = $this->pdo->prepare('SELECT id FROM cms_redirects WHERE old_path=?');
         $q->execute([$path]);
         return $q->fetchColumn() !== false;
@@ -1340,46 +1329,16 @@ final class StarterSqlStorage implements StarterStorage
 
     public function resolveRedirect(string $requestPath): ?array
     {
-        $current = \HybridCms\Redirects\normalizePath($requestPath);
-        $visited = [];
-        for ($hop = 0; $hop < 2; $hop++) {
-            if (isset($visited[$current])) { return null; }
-            $visited[$current] = true;
-            $q = $this->pdo->prepare('SELECT * FROM cms_redirects WHERE old_path=?');
-            $q->execute([$current]);
-            $redirect = $q->fetch();
-            if ($redirect === false) { return null; }
-            $target = \HybridCms\Redirects\normalizePath((string)$redirect['new_path']);
-            $chain = $this->pdo->prepare('SELECT id FROM cms_redirects WHERE old_path=?');
-            $chain->execute([$target]);
-            if ($chain->fetchColumn() !== false) { return null; }
-            $slug = \HybridCms\Redirects\targetSlug($target);
-            if ($slug === null) { return null; }
-            $p = $this->pdo->prepare("SELECT id,slug,status,published_version_id FROM content WHERE slug=?");
-            $p->execute([$slug]);
-            $row = $p->fetch();
-            if ($row === false) { return null; }
-            $public = null;
-            $publishedId = (int)$row['published_version_id'];
-            if ($publishedId > 0) {
-                $v = $this->pdo->prepare('SELECT snapshot FROM cms_content_versions WHERE id=? AND content_id=?');
-                $v->execute([$publishedId,(int)$row['id']]);
-                $raw = $v->fetchColumn();
-                if (is_string($raw)) {
-                    $snapshot = json_decode($raw,true);
-                    if (is_array($snapshot)) {
-                        $public = array_merge($row,$snapshot,['status'=>'published']);
-                    }
-                }
-            } elseif ((string)$row['status'] === 'published') {
-                $public = $row;
-            }
-            if ($public !== null && \HybridCms\Content\isPubliclyVisible($public)) {
-                return ['target'=>$target,'status'=>301];
-            }
+        $path = \HybridCms\Redirects\sourceKey($requestPath);
+        if ($path === '' || !self::redirectsReady($this->state())) { return null; }
+        $query = $this->pdo->prepare('SELECT new_path FROM cms_redirects WHERE old_path=?');
+        $query->execute([$path]);
+        $target = $query->fetchColumn();
+        $slug = is_string($target) ? \HybridCms\Redirects\targetSlug($target) : null;
+        if ($slug === null || $path === \HybridCms\Redirects\oldPathForSlug($slug) || $this->publicPage($slug) === null) {
             return null;
         }
-        return null;
+        return ['target'=>\HybridCms\Redirects\newPathForSlug($slug), 'status'=>301];
     }
 
     public function ensureSlugRedirect(string $oldSlug, string $newSlug): bool
@@ -1388,6 +1347,9 @@ final class StarterSqlStorage implements StarterStorage
         $newPath = \HybridCms\Redirects\newPathForSlug($newSlug);
         if ($oldPath === '/'.strtolower($newSlug)) { return false; }
         return $this->write(function(array $state) use ($oldPath,$newPath): bool {
+            if (!self::redirectsReady($state)) {
+                throw new InvalidArgumentException('Bitte zuerst die CMS-05-Migration ausführen.');
+            }
             $q = $this->pdo->prepare('SELECT id FROM cms_redirects WHERE old_path=?');
             $q->execute([$oldPath]);
             if ($q->fetchColumn() !== false) { return false; }
@@ -1403,7 +1365,7 @@ final class StarterSqlStorage implements StarterStorage
         $created = 0;
         $duplicates = [];
         foreach ($lines as $index => $line) {
-            $fields = str_getcsv(trim($line));
+            $fields = str_getcsv(trim($line), ',', '"', '');
             if ($index === 0 && isset($fields[0]) && strtolower(trim($fields[0])) === 'old_path') { continue; }
             if (count($fields) < 2) { continue; }
             try {
@@ -1425,10 +1387,28 @@ final class StarterSqlStorage implements StarterStorage
 
     public function migrateRedirects(): void
     {
-        $this->write(function(array $state): void {
+        $migrate = function(array $state): void {
+            $version = (int)$state['schema_version'];
+            if ($version < 3 || $version > 4) {
+                throw new \RuntimeException('Bitte CMS-03 und CMS-04 vollständig migrieren, bevor CMS-05 eingerichtet wird.');
+            }
             self::cms05Schema($this->pdo,$this->mysql);
-            $this->pdo->exec('UPDATE starter_settings SET schema_version=4 WHERE id=1');
-        });
+            $this->pdo->exec('UPDATE starter_settings SET schema_version=4 WHERE id=1 AND schema_version=3');
+        };
+        if (!$this->mysql) { $this->write($migrate); return; }
+
+        // MariaDB/MySQL DDL commits implicitly: serialize schema changes outside a content transaction.
+        $database = (string)$this->pdo->query('SELECT DATABASE()')->fetchColumn();
+        $guard = 'cms-migrate-' . substr(hash('sha256', $database), 0, 44);
+        $lock = $this->pdo->prepare('SELECT GET_LOCK(?,5)');
+        $lock->execute([$guard]);
+        if ((int)$lock->fetchColumn() !== 1) { throw new \RuntimeException('SQL-Migration bereits aktiv.'); }
+        try {
+            $migrate($this->state());
+        } finally {
+            $release = $this->pdo->prepare('SELECT RELEASE_LOCK(?)');
+            $release->execute([$guard]);
+        }
     }
 
     public function migrateVersions(): void
@@ -1463,7 +1443,7 @@ final class StarterSqlStorage implements StarterStorage
                 );
                 $d->execute([(int)$row['id'],$versionId,$raw,gmdate('c'),'migration']);
             }
-            $this->pdo->exec('UPDATE starter_settings SET schema_version=3 WHERE id=1');
+            $this->pdo->exec('UPDATE starter_settings SET schema_version=3 WHERE id=1 AND schema_version<3');
         });
     }
 
@@ -1471,11 +1451,7 @@ final class StarterSqlStorage implements StarterStorage
     {
         $state = $this->state();
         $version = (int)$state['schema_version'];
-        if ($version === 3) {
-            self::structuredSchema($this->pdo, $this->mysql);
-            return;
-        }
-        if ($version === 2) {
+        if (in_array($version, [2,3,4], true)) {
             self::structuredSchema($this->pdo, $this->mysql);
             return;
         }
