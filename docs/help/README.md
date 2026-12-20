@@ -20,6 +20,7 @@
 | **Strukturierte Inhalte** | Leistungen, Referenzen, Projekte, Kapitel, Quellen und Themen sowie deren Beziehungen pflegen. |
 | **Weiterleitungen** | Alte Adressen mit veröffentlichten Zielen verbinden. |
 | **Sicherung** | Speicher und Sicherungsstatus prüfen. Einen Speicherwechsel erst nach einem getesteten Export und Import durchführen. |
+| **Erweiterungen** | Geprüfte Erweiterungen aus `config/plugins/catalog.json` installieren, aktivieren, deaktivieren und entfernen. |
 | **Website prüfen** | Eine konfigurierte Website nach Veröffentlichung prüfen. Der Knopf löst kein Deployment aus. |
 
 ## Demo oder eigenes CMS?

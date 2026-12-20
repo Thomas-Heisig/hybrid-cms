@@ -34,6 +34,10 @@ Die zentrale Dokumentation liegt in thematischen Unterordnern. Die [Repository-R
 - [Lese-API v1](api/content-api.md)
 - [Schema.org und Canonical-URLs](api/structured-data.md)
 
+## Erweiterungen
+
+- [Erweiterungen verwenden](features/extensions/erweiterungen.md)
+
 ## Ablage
 
 - `roadmap/`: Planung und Funktionskatalog.

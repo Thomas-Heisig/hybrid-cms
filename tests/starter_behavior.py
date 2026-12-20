@@ -272,10 +272,15 @@ def exercise(root, sessions, env, php, backend):
         check(workspace_status == 200 and 'aria-label="Redaktionsbereiche"' in workspace_html
               and 'id="content-editor"' not in workspace_html and 'id="cms06"' not in workspace_html,
               "The overview should load only workspace navigation, not every editor and backup form.")
-        for path, section in (("weiterleitungen", "cms05"), ("sicherung", "cms06"), ("struktur", "cms03")):
+        for path, section in (("weiterleitungen", "cms05"), ("sicherung", "cms06"), ("struktur", "cms03"),
+                              ("erweiterungen", "plugins")):
             area_status, area_html, _ = writer.request("admin.php?bereich=" + path)
             check(area_status == 200 and f'id="{section}"' in area_html and 'id="content-editor"' not in area_html,
                   f"Workspace area {path} did not open only its own editor.")
+        plugin_area = writer.request("admin.php?bereich=erweiterungen")[1]
+        check("beispiel-hinweis" in plugin_area and "config/plugins/catalog.json" in plugin_area
+              and 'name="action" value="install-plugin"' in plugin_area,
+              "The extension workspace does not list the verified catalog.")
         initial_editor = writer.editor()
         check(initial_editor["id"] == 0, "Running a release check unexpectedly saved content")
         editor_markup = writer.request("admin.php?bereich=inhalte")[1]
@@ -431,7 +436,7 @@ def main():
         root, sessions = sandbox / "starter", sandbox / "sessions"
         root.mkdir(mode=0o700)
         sessions.mkdir(mode=0o700)
-        for part in ("app", "bin", "public"):
+        for part in ("app", "bin", "public", "config"):
             source = ROOT / part
             check(not source.is_symlink() and not any(entry.is_symlink() for entry in source.rglob("*")),
                   "A source directory contains a symbolic link")

@@ -155,7 +155,8 @@ Diese Aufgaben ergänzen die CMS-Nummern. Die zugehörigen Einträge im Funktion
 
 ## 12. Extensierbarkeit & Betrieb
 
-- [ ] Plugin-/Extension-Ökosystem und Marktplatz ermöglichen.
+- [x] Erweiterungsregister mit geprüften Manifesten, festen Fähigkeiten und Katalogprüfsumme. Eine Erweiterung ist Konfiguration, kein fremder Code. [Anleitung](../features/extensions/erweiterungen.md).
+- [ ] Plugin-/Extension-Ökosystem und Marktplatz ermöglichen: fremden Code ausführen, isolieren und signierte Pakete aus einer externen Quelle beziehen. Das Register führt nur eigene, geprüfte Fähigkeiten aus.
 - [ ] Custom Code und isolierte Plugins mit Sandboxing unterstützen.
 - [x] PHP-Lint, HTTP-Verhalten mit JSON/SQLite/MariaDB, API- und JSON-LD-Prüfungen sowie reproduzierbarer Pages-Demo-Build in GitHub Actions.
 - [ ] Für echte Installationen einen vom Demo-Deploy getrennten Release-, Sicherungs- und Rollback-Prozess dokumentieren. Live-Verifikation muss erwarteten Inhalt und kanonischen Host prüfen, nicht bloß HTTP 200.

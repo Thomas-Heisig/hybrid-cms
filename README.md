@@ -18,6 +18,7 @@ Ein schlankes PHP-CMS für eigenständige Websites. Redaktion und öffentliche H
 - Eigenes Layout für die öffentliche Website mit Navigation und Themenkarten. Die GitHub-Pages-Demo verwendet diese öffentliche Ansicht, ohne Redaktion oder PHP auf Pages.
 - [CMS-07](docs/features/cms-07/cms-07-readme.md) prüft konfigurierte veröffentlichte Sites über HTTPS; CI und Nachbarprojekte ersetzen diesen Nachweis nicht.
 - Optionale [öffentliche Lese-API](docs/api/content-api.md) und [Schema.org-JSON-LD mit kanonischen URLs](docs/api/structured-data.md). Beide greifen nur auf veröffentlichte Inhalte zu und sind standardmäßig aus.
+- [Erweiterungen](docs/features/extensions/erweiterungen.md) sind geprüfte Konfiguration, kein fremder Code: Ein Manifest darf nur feste Fähigkeiten füllen, ein Katalog prüft die Prüfsumme. Aktivieren und Entfernen wirken sofort auf die öffentliche Ausgabe.
 
 ## Lokaler Start
 
@@ -102,6 +103,7 @@ Diese Ausgaben verwenden dieselbe Veröffentlichungssicht wie die HTML-Website. 
 - GitHub Actions prüft PHP-Syntax sowie das Verhalten mit JSON, SQLite und MariaDB 11.4: Anmeldung, Entwürfe, konkurrierende Bearbeitung, Veröffentlichung und Rücknahme. Separate HTTP-Tests prüfen die Leseschnittstelle und strukturierte Daten. Oracle MySQL und einzelne Hosting-Tarife wurden nicht separat getestet. Der [Pages-Workflow](.github/workflows/pages-demo.yml) rendert die Demo zweimal und vergleicht die Ausgaben. Er prüft veröffentlichte Links sowie den Ausschluss von Entwürfen und internen Dateien.
 - Für den Betrieb einen PHP-fähigen Webserver mit HTTPS, private Datenverzeichnisse und eigene Backups nutzen. GitHub Pages ist nur für den statischen Export vorgesehen. Eine Aktualisierung der Pages-Demo ändert keine installierte Website.
 - Ein Konto pro Installation. Rollen, getrennte redaktionelle Freigaben, Medienbibliothek, Mandantenverwaltung und Audit-Protokoll sind noch nicht Bestandteil dieses Standes.
+- Erweiterungen führen keinen fremden Code aus. Ein Marktplatz, signierte Fremdpakete und Sandboxing sind noch nicht vorhanden.
 - Die automatische Prüfung ist kein Nachweis vollständiger Barrierefreiheit. Rollen und Vier-Augen-Freigaben sowie eine öffentliche Schreib-API sind noch nicht vorhanden.
 
 ## Credits
