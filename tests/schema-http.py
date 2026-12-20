@@ -417,8 +417,10 @@ def main() -> None:
             'type'=>'project','status'=>'published']));
         $s->save(0, 1, array_replace($example, ['slug'=>'entwurf','title'=>'INTERNER_TESTINHALT',
             'type'=>'post','status'=>'draft']));
-        $s->save(0, 1, array_replace($example, ['slug'=>'zurueckgezogen','title'=>'Nicht indexieren',
-            'type'=>'post','status'=>'withdrawn']));
+        $withdrawn = array_replace($example, ['slug'=>'zurueckgezogen','title'=>'Nicht indexieren',
+            'type'=>'post','status'=>'published']);
+        $withdrawnId = $s->save(0, 1, $withdrawn);
+        $s->save($withdrawnId, 1, array_replace($withdrawn, ['status'=>'draft', 'withdraw'=>true]));
         for ($i = 0; $i < 52; $i++) {
             $s->save(0, 1, array_replace($example, ['slug'=>'seitenfenster-' . $i,
                 'title'=>'Seitenfenster ' . $i,'type'=>'post','status'=>'published']));
@@ -429,8 +431,12 @@ def main() -> None:
             ['chapter','draft','entwurf-kapitel'],
             ['topic','withdrawn','zurueckgezogenes-thema'],
         ] as [$type,$status,$slug]) {
-            $s->saveStructuredItem(0, 0, ['type'=>$type,'status'=>$status,'slug'=>$slug,
-                'title'=>$slug,'summary'=>'Synthetische Zusammenfassung','body'=>'Synthetischer Inhalt.'], []);
+            $item = ['type'=>$type,'status'=>$status === 'withdrawn' ? 'published' : $status,'slug'=>$slug,
+                'title'=>$slug,'summary'=>'Synthetische Zusammenfassung','body'=>'Synthetischer Inhalt.'];
+            $id = $s->saveStructuredItem(0, 0, $item, []);
+            if ($status === 'withdrawn') {
+                $s->saveStructuredItem($id, 1, array_replace($item, ['status'=>'withdrawn']), []);
+            }
         }
         """
         subprocess.run(["php", "-r", fixture, TITLE, EXCERPT], cwd=site, env=env, check=True, timeout=20)
