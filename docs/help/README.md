@@ -1,0 +1,24 @@
+# Hybrid CMS: Hilfe
+
+## Erste Schritte
+
+1. [Eigene Instanz einrichten](../../README.md#lokaler-start). Bei der **Ersteinrichtung** [JSON, SQLite oder MySQL/MariaDB](../../README.md#speicherwahl-bei-einer-neuen-installation) wählen. Der Start mit SQLite benötigt keinen Datenbankserver.
+2. In der eigenen Installation `admin.php` öffnen und das bei der Einrichtung gesetzte Passwort verwenden. Ein Standardpasswort gibt es nicht.
+3. „Neuer Entwurf“ wählen, Titel, Seitenadresse und Inhalt eintragen und zunächst als **Entwurf** speichern. Entwürfe erscheinen nicht öffentlich.
+4. Zum Veröffentlichen den Eintrag öffnen, **Veröffentlicht** wählen und speichern. Danach die öffentliche Seite in einem privaten Browserfenster prüfen. Zum Zurückziehen wieder als **Entwurf** speichern.
+
+## Demo oder eigenes CMS?
+
+- Die [öffentliche GitHub-Pages-Demo](https://thomas-heisig.github.io/hybrid-cms/) zeigt fertige Seiten mit fiktiven Inhalten. Dort gibt es keinen Login, keine Redaktion und keine schreibende Datenbank.
+- Für Redaktion und Speicher braucht es PHP. Nur `public/` darf der Dokumentenstamm sein; `var/`, `app/`, `bin/` und Backups bleiben außerhalb.
+- Die [öffentliche Lese-API](../content-api.md) und [Schema.org-Daten](../structured-data.md) müssen bewusst eingerichtet werden. Sie veröffentlichen keine Entwürfe.
+
+## Häufige Fragen
+
+**Eine gespeicherte Seite fehlt öffentlich:** Status und Seitenadresse kontrollieren, dann den direkten Link ohne Anmeldung öffnen.
+
+**Beim Speichern wurde die Fassung abgelehnt:** Jemand hat den Inhalt seit dem Öffnen verändert. Den Text zuerst außerhalb des Formulars für den Vergleich sichern, den Eintrag neu laden und die Änderungen bewusst zusammenführen.
+
+**Der Speicher soll gewechselt werden:** Die Auswahl nicht in `var/storage.json` umstellen. Ein sicherer Wechsel bestehender Daten zwischen Speichern ist noch nicht integriert; vor jedem Umzug Daten und Konfiguration getrennt sichern.
+
+Weitere Hilfe zu Medien, Suche und Rollen hier ergänzen, sobald diese Funktionen tatsächlich verfügbar sind. Geplantes steht in der [Roadmap](../TODO.md).

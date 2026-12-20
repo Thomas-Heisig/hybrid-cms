@@ -1,0 +1,17 @@
+# Dokumentation
+
+Hier liegt die zentrale Dokumentation des Hybrid CMS. Die [README im Repository](../README.md) bleibt Einstieg und Installationsübersicht.
+
+| Datei | Inhalt |
+| --- | --- |
+| [TODO.md](TODO.md) | Priorisierte Roadmap und vollständiger Funktionskatalog |
+| [Website-Vergleich](website-vergleich.md) | Beobachtete Stärken der Referenzseiten und wiederverwendbare CMS-Muster |
+| [Hilfe für Redaktion und Betrieb](help/README.md) | Einstieg für Bedienungs- und spätere Hilfeartikel |
+| [Lese-API v1](content-api.md) | Freigabe, Datenumfang, Abfragen und Grenzen |
+| [Schema.org und Canonical-URLs](structured-data.md) | Strukturierte Daten und öffentliche Website-Adresse |
+
+## Ablage
+
+- Bedienung und Fehlerhilfe getrennt vom Entwicklungsplan in `docs/help/` führen.
+- Technische Verträge und Architektur in `docs/` dokumentieren, von der Hilfe nur verlinken.
+- Bei Änderungen an Menü, Freigabe, Speicher oder Veröffentlichung die passende Hilfe ergänzen. Beispiele müssen fiktiv bleiben; keine Zugangsdaten, echten Datensätze oder privaten Screenshots einchecken.

@@ -77,6 +77,12 @@ Diese Optionen gelten für eine eigene PHP-Installation, nicht für die statisch
 
 Diese Ausgaben verwenden dieselbe Veröffentlichungssicht wie die HTML-Website. Änderungen in der Redaktion brauchen keinen zusätzlichen Abgleich. Zurückgezogene Inhalte werden bei neuen Anfragen nicht mehr ausgeliefert; bereits anderweitig kopierte Inhalte lassen sich nicht zurückrufen.
 
+## Dokumentation
+
+- [Dokumentationsübersicht](docs/README.md) und [Hilfe für Redaktion und Betrieb](docs/help/README.md)
+- [Roadmap und To-do](docs/TODO.md): priorisierte Aufgaben und vollständiger Funktionskatalog
+- [Website-Vergleich](docs/website-vergleich.md): Stärken der Referenzseiten und konkrete Anforderungen an das CMS
+
 ## Tests und Grenzen
 
 - GitHub Actions prüft PHP-Syntax sowie das Verhalten mit JSON, SQLite und MariaDB 11.4: Anmeldung, Entwürfe, konkurrierende Bearbeitung, Veröffentlichung und Rücknahme. Separate HTTP-Tests prüfen die Leseschnittstelle und strukturierte Daten. Oracle MySQL und einzelne Hosting-Tarife wurden nicht separat getestet. Der [Pages-Workflow](.github/workflows/pages-demo.yml) rendert die Demo zweimal und vergleicht die Ausgaben. Er prüft veröffentlichte Links sowie den Ausschluss von Entwürfen und internen Dateien.

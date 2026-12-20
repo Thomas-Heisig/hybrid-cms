@@ -1,6 +1,31 @@
-# To-do: Modernes CMS
+# CMS-Roadmap und To-do
 
-Die Liste enthält offene Punkte aus der Funktionsübersicht. Vorhandene Teilfunktionen sind vermerkt; sie gelten nicht automatisch als vollständige Umsetzung. Optionale Funktionen sind als solche gekennzeichnet.
+Stand: 20. Dezember 2026. Abgeleitet aus dem [Website-Vergleich](website-vergleich.md) und dem tatsächlichen Git-Stand. `[x]` bezeichnet den konkret genannten, vorhandenen Umfang, nicht die Vollständigkeit des gesamten Themenbereichs. Der bestehende Funktionskatalog steht weiter unten.
+
+## Nächste Umsetzungsschritte
+
+### P0 · Redaktion und betriebssicherer Kern
+
+- [ ] **Freigabecheck und Vorschau:** Überschriftenfolge, Linktexte sowie informative und dekorative Bilder prüfen; Alt-Text gezielt anfordern, dekorative Bilder korrekt mit leerem Alt-Text ausgeben. Erklärende Hinweise statt pauschal behaupteter Konformität; Tastatur, Fokus und Mobilansicht manuell testen.
+- [ ] **Strukturierte Inhalte und wiederverwendbare Blöcke:** Themen, Quellen, Downloads, Galerie, Kontakt, Öffnungszeiten/Schließtage und Hervorhebungen als Felder. Inhalt nur einmal erfassen; HTML, REST, JSON-LD und gegebenenfalls statischer Export lesen dieselbe freigegebene Sicht.
+- [ ] **Redaktionssicherheit:** gespeicherte Fassungen, Vergleich, Wiederherstellen als Entwurf, geprüfte Slug-Weiterleitungen sowie Vorschau ohne Veröffentlichung.
+- [ ] **Daten und Wiederherstellung:** versionierter Export/Import für JSON, SQLite und MariaDB/MySQL mit Vorabprüfung, Sicherung, Abgleich und getestetem Rückweg. Keine stillen Fallbacks oder Kopien zwischen Installationen.
+
+### P1 · Auffindbarkeit, Module und Zusammenarbeit
+
+- [ ] **Suche & Bibliothek:** Volltext, Themenfilter, Glossar, verlässliche Kapitel- und Quellenverweise; Entwürfe bleiben aus Index, Sitemap und API.
+- [ ] **Medien & Dateien:** Metadaten und Bildvarianten, Rechte und Alt-Texte, Galeriefilter mit korrektem Ergebniszähler, kontrollierte PDF-Downloads, getrennte private und öffentliche Dateien.
+- [ ] **Zeit und Personen:** terminierte Hinweise mit Gültigkeit und Archiv, getrennte Rollen, Freigaben, nachvollziehbare Änderungsereignisse und Auskunft über derzeit öffentliche Inhalte.
+- [ ] **Datenblöcke:** Kennzahlen, Rechner und Tabellen mit Quellen, Stichtag, Einheiten, Eingabeprüfung und nachvollziehbaren Annahmen. Händisch gepflegte Texte und Ergebnisse klar unterscheiden.
+- [ ] **Sites getrennt halten:** wiederverwendbare Layouts und Module; pro Website eigene Daten, Medien, Secrets, Rollen, Preview und Veröffentlichung. Mandanten nur mit geprüften Grenzen.
+
+### P2 · Integrationen nach Bedarf
+
+- [ ] Erweiterungsmodule für Recherche, Lernspiele, Portale oder Geschäftsabläufe über klare Schnittstellen. Private Kundendokumente, Personal, Rechnungen und Gesundheitsdaten gehören nicht in die öffentliche Inhalts-API.
+- [ ] KI-Vorschläge zunächst als Entwurf, mit Quellen, menschlicher Freigabe und Audit. Kein autonomes Publizieren.
+- [ ] Optional: GraphQL, Push-Webhooks, Personalisierung, Edge-Auslieferung oder zentrale Mandantenverwaltung erst nach Bedarf und nach Freigabe des Kernbetriebs.
+
+## Vollständiger Funktionskatalog
 
 ## 1. Content-Modellierung & Redaktion
 
@@ -10,16 +35,17 @@ Die Liste enthält offene Punkte aus der Funktionsübersicht. Vorhandene Teilfun
 - [ ] Redaktionelle Entwurfsfunktionen ergänzen: Vorschau, Versionshistorie, Diff, Rollback und Papierkorb. Entwürfe und manuelles Veröffentlichen sind bereits vorhanden; die Versionsnummer dient derzeit nur der Konflikterkennung.
 - [ ] Geplantes Veröffentlichen und automatisches Ablaufen von Inhalten ermöglichen.
 - [ ] Content-Lifecycle um Prüfen, Freigeben und Archivieren erweitern. Erstellen, Entwurf und manuelles Publizieren sind bereits vorhanden.
-- [ ] URL-/Slug-Management ausbauen: Slugs sind derzeit nach dem Anlegen schreibgeschützt. Redirects und kanonische URLs ergänzen.
+- [ ] URL-/Slug-Management ausbauen: Slugs sind nach dem Anlegen noch schreibgeschützt. Optionale Canonical-URLs sind vorhanden; Redirect-Verzeichnis, Alt-URL-Import, 301/410 und Vermeidung von Umleitungsketten fehlen.
 - [ ] SEO-Felder und Metadaten in den Redaktionsworkflow integrieren.
 
 ## 2. Architektur & Ausspielung
 
-- [ ] Zielarchitektur festlegen und dokumentieren. Der aktuelle Stand rendert klassische HTML-Seiten serverseitig; Headless- und Hybrid-Ausspielung sind noch nicht umgesetzt.
-- [ ] API-first-Schnittstelle mit REST und/oder GraphQL bereitstellen. Die geplante REST-Lese-API fehlt noch.
+- [x] Hybriden Einstieg umsetzen: serverseitiges HTML, optionale öffentliche REST-Lese-API und statische Lese-Demo aus derselben Anwendung. Die Demo nutzt separate, fiktive Daten.
+- [x] [REST-Lese-API v1](content-api.md): freigegebene Metadaten, Seitenfilter und begrenzte Abfragen; standardmäßig deaktiviert.
+- [ ] Optional: API-Vertrag dokumentieren (z. B. OpenAPI) und stabile Client-Integration ergänzen; GraphQL erst bei einem konkreten Bedarf. Schreib-API erst nach Rollen, Audit und Freigabe.
 - [ ] Webhooks, SDKs und eine CLI für redaktionelle und Integrationsaufgaben ergänzen. Vorhanden sind nur Installations- und Passwort-CLI-Befehle.
 - [ ] Inhalte für weitere Kanäle wie Apps, Kiosk, E-Commerce, Newsletter und Social Media ausspielbar machen.
-- [ ] SSG, ISR, Edge-Auslieferung und CDN-Unterstützung ergänzen. Serverseitiges Rendering ist bereits vorhanden.
+- [ ] Statischen Export der geprüften GitHub-Pages-Demo zu einem allgemeinen, explizit freigegebenen Export entwickeln. ISR, Edge-Auslieferung und CDN sind optionale Ausbaustufen.
 - [ ] Caching sowie gezielte Cache-Invalidierung einführen.
 - [ ] Vorschau für Headless-Frontends ermöglichen.
 - [ ] Zentrale Content-Quelle und/oder Content Federation unterstützen.
@@ -52,7 +78,8 @@ Die Liste enthält offene Punkte aus der Funktionsübersicht. Vorhandene Teilfun
 
 ## 6. SEO, Barrierefreiheit & Performance
 
-- [ ] Schema.org und strukturierte Daten ausgeben. Die geplante Schema.org-Ausgabe fehlt noch.
+- [x] [Schema.org-JSON-LD und Canonical-URLs](structured-data.md) aus veröffentlichten CMS-Inhalten; ohne konfigurierte HTTPS-Basisadresse aus.
+- [ ] Schema.org je Inhaltstyp erweitern; strukturierte Felder nachvollziehbar pflegen und mit dem HTML abgleichen.
 - [ ] Sitemap, robots.txt und Open Graph ergänzen; kanonische URLs sind auch unter Content-Modellierung & Redaktion erfasst.
 - [ ] WCAG-Unterstützung, Alt-Text-Pflichtfelder und Accessibility-Checker bereitstellen.
 - [ ] Core Web Vitals und Performance-Monitoring integrieren.
@@ -107,8 +134,10 @@ Die Liste enthält offene Punkte aus der Funktionsübersicht. Vorhandene Teilfun
 
 - [ ] Plugin-/Extension-Ökosystem und Marktplatz ermöglichen.
 - [ ] Custom Code und isolierte Plugins mit Sandboxing unterstützen.
-- [ ] CI/CD und Git-Integration über die vorhandene PHP-Syntaxprüfung hinaus ausbauen.
+- [x] PHP-Lint, HTTP-Verhalten mit JSON/SQLite/MariaDB, API- und JSON-LD-Prüfungen sowie reproduzierbarer Pages-Demo-Build in GitHub Actions.
+- [ ] Für echte Installationen einen vom Demo-Deploy getrennten Release-, Sicherungs- und Rollback-Prozess dokumentieren. Live-Verifikation muss erwarteten Inhalt und kanonischen Host prüfen, nicht bloß HTTP 200.
 - [ ] Staging- und Produktionsumgebungen definieren und betreiben.
 - [ ] Container/Kubernetes, horizontale Skalierung und Multi-Region-Betrieb unterstützen.
 - [ ] Monitoring, Logging, APM und Uptime/SLA etablieren.
-- [ ] Dokumentation, Support und Community-Angebote ausbauen.
+- [x] [Dokumentationsverzeichnis](README.md) mit [Hilfe](help/README.md), Website-Vergleich und Roadmap anlegen.
+- [ ] Redaktionelle Hilfen, bebilderte Bedienwege, Fehlerdiagnose und Support-/Beitragsleitfäden ausbauen.
