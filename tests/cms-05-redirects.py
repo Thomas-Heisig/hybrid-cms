@@ -37,7 +37,7 @@ def exercise(root, sessions, env, php, backend):
     if driver in ("mysql", "sqlite"):
         cli(root, env, php, ["-r", """
 require 'app/storage.php';
-$db = $argv[1] === 'mysql' ? starter_mysql_connect(starter_mysql_target()) : starter_sqlite_connect();
+$db = $argv[1] === 'mysql' ? starterMysqlConnect(starterMysqlTarget()) : starterSqliteConnect();
 $db->exec('DROP TABLE cms_redirects');
 $db->exec('UPDATE starter_settings SET schema_version=3 WHERE id=1');
 """, driver])

@@ -95,7 +95,7 @@ def editor_snapshot(root, env, php, content_id):
     """Read the exact editor row from the active fixture backend without a write."""
     snapshot = cli(root, env, php, ["-r", """
 require 'app/starter.php';
-$store = starter_storage();
+$store = starterStorage();
 $id = (int) $argv[1];
 echo json_encode($id === 0 ? $store->contents(false) : $store->editorPage($id), JSON_THROW_ON_ERROR);
 """, str(content_id)])

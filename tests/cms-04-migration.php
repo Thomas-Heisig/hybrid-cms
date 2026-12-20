@@ -30,7 +30,7 @@ checkMigration(($publishedBefore['body'] ?? '') === 'Originalfassung' && $store-
 
 if ($driver === 'json') {
     starterLocked('content.lock',LOCK_EX,static function(): void {
-        $path = starterPrivate_file('content.json');
+        $path = starterPrivateFile('content.json');
         $state = starterReadJson($path);
         unset($state['cms_versions'],$state['cms_working_drafts'],$state['next_version_id']);
         foreach ($state['content'] as &$row) { unset($row['published_version_id']); }
@@ -59,8 +59,8 @@ checkMigration(($publicAfter['id'] ?? null) == $published && ($publicAfter['body
 checkMigration($store->publicContentSummary($published) !== null && $store->publicContentSummary($draft) === null,'API visibility changed');
 checkMigration($store->publicPage('legacy-draft') === null && $store->editorPage($draft) !== null,'Draft became public or was lost');
 checkMigration($store->structuredItem($structured,true)?->title === 'Bestehendes Thema','Migration changed previous CMS-03 contents');
-$before = $driver === 'json' ? file_get_contents(starterPrivate_file('content.json')) : null;
+$before = $driver === 'json' ? file_get_contents(starterPrivateFile('content.json')) : null;
 $store->migrateVersions();
 checkMigration($store->listVersions($published) === $publicVersion && $store->listVersions($draft) === $draftVersion,'Migration is not idempotent');
-checkMigration($driver !== 'json' || file_get_contents(starterPrivate_file('content.json')) === $before,'JSON changed on second migration');
+checkMigration($driver !== 'json' || file_get_contents(starterPrivateFile('content.json')) === $before,'JSON changed on second migration');
 echo "PASS CMS-04 migration ($driver)\n";

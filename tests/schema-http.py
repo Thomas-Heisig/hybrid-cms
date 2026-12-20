@@ -189,7 +189,7 @@ def main() -> None:
             throw new RuntimeException('Draft metadata escaped the public visibility filter.');
         }
         $example = ['body'=>'Nicht Teil der Metadaten.', 'body_format'=>'plain', 'excerpt'=>''];
-        $s = starter_storage();
+        $s = starterStorage();
         $s->save(0, 1, array_replace($example, ['slug'=>'oeffentlich','title'=>$argv[1],
             'excerpt'=>$argv[2],'type'=>'post','status'=>'published']));
         $s->save(0, 1, array_replace($example, ['slug'=>'beispielprojekt','title'=>'Projektübersicht',
