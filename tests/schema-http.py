@@ -18,17 +18,10 @@ from urllib.request import Request, urlopen
 
 
 ROOT = Path(__file__).resolve().parents[1]
-# Copy only the PHP runtime needed by public-page, preview, and editor entrypoints.
-RUNTIME = (
-    "app/bootstrap.php", "app/format.php", "app/accessibility.php", "app/visibility.php",
-    "app/content-model.php", "app/storage.php", "app/relations.php", "app/plugins.php",
-    "app/diff.php", "app/versions.php", "app/restore.php", "app/redirects.php",
-    "app/backup.php", "app/backup-integrity.php",
-    "app/admin-layout.php", "app/admin-workspace.php", "app/admin-structured.php", "app/views/admin-structured.php",
-    "app/calculator.php", "app/admin-calculator.php",
-    "app/starter.php", "app/preview.php", "public/index.php", "public/admin.php",
-    "public/preview.php", "bin/setup.php",
-)
+# The editor and public entrypoints share app/ modules. Copy the full runtime
+# directory so additions (including storage traits) are exercised, not omitted.
+# Keep the fixture webroot limited to the entrypoints under test.
+ENTRYPOINTS = ("public/index.php", "public/admin.php", "public/preview.php", "bin/setup.php")
 BASE = "https://cms.example.test/dokumentation/"
 TITLE = 'Ein Artikel </sCrIpT><span id="metadata-fixture">Test</span>'
 EXCERPT = 'Ein Auszug mit & und "Zitat".'
@@ -187,7 +180,8 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="cms-schema-http-") as directory:
         site = Path(directory)
         (site / "var").mkdir(mode=0o700)
-        for file in RUNTIME:
+        shutil.copytree(ROOT / "app", site / "app")
+        for file in ENTRYPOINTS:
             dst = site / file
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / file, dst)

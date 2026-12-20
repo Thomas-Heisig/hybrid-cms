@@ -147,6 +147,10 @@ def run_test(backend, php):
             check(f"media:{image_id}</code>" in editor and "variant=large&amp;preview=1" in editor,
                   "The media reference or variant preview links are missing.")
             image_directory = next((home / "var" / "media").iterdir())
+            check(re.fullmatch(r"[a-f0-9]{32}", image_directory.name) and
+                  {path.name for path in image_directory.iterdir()} ==
+                  {"original.png", "thumbnail.png", "medium.png", "large.png"},
+                  "Original and variants must share the private storage-key directory.")
             for variant in ("original", "thumbnail", "medium", "large"):
                 for method in ("GET", "HEAD"):
                     status, body, headers = request_bytes(
@@ -197,6 +201,8 @@ def run_test(backend, php):
                   "Draft media leaked through a published structured record.")
 
             perform_action(client, "publish-media", image_id, 1)
+            status, body, _ = request_bytes(guest, f"/media/{image_directory.name}/original.png")
+            check(status == 404 and body != PNG, "Published image gained a direct public file address.")
             for variant in ("thumbnail", "medium", "large"):
                 status, body, headers = request_bytes(client, f"/media.php?id={image_id}&variant={variant}")
                 check(status == 200 and body and headers.get_content_type() == "image/png"

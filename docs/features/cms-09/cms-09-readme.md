@@ -40,6 +40,31 @@ Die Auslieferung wählt eine Datei nur über Medien-ID und
 erlaubten Variantennamen aus. Antworten werden nicht öffentlich
 zwischengespeichert; PDFs erhalten `Content-Disposition: attachment`.
 
+## Medien aus bestehenden Websites einordnen
+
+- **Redaktionelle Ordnung:** Thema, Quelle, ursprüngliche URL und ggf. offene
+  Rechte in einer Importliste dokumentieren. Eine solche Liste und Rohimporte
+  bleiben außerhalb von `public/` und gehören nicht in veröffentlichte Pakete.
+  Alt-Text, geprüfte Urheberschaft und Nutzungsrecht als Medienmetadaten
+  pflegen; fehlende Angaben nicht erfinden.
+- **Speicherordnung:** Das CMS legt jede Originaldatei mit ihren Varianten in
+  einem eigenen Verzeichnis `var/media/<interner Speicherschlüssel>/` ab.
+  Ursprünglicher Dateiname und redaktionelles Thema sind keine Speicherpfade.
+  Dateien nicht manuell verschieben oder umbenennen. Inhalte verweisen auf
+  `media:ID`, nicht auf das private Verzeichnis. Auch nach Veröffentlichung
+  gibt es keinen direkten Dateilink dorthin.
+- **Altbestand:** Dateien unter `public/assets/images/` bleiben direkt
+  abrufbare Dateien und haben keinen CMS-09-Entwurfsstatus. Der Wechsel zur
+  Bibliothek ist ein bewusster Import: Medien erfassen, neue IDs zuordnen und
+  Referenzen umstellen. Die alte Adresse endet erst, wenn die alte Datei
+  entfernt oder gezielt umgeleitet wurde. Vor einem Massenimport die Größe
+  von Originalen **und Varianten** prüfen. Passt der Bestand nicht in das
+  16-MiB-Limit, Originale privat separat sichern und zunächst nur geeignete
+  Webfassungen in Erprobung übernehmen; nichts stillschweigend weglassen.
+- **Sicherung:** CMS-06 sichert die in CMS-09 geführten Dateien. Separate
+  öffentliche Dateien und die private Quellen-/Rechteliste sind zusätzlich
+  zu sichern.
+
 ## Sicherung und Migration
 
 Backups der Schema-Version 3 enthalten Metadaten, Versionsverlauf und alle
