@@ -8,6 +8,7 @@ require_once __DIR__ . '/../app/diff.php';
 require_once __DIR__ . '/../app/versions.php';
 require_once __DIR__ . '/../app/restore.php';
 require_once __DIR__ . '/../app/backup.php';
+require_once __DIR__ . '/../app/admin-structured.php';
 starterHeaders(true);
 
 function starter_action(string $action): void
@@ -85,10 +86,7 @@ try {
     $submitted = null;
     $releaseFromEditor = false;
     $manualChecks = ['keyboard' => false, 'focus' => false, 'mobile' => false];
-    $structuredForm = null;
-    $structuredFormRelations = [];
-    $structuredFormId = null;
-    $structuredFormVersion = null;
+    $structuredResult = [];
     $versionHistory = [];
     $restoreResult = null;
     $redirectNotice = '';
@@ -311,36 +309,9 @@ try {
                 http_response_code(422);
                 $error = $problem->getMessage();
             }
-        } elseif ($action === 'save-structured' && $authenticated) {
-            try {
-                $structuredForm = [
-                    'type' => starterText($_POST, 'structured_type', 16),
-                    'status' => starterText($_POST, 'structured_status', 16),
-                    'slug' => starterText($_POST, 'structured_slug', 100),
-                    'title' => starterText($_POST, 'structured_title', 180),
-                    'summary' => starterText($_POST, 'structured_summary', 1000),
-                    'body' => starterText($_POST, 'structured_body', 65536),
-                ];
-                $structuredFormId = filter_var($_POST['structured_id'] ?? null, FILTER_VALIDATE_INT);
-                $structuredFormVersion = filter_var($_POST['structured_version'] ?? null, FILTER_VALIDATE_INT);
-                $structuredFormRelations = $_POST['relations'] ?? [];
-                if (!is_array($structuredFormRelations) || $structuredFormId === false || $structuredFormId < 0 ||
-                    $structuredFormVersion === false || $structuredFormVersion < 0 ||
-                    ($structuredFormId === 0 && $structuredFormVersion !== 0) ||
-                    ($structuredFormId > 0 && $structuredFormVersion < 1)) {
-                    throw new InvalidArgumentException('Bitte Datensatz und Beziehungen prüfen.');
-                }
-                $structuredFormId = $store->saveStructuredItem(
-                    $structuredFormId,
-                    $structuredFormVersion,
-                    $structuredForm,
-                    $structuredFormRelations,
-                );
-                redirect('admin.php?strukturiert=' . $structuredFormId);
-            } catch (InvalidArgumentException $problem) {
-                http_response_code(422);
-                $error = $problem->getMessage();
-            }
+        } elseif ($authenticated && \HybridCms\AdminStructured\isAction($action)) {
+            $structuredResult = \HybridCms\AdminStructured\handleAction($store, $action, $_POST);
+            $error = $structuredResult['error'];
         } else {
             http_response_code(403);
             $error = 'Aktion nicht erlaubt.';
@@ -668,115 +639,10 @@ $publicTarget = $slug !== null ? $store->publicPage($slug) : null;
 <button>Importieren</button>
 </form>
 </section>
-<section class="structured-editor" id="cms03" aria-labelledby="cms03-title">
-<h2 id="cms03-title">CMS-03 · Typen, Themen und Beziehungen</h2>
-<p>Verknüpfungen speichern ausschließlich Datensatz-IDs. Zurückgezogene Ziele bleiben hier sichtbar und werden in öffentlichen Abrufen ausgeblendet.</p>
-<p><a href="admin.php?strukturiert=0">Neuen strukturierten Datensatz anlegen</a></p>
-<h3>Strukturierte Datensätze</h3>
-<?php $structuredItems = $store->structuredItems(false); ?>
-<?php if ($structuredItems === []): ?>
-<p>Noch keine strukturierten Datensätze angelegt.</p>
-<?php else: ?>
-<ul class="starter-list">
-<?php foreach ($structuredItems as $structuredItem): ?>
-<li><a href="admin.php?strukturiert=<?= $structuredItem->id ?>"><?= h($structuredItem->title) ?></a>
-(<?= h($structuredItem->type->value) ?> · <?= h(match ($structuredItem->status) {
-    \HybridCms\Content\ContentStatus::published => 'Veröffentlicht',
-    \HybridCms\Content\ContentStatus::withdrawn => 'Zurückgezogen',
-    \HybridCms\Content\ContentStatus::draft => 'Entwurf',
-}) ?>)
-<?php $editorEdges = \HybridCms\Content\getEditorRelations($structuredItem->id); ?>
-<?php if ($editorEdges): ?><ul>
-<?php foreach ($editorEdges as $editorEdge): ?>
-<li><?= h($editorEdge['relation']->type->value) ?> →
-<?php if ($editorEdge['item'] === null): ?>fehlender Datensatz
-<?php else: ?>
-<?= h($editorEdge['item']->title) ?>
-(<?= h($editorEdge['item']->type->value) ?> · <?= h($editorEdge['item']->status->value) ?>)
-<?php if ($editorEdge['item']->status === \HybridCms\Content\ContentStatus::withdrawn): ?>
-<strong>Hinweis: verknüpfter Datensatz ist zurückgezogen.</strong>
-<?php endif; ?>
-<?php endif; ?>
-</li>
-<?php endforeach; ?>
-</ul><?php endif; ?>
-</li>
-<?php endforeach; ?>
-</ul>
-<?php endif; ?>
 <?php
-$requestedStructuredId = filter_var($_GET['strukturiert'] ?? null, FILTER_VALIDATE_INT);
-$requestedStructuredId = $structuredFormId ?? ($requestedStructuredId === false ? null : $requestedStructuredId);
-$selectedStructured = $requestedStructuredId !== null && $requestedStructuredId > 0
-    ? $store->structuredItem($requestedStructuredId, false) : null;
-$structuredValues = $structuredForm ?? ($selectedStructured?->toArray() ?? [
-    'type' => 'service', 'status' => 'draft', 'slug' => '', 'title' => '', 'summary' => '', 'body' => '',
-]);
-$selectedStructuredId = $requestedStructuredId ?? 0;
-$selectedStructuredVersion = $structuredFormVersion ?? ($selectedStructured?->version ?? 0);
-$selectedEdges = $selectedStructuredId > 0 ? \HybridCms\Content\getEditorRelations($selectedStructuredId) : [];
-$selectedIds = [];
-foreach ($selectedEdges as $editorEdge) {
-    $selectedIds[$editorEdge['relation']->type->value][] = $editorEdge['relation']->targetId;
-}
-$relationTargets = [
-    'belongsTo' => [\HybridCms\Content\StructuredType::topic],
-    'references' => [\HybridCms\Content\StructuredType::reference],
-    'partOf' => [\HybridCms\Content\StructuredType::project, \HybridCms\Content\StructuredType::chapter],
-    'cites' => [\HybridCms\Content\StructuredType::source],
-    'relatedTo' => \HybridCms\Content\StructuredType::cases(),
-];
+$structuredView = \HybridCms\AdminStructured\viewState($store, $_GET, $structuredResult);
+require __DIR__ . '/../app/views/admin-structured.php';
 ?>
-<h3><?= $selectedStructuredId > 0 ? 'Strukturierten Datensatz ändern' : 'Strukturierten Datensatz anlegen' ?></h3>
-<form method="post" class="starter-form">
-<?php starter_action('save-structured'); ?>
-<input type="hidden" name="structured_id" value="<?= $selectedStructuredId ?>">
-<input type="hidden" name="structured_version" value="<?= $selectedStructuredVersion ?>">
-<label>Titel<input name="structured_title" value="<?= h($structuredValues['title']) ?>" maxlength="180" required></label>
-<label>Adresse<input name="structured_slug" value="<?= h($structuredValues['slug']) ?>" maxlength="100" pattern="[a-z0-9]+(-[a-z0-9]+)*" required <?= $selectedStructuredId > 0 ? 'readonly' : '' ?>></label>
-<label>Kurzbeschreibung<textarea name="structured_summary" maxlength="1000"><?= h($structuredValues['summary']) ?></textarea></label>
-<label>Text<textarea name="structured_body" rows="10" maxlength="65536"><?= h($structuredValues['body']) ?></textarea></label>
-<label>Typ<select name="structured_type">
-<?php foreach (\HybridCms\Content\StructuredType::cases() as $option): ?>
-<option value="<?= h($option->value) ?>" <?= $structuredValues['type'] === $option->value ? 'selected' : '' ?>><?= h(ucfirst($option->value)) ?></option>
-<?php endforeach; ?>
-</select></label>
-<label>Status<select name="structured_status">
-<?php foreach (\HybridCms\Content\ContentStatus::cases() as $option): ?>
-<option value="<?= h($option->value) ?>" <?= $structuredValues['status'] === $option->value ? 'selected' : '' ?>><?= h(match ($option) {
-    \HybridCms\Content\ContentStatus::published => 'Veröffentlicht',
-    \HybridCms\Content\ContentStatus::withdrawn => 'Zurückgezogen',
-    \HybridCms\Content\ContentStatus::draft => 'Entwurf',
-}) ?></option>
-<?php endforeach; ?>
-</select></label>
-<h4>Beziehungen (Ziele bleiben IDs, keine Textkopien)</h4>
-<?php foreach ($relationTargets as $relationName => $allowedTypes): ?>
-<fieldset class="relation-picker">
-<legend><?= h($relationName) ?></legend>
-<?php
-$options = array_values(array_filter(
-    $structuredItems,
-    static fn(\HybridCms\Content\StructuredItem $candidate): bool =>
-        $candidate->id !== $selectedStructuredId && in_array($candidate->type, $allowedTypes, true),
-));
-?>
-<?php if ($options === []): ?><p>Keine passenden Ziele vorhanden.</p><?php else: ?>
-<?php foreach ($options as $option): ?>
-<label class="relation-option"><input type="checkbox" name="relations[<?= h($relationName) ?>][]" value="<?= $option->id ?>"
-<?= in_array($option->id, $selectedIds[$relationName] ?? [], true) ? 'checked' : '' ?>>
-<?= h($option->title) ?> (<?= h($option->type->value) ?> · <?= h($option->status->value) ?>)
-<?php if ($option->status === \HybridCms\Content\ContentStatus::withdrawn): ?>
-<strong>Zurückgezogen – bleibt im Editor sichtbar, wird öffentlich ausgefiltert.</strong>
-<?php endif; ?>
-</label>
-<?php endforeach; ?>
-<?php endif; ?>
-</fieldset>
-<?php endforeach; ?>
-<button>Strukturierten Datensatz speichern</button>
-</form>
-</section>
 <?php
     }
     starterEnd();

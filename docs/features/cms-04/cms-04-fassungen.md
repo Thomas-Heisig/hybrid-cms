@@ -22,7 +22,13 @@ Bestehende Installationen mit JSON, SQLite oder MySQL/MariaDB werden einmalig vo
 php bin/migrate-cms04.php
 ```
 
-Für neu eingerichtete Installationen und die statische Pages-Demo entfällt die Migration. Die Versionshistorie betrifft klassische Seiten, Beiträge und Projekte; CMS-03-Inhalte und ihre Beziehungen haben weiterhin ihren eigenen Editor.
+Für neu eingerichtete Installationen und die statische Pages-Demo entfällt die Migration. Für vorhandene strukturierte Datensätze (Leistungen, Referenzen, Projekte, Kapitel, Quellen und Themen) und deren Beziehungen gibt es einen getrennten Migrationslauf, nachdem die bisherigen Speichermigrationen durchgeführt wurden:
+
+```sh
+php bin/migrate-cms04-structured.php
+```
+
+Bis die getrennte Migration abgeschlossen ist, bleibt der vorhandene öffentliche Bestand verfügbar; die strukturierte Redaktion erlaubt noch keine Änderungen.
 
 ## Vergleich
 
@@ -41,3 +47,11 @@ Wenn der aktuelle Arbeitsentwurf seit seiner Basisfassung verändert wurde, meld
 - [x] Wiederherstellung erstellt nur einen Entwurf.
 - [x] Wiederherstellung verändert weder Status noch öffentliche Schnappschussreferenz.
 - [x] Zwischenzeitliche Arbeitsentwurfsänderungen lösen einen Konflikt aus.
+
+## Strukturierte Redaktion
+
+- **Als Arbeitsentwurf speichern** ändert Texte, Typ und verknüpfte Datensatz-IDs nur in der Redaktion. Die sichtbare Fassung und ihre Themen/Beziehungen bleiben unverändert.
+- **Gespeicherten Arbeitsentwurf veröffentlichen** gibt genau die zuletzt gespeicherte Arbeitsfassung frei. Nicht gespeicherte Formulareingaben werden nicht veröffentlicht.
+- **Öffentliche Fassung zurückziehen** entfernt den Datensatz samt öffentlicher Verknüpfung. Redaktioneller Stand und Fassungsverlauf bleiben erhalten.
+- **Fassungen vergleichen** zeigt Unterschiede in Text, Kurzbeschreibung, Typ und verknüpften IDs. **Als Arbeitsentwurf wiederherstellen** erzeugt eine weitere Fassung; die öffentliche Referenz bleibt auf dem bisherigen Stand.
+- Änderungen in einem zweiten Fenster führen bei einem älteren Formular zu einer Konfliktmeldung. Die Redaktion kann die aktuellen Daten öffnen; überschriebene Änderungen gibt es nicht.
