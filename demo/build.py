@@ -25,7 +25,7 @@ ARTICLES = {
     "erste-inhalte": ("erste-inhalte.html", "Eine Website, ein Inhaltsbestand"),
     "projekt-notiz": ("projekt-notiz.html", "Projekt: Lesbare Themenseiten"),
 }
-ARTIFACT = {"index.html", ".nojekyll", *CSS, *(value[0] for value in ARTICLES.values())}
+ARTIFACT = {"index.html", ".nojekyll", "LICENSE.txt", *CSS, *(value[0] for value in ARTICLES.values())}
 DEMO_SENTENCE = "Öffentliche Lese-Demo mit fiktiven Inhalten. Diese Version hat keine Redaktion und speichert keine Eingaben."
 FORBIDDEN_FIXTURE = re.compile(r"(?:PRIVATE|DRAFT)_FIXTURE|interner-testentwurf", re.I)
 
@@ -172,6 +172,13 @@ def render_demo():
                 server.wait(timeout=5)
         for css in CSS:
             files[css] = (site / "public" / css).read_bytes()
+    license_path = ROOT / "LICENSE"
+    require(license_path.is_file() and license_path.resolve() == license_path,
+            "Die öffentliche MIT-Lizenz fehlt.")
+    license_text = license_path.read_bytes()
+    require(license_text.decode("utf-8").startswith("MIT License\n") and len(license_text) < 16000,
+            "Unerwarteter Lizenztext im Demo-Paket.")
+    files["LICENSE.txt"] = license_text
     check_artifact(files)
     return files
 

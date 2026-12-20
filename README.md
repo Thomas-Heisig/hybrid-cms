@@ -1,5 +1,9 @@
 # Hybrid CMS
 
+[![PHP syntax](https://github.com/Thomas-Heisig/hybrid-cms/actions/workflows/php-lint.yml/badge.svg)](https://github.com/Thomas-Heisig/hybrid-cms/actions/workflows/php-lint.yml)
+[![PHP 8.3+](https://img.shields.io/badge/PHP-8.3%2B-777BB4?logo=php&logoColor=white)](https://www.php.net/)
+[![License: MIT](https://img.shields.io/github/license/Thomas-Heisig/hybrid-cms)](LICENSE)
+
 Kleine PHP-Redaktion mit öffentlicher HTML-Ausgabe und einem wählbaren Speicher pro Installation. Dieses Repository enthält die neutrale Entwicklungsvorlage und keine Daten einer bestehenden Website.
 
 Voraussetzung: PHP 8.3+ mit mbstring sowie die Erweiterung für den gewählten Speicher.
@@ -22,7 +26,7 @@ Nur `public/` darf der Dokumentenstamm sein. `app/`, `bin/` und `var/` bleiben a
 
 ## Öffentliche Lese-Demo
 
-Die [GitHub-Pages-Demo](https://thomas-heisig.github.io/hybrid-cms/) zeigt die tatsächliche öffentliche PHP-Ansicht als statischen Export mit fiktiven Beispielinhalten. Sie ist **keine laufende PHP-Installation**: Anmeldung, Redaktion und Schreibfunktionen stehen nur in einer eigenen Installation zur Verfügung. Pages enthält nur HTML und CSS, keine Datenbank, Zugangsdaten, Entwürfe oder PHP-Dateien.
+Die [GitHub-Pages-Demo](https://thomas-heisig.github.io/hybrid-cms/) zeigt die tatsächliche öffentliche PHP-Ansicht als statischen Export mit fiktiven Beispielinhalten. Sie ist **keine laufende PHP-Installation**: Anmeldung, Redaktion und Schreibfunktionen stehen nur in einer eigenen Installation zur Verfügung. Pages enthält nur HTML, CSS und den MIT-Lizenzhinweis, keine Datenbank, Zugangsdaten, Entwürfe oder PHP-Dateien.
 
 Lokal reproduzieren (Python 3 und PHP wie oben):
 
@@ -52,4 +56,8 @@ Dies sind Optionen für **Neuinstallationen**. Eine bestehende Site wird damit n
 
 ## Entwicklungsstand
 
-Die REST-Lese-API und Schema.org-Ausgabe sollen dieselben freigegebenen Inhalte wie die Website verwenden. Sie sind in diesem neutralen Startstand noch nicht enthalten. Es gibt keine automatische Veröffentlichung auf einer produktiven Website. Für diesen Stand ist keine Open-Source-Lizenz festgelegt.
+Die REST-Lese-API und Schema.org-Ausgabe sollen dieselben freigegebenen Inhalte wie die Website verwenden. Sie sind in diesem neutralen Startstand noch nicht enthalten. Es gibt keine automatische Veröffentlichung auf einer produktiven Website.
+
+## Credits
+
+Maintained by [Thomas Heisig](https://github.com/Thomas-Heisig). See [LICENSE](LICENSE) for license terms.
