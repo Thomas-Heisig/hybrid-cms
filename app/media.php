@@ -86,6 +86,15 @@ function normalizeState(array $state): array
         validateItem($entry['snapshot']);
         $versionIds[$entry['id']] = $versionNumbers[$entry['media_id']][$entry['version_number']] = true;
     }
+    $snapshotByItemVersion = [];
+    foreach ($state['versions'] as $entry) {
+        $snapshotByItemVersion[$entry['media_id']][$entry['version_number']] = $entry['snapshot'];
+    }
+    foreach ($state['items'] as $entry) {
+        if (($snapshotByItemVersion[$entry['id']][$entry['version']] ?? null) !== $entry) {
+            throw new StorageException('CMS-09-Medienfassung und aktueller Datensatz stimmen nicht überein.');
+        }
+    }
     $maxId = $itemIds === [] ? 0 : max(array_keys($itemIds));
     $maxVersionId = $versionIds === [] ? 0 : max(array_keys($versionIds));
     if ($state['next_id'] <= $maxId || $state['next_version_id'] <= $maxVersionId) {

@@ -26,6 +26,10 @@ try {
         }
     }
     $store = starterStorage();
+    if ($store->mediaState() === null) {
+        http_response_code(404);
+        exit;
+    }
     $item = \HybridCms\Media\item($store, $id, !$preview);
     $file = $item === null ? null : \HybridCms\Media\fileFor($item, $variant, $preview);
     if ($file === null) {
