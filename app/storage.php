@@ -233,6 +233,10 @@ interface StarterStorage // NOSONAR - CMS storage contract intentionally exposes
     public function importRedirectCsv(string $csv): array;
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function migrateRedirects(): void;
+    public function exportSnapshot(array $options): array;
+    public function restoreSnapshot(array $backup, array $options): array;
+    public function backupStatus(): array;
+    public function backupStorageName(): string;
 }
 
 function starterAssertPublicWindow(int $after, int $limit, ?string $type): void
@@ -761,6 +765,108 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
     }
 
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
+    public function exportSnapshot(array $options): array
+    {
+        return $this->access(false, static function(array $s) use ($options): array {
+            $content = [];
+            if (($options['contents'] ?? true)) {
+                foreach ($s['content'] as $row) {
+                    if (!($options['drafts'] ?? true) && ($row['status'] ?? '') !== 'published') {
+                        continue;
+                    }
+                    $content[] = $row;
+                }
+            }
+            $structured = ($options['relations'] ?? true) ? ($s['structured_content'] ?? []) : [];
+            $relations = ($options['relations'] ?? true) ? ($s['structured_relations'] ?? []) : [];
+            $versions = ($options['versions'] ?? true) ? ($s['cms_versions'] ?? []) : [];
+            $working = ($options['drafts'] ?? true) ? ($s['cms_working_drafts'] ?? []) : [];
+            $redirects = ($options['redirects'] ?? true) ? ($s['cms_redirects'] ?? []) : [];
+            return [
+                'content' => $content,
+                'structured_content' => $structured,
+                'structured_relations' => $relations,
+                'versions' => $versions,
+                'working_drafts' => $working,
+                'redirects' => $redirects,
+            ];
+        });
+    }
+
+    public function restoreSnapshot(array $backup, array $options): array
+    {
+        return $this->access(true, static function(array &$s) use ($backup): array {
+            $hasContent = count($s['content']) > 0 || count($s['structured_content'] ?? []) > 0 ||
+                count($s['cms_versions'] ?? []) > 0 || count($s['cms_working_drafts'] ?? []) > 0 ||
+                count($s['cms_redirects'] ?? []) > 0 || count($s['structured_relations'] ?? []) > 0;
+            if ($hasContent) {
+                throw new InvalidArgumentException('Das Ziel ist nicht leer; Wiederherstellung wurde abgebrochen.');
+            }
+            $data = $backup['data'] ?? [];
+            $content = $data['content'] ?? [];
+            $structured = $data['structured_content'] ?? [];
+            $relations = $data['structured_relations'] ?? [];
+            $versions = $data['versions'] ?? [];
+            $working = $data['working_drafts'] ?? [];
+            $redirects = $data['redirects'] ?? [];
+            $s['content'] = is_array($content) ? array_values($content) : [];
+            $s['structured_content'] = is_array($structured) ? array_values($structured) : [];
+            $s['structured_relations'] = is_array($relations) ? array_values($relations) : [];
+            $s['cms_versions'] = is_array($versions) ? array_values($versions) : [];
+            $s['cms_working_drafts'] = is_array($working) ? $working : [];
+            $s['cms_redirects'] = is_array($redirects) ? array_values($redirects) : [];
+            $contentIds = array_map(static fn(array $row): int => (int)($row['id'] ?? 0), $s['content']);
+            $s['next_id'] = count($contentIds) > 0 ? max($contentIds) + 1 : 1;
+            $structuredIds = array_map(static fn(array $row): int => (int)($row['id'] ?? 0), $s['structured_content']);
+            $s['next_structured_id'] = count($structuredIds) > 0 ? max($structuredIds) + 1 : 1;
+            $versionIds = array_map(static fn(array $row): int => (int)($row['id'] ?? 0), $s['cms_versions']);
+            $s['next_version_id'] = count($versionIds) > 0 ? max($versionIds) + 1 : 1;
+            $redirectIds = array_map(static fn(array $row): int => (int)($row['id'] ?? 0), $s['cms_redirects']);
+            $s['next_redirect_id'] = count($redirectIds) > 0 ? max($redirectIds) + 1 : 1;
+            $siteName = $backup['settings']['site_name'] ?? null;
+            if (is_string($siteName) && $siteName !== '') { $s['name'] = $siteName; }
+            $counts = [
+                'content' => count($s['content']),
+                'structured_content' => count($s['structured_content']),
+                'relations' => count($s['structured_relations']),
+                'versions' => count($s['cms_versions']),
+                'redirects' => count($s['cms_redirects']),
+            ];
+            return ['restored'=>true,'target'=>'json','counts'=>$counts];
+        });
+    }
+
+    public function backupStatus(): array
+    {
+        $snapshot = $this->exportSnapshot(['contents'=>true,'drafts'=>true,'versions'=>true,'relations'=>true,'redirects'=>true,'settings'=>true]);
+        $status = ['draft'=>0,'published'=>0,'withdrawn'=>0];
+        foreach ($snapshot['content'] as $row) {
+            $key = (string)($row['status'] ?? '');
+            if (isset($status[$key])) { $status[$key]++; }
+        }
+        foreach ($snapshot['structured_content'] as $row) {
+            $key = (string)($row['status'] ?? '');
+            if (isset($status[$key])) { $status[$key]++; }
+        }
+        return [
+            'storage'=>'json',
+            'schema_version'=>1,
+            'counts'=>[
+                'content'=>count($snapshot['content']),
+                'structured_content'=>count($snapshot['structured_content']),
+                'relations'=>count($snapshot['structured_relations']),
+                'versions'=>count($snapshot['versions']),
+                'redirects'=>count($snapshot['redirects']),
+            ],
+            'status'=>$status,
+        ];
+    }
+
+    public function backupStorageName(): string
+    {
+        return 'json';
+    }
+
     public function migrateRedirects(): void
     {
         $this->access(true, static function(array &$s): void {
@@ -1505,6 +1611,148 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
     }
 
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
+    public function exportSnapshot(array $options): array
+    {
+        self::cms04Schema($this->pdo,$this->mysql);
+        self::cms05Schema($this->pdo,$this->mysql);
+        self::structuredSchema($this->pdo,$this->mysql);
+        $content = [];
+        if (($options['contents'] ?? true)) {
+            $sql = 'SELECT id,type,title,excerpt,body,published_at,status,slug,body_format,version,published_version_id FROM content';
+            if (!($options['drafts'] ?? true)) { $sql .= " WHERE status='published'"; }
+            $content = $this->pdo->query($sql)->fetchAll();
+        }
+        return [
+            'content'=>$content,
+            'structured_content'=>($options['relations'] ?? true)?$this->pdo->query('SELECT * FROM cms_structured_content')->fetchAll():[],
+            'structured_relations'=>($options['relations'] ?? true)?$this->pdo->query('SELECT * FROM cms_structured_relations')->fetchAll():[],
+            'versions'=>($options['versions'] ?? true)?$this->pdo->query('SELECT * FROM cms_content_versions')->fetchAll():[],
+            'working_drafts'=>($options['drafts'] ?? true)?$this->pdo->query('SELECT * FROM cms_working_drafts')->fetchAll():[],
+            'redirects'=>($options['redirects'] ?? true)?$this->pdo->query('SELECT * FROM cms_redirects')->fetchAll():[],
+        ];
+    }
+
+    public function restoreSnapshot(array $backup, array $options): array
+    {
+        $data = $backup['data'] ?? [];
+        return $this->write(function(array $state) use ($data): array {
+            self::cms04Schema($this->pdo,$this->mysql);
+            self::cms05Schema($this->pdo,$this->mysql);
+            self::structuredSchema($this->pdo,$this->mysql);
+            $counts = [
+                'content'=>$this->pdo->query('SELECT COUNT(*) FROM content')->fetchColumn(),
+                'structured_content'=>$this->pdo->query('SELECT COUNT(*) FROM cms_structured_content')->fetchColumn(),
+                'relations'=>$this->pdo->query('SELECT COUNT(*) FROM cms_structured_relations')->fetchColumn(),
+                'versions'=>$this->pdo->query('SELECT COUNT(*) FROM cms_content_versions')->fetchColumn(),
+                'working_drafts'=>$this->pdo->query('SELECT COUNT(*) FROM cms_working_drafts')->fetchColumn(),
+                'redirects'=>$this->pdo->query('SELECT COUNT(*) FROM cms_redirects')->fetchColumn(),
+            ];
+            foreach ($counts as $tableCount) {
+                if ((int)$tableCount !== 0) {
+                    throw new InvalidArgumentException('Das Ziel ist nicht leer; Wiederherstellung wurde abgebrochen.');
+                }
+            }
+            $content = is_array($data['content'] ?? null) ? $data['content'] : [];
+            foreach ($content as $row) {
+                $q = $this->pdo->prepare(
+                    'INSERT INTO content (id,type,title,excerpt,body,published_at,status,slug,body_format,version,published_version_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)'
+                );
+                $q->execute([
+                    (int)$row['id'],(string)$row['type'],(string)$row['title'],(string)$row['excerpt'],
+                    (string)$row['body'],(string)$row['published_at'],(string)$row['status'],(string)$row['slug'],
+                    (string)($row['body_format'] ?? 'plain'),(int)$row['version'],
+                    $row['published_version_id'] !== null ? (int)$row['published_version_id'] : null,
+                ]);
+            }
+            $structured = is_array($data['structured_content'] ?? null) ? $data['structured_content'] : [];
+            foreach ($structured as $row) {
+                $q = $this->pdo->prepare(
+                    'INSERT INTO cms_structured_content (id,type,status,created_at,updated_at,slug,title,summary,body,version) VALUES (?,?,?,?,?,?,?,?,?,?)'
+                );
+                $q->execute([
+                    (int)$row['id'],(string)$row['type'],(string)$row['status'],(string)$row['created_at'],
+                    (string)$row['updated_at'],(string)$row['slug'],(string)$row['title'],
+                    (string)$row['summary'],(string)$row['body'],(int)$row['version'],
+                ]);
+            }
+            $relations = is_array($data['structured_relations'] ?? null) ? $data['structured_relations'] : [];
+            foreach ($relations as $row) {
+                $q = $this->pdo->prepare('INSERT INTO cms_structured_relations (source_id,relation_type,target_id) VALUES (?,?,?)');
+                $q->execute([(int)$row['source_id'],(string)$row['relation_type'],(int)$row['target_id']]);
+            }
+            $versions = is_array($data['versions'] ?? null) ? $data['versions'] : [];
+            foreach ($versions as $row) {
+                $snapshot = is_string($row['snapshot'] ?? null) ? $row['snapshot'] : json_encode($row['snapshot'] ?? [],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
+                $q = $this->pdo->prepare(
+                    'INSERT INTO cms_content_versions (id,content_id,version_number,created_at,change_summary,snapshot,updated_by,published) VALUES (?,?,?,?,?,?,?,?)'
+                );
+                $q->execute([
+                    (int)$row['id'],(int)$row['content_id'],(int)$row['version_number'],(string)$row['created_at'],
+                    (string)$row['change_summary'],$snapshot,(string)($row['updated_by'] ?? 'admin'),
+                    ($row['published'] ?? false)?1:0,
+                ]);
+            }
+            $working = is_array($data['working_drafts'] ?? null) ? $data['working_drafts'] : [];
+            foreach ($working as $row) {
+                $snapshot = is_string($row['snapshot'] ?? null) ? $row['snapshot'] : json_encode($row['snapshot'] ?? [],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
+                $q = $this->pdo->prepare(
+                    'INSERT INTO cms_working_drafts (content_id,base_version_id,snapshot,updated_at,updated_by,conflict_marker) VALUES (?,?,?,?,?,?)'
+                );
+                $q->execute([
+                    (int)$row['content_id'],$row['base_version_id'] !== null?(int)$row['base_version_id']:null,
+                    $snapshot,(string)$row['updated_at'],(string)$row['updated_by'],(string)($row['conflict_marker'] ?? ''),
+                ]);
+            }
+            $redirects = is_array($data['redirects'] ?? null) ? $data['redirects'] : [];
+            foreach ($redirects as $row) {
+                $q = $this->pdo->prepare(
+                    'INSERT INTO cms_redirects (id,old_path,new_path,created_at,source) VALUES (?,?,?,?,?)'
+                );
+                $q->execute([
+                    (int)$row['id'],(string)$row['old_path'],(string)$row['new_path'],
+                    (string)$row['created_at'],(string)$row['source'],
+                ]);
+            }
+            $counts = [
+                'content'=>count($content),
+                'structured_content'=>count($structured),
+                'relations'=>count($relations),
+                'versions'=>count($versions),
+                'redirects'=>count($redirects),
+            ];
+            return ['restored'=>true,'target'=>$this->mysql?'mysql':'sqlite','counts'=>$counts];
+        });
+    }
+
+    public function backupStatus(): array
+    {
+        $snapshot = $this->exportSnapshot(['contents'=>true,'drafts'=>true,'versions'=>true,'relations'=>true,'redirects'=>true,'settings'=>true]);
+        $status = ['draft'=>0,'published'=>0,'withdrawn'=>0];
+        foreach ($snapshot['content'] as $row) {
+            $key=(string)$row['status']; if(isset($status[$key])){$status[$key]++;}
+        }
+        foreach ($snapshot['structured_content'] as $row) {
+            $key=(string)$row['status']; if(isset($status[$key])){$status[$key]++;}
+        }
+        return [
+            'storage'=>$this->mysql?'mysql':'sqlite',
+            'schema_version'=>1,
+            'counts'=>[
+                'content'=>count($snapshot['content']),
+                'structured_content'=>count($snapshot['structured_content']),
+                'relations'=>count($snapshot['structured_relations']),
+                'versions'=>count($snapshot['versions']),
+                'redirects'=>count($snapshot['redirects']),
+            ],
+            'status'=>$status,
+        ];
+    }
+
+    public function backupStorageName(): string
+    {
+        return $this->mysql?'mysql':'sqlite';
+    }
+
     public function migrateRedirects(): void
     {
         $migrate = function(array $state): void {

@@ -7,6 +7,7 @@ require_once __DIR__ . '/../app/relations.php';
 require_once __DIR__ . '/../app/diff.php';
 require_once __DIR__ . '/../app/versions.php';
 require_once __DIR__ . '/../app/restore.php';
+require_once __DIR__ . '/../app/backup.php';
 starter_headers(true);
 
 function starter_action(string $action): void
@@ -91,6 +92,8 @@ try {
     $versionHistory = [];
     $restoreResult = null;
     $redirectNotice = '';
+    $backupValidation = null;
+    $backupImportResult = null;
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         check_csrf();
         $action = $_POST['action'] ?? '';
@@ -112,6 +115,69 @@ try {
             $_SESSION = [];
             session_destroy();
             redirect('admin.php');
+        } elseif ($action === 'export-backup' && $authenticated) {
+            $options = [
+                'contents' => ($_POST['backup_contents'] ?? null) === '1',
+                'drafts' => ($_POST['backup_drafts'] ?? null) === '1',
+                'versions' => ($_POST['backup_versions'] ?? null) === '1',
+                'relations' => ($_POST['backup_relations'] ?? null) === '1',
+                'redirects' => ($_POST['backup_redirects'] ?? null) === '1',
+                'settings' => true,
+            ];
+            $backup = \HybridCms\Backup\exportBackup($store, $options);
+            $_SESSION['cms06_last_export'] = gmdate('c');
+            header('Content-Type: application/json; charset=UTF-8');
+            header('Content-Disposition: attachment; filename="hybrid-cms-backup-' . gmdate('Ymd-His') . '.json"');
+            header('Cache-Control: no-store');
+            echo json_encode($backup, JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
+            exit;
+        } elseif ($action === 'validate-backup' && $authenticated) {
+            $raw = '';
+            $posted = $_POST['backup_json'] ?? null;
+            if (is_string($posted) && trim($posted) !== '') {
+                $raw = trim($posted);
+            } elseif (isset($_FILES['backup_file']) && is_array($_FILES['backup_file']) &&
+                ($_FILES['backup_file']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+                $tmp = $_FILES['backup_file']['tmp_name'] ?? '';
+                if (is_string($tmp) && is_uploaded_file($tmp)) {
+                    $loaded = file_get_contents($tmp, false, null, 0, 33554433);
+                    if (is_string($loaded) && strlen($loaded) <= 33554432) { $raw = $loaded; }
+                }
+            }
+            try {
+                if ($raw === '') { throw new InvalidArgumentException('Keine Backup-Datei ausgewählt.'); }
+                $backup = json_decode($raw, true, 64, JSON_THROW_ON_ERROR);
+                if (!is_array($backup)) { throw new InvalidArgumentException('Backup ist keine JSON-Struktur.'); }
+                $backupValidation = \HybridCms\Backup\validateBackup($backup);
+                $_SESSION['cms06_backup'] = $backup;
+            } catch (JsonException|InvalidArgumentException $problem) {
+                http_response_code(422);
+                $error = $problem->getMessage();
+                $backupValidation = ['valid'=>false,'problems'=>[['severity'=>'error','message'=>$problem->getMessage(),'fixHint'=>'Eine gültige CMS-06-Backup-Datei verwenden.']],'counts'=>[]];
+            }
+        } elseif ($action === 'restore-backup' && $authenticated) {
+            $backup = $_SESSION['cms06_backup'] ?? null;
+            if (!is_array($backup)) {
+                http_response_code(422);
+                $error = 'Zuerst das Backup prüfen.';
+            } else {
+                $validation = \HybridCms\Backup\validateBackup($backup);
+                if (!$validation['valid']) {
+                    http_response_code(422);
+                    $error = 'Wiederherstellung abgebrochen: ' . implode(' ', array_column($validation['problems'], 'message'));
+                } elseif (($_POST['confirm_empty'] ?? null) !== '1') {
+                    http_response_code(422);
+                    $error = 'Wiederherstellung benötigt eine ausdrückliche Bestätigung des leeren Zielspeichers.';
+                } else {
+                    try {
+                        $backupImportResult = \HybridCms\Backup\importBackup($store, $backup, ['target_must_be_empty'=>true]);
+                        unset($_SESSION['cms06_backup']);
+                    } catch (Throwable $problem) {
+                        http_response_code(422);
+                        $error = 'Wiederherstellung abgebrochen: ' . $problem->getMessage();
+                    }
+                }
+            }
         } elseif ($action === 'save-redirect' && $authenticated) {
             try {
                 $redirectId = filter_var($_POST['redirect_id'] ?? 0, FILTER_VALIDATE_INT);
@@ -475,6 +541,68 @@ Alt-Text: <?= h(match ($image->altStatus) {
 <div class="release-preview"><?= \HybridCms\Accessibility\renderSafePreview($releaseHtml, $releaseFromEditor ? 1024 * 1024 : 65536) ?></div>
 <p>Aktive Inhalte und externe Bildquellen werden in der Vorschau nicht geladen.</p>
 </section>
+<?php endif; ?>
+</section>
+<section class="backup-admin" id="cms06" aria-labelledby="cms06-title">
+<h2 id="cms06-title">CMS-06 · Sicherung, Wiederherstellung und Speicherwechsel</h2>
+<p><strong>Aktiver Speicher:</strong> <?= h($store->backupStorageName()) ?></p>
+<?php $backupStatus = $store->backupStatus(); ?>
+<p>Letzter Export: <?= h(is_string($_SESSION['cms06_last_export'] ?? null) ? $_SESSION['cms06_last_export'] : 'in dieser Sitzung noch keiner') ?></p>
+<p>Datensätze: <?= (int)$backupStatus['counts']['content'] ?> Inhalte,
+<?= (int)$backupStatus['counts']['structured_content'] ?> strukturierte Datensätze,
+<?= (int)$backupStatus['counts']['relations'] ?> Beziehungen,
+<?= (int)$backupStatus['counts']['versions'] ?> Fassungen,
+<?= (int)$backupStatus['counts']['redirects'] ?> Redirects.</p>
+<p>Status-Verteilung: Entwürfe <?= (int)$backupStatus['status']['draft'] ?> ·
+Veröffentlicht <?= (int)$backupStatus['status']['published'] ?> ·
+Zurückgezogen <?= (int)$backupStatus['status']['withdrawn'] ?>.</p>
+<p class="backup-warning">Ein Export ist eine Sicherung. Eine Wiederherstellung erfolgt nur in eine neue oder ausdrücklich leere Instanz. Das Original bleibt unangetastet; es gibt keinen stillen Speicher-Fallback.</p>
+<h3>Sicherung exportieren</h3>
+<form method="post" class="starter-form">
+<?php starter_action('export-backup'); ?>
+<fieldset>
+<legend>Sicherungsumfang</legend>
+<label><input type="checkbox" name="backup_contents" value="1" checked> Inhalte und Entwürfe</label>
+<label><input type="checkbox" name="backup_drafts" value="1" checked> Arbeitsentwürfe</label>
+<label><input type="checkbox" name="backup_versions" value="1" checked> CMS-04-Fassungen</label>
+<label><input type="checkbox" name="backup_relations" value="1" checked> CMS-03-Beziehungen</label>
+<label><input type="checkbox" name="backup_redirects" value="1" checked> CMS-05-Redirects</label>
+</fieldset>
+<p>Nicht exportiert werden Zugangsdaten und Passwort-Hashes.</p>
+<button>Backup-Datei herunterladen</button>
+</form>
+<h3>Backup prüfen und wiederherstellen</h3>
+<form method="post" class="starter-form" enctype="multipart/form-data">
+<?php starter_action('validate-backup'); ?>
+<label>Backup-Datei hochladen<input type="file" name="backup_file" accept=".json,application/json"></label>
+<label>Oder Backup-JSON einfügen<textarea name="backup_json" rows="8" maxlength="33554432"></textarea></label>
+<button>Backup prüfen</button>
+</form>
+<?php if ($backupValidation !== null): ?>
+<section aria-live="polite">
+<h4>Prüfergebnis</h4>
+<?php if ($backupValidation['valid']): ?>
+<p>Keine Lücken gefunden. Wiederherstellung ist erst in einem bestätigten leeren Ziel möglich.</p>
+<?php else: ?>
+<ul>
+<?php foreach ($backupValidation['problems'] as $problem): ?>
+<li><strong><?= h($problem['severity']) ?>:</strong> <?= h($problem['message']) ?> <span>Abhilfe: <?= h($problem['fixHint']) ?></span></li>
+<?php endforeach; ?>
+</ul>
+<?php endif; ?>
+</section>
+<?php endif; ?>
+<?php if (($backupValidation['valid'] ?? false) && isset($_SESSION['cms06_backup'])): ?>
+<form method="post" class="starter-form" onsubmit="return confirm('Das Backup wird nur in diesen ausdrücklich bestätigten leeren Zielspeicher wiederhergestellt. Fortfahren?');">
+<?php starter_action('restore-backup'); ?>
+<label><input type="checkbox" name="confirm_empty" value="1" required> Ich bestätige, dass dieser Speicher neu oder leer ist.</label>
+<button>Backup wiederherstellen</button>
+</form>
+<?php endif; ?>
+<?php if ($backupImportResult !== null): ?>
+<p role="status">Wiederherstellung abgeschlossen: <?= (int)$backupImportResult['counts']['content'] ?> Inhalte,
+<?= (int)$backupImportResult['counts']['relations'] ?> Beziehungen,
+<?= (int)$backupImportResult['counts']['versions'] ?> Fassungen.</p>
 <?php endif; ?>
 </section>
 <section class="redirect-admin" id="cms05" aria-labelledby="cms05-title">
