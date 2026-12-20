@@ -5,6 +5,7 @@ if (PHP_SAPI !== 'cli' || getenv('HYBRID_CMS_SEARCH_FIXTURE') !== '1') {
     exit("Nur für isolierte Testinstallationen.\n");
 }
 require __DIR__ . '/../app/search.php';
+require_once __DIR__ . '/../app/library.php';
 
 use function HybridCms\Search\buildSearchIndex;
 use function HybridCms\Search\listSearchableDetailUrls;
@@ -33,7 +34,9 @@ if ($mode === 'seed') {
     ], []);
     $store->saveStructuredItem(0, 0, [
         'type'=>'chapter', 'status'=>'published', 'slug'=>'kapitel-natur', 'title'=>'Ökologie',
-        'summary'=>'', 'body'=>'Die Bäume wachsen im Wald.',
+        'summary'=>'', 'body'=>":::cms10\n# Einführung\nDie Bäume wachsen im Wald.\n## Vertiefung\nMehr Text.\n"
+            . ":::lernbaustein\nTitel: Übung\nLernziel: Blattbestimmung\nDauer: 10\n"
+            . "Mikroaufgabe: Ein Blatt untersuchen\nQuelle: https://example.org/quelle\nWeiterlink: #abschnitt-2\n:::",
     ], ['belongsTo'=>[$topic, $hiddenTopic]]);
     $store->saveStructuredItem(0, 0, [
         'type'=>'chapter', 'status'=>'published', 'slug'=>'kapitel-technik', 'title'=>'Technik',
@@ -101,6 +104,8 @@ if ($mode === 'withdraw') {
         'Zurückgezogenes Kapitel bleibt suchbar.');
     checkSearch(!in_array('structured.php?slug=kapitel-natur', listSearchableDetailUrls(), true),
         'Zurückgezogene Detailseite bleibt in URL-Liste.');
+    checkSearch(searchContent('Blattbestimmung', ['topic'=>'natur'])['results'] === [],
+        'Lernziel eines zurückgezogenen Kapitels bleibt suchbar.');
 } else {
     checkSearch(count($text['results']) === 2 && count($topic['results']) === 1
         && count($combined['results']) === 1 && $combined['results'][0]['title'] === 'Ökologie',
@@ -111,5 +116,11 @@ if ($mode === 'withdraw') {
         'Kombination über Themensuche liefert andere Treffer.');
     checkSearch(in_array('structured.php?slug=kapitel-natur', listSearchableDetailUrls(), true),
         'Veröffentlichte Detailseite fehlt in URL-Liste.');
+    $publicChapter = $store->structuredItemBySlug('kapitel-natur', true);
+    checkSearch($publicChapter !== null && count(searchContent('Blattbestimmung', ['topic'=>'natur'])['results']) === 1,
+        'Veröffentlichtes Lernziel ist nicht über Text und Thema auffindbar.');
+    $chapterHtml = \HybridCms\Library\renderLearningChapter($publicChapter->body);
+    checkSearch(str_contains($chapterHtml, 'href="#abschnitt-2"') && str_contains($chapterHtml, 'id="abschnitt-2"'),
+        'Interne Sprungmarke des veröffentlichten Kapitels fehlt.');
 }
 echo "$mode passed\n";

@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace HybridCms\AdminStructured;
 
+require_once __DIR__ . '/library.php';
+
 use HybridCms\Content\ContentStatus;
 use HybridCms\Content\StructuredItem;
 use HybridCms\Content\StructuredType;
@@ -80,6 +82,9 @@ function mutate(StarterStorage $store, string $action, array $post, array &$atte
         // never be re-rendered with a newly fetched expected revision.
         $attempt['values'] = $draft;
         $attempt['relations'] = submittedRelationIds($relations);
+        if ($draft['type'] === StructuredType::chapter->value && \HybridCms\Library\isLearningChapter($draft['body'])) {
+            \HybridCms\Library\parseLearningChapter($draft['body']);
+        }
         $saved = $store->saveStructuredItem($id, $expected, $draft, $relations);
         \redirect(editorPath($saved) . '#cms03');
     }

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/../app/starter.php';
 require_once __DIR__ . '/../app/relations.php';
+require_once __DIR__ . '/../app/library.php';
 starterHeaders();
 
 function publicContentTypeLabels(): array
@@ -64,7 +65,11 @@ try {
             if (preg_match('/\Amedia:([1-9][0-9]{0,8})\z/D', $item->image, $mediaId) === 1) {
                 echo \HybridCms\Media\imageBlockMarkup((int)$mediaId[1]);
             }
-            if ($item->body !== '') { echo '<div class="article-body">' . renderBody($item->body, 'plain') . '</div>'; }
+            if ($item->body !== '') {
+                echo $item->type === \HybridCms\Content\StructuredType::chapter && \HybridCms\Library\isLearningChapter($item->body)
+                    ? \HybridCms\Library\renderLearningChapter($item->body)
+                    : '<div class="article-body">' . renderBody($item->body, 'plain') . '</div>';
+            }
             $topics = \HybridCms\Content\getTopicsFor($item);
             if ($topics) {
                 echo '<section class="public-section" aria-labelledby="topics-heading"><h2 id="topics-heading">Themen</h2><ul>';

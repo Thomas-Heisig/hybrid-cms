@@ -138,6 +138,10 @@ Derzeit ist keine Fassung öffentlich.
 <?php endif; ?>
 <label class="admin-field admin-field--full"><span>Kartenziel (optional)</span><input name="structured_target" value="<?= h($structuredValues['target'] ?? '') ?>" maxlength="2048"><span class="admin-field-help">Interner Datensatz-Slug oder vollständige http(s)-Adresse. Leer führt zur eigenen Detailseite.</span></label>
 <label class="admin-field admin-field--full"><span>Text</span><textarea class="admin-editor-body" name="structured_body" rows="12" maxlength="65536"><?= h($structuredValues['body']) ?></textarea></label>
+<details class="admin-field admin-field--full"><summary>Lernkapitel mit Inhaltsverzeichnis und Lernbausteinen</summary>
+<p class="admin-field-help">Für den Typ Kapitel das folgende Beispiel in das Textfeld kopieren und ausfüllen. Überschriften beginnen mit # oder ##. Die Dauer ist eine positive Minutenzahl; Quelle und Weiterlink sind HTTPS-Adressen oder interne Kapitel-Links. Weiterlinks können auch auf eine Abschnittsmarke zeigen. Weitere Lernbausteine können angehängt werden. Bestehender Klartext bleibt unverändert.</p>
+<pre><?= h(":::cms10\n# Einführung\nKapiteltext\n## Vertiefung\nWeiterer Text\n:::lernbaustein\nTitel: Übung\nLernziel: Das Thema erklären\nDauer: 10\nMikroaufgabe: Ein Beispiel nennen\nQuelle: https://example.org/\nWeiterlink: #abschnitt-2\n:::") ?></pre>
+</details>
 </div>
 <fieldset>
 <legend>Beziehungen des Arbeitsentwurfs</legend>
