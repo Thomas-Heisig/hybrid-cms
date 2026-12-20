@@ -32,6 +32,7 @@ jobs:
           BACKEND: ${{ matrix.backend }}
         run: |
           python3 tests/starter_behavior.py --backend "$BACKEND"
+          python3 tests/starter_behavior.py --backend "$BACKEND" --demo-only
           python3 tests/content-relations.py --backend "$BACKEND"
           php tests/cms-10-library.php
           python3 tests/q-01-suche.py --backend "$BACKEND"
@@ -44,7 +45,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [starter, calculator]
+        suite: [starter, calculator, demo]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -83,6 +84,8 @@ jobs:
           export CMS_DB_NAME="$MARIADB_DATABASE" CMS_DB_USER="$MARIADB_USER" CMS_DB_PASSWORD="$MARIADB_PASSWORD"
           if [[ "$SUITE" == calculator ]]; then
             python3 tests/cms-17-calculator.py --backend mysql
+          elif [[ "$SUITE" == demo ]]; then
+            python3 tests/starter_behavior.py --backend mariadb --demo-only
           else
             python3 tests/starter_behavior.py --backend mariadb
           fi

@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/demo-data.php';
+
 require_once __DIR__ . '/calculator.php';
 
 function adminWorkspaceLinks(): array
@@ -20,6 +22,7 @@ function adminWorkspaceLinks(): array
 function adminWorkspaceSection(array $query, mixed $action): string
 {
     $fromAction = match ($action) {
+        'load-demo-data' => 'uebersicht',
         'save', 'release-check', 'restore-version' => 'inhalte',
         'save-structured', 'restore-structured-version', 'publish-structured', 'withdraw-structured' => 'struktur',
         'upload-media', 'save-media', 'publish-media', 'withdraw-media', 'delete-media', 'bulk-update-media' => 'medien',
@@ -142,6 +145,19 @@ function adminWorkspaceOverview(): void
 <p class="admin-note">Strukturierte Inhalte werden getrennt vom Arbeitsentwurf veröffentlicht. Beziehungen bleiben dabei erhalten.</p>
 </div>
 </section>
+<?php if (starterDemoDataIsAvailable($store)): ?>
+<section class="admin-card admin-card--span-2">
+<header class="admin-card-header"><h2>Optionale Demo-Daten</h2></header>
+<div class="admin-card-body">
+<p class="admin-note">Für diese leere Testinstallation können drei eindeutig markierte fiktive Beiträge veröffentlicht werden. Nicht für eine echte Website verwenden.</p>
+<form method="post" class="admin-form" action="admin.php">
+    <?php starter_action('load-demo-data'); ?>
+    <label class="admin-checkbox"><input type="checkbox" name="enable_demo_data" value="1" required> Ich möchte die fiktiven Demo-Inhalte jetzt anlegen und veröffentlichen.</label>
+    <button class="admin-button admin-button--primary" type="submit">Demo-Daten anlegen</button>
+</form>
+</div>
+</section>
+<?php endif; ?>
 </div>
 <?php
 }

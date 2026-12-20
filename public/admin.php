@@ -98,6 +98,7 @@ try {
     $versionHistory = [];
     $restoreResult = null;
     $redirectNotice = '';
+    $demoDataNotice = '';
     $pluginNotice = '';
     $backupValidation = null;
     $backupImportResult = null;
@@ -124,6 +125,22 @@ try {
             $_SESSION = [];
             session_destroy();
             redirect('admin.php');
+        } elseif ($action === 'load-demo-data' && $authenticated) {
+            if (!starterDemoDataEnabled()) {
+                http_response_code(403);
+                $error = 'Demo-Daten sind für diese Installation nicht freigegeben.';
+            } elseif (($_POST['enable_demo_data'] ?? null) !== '1') {
+                http_response_code(422);
+                $error = 'Bitte das Häkchen setzen, um die fiktiven Demo-Daten ausdrücklich anzulegen.';
+            } else {
+                try {
+                    starterLoadDemoData($store);
+                    $demoDataNotice = 'Drei fiktive Demo-Inhalte wurden angelegt und veröffentlicht.';
+                } catch (InvalidArgumentException $problem) {
+                    http_response_code(409);
+                    $error = 'Demo-Daten wurden nicht angelegt: ' . $problem->getMessage();
+                }
+            }
         } elseif ($action === 'check-update' && $authenticated) {
             $updateResult = \HybridCms\Update\checkForUpdate();
             if ($updateResult['status'] !== 'success') {
@@ -411,6 +428,9 @@ try {
             echo ' <a href="#freigabecheck" data-admin-focus>Zu den Befunden</a>';
         }
         echo '</span></div>';
+    }
+    if ($demoDataNotice !== '') {
+        adminAlert($demoDataNotice, 'success');
     }
     if ($redirectNotice !== '') {
         adminAlert($redirectNotice, 'success');
