@@ -18,17 +18,30 @@ from urllib.request import urlopen
 ROOT = Path(__file__).resolve().parents[1]
 CSS = ("assets/style.css", "assets/cms.css", "assets/starter.css")
 RUNTIME = (
-    "app/bootstrap.php", "app/format.php", "app/visibility.php", "app/storage.php",
-    "app/starter.php", "app/preview.php", "public/index.php", "public/preview.php",
+    "app/bootstrap.php", "app/format.php", "app/visibility.php", "app/content-model.php",
+    "app/storage.php", "app/relations.php", "app/starter.php", "app/preview.php",
+    "public/index.php", "public/preview.php", "public/structured.php", "public/topics.php",
     *(f"public/{css}" for css in CSS),
 )
 ARTICLES = {
     "erste-inhalte": ("erste-inhalte.html", "Eine Website, ein Inhaltsbestand"),
     "projekt-notiz": ("projekt-notiz.html", "Projekt: Lesbare Themenseiten"),
 }
-ARTIFACT = {"index.html", ".nojekyll", "LICENSE.txt", *CSS, *(value[0] for value in ARTICLES.values())}
+TOPICS = {
+    "geschichte": ("thema-geschichte.html", "Geschichte"),
+    "recherche": ("thema-recherche.html", "Recherche"),
+}
+STRUCTURED = {
+    "beispielreferenz": ("referenz-beispiel.html", "Gemeinsame Beispielreferenz"),
+}
+ARTIFACT = {
+    "index.html", "themen.html", ".nojekyll", "LICENSE.txt", *CSS,
+    *(value[0] for value in ARTICLES.values()),
+    *(value[0] for value in TOPICS.values()),
+    *(value[0] for value in STRUCTURED.values()),
+}
 DEMO_SENTENCE = "Öffentliche Lese-Demo mit fiktiven Inhalten. Diese Version hat keine Redaktion und speichert keine Eingaben."
-FORBIDDEN_FIXTURE = re.compile(r"(?:PRIVATE|DRAFT)_FIXTURE|interner-testentwurf", re.I)
+FORBIDDEN_FIXTURE = re.compile(r"(?:PRIVATE|DRAFT)_FIXTURE|interner-testentwurf|CMS03_WITHDRAWN_FIXTURE", re.I)
 
 
 def require(condition, message):
@@ -42,13 +55,26 @@ def export_html(source):
     require(source.count(footer_link) == 1, "Unerwarteter Redaktionslink im PHP-Layout.")
     source = source.replace(footer_link, "")
     source = source.replace('href="index.php"', 'href="index.html"')
+    source = source.replace('href="topics.php"', 'href="themen.html"')
 
-    def convert(match):
+    def convert_article(match):
         slug = match[1]
         require(slug in ARTICLES, f"Unbekannter Seitenlink im Export: {slug}")
         return f'href="{ARTICLES[slug][0]}"'
 
-    source = re.sub(r'href="index\.php\?seite=([a-z0-9-]+)"', convert, source)
+    def convert_topic(match):
+        slug = match[1]
+        require(slug in TOPICS, f"Unbekannter Themenlink im Export: {slug}")
+        return f'href="{TOPICS[slug][0]}"'
+
+    def convert_structured(match):
+        slug = match[1]
+        require(slug in STRUCTURED, f"Unbekannter Inhaltslink im Export: {slug}")
+        return f'href="{STRUCTURED[slug][0]}"'
+
+    source = re.sub(r'href="index\.php\?seite=([a-z0-9-]+)"', convert_article, source)
+    source = re.sub(r'href="topics\.php\?slug=([a-z0-9-]+)"', convert_topic, source)
+    source = re.sub(r'href="structured\.php\?slug=([a-z0-9-]+)"', convert_structured, source)
     main = '<main id="inhalt" class="starter-main" tabindex="-1">'
     require(source.count(main) == 1, "Hauptbereich im PHP-Layout nicht eindeutig.")
     return source.replace(main, main + '\n<aside aria-label="Demo-Hinweis"><p>' + DEMO_SENTENCE + '</p></aside>', 1)
@@ -57,11 +83,11 @@ def export_html(source):
 class DemoDocument(HTMLParser):
     TAGS = {
         "html", "head", "meta", "title", "link", "body", "a", "header", "main",
-        "aside", "p", "h1", "h2", "ul", "li", "article", "div", "br", "footer",
+        "aside", "p", "h1", "h2", "ul", "li", "article", "section", "div", "br", "footer",
     }
     ATTRIBUTES = {
         "lang", "charset", "name", "content", "rel", "href", "class", "id",
-        "tabindex", "aria-label",
+        "tabindex", "aria-label", "aria-labelledby",
     }
 
     def __init__(self):
@@ -108,8 +134,12 @@ def check_artifact(files):
         require("index.html" in doc.links, f"Startseite nicht erreichbar: {name}")
         if name == "index.html":
             require({page[0] for page in ARTICLES.values()} <= set(doc.links), "Auf der Startseite fehlen Beispielinhalte.")
+            require("themen.html" in doc.links and STRUCTURED["beispielreferenz"][0] in doc.links,
+                    "Strukturierte Inhalte fehlen auf der Startseite.")
         else:
-            title = next(title for path, title in ARTICLES.values() if path == name)
+            title = next((title for path, title in
+                          (("themen.html", "Themen"), *ARTICLES.values(), *TOPICS.values(), *STRUCTURED.values())
+                          if path == name), None)
             require(f"<h1>{title}</h1>" in html, f"Beispielartikel fehlt: {name}")
 
 
@@ -165,8 +195,27 @@ def render_demo():
                     status, source = request(base, "/index.php?seite=" + slug)
                     require(status == 200 and f"<h1>{title}</h1>" in source, "Ein veröffentlichter Artikel fehlt.")
                     files[file] = export_html(source).encode("utf-8")
+                topic_content = {}
+                for slug, (file, title) in TOPICS.items():
+                    status, source = request(base, "/topics.php?slug=" + slug)
+                    require(status == 200 and f"<h1>{title}</h1>" in source, "Ein veröffentlichtes Thema fehlt.")
+                    topic_content[slug] = source
+                    files[file] = export_html(source).encode("utf-8")
+                for slug, (file, title) in STRUCTURED.items():
+                    status, source = request(base, "/structured.php?slug=" + slug)
+                    require(status == 200 and f"<h1>{title}</h1>" in source, "Ein veröffentlichter strukturierter Datensatz fehlt.")
+                    files[file] = export_html(source).encode("utf-8")
+                reference_link = 'href="structured.php?slug=beispielreferenz"'
+                require(all(reference_link in topic_content[slug] for slug in TOPICS),
+                        "Dieselbe Referenz ist nicht in beiden Themen auffindbar.")
+                require("CMS03_WITHDRAWN_FIXTURE" not in "".join(topic_content.values()),
+                        "Ein zurückgezogener Datensatz erscheint in einem Thema.")
+                status, source = request(base, "/topics.php")
+                require(status == 200, "Themenübersicht ist nicht erreichbar.")
+                files["themen.html"] = export_html(source).encode("utf-8")
                 for path in ("/index.php?seite=interner-testentwurf", "/admin.php",
-                             "/preview.php?id=3&version=1", "/var/content.json"):
+                             "/preview.php?id=3&version=1", "/var/content.json",
+                             "/structured.php?slug=zurueckgezogene-quelle"):
                     status, source = request(base, path)
                     require(status == 404 and not FORBIDDEN_FIXTURE.search(source), "Entwurf oder Privatpfad ist sichtbar.")
             finally:

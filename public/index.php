@@ -36,6 +36,25 @@ try {
             }
             echo '</ul>';
         }
+        $structured = $store->structuredItems(true);
+        $topics = array_values(array_filter(
+            $structured,
+            static fn(\HybridCms\Content\StructuredItem $item): bool => $item->type === \HybridCms\Content\StructuredType::topic,
+        ));
+        $structured = array_values(array_filter(
+            $structured,
+            static fn(\HybridCms\Content\StructuredItem $item): bool => $item->type !== \HybridCms\Content\StructuredType::topic,
+        ));
+        if ($structured) {
+            echo '<h2>Weitere Inhalte</h2><ul class="starter-list">';
+            foreach ($structured as $item) {
+                echo '<li><a href="structured.php?slug=' . rawurlencode($item->slug) . '">' . h($item->title) . '</a>';
+                if ($item->summary !== '') { echo '<p>' . h($item->summary) . '</p>'; }
+                echo '</li>';
+            }
+            echo '</ul>';
+        }
+        if ($topics) { echo '<p><a href="topics.php">Themen durchsuchen (' . count($topics) . ')</a></p>'; }
     }
     starter_end();
 } catch (Throwable $error) {

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/visibility.php';
+require_once __DIR__ . '/content-model.php';
 
 /** One immutable storage selection per exported website. No silent fallback. */
 function starter_private(): string
@@ -157,6 +158,17 @@ interface StarterStorage
     public function publicContentSummary(int $id): ?array;
     public function editorPage(int $id): ?array;
     public function save(int $id, int $version, array $input): int;
+    public function migrateStructured(): void;
+    /** @return list<\HybridCms\Content\StructuredItem> */
+    public function structuredItems(bool $public, ?\HybridCms\Content\StructuredType $type = null): array;
+    public function structuredItem(int $id, bool $public): ?\HybridCms\Content\StructuredItem;
+    public function structuredItemBySlug(string $slug, bool $public): ?\HybridCms\Content\StructuredItem;
+    /** @return list<\HybridCms\Content\ContentRelation> */
+    public function structuredRelations(int $id, bool $incoming = false): array;
+    /** @param array<string, mixed> $input
+     *  @param array<string, mixed> $relations Relation type => target ID list
+     */
+    public function saveStructuredItem(int $id, int $version, array $input, array $relations): int;
 }
 
 function starter_assert_public_window(int $after, int $limit, ?string $type): void
@@ -204,7 +216,7 @@ final class StarterJsonStorage implements StarterStorage
             if (file_exists($path)) { throw new RuntimeException('JSON-Datenbestand existiert bereits.'); }
             starter_atomic_json($path,[
                 'schema'=>1,'installation'=>$installation,'name'=>$name,'password_hash'=>'','failures'=>0,'locked_until'=>0,
-                'next_id'=>1,'content'=>[],
+                'next_id'=>1,'content'=>[],'structured_content'=>[],'structured_relations'=>[],'next_structured_id'=>1,
             ]);
         });
     }
@@ -342,15 +354,163 @@ final class StarterJsonStorage implements StarterStorage
             throw new InvalidArgumentException('Inhalt oder Fassung geändert. Bitte neu öffnen.');
         });
     }
+
+    public function migrateStructured(): void
+    {
+        $this->access(true, static function(array &$s): void {
+            $s['structured_content'] ??= [];
+            $s['structured_relations'] ??= [];
+            $s['next_structured_id'] ??= 1;
+        });
+    }
+
+    public function structuredItems(bool $public, ?\HybridCms\Content\StructuredType $type = null): array
+    {
+        return $this->access(false, static function(array $s) use ($public, $type): array {
+            $rows = array_values(array_filter(
+                $s['structured_content'] ?? [],
+                static fn(array $row): bool =>
+                    (!$public || \HybridCms\Content\isPubliclyVisible($row)) &&
+                    ($type === null || ($row['type'] ?? null) === $type->value),
+            ));
+            usort($rows, static fn(array $a, array $b): int => strcmp($b['updated_at'], $a['updated_at']) ?: ($b['id'] <=> $a['id']));
+            return array_map(\HybridCms\Content\StructuredItem::fromRow(...), $rows);
+        });
+    }
+
+    public function structuredItem(int $id, bool $public): ?\HybridCms\Content\StructuredItem
+    {
+        return $this->access(false, static function(array $s) use ($id, $public): ?\HybridCms\Content\StructuredItem {
+            foreach ($s['structured_content'] ?? [] as $row) {
+                if ((int)$row['id'] === $id && (!$public || \HybridCms\Content\isPubliclyVisible($row))) {
+                    return \HybridCms\Content\StructuredItem::fromRow($row);
+                }
+            }
+            return null;
+        });
+    }
+
+    public function structuredItemBySlug(string $slug, bool $public): ?\HybridCms\Content\StructuredItem
+    {
+        return $this->access(false, static function(array $s) use ($slug, $public): ?\HybridCms\Content\StructuredItem {
+            foreach ($s['structured_content'] ?? [] as $row) {
+                if ($row['slug'] === $slug && (!$public || \HybridCms\Content\isPubliclyVisible($row))) {
+                    return \HybridCms\Content\StructuredItem::fromRow($row);
+                }
+            }
+            return null;
+        });
+    }
+
+    public function structuredRelations(int $id, bool $incoming = false): array
+    {
+        return $this->access(false, static function(array $s) use ($id, $incoming): array {
+            $rows = [];
+            foreach ($s['structured_relations'] ?? [] as $row) {
+                if ((int)$row[$incoming ? 'target_id' : 'source_id'] === $id) {
+                    $rows[] = \HybridCms\Content\ContentRelation::fromRow($row);
+                }
+            }
+            return $rows;
+        });
+    }
+
+    public function saveStructuredItem(int $id, int $version, array $input, array $relations): int
+    {
+        $normalized = \HybridCms\Content\normalizeStructuredInput($input);
+        $edges = \HybridCms\Content\normalizeRelations($relations, $id);
+        return $this->access(true, static function(array &$s) use ($id, $version, $normalized, $edges): int {
+            $records = $s['structured_content'] ?? [];
+            $existing = null;
+            foreach ($records as $index => $row) {
+                if ((int)$row['id'] === $id) { $existing = $index; break; }
+            }
+            if (($id === 0 && $version !== 0) ||
+                ($id > 0 && ($existing === null || (int)$records[$existing]['version'] !== $version))) {
+                throw new InvalidArgumentException('Datensatz oder Fassung geändert. Bitte neu öffnen.');
+            }
+            foreach ($records as $index => $row) {
+                if ($row['slug'] === $normalized['slug'] && $index !== $existing) {
+                    throw new InvalidArgumentException('Die Adresse ist bereits vergeben.');
+                }
+            }
+            $recordId = $id > 0 ? $id : (int)($s['next_structured_id'] ?? 1);
+            foreach ($edges as $edge) {
+                if ($edge->targetId === $recordId) {
+                    throw new InvalidArgumentException('Ein Datensatz kann nicht mit sich selbst verknüpft werden.');
+                }
+            }
+            $targets = [];
+            foreach ($records as $row) { $targets[(int)$row['id']] = $row; }
+            foreach ($edges as $edge) {
+                $target = $targets[$edge->targetId] ?? null;
+                if ($target === null || !\HybridCms\Content\structuredRelationAllows($normalized['type'], $edge->type, \HybridCms\Content\StructuredType::from($target['type']))) {
+                    throw new InvalidArgumentException('Beziehung zeigt auf einen fehlenden oder unpassenden Datensatz.');
+                }
+            }
+            $now = gmdate('c');
+            $row = [
+                'id' => $recordId,
+                'type' => $normalized['type']->value,
+                'status' => $normalized['status']->value,
+                'created_at' => $existing === null ? $now : $records[$existing]['created_at'],
+                'updated_at' => $now,
+                'slug' => $normalized['slug'],
+                'title' => $normalized['title'],
+                'summary' => $normalized['summary'],
+                'body' => $normalized['body'],
+                'version' => $existing === null ? 1 : $version + 1,
+            ];
+            if ($existing === null) {
+                $records[] = $row;
+                $s['next_structured_id'] = $recordId + 1;
+            } else {
+                $records[$existing] = $row;
+            }
+            $s['structured_content'] = $records;
+            $remaining = array_values(array_filter(
+                $s['structured_relations'] ?? [],
+                static fn(array $edge): bool => (int)$edge['source_id'] !== $recordId,
+            ));
+            foreach ($edges as $edge) {
+                $remaining[] = ['source_id' => $recordId, 'relation_type' => $edge->type->value, 'target_id' => $edge->targetId];
+            }
+            $s['structured_relations'] = $remaining;
+            return $recordId;
+        });
+    }
 }
 
 final class StarterSqlStorage implements StarterStorage
 {
     public function __construct(private PDO $pdo, private bool $mysql, string $installation) {
         $state = $this->state();
-        if ((string)($state['installation'] ?? '') !== $installation || (int)($state['schema_version'] ?? 0) !== 1) {
+        if ((string)($state['installation'] ?? '') !== $installation || !in_array((int)($state['schema_version'] ?? 0), [1, 2], true)) {
             throw new RuntimeException('Falscher SQL-Datenbestand oder ungültiges Schema.');
         }
+    }
+
+    private static function structuredSchema(PDO $pdo, bool $mysql): void
+    {
+        $id = $mysql ? 'BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+        $foreignId = $mysql ? 'BIGINT UNSIGNED' : 'INTEGER';
+        $options = $mysql ? ' ENGINE=InnoDB DEFAULT CHARACTER SET=utf8mb4' : '';
+        $pdo->exec(
+            "CREATE TABLE IF NOT EXISTS cms_structured_content (" .
+            "id $id, type VARCHAR(16) NOT NULL, status VARCHAR(16) NOT NULL, created_at VARCHAR(40) NOT NULL, " .
+            "updated_at VARCHAR(40) NOT NULL, slug VARCHAR(100) NOT NULL UNIQUE, title VARCHAR(180) NOT NULL, " .
+            "summary TEXT NOT NULL, body MEDIUMTEXT NOT NULL, version INTEGER NOT NULL, " .
+            "CHECK(type IN ('service','reference','project','chapter','source','topic')), " .
+            "CHECK(status IN ('draft','published','withdrawn')))" . $options
+        );
+        $pdo->exec(
+            "CREATE TABLE IF NOT EXISTS cms_structured_relations (" .
+            "source_id $foreignId NOT NULL, relation_type VARCHAR(16) NOT NULL, target_id $foreignId NOT NULL, " .
+            "PRIMARY KEY(source_id,relation_type,target_id), " .
+            "CHECK(relation_type IN ('belongsTo','references','partOf','cites','relatedTo')), " .
+            "FOREIGN KEY(source_id) REFERENCES cms_structured_content(id) ON DELETE CASCADE, " .
+            "FOREIGN KEY(target_id) REFERENCES cms_structured_content(id) ON DELETE CASCADE)" . $options
+        );
     }
 
     private static function schema(PDO $pdo, bool $mysql, string $name, string $installation): void
@@ -360,7 +520,8 @@ final class StarterSqlStorage implements StarterStorage
         $pdo->exec("CREATE TABLE starter_settings (id INTEGER PRIMARY KEY CHECK(id=1), installation VARCHAR(32) NOT NULL, schema_version INTEGER NOT NULL, site_name VARCHAR(120) NOT NULL, password_hash VARCHAR(255) NOT NULL, failures INTEGER NOT NULL, locked_until BIGINT NOT NULL)" . $tableOptions);
         $pdo->exec("CREATE TABLE content (id $id, type VARCHAR(10) NOT NULL CHECK(type IN ('project','post','page')), title VARCHAR(180) NOT NULL, excerpt TEXT NOT NULL, body MEDIUMTEXT NOT NULL, published_at VARCHAR(40) NOT NULL, status VARCHAR(10) NOT NULL CHECK(status IN ('draft','published')), slug VARCHAR(100) NOT NULL UNIQUE, body_format VARCHAR(10) NOT NULL, version INTEGER NOT NULL)" . $tableOptions);
         $pdo->exec("CREATE VIEW public_content AS SELECT id,type,title,excerpt,body,body_format,published_at,slug FROM content WHERE status='published'");
-        $q = $pdo->prepare("INSERT INTO starter_settings (id,installation,schema_version,site_name,password_hash,failures,locked_until) VALUES (1,?,1,?,'',0,0)");
+        self::structuredSchema($pdo, $mysql);
+        $q = $pdo->prepare("INSERT INTO starter_settings (id,installation,schema_version,site_name,password_hash,failures,locked_until) VALUES (1,?,2,?,'',0,0)");
         $q->execute([$installation,$name]);
     }
 
@@ -526,6 +687,142 @@ final class StarterSqlStorage implements StarterStorage
             $q->execute([$r['title'],$r['excerpt'],$r['body'],$r['type'],$r['status'],$r['published_at'],$id,$version]);
             if ($q->rowCount() !== 1) { throw new InvalidArgumentException('Inhalt oder Fassung geändert. Bitte neu öffnen.'); }
             return $id;
+        });
+    }
+
+    public function migrateStructured(): void
+    {
+        $state = $this->state();
+        $version = (int)$state['schema_version'];
+        if ($version === 2) {
+            self::structuredSchema($this->pdo, $this->mysql);
+            return;
+        }
+        if ($version !== 1) { throw new RuntimeException('Nicht unterstützte SQL-Schemaversion.'); }
+
+        if ($this->mysql) {
+            $database = (string)$this->pdo->query('SELECT DATABASE()')->fetchColumn();
+            $guard = 'cms-migrate-' . substr(hash('sha256', $database), 0, 44);
+            $lock = $this->pdo->prepare('SELECT GET_LOCK(?,5)');
+            $lock->execute([$guard]);
+            if ((int)$lock->fetchColumn() !== 1) { throw new RuntimeException('SQL-Migration bereits aktiv.'); }
+            try {
+                self::structuredSchema($this->pdo, true);
+                $this->pdo->exec('UPDATE starter_settings SET schema_version=2 WHERE id=1 AND schema_version=1');
+            } finally {
+                $release = $this->pdo->prepare('SELECT RELEASE_LOCK(?)');
+                $release->execute([$guard]);
+            }
+            return;
+        }
+
+        $this->pdo->exec('BEGIN IMMEDIATE');
+        try {
+            self::structuredSchema($this->pdo, false);
+            $this->pdo->exec('UPDATE starter_settings SET schema_version=2 WHERE id=1 AND schema_version=1');
+            $this->pdo->exec('COMMIT');
+        } catch (Throwable $error) {
+            if ($this->pdo->inTransaction()) { $this->pdo->rollBack(); }
+            else { $this->pdo->exec('ROLLBACK'); }
+            throw $error;
+        }
+    }
+
+    public function structuredItems(bool $public, ?\HybridCms\Content\StructuredType $type = null): array
+    {
+        $sql = 'SELECT * FROM cms_structured_content' . ($public ? " WHERE status='published'" : '')
+            . ($type === null ? '' : (($public ? ' AND' : ' WHERE') . ' type=?'))
+            . ' ORDER BY updated_at DESC,id DESC';
+        $statement = $this->pdo->prepare($sql);
+        if ($type !== null) { $statement->execute([$type->value]); } else { $statement->execute(); }
+        $rows = $statement->fetchAll();
+        return array_map(\HybridCms\Content\StructuredItem::fromRow(...), array_values(array_filter(
+            $rows,
+            static fn(array $row): bool => !$public || \HybridCms\Content\isPubliclyVisible($row),
+        )));
+    }
+
+    public function structuredItem(int $id, bool $public): ?\HybridCms\Content\StructuredItem
+    {
+        $statement = $this->pdo->prepare(
+            'SELECT * FROM cms_structured_content WHERE id=?' . ($public ? " AND status='published'" : '')
+        );
+        $statement->execute([$id]);
+        $row = $statement->fetch();
+        return $row !== false && (!$public || \HybridCms\Content\isPubliclyVisible($row))
+            ? \HybridCms\Content\StructuredItem::fromRow($row)
+            : null;
+    }
+
+    public function structuredItemBySlug(string $slug, bool $public): ?\HybridCms\Content\StructuredItem
+    {
+        $statement = $this->pdo->prepare(
+            'SELECT * FROM cms_structured_content WHERE slug=?' . ($public ? " AND status='published'" : '')
+        );
+        $statement->execute([$slug]);
+        $row = $statement->fetch();
+        return $row !== false && $row['slug'] === $slug && (!$public || \HybridCms\Content\isPubliclyVisible($row))
+            ? \HybridCms\Content\StructuredItem::fromRow($row)
+            : null;
+    }
+
+    public function structuredRelations(int $id, bool $incoming = false): array
+    {
+        $column = $incoming ? 'target_id' : 'source_id';
+        $statement = $this->pdo->prepare("SELECT source_id,relation_type,target_id FROM cms_structured_relations WHERE $column=? ORDER BY relation_type,target_id");
+        $statement->execute([$id]);
+        return array_map(\HybridCms\Content\ContentRelation::fromRow(...), $statement->fetchAll());
+    }
+
+    public function saveStructuredItem(int $id, int $version, array $input, array $relations): int
+    {
+        $normalized = \HybridCms\Content\normalizeStructuredInput($input);
+        $edges = \HybridCms\Content\normalizeRelations($relations, $id);
+        return $this->write(function(array $state) use ($id, $version, $normalized, $edges): int {
+            $existing = $id > 0 ? $this->structuredItem($id, false) : null;
+            if (($id === 0 && $version !== 0) || ($id > 0 && ($existing === null || $existing->version !== $version))) {
+                throw new InvalidArgumentException('Datensatz oder Fassung geändert. Bitte neu öffnen.');
+            }
+            $recordId = $id;
+            if ($recordId === 0) {
+                $check = $this->pdo->prepare('SELECT id FROM content WHERE slug=? UNION SELECT id FROM cms_structured_content WHERE slug=?');
+                $check->execute([$normalized['slug'], $normalized['slug']]);
+                if ($check->fetchColumn() !== false) { throw new InvalidArgumentException('Die Adresse ist bereits vergeben.'); }
+            } else {
+                if ($existing->slug !== $normalized['slug']) { throw new InvalidArgumentException('Die Adresse eines Datensatzes kann nicht nachträglich geändert werden.'); }
+            }
+            foreach ($edges as $edge) {
+                if ($edge->targetId === $recordId) { throw new InvalidArgumentException('Ein Datensatz kann nicht mit sich selbst verknüpft werden.'); }
+                $target = $this->structuredItem($edge->targetId, false);
+                if ($target === null || !\HybridCms\Content\structuredRelationAllows($normalized['type'], $edge->type, $target->type)) {
+                    throw new InvalidArgumentException('Beziehung zeigt auf einen fehlenden oder unpassenden Datensatz.');
+                }
+            }
+            $now = gmdate('c');
+            if ($id === 0) {
+                $statement = $this->pdo->prepare(
+                    'INSERT INTO cms_structured_content (type,status,created_at,updated_at,slug,title,summary,body,version) VALUES (?,?,?,?,?,?,?,?,1)'
+                );
+                $statement->execute([
+                    $normalized['type']->value, $normalized['status']->value, $now, $now, $normalized['slug'],
+                    $normalized['title'], $normalized['summary'], $normalized['body'],
+                ]);
+                $recordId = (int)$this->pdo->lastInsertId();
+            } else {
+                $statement = $this->pdo->prepare(
+                    'UPDATE cms_structured_content SET type=?,status=?,updated_at=?,title=?,summary=?,body=?,version=version+1 WHERE id=? AND version=?'
+                );
+                $statement->execute([
+                    $normalized['type']->value, $normalized['status']->value, $now, $normalized['title'],
+                    $normalized['summary'], $normalized['body'], $id, $version,
+                ]);
+                if ($statement->rowCount() !== 1) { throw new InvalidArgumentException('Datensatz oder Fassung geändert. Bitte neu öffnen.'); }
+            }
+            $delete = $this->pdo->prepare('DELETE FROM cms_structured_relations WHERE source_id=?');
+            $delete->execute([$recordId]);
+            $insert = $this->pdo->prepare('INSERT INTO cms_structured_relations (source_id,relation_type,target_id) VALUES (?,?,?)');
+            foreach ($edges as $edge) { $insert->execute([$recordId, $edge->type->value, $edge->targetId]); }
+            return $recordId;
         });
     }
 }

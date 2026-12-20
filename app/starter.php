@@ -67,6 +67,23 @@ function starter_page_metadata(string $name, bool $home, ?array $published): ?ar
         $url = $base;
         $data = ['@type'=>'WebSite', '@id'=>$base . '#website', 'name'=>$name];
     } elseif (!$home && $published !== null &&
+        in_array($published['type'] ?? null, ['service', 'reference', 'project', 'chapter', 'source', 'topic'], true) &&
+        array_key_exists('summary', $published) &&
+        is_string($published['slug'] ?? null) && preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D', $published['slug']) &&
+        is_string($published['title'] ?? null) && $published['title'] !== '') {
+        $route = $published['type'] === 'topic' ? 'topics.php' : 'structured.php';
+        $url = $base . $route . '?slug=' . rawurlencode($published['slug']);
+        $schemaType = match ($published['type']) {
+            'service' => 'Service',
+            'topic' => 'Thing',
+            default => 'CreativeWork',
+        };
+        $data = ['@type' => $schemaType, '@id' => $url . '#item', 'name' => $published['title'], 'mainEntityOfPage' => ['@id' => $url]];
+        if (is_string($published['summary'] ?? null) && $published['summary'] !== '') {
+            $data['description'] = $published['summary'];
+        }
+        $data['isPartOf'] = ['@id' => $base . '#website'];
+    } elseif (!$home && $published !== null &&
         in_array($published['type'] ?? null, ['post', 'page', 'project'], true) &&
         is_string($published['slug'] ?? null) && strlen($published['slug']) <= 100 &&
         preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D', $published['slug']) &&
@@ -144,6 +161,7 @@ function starter_text(array $input, string $key, int $max): string
 function starter_error(Throwable $error): never
 {
     // Do not disclose database paths or exception contents to public visitors.
+    error_log('CMS request failed: ' . get_class($error) . ': ' . $error->getMessage());
     http_response_code(503);
     header('Content-Type: text/plain; charset=UTF-8');
     exit('Die Website ist vorübergehend nicht verfügbar.');
