@@ -57,10 +57,14 @@ def geometry(page, label):
       width: document.documentElement.clientWidth, scroll: document.documentElement.scrollWidth,
       height: document.documentElement.scrollHeight, h1: document.querySelector('h1')?.innerText,
       h2: [...document.querySelectorAll('h2')].map(e=>e.innerText),
+      mainWidth: document.querySelector("main")?.clientWidth,
+      mainScrollWidth: document.querySelector("main")?.scrollWidth,
       controls: [...document.querySelectorAll('button, input, select, textarea')].filter(e => e.getBoundingClientRect().width).length,
       majorOverflow: [...document.querySelectorAll('main *')].filter(e=>{
         const r=e.getBoundingClientRect();return r.width && r.right>innerWidth + 3;
-      }).slice(0,6).map(e=>[e.tagName,e.id,e.className?.toString(),Math.round(e.getBoundingClientRect().right)])
+      }).slice(0,6).map(e=>({tag:e.tagName,text:e.textContent?.trim().slice(0,100),right:Math.round(e.getBoundingClientRect().right),
+        parent:e.parentElement?.className,mode:getComputedStyle(e.parentElement).display,detailsOpen:e.closest("details")?.open,
+        scrollWidth:e.closest("main")?.scrollWidth,parentWidth:e.parentElement?.clientWidth}))
     })""")
     event(label, **result)
     assert result["scroll"] <= result["width"] + 1, "Horizontal overflow: " + json.dumps(result)
