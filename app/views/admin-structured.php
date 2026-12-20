@@ -138,6 +138,28 @@ Derzeit ist keine Fassung öffentlich.
 <?php endif; ?>
 <label class="admin-field admin-field--full"><span>Kartenziel (optional)</span><input name="structured_target" value="<?= h($structuredValues['target'] ?? '') ?>" maxlength="2048"><span class="admin-field-help">Interner Datensatz-Slug oder vollständige http(s)-Adresse. Leer führt zur eigenen Detailseite.</span></label>
 <label class="admin-field admin-field--full"><span>Text</span><textarea class="admin-editor-body" name="structured_body" rows="12" maxlength="65536"><?= h($structuredValues['body']) ?></textarea></label>
+<fieldset class="admin-field admin-field--full">
+<legend>Chronologie und Quellen (optional)</legend>
+<p class="admin-field-help">Nur für Datensätze, die in der Chronologie erscheinen sollen. Ein Datum ist keine Aussage darüber, dass ein überliefertes Ereignis bewiesen ist.</p>
+<?php $chronology = ($structuredValues['chronology_form'] ?? []) + \HybridCms\Chronology\defaultFields(); ?>
+<label class="admin-field"><span>Art des Chronologieeintrags</span><select name="chronology_kind">
+<option value="">Kein Chronologieeintrag</option>
+<?php foreach (\HybridCms\Chronology\KINDS as $value => $label): ?>
+<option value="<?= h($value) ?>"<?= $chronology['kind'] === $value ? ' selected' : '' ?>><?= h($label) ?></option>
+<?php endforeach; ?>
+</select></label>
+<p class="admin-field-help">Ereignis und Erfassung: JJJJ, JJJJ-MM oder JJJJ-MM-TT, soweit bekannt. Prüfdatum: JJJJ-MM-TT. Unbekannte Angaben können leer bleiben.</p>
+<?php foreach (['event_date','recorded_date','verified_date','place','source_url','article_slug'] as $name): ?>
+<label class="admin-field"><span><?= h(\HybridCms\Chronology\LABELS[$name]) ?></span>
+<input name="chronology_<?= h($name) ?>" value="<?= h($chronology[$name]) ?>" maxlength="<?= \HybridCms\Chronology\FIELDS[$name] ?>"></label>
+<?php endforeach; ?>
+<?php foreach (['source','transmission','editorial'] as $name): ?>
+<label class="admin-field"><span><?= h(\HybridCms\Chronology\LABELS[$name]) ?></span>
+<textarea name="chronology_<?= h($name) ?>" rows="3" maxlength="<?= \HybridCms\Chronology\FIELDS[$name] ?>"><?= h($chronology[$name]) ?></textarea></label>
+<?php endforeach; ?>
+<p class="admin-field-help">„Verknüpfte Inhalte“ und „Zitiert Quelle“ unten für Orte, Ereignisse und strukturierte Beiträge nutzen. Optional auch einen klassischen Beitrag über seinen Slug verknüpfen; die Verknüpfung wird erst sichtbar, wenn dieser Beitrag veröffentlicht ist.</p>
+</fieldset>
+
 <details class="admin-field admin-field--full"><summary>Lernkapitel mit Inhaltsverzeichnis und Lernbausteinen</summary>
 <p class="admin-field-help">Für den Typ Kapitel einen Lernbaustein einfügen oder das folgende Beispiel in das Textfeld kopieren und ausfüllen. Überschriften beginnen mit # oder ##. Die Dauer ist eine positive Minutenzahl; Quelle und Weiterlink sind HTTPS-Adressen oder interne Kapitel-Links. Weiterlinks können auch auf eine Abschnittsmarke zeigen. Weitere Lernbausteine können angehängt werden. Bestehender Klartext bleibt ohne Formatkennung unverändert.</p>
 <div data-learning-builder hidden>

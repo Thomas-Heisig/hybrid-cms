@@ -22,7 +22,7 @@ SLUG = "synthetic-structured-reference"
 
 
 def stage(browser, item_id, title, *, slug=SLUG, kind="reference", summary="", text="",
-          topic=None, project=None, image="", target=""):
+          topic=None, project=None, image="", target="", chronology=None, related=None):
     page = f"admin.php?strukturiert={item_id}"
     document = browser.request(page)
     check(document[0] == 200 and 'name="structured_title"' in document[1], "Structured editor did not open")
@@ -37,6 +37,10 @@ def stage(browser, item_id, title, *, slug=SLUG, kind="reference", summary="", t
         form["relations[belongsTo][]"] = topic
     if project is not None:
         form["relations[partOf][]"] = project
+    if related is not None:
+        form["relations[relatedTo][]"] = related
+    if chronology is not None:
+        form.update({f"chronology_{key}": value for key, value in chronology.items()})
     response = browser.request(page, form)
     location = response[2].get("Location", "")
     check(response[0] == 303 and location.endswith("#cms03"), f"Draft stage failed (HTTP {response[0]})")
@@ -83,6 +87,97 @@ def verify_public(guest, item_id, expected=None, topic=None):
           "An unreleased structured snapshot leaked")
     check((expected in a[1]) == (topic == "a") and (expected in b[1]) == (topic == "b"),
           "Public topic traversal followed unpublished working relationships")
+
+
+def exercise_chronology(admin, guest):
+    place = stage(admin, 0, "Fiktiver historischer Ort", slug="cms11-fixture-place", kind="reference",
+                  chronology={"kind":"place", "event_date":"1880", "place":"Musterort"})
+    post(admin, f"admin.php?strukturiert={place}", place, "publish-structured")
+    archive = stage(admin, 0, "Fiktive Archivabschrift", slug="cms11-fixture-archive", kind="source",
+                    chronology={"kind":"archive_copy","recorded_date":"1872-01-03",
+                                "source":"Archivsignatur FIK-Archiv-44","transmission":"Abschrift ohne Original"})
+    post(admin, f"admin.php?strukturiert={archive}", archive, "publish-structured")
+    private = admin.editor()
+    private_article = admin.request("admin.php", {
+        **private, "title":"PRIVATE_CLASSIC_LINK_CMS11", "slug":"cms11-private-article",
+        "excerpt":"Private summary", "body":"Private text", "type":"post", "body_format":"plain", "status":"draft",
+    })
+    check(private_article[0] == 303, "Could not create a private article target")
+    public_article = admin.request("admin.php", {
+        **admin.editor(), "title":"Fiktiver Beitrag", "slug":"cms11-public-article",
+        "excerpt":"Public summary", "body":"Synthetic published text", "type":"post", "body_format":"plain", "status":"published",
+    })
+    check(public_article[0] == 303, "Could not create a public article target")
+
+    slug = "cms11-fixture-legend"
+    data = {"kind":"legend", "event_date":"1692", "recorded_date":"1880-02", "verified_date":"2026-03-04",
+            "source":"FIK-Quelle-171", "source_url":"https://example.test/archiv",
+            "transmission":"Überlieferung ohne gesicherte Datierung", "editorial":"Redaktion trennt Behauptung und Befund",
+            "place":"Musterort", "article_slug":"cms11-public-article"}
+    item = stage(admin, 0, "Fiktive Sage", slug=slug, text="Separater Text zum historischen Motiv.",
+                 chronology=data, related=place)
+    detail_path = f"structured.php?slug={slug}"
+    edit = f"admin.php?strukturiert={item}"
+    check(guest.request(detail_path)[0] == 404 and "Fiktive Sage" not in guest.request("chronologie.php")[1],
+          "Draft chronology appeared on a public route")
+    before = admin.request(edit)
+    check('name="chronology_event_date" value="1692"' in before[1] and ":::cms11-chronology-v1" not in before[1],
+          "Chronology fields were not restored to the editor separately from text")
+    post(admin, edit, item, "publish-structured")
+    detail = guest.request(detail_path)
+    for expected in ("Sage / mündliche Überlieferung", "Ereignisdatum", "1692", "Veröffentlicht oder erfasst am",
+                     "1880-02", "Redaktionell geprüft am", "2026-03-04", "FIK-Quelle-171",
+                     "https://example.test/archiv", "Überlieferung ohne gesicherte Datierung",
+                     "Redaktion trennt Behauptung und Befund", "Separater Text zum historischen Motiv.",
+                     'structured.php?slug=cms11-fixture-place', 'index.php?seite=cms11-public-article'):
+        check(expected in detail[1], f"Public chronology detail missing: {expected}")
+    check(detail[0] == 200 and ":::cms11-chronology-v1" not in detail[1], "Metadata block leaked as text")
+    check('href="chronologie.php"' in guest.request("structured.php")[1], "Chronology has no public navigation")
+    newer = guest.request("chronologie.php?sort=event_desc")
+    older = guest.request("chronologie.php?sort=event_asc")
+    for result, first, second in ((older, "Fiktive Sage", "Fiktiver historischer Ort"),
+                                  (newer, "Fiktiver historischer Ort", "Fiktive Sage")):
+        html = result[1]
+        check(result[0] == 200 and 0 <= html.index(first) < html.index(second) < html.index("Fiktive Archivabschrift"),
+              "Chronology event date sorting failed or undated data moved to the front")
+    recorded = guest.request("chronologie.php?sort=recorded_asc")
+    check(recorded[1].index("Fiktive Archivabschrift") < recorded[1].index("Fiktive Sage"),
+          "Recording order was confused with event order")
+    filtered = guest.request("chronologie.php?q=FIK-Quelle-171&kind=legend")
+    check(filtered[0] == 200 and "Fiktive Sage" in filtered[1] and "Fiktive Archivabschrift" not in filtered[1],
+          "Public provenance search and kind filter disagree")
+    check("Fiktive Sage" in guest.request("suche?q=FIK-Quelle-171")[1],
+          "Global search does not index public chronology provenance")
+    check(guest.request("chronologie.php?q%5B%5D=bad")[0] == 400, "Malformed filter did not fail cleanly")
+
+    working = admin.request(edit)
+    form = {"action":"save-structured", "csrf":get_csrf(working), "structured_id":item,
+            "structured_version":revision(working), "structured_title":"Fiktive Sage", "structured_slug":slug,
+            "structured_type":"reference", "structured_summary":"", "structured_body":"Text"}
+    for field in ({"chronology_event_date":"2026-02-29"}, {"chronology_source_url":"javascript:alert(1)"}):
+        invalid = admin.request(edit, {**form, "chronology_kind":"legend", **field})
+        check(invalid[0] == 422 and revision(admin.request(edit)) == revision(working),
+              "Invalid date or source URL created a revision")
+    stage(admin, item, "Fiktive Sage", slug=slug, chronology={**data, "source":"PRIVATE_CMS11_SOURCE",
+          "event_date":"1778", "article_slug":"cms11-private-article"})
+    still_public = guest.request(detail_path)
+    check("FIK-Quelle-171" in still_public[1] and "PRIVATE_CMS11_SOURCE" not in still_public[1]
+          and "Fiktive Sage" not in guest.request("chronologie.php?q=PRIVATE_CMS11_SOURCE")[1],
+          "An edited draft affected public chronology or search")
+    post(admin, edit, item, "publish-structured")
+    replaced = guest.request(detail_path)
+    check("PRIVATE_CMS11_SOURCE" in replaced[1] and "1778" in replaced[1]
+          and "cms11-private-article" not in replaced[1] and "PRIVATE_CLASSIC_LINK_CMS11" not in replaced[1],
+          "Published chronology did not advance, or a private classic article link was exposed")
+    history = HISTORY.findall(admin.request(edit)[1])
+    original = next(int(identifier) for version, identifier in history if int(version) == 1)
+    post(admin, edit, item, "restore-structured-version", version_id=original)
+    check('name="chronology_event_date" value="1692"' in admin.request(edit)[1]
+          and "1778" in guest.request(detail_path)[1], "Restoration changed public metadata before release")
+    post(admin, edit, item, "withdraw-structured")
+    check(guest.request(detail_path)[0] == 404 and "Fiktive Sage" not in guest.request("chronologie.php")[1],
+          "Withdrawn chronology remained indexed")
+    print("CMS-11 chronology: editor, dates, source labels, public sort/search, private targets and lifecycle passed")
 
 
 def suite(root, sessions, env, php, backend):
@@ -204,6 +299,7 @@ def suite(root, sessions, env, php, backend):
         final = admin.request(path)
         check("Zurückgezogen" in final[1] and len(HISTORY.findall(final[1])) >= 7,
               "Withdrawal lost immutable history or the current editor state")
+        exercise_chronology(admin, guest)
 
 
 if __name__ == "__main__":

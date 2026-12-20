@@ -32,6 +32,7 @@
 
 - Die [öffentliche GitHub-Pages-Demo](https://thomas-heisig.github.io/hybrid-cms/) zeigt fertige Seiten mit fiktiven Inhalten. Dort gibt es keinen Login, keine Redaktion und keine schreibende Datenbank.
 - Für Redaktion und Speicher braucht es PHP. Nur `public/` darf der Dokumentenstamm sein; `var/`, `app/`, `bin/` und Backups bleiben außerhalb.
+- [Chronologie und Quellen](../features/cms-11/cms-11-readme.md): Ereignis, Quelle und redaktionelle Einordnung getrennt pflegen und nach Veröffentlichung durchsuchen.
 - Die [öffentliche Lese-API](../api/content-api.md) und [Schema.org-Daten](../api/structured-data.md) müssen bewusst eingerichtet werden. Sie veröffentlichen keine Entwürfe.
 
 [Deployment und bestätigter Live-Stand](../deployment.md)

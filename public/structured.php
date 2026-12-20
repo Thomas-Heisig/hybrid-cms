@@ -65,10 +65,18 @@ try {
             if (preg_match('/\Amedia:([1-9][0-9]{0,8})\z/D', $item->image, $mediaId) === 1) {
                 echo \HybridCms\Media\imageBlockMarkup((int)$mediaId[1]);
             }
-            if ($item->body !== '') {
-                echo $item->type === \HybridCms\Content\StructuredType::chapter && \HybridCms\Library\isLearningChapter($item->body)
-                    ? \HybridCms\Library\renderLearningChapter($item->body)
-                    : '<div class="article-body">' . renderBody($item->body, 'plain') . '</div>';
+            $chronology = \HybridCms\Chronology\readable($item->body);
+            $narrative = $chronology['content'];
+            if ($narrative !== '') {
+                echo $item->type === \HybridCms\Content\StructuredType::chapter && \HybridCms\Library\isLearningChapter($narrative)
+                    ? \HybridCms\Library\renderLearningChapter($narrative)
+                    : '<div class="article-body">' . renderBody($narrative, 'plain') . '</div>';
+            }
+            echo \HybridCms\Chronology\renderProvenance($chronology['meta']);
+            $articleSlug = $chronology['meta']['article_slug'] ?? '';
+            if ($articleSlug !== '' && ($article = $store->publicPage($articleSlug)) !== null) {
+                echo '<p><a href="index.php?seite=' . h(rawurlencode($articleSlug)) . '">Verknüpfter Beitrag: ' .
+                    h($article['title']) . '</a></p>';
             }
             $topics = \HybridCms\Content\getTopicsFor($item);
             if ($topics) {
@@ -119,6 +127,12 @@ try {
             $heading = $type === \HybridCms\Content\StructuredType::chapter ? 'Bibliothek' : 'Inhalte';
             starterPage($heading);
             echo '<h1>' . h($heading) . '</h1>';
+            foreach ($items as $item) {
+                if (\HybridCms\Chronology\readable($item->body)['meta'] !== []) {
+                    echo '<p><a href="chronologie.php">Chronologie und Quellen durchsuchen</a></p>';
+                    break;
+                }
+            }
             if ($type === \HybridCms\Content\StructuredType::chapter) {
                 echo '<p>Veröffentlichte Kapitel nach Thema entdecken.</p>';
             }
