@@ -19,7 +19,7 @@ function handleAction(StarterStorage $store, string $action, array $post, array 
     $result = ['error'=>''];
     try {
         if ($action === 'save-media' && ($post['publish'] ?? null) === '1') {
-            $action = 'publish-media';
+            $action = 'save-publish-media';
         }
         if ($action === 'upload-media') {
             $upload = $files['media_file'] ?? [];
@@ -27,7 +27,7 @@ function handleAction(StarterStorage $store, string $action, array $post, array 
             \HybridCms\Media\upload($store, $upload, $post);
         } elseif ($action === 'bulk-update-media') {
             \HybridCms\Media\bulkUpdate($store, $post);
-        } elseif (in_array($action, ['save-media','publish-media','withdraw-media','delete-media'], true)) {
+        } elseif (in_array($action, ['save-media','publish-media','save-publish-media','withdraw-media','delete-media'], true)) {
             \HybridCms\Media\update($store, $post, $action);
         } else {
             throw new InvalidArgumentException('Diese Medienaktion ist nicht verfügbar.');

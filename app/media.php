@@ -593,19 +593,20 @@ function update(StarterStorage $store, array $post, string $action): int
     $item = $state['items'][$index];
     $summary = match ($action) {
         'save-media' => 'Metadaten bearbeitet',
-        'publish-media' => 'Medium veröffentlicht',
+        'publish-media', 'save-publish-media' => 'Medium veröffentlicht',
         'withdraw-media' => 'Medium zurückgezogen',
         'delete-media' => 'Medium gelöscht',
         default => throw new InvalidArgumentException('Unbekannte Medienaktion.'),
     };
-    if ($action === 'save-media' || $action === 'publish-media') {
+    if ($action === 'save-media' || $action === 'save-publish-media') {
         $item = applyMediaEdits($item, $post);
-        if ($action === 'publish-media' || $item['status'] === 'published') {
+        if ($action === 'save-media' && $item['status'] === 'published') {
             assertMediaPublishable($item);
         }
-        if ($action === 'publish-media') {
-            $item['status'] = 'published';
-        }
+    }
+    if ($action === 'publish-media' || $action === 'save-publish-media') {
+        assertMediaPublishable($item);
+        $item['status'] = 'published';
     } elseif ($action === 'withdraw-media') {
         if ($item['status'] !== 'published') { throw new InvalidArgumentException('Dieses Medium ist nicht veröffentlicht.'); }
         $item['status'] = 'draft';
