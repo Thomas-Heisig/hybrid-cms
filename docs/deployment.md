@@ -9,6 +9,11 @@
 
 Aktuelle Läufe: [Static CMS demo](https://github.com/Thomas-Heisig/hybrid-cms/actions/workflows/pages-demo.yml). Das ist die laufende Quelle für spätere Deployments; die obige Tabelle dokumentiert den geprüften Ausgangsstand.
 
+## Ergänzende Prüfungen
+
+- [CMS-08: öffentliche Katalogfilter](https://thomas-heisig.github.io/hybrid-cms/inhalte.html) sind seit [Pages-Lauf 50629658452](https://github.com/Thomas-Heisig/hybrid-cms/actions/runs/50629658452) in der Demo verfügbar. PHP-Verwaltung und Erweiterungszustand werden nicht exportiert.
+- [CMS-07 wurde lesend an vier echten Websites erprobt](https://github.com/Thomas-Heisig/hybrid-cms/actions/runs/50630093501). Zwei Identitätsprüfungen waren erfolgreich. Ein Release-Nachweis für eine echte PHP-Zielinstallation steht weiterhin aus.
+
 ## Was geändert wurde
 
 - Die Redaktion hat eine eigene Seitenleiste, eine Übersicht mit Kennzahlen und getrennte Arbeitsbereiche. **Website prüfen** ist Teil der Redaktion; die Prüfung startet weder Veröffentlichung noch Deployment.

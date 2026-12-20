@@ -19,7 +19,7 @@ Diese nummerierten Aufgaben sind die **Umsetzungsreihenfolge**. Der Funktionskat
 
 ### P1 · Bewährte Funktionen als CMS-Bausteine
 
-- [ ] **CMS-08 · Katalog, Karten und Filter.** Leistungen, Referenzen, Projekte oder Spiele mit Titel, Kategorie, Bild, Kurztext und Ziel verwalten. **Abnahme:** Ein Filter mit sieben Treffern meldet sieben, nicht den Gesamtbestand. Ein Link öffnet die richtige Detail- oder Startseite; ohne Treffer erscheint ein verständlicher Leerzustand. Teilumfang vorhanden: öffentliche Karten, Typfilter, Trefferzahl und Leerzustand auf der PHP-Site und in der statischen Demo. Individuelle Kartenbilder, weitere Filter und alternative Ziele sind noch offen. Vorbild: Heisig Naturstein und Spielesammlung.
+- [ ] **CMS-08 · Katalog, Karten und Filter.** Leistungen, Referenzen, Projekte oder Spiele mit Titel, Kategorie, Bild, Kurztext und Ziel verwalten. **Abnahme:** Ein Filter mit sieben Treffern meldet sieben, nicht den Gesamtbestand. Ein Link öffnet die richtige Detail- oder Startseite; ohne Treffer erscheint ein verständlicher Leerzustand. Teilumfang vorhanden: öffentliche Karten, Typfilter, Trefferzahl und Leerzustand auf der PHP-Site und in der statischen Demo. Individuelle Kartenbilder, weitere Filter und alternative Ziele sind noch offen. [Anleitung für den Typfilter](../features/cms-08/typfilter.md). Vorbild: Heisig Naturstein und Spielesammlung.
 - [ ] **CMS-09 · Medienbibliothek und Downloads.** Bild, Alt-Text, Urheber, Nutzungsrecht, Bildvarianten und kontrollierte PDF-Downloads gemeinsam pflegen. **Abnahme:** Ein Bild oder PDF eines Entwurfs ist ohne Freigabe auch über die direkte Datei-Adresse nicht abrufbar. Nach Veröffentlichung funktionieren Bildvarianten und Downloads; Angabe zur Urheberschaft bleibt erhalten.
 - [ ] **CMS-10 · Bibliothek, Suche und Lernkapitel.** Volltext, Themenfilter, Inhaltsverzeichnis und Lernbausteine mit Lernziel, Dauer, Mikroaufgabe, Quelle und Weiterlink. **Abnahme:** Ein veröffentlichtes Kapitel ist über Schlagwort und Thema auffindbar, interne Sprungmarken funktionieren, und ein zurückgezogener Treffer verschwindet. Spielstände verwaltet das CMS nicht. Vorbild: persönliche Bibliothek und Lernplattform. **Querschnitt:** Q-01 · Volltext- und Facettensuche.
 - [ ] **CMS-11 · Chronologie und Quellen.** Ereignisdatum, Veröffentlichungs- oder Erfassungsdatum, Quelle und Prüfdatum getrennt pflegen; Orte, Ereignisse und Beiträge verlinken. **Abnahme:** Chronologie lässt sich durchsuchen und sortieren; bei einer Sage oder archivierten Abschrift bleibt erkennbar, was Quelle, Überlieferung oder redaktionelle Einordnung ist. Vorbilder: Gandrikesarde, 10-Prozent.org.
@@ -55,10 +55,12 @@ Diese Aufgaben ergänzen die CMS-Nummern. Die zugehörigen Einträge im Funktion
 - [ ] Strukturierte Inhalte weiter ausbauen: CMS-03 stellt feste Datensatztypen, Themen und ID-Relationen bereit; frei konfigurierbare Content-Types und Custom Fields fehlen noch.
 - [ ] Wiederverwendbare Content-Blöcke, Fragmente, Komponenten und Templates ergänzen.
 - [ ] Visuellen Editor mit Page-Builder und Inline-Editing bereitstellen.
-- [ ] Redaktionelle Entwurfsfunktionen ergänzen: Versionshistorie, Diff, Rollback und Papierkorb. Geschützte Vorschau ist vorhanden. Entwürfe und manuelles Veröffentlichen sind bereits vorhanden; die Versionsnummer dient derzeit nur der Konflikterkennung.
+- [x] Entwurfsvorschau, Versionshistorie, Vergleich und Wiederherstellung als Arbeitsentwurf für klassische und strukturierte Inhalte. Die öffentliche Fassung bleibt bis zur Freigabe unverändert (CMS-01/CMS-04).
+- [ ] Papierkorb und weitergehende Archivierungsregeln ergänzen.
 - [ ] Geplantes Veröffentlichen und automatisches Ablaufen von Inhalten ermöglichen.
 - [ ] Content-Lifecycle um Prüfen, Freigeben und Archivieren erweitern. Erstellen, Entwurf und manuelles Publizieren sind bereits vorhanden.
-- [ ] URL-/Slug-Management ausbauen: Slugs sind nach dem Anlegen noch schreibgeschützt. Optionale Canonical-URLs sind vorhanden; Redirect-Verzeichnis, Alt-URL-Import, 301/410 und Vermeidung von Umleitungsketten fehlen.
+- [x] Optionale Canonical-URLs sowie verwaltete 301-Weiterleitungen und Import von WordPress-Altadressen (CMS-05). Die Weiterleitung ist kein WordPress-Inhaltsimport.
+- [ ] Weitergehende URL-Verwaltung prüfen, z. B. eigene 410-Regeln.
 - [ ] SEO-Felder und Metadaten in den Redaktionsworkflow integrieren.
 
 ## 2. Architektur & Ausspielung
@@ -66,7 +68,7 @@ Diese Aufgaben ergänzen die CMS-Nummern. Die zugehörigen Einträge im Funktion
 - [x] Hybriden Einstieg umsetzen: serverseitiges HTML, optionale öffentliche REST-Lese-API und statische Lese-Demo aus derselben Anwendung. Die Demo nutzt separate, fiktive Daten.
 - [x] [REST-Lese-API v1](../api/content-api.md): freigegebene Metadaten, Seitenfilter und begrenzte Abfragen; standardmäßig deaktiviert.
 - [ ] Optional: API-Vertrag dokumentieren (z. B. OpenAPI) und stabile Client-Integration ergänzen; GraphQL erst bei einem konkreten Bedarf. Schreib-API erst nach Rollen, Audit und Freigabe.
-- [ ] Webhooks, SDKs und eine CLI für redaktionelle und Integrationsaufgaben ergänzen. Vorhanden sind nur Installations- und Passwort-CLI-Befehle.
+- [ ] Webhooks, SDKs und eine CLI für redaktionelle und Integrationsaufgaben ergänzen. CLI für Einrichtung, Passwort, Migrationen, Sicherungen, Altadressen und Website-Prüfung ist vorhanden; weitergehende redaktionelle und Integrationsbefehle fehlen.
 - [ ] Inhalte für weitere Kanäle wie Apps, Kiosk, E-Commerce, Newsletter und Social Media ausspielbar machen.
 - [ ] Statischen Export der geprüften GitHub-Pages-Demo zu einem allgemeinen, explizit freigegebenen Export entwickeln. ISR, Edge-Auslieferung und CDN sind optionale Ausbaustufen.
 - [ ] Caching sowie gezielte Cache-Invalidierung einführen.
