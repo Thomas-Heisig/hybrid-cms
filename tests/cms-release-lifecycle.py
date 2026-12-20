@@ -316,7 +316,7 @@ def exercise(root, sessions, env, php, backend):
 def strict_demo():
     expected = {"index.html", "erste-inhalte.html", "projekt-notiz.html", "themen.html",
                 "thema-geschichte.html", "thema-recherche.html", "referenz-beispiel.html",
-                ".nojekyll", "LICENSE.txt", "assets/style.css", "assets/cms.css", "assets/starter.css"}
+                ".nojekyll", "LICENSE.txt", "assets/public.css"}
     # Prove the exporter isolates managed public metadata even if the build shell inherits it.
     env = {name: value for name, value in fixture_environment("json").items()
            if not name.startswith("CMS_") and name != "SITE_DB_PATH"}

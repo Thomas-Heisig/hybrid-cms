@@ -16,7 +16,7 @@ from urllib.request import urlopen
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CSS = ("assets/style.css", "assets/cms.css", "assets/starter.css")
+CSS = ("assets/public.css",)
 RUNTIME = (
     "app/bootstrap.php", "app/format.php", "app/visibility.php", "app/content-model.php",
     "app/storage.php", "app/relations.php", "app/starter.php", "app/preview.php",
@@ -52,11 +52,16 @@ def require(condition, message):
 
 def export_html(source):
     """Only convert known starter links; fail validation if markup introduces another route."""
-    footer_link = ' · <a href="admin.php">Redaktion</a>'
-    require(source.count(footer_link) == 1, "Unerwarteter Redaktionslink im PHP-Layout.")
-    source = source.replace(footer_link, "")
+    # The static demo has no backend: drop every admin entry point (header nav and footer).
+    require(source.count('<a class="public-nav-admin" href="admin.php">Redaktion</a>') == 1,
+            "Unerwarteter Redaktionslink in der Kopfzeile.")
+    source = source.replace('<a class="public-nav-admin" href="admin.php">Redaktion</a>', "")
+    require(source.count('<a href="admin.php">Redaktion</a>') == 1,
+            "Unerwarteter Redaktionslink im Fußbereich.")
+    source = source.replace('<a href="admin.php">Redaktion</a>', "")
     source = source.replace('href="index.php"', 'href="index.html"')
     source = source.replace('href="topics.php"', 'href="themen.html"')
+    source = source.replace('href="structured.php"', 'href="themen.html"')
 
     def convert_article(match):
         slug = match[1]
@@ -84,11 +89,11 @@ def export_html(source):
 class DemoDocument(HTMLParser):
     TAGS = {
         "html", "head", "meta", "title", "link", "body", "a", "header", "main",
-        "aside", "p", "h1", "h2", "ul", "li", "article", "section", "div", "br", "footer",
+        "aside", "p", "h1", "h2", "h3", "ul", "li", "article", "section", "div", "br", "footer", "nav", "span",
     }
     ATTRIBUTES = {
         "lang", "charset", "name", "content", "rel", "href", "class", "id",
-        "tabindex", "aria-label", "aria-labelledby",
+        "tabindex", "aria-label", "aria-labelledby", "aria-current", "aria-hidden", "data-preview",
     }
 
     def __init__(self):

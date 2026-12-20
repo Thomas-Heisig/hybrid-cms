@@ -30,7 +30,7 @@ adminPageHeader(
 <div class="admin-card-body">
 <p class="admin-field-help">Bearbeite Leistungen, Referenzen, Projekte, Kapitel, Quellen und Themen. Arbeitsentwürfe und Beziehungen werden erst nach ausdrücklicher Veröffentlichung öffentlich.</p>
 <?php if (!$structuredView['ready']): ?>
-<div class="admin-alert admin-alert--info" role="status"><span><?= h(\HybridCms\AdminStructured\MIGRATION_NOTICE) ?> Die bisher veröffentlichten Inhalte bleiben sichtbar.</span></div>
+<output class="admin-alert admin-alert--info"><span><?= h(\HybridCms\AdminStructured\MIGRATION_NOTICE) ?> Die bisher veröffentlichten Inhalte bleiben sichtbar.</span></output>
 <?php endif; ?>
 <details class="admin-details" <?= $structuredId === null || $structuredView['search'] !== '' ? 'open' : '' ?>>
 <summary>Datensätze (<?= count($structuredView['listing']) ?> von <?= count($structuredItems) ?>)</summary>
@@ -59,7 +59,7 @@ adminPageHeader(
 </div>
 </section>
 <?php if ($structuredId !== null && $structuredId > 0 && $structuredItem === null): ?>
-<div class="admin-alert admin-alert--info" role="status"><span>Dieser strukturierte Datensatz ist nicht vorhanden.</span></div>
+<output class="admin-alert admin-alert--info"><span>Dieser strukturierte Datensatz ist nicht vorhanden.</span></output>
 <?php elseif ($structuredId !== null && $structuredView['ready']): ?>
 <?php if ($structuredItem !== null): ?>
 <section class="admin-card" aria-labelledby="structured-publication-title">

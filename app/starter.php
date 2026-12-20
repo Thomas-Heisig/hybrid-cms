@@ -195,13 +195,19 @@ if ($metadata !== null) {
     echo '<link rel="canonical" href="' . h($metadata['url']) . '">' . PHP_EOL .
         '<script type="application/ld+json">' . $metadata['json'] . '</script>' . PHP_EOL;
 }
-?><link rel="stylesheet" href="assets/style.css">
-<link rel="stylesheet" href="assets/cms.css">
-<link rel="stylesheet" href="assets/starter.css">
+?><link rel="stylesheet" href="assets/public.css">
 </head>
 <body class="theme-stone starter"<?= $isPreview ? ' data-preview="true"' : '' ?>>
 <a class="skip" href="#inhalt">Zum Inhalt springen</a>
-<header class="header"><a class="brand" href="index.php"><?= h($name) ?></a></header>
+<header class="header">
+<a class="brand" href="index.php"><?= h($name) ?></a>
+<nav class="public-nav" aria-label="Öffentliche Bereiche">
+<a href="index.php"<?= $schemaHome ? ' aria-current="page"' : '' ?>>Startseite</a>
+<a href="structured.php">Inhalte</a>
+<a href="topics.php">Themen</a>
+<a class="public-nav-admin" href="admin.php">Redaktion</a>
+</nav>
+</header>
 <main id="inhalt" class="starter-main" tabindex="-1">
 <?php if ($isPreview) { echo '<aside class="preview-banner" role="status">Entwurfsvorschau · nicht veröffentlicht · diese Ansicht ändert den Status nicht</aside>' . PHP_EOL; } ?>
 <?php
@@ -217,7 +223,7 @@ function starterArticle(array $page): void
 
 function starterEnd(): void
 {
-    echo '</main><footer class="starter-footer"><a href="index.php">Startseite</a> · <a href="admin.php">Redaktion</a></footer></body></html>';
+    echo '</main><footer class="starter-footer"><span class="starter-footer-brand">Hybrid CMS</span><a href="index.php">Startseite</a><a href="structured.php">Inhalte</a><a href="topics.php">Themen</a><a href="admin.php">Redaktion</a><span class="starter-footer-note">Öffentliche Ansicht · Entwürfe bleiben privat</span></footer></body></html>';
 }
 
 function starterText(array $input, string $key, int $max): string

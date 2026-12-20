@@ -42,25 +42,13 @@ try {
         if (!$page) {
             http_response_code(404);
             starterPage('Nicht gefunden');
-            echo '<h1>Nicht gefunden</h1><p>Diese Seite ist nicht verfügbar.</p>';
+            echo '<h1>Nicht gefunden</h1><p class="public-empty"><strong>Diese Seite ist nicht verfügbar.</strong>Der Inhalt wurde zurückgezogen oder die Adresse ist falsch.</p>';
         } else {
             starterPage($page['title'], schemaContent: $page);
             starterArticle($page);
         }
     } else {
         $pages = $store->contents(true);
-        starterPage('Willkommen', schemaHome: true);
-        echo '<h1>' . h($store->name()) . '</h1><h2>Inhalte</h2>';
-        if (!$pages) { echo '<p>Hier erscheinen veröffentlichte Inhalte.</p>'; }
-        else {
-            echo '<ul class="starter-list">';
-            foreach ($pages as $page) {
-                echo '<li><a href="index.php?seite=' . rawurlencode($page['slug']) . '">' . h($page['title']) . '</a>';
-                if ($page['excerpt'] !== '') { echo '<p>' . h($page['excerpt']) . '</p>'; }
-                echo '</li>';
-            }
-            echo '</ul>';
-        }
         $structured = $store->structuredItems(true);
         $topics = array_values(array_filter(
             $structured,
@@ -70,16 +58,33 @@ try {
             $structured,
             static fn(\HybridCms\Content\StructuredItem $item): bool => $item->type !== \HybridCms\Content\StructuredType::topic,
         ));
-        if ($structured) {
-            echo '<h2>Weitere Inhalte</h2><ul class="starter-list">';
-            foreach ($structured as $item) {
-                echo '<li><a href="structured.php?slug=' . rawurlencode($item->slug) . '">' . h($item->title) . '</a>';
-                if ($item->summary !== '') { echo '<p>' . h($item->summary) . '</p>'; }
-                echo '</li>';
+        starterPage('Willkommen', schemaHome: true);
+        echo '<section class="public-hero"><p class="eyebrow">Willkommen</p><h1>' . h($store->name()) . '</h1>';
+        echo '<p>Veröffentlichte Seiten, Beiträge und strukturierte Inhalte dieser Website.</p>';
+        echo '<div class="public-hero-meta"><span>' . count($pages) . ' klassische Inhalte</span>';
+        echo '<span>' . count($structured) . ' strukturierte Inhalte</span>';
+        echo '<span>' . count($topics) . ' Themen</span></div></section>';
+        echo '<h2>Inhalte</h2>';
+        if (!$pages) { echo '<p class="public-empty"><strong>Keine Inhalte veröffentlicht</strong>Hier erscheinen veröffentlichte Inhalte.</p>'; }
+        else {
+            echo '<ul class="public-card-grid">';
+            foreach ($pages as $page) {
+                echo '<li><a href="index.php?seite=' . rawurlencode($page['slug']) . '"><span class="public-card-title">' . h($page['title']) . '</span>';
+                if ($page['excerpt'] !== '') { echo '<p class="public-card-excerpt">' . h($page['excerpt']) . '</p>'; }
+                echo '<span class="public-card-link">Inhalt ansehen →</span></a></li>';
             }
             echo '</ul>';
         }
-        if ($topics) { echo '<p><a href="topics.php">Themen durchsuchen (' . count($topics) . ')</a></p>'; }
+        if ($structured) {
+            echo '<h2>Weitere Inhalte</h2><ul class="public-card-grid">';
+            foreach ($structured as $item) {
+                echo '<li><a href="structured.php?slug=' . rawurlencode($item->slug) . '"><p class="eyebrow">' . h($item->type->label()) . '</p><span class="public-card-title">' . h($item->title) . '</span>';
+                if ($item->summary !== '') { echo '<p class="public-card-excerpt">' . h($item->summary) . '</p>'; }
+                echo '<span class="public-card-link">Inhalt ansehen →</span></a></li>';
+            }
+            echo '</ul>';
+        }
+        if ($topics) { echo '<p><a class="public-button" href="topics.php">Themen durchsuchen (' . count($topics) . ')</a></p>'; }
     }
     starterEnd();
 } catch (Throwable $error) {

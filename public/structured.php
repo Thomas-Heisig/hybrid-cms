@@ -15,7 +15,7 @@ try {
         if ($item === null || $item->type === \HybridCms\Content\StructuredType::topic) {
             http_response_code(404);
             starterPage('Nicht gefunden');
-            echo '<h1>Nicht gefunden</h1><p>Dieser Inhalt ist nicht verfügbar.</p>';
+            echo '<h1>Nicht gefunden</h1><p class="public-empty"><strong>Dieser Inhalt ist nicht verfügbar.</strong>Der Datensatz wurde zurückgezogen oder die Adresse ist falsch.</p>';
         } else {
             starterPage($item->title, schemaContent: $item->toArray());
             echo '<article><p class="eyebrow">' . h($item->type->label()) . '</p><h1>' . h($item->title) . '</h1>';
@@ -23,9 +23,9 @@ try {
             if ($item->body !== '') { echo '<div class="article-body">' . renderBody($item->body, 'plain') . '</div>'; }
             $topics = \HybridCms\Content\getTopicsFor($item);
             if ($topics) {
-                echo '<section aria-labelledby="topics-heading"><h2 id="topics-heading">Themen</h2><ul>';
+                echo '<section class="public-section" aria-labelledby="topics-heading"><h2 id="topics-heading">Themen</h2><ul>';
                 foreach ($topics as $topic) {
-                    echo '<li><a href="topics.php?slug=' . rawurlencode($topic->slug) . '">' . h($topic->title) . '</a></li>';
+                    echo '<li><a href="topics.php?slug=' . rawurlencode($topic->slug) . '"><span>' . h($topic->title) . '</span><span aria-hidden="true">→</span></a></li>';
                 }
                 echo '</ul></section>';
             }
@@ -37,9 +37,9 @@ try {
                 }
             }
             if ($related) {
-                echo '<section aria-labelledby="related-heading"><h2 id="related-heading">Verknüpfte Inhalte</h2><ul>';
+                echo '<section class="public-section" aria-labelledby="related-heading"><h2 id="related-heading">Verknüpfte Inhalte</h2><ul>';
                 foreach ($related as $target) {
-                    echo '<li><a href="structured.php?slug=' . rawurlencode($target->slug) . '">' . h($target->title) . '</a></li>';
+                    echo '<li><a href="structured.php?slug=' . rawurlencode($target->slug) . '"><span>' . h($target->title) . '</span><span aria-hidden="true">→</span></a></li>';
                 }
                 echo '</ul></section>';
             }
@@ -51,7 +51,7 @@ try {
         if ($typeName !== null && $type === null) {
             http_response_code(400);
             starterPage('Ungültige Auswahl');
-            echo '<h1>Ungültige Auswahl</h1><p>Der Inhaltstyp ist nicht verfügbar.</p>';
+            echo '<h1>Ungültige Auswahl</h1><p class="public-empty"><strong>Der Inhaltstyp ist nicht verfügbar.</strong>Bitte eine gültige Auswahl treffen.</p>';
         } else {
             $items = array_values(array_filter(
                 $store->structuredItems(true, $type),
@@ -59,18 +59,17 @@ try {
             ));
             starterPage('Inhalte');
             echo '<h1>Inhalte</h1>';
-            if (!$items) { echo '<p>Hier erscheinen veröffentlichte strukturierte Inhalte.</p>'; }
+            if (!$items) { echo '<p class="public-empty"><strong>Keine Inhalte veröffentlicht</strong>Hier erscheinen veröffentlichte strukturierte Inhalte.</p>'; }
             else {
-                echo '<ul class="starter-list">';
+                echo '<ul class="public-card-grid">';
                 foreach ($items as $item) {
-                    echo '<li><p class="eyebrow">' . h($item->type->label()) . '</p><a href="structured.php?slug=' .
-                        rawurlencode($item->slug) . '">' . h($item->title) . '</a>';
-                    if ($item->summary !== '') { echo '<p>' . h($item->summary) . '</p>'; }
-                    echo '</li>';
+                    echo '<li><a href="structured.php?slug=' . rawurlencode($item->slug) . '"><p class="eyebrow">' . h($item->type->label()) . '</p><span class="public-card-title">' . h($item->title) . '</span>';
+                    if ($item->summary !== '') { echo '<p class="public-card-excerpt">' . h($item->summary) . '</p>'; }
+                    echo '<span class="public-card-link">Inhalt ansehen →</span></a></li>';
                 }
                 echo '</ul>';
             }
-            echo '<p><a href="topics.php">Themen anzeigen</a></p>';
+            echo '<p><a class="public-button" href="topics.php">Themen anzeigen</a></p>';
         }
     }
     starterEnd();

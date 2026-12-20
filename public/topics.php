@@ -15,22 +15,21 @@ try {
         if ($topic === null || $topic->type !== \HybridCms\Content\StructuredType::topic) {
             http_response_code(404);
             starterPage('Thema nicht gefunden');
-            echo '<h1>Thema nicht gefunden</h1><p>Dieses Thema ist nicht verfügbar.</p>';
+            echo '<h1>Thema nicht gefunden</h1><p class="public-empty"><strong>Dieses Thema ist nicht verfügbar.</strong>Das Thema wurde zurückgezogen oder die Adresse ist falsch.</p>';
         } else {
             starterPage($topic->title, schemaContent: $topic->toArray());
             echo '<article><h1>' . h($topic->title) . '</h1>';
             if ($topic->summary !== '') { echo '<p class="lead">' . h($topic->summary) . '</p>'; }
             if ($topic->body !== '') { echo '<div class="article-body">' . renderBody($topic->body, 'plain') . '</div>'; }
             $items = \HybridCms\Content\getItemsForTopic($topic);
-            echo '<section aria-labelledby="topic-items-heading"><h2 id="topic-items-heading">Inhalte zu diesem Thema</h2>';
+            echo '<section class="public-section" aria-labelledby="topic-items-heading"><h2 id="topic-items-heading">Inhalte zu diesem Thema</h2>';
             if (!$items) { echo '<p>Derzeit sind keine veröffentlichten Inhalte zugeordnet.</p>'; }
             else {
-                echo '<ul class="starter-list">';
+                echo '<ul class="public-card-grid">';
                 foreach ($items as $item) {
-                    echo '<li><p class="eyebrow">' . h($item->type->label()) . '</p><a href="structured.php?slug=' .
-                        rawurlencode($item->slug) . '">' . h($item->title) . '</a>';
-                    if ($item->summary !== '') { echo '<p>' . h($item->summary) . '</p>'; }
-                    echo '</li>';
+                    echo '<li><a href="structured.php?slug=' . rawurlencode($item->slug) . '"><p class="eyebrow">' . h($item->type->label()) . '</p><span class="public-card-title">' . h($item->title) . '</span>';
+                    if ($item->summary !== '') { echo '<p class="public-card-excerpt">' . h($item->summary) . '</p>'; }
+                    echo '<span class="public-card-link">Inhalt ansehen →</span></a></li>';
                 }
                 echo '</ul>';
             }
@@ -40,13 +39,13 @@ try {
         $topics = $store->structuredItems(true, \HybridCms\Content\StructuredType::topic);
         starterPage('Themen');
         echo '<h1>Themen</h1>';
-        if (!$topics) { echo '<p>Hier erscheinen veröffentlichte Themen.</p>'; }
+        if (!$topics) { echo '<p class="public-empty"><strong>Keine Themen veröffentlicht</strong>Hier erscheinen veröffentlichte Themen.</p>'; }
         else {
-            echo '<ul class="starter-list">';
+            echo '<ul class="public-card-grid">';
             foreach ($topics as $topic) {
-                echo '<li><a href="topics.php?slug=' . rawurlencode($topic->slug) . '">' . h($topic->title) . '</a>';
-                if ($topic->summary !== '') { echo '<p>' . h($topic->summary) . '</p>'; }
-                echo '</li>';
+                echo '<li><a href="topics.php?slug=' . rawurlencode($topic->slug) . '"><span class="public-card-title">' . h($topic->title) . '</span>';
+                if ($topic->summary !== '') { echo '<p class="public-card-excerpt">' . h($topic->summary) . '</p>'; }
+                echo '<span class="public-card-link">Thema ansehen →</span></a></li>';
             }
             echo '</ul>';
         }
