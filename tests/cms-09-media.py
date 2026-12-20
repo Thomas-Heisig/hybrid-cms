@@ -99,7 +99,6 @@ def make_fixture(php, home, backend, env):
     storage_backend = "mysql" if backend == "mariadb" else backend
     run(php, home, "bin/setup.php", "Media fixture", storage_backend, env=env)
     run(php, home, "bin/migrate-cms09.php", env=env)
-    return storage_backend
 
 
 def run_test(backend, php):
@@ -149,6 +148,15 @@ def run_test(backend, php):
             )
             check(status == 200 and body and headers.get("Cache-Control") == "no-store",
                   "Authenticated image preview failed.")
+            guest = Client(host)
+            status, body, _ = request_bytes(
+                guest, f"/media.php?id={image_id}&variant=thumbnail&preview=1"
+            )
+            check(status == 404 and not body, "Unauthenticated image preview was exposed.")
+            status, body, _ = request_bytes(
+                client, f"/media.php?id={image_id}&variant=../../var/content.json"
+            )
+            check(status == 404 and not body, "An unapproved media variant was served.")
 
             perform_action(client, "publish-media", image_id, 1)
             status, body, headers = request_bytes(client, f"/media.php?id={image_id}&variant=large")
@@ -191,6 +199,18 @@ def run_test(backend, php):
                   and headers.get("Content-Disposition", "").startswith("attachment;")
                   and "filename*=UTF-8''fixture.pdf" in headers.get("Content-Disposition", ""),
                   "Published PDF download headers or bytes are incorrect.")
+            rendered = run(
+                php,
+                home,
+                "-r",
+                'require "app/starter.php"; echo renderBody("![Inline](media:" . $argv[1] . ")\\n[Download](media:" . $argv[2] . ")", "structured");',
+                str(image_id),
+                str(pdf_id),
+                env=env,
+            )
+            check('alt="Fixture image"' in rendered and "CMS test" in rendered
+                  and f'href="media.php?id={pdf_id}&amp;variant=original"' in rendered,
+                  "Classic content did not render media metadata or the PDF download link.")
 
             perform_action(client, "withdraw-media", image_id, 2)
             status, body, _ = request_bytes(client, f"/media.php?id={image_id}&variant=medium")

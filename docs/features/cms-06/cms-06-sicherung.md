@@ -10,7 +10,7 @@ CMS-06 trennt Sicherung, Wiederherstellung und Speicherwechsel:
 
 ## Sicherungsumfang
 
-Ein Backup kann Inhalte, Entwürfe, CMS-04-Fassungen, CMS-03-Beziehungen, CMS-05-Redirects und den Seitennamen enthalten. Nicht enthalten sind Administrator-Passwörter, Passwort-Hashes, Datenbankzugänge und Serverumgebungswerte.
+Ein vollständiges Backup kann Inhalte, Entwürfe, CMS-04-Fassungen, CMS-03-Beziehungen, CMS-05-Redirects, CMS-09-Metadaten und Mediendateien sowie den Seitennamen enthalten. CMS-09 verwendet Schema-Version 3 und bettet nicht gelöschte Originale und Varianten Base64-kodiert ein; auch Entwürfe werden gesichert. Teil-Backups ohne Entwürfe schließen unveröffentlichte Medien aus. Nicht enthalten sind Administrator-Passwörter, Passwort-Hashes, Datenbankzugänge und Serverumgebungswerte.
 
 Das Format besitzt `schema_version`, `exported_at`, Quellspeicher, Umfang, konfigurationfreie Einstellungen, Daten und Zähler.
 
@@ -23,6 +23,7 @@ Vor einer Wiederherstellung oder Umschaltung prüft `validateBackup()`:
 - Pflichtfelder und Statuswerte
 - referenzielle Integrität strukturierter Beziehungen
 - eindeutige Redirect-Pfade
+- CMS-09-Metadaten, Dateibundles und ihre Integrität
 - verbotene Zugangsdaten oder Passwort-Hashes
 
 Probleme werden als `severity`, `message` und `fixHint` gemeldet. Eine Fehlerliste bricht den Vorgang ab; automatische stille Korrektur gibt es nicht.
@@ -44,6 +45,7 @@ Der CLI-Wechsel exportiert und prüft die Quelle, erstellt danach das bestätigt
 - [x] Lücken werden vor der Wiederherstellung gemeldet.
 - [x] Das Quellsystem wird nicht verändert.
 - [x] Importfehler und unbekannte Schema-Versionen brechen ab.
+- [x] CMS-09-Dateien bleiben bei Backup, Wiederherstellung und Speicherwechsel erhalten.
 
 Der Speicherwechsel ist eine **Offline-Wartung**: Vorher Webzugriffe und Hintergrundprozesse dieser Installation stoppen; erst nach Erfolg wieder starten. Die Bestätigung ersetzt keine Wartungssperre. Der CLI-Wechsel prüft die vollständigen Nutzdaten im Ziel und liest die Quelle vor der Aktivierung erneut ein. Die bestehende Redaktionsanmeldung wird bei einem Wechsel derselben Installation direkt übertragen; sie steht nie im Export. Ein eigenständiger Import übernimmt keine Anmeldung und lässt die Anmeldung der Zielinstallation unverändert. Im Fehlerfall bleibt die Quelle aktiv; ein bereits angelegtes Prüfziel wird aus Sicherheitsgründen nicht automatisch gelöscht.
 

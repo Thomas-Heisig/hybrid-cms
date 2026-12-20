@@ -194,11 +194,8 @@ def exercise(base, env, php, backend):
     switched = json.loads(cli(root, env, php, ["bin/export-backup.php"]))
     changed_keys = sorted(key for key in set(switched["data"]) | set(original["data"])
                           if switched["data"].get(key) != original["data"].get(key))
-    version_delta = next(((before, after) for before, after in zip(
-        original["data"].get("versions", []), switched["data"].get("versions", [])
-    ) if before != after), None)
     check(switched["data"] == original["data"] and switched["settings"] == original["settings"],
-          f"Actual switch changed file content, immutable history, relations, redirects, or site settings: {changed_keys}; version delta: {ascii(version_delta)}")
+          f"Actual switch changed file content, immutable history, relations, redirects, or site settings: {changed_keys}")
     cli(root, env, php, ["bin/import-backup.php", str(dump), "--confirm-empty-target"], success=False)
     unchanged_sql = json.loads(cli(root, env, php, ["bin/export-backup.php"]))
     check(unchanged_sql["data"] == switched["data"], "A restore refusal changed the active switched store")
@@ -272,6 +269,8 @@ def exercise(base, env, php, backend):
     old_backup["data"].pop("structured_versions")
     old_backup["data"].pop("plugin_state")
     old_backup["data"].pop("calculator_state")
+    old_backup["data"].pop("media_state")
+    old_backup["data"].pop("media_files")
     for row in old_backup["data"]["structured_content"]:
         row.pop("published_version_id")
     old_file = base / "portable-v1.json"
@@ -283,11 +282,12 @@ def exercise(base, env, php, backend):
     upgraded_rows = upgraded["data"]["structured_content"]
     actual_rows = [{key: value for key, value in row.items() if key != "published_version_id"}
                    for row in upgraded_rows]
-    check(upgraded["schema_version"] == 2 and actual_rows == old_rows
+    check(upgraded["schema_version"] == 3 and actual_rows == old_rows
           and len(upgraded["data"]["structured_versions"]) == len(old_rows)
+          and upgraded["data"]["media_state"]["items"] == [] and upgraded["data"]["media_files"] == []
           and all((row["published_version_id"] is not None) == (row["status"] == "published")
                   for row in upgraded_rows),
-          "Legacy restore guessed publication or lost data instead of creating one baseline revision")
+          "Legacy restore guessed publication, lost data, or failed to upgrade to the current media backup schema")
 
 
 if __name__ == "__main__":

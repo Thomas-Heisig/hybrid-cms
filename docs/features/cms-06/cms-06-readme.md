@@ -8,7 +8,7 @@ In der Redaktion unter **CMS-06 · Sicherung, Wiederherstellung und Speicherwech
 php bin/export-backup.php sicherung.json
 ```
 
-Exportiert werden Inhalte, Entwürfe, Fassungen, Beziehungen und Redirects entsprechend den gewählten Optionen. Vollständige Backups enthalten außerdem [Erweiterungszustand](../extensions/erweiterungen.md) und [CMS-17-Definitionen](../cms-17/cms-17-readme.md), sofern diese Speicherbereiche eingerichtet sind. Anmeldung, Passwort-Hash, Datenbankzugang, Erweiterungskatalog, Mediendateien und Sitekonfiguration werden nicht exportiert und müssen separat gesichert werden. Die Wiederherstellung vorher mit einem getrennten Ziel prüfen.
+Exportiert werden Inhalte, Entwürfe, Fassungen, Beziehungen und Redirects entsprechend den gewählten Optionen. Vollständige Backups enthalten außerdem [Erweiterungszustand](../extensions/erweiterungen.md), [CMS-17-Definitionen](../cms-17/cms-17-readme.md) und bei CMS-09 alle nicht gelöschten Medien einschließlich Originalen und Varianten. Entwurfsmedien bleiben in vollständigen Backups enthalten, werden aber bei Exporten ohne Entwürfe ausgeschlossen. Anmeldung, Passwort-Hash, Datenbankzugang, Erweiterungskatalog und Serverumgebungswerte werden nicht exportiert und müssen separat gesichert werden. Die Wiederherstellung vorher mit einem getrennten Ziel prüfen.
 
 ## Backup wiederherstellen
 

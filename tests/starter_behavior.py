@@ -85,7 +85,7 @@ def get_csrf(response):
 
 
 def cli(root, env, php, args, data=None, success=True):
-    result = subprocess.run([php, *args], cwd=root, env=env, input=data, text=True,
+    result = subprocess.run([php, *args], cwd=root, env=env, input=data, text=True, encoding="utf-8",
                             capture_output=True, timeout=30)
     # Error output and stdin may contain credentials. The command label is enough
     # to identify the failing fixture stage without copying either into CI logs.
