@@ -17,97 +17,116 @@ $structuredHistory = $structuredView['history'];
 $structuredPublic = $structuredView['public'];
 $structuredConflict = $structuredView['conflict'];
 ?>
-<section class="structured-editor" id="cms03" aria-labelledby="cms03-title">
-<h2 id="cms03-title">Strukturierte Inhalte</h2>
-<p>Bearbeite Leistungen, Referenzen, Projekte, Kapitel, Quellen und Themen. Arbeitsentwürfe und Beziehungen werden erst nach ausdrücklicher Veröffentlichung öffentlich.</p>
+<?php
+adminPageHeader(
+    'Strukturierte Inhalte',
+    'Leistungen, Referenzen, Projekte, Kapitel, Quellen und Themen mit stabilen ID-Beziehungen.',
+    $structuredView['ready'] ? '<a class="admin-button admin-button--primary" href="' . h(editorPath(0)) . '#cms03">Neuer Datensatz</a>' : ''
+);
+?>
+<div class="admin-stack">
+<section class="admin-card" id="cms03" aria-labelledby="cms03-title">
+<header class="admin-card-header"><h2 id="cms03-title">Strukturierte Inhalte</h2></header>
+<div class="admin-card-body">
+<p class="admin-field-help">Bearbeite Leistungen, Referenzen, Projekte, Kapitel, Quellen und Themen. Arbeitsentwürfe und Beziehungen werden erst nach ausdrücklicher Veröffentlichung öffentlich.</p>
 <?php if (!$structuredView['ready']): ?>
-<p role="status"><?= h(\HybridCms\AdminStructured\MIGRATION_NOTICE) ?> Die bisher veröffentlichten Inhalte bleiben sichtbar.</p>
-<?php else: ?>
-<p><a href="<?= h(editorPath(0)) ?>#cms03">Neuen strukturierten Datensatz anlegen</a></p>
+<div class="admin-alert admin-alert--info" role="status"><span><?= h(\HybridCms\AdminStructured\MIGRATION_NOTICE) ?> Die bisher veröffentlichten Inhalte bleiben sichtbar.</span></div>
 <?php endif; ?>
-<details <?= $structuredId === null || $structuredView['search'] !== '' ? 'open' : '' ?>>
+<details class="admin-details" <?= $structuredId === null || $structuredView['search'] !== '' ? 'open' : '' ?>>
 <summary>Datensätze (<?= count($structuredView['listing']) ?> von <?= count($structuredItems) ?>)</summary>
+<div class="admin-details-body">
 <?php if ($structuredItems !== []): ?>
-<form method="get" class="starter-form" action="admin.php#cms03">
+<form method="get" class="admin-form" action="admin.php#cms03">
 <input type="hidden" name="bereich" value="struktur">
 <?php if ($structuredId !== null): ?><input type="hidden" name="strukturiert" value="<?= $structuredId ?>"><?php endif; ?>
-<label>Titel, Adresse oder Typ suchen<input type="search" name="struktur_suche" value="<?= h($structuredView['search']) ?>" maxlength="120"></label>
-<button type="submit">Datensätze filtern</button>
+<label class="admin-field"><span>Titel, Adresse oder Typ suchen</span><input type="search" name="struktur_suche" value="<?= h($structuredView['search']) ?>" maxlength="120"></label>
+<div class="admin-form-actions"><button type="submit" class="admin-button">Datensätze filtern</button></div>
 </form>
 <?php endif; ?>
 <?php if ($structuredItems === []): ?>
-<p>Noch keine strukturierten Datensätze angelegt.</p>
+<?php adminEmptyState('Noch keine strukturierten Datensätze', 'Lege den ersten Datensatz an, um Beziehungen aufzubauen.'); ?>
 <?php elseif ($structuredView['listing'] === []): ?>
 <p>Keine Datensätze zur Suche gefunden.</p>
 <?php else: ?>
-<ul class="starter-list">
+<ul class="admin-content-list">
 <?php foreach ($structuredView['listing'] as $candidate): ?>
-<li><a href="<?= h(editorPath($candidate->id)) ?>#cms03"<?= $candidate->id === $structuredId ? ' aria-current="page"' : '' ?>><?= h($candidate->title) ?></a>
-(<?= h(typeLabel($candidate->type)) ?> · <?= h(statusLabel($candidate)) ?>)</li>
+<li><a href="<?= h(editorPath($candidate->id)) ?>#cms03"<?= $candidate->id === $structuredId ? ' aria-current="page"' : '' ?>><span class="admin-content-title"><?= h($candidate->title) ?></span></a><span class="admin-small admin-muted">(<?= h(typeLabel($candidate->type)) ?> · <?= h(statusLabel($candidate)) ?>)</span></li>
 <?php endforeach; ?>
 </ul>
 <?php endif; ?>
+</div>
 </details>
+</div>
+</section>
 <?php if ($structuredId !== null && $structuredId > 0 && $structuredItem === null): ?>
-<p role="status">Dieser strukturierte Datensatz ist nicht vorhanden.</p>
+<div class="admin-alert admin-alert--info" role="status"><span>Dieser strukturierte Datensatz ist nicht vorhanden.</span></div>
 <?php elseif ($structuredId !== null && $structuredView['ready']): ?>
 <?php if ($structuredItem !== null): ?>
-<section aria-labelledby="structured-publication-title">
-<h3 id="structured-publication-title">Redaktion und Veröffentlichung</h3>
-<dl>
-<dt>Redaktioneller Stand</dt>
-<dd>Fassung <?= $structuredItem->version ?> · <?= h(statusLabel($structuredItem)) ?></dd>
-<dt>Öffentlicher Stand</dt>
+<section class="admin-card" aria-labelledby="structured-publication-title">
+<header class="admin-card-header"><h2 id="structured-publication-title">Redaktion und Veröffentlichung</h2></header>
+<div class="admin-card-body">
+<dl class="admin-status-list">
+<div><dt>Redaktioneller Stand</dt><dd>Fassung <?= $structuredItem->version ?> · <?= h(statusLabel($structuredItem)) ?></dd></div>
+<div><dt>Öffentlicher Stand</dt><dd>
 <?php if ($structuredPublic !== null): ?>
-<dd>Fassung <?= (int)$structuredPublic['version_number'] ?> ·
-<a href="<?= ($structuredPublic['snapshot']['type'] ?? null) === StructuredType::topic->value ? 'topics.php?slug=' : 'structured.php?slug=' ?><?= h(rawurlencode($structuredPublic['snapshot']['slug'])) ?>"><?= h($structuredPublic['snapshot']['title']) ?> öffentlich ansehen</a></dd>
+Fassung <?= (int)$structuredPublic['version_number'] ?> ·
+<a href="<?= ($structuredPublic['snapshot']['type'] ?? null) === StructuredType::topic->value ? 'topics.php?slug=' : 'structured.php?slug=' ?><?= h(rawurlencode($structuredPublic['snapshot']['slug'])) ?>"><?= h($structuredPublic['snapshot']['title']) ?> öffentlich ansehen</a>
 <?php else: ?>
-<dd>Derzeit ist keine Fassung öffentlich.</dd>
+Derzeit ist keine Fassung öffentlich.
 <?php endif; ?>
+</dd></div>
 </dl>
 <?php if (!$structuredConflict): ?>
+<div class="admin-side-actions admin-mt-1">
 <?php if ($structuredItem->status !== ContentStatus::published || $structuredPublic === null): ?>
-<form method="post" class="starter-form" action="<?= h(editorPath($structuredId)) ?>#cms03">
+<form method="post" class="admin-form" action="<?= h(editorPath($structuredId)) ?>#cms03">
 <?php starter_action('publish-structured'); ?>
 <input type="hidden" name="structured_id" value="<?= $structuredId ?>">
 <input type="hidden" name="structured_version" value="<?= $structuredItem->version ?>">
-<p>Veröffentlicht wird der gespeicherte Stand. Änderungen im Formular zuerst als Arbeitsentwurf speichern.</p>
-<button type="submit">Gespeicherten Arbeitsentwurf veröffentlichen</button>
+<p class="admin-field-help">Veröffentlicht wird der gespeicherte Stand. Änderungen im Formular zuerst als Arbeitsentwurf speichern.</p>
+<button type="submit" class="admin-button admin-button--primary">Gespeicherten Arbeitsentwurf veröffentlichen</button>
 </form>
 <?php endif; ?>
 <?php if ($structuredPublic !== null): ?>
-<form method="post" class="starter-form" action="<?= h(editorPath($structuredId)) ?>#cms03" data-confirm="Die öffentliche Fassung ausblenden und den redaktionellen Stand behalten?">
+<form method="post" class="admin-form" action="<?= h(editorPath($structuredId)) ?>#cms03" data-confirm="Die öffentliche Fassung ausblenden und den redaktionellen Stand behalten?">
 <?php starter_action('withdraw-structured'); ?>
 <input type="hidden" name="structured_id" value="<?= $structuredId ?>">
 <input type="hidden" name="structured_version" value="<?= $structuredItem->version ?>">
-<button type="submit">Öffentliche Fassung zurückziehen</button>
+<button type="submit" class="admin-button admin-button--danger">Öffentliche Fassung zurückziehen</button>
 </form>
 <?php endif; ?>
+</div>
 <?php endif; ?>
+</div>
 </section>
 <?php endif; ?>
 
-<h3 id="structured-edit-title"><?= $structuredId > 0 ? 'Arbeitsentwurf bearbeiten' : 'Arbeitsentwurf anlegen' ?></h3>
+<section class="admin-card" aria-labelledby="structured-edit-title">
+<header class="admin-card-header"><h2 id="structured-edit-title"><?= $structuredId > 0 ? 'Arbeitsentwurf bearbeiten' : 'Arbeitsentwurf anlegen' ?></h2></header>
+<div class="admin-card-body">
 <?php if ($structuredConflict): ?>
-<p>Deine Eingaben können hier geprüft oder kopiert werden. <a href="<?= h(editorPath($structuredId)) ?>#cms03">Aktuellen Arbeitsentwurf öffnen</a>.</p>
+<div class="admin-alert admin-alert--error" role="alert"><span>Deine Eingaben können hier geprüft oder kopiert werden. <a href="<?= h(editorPath($structuredId)) ?>#cms03">Aktuellen Arbeitsentwurf öffnen</a>.</span></div>
 <?php endif; ?>
 <?php $structuredValues = $structuredView['values']; ?>
-<form method="post" class="starter-form" action="<?= h(editorPath($structuredId)) ?>#cms03" aria-labelledby="structured-edit-title">
+<form method="post" class="admin-form" action="<?= h(editorPath($structuredId)) ?>#cms03" aria-labelledby="structured-edit-title">
 <?php starter_action('save-structured'); ?>
 <input type="hidden" name="structured_id" value="<?= $structuredId ?>">
 <input type="hidden" name="structured_version" value="<?= $structuredView['version'] ?>">
-<label>Titel<input name="structured_title" value="<?= h($structuredValues['title']) ?>" maxlength="180" required></label>
-<label>Adresse<input name="structured_slug" value="<?= h($structuredValues['slug']) ?>" maxlength="100" pattern="[a-z0-9]+(-[a-z0-9]+)*" required <?= $structuredId > 0 ? 'readonly' : '' ?>></label>
-<label>Kurzbeschreibung<textarea name="structured_summary" maxlength="1000"><?= h($structuredValues['summary']) ?></textarea></label>
-<label>Text<textarea name="structured_body" rows="10" maxlength="65536"><?= h($structuredValues['body']) ?></textarea></label>
-<label>Typ<select name="structured_type">
+<div class="admin-form-grid">
+<label class="admin-field admin-field--full"><span>Titel</span><input name="structured_title" value="<?= h($structuredValues['title']) ?>" maxlength="180" required></label>
+<label class="admin-field"><span>Adresse</span><input name="structured_slug" value="<?= h($structuredValues['slug']) ?>" maxlength="100" pattern="[a-z0-9]+(-[a-z0-9]+)*" required <?= $structuredId > 0 ? 'readonly' : '' ?>></label>
+<label class="admin-field"><span>Typ</span><select name="structured_type">
 <?php foreach (StructuredType::cases() as $option): ?>
 <option value="<?= h($option->value) ?>" <?= $structuredValues['type'] === $option->value ? 'selected' : '' ?>><?= h(typeLabel($option)) ?></option>
 <?php endforeach; ?>
 </select></label>
+<label class="admin-field admin-field--full"><span>Kurzbeschreibung</span><textarea name="structured_summary" rows="3" maxlength="1000"><?= h($structuredValues['summary']) ?></textarea></label>
+<label class="admin-field admin-field--full"><span>Text</span><textarea class="admin-editor-body" name="structured_body" rows="12" maxlength="65536"><?= h($structuredValues['body']) ?></textarea></label>
+</div>
 <fieldset>
 <legend>Beziehungen des Arbeitsentwurfs</legend>
-<p>Die Verknüpfungen bleiben stabil über Datensatz-IDs. Entwürfe und zurückgezogene Ziele sind nur in der Redaktion sichtbar. Ein Thema kann nicht selbst einem Thema zugeordnet werden.</p>
+<p class="admin-relation-note">Die Verknüpfungen bleiben stabil über Datensatz-IDs. Entwürfe und zurückgezogene Ziele sind nur in der Redaktion sichtbar. Ein Thema kann nicht selbst einem Thema zugeordnet werden.</p>
+<div class="admin-relation-list">
 <?php foreach (relationTargets() as $relationName => [$relationLabel,$allowedTypes]): ?>
 <?php
 $chosen = $structuredView['relation_ids'][$relationName] ?? [];
@@ -115,12 +134,13 @@ $options = array_filter($structuredItems, static fn($candidate): bool =>
     $candidate->id !== $structuredId &&
     (in_array($candidate->type, $allowedTypes, true) || in_array($candidate->id, $chosen, true)));
 ?>
-<details class="relation-picker"<?= $chosen !== [] ? ' open' : '' ?>>
+<details class="admin-relation"<?= $chosen !== [] ? ' open' : '' ?>>
 <summary><?= h($relationLabel) ?> (<?= count($chosen) ?> ausgewählt)</summary>
-<?php if ($options === []): ?><p>Keine passenden Ziele vorhanden.</p><?php endif; ?>
+<div class="admin-relation-options">
+<?php if ($options === []): ?><p class="admin-field-help">Keine passenden Ziele vorhanden.</p><?php endif; ?>
 <?php foreach ($options as $option): ?>
-<label class="relation-option"><input type="checkbox" name="relations[<?= h($relationName) ?>][]" value="<?= $option->id ?>" <?= in_array($option->id, $chosen, true) ? 'checked' : '' ?>>
-<span class="relation-option-copy">
+<label class="admin-relation-option"><input type="checkbox" name="relations[<?= h($relationName) ?>][]" value="<?= $option->id ?>" <?= in_array($option->id, $chosen, true) ? 'checked' : '' ?>>
+<span class="admin-relation-option-copy">
 <?= h($option->title) ?> (<?= h(typeLabel($option->type)) ?> · <?= h(statusLabel($option)) ?>)
 <?php if ($option->status === ContentStatus::withdrawn): ?>
 <strong>Zurückgezogen – bleibt im Editor sichtbar, wird öffentlich ausgefiltert.</strong>
@@ -131,21 +151,27 @@ $options = array_filter($structuredItems, static fn($candidate): bool =>
 </span>
 </label>
 <?php endforeach; ?>
+</div>
 </details>
 <?php endforeach; ?>
+</div>
 </fieldset>
-<button type="submit"<?= $structuredConflict ? ' disabled' : '' ?>>Als Arbeitsentwurf speichern</button>
+<div class="admin-form-actions"><button type="submit" class="admin-button admin-button--primary"<?= $structuredConflict ? ' disabled' : '' ?>>Als Arbeitsentwurf speichern</button></div>
 </form>
+</div>
+</section>
 
 <?php if ($structuredHistory !== []): ?>
-<section id="struktur-fassungen" aria-labelledby="struktur-fassungen-title">
-<h3 id="struktur-fassungen-title">Fassungsverlauf</h3>
-<p>Gespeicherte Fassungen sind unveränderlich. Eine Wiederherstellung legt einen neuen Arbeitsentwurf an und ändert nicht, was öffentlich sichtbar ist.</p>
+<section class="admin-card" id="struktur-fassungen" aria-labelledby="struktur-fassungen-title">
+<header class="admin-card-header"><h2 id="struktur-fassungen-title">Fassungsverlauf</h2></header>
+<div class="admin-card-body">
+<p class="admin-field-help">Gespeicherte Fassungen sind unveränderlich. Eine Wiederherstellung legt einen neuen Arbeitsentwurf an und ändert nicht, was öffentlich sichtbar ist.</p>
 <?php if (count($structuredHistory) > 1): ?>
-<form method="get" class="starter-form" action="admin.php#struktur-fassungen">
+<form method="get" class="admin-form" action="admin.php#struktur-fassungen">
 <input type="hidden" name="strukturiert" value="<?= $structuredId ?>">
+<div class="admin-form-grid">
 <?php foreach (['a'=>'Fassung A','b'=>'Fassung B'] as $side => $label): ?>
-<label><?= h($label) ?><select name="struktur_fassung_<?= $side ?>" required>
+<label class="admin-field"><span><?= h($label) ?></span><select name="struktur_fassung_<?= $side ?>" required>
 <option value="">Bitte wählen</option>
 <?php foreach ($structuredHistory as $historyItem): ?>
 <option value="<?= (int)$historyItem['id'] ?>" <?= (int)($structuredView['compare_' . $side]['id'] ?? 0) === (int)$historyItem['id'] ? 'selected' : '' ?>>
@@ -154,39 +180,45 @@ Fassung <?= (int)$historyItem['version_number'] ?> · <?= h($historyItem['create
 <?php endforeach; ?>
 </select></label>
 <?php endforeach; ?>
-<button type="submit">Fassungen vergleichen</button>
+</div>
+<div class="admin-form-actions"><button type="submit" class="admin-button">Fassungen vergleichen</button></div>
 </form>
 <?php endif; ?>
 <?php if ($structuredView['compare_a'] !== null && $structuredView['compare_b'] !== null): ?>
 <?php $changes = compareFields($structuredView['compare_a']['snapshot'], $structuredView['compare_b']['snapshot']); ?>
-<h4>Vergleich der gewählten Fassungen</h4>
+<h3>Vergleich der gewählten Fassungen</h3>
 <?php if ($changes === []): ?><p>Keine Unterschiede in Inhalt oder Beziehungen.</p><?php endif; ?>
+<div class="admin-compare-fields">
 <?php foreach ($changes as $field => [$before,$after]): ?>
 <details open><summary><?= h($field) ?></summary>
-<div class="version-compare-text"><p><strong>A:</strong> <?= nl2br(h($before)) ?></p>
+<div class="admin-compare-text"><p><strong>A:</strong> <?= nl2br(h($before)) ?></p>
 <p><strong>B:</strong> <?= nl2br(h($after)) ?></p></div></details>
 <?php endforeach; ?>
+</div>
 <?php endif; ?>
-<ol class="starter-list">
+<ol class="admin-version-list">
 <?php foreach ($structuredHistory as $historyItem): ?>
 <li>
+<div class="admin-version-meta">
 <strong>Fassung <?= (int)$historyItem['version_number'] ?></strong>
 · <?= h($historyItem['created_at']) ?> · <?= h($historyItem['updated_by']) ?>
-<?php if ($historyItem['published']): ?> · <strong>Derzeit öffentlich</strong><?php endif; ?>
+<?php if ($historyItem['published']): ?> · <span class="admin-version-current">Derzeit öffentlich</span><?php endif; ?>
 <p><?= h($historyItem['change_summary']) ?></p>
+</div>
 <?php if (!$structuredConflict): ?>
-<form method="post" class="starter-form" data-confirm="Diese gespeicherte Fassung als neuen Arbeitsentwurf übernehmen?">
+<form method="post" class="admin-form" data-confirm="Diese gespeicherte Fassung als neuen Arbeitsentwurf übernehmen?">
 <?php starter_action('restore-structured-version'); ?>
 <input type="hidden" name="structured_id" value="<?= $structuredId ?>">
 <input type="hidden" name="structured_version" value="<?= $structuredItem->version ?>">
 <input type="hidden" name="structured_history_id" value="<?= (int)$historyItem['id'] ?>">
-<button type="submit" aria-label="Fassung <?= (int)$historyItem['version_number'] ?> als Arbeitsentwurf wiederherstellen">Als Arbeitsentwurf wiederherstellen</button>
+<button type="submit" class="admin-button" aria-label="Fassung <?= (int)$historyItem['version_number'] ?> als Arbeitsentwurf wiederherstellen">Als Arbeitsentwurf wiederherstellen</button>
 </form>
 <?php endif; ?>
 </li>
 <?php endforeach; ?>
 </ol>
+</div>
 </section>
 <?php endif; ?>
 <?php endif; ?>
-</section>
+</div>

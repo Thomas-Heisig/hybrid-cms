@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../app/starter.php';
 require_once __DIR__ . '/../app/verification.php';
+require_once __DIR__ . '/../app/admin-layout.php';
+require_once __DIR__ . '/../app/admin-workspace.php';
 starterHeaders(true);
 
 try {
@@ -37,37 +39,42 @@ try {
         $error = $problem->getMessage();
         http_response_code(503);
     }
-    starterPage('Veröffentlichten Stand prüfen');
+    adminShellStart('Website prüfen', 'pruefung', starterStorage()->name(), 'CMS-07 · Veröffentlichte Sites und Release-Kennungen prüfen.');
+    adminPageHeader(
+        'Veröffentlichten Stand prüfen',
+        'Nur die öffentliche Ausgabe der jeweiligen Site wird geprüft. CI, die neutrale Demo oder Nachbarprojekte ersetzen diese Prüfung nicht. Es werden keine Inhalte freigegeben oder geändert.'
+    );
     ?>
-    <h1>CMS-07 · Veröffentlichten Stand prüfen</h1>
-    <p>Nur die öffentliche Ausgabe der jeweiligen Site wird geprüft. CI, die neutrale Demo oder Nachbarprojekte ersetzen diese Prüfung nicht. Es werden keine Inhalte freigegeben oder geändert.</p>
-    <p><a href="admin.php">Zurück zur Redaktion</a></p>
-    <?php if ($error !== ''): ?><p role="alert"><?= h($error) ?></p><?php endif; ?>
+    <?php if ($error !== ''): ?><div class="admin-alert admin-alert--error" role="alert"><span><?= h($error) ?></span></div><?php endif; ?>
     <?php if ($sites === []): ?>
-    <section aria-labelledby="verification-setup">
-        <h2 id="verification-setup">Prüfung vorbereiten</h2>
-        <p>Trage die HTTPS-Adresse, den kanonischen Host, den erwarteten Titel oder Inhaltsmarker der Startseite und die Detailseiten in <code>config/sites.json</code> außerhalb des Webordners ein.</p>
-        <p>Für einen konkreten Release-Nachweis zusätzlich die erwartete Release-ID und die exakten Titel der Detailseiten angeben. Ohne diese Angaben ist noch keine Site geprüft.</p>
+    <section class="admin-card" aria-labelledby="verification-setup">
+        <header class="admin-card-header"><h2 id="verification-setup">Prüfung vorbereiten</h2></header>
+        <div class="admin-card-body">
+        <p class="admin-field-help">Trage die HTTPS-Adresse, den kanonischen Host, den erwarteten Titel oder Inhaltsmarker der Startseite und die Detailseiten in <code>config/sites.json</code> außerhalb des Webordners ein.</p>
+        <p class="admin-field-help">Für einen konkreten Release-Nachweis zusätzlich die erwartete Release-ID und die exakten Titel der Detailseiten angeben. Ohne diese Angaben ist noch keine Site geprüft.</p>
+        </div>
     </section>
     <?php endif; ?>
+    <div class="admin-verify-grid">
     <?php foreach ($sites as $id => $site): ?>
-    <section>
+    <section class="admin-verify-card">
         <h2><?= h($id) ?></h2>
-        <form method="post">
+        <form method="post" class="admin-verify-actions">
             <input type="hidden" name="csrf" value="<?= h(csrfToken()) ?>">
             <input type="hidden" name="site" value="<?= h($id) ?>">
-            <button type="submit" name="mode" value="now">Jetzt prüfen</button>
-            <button type="submit" name="mode" value="after-deploy">Nach Deployment prüfen</button>
+            <button type="submit" class="admin-button admin-button--primary" name="mode" value="now">Jetzt prüfen</button>
+            <button type="submit" class="admin-button" name="mode" value="after-deploy">Nach Deployment prüfen</button>
         </form>
         <?php if (!isset($results[$id])): ?>
-        <p>In dieser Anfrage noch nicht geprüft.</p>
+        <p class="admin-field-help">In dieser Anfrage noch nicht geprüft.</p>
         <?php else: ?>
         <?php $summary = $results[$id]['summary']; ?>
+        <div class="admin-verify-result">
         <?php if ($results[$id]['mode'] === 'after-deploy'): ?>
-        <p>Prüfmodus: Nach Deployment (manuell ausgelöst).</p>
+        <p class="admin-field-help">Prüfmodus: Nach Deployment (manuell ausgelöst).</p>
         <?php endif; ?>
-        <p><strong><?= h($summary['verdict']) ?></strong>: <?= h($summary['message']) ?></p>
-        <p>Prüfung abgeschlossen: <time datetime="<?= h($summary['checkedAt']) ?>"><?= h($summary['checkedAt']) ?></time> (UTC)</p>
+        <p><strong class="admin-verdict"><?= h($summary['verdict']) ?></strong>: <?= h($summary['message']) ?></p>
+        <p class="admin-field-help">Prüfung abgeschlossen: <time datetime="<?= h($summary['checkedAt']) ?>"><?= h($summary['checkedAt']) ?></time> (UTC)</p>
         <ul>
             <?php foreach ($results[$id]['findings'] as $result): ?>
             <li><strong><?= h($result['status']) ?> · <?= h($result['check']) ?>:</strong>
@@ -79,11 +86,13 @@ try {
             </li>
             <?php endforeach; ?>
         </ul>
+        </div>
         <?php endif; ?>
     </section>
     <?php endforeach; ?>
+    </div>
     <?php
-    starterEnd();
+    adminShellEnd();
 } catch (Throwable $error) {
     starterError($error);
 }

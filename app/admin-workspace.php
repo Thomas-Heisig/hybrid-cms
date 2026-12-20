@@ -37,25 +37,101 @@ function adminWorkspaceSection(array $query, mixed $action): string
 
 function adminWorkspaceNavigation(string $active): void
 {
-    echo '<nav class="admin-workspace-nav" aria-label="Redaktionsbereiche"><ul>';
-    foreach (adminWorkspaceLinks() as $key => [$title,$url]) {
-        $current = $key === $active ? ' aria-current="page"' : '';
-        echo '<li><a href="' . h($url) . '"' . $current . '>' . h($title) . '</a></li>';
-    }
-    echo '</ul></nav><form method="post" action="admin.php" class="admin-logout">';
-    starter_action('logout');
-    echo '<button>Abmelden</button></form>';
+    // Kept for compatibility with existing callers; the sidebar is rendered by adminShellStart().
 }
 
 function adminWorkspaceOverview(): void
 {
-    echo '<section aria-labelledby="admin-workspace-heading"><h2 id="admin-workspace-heading">Was möchtest du tun?</h2>';
-    echo '<ul class="admin-workspace-grid">';
-    foreach (adminWorkspaceLinks() as $key => [$title,$url,$description]) {
-        if ($key === 'uebersicht') {
-            continue;
-        }
-        echo '<li><a href="' . h($url) . '"><strong>' . h($title) . '</strong><span>' . h($description) . '</span></a></li>';
+    $store = starterStorage();
+    $contents = $store->contents(false);
+    $structured = $store->structuredItems(false);
+    $status = ['draft' => 0, 'published' => 0, 'withdrawn' => 0];
+    foreach ($contents as $row) {
+        $key = (string)($row['status'] ?? 'draft');
+        if (isset($status[$key])) { $status[$key]++; }
     }
-    echo '</ul></section>';
+    foreach ($structured as $item) {
+        $key = $item->status->value;
+        if (isset($status[$key])) { $status[$key]++; }
+    }
+    $backup = $store->backupStatus();
+    $counts = $backup['counts'] ?? [];
+    $total = count($contents) + count($structured);
+    $published = $status['published'];
+    $drafts = $status['draft'];
+    $withdrawn = $status['withdrawn'];
+    $redirectCount = (int)($counts['redirects'] ?? 0);
+    $versionCount = (int)($counts['versions'] ?? 0);
+
+    adminPageHeader(
+        'Guten Tag in der Redaktion',
+        'Verwalte Inhalte, Veröffentlichungen und die technische Basis deiner Website.',
+        '<a class="admin-button admin-button--primary" href="admin.php?bereich=inhalte#inhalt-bearbeiten">Neuer Inhalt</a>'
+    );
+    ?>
+<section class="admin-stats" aria-label="Kennzahlen">
+<article class="admin-stat"><span class="admin-stat-label">Inhalte gesamt</span><strong class="admin-stat-value"><?= $total ?></strong><span class="admin-stat-hint">Klassisch und strukturiert</span></article>
+<article class="admin-stat admin-stat--success"><span class="admin-stat-label">Veröffentlicht</span><strong class="admin-stat-value"><?= $published ?></strong><span class="admin-stat-hint">Öffentlich sichtbar</span></article>
+<article class="admin-stat admin-stat--warning"><span class="admin-stat-label">Entwürfe</span><strong class="admin-stat-value"><?= $drafts ?></strong><span class="admin-stat-hint">Noch nicht freigegeben</span></article>
+<article class="admin-stat"><span class="admin-stat-label">Fassungen</span><strong class="admin-stat-value"><?= $versionCount ?></strong><span class="admin-stat-hint">Unveränderliche Stände</span></article>
+</section>
+<div class="admin-dashboard-grid">
+<section class="admin-card admin-card--span-2">
+<header class="admin-card-header"><h2>Schnellzugriff</h2></header>
+<div class="admin-card-body">
+<div class="admin-quick-grid">
+<?php
+    $quick = [
+        'inhalte' => ['Seiten & Beiträge', 'Texte schreiben, prüfen und veröffentlichen.', 'pages'],
+        'struktur' => ['Strukturierte Inhalte', 'Themen, Referenzen und Beziehungen pflegen.', 'structure'],
+        'weiterleitungen' => ['Weiterleitungen', 'Alte Adressen auf neue Ziele lenken.', 'redirects'],
+        'sicherung' => ['Sicherung', 'Daten exportieren und Wiederherstellung prüfen.', 'backup'],
+        'pruefung' => ['Website prüfen', 'Öffentlichen Release und Erreichbarkeit testen.', 'verify'],
+    ];
+    foreach ($quick as $key => [$title, $description, $icon]):
+        $url = adminWorkspaceLinks()[$key][1];
+        ?>
+<a class="admin-quick" href="<?= h($url) ?>">
+<span class="admin-quick-icon"><?= adminNavIcon($icon) ?></span>
+<span class="admin-quick-copy"><strong><?= h($title) ?></strong><span><?= h($description) ?></span></span>
+<span class="admin-quick-arrow" aria-hidden="true">→</span>
+</a>
+<?php endforeach; ?>
+</div>
+</div>
+</section>
+<section class="admin-card">
+<header class="admin-card-header"><h2>Status</h2></header>
+<div class="admin-card-body">
+<dl class="admin-status-list">
+<div><dt>Aktiver Speicher</dt><dd><?= h($store->backupStorageName()) ?></dd></div>
+<div><dt>Weiterleitungen</dt><dd><?= $redirectCount ?></dd></div>
+<div><dt>Zurückgezogen</dt><dd><?= $withdrawn ?></dd></div>
+<div><dt>Strukturierte Datensätze</dt><dd><?= count($structured) ?></dd></div>
+</dl>
+</div>
+</section>
+<section class="admin-card">
+<header class="admin-card-header"><h2>Zuletzt bearbeitet</h2></header>
+<div class="admin-card-body">
+<?php if ($contents === []): ?>
+<?php adminEmptyState('Noch keine Inhalte', 'Lege den ersten Entwurf an, um mit der Redaktion zu starten.', '<a class="admin-button admin-button--primary" href="admin.php?bereich=inhalte#inhalt-bearbeiten">Ersten Entwurf anlegen</a>'); ?>
+<?php else: ?>
+<ul class="admin-recent-list">
+<?php foreach (array_slice($contents, 0, 6) as $row): ?>
+<li><a href="admin.php?bearbeiten=<?= (int)$row['id'] ?>"><span class="admin-recent-title"><?= h($row['title'] !== '' ? $row['title'] : 'Ohne Titel') ?></span><?= adminStatusBadge((string)$row['status']) ?></a></li>
+<?php endforeach; ?>
+</ul>
+<?php endif; ?>
+</div>
+</section>
+<section class="admin-card">
+<header class="admin-card-header"><h2>Redaktioneller Hinweis</h2></header>
+<div class="admin-card-body">
+<p class="admin-note">Entwürfe sind öffentlich nicht erreichbar. Erst das Veröffentlichen macht eine Fassung sichtbar. Beim Veröffentlichen prüft der Freigabecheck die aktuellen Eingaben.</p>
+<p class="admin-note">Strukturierte Inhalte werden getrennt vom Arbeitsentwurf veröffentlicht. Beziehungen bleiben dabei erhalten.</p>
+</div>
+</section>
+</div>
+<?php
 }
