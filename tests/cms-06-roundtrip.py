@@ -10,6 +10,11 @@ import secrets
 import shutil
 import stat
 import tempfile
+import zipfile
+from io import BytesIO
+from urllib.error import HTTPError
+from urllib.parse import urlencode
+from urllib.request import Request
 
 from starter_behavior import (
     Browser, ROOT, check, cli, fixture_environment, get_csrf, serve, verify_unused_mariadb,
@@ -22,6 +27,30 @@ SLUG = "backup-roundtrip"
 CHILD_ONLY = "PRIVATE_STANDALONE_BACKUP_MARKER"
 STRUCTURED_PRIVATE = "STRUCTURED_WORKING_BACKUP_MARKER"
 MARKERS = (PRIVATE, CHILD_ONLY, STRUCTURED_PRIVATE, "DRAFT_CMS03_MARKER", "WITHDRAWN_CMS03_MARKER")
+
+def raw_post(browser, path, fields, file=None):
+    headers = {}
+    if file is None:
+        body = urlencode(fields).encode()
+    else:
+        boundary = "----HybridCms" + secrets.token_hex(16)
+        body = bytearray()
+        for name, value in fields.items():
+            body.extend(f"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n".encode())
+        field, filename, content = file
+        body.extend(f"--{boundary}\r\nContent-Disposition: form-data; name=\"{field}\"; filename=\"{filename}\"\r\n".encode())
+        body.extend(b"Content-Type: application/zip\r\n\r\n")
+        body.extend(content)
+        body.extend(f"\r\n--{boundary}--\r\n".encode())
+        headers["Content-Type"] = f"multipart/form-data; boundary={boundary}"
+        body = bytes(body)
+    request = Request(browser.base + path, data=body, headers=headers)
+    try:
+        response = browser.opener.open(request, timeout=15)
+    except HTTPError as error:
+        response = error
+    with response:
+        return response.status, response.read(), response.headers
 
 
 def install(parent, php, env, driver, name=SITE, password=None):
@@ -203,6 +232,22 @@ def exercise(base, env, php, backend):
         assert_visible(Browser(url))
         admin = Browser(url)
         admin.sign_in(original_password)
+        zip_response = raw_post(admin, "admin.php", {
+            "action":"export-zip-backup",
+            "csrf":get_csrf(admin.request("admin.php")),
+        })
+        check(zip_response[0] == 200 and zip_response[2].get_content_type() == "application/zip"
+              and zip_response[2].get("Cache-Control") == "no-store",
+              "The full ZIP backup did not download with safe headers.")
+        zip_bytes = zip_response[1]
+        with zipfile.ZipFile(BytesIO(zip_bytes)) as archive:
+            names = archive.namelist()
+            zip_backup = json.loads(archive.read("backup.json"))
+            check("manifest.json" in names and not any(name.endswith(".php") for name in names)
+                  and "media_files" not in zip_backup["data"]
+                  and all(key not in archive.read("backup.json").decode()
+                          for key in ("password_hash", "database_password")),
+                  "ZIP backup included program files, embedded media, or credentials.")
 
     # Restore a SQL-produced export into JSON and exercise the real admin flow.
     # The target login is intentionally different and must not be changed by import.
@@ -251,6 +296,61 @@ def exercise(base, env, php, backend):
         unchanged = json.loads(cli(target, env, php, ["bin/export-backup.php"]))
         check(unchanged["data"] == after["data"], "Nonempty target changed despite restore refusal")
         verify_restore_version(fresh, item_id, original)
+        diverged = writer.editor()
+        changed_target = writer.request("admin.php?bereich=inhalte",
+                                        save(diverged, "Target-only content", "target-only-content",
+                                             "This should be replaced", "draft"))
+        check(changed_target[0] == 303, "Could not create divergent target content for replace test.")
+        with zipfile.ZipFile(BytesIO(zip_bytes)) as full_zip:
+            altered_backup = json.loads(full_zip.read("backup.json"))
+            altered_backup["scope"]["drafts"] = False
+            partial_zip = BytesIO()
+            with zipfile.ZipFile(partial_zip, "w") as archive:
+                archive.writestr("backup.json", json.dumps(altered_backup))
+                archive.writestr("manifest.json", full_zip.read("manifest.json"))
+        invalid_zip = raw_post(writer, "admin.php", {
+            "action":"validate-zip-backup",
+            "csrf":get_csrf(writer.request("admin.php?bereich=sicherung")),
+        }, ("backup_zip_file", "incomplete-example.zip", partial_zip.getvalue()))
+        check(invalid_zip[0] == 422 and b"ZIP-Wiederherstellung" in invalid_zip[1],
+              "ZIP validation accepted a partial-scope archive.")
+        upload = raw_post(writer, "admin.php", {
+            "action":"validate-zip-backup",
+            "csrf":get_csrf(writer.request("admin.php?bereich=sicherung")),
+        }, ("backup_zip_file", "hybrid-cms-vollbackup.zip", zip_bytes))
+        error_at = upload[1].find(b"ZIP-Pr")
+        upload_detail = upload[1][error_at:error_at + 800] if error_at >= 0 else upload[1][-1200:]
+        check(upload[0] == 200 and b"ZIP" in upload[1] and b"Vorhandene Daten ersetzen" in upload[1],
+              f"ZIP upload validation or the replace choice is missing (HTTP {upload[0]}): " +
+              upload_detail.decode("utf-8", "replace"))
+        refused = writer.request("admin.php", {
+            "action":"restore-zip-backup", "csrf":get_csrf(writer.request("admin.php")),
+            "restore_mode":"empty", "confirm_empty_zip":"1",
+        })
+        check(refused[0] == 422, "ZIP restore accepted an existing target in empty-only mode.")
+        unconfirmed = writer.request("admin.php", {
+            "action":"restore-zip-backup", "csrf":get_csrf(writer.request("admin.php")),
+            "restore_mode":"replace", "confirm_replace":"",
+        })
+        check(unconfirmed[0] == 422, "ZIP replacement accepted a missing explicit confirmation.")
+        replaced = writer.request("admin.php", {
+            "action":"restore-zip-backup", "csrf":get_csrf(writer.request("admin.php")),
+            "restore_mode":"replace", "confirm_replace":"ERSETZEN",
+        })
+        replace_error = replaced[1].find("ZIP-Wiederherstellung abgebrochen")
+        replace_detail = replaced[1][replace_error:replace_error + 800] if replace_error >= 0 else replaced[1][-1800:]
+        check(replaced[0] == 200 and "ZIP-Wiederherstellung abgeschlossen" in replaced[1],
+              f"Explicit ZIP replacement did not complete (HTTP {replaced[0]}): " + replace_detail)
+        assert_visible(Browser(url))
+        still_logged_in = writer.request("admin.php?bereich=sicherung")
+        check(still_logged_in[0] == 200 and "Sicherung &amp; Wiederherstellung" in still_logged_in[1],
+              "Replacing the CMS data changed the target administrator login.")
+        replaced_dump = json.loads(cli(target, env, php, ["bin/export-backup.php"]))
+        changed_zip_data = [key for key in set(replaced_dump["data"]) | set(original["data"])
+                            if replaced_dump["data"].get(key) != original["data"].get(key)]
+        check(replaced_dump["data"] == original["data"] and replaced_dump["settings"] == original["settings"],
+              f"ZIP replacement changed data keys {changed_zip_data} or settings "
+              f"{replaced_dump['settings']!r} != {original['settings']!r}.")
 
     target_cli, _ = install(base / "cli-restore", php, env, "sqlite", "Synthetic CLI receiver", restore_password)
     empty_dump = base / "empty-backup.json"

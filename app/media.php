@@ -765,7 +765,7 @@ function validateFileBundle(array $rawState, array $bundle): void
     if (count($seen) !== count($active)) { throw new InvalidArgumentException('CMS-09-Dateiarchiv enthält nicht alle Medien.'); }
 }
 
-function restoreFiles(StarterStorage $store, array $rawState, array $bundle): void
+function restoreFiles(StarterStorage $store, array $rawState, array $bundle): array
 {
     $state = normalizeState($rawState);
     validateFileBundle($state, $bundle);
@@ -785,11 +785,84 @@ function restoreFiles(StarterStorage $store, array $rawState, array $bundle): vo
             }
         }
     } catch (\Throwable $error) {
-        foreach (array_reverse($created) as $relative) {
-            try { $store->deleteMediaFile($relative); }
-            catch (\Throwable $cleanupError) { error_log('CMS-09-Bereinigung fehlgeschlagen: ' . $cleanupError->getMessage()); }
-        }
+        removeCreatedFiles($store, $created);
         throw $error;
     }
+    return $created;
+}
+
+function restoreFilesFromDirectory(
+    StarterStorage $store,
+    array $rawState,
+    string $directory,
+    array $sourceKeysByTarget = [],
+): array {
+    $state = normalizeState($rawState);
+    if (is_link($directory) || !is_dir($directory) || realpath($directory) !== $directory) {
+        throw new StorageException('Das geprüfte ZIP-Medienverzeichnis ist nicht verfügbar.');
+    }
+    $created = [];
+    $total = 0;
+    $limit = libraryLimit();
+    try {
+        foreach ($state['items'] as $item) {
+            if ($item['deleted']) { continue; }
+            $sourceKey = $sourceKeysByTarget[$item['storageKey']] ?? $item['storageKey'];
+            if (!is_string($sourceKey) || !preg_match('/\A[a-f0-9]{32}\z/D', $sourceKey)) {
+                throw new InvalidArgumentException('CMS-09-ZIP enthält einen ungültigen Speicherschlüssel.');
+            }
+            foreach ([$item['path'], ...array_column($item['variants'], 'path')] as $relative) {
+                $filename = basename($relative);
+                $sourceDirectory = $directory . DIRECTORY_SEPARATOR . $sourceKey;
+                $sourcePath = $sourceDirectory . DIRECTORY_SEPARATOR . $filename;
+                if (is_link($sourceDirectory) || is_link($sourcePath) ||
+                    !is_dir($sourceDirectory) || realpath($sourceDirectory) !== $sourceDirectory ||
+                    !is_file($sourcePath) || realpath($sourcePath) !== $sourcePath) {
+                    throw new StorageException('Eine geprüfte CMS-09-Datei fehlt im ZIP-Zwischenspeicher.');
+                }
+                $size = filesize($sourcePath);
+                if (!is_int($size) || $size < 1 || $total > $limit - $size) {
+                    throw new InvalidArgumentException('CMS-09-ZIP überschreitet das Medienlimit.');
+                }
+                $bytes = file_get_contents($sourcePath);
+                if (!is_string($bytes) || strlen($bytes) !== $size) {
+                    throw new StorageException('Eine CMS-09-Datei aus dem ZIP ist unvollständig.');
+                }
+                $total += $size;
+                $destination = 'media/' . $item['storageKey'] . '/' . $filename;
+                if ($store->writeMediaFile($destination, $bytes)) { $created[] = $destination; }
+                unset($bytes);
+            }
+        }
+    } catch (\Throwable $error) {
+        removeCreatedFiles($store, $created);
+        throw $error;
+    }
+    return $created;
+}
+
+function removeCreatedFiles(StarterStorage $store, array $created): void
+{
+    foreach (array_reverse($created) as $relative) {
+        try { $store->deleteMediaFile($relative); }
+        catch (\Throwable $cleanupError) {
+            error_log('CMS-09-Bereinigung fehlgeschlagen: ' . get_class($cleanupError) . ': ' . $cleanupError->getMessage());
+        }
+    }
+}
+
+function removeStateFiles(StarterStorage $store, array $rawState): array
+{
+    $state = normalizeState($rawState);
+    $warnings = [];
+    foreach ($state['items'] as $item) {
+        if ($item['deleted']) { continue; }
+        try { $store->deleteMediaFiles($item['storageKey']); }
+        catch (\Throwable $error) {
+            $warnings[] = 'Alte Mediendatei für Datensatz ' . (int)$item['id'] . ' konnte nicht entfernt werden.';
+            error_log('CMS-09-Altdatenbereinigung fehlgeschlagen: ' . get_class($error) . ': ' . $error->getMessage());
+        }
+    }
+    return $warnings;
 }
 
