@@ -101,11 +101,12 @@ def export_html(source):
 class DemoDocument(HTMLParser):
     TAGS = {
         "html", "head", "meta", "title", "link", "body", "a", "header", "main",
-        "aside", "p", "h1", "h2", "h3", "ul", "li", "article", "section", "div", "br", "footer", "nav", "span",
+        "aside", "p", "h1", "h2", "h3", "ul", "li", "article", "section", "div", "br", "footer", "nav", "span", "strong",
     }
     ATTRIBUTES = {
         "lang", "charset", "name", "content", "rel", "href", "class", "id",
-        "tabindex", "aria-label", "aria-labelledby", "aria-current", "aria-hidden", "data-preview",
+        "tabindex", "aria-label", "aria-labelledby", "aria-current", "aria-hidden", "data-preview", "data-sticky",
+        "data-sticky-header", "data-sticky-footer",
     }
 
     def __init__(self):
@@ -186,7 +187,7 @@ def render_demo():
             shutil.copyfile(source, target)
         env = dict(os.environ)
         for key in list(env):
-            if key.startswith("CMS_DB_") or key in {"SITE_DB_PATH", "CMS_PUBLIC_BASE_URL", "CMS_PUBLIC_RELEASE_ID"}:
+            if key.startswith("CMS_DB_") or key in {"SITE_DB_PATH", "CMS_PUBLIC_BASE_URL", "CMS_PUBLIC_RELEASE_ID", "CMS_STICKY_HEADER", "CMS_STICKY_FOOTER"}:
                 del env[key]
         subprocess.run(["php", str(ROOT / "demo/seed.php"), str(site)],
                        cwd=site, env=env, check=True, timeout=15)

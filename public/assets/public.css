@@ -48,6 +48,10 @@ body.starter :focus-visible{outline:3px solid #b47716;outline-offset:3px}
 
 /* Header: same dark sidebar tone as the backend brand, light surface bar. */
 .starter .header{
+  position:sticky;
+  top:0;
+  z-index:20;
+  background-clip:padding-box;
   min-height:4.5rem;
   padding:.8rem clamp(1rem,5vw,3.5rem);
   background:var(--pub-surface);
@@ -115,6 +119,11 @@ body.starter :focus-visible{outline:3px solid #b47716;outline-offset:3px}
   color:#fff;
 }
 .starter .header .public-nav a.public-nav-admin:hover{background:var(--pub-primary-dark);color:#fff}
+
+/* Sticky is the default; opt out per element via data-sticky (set from CMS_STICKY_* env). */
+.starter .header:not([data-sticky="true"]){position:static}
+.starter-footer:not([data-sticky="true"]){position:static}
+.starter-main{scroll-margin-top:4.5rem}
 
 /* Main column: wider than the old 65ch, cards instead of bare lists. */
 .starter-main{
@@ -374,6 +383,9 @@ body.starter :focus-visible{outline:3px solid #b47716;outline-offset:3px}
 
 /* Footer: dark bar matching the backend sidebar. */
 .starter-footer{
+  position:sticky;
+  bottom:0;
+  z-index:20;
   width:100%;
   margin:0;
   padding:1.5rem clamp(1rem,5vw,3.5rem) 2rem;
