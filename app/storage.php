@@ -1190,6 +1190,8 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
             'title' => $normalized['title'],
             'summary' => $normalized['summary'],
             'body' => $normalized['body'],
+            'image' => $normalized['image'],
+            'target' => $normalized['target'],
             'version' => $existing === null ? 1 : $version + 1,
         ];
         $edgeRows = array_map(static fn($edge): array => [
@@ -1859,12 +1861,11 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
         return $this->write(function(array $state): array {
             self::requireBackupSchema($state);
             $ready = (int)$state['schema_version'] >= 5;
-            $structured = $ready ? 'SELECT c.*, p.version_id AS published_version_id FROM cms_structured_content c
-                LEFT JOIN cms_structured_public p ON p.content_id=c.id ORDER BY c.id' :
-                'SELECT * FROM cms_structured_content ORDER BY id';
+            $structured = $this->sqlStructuredRow('', [], false);
+            usort($structured, static fn(array $a, array $b): int => (int)$a['id'] <=> (int)$b['id']);
             return [
                 'content' => $this->pdo->query('SELECT * FROM content ORDER BY id')->fetchAll(),
-                'structured_content' => $this->pdo->query($structured)->fetchAll(),
+                'structured_content' => $structured,
                 'structured_relations' => $this->pdo->query('SELECT * FROM cms_structured_relations ORDER BY source_id,relation_type,target_id')->fetchAll(),
                 'versions' => $this->pdo->query('SELECT * FROM cms_content_versions ORDER BY id')->fetchAll(),
                 'working_drafts' => $this->pdo->query('SELECT * FROM cms_working_drafts ORDER BY content_id')->fetchAll(),
@@ -2197,10 +2198,12 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
         if ($ready) {
             $join = $public ? ' JOIN ' : ' LEFT JOIN ';
             $select = $public ? 'v.snapshot, p.version_id AS published_version_id' :
-                'c.*, p.version_id AS published_version_id';
+                'c.*, p.version_id AS published_version_id, w.snapshot AS working_snapshot';
             $sql = "SELECT $select FROM cms_structured_content c $join cms_structured_public p ON p.content_id=c.id";
             if ($public) {
                 $sql .= ' JOIN cms_structured_versions v ON v.id=p.version_id AND v.content_id=c.id';
+            } else {
+                $sql .= ' LEFT JOIN cms_structured_versions w ON w.content_id=c.id AND w.version_number=c.version';
             }
         } else {
             $sql = 'SELECT c.* FROM cms_structured_content c';
@@ -2216,6 +2219,14 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
             $rows = array_map(static function(array $row): array {
                 $snapshot = json_decode($row['snapshot'], true, 32, JSON_THROW_ON_ERROR);
                 return $snapshot + ['published_version_id' => (int)$row['published_version_id']];
+            }, $rows);
+        } elseif ($ready) {
+            $rows = array_map(static function(array $row): array {
+                $snapshot = $row['working_snapshot'] === null ? [] : json_decode($row['working_snapshot'], true, 32, JSON_THROW_ON_ERROR);
+                unset($row['working_snapshot']);
+                $row['image'] = $snapshot['image'] ?? '';
+                $row['target'] = $snapshot['target'] ?? '';
+                return $row;
             }, $rows);
         }
         if ($public) {
@@ -2430,6 +2441,8 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
             if ($q->rowCount() !== 1) { throw new StorageValidationException(STORAGE_RECORD_REVISION_CONFLICT); }
         }
         $row = $this->structuredItem($id, false)->toArray();
+        $row['image'] = $normalized['image'];
+        $row['target'] = $normalized['target'];
         $edgeRows = array_map(static fn($edge): array => [
             'source_id' => $id, 'relation_type' => $edge->type->value, 'target_id' => $edge->targetId,
         ], $edges);

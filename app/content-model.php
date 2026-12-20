@@ -66,6 +66,8 @@ final readonly class StructuredItem
         public string $body,
         public int $version,
         public ?int $publishedVersionId = null,
+        public string $image = '',
+        public string $target = '',
     ) {}
 
     /**
@@ -90,6 +92,8 @@ final readonly class StructuredItem
             (string)$row['body'],
             (int)$row['version'],
             isset($row['published_version_id']) ? (int)$row['published_version_id'] : null,
+            (string)($row['image'] ?? ''),
+            (string)($row['target'] ?? ''),
         );
     }
 
@@ -109,6 +113,8 @@ final readonly class StructuredItem
             'summary' => $this->summary,
             'body' => $this->body,
             'version' => $this->version,
+            'image' => $this->image,
+            'target' => $this->target,
         ];
     }
 }
@@ -140,6 +146,19 @@ final readonly class ContentRelation
  * @param array<string, mixed> $input
  * @return array{type:StructuredType,status:ContentStatus,slug:string,title:string,summary:string,body:string}
  */
+function validStructuredImage(string $image): bool
+{
+    return $image === '' || preg_match('~\Aassets/images/[a-zA-Z0-9][a-zA-Z0-9_-]{0,100}\.(?:avif|gif|jpe?g|png|webp)\z~D', $image) === 1;
+}
+
+function validStructuredTarget(string $target): bool
+{
+    return $target === '' || preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D', $target) === 1 ||
+        (filter_var($target, FILTER_VALIDATE_URL) !== false &&
+            in_array(parse_url($target, PHP_URL_SCHEME), ['http', 'https'], true) &&
+            parse_url($target, PHP_URL_USER) === null);
+}
+
 function normalizeStructuredInput(array $input): array
 {
     $type = StructuredType::tryFrom(is_string($input['type'] ?? null) ? $input['type'] : '');
@@ -155,6 +174,17 @@ function normalizeStructuredInput(array $input): array
             throw new \InvalidArgumentException('Eingabe nicht gültig: ' . $key);
         }
         $fields[$key] = trim($value);
+    }
+    foreach (['image' => 128, 'target' => 2048] as $key => $max) {
+        $value = $input[$key] ?? '';
+        if (!is_string($value) || strlen($value) > $max || !mb_check_encoding($value, 'UTF-8')) {
+            throw new \InvalidArgumentException('Eingabe nicht gültig: ' . $key);
+        }
+        $fields[$key] = trim($value);
+    }
+    if (!validStructuredImage($fields['image']) || !validStructuredTarget($fields['target']) ||
+        (preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D', $fields['target']) === 1 && strlen($fields['target']) > 100)) {
+        throw new \InvalidArgumentException('Bitte einen gültigen Bildpfad und ein gültiges Kartenziel angeben.');
     }
     if ($fields['title'] === '' || !preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D', $fields['slug'])) {
         throw new \InvalidArgumentException('Bitte Titel und eine gültige Adresse angeben.');
@@ -261,6 +291,7 @@ function structuredChangeSummary(array $current, array $previous, bool $restorin
     $labels = [
         'title' => 'Titel', 'summary' => 'Kurzbeschreibung', 'body' => 'Text',
         'type' => 'Typ', 'status' => 'Status', 'relations' => 'Beziehungen',
+        'image' => 'Kartenbild', 'target' => 'Kartenziel',
     ];
     $changed = [];
     foreach ($labels as $key => $label) {

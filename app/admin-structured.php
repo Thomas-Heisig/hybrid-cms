@@ -43,6 +43,8 @@ function submittedDraft(array $post): array
         'title' => \starterText($post, 'structured_title', 180),
         'summary' => \starterText($post, 'structured_summary', 1000),
         'body' => \starterText($post, 'structured_body', 65536),
+        'image' => \starterText($post + ['structured_image'=>''], 'structured_image', 128),
+        'target' => \starterText($post + ['structured_target'=>''], 'structured_target', 2048),
     ];
 }
 
@@ -213,7 +215,7 @@ function viewState(StarterStorage $store, array $query, array $result): array
         'version'=>$attempt['version'] ?? $item?->version ?? 0,
         'relation_ids'=>$attempt['relations'] ?? $working,
         'values'=>$attempt['values'] ?? $item?->toArray() ?? [
-            'type'=>StructuredType::service->value, 'slug'=>'', 'title'=>'', 'summary'=>'', 'body'=>'',
+            'type'=>StructuredType::service->value, 'slug'=>'', 'title'=>'', 'summary'=>'', 'body'=>'', 'image'=>'', 'target'=>'',
         ],
     ];
 }
@@ -235,6 +237,7 @@ function compareFields(array $a, array $b): array
     $labels = [
         'title'=>'Titel', 'slug'=>'Adresse', 'summary'=>'Kurzbeschreibung',
         'body'=>'Text', 'type'=>'Datensatztyp', 'status'=>'Sichtbarkeit der gespeicherten Fassung',
+        'image'=>'Kartenbild', 'target'=>'Kartenziel',
     ];
     $changes = [];
     foreach ($labels as $key => $label) {

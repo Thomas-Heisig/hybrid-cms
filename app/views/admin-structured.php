@@ -121,6 +121,8 @@ Derzeit ist keine Fassung öffentlich.
 <?php endforeach; ?>
 </select></label>
 <label class="admin-field admin-field--full"><span>Kurzbeschreibung</span><textarea name="structured_summary" rows="3" maxlength="1000"><?= h($structuredValues['summary']) ?></textarea></label>
+<label class="admin-field admin-field--full"><span>Kartenbild (optional)</span><input name="structured_image" value="<?= h($structuredValues['image'] ?? '') ?>" maxlength="128"><span class="admin-field-help">Öffentlicher Bildpfad, z. B. assets/images/beispiel.jpg. Das Bild ist dekorativ und benötigt keinen eigenen Alt-Text.</span></label>
+<label class="admin-field admin-field--full"><span>Kartenziel (optional)</span><input name="structured_target" value="<?= h($structuredValues['target'] ?? '') ?>" maxlength="2048"><span class="admin-field-help">Interner Datensatz-Slug oder vollständige http(s)-Adresse. Leer führt zur eigenen Detailseite.</span></label>
 <label class="admin-field admin-field--full"><span>Text</span><textarea class="admin-editor-body" name="structured_body" rows="12" maxlength="65536"><?= h($structuredValues['body']) ?></textarea></label>
 </div>
 <fieldset>
