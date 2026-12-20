@@ -17,6 +17,15 @@ function checkSearch(bool $condition, string $message): void
     if (!$condition) { throw new LogicException($message); }
 }
 
+function chapterResponse(string $slug): array
+{
+    $_GET = ['slug' => $slug];
+    http_response_code(200);
+    ob_start();
+    require __DIR__ . '/../public/structured.php';
+    return [http_response_code(), ob_get_clean()];
+}
+
 $store = starterStorage();
 $mode = $argv[1] ?? '';
 if ($mode === 'seed') {
@@ -106,6 +115,9 @@ if ($mode === 'withdraw') {
         'Zurückgezogene Detailseite bleibt in URL-Liste.');
     checkSearch(searchContent('Blattbestimmung', ['topic'=>'natur'])['results'] === [],
         'Lernziel eines zurückgezogenen Kapitels bleibt suchbar.');
+    [$status, $html] = chapterResponse('kapitel-natur');
+    checkSearch($status === 404 && !str_contains($html, 'Blattbestimmung'),
+        'Zurückgezogenes Lernkapitel ist öffentlich noch sichtbar.');
 } else {
     checkSearch(count($text['results']) === 2 && count($topic['results']) === 1
         && count($combined['results']) === 1 && $combined['results'][0]['title'] === 'Ökologie',
@@ -122,5 +134,21 @@ if ($mode === 'withdraw') {
     $chapterHtml = \HybridCms\Library\renderLearningChapter($publicChapter->body);
     checkSearch(str_contains($chapterHtml, 'href="#abschnitt-2"') && str_contains($chapterHtml, 'id="abschnitt-2"'),
         'Interne Sprungmarke des veröffentlichten Kapitels fehlt.');
+    [$status, $html] = chapterResponse('kapitel-natur');
+    checkSearch($status === 200 && str_contains($html, 'href="#abschnitt-2"')
+        && str_contains($html, 'id="abschnitt-2"') && str_contains($html, 'Blattbestimmung')
+        && !str_contains($html, 'NEUER GEHEIMER TEXT'), 'Öffentliche Kapitelansicht oder Fassungsisolierung.');
+    if ($mode === 'check') {
+        require_once __DIR__ . '/../app/admin-structured.php';
+        $invalid = ":::cms10\n:::lernbaustein\nTitel: Unvollständig\n:::";
+        $attempt = \HybridCms\AdminStructured\handleAction($store, 'save-structured', [
+            'structured_id'=>'0', 'structured_version'=>'0', 'structured_type'=>'chapter',
+            'structured_slug'=>'fehlerhaft', 'structured_title'=>'Fehlerhaft', 'structured_summary'=>'',
+            'structured_body'=>$invalid,
+        ]);
+        checkSearch($attempt['error'] !== '' && ($attempt['attempt']['values']['body'] ?? '') === $invalid
+            && $store->structuredItemBySlug('fehlerhaft', false) === null,
+            'Ungültiger Lernbaustein muss abgelehnt und die Eingabe erhalten werden.');
+    }
 }
 echo "$mode passed\n";
