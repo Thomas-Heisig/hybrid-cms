@@ -12,7 +12,7 @@ starter_headers(true);
 
 function starter_action(string $action): void
 {
-    echo '<input type="hidden" name="csrf" value="' . h(csrf_token()) . '"><input type="hidden" name="action" value="' . h($action) . '">';
+    echo '<input type="hidden" name="csrf" value="' . h(csrfToken()) . '"><input type="hidden" name="action" value="' . h($action) . '">';
 }
 
 try {
@@ -58,7 +58,7 @@ try {
             exit;
         }
         if ($method === 'POST' && $versionId !== null && $action === 'restore') {
-            check_csrf();
+            checkCsrf();
             $expected = filter_var($_POST['expected_version'] ?? null,FILTER_VALIDATE_INT);
             if ($expected === false || $expected < 1) {
                 http_response_code(422);
@@ -95,7 +95,7 @@ try {
     $backupValidation = null;
     $backupImportResult = null;
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
-        check_csrf();
+        checkCsrf();
         $action = $_POST['action'] ?? '';
         if ($action === 'login' && !$authenticated) {
             [$result,$version] = $store->attemptLogin(is_string($_POST['password'] ?? null) ? $_POST['password'] : '');

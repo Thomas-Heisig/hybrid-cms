@@ -403,7 +403,7 @@ function safePreviewHref(string $href): ?string
     if ($scheme !== null && in_array(strtolower($scheme), ['http', 'https'], true)) {
         $parts = parse_url($href);
         if (!is_array($parts) || isset($parts['user']) || isset($parts['pass'])) {
-            return null;
+            $href = null;
         }
     }
     return $href;
@@ -449,6 +449,15 @@ function renderPreviewAttributes(DOMElement $node, string $tag): string
     return $attributes;
 }
 
+function renderPreviewChildren(DOMElement $node, int &$imageIndex): string
+{
+    $children = [];
+    foreach ($node->childNodes as $child) {
+        $children[] = $child;
+    }
+    return renderPreviewNodes($children, $imageIndex);
+}
+
 /**
  * @param list<DOMNode> $nodes
  */
@@ -478,11 +487,7 @@ function renderPreviewNodes(array $nodes, int &$imageIndex): string
             $output .= imagePlaceholder(inspectImage($node, ++$imageIndex));
             continue;
         }
-        $children = [];
-        foreach ($node->childNodes as $child) {
-            $children[] = $child;
-        }
-        $inner = renderPreviewNodes($children, $imageIndex);
+        $inner = renderPreviewChildren($node, $imageIndex);
         if (!in_array($tag, $allowed, true)) {
             $output .= $inner;
             continue;
@@ -500,10 +505,6 @@ function renderPreviewNodes(array $nodes, int &$imageIndex): string
 function renderSafePreview(string $html, int $maxBytes = 65536): string
 {
     $root = parseFragment($html, $maxBytes);
-    $children = [];
-    foreach ($root->childNodes as $child) {
-        $children[] = $child;
-    }
     $imageIndex = 0;
-    return renderPreviewNodes($children, $imageIndex);
+    return renderPreviewChildren($root, $imageIndex);
 }
