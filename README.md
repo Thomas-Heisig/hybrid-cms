@@ -4,7 +4,18 @@
 [![PHP 8.3+](https://img.shields.io/badge/PHP-8.3%2B-777BB4?logo=php&logoColor=white)](https://www.php.net/)
 [![License: MIT](https://img.shields.io/github/license/Thomas-Heisig/hybrid-cms)](LICENSE)
 
-Kleine PHP-Redaktion mit öffentlicher HTML-Ausgabe und einem wählbaren Speicher pro Installation. Dieses Repository enthält die neutrale Entwicklungsvorlage und keine Daten einer bestehenden Website.
+Ein schlankes PHP-CMS für eigenständige Websites. Redaktion und öffentliche HTML-Ansicht arbeiten pro Installation mit einem gemeinsamen Datenbestand. Das Repository enthält weder Inhalte noch Daten einer bestehenden Website.
+
+**[Öffentliche Demo mit fiktiven Inhalten öffnen](https://thomas-heisig.github.io/hybrid-cms/)** · [Lokaler Start](#lokaler-start) · [Speicherwahl](#speicherwahl-bei-einer-neuen-installation)
+
+## Was heute funktioniert
+
+- Seiten, Beiträge und Projekte erstellen, als Entwurf speichern, veröffentlichen und wieder zurückziehen.
+- Bearbeitung über eine passwortgeschützte Redaktion; Entwürfe sind für Besucher nicht erreichbar. Eine ältere Formularversion überschreibt keine neuere Bearbeitung.
+- JSON, SQLite oder eine eigene MySQL-/MariaDB-Datenbank für Neuinstallationen. SQLite ist die Voreinstellung.
+- Statische GitHub-Pages-Demo aus der tatsächlichen öffentlichen PHP-Ansicht. Kein Redaktionszugriff auf Pages.
+
+## Lokaler Start
 
 Voraussetzung: PHP 8.3+ mit mbstring sowie die Erweiterung für den gewählten Speicher.
 
@@ -28,7 +39,7 @@ Nur `public/` darf der Dokumentenstamm sein. `app/`, `bin/` und `var/` bleiben a
 
 Die [GitHub-Pages-Demo](https://thomas-heisig.github.io/hybrid-cms/) zeigt die tatsächliche öffentliche PHP-Ansicht als statischen Export mit fiktiven Beispielinhalten. Sie ist **keine laufende PHP-Installation**: Anmeldung, Redaktion und Schreibfunktionen stehen nur in einer eigenen Installation zur Verfügung. Pages enthält nur HTML, CSS und den MIT-Lizenzhinweis, keine Datenbank, Zugangsdaten, Entwürfe oder PHP-Dateien.
 
-Lokal reproduzieren (Python 3 und PHP wie oben):
+Lokal reproduzieren (Python 3 und PHP wie oben; Demo-Export und PHP-Redaktion nicht gleichzeitig auf Port 8000 starten):
 
 ```sh
 python3 demo/build.py --output _site
@@ -54,9 +65,12 @@ Die Einrichtung speichert die Wahl und eine Installationskennung in `var/storage
 Dies sind Optionen für **Neuinstallationen**. Eine bestehende Site wird damit nicht umgestellt. Nicht den Treiber in `var/storage.json` editieren, keine alten Daten in den neuen Speicher kopieren und bei fehlgeschlagenem SQL-Setup keine Tabellen löschen. Für einen späteren Wechsel braucht es einen getrennten, getesteten Export/Import mit Sicherung und Abgleich.
 
 
-## Entwicklungsstand
+## Tests und Grenzen
 
-Die REST-Lese-API und Schema.org-Ausgabe sollen dieselben freigegebenen Inhalte wie die Website verwenden. Sie sind in diesem neutralen Startstand noch nicht enthalten. Es gibt keine automatische Veröffentlichung auf einer produktiven Website.
+- Die PHP-Syntax wird per GitHub Actions überprüft. Der [Pages-Workflow](.github/workflows/pages-demo.yml) rendert die Demo zweimal und vergleicht die Ausgaben. Er prüft veröffentlichte Links sowie den Ausschluss von Entwürfen und internen Dateien.
+- Für den Betrieb einen PHP-fähigen Webserver mit HTTPS, private Datenverzeichnisse und eigene Backups nutzen. GitHub Pages ist nur für den statischen Export vorgesehen. Eine Aktualisierung der Pages-Demo ändert keine installierte Website.
+- Ein Konto pro Installation. Rollen, getrennte redaktionelle Freigaben, Medienbibliothek, Mandantenverwaltung und Audit-Protokoll sind noch nicht Bestandteil dieses Standes.
+- In Arbeit: optionale öffentliche Lese-API und Schema.org-JSON-LD aus derselben veröffentlichten Sicht. Eine Schreib-API oder KI-Freigaben werden damit nicht aktiviert.
 
 ## Credits
 
