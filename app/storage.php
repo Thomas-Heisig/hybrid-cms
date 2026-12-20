@@ -7,6 +7,7 @@ require_once __DIR__ . '/content-model.php';
 require_once __DIR__ . '/diff.php';
 require_once __DIR__ . '/versions.php';
 require_once __DIR__ . '/redirects.php';
+require_once __DIR__ . '/media-storage.php';
 
 class StorageException extends RuntimeException {}
 class StorageConfigurationException extends StorageException {}
@@ -260,6 +261,12 @@ interface StarterStorage // NOSONAR - CMS storage contract intentionally exposes
     public function migrateMedia(): void;
     public function mediaState(): ?array;
     public function saveMediaState(int $expectedRevision, array $state): void;
+    public function readMediaUpload(array $file, int $limit): string;
+    public function readMediaFile(string $relative): string;
+    public function mediaFileSize(string $relative): int;
+    public function writeMediaFile(string $relative, string $bytes, bool $allowExisting = false): bool;
+    public function deleteMediaFile(string $relative): void;
+    public function deleteMediaFiles(string $key): void;
     public function pluginState(): ?array;
     public function initializePluginState(array $state): bool;
     public function savePluginState(array $state): void;
@@ -344,6 +351,7 @@ function starterRecord(array $input, int $id, int $version, string $published): 
 
 final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON backend intentionally mirrors the shared storage contract.
 {
+    use StarterMediaFileStorage;
     public function pluginState(): ?array
     {
         return $this->access(false, static fn(array $state): ?array =>
@@ -1408,6 +1416,7 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
 
 final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL backend intentionally mirrors the shared storage contract.
 {
+    use StarterMediaFileStorage;
     private function tableExists(string $name): bool
     {
         if ($this->mysql) {

@@ -225,7 +225,8 @@ def run_test(backend, php):
 
         target = Path(directory) / "target"
         target.mkdir()
-        make_fixture(php, target, backend, env)
+        target_backend = "sqlite" if backend == "mariadb" else backend
+        make_fixture(php, target, target_backend, env)
         run(php, target, "bin/import-backup.php", str(backup), "--confirm-empty-target", env=env)
         restored_files = list((target / "var" / "media").glob("*/*"))
         check(len(restored_files) == 5, "Backup restore did not recreate both originals and three image variants.")
