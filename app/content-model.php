@@ -63,7 +63,7 @@ final readonly class StructuredItem
         $type = StructuredType::tryFrom((string)($row['type'] ?? ''));
         $status = ContentStatus::tryFrom((string)($row['status'] ?? ''));
         if ($type === null || $status === null) {
-            throw new \RuntimeException('Strukturierter Datensatz hat einen ungültigen Typ oder Status.');
+            throw new \UnexpectedValueException('Strukturierter Datensatz hat einen ungültigen Typ oder Status.');
         }
         return new self(
             (int)$row['id'],
@@ -114,7 +114,7 @@ final readonly class ContentRelation
     {
         $type = RelationType::tryFrom((string)($row['relation_type'] ?? ''));
         if ($type === null) {
-            throw new \RuntimeException('Inhaltsbeziehung hat einen ungültigen Typ.');
+            throw new \UnexpectedValueException('Inhaltsbeziehung hat einen ungültigen Typ.');
         }
         return new self((int)$row['source_id'], $type, (int)$row['target_id']);
     }
@@ -148,6 +148,28 @@ function normalizeStructuredInput(array $input): array
     return ['type' => $type, 'status' => $status] + $fields;
 }
 
+/** @return array{RelationType, list<mixed>} */
+function normalizeRelationGroup(int|string $name, mixed $targetIds): array
+{
+    $type = is_string($name) ? RelationType::tryFrom($name) : null;
+    if ($type === null || !is_array($targetIds) || !array_is_list($targetIds)) {
+        throw new \InvalidArgumentException('Ungültige Inhaltsbeziehungen.');
+    }
+    return [$type, $targetIds];
+}
+
+function normalizeRelationTarget(mixed $value, int $sourceId): int
+{
+    if (!is_int($value) && !(is_string($value) && ctype_digit($value))) {
+        throw new \InvalidArgumentException('Ungültige Datensatz-ID in einer Beziehung.');
+    }
+    $targetId = (int)$value;
+    if ($targetId < 1 || ($sourceId > 0 && $targetId === $sourceId)) {
+        throw new \InvalidArgumentException('Eine Beziehung muss auf einen anderen Datensatz zeigen.');
+    }
+    return $targetId;
+}
+
 /**
  * Normalize the editor's ID-based relation fields. Target existence and semantic
  * type constraints are checked by the storage backend while it holds its write lock.
@@ -159,18 +181,9 @@ function normalizeRelations(array $relations, int $sourceId): array
 {
     $normalized = [];
     foreach ($relations as $name => $targetIds) {
-        $type = is_string($name) ? RelationType::tryFrom($name) : null;
-        if ($type === null || !is_array($targetIds) || !array_is_list($targetIds)) {
-            throw new \InvalidArgumentException('Ungültige Inhaltsbeziehungen.');
-        }
-        foreach ($targetIds as $targetId) {
-            if (!is_int($targetId) && !(is_string($targetId) && ctype_digit($targetId))) {
-                throw new \InvalidArgumentException('Ungültige Datensatz-ID in einer Beziehung.');
-            }
-            $targetId = (int)$targetId;
-            if ($targetId < 1 || ($sourceId > 0 && $targetId === $sourceId)) {
-                throw new \InvalidArgumentException('Eine Beziehung muss auf einen anderen Datensatz zeigen.');
-            }
+        [$type, $targets] = normalizeRelationGroup($name, $targetIds);
+        foreach ($targets as $value) {
+            $targetId = normalizeRelationTarget($value, $sourceId);
             $key = $type->value . ':' . $targetId;
             $normalized[$key] = new ContentRelation($sourceId, $type, $targetId);
             if (count($normalized) > 250) {
