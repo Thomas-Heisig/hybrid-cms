@@ -19,3 +19,5 @@ jobs:
         run: find app bin public -type f -name '*.php' -print0 | xargs -0 -n1 php -l
       - name: Test accessibility release check
         run: php tests/accessibility_release_check.php
+      - name: Test session security
+        run: php tests/bootstrap_session.php

@@ -36,7 +36,7 @@ function startSession(): void
     }
     $secure = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
     $localDevelopment = PHP_SAPI === 'cli-server' &&
-        in_array($_SERVER['SERVER_ADDR'] ?? '', ['127.0.0.1', '::1'], true) &&
+        in_array($_SERVER['SERVER_NAME'] ?? '', ['127.0.0.1', '::1'], true) &&
         in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true);
     if (!$secure && !$localDevelopment) {
         http_response_code(403);
