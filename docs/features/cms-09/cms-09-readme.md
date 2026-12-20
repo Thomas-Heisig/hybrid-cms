@@ -113,3 +113,26 @@ Neue Medien bleiben Entwürfe. Der Archiv-Prüfmarker für Rechte ist keine
 Freigabe und muss vor einer Veröffentlichung durch geprüfte Angaben ersetzt
 werden. Der optionale interne Speicherschlüssel ist kein öffentlicher Pfad
 oder alleiniger Berechtigungsnachweis.
+
+
+### Titel, Kategorien und Sammelbearbeitung
+
+Redaktionelle Titel, Beschreibungen und Kategorien sind optional. Ältere
+Medien ohne diese Felder bleiben lesbar und gelten in der Suche als nicht
+zugeordnet. Die Redaktion kann nach Typ, Veröffentlichungsstatus, Kategorie,
+Rechteangaben und Text filtern; der Suchtext erfasst auch Titel, Beschreibung
+und Alternativtext. Die Kategorien ändern weder IDs, Pfade noch Sichtbarkeit.
+
+`Metadaten speichern` lässt einen Entwurf privat. `Speichern und
+veröffentlichen` prüft die eingegebenen Angaben und speichert sie gemeinsam
+mit dem Statuswechsel. Ein echter Eintrag für Urheber und Nutzungsrecht
+ersetzt den Archiv-Prüfmarker; ein Häkchen tut das nicht. Die Anwendung
+prüft die Vollständigkeit der Angaben, nicht die tatsächliche Rechtslage.
+
+Bis zu 200 ausgewählte Medien lassen sich gemeinsam mit einem Urheber,
+Nutzungsrecht oder einer Kategorie versehen. Leere Felder bleiben unverändert,
+und es wird kein Medium veröffentlicht oder zurückgezogen. Bei bereits
+veröffentlichten Medien können aktualisierte Urheber- und Rechteangaben
+sichtbar werden. Fehler, fehlende
+Medien oder eine veraltete Ansicht brechen die gesamte Änderung ab. Alle
+optionalen Angaben bleiben im Fassungsverlauf und in CMS-06-Backups erhalten.

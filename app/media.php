@@ -13,6 +13,14 @@ const MAX_LIBRARY_BYTES = 16 * 1024 * 1024;
 const MAX_ARCHIVE_LIBRARY_BYTES = 128 * 1024 * 1024;
 const ARCHIVE_BACKUP_MEMORY = 1024 * 1024 * 1024;
 const ARCHIVE_REVIEW_REQUIRED = 'Unbekannt – bitte prüfen';
+const MEDIA_CATEGORIES = [
+    'uncategorized' => 'Nicht zugeordnet',
+    'photo' => 'Fotografie',
+    'illustration' => 'Illustration',
+    'document' => 'Dokument',
+];
+const MAX_BULK_MEDIA = 200;
+const MEDIA_PRESENTATION_TEXT = ['title' => ['Titel', 180], 'description' => ['Beschreibung', 1000]];
 const VARIANT_LIMITS = [
     'thumbnail' => [320, 320],
     'medium' => [1280, 1280],
@@ -156,6 +164,15 @@ function validateItem(array $item): void
         if (strlen($item[$key]) > $max || !mb_check_encoding($item[$key], 'UTF-8')) {
             throw new StorageException('CMS-09-Metadaten sind zu lang oder ungültig kodiert.');
         }
+    }
+    foreach (MEDIA_PRESENTATION_TEXT as $key => [, $max]) {
+        if (array_key_exists($key, $item) && (!is_string($item[$key]) || strlen($item[$key]) > $max ||
+            !mb_check_encoding($item[$key], 'UTF-8'))) {
+            throw new StorageException('CMS-09-Metadaten sind zu lang oder ungültig kodiert.');
+        }
+    }
+    if (array_key_exists('category', $item) && (!is_string($item['category']) || !isset(MEDIA_CATEGORIES[$item['category']]))) {
+        throw new StorageException('CMS-09-Medienkategorie ist ungültig.');
     }
     $extension = match ($item['mimeType']) {
         'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif',
@@ -339,6 +356,48 @@ function validateText(mixed $value, string $label, int $max, bool $required): st
     return $value;
 }
 
+/** Validate only submitted fields; an omitted legacy value must not be overwritten. */
+function postedPresentationFields(array $post): array
+{
+    $fields = [];
+    foreach (MEDIA_PRESENTATION_TEXT as $key => [$label, $maximum]) {
+        if (array_key_exists($key, $post)) {
+            $fields[$key] = validateText($post[$key], $label, $maximum, false);
+        }
+    }
+    if (array_key_exists('category', $post)) {
+        $category = $post['category'];
+        if (!is_string($category) || !isset(MEDIA_CATEGORIES[$category])) {
+            throw new InvalidArgumentException('Bitte eine gültige Medienkategorie auswählen.');
+        }
+        $fields['category'] = $category;
+    }
+    return $fields;
+}
+
+function applyMediaEdits(array $item, array $post): array
+{
+    $image = str_starts_with($item['mimeType'], 'image/');
+    foreach (['alt_text'=>['altText','Alt-Text',500], 'creator'=>['creator','Urheber',180],
+        'license'=>['license','Nutzungsrecht',240]] as $key => [$field, $label, $maximum]) {
+        if (array_key_exists($key, $post)) {
+            $item[$field] = validateText($post[$key], $label, $maximum, $image);
+        }
+    }
+    return array_replace($item, postedPresentationFields($post));
+}
+
+function assertMediaPublishable(array $item): void
+{
+    if (str_starts_with($item['mimeType'], 'image/') &&
+        ($item['altText'] === '' || $item['creator'] === '' || $item['license'] === '')) {
+        throw new InvalidArgumentException('Vor der Veröffentlichung müssen Alt-Text, Urheber und Nutzungsrecht ausgefüllt sein.');
+    }
+    if (unresolvedArchiveRights($item['creator'], $item['license'])) {
+        throw new InvalidArgumentException('Vor der Veröffentlichung müssen Urheber und Nutzungsrecht geprüft und ergänzt werden.');
+    }
+}
+
 function snapshot(array &$state, array $item, string $summary): void
 {
     $state['versions'][] = [
@@ -381,6 +440,7 @@ function storeBytes(StarterStorage $store, string $bytes, string $name, array $p
         'creator'=>validateText($post['creator'] ?? '', 'Urheber', 180, str_starts_with($mime, 'image/')),
         'license'=>validateText($post['license'] ?? '', 'Nutzungsrecht', 240, str_starts_with($mime, 'image/')),
     ];
+    $presentation = postedPresentationFields($post);
     $key = $storageKey ?? bin2hex(random_bytes(16));
     if (!preg_match('/\A[a-f0-9]{32}\z/D', $key)) {
         throw new InvalidArgumentException('Ungültiger Speicherschlüssel.');
@@ -434,6 +494,7 @@ function storeBytes(StarterStorage $store, string $bytes, string $name, array $p
             'createdAt'=>gmdate('c'),
             'updatedAt'=>gmdate('c'),
         ];
+        $item += $presentation;
         $state['items'][] = $item;
         snapshot($state, $item, 'Medium hochgeladen');
         $store->saveMediaState($expected, $state);
@@ -442,6 +503,75 @@ function storeBytes(StarterStorage $store, string $bytes, string $name, array $p
         cleanNewFiles($store, $prepared['files']);
         throw $error;
     }
+}
+
+function selectedMediaIds(mixed $raw): array
+{
+    if (!is_array($raw) || !array_is_list($raw) || $raw === [] || count($raw) > MAX_BULK_MEDIA) {
+        throw new InvalidArgumentException('Bitte zwischen einem und ' . MAX_BULK_MEDIA . ' Medien auswählen.');
+    }
+    $ids = [];
+    foreach ($raw as $value) {
+        $id = (is_string($value) || is_int($value)) ? filter_var($value, FILTER_VALIDATE_INT) : false;
+        if ($id === false || $id < 1 || isset($ids[$id])) {
+            throw new InvalidArgumentException('Die Medienauswahl ist ungültig.');
+        }
+        $ids[$id] = true;
+    }
+    return $ids;
+}
+
+function bulkMediaFields(array $post): array
+{
+    $fields = [];
+    foreach (['creator'=>['Urheber',180], 'license'=>['Nutzungsrecht',240]] as $key => [$label, $maximum]) {
+        if (array_key_exists($key, $post)) {
+            $value = validateText($post[$key], $label, $maximum, false);
+            if ($value !== '') {
+                $fields[$key] = $value;
+            }
+        }
+    }
+    if (array_key_exists('category', $post) && $post['category'] !== '') {
+        $fields += postedPresentationFields(['category' => $post['category']]);
+    }
+    if ($fields === []) {
+        throw new InvalidArgumentException('Bitte mindestens eine zu ändernde Angabe ausfüllen.');
+    }
+    return $fields;
+}
+
+/** One revision-checked commit for the entire selection; no visibility or file changes. */
+function bulkUpdate(StarterStorage $store, array $post): int
+{
+    $state = state($store);
+    $expected = filter_var($post['revision'] ?? null, FILTER_VALIDATE_INT);
+    if ($expected === false || $expected !== $state['revision']) {
+        throw new StorageValidationException(\STORAGE_RECORD_REVISION_CONFLICT);
+    }
+    $selected = selectedMediaIds($post['media_ids'] ?? null);
+    $fields = bulkMediaFields($post);
+    $updated = 0;
+    $now = gmdate('c');
+    foreach ($state['items'] as $index => $item) {
+        if (!isset($selected[$item['id']]) || $item['deleted']) {
+            continue;
+        }
+        $item = array_replace($item, $fields);
+        if ($item['status'] === 'published') {
+            assertMediaPublishable($item);
+        }
+        $item['version']++;
+        $item['updatedAt'] = $now;
+        $state['items'][$index] = $item;
+        snapshot($state, $item, 'Metadaten gemeinsam bearbeitet');
+        $updated++;
+    }
+    if ($updated !== count($selected)) {
+        throw new InvalidArgumentException('Ein ausgewähltes Medium ist nicht mehr vorhanden.');
+    }
+    $store->saveMediaState($expected, $state);
+    return $updated;
 }
 
 function update(StarterStorage $store, array $post, string $action): int
@@ -463,23 +593,19 @@ function update(StarterStorage $store, array $post, string $action): int
     $item = $state['items'][$index];
     $summary = match ($action) {
         'save-media' => 'Metadaten bearbeitet',
-        'publish-media' => 'Medium veröffentlicht',
+        'publish-media', 'save-publish-media' => 'Medium veröffentlicht',
         'withdraw-media' => 'Medium zurückgezogen',
         'delete-media' => 'Medium gelöscht',
         default => throw new InvalidArgumentException('Unbekannte Medienaktion.'),
     };
-    if ($action === 'save-media') {
-        $item['altText'] = validateText($post['alt_text'] ?? '', 'Alt-Text', 500, str_starts_with($item['mimeType'], 'image/'));
-        $item['creator'] = validateText($post['creator'] ?? '', 'Urheber', 180, str_starts_with($item['mimeType'], 'image/'));
-        $item['license'] = validateText($post['license'] ?? '', 'Nutzungsrecht', 240, str_starts_with($item['mimeType'], 'image/'));
-    } elseif ($action === 'publish-media') {
-        if (str_starts_with($item['mimeType'], 'image/') &&
-            ($item['altText'] === '' || $item['creator'] === '' || $item['license'] === '')) {
-            throw new InvalidArgumentException('Vor der Veröffentlichung müssen Alt-Text, Urheber und Nutzungsrecht ausgefüllt sein.');
+    if ($action === 'save-media' || $action === 'save-publish-media') {
+        $item = applyMediaEdits($item, $post);
+        if ($action === 'save-media' && $item['status'] === 'published') {
+            assertMediaPublishable($item);
         }
-        if (unresolvedArchiveRights($item['creator'], $item['license'])) {
-            throw new InvalidArgumentException('Vor der Veröffentlichung müssen Urheber und Nutzungsrecht geprüft und ergänzt werden.');
-        }
+    }
+    if ($action === 'publish-media' || $action === 'save-publish-media') {
+        assertMediaPublishable($item);
         $item['status'] = 'published';
     } elseif ($action === 'withdraw-media') {
         if ($item['status'] !== 'published') { throw new InvalidArgumentException('Dieses Medium ist nicht veröffentlicht.'); }

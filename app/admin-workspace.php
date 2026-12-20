@@ -22,7 +22,7 @@ function adminWorkspaceSection(array $query, mixed $action): string
     $fromAction = match ($action) {
         'save', 'release-check', 'restore-version' => 'inhalte',
         'save-structured', 'restore-structured-version', 'publish-structured', 'withdraw-structured' => 'struktur',
-        'upload-media', 'save-media', 'publish-media', 'withdraw-media', 'delete-media' => 'medien',
+        'upload-media', 'save-media', 'publish-media', 'withdraw-media', 'delete-media', 'bulk-update-media' => 'medien',
         'save-calculator', 'preview-calculator', 'delete-calculator' => \HybridCms\Calculator\enabled() ? 'rechner' : null,
         'save-redirect', 'delete-redirect', 'import-redirects' => 'weiterleitungen',
         'export-backup', 'validate-backup', 'restore-backup' => 'sicherung',
