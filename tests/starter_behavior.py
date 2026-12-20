@@ -261,7 +261,7 @@ def exercise_demo(root, sessions, env, php, backend):
               "Repeated consent overwrote or duplicated a non-empty installation")
         check((root / "var" / "storage.json").read_bytes() == descriptor and SITE in public_after[1],
               "Demo operation changed the storage descriptor or site name")
-        writer.sign_in(password)
+        Browser(base).sign_in(password)
     print(f"PASS {backend}: operator opt-in, explicit editor consent, synthetic visibility and empty-target guard")
 
 
