@@ -246,10 +246,11 @@ def exercise_demo(root, sessions, env, php, backend):
         items = editor_snapshot(root, env, php, 0)
         check(result[0] == 200 and "Drei fiktive Demo-Inhalte" in result[1] and len(items) == 3,
               "Opt-in did not create exactly three records")
-        check({row["type"] for row in items} == {"page", "post", "project"}
+        details = [editor_snapshot(root, env, php, item["id"]) for item in items]
+        check({row["type"] for row in details if row is not None} == {"page", "post", "project"}
               and all(row["status"] == "published" and row["title"].startswith("DEMO ·") for row in items),
               "Fictional page, project and post are not all explicitly identified")
-        check(all("fiktiv" in editor_snapshot(root, env, php, item["id"])["body"].lower() for item in items),
+        check(all(row is not None and "fiktiv" in row["body"].lower() for row in details),
               "A synthetic article did not mark its content as fictional")
         public_after = guest.request("index.php?seite=demo-willkommen")
         check(public_after[0] == 200 and "DEMO · Willkommen in Beispielort" in public_after[1],
