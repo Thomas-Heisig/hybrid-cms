@@ -61,7 +61,10 @@ class Browser:
         check(result[0] == expected, f"Unexpected sign-in status: {result[0]}; expected {expected}")
         if expected == 303:
             check(result[2].get("Location") == "admin.php", "Sign-in leaves the local editor route")
-            form = self.request("admin.php")
+            overview = self.request("admin.php")
+            check(overview[0] == 200 and 'href="admin.php?bereich=inhalte"' in overview[1],
+                  "The workspace overview did not link to the editor after sign-in")
+            form = self.request("admin.php?bereich=inhalte")
             check(form[0] == 200 and 'name="action" value="save"' in form[1], "Editor is not available after sign-in")
         return result
 
@@ -244,7 +247,7 @@ def exercise(root, sessions, env, php, backend):
 
         writer = Browser(base)
         writer.sign_in(password)
-        checker_form = writer.request("admin.php")
+        checker_form = writer.request("admin.php?bereich=inhalte")
         check(checker_form[0] == 200 and 'Freigabecheck: Barrierefreiheit' in checker_form[1],
               "Authenticated editor does not show the accessibility release check")
         checked = writer.request("admin.php", {
