@@ -139,7 +139,20 @@ Derzeit ist keine Fassung öffentlich.
 <label class="admin-field admin-field--full"><span>Kartenziel (optional)</span><input name="structured_target" value="<?= h($structuredValues['target'] ?? '') ?>" maxlength="2048"><span class="admin-field-help">Interner Datensatz-Slug oder vollständige http(s)-Adresse. Leer führt zur eigenen Detailseite.</span></label>
 <label class="admin-field admin-field--full"><span>Text</span><textarea class="admin-editor-body" name="structured_body" rows="12" maxlength="65536"><?= h($structuredValues['body']) ?></textarea></label>
 <details class="admin-field admin-field--full"><summary>Lernkapitel mit Inhaltsverzeichnis und Lernbausteinen</summary>
-<p class="admin-field-help">Für den Typ Kapitel das folgende Beispiel in das Textfeld kopieren und ausfüllen. Überschriften beginnen mit # oder ##. Die Dauer ist eine positive Minutenzahl; Quelle und Weiterlink sind HTTPS-Adressen oder interne Kapitel-Links. Weiterlinks können auch auf eine Abschnittsmarke zeigen. Weitere Lernbausteine können angehängt werden. Bestehender Klartext bleibt unverändert.</p>
+<p class="admin-field-help">Für den Typ Kapitel einen Lernbaustein einfügen oder das folgende Beispiel in das Textfeld kopieren und ausfüllen. Überschriften beginnen mit # oder ##. Die Dauer ist eine positive Minutenzahl; Quelle und Weiterlink sind HTTPS-Adressen oder interne Kapitel-Links. Weiterlinks können auch auf eine Abschnittsmarke zeigen. Weitere Lernbausteine können angehängt werden. Bestehender Klartext bleibt ohne Formatkennung unverändert.</p>
+<div data-learning-builder hidden>
+<p class="admin-field-help">Die Felder werden erst nach „Lernbaustein einfügen“ in den Text übernommen. Danach das Kapitel speichern.</p>
+<div class="admin-form-grid">
+<label class="admin-field"><span>Titel</span><input data-learning-field="Titel" maxlength="2048"></label>
+<label class="admin-field"><span>Lernziel</span><input data-learning-field="Lernziel" maxlength="2048"></label>
+<label class="admin-field"><span>Dauer in Minuten</span><input data-learning-field="Dauer" inputmode="numeric" maxlength="4"></label>
+<label class="admin-field"><span>Mikroaufgabe</span><input data-learning-field="Mikroaufgabe" maxlength="2048"></label>
+<label class="admin-field"><span>Quelle</span><input data-learning-field="Quelle" maxlength="2048"></label>
+<label class="admin-field"><span>Weiterlink</span><input data-learning-field="Weiterlink" maxlength="2048"></label>
+</div>
+<button type="button" data-insert-learning>Lernbaustein einfügen</button>
+<p role="status" data-learning-feedback></p>
+</div>
 <pre><?= h(":::cms10\n# Einführung\nKapiteltext\n## Vertiefung\nWeiterer Text\n:::lernbaustein\nTitel: Übung\nLernziel: Das Thema erklären\nDauer: 10\nMikroaufgabe: Ein Beispiel nennen\nQuelle: https://example.org/\nWeiterlink: #abschnitt-2\n:::") ?></pre>
 </details>
 </div>

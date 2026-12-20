@@ -1,7 +1,8 @@
 # CMS-10 · Bibliothek und Lernkapitel
 
 Die Bibliothek verwendet die bestehenden strukturierten Inhalte: Unter
-**Inhalte** nach **Kapitel** und gegebenenfalls Thema filtern. Die
+**Bibliothek** direkt öffnen oder unter **Inhalte** nach **Kapitel** und
+gegebenenfalls Thema filtern. Die
 [Suche](../querschnitt/q-01-suche-readme.md) findet veröffentlichte Kapitel
 nach Text und Thema. Zurückgezogene Kapitel verschwinden beim nächsten Abruf.
 Entwürfe bleiben privat; Änderungen an einem Arbeitsentwurf ändern die
@@ -9,10 +10,15 @@ veröffentlichte Fassung erst nach erneuter Veröffentlichung.
 
 ## Ein Lernkapitel anlegen
 
-In der Redaktion unter **Strukturierte Inhalte** ein Kapitel anlegen, ein
-veröffentlichtes Thema zuordnen und den Text mit `:::cms10` beginnen. Danach
+In der Redaktion unter **Strukturierte Inhalte** ein Kapitel anlegen und ein
+veröffentlichtes Thema zuordnen. Unter **Lernkapitel mit Inhaltsverzeichnis
+und Lernbausteinen** können die Felder ausgefüllt und mit **Lernbaustein
+einfügen** an den Text angehängt werden. Erst danach das Kapitel speichern.
+Alternativ, insbesondere ohne JavaScript, das folgende Beispiel in das
+Textfeld kopieren und bearbeiten. Bestehender Text kann nach Bestätigung
+als Lernkapitel formatiert werden. Nach der Formatkennung `:::cms10`
 stehen Überschriften (`#`, `##`, `###`) und die vorhandene strukturierte
-Textsyntax zur Verfügung. Ab zwei Überschriften entsteht ein Inhaltsverzeichnis.
+Textsyntax zur Verfügung. Ab einer Überschrift entsteht ein Inhaltsverzeichnis.
 Die Überschriften erhalten der Reihenfolge nach die Sprungmarken
 `#abschnitt-1`, `#abschnitt-2` usw. Nach Änderungen an Überschriften müssen
 Weiterlinks auf ihre Gültigkeit geprüft werden.

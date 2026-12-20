@@ -16,6 +16,60 @@ document.addEventListener('submit', (event) => {
     }
 });
 
+document.querySelectorAll('[data-learning-builder]').forEach((builder) => {
+    const form = builder.closest('form');
+    const body = form?.querySelector('[name="structured_body"]');
+    const type = form?.querySelector('[name="structured_type"]');
+    const button = builder.querySelector('[data-insert-learning]');
+    const feedback = builder.querySelector('[data-learning-feedback]');
+    const fields = Array.from(builder.querySelectorAll('[data-learning-field]'));
+    if (!(builder instanceof HTMLElement) || !(body instanceof HTMLTextAreaElement)
+        || !(type instanceof HTMLSelectElement) || !(button instanceof HTMLButtonElement)
+        || !(feedback instanceof HTMLElement) || !fields.every((field) => field instanceof HTMLInputElement)) {
+        return;
+    }
+    builder.hidden = false;
+    button.addEventListener('click', () => {
+        if (type.value !== 'chapter') {
+            feedback.textContent = 'Bitte zuerst den Typ Kapitel wählen.';
+            type.focus();
+            return;
+        }
+        for (const field of fields) {
+            if (!field.value.trim()) {
+                feedback.textContent = 'Bitte alle Felder des Lernbausteins ausfüllen.';
+                field.focus();
+                return;
+            }
+        }
+        const duration = fields.find((field) => field.dataset.learningField === 'Dauer');
+        if (!duration || !/^[1-9][0-9]{0,3}$/.test(duration.value.trim())) {
+            feedback.textContent = 'Die Dauer muss zwischen 1 und 9999 Minuten liegen.';
+            duration?.focus();
+            return;
+        }
+        const existing = body.value.trim();
+        const marked = /^:::cms10(?:\r\n|\r|\n|$)/.test(existing);
+        if (!marked && existing && !window.confirm('Den vorhandenen Text als Lernkapitel formatieren?')) {
+            return;
+        }
+        const text = marked ? existing : `:::cms10\n${existing}`;
+        const inFence = text.split(/\r\n|\r|\n/).reduce(
+            (open, line) => line.trim().startsWith('```') ? !open : open, false
+        );
+        if (inFence) {
+            feedback.textContent = 'Bitte zuerst den offenen Codeblock im Kapiteltext schließen.';
+            body.focus();
+            return;
+        }
+        const lines = fields.map((field) => `${field.dataset.learningField}: ${field.value.trim()}`);
+        body.value = `${text.trimEnd()}\n\n:::lernbaustein\n${lines.join('\n')}\n:::`;
+        fields.forEach((field) => { field.value = ''; });
+        feedback.textContent = 'Lernbaustein eingefügt. Bitte das Kapitel speichern.';
+        body.focus();
+    });
+});
+
 document.querySelectorAll('[data-media-select]').forEach((select) => {
     if (!(select instanceof HTMLSelectElement)) {
         return;
