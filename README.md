@@ -4,7 +4,19 @@
 [![PHP 8.3+](https://img.shields.io/badge/PHP-8.3%2B-777BB4?logo=php&logoColor=white)](https://www.php.net/)
 [![License: MIT](https://img.shields.io/github/license/Thomas-Heisig/hybrid-cms)](LICENSE)
 
-Kleine PHP-Redaktion mit öffentlicher HTML-Ausgabe und einem wählbaren Speicher pro Installation. Dieses Repository enthält die neutrale Entwicklungsvorlage und keine Daten einer bestehenden Website.
+Ein schlankes PHP-CMS für eigenständige Websites. Redaktion und öffentliche HTML-Ansicht arbeiten pro Installation mit einem gemeinsamen Datenbestand. Das Repository enthält weder Inhalte noch Daten einer bestehenden Website.
+
+**[Öffentliche Demo mit fiktiven Inhalten öffnen](https://thomas-heisig.github.io/hybrid-cms/)** · [Lokaler Start](#lokaler-start) · [Speicherwahl](#speicherwahl-bei-einer-neuen-installation)
+
+## Was heute funktioniert
+
+- Seiten, Beiträge und Projekte erstellen, als Entwurf speichern, veröffentlichen und wieder zurückziehen.
+- Bearbeitung über eine passwortgeschützte Redaktion; Entwürfe sind für Besucher nicht erreichbar. Eine ältere Formularversion überschreibt keine neuere Bearbeitung.
+- JSON, SQLite oder eine eigene MySQL-/MariaDB-Datenbank für Neuinstallationen. SQLite ist die Voreinstellung.
+- Statische GitHub-Pages-Demo aus der tatsächlichen öffentlichen PHP-Ansicht. Kein Redaktionszugriff auf Pages.
+- Optionale [öffentliche Lese-API](docs/content-api.md) und [Schema.org-JSON-LD mit kanonischen URLs](docs/structured-data.md). Beide greifen nur auf veröffentlichte Inhalte zu und sind standardmäßig aus.
+
+## Lokaler Start
 
 Voraussetzung: PHP 8.3+ mit mbstring sowie die Erweiterung für den gewählten Speicher.
 
@@ -24,6 +36,21 @@ Zuerst einen Entwurf erstellen. Erst die Wahl „Veröffentlicht“ und Speicher
 
 Nur `public/` darf der Dokumentenstamm sein. `app/`, `bin/` und `var/` bleiben außerhalb. Datenbank, Medien, Anmeldedaten und Sicherungen nicht in Git einchecken. Vor Veröffentlichung pro Site u. a. TLS, Redaktion/Backups und Rechtstexte prüfen. Dieser Starter liefert noch keine fertige Multisite-, Rollen-, Medien- oder Audit-Verwaltung.
 
+## Öffentliche Lese-Demo
+
+Die [GitHub-Pages-Demo](https://thomas-heisig.github.io/hybrid-cms/) zeigt die tatsächliche öffentliche PHP-Ansicht als statischen Export mit fiktiven Beispielinhalten. Sie ist **keine laufende PHP-Installation**: Anmeldung, Redaktion und Schreibfunktionen stehen nur in einer eigenen Installation zur Verfügung. Pages enthält nur HTML, CSS und den MIT-Lizenzhinweis, keine Datenbank, Zugangsdaten, Entwürfe oder PHP-Dateien.
+
+Lokal reproduzieren (Python 3 und PHP wie oben; Demo-Export und PHP-Redaktion nicht gleichzeitig auf Port 8000 starten):
+
+```sh
+python3 demo/build.py --output _site
+python3 -m http.server 8000 --bind 127.0.0.1 --directory _site
+```
+
+Der Export erzeugt in einem temporären Verzeichnis einen eigenen JSON-Testbestand und nutzt die öffentliche PHP-Ausgabe. Anschließend prüft er, dass ein privater Entwurf nicht erreichbar ist, nur erlaubte Dateien exportiert werden und relative Links auch unter einem GitHub-Pages-Unterpfad funktionieren. Das Ausgabeziel muss neu sein; der Build überschreibt keine vorhandenen Dateien.
+
+Einmalig im Repository **Settings → Pages → Source → GitHub Actions** wählen. Der Workflow `Static CMS demo` baut und prüft auf Pull Requests; veröffentlichen darf nur `main` nach erfolgreichem Build. Es werden keine Zugangsdaten für Alfahosting oder andere Websites benötigt.
+
 ## Speicherwahl bei einer neuen Installation
 
 | Befehl für die erste Einrichtung | Speicher |
@@ -39,9 +66,23 @@ Die Einrichtung speichert die Wahl und eine Installationskennung in `var/storage
 Dies sind Optionen für **Neuinstallationen**. Eine bestehende Site wird damit nicht umgestellt. Nicht den Treiber in `var/storage.json` editieren, keine alten Daten in den neuen Speicher kopieren und bei fehlgeschlagenem SQL-Setup keine Tabellen löschen. Für einen späteren Wechsel braucht es einen getrennten, getesteten Export/Import mit Sicherung und Abgleich.
 
 
-## Entwicklungsstand
+## Lese-API und strukturierte Daten
+     
+Diese Optionen gelten für eine eigene PHP-Installation, nicht für die statische Demo:
 
-Die REST-Lese-API und Schema.org-Ausgabe sollen dieselben freigegebenen Inhalte wie die Website verwenden. Sie sind in diesem neutralen Startstand noch nicht enthalten. Es gibt keine automatische Veröffentlichung auf einer produktiven Website.
+| Einstellung in der PHP-Serverumgebung | Wirkung |
+| --- | --- |
+| `CMS_PUBLIC_API_ENABLED=1` | `GET` und `HEAD` auf `content-api-v1.php`. Liefert Titel, Kurztext und relative Seitenlinks öffentlicher Inhalte; filter- und seitenweise abrufbar. Keine Volltexte, Entwürfe, Schreibzugriffe oder Cookies. [API-Details](docs/content-api.md) |
+| `CMS_PUBLIC_BASE_URL=https://www.example.org/wissen/` | Optionaler kanonischer Link und Schema.org-JSON-LD für Startseite und veröffentlichte Detailseiten. Die Adresse kommt aus der Konfiguration, nicht aus Browser-Headern. [Schema.org-Details](docs/structured-data.md) |
+
+Diese Ausgaben verwenden dieselbe Veröffentlichungssicht wie die HTML-Website. Änderungen in der Redaktion brauchen keinen zusätzlichen Abgleich. Zurückgezogene Inhalte werden bei neuen Anfragen nicht mehr ausgeliefert; bereits anderweitig kopierte Inhalte lassen sich nicht zurückrufen.
+
+## Tests und Grenzen
+
+- GitHub Actions prüft PHP-Syntax sowie das Verhalten mit JSON, SQLite und MariaDB 11.4: Anmeldung, Entwürfe, konkurrierende Bearbeitung, Veröffentlichung und Rücknahme. Separate HTTP-Tests prüfen die Leseschnittstelle und strukturierte Daten. Oracle MySQL und einzelne Hosting-Tarife wurden nicht separat getestet. Der [Pages-Workflow](.github/workflows/pages-demo.yml) rendert die Demo zweimal und vergleicht die Ausgaben. Er prüft veröffentlichte Links sowie den Ausschluss von Entwürfen und internen Dateien.
+- Für den Betrieb einen PHP-fähigen Webserver mit HTTPS, private Datenverzeichnisse und eigene Backups nutzen. GitHub Pages ist nur für den statischen Export vorgesehen. Eine Aktualisierung der Pages-Demo ändert keine installierte Website.
+- Ein Konto pro Installation. Rollen, getrennte redaktionelle Freigaben, Medienbibliothek, Mandantenverwaltung und Audit-Protokoll sind noch nicht Bestandteil dieses Standes.
+- Als Nächstes: redaktionelle Prüfungen für Alt-Texte und Überschriften, danach Rollen mit nachvollziehbarer Freigabe. Eine Schreib-API oder KI-Freigaben sind noch nicht vorhanden.
 
 ## Credits
 

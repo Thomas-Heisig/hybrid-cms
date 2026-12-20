@@ -17,14 +17,14 @@ try {
             starter_page('Nicht gefunden');
             echo '<h1>Nicht gefunden</h1><p>Diese Seite ist nicht verfügbar.</p>';
         } else {
-            starter_page($page['title']);
+            starter_page($page['title'], schemaContent: $page);
             echo '<article><h1>' . h($page['title']) . '</h1>';
             if ($page['excerpt'] !== '') { echo '<p class="lead">' . h($page['excerpt']) . '</p>'; }
             echo '<div class="article-body">' . render_body($page['body'], $page['body_format']) . '</div></article>';
         }
     } else {
         $pages = $store->contents(true);
-        starter_page('Willkommen');
+        starter_page('Willkommen', schemaHome: true);
         echo '<h1>' . h($store->name()) . '</h1><h2>Inhalte</h2>';
         if (!$pages) { echo '<p>Hier erscheinen veröffentlichte Inhalte.</p>'; }
         else {

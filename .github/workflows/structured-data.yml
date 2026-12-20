@@ -1,0 +1,57 @@
+name: Public structured data
+on:
+  push:
+    paths:
+      - app/**
+      - public/**
+      - bin/**
+      - tests/schema-http.py
+      - .github/workflows/structured-data.yml
+  pull_request:
+    paths:
+      - app/**
+      - public/**
+      - bin/**
+      - tests/schema-http.py
+      - .github/workflows/structured-data.yml
+
+permissions:
+  contents: read
+
+jobs:
+  http:
+    name: Structured data (${{ matrix.driver }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        driver: [json, sqlite, mysql]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_sqlite, pdo_mysql
+          coverage: none
+      - name: Start disposable MariaDB
+        if: matrix.driver == 'mysql'
+        run: |
+          docker run --detach --rm --name schema-db --publish 127.0.0.1:33067:3306 \
+            -e MARIADB_DATABASE=cms_schema_fixture -e MARIADB_USER=cms_fixture \
+            -e MARIADB_PASSWORD=synthetic-fixture-only -e MARIADB_RANDOM_ROOT_PASSWORD=1 mariadb:11.4
+          for i in $(seq 1 60); do
+            if docker exec schema-db healthcheck.sh --connect --innodb_initialized; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Verify configured and disabled public HTML
+        env:
+          CMS_DB_HOST: 127.0.0.1
+          CMS_DB_PORT: '33067'
+          CMS_DB_USER: cms_fixture
+          CMS_DB_NAME: cms_schema_fixture
+          CMS_DB_PASSWORD: synthetic-fixture-only
+        run: python3 tests/schema-http.py ${{ matrix.driver }}

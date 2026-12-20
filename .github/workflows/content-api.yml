@@ -1,0 +1,46 @@
+name: Public content API
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  http:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_DATABASE: cms_api_test
+          MARIADB_USER: cms_test
+          MARIADB_PASSWORD: fixture-db-local-only
+          MARIADB_ROOT_PASSWORD: fixture-root-local-only
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_sqlite, pdo_mysql
+          coverage: none
+      - name: Check PHP syntax
+        run: find app public tests -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Verify the HTTP contract on JSON, SQLite, and MariaDB
+        env:
+          CMS_DB_HOST: 127.0.0.1
+          CMS_DB_PORT: ${{ job.services.mariadb.ports[3306] }}
+          CMS_DB_NAME: cms_api_test
+          CMS_DB_USER: cms_test
+          CMS_DB_PASSWORD: fixture-db-local-only
+        run: python3 tests/content-api.py json sqlite mysql
