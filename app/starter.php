@@ -30,16 +30,84 @@ function starter_headers(bool $admin = false): void
     }
 }
 
-function starter_page(string $title): void
+/**
+ * The public identity is explicit per installation, never inferred from Host,
+ * forwarded headers, the development server or the database driver.
+ */
+function starter_public_base_url(): ?string
 {
-    $name = starter_storage()->name(); ?>
+    $configured = getenv('CMS_PUBLIC_BASE_URL');
+    if (!is_string($configured) || $configured === '' || strlen($configured) > 1024 ||
+        !filter_var($configured, FILTER_VALIDATE_URL)) { return null; }
+    $parts = parse_url($configured);
+    if (!is_array($parts) || ($parts['scheme'] ?? '') !== 'https' ||
+        array_key_exists('user', $parts) || array_key_exists('pass', $parts) ||
+        array_key_exists('query', $parts) || array_key_exists('fragment', $parts)) { return null; }
+    $host = strtolower($parts['host'] ?? '');
+    $path = $parts['path'] ?? '';
+    // A real DNS-shaped name is required. Reject local names and numeric hosts.
+    if (!filter_var($host, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME) ||
+        !preg_match('/\.[a-z][a-z0-9-]*\z/D', $host) ||
+        str_ends_with($host, '.localhost') || str_ends_with($host, '.local') ||
+        !preg_match('~\A(?:/[A-Za-z0-9._\~-]+)*/?\z~D', $path) ||
+        array_intersect(['.', '..'], explode('/', $path))) { return null; }
+    $port = isset($parts['port']) && $parts['port'] !== 443 ? ':' . $parts['port'] : '';
+    return 'https://' . $host . $port . rtrim($path, '/') . '/';
+}
+
+/** The supplied record must be the same publicPage() projection already rendered in HTML. */
+function starter_page_metadata(string $name, bool $home, ?array $published): ?array
+{
+    if ((!$home && $published === null) || http_response_code() >= 400) { return null; }
+    $base = starter_public_base_url();
+    if ($base === null) { return null; }
+    if ($home && $published === null) {
+        $url = $base;
+        $data = ['@type'=>'WebSite', '@id'=>$base . '#website', 'name'=>$name];
+    } elseif (!$home && $published !== null &&
+        in_array($published['type'] ?? null, ['post', 'page', 'project'], true) &&
+        is_string($published['slug'] ?? null) && strlen($published['slug']) <= 100 &&
+        preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D', $published['slug']) &&
+        is_string($published['title'] ?? null) && $published['title'] !== '') {
+        $url = $base . 'index.php?seite=' . rawurlencode($published['slug']);
+        if ($published['type'] === 'post') {
+            $data = ['@type'=>'Article', '@id'=>$url . '#article', 'headline'=>$published['title'],
+                'mainEntityOfPage'=>['@id'=>$url]];
+            $publishedAt = $published['published_at'] ?? '';
+            if (is_string($publishedAt) &&
+                preg_match('/\A(\d{4})-(\d{2})-(\d{2})T/', $publishedAt, $parts) &&
+                checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1])) {
+                // Use the recorded calendar date; do not infer a publication time.
+                $data['datePublished'] = substr($publishedAt, 0, 10);
+            }
+        } else {
+            $data = ['@type'=>'WebPage', '@id'=>$url, 'name'=>$published['title']];
+        }
+        if (is_string($published['excerpt'] ?? null) && $published['excerpt'] !== '') {
+            $data['description'] = $published['excerpt'];
+        }
+        $data['isPartOf'] = ['@id'=>$base . '#website'];
+    } else { return null; }
+
+    $data += ['@context'=>'https://schema.org', 'inLanguage'=>'de', 'url'=>$url];
+    // This is an HTML script raw-text element, so "<" must never be literal.
+    return ['url'=>$url, 'json'=>json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE |
+        JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_HEX_TAG |
+        JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)];
+}
+
+function starter_page(string $title, bool $schemaHome = false, ?array $schemaContent = null): void
+{
+    $name = starter_storage()->name();
+    $metadata = starter_page_metadata($name, $schemaHome, $schemaContent); ?>
 <!doctype html>
 <html lang="de">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= h($title . ' · ' . $name) ?></title>
-<link rel="stylesheet" href="assets/style.css">
+<?php if ($metadata !== null) { echo '<link rel="canonical" href="' . h($metadata['url']) . '">' . PHP_EOL .
+    '<script type="application/ld+json">' . $metadata['json'] . '</script>' . PHP_EOL; } ?><link rel="stylesheet" href="assets/style.css">
 <link rel="stylesheet" href="assets/cms.css">
 <link rel="stylesheet" href="assets/starter.css">
 </head>

@@ -1,0 +1,192 @@
+"""Test the live HTML entrypoints with synthetic data and every storage backend."""
+from html.parser import HTMLParser
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+
+ROOT = Path(__file__).resolve().parents[1]
+# Use the same runtime file boundary as the static demo.
+RUNTIME = (
+    "app/bootstrap.php", "app/format.php", "app/storage.php", "app/starter.php",
+    "public/index.php", "public/admin.php", "bin/setup.php",
+)
+BASE = "https://cms.example.test/dokumentation/"
+TITLE = 'Ein Artikel </sCrIpT><span id="metadata-fixture">Test</span>'
+EXCERPT = 'Ein Auszug mit & und "Zitat".'
+PROJECTION = {
+    "@context": "https://schema.org",
+    "inLanguage": "de",
+}
+
+
+class Head(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.canonicals = []
+        self.blocks = []
+        self.in_metadata = False
+        self.markers = []
+
+    def handle_starttag(self, tag, attrs):
+        values = dict(attrs)
+        if tag == "link" and values.get("rel") == "canonical":
+            self.canonicals.append(values.get("href"))
+        if tag == "script" and values.get("type") == "application/ld+json":
+            self.blocks.append("")
+            self.in_metadata = True
+        if values.get("id") == "metadata-fixture":
+            self.markers.append(tag)
+
+    def handle_endtag(self, tag):
+        if tag == "script":
+            self.in_metadata = False
+
+    def handle_data(self, data):
+        if self.in_metadata:
+            self.blocks[-1] += data
+
+
+def parsed(html):
+    head = Head()
+    head.feed(html)
+    head.close()
+    assert not head.markers, "A marker escaped from the JSON data block"
+    if not head.blocks:
+        assert not head.canonicals, "Canonical appears without a public projection"
+        return None
+    assert len(head.blocks) == 1 and len(head.canonicals) == 1
+    assert "<" not in head.blocks[0], "HTML raw-text delimiter escaped JSON"
+    data = json.loads(head.blocks[0])
+    assert data["url"] == head.canonicals[0]
+    return data
+
+
+def request(base, path, headers=None):
+    req = Request(base + path, headers=headers or {})
+    try:
+        response = urlopen(req, timeout=3)
+    except HTTPError as error:
+        response = error
+    with response:
+        return response.status, response.read().decode(), response.headers
+
+
+def run_server(site, env, check):
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    with subprocess.Popen(["php", "-S", f"127.0.0.1:{port}", "-t", "public"], env=env, cwd=site,
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as server:
+        try:
+            base = f"http://127.0.0.1:{port}"
+            for _ in range(50):
+                if server.poll() is not None:
+                    raise RuntimeError("PHP HTTP server stopped")
+                try:
+                    status, home, headers = request(base, "/")
+                    break
+                except URLError:
+                    time.sleep(0.1)
+            else:
+                raise RuntimeError("PHP HTTP server not ready")
+            assert status == 200 and "Beispielredaktion" in home, home
+            return check(base, home, headers)
+        finally:
+            server.terminate()
+            server.wait(timeout=10)
+
+
+def no_metadata(base, home, headers):
+    assert parsed(home) is None
+    status, content, _ = request(base, "/index.php?seite=oeffentlich")
+    assert status == 200 and EXCERPT.replace("&", "&amp;").replace('"', "&quot;") in content, content
+    assert parsed(content) is None
+    return headers["Content-Security-Policy"]
+
+
+def positive(base, home, headers):
+    assert parsed(home) == {
+        **PROJECTION, "@type": "WebSite", "name": "Beispielredaktion",
+        "url": BASE, "@id": BASE + "#website",
+    }
+    assert parsed(request(base, "/index.php", {
+        "Host": "untrusted.invalid", "X-Forwarded-Host": "untrusted.invalid",
+        "X-Forwarded-Proto": "http",
+    })[1]) == parsed(home), "Host cannot choose canonical identity"
+    path = "/index.php?seite=oeffentlich"
+    status, article, _ = request(base, path)
+    assert status == 200
+    data = parsed(article)
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", data.pop("datePublished")), data
+    url = BASE + path[1:]
+    assert data == {
+        **PROJECTION, "@type": "Article", "url": url, "@id": url + "#article",
+        "headline": TITLE, "description": EXCERPT, "mainEntityOfPage": {"@id": url},
+        "isPartOf": {"@id": BASE + "#website"},
+    }, data
+    assert "Nicht Teil der Metadaten." in article
+    status, project, _ = request(base, "/index.php?seite=beispielprojekt")
+    url = BASE + "index.php?seite=beispielprojekt"
+    assert status == 200 and parsed(project) == {
+        **PROJECTION, "@type": "WebPage", "url": url, "@id": url,
+        "name": "Projektübersicht", "isPartOf": {"@id": BASE + "#website"},
+    }
+    for path in ("/index.php?seite=entwurf", "/index.php?seite=nicht-da", "/index.php?seite%5B%5D=bad"):
+        status, page, _ = request(base, path)
+        assert status == 404 and parsed(page) is None and "INTERNER_TESTINHALT" not in page
+    _, admin, admin_headers = request(base, "/admin.php")
+    assert parsed(admin) is None and "noindex" in admin_headers["X-Robots-Tag"]
+    return headers["Content-Security-Policy"]
+
+
+def main():
+    driver = sys.argv[1]
+    assert driver in {"json", "sqlite", "mysql"}
+    with tempfile.TemporaryDirectory(prefix="cms-schema-http-") as directory:
+        site = Path(directory)
+        (site / "var").mkdir(mode=0o700)
+        for file in RUNTIME:
+            dst = site / file
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / file, dst)
+        env = dict(os.environ)
+        env.pop("CMS_PUBLIC_BASE_URL", None)
+        subprocess.run(["php", "bin/setup.php", "Beispielredaktion", driver], cwd=site, env=env,
+                       check=True, timeout=20)
+        fixture = """
+        require 'app/starter.php';
+        $example = ['body'=>'Nicht Teil der Metadaten.', 'body_format'=>'plain', 'excerpt'=>''];
+        $s = starter_storage();
+        $s->save(0, 1, array_replace($example, ['slug'=>'oeffentlich','title'=>$argv[1],
+            'excerpt'=>$argv[2],'type'=>'post','status'=>'published']));
+        $s->save(0, 1, array_replace($example, ['slug'=>'beispielprojekt','title'=>'Projektübersicht',
+            'type'=>'project','status'=>'published']));
+        $s->save(0, 1, array_replace($example, ['slug'=>'entwurf','title'=>'INTERNER_TESTINHALT',
+            'type'=>'post','status'=>'draft']));
+        """
+        subprocess.run(["php", "-r", fixture, TITLE, EXCERPT], cwd=site, env=env, check=True, timeout=20)
+        original_csp = run_server(site, env, no_metadata)
+        assert run_server(site, dict(env, CMS_PUBLIC_BASE_URL=BASE), positive) == original_csp
+        invalid = (
+            "https://127.0.0.1:8000", "https://localhost", "https://dev.site.localhost",
+            "http://cms.example.test", "https://user:pass@cms.example.test",
+            "https://cms.example.test/?a=b", "https://cms.example.test/#part",
+            "https://cms.example.test/../unsicher", "https://cms.example.test/%2e%2e",
+        )
+        for bad in invalid:
+            run_server(site, dict(env, CMS_PUBLIC_BASE_URL=bad), no_metadata)
+    print(f"JSON-LD HTTP checks passed ({driver}).")
+
+
+if __name__ == "__main__":
+    main()
