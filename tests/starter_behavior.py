@@ -384,7 +384,7 @@ def exercise(root, sessions, env, php, backend):
                   "A stale preview version exposed a newer published revision")
             check(second.request(f"preview.php?id={published['id']}&version={published['version']}")[0] == 404,
                   "Published content remained accessible through the draft preview route")
-            withdrawn = second.request(location, save_form(published, body=winner[3]))
+            withdrawn = second.request(location, save_form(published, body=winner[3]) | {"withdraw": "1"})
             check(withdrawn[0] == 303, "Published article could not be withdrawn through the editor")
             verify_visibility(guest, hidden=(TITLE, winner[3], stale[3]))
             check(writer.editor(location)["version"] == published["version"] + 1,

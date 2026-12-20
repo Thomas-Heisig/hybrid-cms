@@ -16,11 +16,13 @@ Jedes erfolgreiche Speichern legt eine neue Fassung an. Der Speicherschnappschus
 
 Das SQL-Speicherschema enthält `cms_content_versions` und `cms_working_drafts`. JSON-Speicher enthält dieselben Daten in `cms_versions` und `cms_working_drafts`.
 
-Bestehende SQL-Installationen werden einmalig vorbereitet:
+Bestehende Installationen mit JSON, SQLite oder MySQL/MariaDB werden einmalig vorbereitet. Vorher den Datenbestand und die Speicher-Konfiguration sichern, laufende Schreibzugriffe unterbrechen und erst nach erfolgreicher Migration wieder freigeben:
 
 ```sh
 php bin/migrate-cms04.php
 ```
+
+Für neu eingerichtete Installationen und die statische Pages-Demo entfällt die Migration. Die Versionshistorie betrifft klassische Seiten, Beiträge und Projekte; CMS-03-Inhalte und ihre Beziehungen haben weiterhin ihren eigenen Editor.
 
 ## Vergleich
 
@@ -28,7 +30,7 @@ Zwei Fassungen werden feldweise verglichen. Für Text werden Hinzufügungen und 
 
 ## Wiederherstellung
 
-„Als Entwurf wiederherstellen“ übernimmt den ausgewählten Schnappschuss in einen neuen Arbeitsentwurf. Es gibt keinen automatischen Veröffentlichungsschritt. Die `published_version_id` beziehungsweise öffentliche Referenz bleibt unverändert.
+„Als Entwurf wiederherstellen“ übernimmt den ausgewählten Schnappschuss in einen neuen Arbeitsentwurf. Es gibt keinen automatischen Veröffentlichungsschritt. Die `published_version_id` beziehungsweise öffentliche Referenz bleibt beim Wiederherstellen und Entwurfspeichern unverändert. „Veröffentlichung zurücknehmen und als Entwurf speichern“ entfernt die öffentliche Fassung ausdrücklich.
 
 Wenn der aktuelle Arbeitsentwurf seit seiner Basisfassung verändert wurde, meldet die Wiederherstellung `conflict: true`, die Basisfassungs-ID und die aktuelle Fassungs-ID. In diesem Fall wird nichts stillschweigend überschrieben. Die Redaktion kann den aktuellen Entwurf separat öffnen oder die Wiederherstellung nach bewusster Entscheidung erneut durchführen.
 

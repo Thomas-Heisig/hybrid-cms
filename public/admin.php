@@ -133,7 +133,8 @@ try {
                 $excerpt = starter_text($_POST,'excerpt',1000);
                 $body = starter_text($_POST,'body',65536);
                 $type = starter_text($_POST,'type',10);
-                $status = starter_text($_POST,'status',10);
+                $withdraw = ($_POST['withdraw'] ?? null) === '1';
+                $status = $withdraw ? 'draft' : starter_text($_POST,'status',10);
                 $id = filter_var($_POST['id'] ?? null,FILTER_VALIDATE_INT);
                 $version = filter_var($_POST['version'] ?? null,FILTER_VALIDATE_INT);
                 if (array_key_exists('body_format', $_POST)) {
@@ -142,7 +143,7 @@ try {
                     $stored = $id !== false && $id > 0 ? $store->editorPage($id) : null;
                     $body_format = $stored['body_format'] ?? 'plain';
                 }
-                $submitted = compact('id','version','title','slug','excerpt','body','type','status','body_format');
+                $submitted = compact('id','version','title','slug','excerpt','body','type','status','body_format','withdraw');
                 if ($title === '' || !preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D',$slug) ||
                     !in_array($body_format,['plain','structured'],true) || !in_array($type,['page','post','project'],true) || !in_array($status,['draft','published'],true) ||
                     $id === false || $id < 0 || $version === false || $version < 1) {
@@ -328,6 +329,9 @@ Bilder als eigene Zeile: <code>![Beschreibung](assets/images/datei.png)</code> o
 <p><a class="preview-link" href="preview.php?id=<?= (int)$savedItem['id'] ?>&amp;version=<?= (int)$savedItem['version'] ?>" target="_blank" rel="noopener">Gespeicherten Entwurf in der Vorschau öffnen</a></p>
 <?php endif; ?>
 <button>Speichern</button>
+<?php if ((int)($savedItem['published_version_id'] ?? 0) > 0): ?>
+<button name="withdraw" value="1">Veröffentlichung zurücknehmen und als Entwurf speichern</button>
+<?php endif; ?>
 <button name="editor_check" value="1">Aktuelle Eingaben prüfen, ohne zu speichern</button>
 </form>
 <div class="starter-form">

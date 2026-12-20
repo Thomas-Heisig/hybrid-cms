@@ -7,6 +7,7 @@ real content, or deployment endpoint is touched.
 import argparse
 from html.parser import HTMLParser
 import json
+import re
 from pathlib import Path
 import secrets
 import shutil
@@ -208,15 +209,48 @@ def exercise(root, sessions, env, php, backend):
             check(writer.request(f"preview.php?id={identifier}&version={version}")[0] == 404,
                   "Published content still enters the stored draft preview route")
 
+        # Reopen the real editor, compare its immutable version IDs, then restore the older private text.
+        history = writer.request(edit_path)
+        check(history[0] == 200 and "Aktuell öffentlich" in history[1], "CMS-04 did not identify the published snapshot")
+        versions = re.findall(r'name="version_id" value="([1-9][0-9]*)"', history[1])
+        check(len(versions) == 2 and versions[0] != versions[1], "CMS-04 did not expose two immutable editor revisions")
+        compare = writer.request(edit_path + f"&version_a={versions[1]}&version_b={versions[0]}")
+        check(compare[0] == 200 and '<h3>Vergleich</h3>' in compare[1] and STORED in compare[1] and PUBLIC_TITLE in compare[1],
+              "CMS-04 version comparison did not show both editor revisions")
+        restored = writer.request(edit_path, {
+            "action": "restore-version", "csrf": published["csrf"], "content_id": identifier, "version_id": versions[1],
+        })
+        check(restored[0] == 303 and restored[2].get("Location") == edit_path, "Historic draft was not restored")
+        restored_editor = writer.editor(edit_path)
+        check(restored_editor["version"] == published["version"] + 1, "Restore did not advance editor optimistic lock")
+        private_preview(writer.request(
+            f"preview.php?id={identifier}&version={restored_editor['version']}"
+        ), STORED)
+        retained = guest.request(PUBLIC_PATH)
+        check(retained[0] == 200 and Document(retained[1]).jsonld == doc.jsonld and STORED not in retained[1],
+              "Restoring the private history changed public HTML or JSON-LD")
+        check(parsed_api(guest.request(f"content-api-v1.php?id={identifier}"), 200)["item"] == api,
+              "Restoring the private history changed the REST detail")
+
+        # Saving another draft (including a changed type) must not affect published projections.
+        edited = writer.request(edit_path, save_fields(restored_editor, type="page", body="# Noch privat\n\n" + WITHDRAWN))
+        check(edited[0] == 303, "Restored draft could not be edited")
+        after_edit = writer.editor(edit_path)
+        unchanged = guest.request(PUBLIC_PATH)
+        check(unchanged[0] == 200 and Document(unchanged[1]).jsonld == doc.jsonld
+              and WITHDRAWN not in unchanged[1] and PUBLIC_SUMMARY in guest.request("index.php")[1]
+              and parsed_api(guest.request("content-api-v1.php?type=post"), 200)["items"] == [api]
+              and parsed_api(guest.request("content-api-v1.php?type=page"), 200)["items"] == [],
+              "The saved draft replaced or changed the public snapshot")
         withdrawn = writer.request(edit_path, save_fields(
-            published, title=PUBLIC_TITLE, excerpt=PUBLIC_SUMMARY, body="# Nur privat\n\n" + WITHDRAWN,
+            after_edit, withdraw="1", title=PUBLIC_TITLE, excerpt=PUBLIC_SUMMARY, body="# Nur privat\n\n" + WITHDRAWN,
         ))
         check(withdrawn[0] == 303, "Published record could not be withdrawn")
         hidden_everywhere(guest, identifier, PUBLIC_SUMMARY, PUBLIC_TITLE, STORED, UNSAVED, REJECTED, WITHDRAWN)
         final = writer.editor(edit_path)
-        check(final["version"] == published["version"] + 1, "Withdrawal did not advance one revision")
+        check(final["version"] == after_edit["version"] + 1, "Withdrawal did not advance one revision")
         private_preview(writer.request(f"preview.php?id={identifier}&version={final['version']}"), WITHDRAWN)
-    print(f"PASS {backend}: private previews, accessibility release gate, HTML/REST/JSON-LD parity and withdrawal")
+    print(f"PASS {backend}: private previews, accessibility release gate, HTML/REST/JSON-LD parity, compare/restore, draft isolation and explicit withdrawal")
 
 
 def strict_demo():

@@ -2,7 +2,7 @@ name: CMS release lifecycle
 
 on:
   push:
-    branches: [main, 'codex/cms-release-lifecycle*']
+    branches: [main, 'codex/cms-release-lifecycle*', 'codex/cms04-release-repair']
   pull_request:
     branches: [main]
 
@@ -34,6 +34,8 @@ jobs:
           python3 tests/cms-release-lifecycle.py --backend "$BACKEND"
           python3 tests/content-relations.py --backend "$BACKEND"
           python3 tests/starter_behavior.py --backend "$BACKEND"
+          php tests/cms-04-versionen.php
+          python3 tests/run-cms-04-migration.py "$BACKEND"
 
   mariadb:
     name: Release lifecycle / MariaDB
@@ -59,7 +61,7 @@ jobs:
           container=""
           trap 'if [[ -n "${container:-}" ]]; then docker rm --force "$container" >/dev/null 2>&1 || true; fi' EXIT
           # Each suite initializes a fresh installation. Its database must start empty.
-          for suite in lifecycle relations starter; do
+          for suite in lifecycle relations starter migration; do
             container="$(docker run --rm --detach -p 127.0.0.1::3306 \
               -e MARIADB_RANDOM_ROOT_PASSWORD=1 -e MARIADB_DATABASE -e MARIADB_USER -e MARIADB_PASSWORD \
               --health-cmd 'healthcheck.sh --connect --innodb_initialized' \
@@ -80,6 +82,7 @@ jobs:
               lifecycle) python3 tests/cms-release-lifecycle.py --backend mariadb ;;
               relations) python3 tests/content-relations.py --backend mysql ;;
               starter) python3 tests/starter_behavior.py --backend mariadb ;;
+              migration) python3 tests/run-cms-04-migration.py mysql ;;
             esac
             docker rm --force "$container" >/dev/null
             container=""

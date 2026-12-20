@@ -98,9 +98,11 @@ def run_test(driver):
             assert status == 200 and len(data["items"]) == 1 and set(data["items"][0]) == FIELDS
             assert data["items"][0]["path"] == "index.php?seite=projekt"
             status, data, _ = request(host, "type=page&limit=50")
-            assert status == 200 and len(data["items"]) == 50 and data["next_after"] is not None
+            assert status == 200 and len(data["items"]) == 50 and data["next_after"] is not None, (driver, status, len(data["items"]))
+            assert [row["id"] for row in data["items"]] == [str(identifier) for identifier in [ids["page"], *ids["more"]][:50]]
             status, data, _ = request(host, f"type=page&limit=50&after={data['next_after']}")
-            assert status == 200 and len(data["items"]) == 3 and data["next_after"] is None
+            assert status == 200 and data["next_after"] is None
+            assert [row["id"] for row in data["items"]] == [str(identifier) for identifier in ids["more"][-3:]]
             status, data, _ = request(host, f"id={ids['post']}")
             assert status == 200 and set(data["item"]) == FIELDS and data["item"]["summary"] == "Geprüfter & öffentlicher Kurztext"
             with urlopen(host + "/" + data["item"]["path"], timeout=3) as html:

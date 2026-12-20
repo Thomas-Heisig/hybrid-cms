@@ -10,6 +10,7 @@ if (($argv[1] ?? '') === 'withdraw') {
     $row = $store->editorPage($id);
     if ($row === null) { throw new RuntimeException('Synthetischer Beitrag fehlt.'); }
     $row['status'] = 'draft';
+    $row['withdraw'] = true;
     $store->save($id, (int)$row['version'], $row);
     exit;
 }
