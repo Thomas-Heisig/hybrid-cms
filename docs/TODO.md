@@ -2,28 +2,40 @@
 
 Stand: 20. Dezember 2026. Abgeleitet aus dem [Website-Vergleich](website-vergleich.md) und dem tatsächlichen Git-Stand. `[x]` bezeichnet den konkret genannten, vorhandenen Umfang, nicht die Vollständigkeit des gesamten Themenbereichs. Der bestehende Funktionskatalog steht weiter unten.
 
-## Nächste Umsetzungsschritte
+## Konkrete Funktionen aus dem Website-Vergleich
 
-### P0 · Redaktion und betriebssicherer Kern
+Diese nummerierten Aufgaben sind die **Umsetzungsreihenfolge**. Der Funktionskatalog darunter bleibt die Übersicht; er ist keine zweite Aufgabenliste. Jede Funktion hat einen prüfbaren Sollzustand. Die Beispiele enthalten keine echten Kunden-, Patienten- oder Spielerdaten.
 
-- [ ] **Freigabecheck und Vorschau:** Überschriftenfolge, Linktexte sowie informative und dekorative Bilder prüfen; Alt-Text gezielt anfordern, dekorative Bilder korrekt mit leerem Alt-Text ausgeben. Erklärende Hinweise statt pauschal behaupteter Konformität; Tastatur, Fokus und Mobilansicht manuell testen.
-- [ ] **Strukturierte Inhalte und wiederverwendbare Blöcke:** Themen, Quellen, Downloads, Galerie, Kontakt, Öffnungszeiten/Schließtage und Hervorhebungen als Felder. Inhalt nur einmal erfassen; HTML, REST, JSON-LD und gegebenenfalls statischer Export lesen dieselbe freigegebene Sicht.
-- [ ] **Redaktionssicherheit:** gespeicherte Fassungen, Vergleich, Wiederherstellen als Entwurf, geprüfte Slug-Weiterleitungen sowie Vorschau ohne Veröffentlichung.
-- [ ] **Daten und Wiederherstellung:** versionierter Export/Import für JSON, SQLite und MariaDB/MySQL mit Vorabprüfung, Sicherung, Abgleich und getestetem Rückweg. Keine stillen Fallbacks oder Kopien zwischen Installationen.
+### P0 · Veröffentlichen und betreiben können
 
-### P1 · Auffindbarkeit, Module und Zusammenarbeit
+- [ ] **CMS-01 · Entwurfsvorschau.** Die Redaktion sieht die aktuelle oder gespeicherte Entwurfsfassung im echten Seitenlayout. **Abnahme:** Ohne Anmeldung bleibt die Vorschau unerreichbar; der Entwurf fehlt in HTML-Listen, Suche, API, Schema.org und statischem Export. Öffnen der Vorschau ändert den Status nicht.
+- [ ] **CMS-02 · Barrierefreiheitscheck vor Freigabe.** Überschriftenfolge, Linktexte sowie informative und dekorative Bilder im Editor prüfen. **Abnahme:** Ein informatives Bild ohne Alt-Text wird vor Veröffentlichung beanstandet; ein bewusst dekoratives Bild wird mit `alt=""` ausgegeben. Hinweise sind per Tastatur erreichbar; Mobilansicht und Fokus werden manuell geprüft.
+- [ ] **CMS-03 · Typen, Themen und Beziehungen.** Leistungen, Referenzen, Projekte, Kapitel und Quellen als strukturierte Datensätze verknüpfen. **Abnahme:** Dieselbe Referenz ist ohne Textkopie in zwei Themen auffindbar. Ein zurückgezogener Datensatz verschwindet beim nächsten Abruf aus den dynamischen Ausgaben und nach der nächsten Veröffentlichung aus dem statischen Export; im Editor bleibt die Beziehung nachvollziehbar.
+- [ ] **CMS-04 · Fassungen vergleichen und wiederherstellen.** Beim Speichern Fassungen mit Datum und Änderung speichern; ältere Fassung vergleichen und als Entwurf wiederherstellen. **Abnahme:** Eine Wiederherstellung ändert weder die aktuelle öffentliche Fassung noch überschreibt sie zwischenzeitliche Bearbeitungen.
+- [ ] **CMS-05 · Alte Adressen behalten.** Slug-Änderungen und übernommene WordPress-Pfade über eine Redirect-Liste verwalten. **Abnahme:** Eine alte Adresse führt mit einem 301 ohne Schleife oder Kette zum veröffentlichten Ziel. Ist das Ziel privat oder zurückgezogen, wird kein Inhalt offengelegt.
+- [ ] **CMS-06 · Sicherung, Wiederherstellung und Speicherwechsel.** Konfiguration und freigegebenen Sicherungsumfang dokumentieren; JSON, SQLite und MariaDB über einen versionierten, getrennten Import/Export verbinden. **Abnahme:** Ein Testbestand lässt sich mit gleicher Datensatzanzahl, Beziehungen und Status in einer neuen Instanz wiederherstellen. Die Prüfung meldet Lücken vor der Umschaltung. Das Original bleibt unangetastet; es gibt keinen stillen Fallback.
+- [ ] **CMS-07 · Veröffentlichten Stand prüfen.** Bei jeder Site erwarteten Titel oder Inhaltsmarker, kanonischen HTTPS-Host und mindestens eine Detailseite prüfen. **Abnahme:** Eine Hosting-Standardseite mit HTTP 200 zählt als Fehler; ein funktionierendes Nachbarprojekt oder eine grüne GitHub-Action zählt nicht als Nachweis für die betroffene Site.
 
-- [ ] **Suche & Bibliothek:** Volltext, Themenfilter, Glossar, verlässliche Kapitel- und Quellenverweise; Entwürfe bleiben aus Index, Sitemap und API.
-- [ ] **Medien & Dateien:** Metadaten und Bildvarianten, Rechte und Alt-Texte, Galeriefilter mit korrektem Ergebniszähler, kontrollierte PDF-Downloads, getrennte private und öffentliche Dateien.
-- [ ] **Zeit und Personen:** terminierte Hinweise mit Gültigkeit und Archiv, getrennte Rollen, Freigaben, nachvollziehbare Änderungsereignisse und Auskunft über derzeit öffentliche Inhalte.
-- [ ] **Datenblöcke:** Kennzahlen, Rechner und Tabellen mit Quellen, Stichtag, Einheiten, Eingabeprüfung und nachvollziehbaren Annahmen. Händisch gepflegte Texte und Ergebnisse klar unterscheiden.
-- [ ] **Sites getrennt halten:** wiederverwendbare Layouts und Module; pro Website eigene Daten, Medien, Secrets, Rollen, Preview und Veröffentlichung. Mandanten nur mit geprüften Grenzen.
+### P1 · Bewährte Funktionen als CMS-Bausteine
 
-### P2 · Integrationen nach Bedarf
+- [ ] **CMS-08 · Katalog, Karten und Filter.** Leistungen, Referenzen, Projekte oder Spiele mit Titel, Kategorie, Bild, Kurztext und Ziel verwalten. **Abnahme:** Ein Filter mit sieben Treffern meldet sieben, nicht den Gesamtbestand. Ein Link öffnet die richtige Detail- oder Startseite; ohne Treffer erscheint ein verständlicher Leerzustand. Vorbild: Heisig Naturstein und Spielesammlung.
+- [ ] **CMS-09 · Medienbibliothek und Downloads.** Bild, Alt-Text, Urheber, Nutzungsrecht, Bildvarianten und kontrollierte PDF-Downloads gemeinsam pflegen. **Abnahme:** Ein Bild oder PDF eines Entwurfs ist ohne Freigabe auch über die direkte Datei-Adresse nicht abrufbar. Nach Veröffentlichung funktionieren Bildvarianten und Downloads; Angabe zur Urheberschaft bleibt erhalten.
+- [ ] **CMS-10 · Bibliothek, Suche und Lernkapitel.** Volltext, Themenfilter, Inhaltsverzeichnis und Lernbausteine mit Lernziel, Dauer, Mikroaufgabe, Quelle und Weiterlink. **Abnahme:** Ein veröffentlichtes Kapitel ist über Schlagwort und Thema auffindbar, interne Sprungmarken funktionieren, und ein zurückgezogener Treffer verschwindet. Spielstände verwaltet das CMS nicht. Vorbild: persönliche Bibliothek und Lernplattform.
+- [ ] **CMS-11 · Chronologie und Quellen.** Ereignisdatum, Veröffentlichungs- oder Erfassungsdatum, Quelle und Prüfdatum getrennt pflegen; Orte, Ereignisse und Beiträge verlinken. **Abnahme:** Chronologie lässt sich durchsuchen und sortieren; bei einer Sage oder archivierten Abschrift bleibt erkennbar, was Quelle, Überlieferung oder redaktionelle Einordnung ist. Vorbilder: Gandrikesarde, 10-Prozent.org.
+- [ ] **CMS-12 · Forschungs- und Kennzahlenblöcke.** Quellen, Stichtag, Einheit, Methode, externe Kennungen und Downloads als Felder. **Abnahme:** Ein Kennzahlenblock bezeichnet Ist-Wert und Modellprojektion getrennt; ein Projekt zeigt Quellen und externe Kennungen mit funktionierenden Links. Vorbilder: MHRN und 10-Prozent.org.
+- [ ] **CMS-13 · Öffnungszeiten, Hinweise und Vertretung.** Wöchentliche Zeiten, geteilte Tagesintervalle, Schließtage, befristete Meldungen und Anfahrt aus pflegbaren Feldern erzeugen. **Abnahme:** Ein Testhinweis erscheint nur in seinem Zeitraum und in der richtigen Zeitzone; Schließtage schlagen die regulären Zeiten. Kein Formular für Gesundheitsdaten.
+- [ ] **CMS-14 · Konfigurierbare Seitentypen und Vorlagen.** Muster für Portfolio, Betrieb, Praxis, Archiv und Katalog als austauschbare Layouts und Bausteine bereitstellen. **Abnahme:** Eine neue Site bekommt Beispieldaten oder einen leeren Bestand, aber keine Daten, Medien, Domain, Zugänge oder Historie einer anderen Installation.
+- [ ] **CMS-15 · Rollen, Freigaben und eigenes Änderungsprotokoll.** Redaktion, Freigabe und Administration trennen; Veröffentlichung und Rücknahme protokollieren. **Abnahme:** Redakteure können Entwürfe schreiben, aber weder ohne entsprechende Rolle veröffentlichen noch fremde Instanzen sehen. Die Protokollansicht zeigt wer, was und wann, ohne Zugangsdaten zu speichern.
+- [ ] **CMS-16 · Statischer Export einer freigegebenen Website.** Den Demo-Build zu einem bewusst ausgelösten Export verallgemeinern. **Abnahme:** Unterpfade funktionieren; nur freigegebene Seiten und zugehörige öffentliche Dateien werden exportiert. Keine PHP-Verwaltung, DB, Entwürfe oder Passwörter im Paket. Zwei Builds desselben bekannten Standes ergeben dieselben Ausgabedateien.
 
-- [ ] Erweiterungsmodule für Recherche, Lernspiele, Portale oder Geschäftsabläufe über klare Schnittstellen. Private Kundendokumente, Personal, Rechnungen und Gesundheitsdaten gehören nicht in die öffentliche Inhalts-API.
-- [ ] KI-Vorschläge zunächst als Entwurf, mit Quellen, menschlicher Freigabe und Audit. Kein autonomes Publizieren.
-- [ ] Optional: GraphQL, Push-Webhooks, Personalisierung, Edge-Auslieferung oder zentrale Mandantenverwaltung erst nach Bedarf und nach Freigabe des Kernbetriebs.
+### P2 · Optionale Erweiterungen
+
+- [ ] **CMS-17 · Konfigurierbare Rechner und Tabellen.** Eingaben, Einheiten, Formel und Hinweise getrennt definieren. **Abnahme:** Beispieldatensätze liefern erwartete Ergebnisse; fehlende oder ungültige Zahlen führen zu einer verständlichen Meldung. Projektspezifische Steuerformeln gehören nicht in den CMS-Kern.
+- [ ] **CMS-18 · Kontakt-Eingang und getrennte Erweiterungen.** Formulare optional in einen geschützten Eingang leiten; Portale, Spiel- und Geschäftslogik über getrennte Module anbinden. **Abnahme:** Eine Nachricht taucht nicht in Suche, API oder Export auf; unnötige personenbezogene Angaben werden nicht abgefragt. Keine Kundenakten, Rechnungen, Gesundheitsdaten oder Spielstände im öffentlichen CMS.
+- [ ] **CMS-19 · KI-Vorschläge, aber keine autonome Veröffentlichung.** Vorschläge mit Quellen in einem Entwurf ablegen. **Abnahme:** Ohne menschliche Freigabe bleibt der Text in allen öffentlichen Ausgaben unsichtbar und Änderungen sind nachvollziehbar.
+- [ ] **CMS-20 · Schnittstellen und Mandantenbetrieb nach Bedarf.** Webhooks oder GraphQL erst nach einem konkreten Bedarf; zentrale Verwaltung erst nach geprüfter Isolierung. **Abnahme:** Ein Integrationstest weist nach, dass fremde Daten, Medien, Rollen, Zugangsdaten und Vorschauen auch bei fehlerhafter Zuordnung unerreichbar bleiben.
+
+**Erstes Paket:** CMS-01 und CMS-02 gemeinsam umsetzen. CMS-03 danach mit einem schmalen Piloten aus Themen, Projekten und Quellen beginnen.
 
 ## Vollständiger Funktionskatalog
 
