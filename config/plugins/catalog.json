@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "plugins": [
+    {
+      "version": "1.0.0",
+      "sha256": "02d011e7c1588daa577795e50a685e2628c7d0e759faeaf1ebf90939c5faa9d9",
+      "author": "Hybrid CMS",
+      "description": "Zeigt einen gepflegten Hinweis im öffentlichen Inhalt und einen Zusatz im Fußbereich.",
+      "manifest": "manifests/beispiel-hinweis.json",
+      "name": "Beispielhinweis",
+      "id": "beispiel-hinweis",
+      "license": "MIT"
+    },
+    {
+      "id": "beispiel-navigation",
+      "version": "1.0.0",
+      "name": "Beispielnavigation",
+      "description": "Ergänzt einen gepflegten HTTPS-Link in der Redaktionsseitenleiste.",
+      "author": "Hybrid CMS",
+      "license": "MIT",
+      "manifest": "manifests/beispiel-navigation.json",
+      "sha256": "36737289172ce823934542d233a3fc9d6f50e740f720575ec5f3a84992fb01e5"
+    }
+  ]
+}

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/storage.php';
 require_once __DIR__ . '/format.php';
+require_once __DIR__ . '/plugins.php';
 
 function starterAuthenticated(): bool
 {
@@ -220,6 +221,9 @@ if ($metadata !== null) {
 <main id="inhalt" class="starter-main" tabindex="-1">
 <?php if ($isPreview) { echo '<aside class="preview-banner" role="status">Entwurfsvorschau · nicht veröffentlicht · diese Ansicht ändert den Status nicht</aside>' . PHP_EOL; } ?>
 <?php
+    if (!$isPreview) {
+        echo \HybridCms\Plugins\renderSlot('public.main.before');
+    }
 }
 
 /** The same article presentation is used for public and private views. */
@@ -232,7 +236,7 @@ function starterArticle(array $page): void
 
 function starterEnd(): void
 {
-    echo '</main><footer class="starter-footer"' . (starterStickyEnabled('CMS_STICKY_FOOTER') ? ' data-sticky="true"' : '') . '><span class="starter-footer-brand">Hybrid CMS</span><a href="index.php">Startseite</a><a href="structured.php">Inhalte</a><a href="topics.php">Themen</a><a href="admin.php">Redaktion</a><span class="starter-footer-note">Öffentliche Ansicht · Entwürfe bleiben privat</span></footer></body></html>';
+    echo '</main><footer class="starter-footer"' . (starterStickyEnabled('CMS_STICKY_FOOTER') ? ' data-sticky="true"' : '') . '><span class="starter-footer-brand">Hybrid CMS</span><a href="index.php">Startseite</a><a href="structured.php">Inhalte</a><a href="topics.php">Themen</a><a href="admin.php">Redaktion</a>' . \HybridCms\Plugins\renderSlot('public.footer.note') . '<span class="starter-footer-note">Öffentliche Ansicht · Entwürfe bleiben privat</span></footer></body></html>';
 }
 
 function starterText(array $input, string $key, int $max): string

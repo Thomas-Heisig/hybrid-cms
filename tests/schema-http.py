@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # Copy only the PHP runtime needed by public-page, preview, and editor entrypoints.
 RUNTIME = (
     "app/bootstrap.php", "app/format.php", "app/accessibility.php", "app/visibility.php",
-    "app/content-model.php", "app/storage.php", "app/relations.php",
+    "app/content-model.php", "app/storage.php", "app/relations.php", "app/plugins.php",
     "app/diff.php", "app/versions.php", "app/restore.php", "app/redirects.php",
     "app/backup.php", "app/backup-integrity.php",
     "app/admin-layout.php", "app/admin-workspace.php", "app/admin-structured.php", "app/views/admin-structured.php",

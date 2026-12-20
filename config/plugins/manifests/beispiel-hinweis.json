@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "beispiel-hinweis",
+  "name": "Beispielhinweis",
+  "version": "1.0.0",
+  "description": "Zeigt einen gepflegten Hinweis im öffentlichen Inhalt und einen Zusatz im Fußbereich.",
+  "author": "Hybrid CMS",
+  "license": "MIT",
+  "requires_php": "8.3",
+  "capabilities": ["public.notice", "public.footer-note"],
+  "settings": {
+    "public.notice": {
+      "text": "Diese Website nutzt eine geprüfte Erweiterung."
+    },
+    "public.footer-note": {
+      "text": "Beispielhinweis aus einer Erweiterung."
+    }
+  }
+}

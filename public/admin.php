@@ -92,6 +92,7 @@ try {
     $versionHistory = [];
     $restoreResult = null;
     $redirectNotice = '';
+    $pluginNotice = '';
     $backupValidation = null;
     $backupImportResult = null;
     $isPost = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
@@ -189,6 +190,21 @@ try {
                         $error = 'Wiederherstellung abgebrochen: ' . $problem->getMessage();
                     }
                 }
+            }
+        } elseif (in_array($action, ['install-plugin','enable-plugin','disable-plugin','remove-plugin'], true) && $authenticated) {
+            $pluginId = $_POST['plugin_id'] ?? '';
+            $pluginId = is_string($pluginId) ? $pluginId : '';
+            $pluginResult = match ($action) {
+                'install-plugin' => \HybridCms\Plugins\install($pluginId, ($_POST['plugin_enable'] ?? null) === '1'),
+                'enable-plugin' => \HybridCms\Plugins\setEnabled($pluginId, true),
+                'disable-plugin' => \HybridCms\Plugins\setEnabled($pluginId, false),
+                default => \HybridCms\Plugins\remove($pluginId),
+            };
+            if ($pluginResult['ok']) {
+                $pluginNotice = $pluginResult['message'];
+            } else {
+                http_response_code(422);
+                $error = $pluginResult['message'];
             }
         } elseif ($action === 'save-redirect' && $authenticated) {
             try {
@@ -364,6 +380,7 @@ try {
         'struktur' => ['Strukturierte Inhalte', 'Themen, Referenzen, Quellen und weitere verknüpfte Datensätze.'],
         'weiterleitungen' => ['Weiterleitungen', 'Alte Adressen pflegen und WordPress-Weiterleitungen importieren.'],
         'sicherung' => ['Sicherung', 'Backups exportieren, prüfen und in einer leeren Instanz wiederherstellen.'],
+        'erweiterungen' => ['Erweiterungen', 'Geprüfte Erweiterungen aus dem Katalog installieren, aktivieren und entfernen.'],
     ];
     [$sectionTitle, $sectionSubtitle] = $sectionTitles[$adminSection] ?? $sectionTitles['uebersicht'];
     adminShellStart($sectionTitle, $adminSection, $store->name(), $sectionSubtitle);
@@ -376,6 +393,9 @@ try {
     }
     if ($redirectNotice !== '') {
         adminAlert($redirectNotice, 'success');
+    }
+    if ($pluginNotice !== '') {
+        adminAlert($pluginNotice, 'success');
     }
     if ($adminSection === 'uebersicht') {
         adminWorkspaceOverview();
@@ -808,6 +828,113 @@ $publicTarget = $slug !== null ? $store->publicPage($slug) : null;
 </div>
 <div class="admin-form-actions"><button class="admin-button">Importieren</button></div>
 </form>
+</div>
+</section>
+</div>
+<?php } elseif ($adminSection === 'erweiterungen') { ?>
+<?php
+$pluginSummary = \HybridCms\Plugins\summary();
+$pluginCatalog = \HybridCms\Plugins\loadCatalog();
+$pluginInstalled = \HybridCms\Plugins\installedPlugins();
+$pluginInstalledIds = array_column($pluginInstalled, 'id');
+adminPageHeader(
+    'Erweiterungen',
+    'Erweiterungen sind geprüfte Daten, kein fremder Code. Jede Fähigkeit füllt einen festen Platz im CMS; beliebiger Fremdcode und Sandboxing bleiben ein eigener, noch nicht umgesetzter Schritt.'
+);
+?>
+<div class="admin-stack" id="plugins">
+<section class="admin-card" aria-labelledby="plugins-status-title">
+<header class="admin-card-header"><h2 id="plugins-status-title">Status</h2></header>
+<div class="admin-card-body">
+<div class="admin-backup-stats">
+<span><?= (int)$pluginSummary['installed'] ?> installiert</span>
+<span><?= (int)$pluginSummary['enabled'] ?> aktiv</span>
+<span><?= (int)$pluginSummary['available'] ?> im Katalog verfügbar</span>
+</div>
+<p class="admin-field-help">Der Katalog liegt in <code>config/plugins/catalog.json</code>. Ein Eintrag gilt nur mit passender Prüfsumme des Manifests. Fehlerhafte oder unbekannte Erweiterungen werden nicht geladen.</p>
+<?php if ($pluginSummary['problems'] !== []): ?>
+<ul class="admin-problem-list">
+<?php foreach ($pluginSummary['problems'] as $problem): ?>
+<li><strong>Katalog:</strong> <?= h($problem) ?></li>
+<?php endforeach; ?>
+</ul>
+<?php endif; ?>
+</div>
+</section>
+<section class="admin-card" aria-labelledby="plugins-installed-title">
+<header class="admin-card-header"><h2 id="plugins-installed-title">Installierte Erweiterungen</h2><span class="admin-badge admin-badge--neutral"><?= count($pluginInstalled) ?></span></header>
+<div class="admin-card-body admin-card-body--flush">
+<?php if ($pluginInstalled === []): ?>
+<div class="admin-card-body"><?php adminEmptyState('Noch keine Erweiterung', 'Installiere unten eine Erweiterung aus dem geprüften Katalog.'); ?></div>
+<?php else: ?>
+<div class="admin-table-wrap">
+<table class="admin-table">
+<thead><tr><th scope="col">Erweiterung</th><th scope="col">Fähigkeiten</th><th scope="col">Status</th><th scope="col"><span class="admin-sr-only">Aktionen</span></th></tr></thead>
+<tbody>
+<?php foreach ($pluginInstalled as $plugin): ?>
+<tr>
+<td><strong><?= h($plugin['manifest']['name']) ?></strong><br><code><?= h($plugin['id']) ?></code> · <?= h($plugin['manifest']['version']) ?></td>
+<td class="admin-small"><?php
+$labels = array_map(static fn(string $capability): string => \HybridCms\Plugins\CAPABILITIES[$capability]['label'] ?? $capability,
+    $plugin['manifest']['capabilities']);
+echo h(implode(', ', $labels)); ?></td>
+<td><?= $plugin['enabled']
+    ? '<span class="admin-badge admin-badge--success">Aktiv</span>'
+    : '<span class="admin-badge admin-badge--neutral">Inaktiv</span>' ?></td>
+<td>
+<div class="admin-table-actions">
+<form method="post">
+<?php starter_action($plugin['enabled'] ? 'disable-plugin' : 'enable-plugin'); ?>
+<input type="hidden" name="plugin_id" value="<?= h($plugin['id']) ?>">
+<button class="admin-button"><?= $plugin['enabled'] ? 'Deaktivieren' : 'Aktivieren' ?></button>
+</form>
+<form method="post" data-confirm="Diese Erweiterung entfernen? Öffentliche Ausgaben ändern sich sofort.">
+<?php starter_action('remove-plugin'); ?>
+<input type="hidden" name="plugin_id" value="<?= h($plugin['id']) ?>">
+<button class="admin-button admin-button--danger">Entfernen</button>
+</form>
+</div>
+</td>
+</tr>
+<?php endforeach; ?>
+</tbody>
+</table>
+</div>
+<?php endif; ?>
+</div>
+</section>
+<section class="admin-card" aria-labelledby="plugins-catalog-title">
+<header class="admin-card-header"><h2 id="plugins-catalog-title">Katalog</h2><span class="admin-badge admin-badge--neutral"><?= count($pluginCatalog['entries']) ?></span></header>
+<div class="admin-card-body admin-card-body--flush">
+<?php if ($pluginCatalog['entries'] === []): ?>
+<div class="admin-card-body"><?php adminEmptyState('Kein Katalog', 'Lege config/plugins/catalog.json mit geprüften Einträgen an.'); ?></div>
+<?php else: ?>
+<div class="admin-table-wrap">
+<table class="admin-table">
+<thead><tr><th scope="col">Erweiterung</th><th scope="col">Version</th><th scope="col">Quelle</th><th scope="col"><span class="admin-sr-only">Aktionen</span></th></tr></thead>
+<tbody>
+<?php foreach ($pluginCatalog['entries'] as $entry): ?>
+<?php $installed = in_array($entry['id'], $pluginInstalledIds, true); ?>
+<tr>
+<td><strong><?= h($entry['name']) ?></strong><br><code><?= h($entry['id']) ?></code><?php if ($entry['description'] !== ''): ?><br><span class="admin-small admin-muted"><?= h($entry['description']) ?></span><?php endif; ?></td>
+<td><?= h($entry['version']) ?></td>
+<td class="admin-small admin-muted"><?= h($entry['author'] !== '' ? $entry['author'] : 'ohne Angabe') ?><?php if ($entry['license'] !== null): ?><br><?= h($entry['license']) ?><?php endif; ?><?php if ($entry['homepage'] !== null): ?><br><a href="<?= h($entry['homepage']) ?>" target="_blank" rel="noopener noreferrer">Projektseite</a><?php endif; ?></td>
+<td>
+<div class="admin-table-actions">
+<form method="post">
+<?php starter_action('install-plugin'); ?>
+<input type="hidden" name="plugin_id" value="<?= h($entry['id']) ?>">
+<input type="hidden" name="plugin_enable" value="1">
+<button class="admin-button<?= $installed ? '' : ' admin-button--primary' ?>"><?= $installed ? 'Neu einlesen' : 'Installieren' ?></button>
+</form>
+</div>
+</td>
+</tr>
+<?php endforeach; ?>
+</tbody>
+</table>
+</div>
+<?php endif; ?>
 </div>
 </section>
 </div>

@@ -9,6 +9,7 @@ function adminWorkspaceLinks(): array
         'struktur' => ['Strukturierte Inhalte', 'admin.php?bereich=struktur', 'Themen, Referenzen, Quellen und weitere verknüpfte Datensätze bearbeiten.'],
         'weiterleitungen' => ['Weiterleitungen', 'admin.php?bereich=weiterleitungen', 'Alte Adressen pflegen und WordPress-Weiterleitungen importieren.'],
         'sicherung' => ['Sicherung', 'admin.php?bereich=sicherung', 'Backups exportieren, prüfen und in einer leeren Instanz wiederherstellen.'],
+        'erweiterungen' => ['Erweiterungen', 'admin.php?bereich=erweiterungen', 'Geprüfte Erweiterungen installieren, aktivieren und entfernen.'],
         'pruefung' => ['Website prüfen', 'verify-sites.php', 'Die veröffentlichte Website anhand ihrer Zielkonfiguration prüfen.'],
     ];
 }
@@ -20,6 +21,7 @@ function adminWorkspaceSection(array $query, mixed $action): string
         'save-structured', 'restore-structured-version', 'publish-structured', 'withdraw-structured' => 'struktur',
         'save-redirect', 'delete-redirect', 'import-redirects' => 'weiterleitungen',
         'export-backup', 'validate-backup', 'restore-backup' => 'sicherung',
+        'install-plugin', 'enable-plugin', 'disable-plugin', 'remove-plugin' => 'erweiterungen',
         default => null,
     };
     if ($fromAction !== null) {
@@ -32,7 +34,7 @@ function adminWorkspaceSection(array $query, mixed $action): string
         array_key_exists('redirect', $query) => 'weiterleitungen',
         default => $query['bereich'] ?? null,
     };
-    return in_array($fromLink, ['inhalte','struktur','weiterleitungen','sicherung'], true) ? $fromLink : 'uebersicht';
+    return in_array($fromLink, ['inhalte','struktur','weiterleitungen','sicherung','erweiterungen'], true) ? $fromLink : 'uebersicht';
 }
 
 function adminWorkspaceNavigation(string $active): void
@@ -86,6 +88,7 @@ function adminWorkspaceOverview(): void
         'struktur' => ['Strukturierte Inhalte', 'Themen, Referenzen und Beziehungen pflegen.', 'structure'],
         'weiterleitungen' => ['Weiterleitungen', 'Alte Adressen auf neue Ziele lenken.', 'redirects'],
         'sicherung' => ['Sicherung', 'Daten exportieren und Wiederherstellung prüfen.', 'backup'],
+        'erweiterungen' => ['Erweiterungen', 'Geprüfte Erweiterungen verwalten.', 'plugins'],
         'pruefung' => ['Website prüfen', 'Öffentlichen Release und Erreichbarkeit testen.', 'verify'],
     ];
     foreach ($quick as $key => [$title, $description, $icon]):

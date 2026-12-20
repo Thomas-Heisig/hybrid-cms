@@ -14,6 +14,7 @@ function adminNavItems(): array
         'struktur' => ['Strukturierte Inhalte', 'admin.php?bereich=struktur', 'structure'],
         'weiterleitungen' => ['Weiterleitungen', 'admin.php?bereich=weiterleitungen', 'redirects'],
         'sicherung' => ['Sicherung', 'admin.php?bereich=sicherung', 'backup'],
+        'erweiterungen' => ['Erweiterungen', 'admin.php?bereich=erweiterungen', 'plugins'],
         'pruefung' => ['Website prüfen', 'verify-sites.php', 'verify'],
     ];
 }
@@ -27,6 +28,7 @@ function adminNavIcon(string $icon): string
         'redirects' => '<path d="M4 7h11l-3-3M20 17H9l3 3"/><path d="M15 4l3 3-3 3M9 14l-3 3 3 3"/>',
         'backup' => '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',
         'verify' => '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11l2.5 2.5L15 9"/>',
+        'plugins' => '<path d="M9 3h6v4h4v6h-4v4H9v-4H5V7h4z"/>',
     ];
     return '<svg class="admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' .
         ($paths[$icon] ?? $paths['pages']) . '</svg>';
@@ -76,6 +78,15 @@ function adminShellStart(string $title, string $active, string $siteName, ?strin
 <li><a href="<?= h($url) ?>"<?= $key === $active ? ' aria-current="page"' : '' ?>><?= adminNavIcon($nav[$key][2]) ?><span><?= h($label) ?></span></a></li>
 <?php endforeach; ?>
 </ul>
+<?php $pluginLinks = \HybridCms\Plugins\adminNavLinks(); ?>
+<?php if ($pluginLinks !== []): ?>
+<p class="admin-nav-label">Erweiterungen</p>
+<ul>
+<?php foreach ($pluginLinks as $link): ?>
+<li><a href="<?= h($link['url']) ?>" target="_blank" rel="noopener noreferrer"><?= adminNavIcon('plugins') ?><span><?= h($link['label']) ?></span></a></li>
+<?php endforeach; ?>
+</ul>
+<?php endif; ?>
 </nav>
 <div class="admin-sidebar-footer">
 <a href="index.php" target="_blank" rel="noopener">Website ansehen <span aria-hidden="true">↗</span></a>

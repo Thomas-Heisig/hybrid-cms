@@ -23,3 +23,5 @@ jobs:
         run: php tests/accessibility_release_check.php
       - name: Test published site verification
         run: php tests/cms-07-verify-site.php
+      - name: Test the extension registry
+        run: python3 tests/run-plugins.py
