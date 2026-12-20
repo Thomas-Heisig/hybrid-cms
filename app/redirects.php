@@ -6,11 +6,10 @@ namespace HybridCms\Redirects;
 function normalizePath(string $path): string
 {
     $path = trim($path);
-    if ($path === '') {
+    if ($path === '' || strlen($path) > 255 || preg_match('/[\x00-\x20\x7f\\\\#]/', $path) ||
+        preg_match('~\A[a-z][a-z0-9+.-]*:~i', $path)) {
         return '';
     }
-    if (strlen($path) > 255 || preg_match('/[\x00-\x20\x7f\\\\#]/', $path) ||
-        preg_match('~\A[a-z][a-z0-9+.-]*:~i', $path)) { return ''; }
     $path = '/' . ltrim($path, '/');
     $path = preg_replace('~/+~', '/', $path) ?? $path;
     $parts = parse_url($path);
@@ -24,14 +23,13 @@ function normalizePath(string $path): string
 function targetSlug(string $target): ?string
 {
     $target = normalizePath($target);
-    if (preg_match('~\A/index\.php\?seite=([a-z0-9]+(?:-[a-z0-9]+)*)\z~D', $target, $matches)) {
-        $slug = $matches[1];
-    } elseif (preg_match('~\A/([a-z0-9]+(?:-[a-z0-9]+)*)\z~D', $target, $matches)) {
-        $slug = $matches[1];
-    } else {
-        return null;
-    }
-    return strlen($slug) <= 100 ? $slug : null;
+    $canonicalPrefix = '/index.php?seite=';
+    $slug = str_starts_with($target, $canonicalPrefix)
+        ? substr($target, strlen($canonicalPrefix))
+        : substr($target, 1);
+    return strlen($slug) <= 100 && preg_match('~\A[a-z0-9]+(?:-[a-z0-9]+)*\z~D', $slug)
+        ? $slug
+        : null;
 }
 
 function sourceKey(string $path): string
@@ -47,9 +45,12 @@ function sourceKey(string $path): string
 /** Never use the incoming host or forwarding headers to construct Location. */
 function mountPath(): string
 {
-    $configured = \starter_public_base_url();
-    $directory = $configured === null ? '' : (parse_url($configured, PHP_URL_PATH) ?: '/');
-    if ($directory === '') {
+    $configured = \starterPublicBaseUrl();
+    $directory = '';
+    if ($configured !== null) {
+        $path = parse_url($configured, PHP_URL_PATH);
+        $directory = is_string($path) && $path !== '' ? $path : '/';
+    } else {
         $script = $_SERVER['SCRIPT_NAME'] ?? '';
         if (is_string($script) && preg_match('~\A/(?:[A-Za-z0-9_.-]+/)*index\.php\z~D', $script)) {
             $directory = substr($script, 0, -strlen('index.php'));

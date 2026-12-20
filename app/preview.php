@@ -11,7 +11,7 @@ require_once __DIR__ . '/starter.php';
  */
 function isPreviewAuthorized(array $request): bool
 {
-    return in_array($request['method'] ?? null, ['GET','POST'], true) && starter_authenticated();
+    return in_array($request['method'] ?? null, ['GET','POST'], true) && starterAuthenticated();
 }
 
 /**
@@ -51,25 +51,25 @@ function renderPreview(int $pageId, array $draft): void
 /** Extract only display fields; ID, version, slug and publish status do not participate. */
 function previewInputs(array $input): array
 {
-    $title = starter_text($input, 'title', 180);
+    $title = starterText($input, 'title', 180);
     $format = $input['body_format'] ?? 'plain';
     if (!in_array($format, ['plain','structured'], true)) {
         throw new InvalidArgumentException('Ungültiges Textformat für die Vorschau.');
     }
     return [
         'title' => $title === '' ? 'Ohne Titel' : $title,
-        'excerpt' => starter_text($input, 'excerpt', 1000),
-        'body' => starter_text($input, 'body', 65536),
+        'excerpt' => starterText($input, 'excerpt', 1000),
+        'body' => starterText($input, 'body', 65536),
         'body_format' => $format,
     ];
 }
 
 function renderPreviewArticle(array $article, bool $unsaved = false): void
 {
-    starter_page($article['title'], isPreview: true);
+    starterPage($article['title'], isPreview: true);
     if ($unsaved) {
         echo '<p class="lead">Ungespeicherte Eingaben. Die gespeicherte Fassung bleibt unverändert.</p>';
     }
-    starter_article($article);
-    starter_end();
+    starterArticle($article);
+    starterEnd();
 }

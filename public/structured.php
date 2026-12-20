@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/../app/starter.php';
 require_once __DIR__ . '/../app/relations.php';
-starter_headers();
+starterHeaders();
 
 try {
     $store = starterStorage();
@@ -14,13 +14,13 @@ try {
             ? $store->structuredItemBySlug($slug, true) : null;
         if ($item === null || $item->type === \HybridCms\Content\StructuredType::topic) {
             http_response_code(404);
-            starter_page('Nicht gefunden');
+            starterPage('Nicht gefunden');
             echo '<h1>Nicht gefunden</h1><p>Dieser Inhalt ist nicht verfügbar.</p>';
         } else {
-            starter_page($item->title, schemaContent: $item->toArray());
+            starterPage($item->title, schemaContent: $item->toArray());
             echo '<article><p class="eyebrow">' . h($item->type->value) . '</p><h1>' . h($item->title) . '</h1>';
             if ($item->summary !== '') { echo '<p class="lead">' . h($item->summary) . '</p>'; }
-            if ($item->body !== '') { echo '<div class="article-body">' . render_body($item->body, 'plain') . '</div>'; }
+            if ($item->body !== '') { echo '<div class="article-body">' . renderBody($item->body, 'plain') . '</div>'; }
             $topics = \HybridCms\Content\getTopicsFor($item);
             if ($topics) {
                 echo '<section aria-labelledby="topics-heading"><h2 id="topics-heading">Themen</h2><ul>';
@@ -50,14 +50,14 @@ try {
         $type = $typeName === null ? null : (is_string($typeName) ? \HybridCms\Content\StructuredType::tryFrom($typeName) : null);
         if ($typeName !== null && $type === null) {
             http_response_code(400);
-            starter_page('Ungültige Auswahl');
+            starterPage('Ungültige Auswahl');
             echo '<h1>Ungültige Auswahl</h1><p>Der Inhaltstyp ist nicht verfügbar.</p>';
         } else {
             $items = array_values(array_filter(
                 $store->structuredItems(true, $type),
                 static fn(\HybridCms\Content\StructuredItem $item): bool => $item->type !== \HybridCms\Content\StructuredType::topic,
             ));
-            starter_page('Inhalte');
+            starterPage('Inhalte');
             echo '<h1>Inhalte</h1>';
             if (!$items) { echo '<p>Hier erscheinen veröffentlichte strukturierte Inhalte.</p>'; }
             else {
@@ -73,7 +73,7 @@ try {
             echo '<p><a href="topics.php">Themen anzeigen</a></p>';
         }
     }
-    starter_end();
+    starterEnd();
 } catch (Throwable $error) {
-    starter_error($error);
+    starterError($error);
 }

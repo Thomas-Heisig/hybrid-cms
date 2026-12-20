@@ -18,7 +18,9 @@ $valid = [
     'settings'=>['site_name'=>'CMS06 Test'],
     'data'=>[
         'content'=>[
-            ['id'=>1,'title'=>'Veröffentlicht','slug'=>'veroeffentlicht','status'=>'published'],
+            ['id'=>1,'title'=>'Veröffentlicht','slug'=>'veroeffentlicht','status'=>'published','type'=>'page',
+                'version'=>1,'excerpt'=>'','body'=>'','body_format'=>'plain','published_at'=>'2026-12-20T12:00:00+00:00',
+                'published_version_id'=>1],
         ],
         'structured_content'=>[
             ['id'=>1,'type'=>'topic','status'=>'published','title'=>'Thema','slug'=>'thema','summary'=>'','body'=>'','created_at'=>'2026-12-20T12:00:00+00:00','updated_at'=>'2026-12-20T12:00:00+00:00','version'=>1],
@@ -26,7 +28,13 @@ $valid = [
         'structured_relations'=>[
             ['source_id'=>1,'relation_type'=>'belongsTo','target_id'=>1],
         ],
-        'versions'=>[],
+        'versions'=>[
+            ['id'=>1,'content_id'=>1,'version_number'=>1,'created_at'=>'2026-12-20T12:00:00+00:00',
+                'change_summary'=>'Initialfassung','updated_by'=>'test','published'=>true,
+                'snapshot'=>['title'=>'Veröffentlicht','slug'=>'veroeffentlicht','status'=>'published',
+                    'type'=>'page','excerpt'=>'','body'=>'','body_format'=>'plain']],
+        ],
+        'working_drafts'=>[],
         'redirects'=>[],
     ],
 ];
@@ -54,5 +62,14 @@ $secret = $valid;
 $secret['settings']['password_hash'] = 'not-exported';
 $secretValidation = \HybridCms\Backup\validateBackup($secret);
 checkCms06(!$secretValidation['valid'], 'Passwort-Hashes werden nicht als Sicherheitslücke erkannt.');
+
+$missingVersion = $valid;
+$missingVersion['data']['content'][0]['published_version_id'] = 999;
+checkCms06(!\HybridCms\Backup\validateBackup($missingVersion)['valid'], 'Verwaiste öffentliche Fassung wurde zugelassen.');
+
+$missingBase = $valid;
+$missingBase['data']['working_drafts'][1] = ['content_id'=>1,'base_version_id'=>5,'updated_at'=>'2026-12-20T12:00:00+00:00',
+    'updated_by'=>'test','conflict_marker'=>'','snapshot'=>$valid['data']['versions'][0]['snapshot']];
+checkCms06(!\HybridCms\Backup\validateBackup($missingBase)['valid'], 'Verwaister Arbeitsentwurf wurde zugelassen.');
 
 fwrite(STDOUT, "PASS CMS-06: backup validation, referential integrity, status and schema checks\n");

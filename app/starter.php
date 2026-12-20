@@ -4,7 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/storage.php';
 require_once __DIR__ . '/format.php';
 
-function starter_authenticated(): bool
+function starterAuthenticated(): bool
 {
     startSession();
     if (empty($_SESSION['admin'])) { return false; }
@@ -19,7 +19,7 @@ function starter_authenticated(): bool
     return true;
 }
 
-function starter_headers(bool $admin = false): void
+function starterHeaders(bool $admin = false): void
 {
     header("Content-Security-Policy: default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'");
     header('X-Content-Type-Options: nosniff');
@@ -34,15 +34,23 @@ function starter_headers(bool $admin = false): void
  * The public identity is explicit per installation, never inferred from Host,
  * forwarded headers, the development server or the database driver.
  */
-function starter_public_base_url(): ?string
+function starterPublicBaseUrl(): ?string
 {
     $configured = getenv('CMS_PUBLIC_BASE_URL');
     if (!is_string($configured) || $configured === '' || strlen($configured) > 1024 ||
-        !filter_var($configured, FILTER_VALIDATE_URL)) { return null; }
+        !filter_var($configured, FILTER_VALIDATE_URL)) {
+        return null;
+    }
     $parts = parse_url($configured);
-    if (!is_array($parts) || ($parts['scheme'] ?? '') !== 'https' ||
-        array_key_exists('user', $parts) || array_key_exists('pass', $parts) ||
-        array_key_exists('query', $parts) || array_key_exists('fragment', $parts)) { return null; }
+    return is_array($parts) ? starterCanonicalBase($parts) : null;
+}
+
+function starterCanonicalBase(array $parts): ?string
+{
+    if (($parts['scheme'] ?? '') !== 'https' ||
+        array_intersect(['user','pass','query','fragment'], array_keys($parts))) {
+        return null;
+    }
     $host = strtolower($parts['host'] ?? '');
     $path = $parts['path'] ?? '';
     // A real DNS-shaped name is required. Reject local names and numeric hosts.
@@ -50,64 +58,100 @@ function starter_public_base_url(): ?string
         !preg_match('/\.[a-z][a-z0-9-]*\z/D', $host) ||
         str_ends_with($host, '.localhost') || str_ends_with($host, '.local') ||
         !preg_match('~\A(?:/[A-Za-z0-9._\~-]+)*/?\z~D', $path) ||
-        array_intersect(['.', '..'], explode('/', $path))) { return null; }
+        array_intersect(['.', '..'], explode('/', $path))) {
+        return null;
+    }
     $port = isset($parts['port']) && $parts['port'] !== 443 ? ':' . $parts['port'] : '';
     return 'https://' . $host . $port . rtrim($path, '/') . '/';
 }
 
-/** The supplied record must be the same publicPage() projection already rendered in HTML. */
-function starter_page_metadata(string $name, bool $home, ?array $published): ?array
-{
-    if (($published !== null && !\HybridCms\Content\isPubliclyVisible($published)) ||
-        (!$home && $published === null) ||
-        http_response_code() >= 400) { return null; }
-    $base = starter_public_base_url();
-    if ($base === null) { return null; }
-    if ($home && $published === null) {
-        $url = $base;
-        $data = ['@type'=>'WebSite', '@id'=>$base . '#website', 'name'=>$name];
-    } elseif (!$home && $published !== null &&
-        in_array($published['type'] ?? null, ['service', 'reference', 'project', 'chapter', 'source', 'topic'], true) &&
-        array_key_exists('summary', $published) &&
-        is_string($published['slug'] ?? null) && preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D', $published['slug']) &&
-        is_string($published['title'] ?? null) && $published['title'] !== '') {
-        $route = $published['type'] === 'topic' ? 'topics.php' : 'structured.php';
-        $url = $base . $route . '?slug=' . rawurlencode($published['slug']);
-        $schemaType = match ($published['type']) {
-            'service' => 'Service',
-            'topic' => 'Thing',
-            default => 'CreativeWork',
-        };
-        $data = ['@type' => $schemaType, '@id' => $url . '#item', 'name' => $published['title'], 'mainEntityOfPage' => ['@id' => $url]];
-        if (is_string($published['summary'] ?? null) && $published['summary'] !== '') {
-            $data['description'] = $published['summary'];
-        }
-        $data['isPartOf'] = ['@id' => $base . '#website'];
-    } elseif (!$home && $published !== null &&
-        in_array($published['type'] ?? null, ['post', 'page', 'project'], true) &&
-        is_string($published['slug'] ?? null) && strlen($published['slug']) <= 100 &&
-        preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D', $published['slug']) &&
-        is_string($published['title'] ?? null) && $published['title'] !== '') {
-        $url = $base . 'index.php?seite=' . rawurlencode($published['slug']);
-        if ($published['type'] === 'post') {
-            $data = ['@type'=>'Article', '@id'=>$url . '#article', 'headline'=>$published['title'],
-                'mainEntityOfPage'=>['@id'=>$url]];
-            $publishedAt = $published['published_at'] ?? '';
-            if (is_string($publishedAt) &&
-                preg_match('/\A(\d{4})-(\d{2})-(\d{2})T/', $publishedAt, $parts) &&
-                checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1])) {
-                // Use the recorded calendar date; do not infer a publication time.
-                $data['datePublished'] = substr($publishedAt, 0, 10);
-            }
-        } else {
-            $data = ['@type'=>'WebPage', '@id'=>$url, 'name'=>$published['title']];
-        }
-        if (is_string($published['excerpt'] ?? null) && $published['excerpt'] !== '') {
-            $data['description'] = $published['excerpt'];
-        }
-        $data['isPartOf'] = ['@id'=>$base . '#website'];
-    } else { return null; }
+const STARTER_WEBSITE_FRAGMENT = '#website';
 
+/** The supplied record must be the same publicPage() projection already rendered in HTML. */
+function starterPageMetadata(string $name, bool $home, ?array $published): ?array
+{
+    if (http_response_code() >= 400 || ($home && $published !== null) ||
+        (!$home && ($published === null || !\HybridCms\Content\isPubliclyVisible($published)))) {
+        return null;
+    }
+    $base = starterPublicBaseUrl();
+    if ($base === null) {
+        return null;
+    }
+    if ($home) {
+        $parts = [$base, ['@type'=>'WebSite', '@id'=>$base . STARTER_WEBSITE_FRAGMENT, 'name'=>$name]];
+    } else {
+        $parts = starterContentMetadata($base, $published);
+    }
+    return $parts === null ? null : starterEncodeMetadata(...$parts);
+}
+
+function starterContentMetadata(string $base, array $published): ?array
+{
+    $slug = $published['slug'] ?? null;
+    $title = $published['title'] ?? null;
+    if (!is_string($slug) || !preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D', $slug) ||
+        !is_string($title) || $title === '') {
+        return null;
+    }
+    $type = $published['type'] ?? null;
+    if (in_array($type, ['service','reference','project','chapter','source','topic'], true) &&
+        array_key_exists('summary', $published)) {
+        return starterStructuredMetadata($base,$slug,$title,$type,$published['summary']);
+    }
+    return strlen($slug) <= 100 && in_array($type, ['post','page','project'], true)
+        ? starterClassicMetadata($base,$slug,$title,$type,$published) : null;
+}
+
+function starterStructuredMetadata(string $base, string $slug, string $title, string $type, mixed $summary): array
+{
+    $route = $type === 'topic' ? 'topics.php' : 'structured.php';
+    $url = $base . $route . '?slug=' . rawurlencode($slug);
+    $schemaType = match ($type) {
+        'service' => 'Service',
+        'topic' => 'Thing',
+        default => 'CreativeWork',
+    };
+    $data = ['@type'=>$schemaType,'@id'=>$url . '#item','name'=>$title,'mainEntityOfPage'=>['@id'=>$url]];
+    if (is_string($summary) && $summary !== '') {
+        $data['description'] = $summary;
+    }
+    $data['isPartOf'] = ['@id'=>$base . STARTER_WEBSITE_FRAGMENT];
+    return [$url,$data];
+}
+
+function starterClassicMetadata(string $base, string $slug, string $title, string $type, array $published): array
+{
+    $url = $base . 'index.php?seite=' . rawurlencode($slug);
+    if ($type === 'post') {
+        $data = ['@type'=>'Article','@id'=>$url . '#article','headline'=>$title,'mainEntityOfPage'=>['@id'=>$url]];
+        $date = starterRecordedPublicationDate($published['published_at'] ?? '');
+        if ($date !== null) {
+            $data['datePublished'] = $date;
+        }
+    } else {
+        $data = ['@type'=>'WebPage','@id'=>$url,'name'=>$title];
+    }
+    $excerpt = $published['excerpt'] ?? null;
+    if (is_string($excerpt) && $excerpt !== '') {
+        $data['description'] = $excerpt;
+    }
+    $data['isPartOf'] = ['@id'=>$base . STARTER_WEBSITE_FRAGMENT];
+    return [$url,$data];
+}
+
+function starterRecordedPublicationDate(mixed $value): ?string
+{
+    if (!is_string($value) || !preg_match('/\A(\d{4})-(\d{2})-(\d{2})T/', $value, $parts) ||
+        !checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1])) {
+        return null;
+    }
+    // Use the recorded calendar date; do not infer a publication time.
+    return substr($value, 0, 10);
+}
+
+function starterEncodeMetadata(string $url, array $data): array
+{
     $data += ['@context'=>'https://schema.org', 'inLanguage'=>'de', 'url'=>$url];
     // This is an HTML script raw-text element, so "<" must never be literal.
     return ['url'=>$url, 'json'=>json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE |
@@ -115,7 +159,7 @@ function starter_page_metadata(string $name, bool $home, ?array $published): ?ar
         JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)];
 }
 
-function starter_page(
+function starterPage(
     string $title,
     bool $schemaHome = false,
     ?array $schemaContent = null,
@@ -123,7 +167,7 @@ function starter_page(
 ): void
 {
     $name = starterStorage()->name();
-    $metadata = $isPreview ? null : starter_page_metadata($name, $schemaHome, $schemaContent); ?>
+    $metadata = $isPreview ? null : starterPageMetadata($name, $schemaHome, $schemaContent); ?>
 <!doctype html>
 <html lang="de">
 <head>
@@ -131,8 +175,12 @@ function starter_page(
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= h($title . ' · ' . $name) ?></title>
 <?php if ($isPreview) { echo '<meta name="robots" content="noindex,nofollow">' . PHP_EOL; } ?>
-<?php if ($metadata !== null) { echo '<link rel="canonical" href="' . h($metadata['url']) . '">' . PHP_EOL .
-    '<script type="application/ld+json">' . $metadata['json'] . '</script>' . PHP_EOL; } ?><link rel="stylesheet" href="assets/style.css">
+<?php
+if ($metadata !== null) {
+    echo '<link rel="canonical" href="' . h($metadata['url']) . '">' . PHP_EOL .
+        '<script type="application/ld+json">' . $metadata['json'] . '</script>' . PHP_EOL;
+}
+?><link rel="stylesheet" href="assets/style.css">
 <link rel="stylesheet" href="assets/cms.css">
 <link rel="stylesheet" href="assets/starter.css">
 </head>
@@ -145,19 +193,19 @@ function starter_page(
 }
 
 /** The same article presentation is used for public and private views. */
-function starter_article(array $page): void
+function starterArticle(array $page): void
 {
     echo '<article><h1>' . h($page['title']) . '</h1>';
     if ($page['excerpt'] !== '') { echo '<p class="lead">' . h($page['excerpt']) . '</p>'; }
-    echo '<div class="article-body">' . render_body($page['body'], $page['body_format'] ?? 'plain') . '</div></article>';
+    echo '<div class="article-body">' . renderBody($page['body'], $page['body_format'] ?? 'plain') . '</div></article>';
 }
 
-function starter_end(): void
+function starterEnd(): void
 {
     echo '</main><footer class="starter-footer"><a href="index.php">Startseite</a> · <a href="admin.php">Redaktion</a></footer></body></html>';
 }
 
-function starter_text(array $input, string $key, int $max): string
+function starterText(array $input, string $key, int $max): string
 {
     $value = $input[$key] ?? null;
     if (!is_string($value) || strlen($value) > $max || !mb_check_encoding($value, 'UTF-8')) {
@@ -166,7 +214,7 @@ function starter_text(array $input, string $key, int $max): string
     return trim($value);
 }
 
-function starter_error(Throwable $error): never
+function starterError(Throwable $error): never
 {
     // Do not disclose database paths or exception contents to public visitors.
     error_log('CMS request failed: ' . get_class($error) . ': ' . $error->getMessage());

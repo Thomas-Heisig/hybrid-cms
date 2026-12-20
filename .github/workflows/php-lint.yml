@@ -17,5 +17,9 @@ jobs:
           php-version: '8.3'
       - name: Check PHP syntax
         run: find app bin public -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Test the actual session cookie headers
+        run: php tests/bootstrap_session.php
       - name: Test accessibility release check
         run: php tests/accessibility_release_check.php
+      - name: Test published site verification
+        run: php tests/cms-07-verify-site.php

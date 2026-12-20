@@ -8,7 +8,7 @@ session_name('STARTERCMS');
 try {
     $method = $_SERVER['REQUEST_METHOD'] ?? '';
     $authorized = isPreviewAuthorized(['method' => $method]);
-    starter_headers(true);
+    starterHeaders(true);
     header('Referrer-Policy: no-referrer');
     if (!$authorized) {
         http_response_code(404);
@@ -46,7 +46,7 @@ try {
     }
     renderPreview($pageId, $draft);
 } catch (Throwable $error) {
-    starter_headers(true);
+    starterHeaders(true);
     header('Referrer-Policy: no-referrer');
-    starter_error($error);
+    starterError($error);
 }

@@ -6,6 +6,23 @@ namespace HybridCms\Content;
 require_once __DIR__ . '/storage.php';
 
 /**
+ * Resolve same-type edges in storage order and key the result by item ID.
+ *
+ * @return array<int, StructuredItem>
+ */
+function publishedRelationItems(\StarterStorage $store, int $id, RelationType $type, bool $incoming = false): array
+{
+    $items = [];
+    foreach ($store->structuredRelations($id, $incoming) as $edge) {
+        if ($edge->type !== $type) { continue; }
+        $relatedId = $incoming ? $edge->sourceId : $edge->targetId;
+        $item = $store->structuredItem($relatedId, true);
+        if ($item !== null) { $items[$item->id] = $item; }
+    }
+    return $items;
+}
+
+/**
  * Return published targets only; withdrawn and draft records remain available to editors.
  *
  * @return list<StructuredItem>
@@ -18,20 +35,19 @@ function getRelated(int $id, RelationType|string $relationType): array
     $source = $store->structuredItem($id, true);
     if ($source === null) { return []; }
 
-    $related = [];
-    foreach ($store->structuredRelations($id) as $edge) {
-        if ($edge->type !== $type) { continue; }
-        $target = $store->structuredItem($edge->targetId, true);
-        if ($target !== null) { $related[$target->id] = $target; }
-    }
+    $related = publishedRelationItems($store, $id, $type);
     if ($type === RelationType::relatedTo) {
-        foreach ($store->structuredRelations($id, true) as $edge) {
-            if ($edge->type !== $type) { continue; }
-            $sourceItem = $store->structuredItem($edge->sourceId, true);
-            if ($sourceItem !== null) { $related[$sourceItem->id] = $sourceItem; }
-        }
+        $related = array_replace($related, publishedRelationItems($store, $id, $type, true));
     }
     return array_values($related);
+}
+
+/** @param int|StructuredItem|array<string, mixed> $item */
+function relationItemId(int|StructuredItem|array $item): int
+{
+    if ($item instanceof StructuredItem) { return $item->id; }
+    if (is_array($item)) { return (int)($item['id'] ?? 0); }
+    return $item;
 }
 
 /**
@@ -40,8 +56,7 @@ function getRelated(int $id, RelationType|string $relationType): array
  */
 function getTopicsFor(int|StructuredItem|array $item): array
 {
-    $id = $item instanceof StructuredItem ? $item->id : (is_array($item) ? (int)($item['id'] ?? 0) : $item);
-    return getRelated($id, RelationType::belongsTo);
+    return getRelated(relationItemId($item), RelationType::belongsTo);
 }
 
 /**
@@ -50,18 +65,12 @@ function getTopicsFor(int|StructuredItem|array $item): array
  */
 function getItemsForTopic(int|StructuredItem|array $topic): array
 {
-    $id = $topic instanceof StructuredItem ? $topic->id : (is_array($topic) ? (int)($topic['id'] ?? 0) : $topic);
+    $id = relationItemId($topic);
     $store = \starterStorage();
     $item = $store->structuredItem($id, true);
     if ($item === null || $item->type !== StructuredType::topic) { return []; }
 
-    $items = [];
-    foreach ($store->structuredRelations($id, true) as $edge) {
-        if ($edge->type !== RelationType::belongsTo) { continue; }
-        $related = $store->structuredItem($edge->sourceId, true);
-        if ($related !== null) { $items[$related->id] = $related; }
-    }
-    return array_values($items);
+    return array_values(publishedRelationItems($store, $id, RelationType::belongsTo, true));
 }
 
 /**

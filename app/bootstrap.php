@@ -31,18 +31,32 @@ function h(?string $value): string
 
 function startSession(): void
 {
+    // Use the web server's TLS flag. Client forwarding headers cannot grant editor access.
+    $https = $_SERVER['HTTPS'] ?? '';
+    $secure = is_string($https) && in_array(strtolower($https), ['on','1'], true);
+    $localDevelopment = PHP_SAPI === 'cli-server'
+        && in_array($_SERVER['SERVER_NAME'] ?? '', ['127.0.0.1','::1'], true)
+        && in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1','::1'], true);
+    if (!$secure && !$localDevelopment) {
+        http_response_code(403);
+        exit('Die Redaktion benötigt eine HTTPS-Verbindung.');
+    }
     if (session_status() === PHP_SESSION_ACTIVE) {
+        if ($secure && !session_get_cookie_params()['secure']) {
+            throw new RuntimeException('HTTPS-Sitzung wurde ohne sichere Cookie-Einstellungen gestartet.');
+        }
         return;
     }
     ini_set('session.use_strict_mode', '1');
     ini_set('session.use_only_cookies', '1');
-    session_set_cookie_params([
-        'httponly' => true,
-        'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
-        'samesite' => 'Strict',
-        'path' => '/',
-    ]);
-    session_start();
+    $cookies = ['httponly' => true, 'samesite' => 'Strict', 'path' => '/'];
+    // Plain HTTP sessions are allowed only for a PHP development server bound to loopback.
+    $configured = $secure
+        ? session_set_cookie_params(['secure' => true] + $cookies)
+        : session_set_cookie_params(['secure' => false] + $cookies);
+    if (!$configured || !session_start()) {
+        throw new RuntimeException('Die Redaktionssitzung konnte nicht gestartet werden.');
+    }
 }
 
 function csrfToken(): string

@@ -129,6 +129,12 @@ $pdo->exec('UPDATE starter_settings SET schema_version=1 WHERE id=1');
                       "The shared reference is not available from both topics.")
                 check("WITHDRAWN_CMS03_MARKER" not in page, "Withdrawn content leaked into a topic page.")
 
+            status, related, _ = client.request("/structured.php?slug=related-primary")
+            check(status == 200 and related.count('href="structured.php?slug=related-both-ways"') == 1
+                  and 'href="structured.php?slug=related-incoming"' in related
+                  and "DRAFT_CMS03_MARKER" not in related and "WITHDRAWN_CMS03_MARKER" not in related,
+                  "Structured HTML must deduplicate symmetric edges and omit non-public targets.")
+
             status, withdrawn, _ = client.request("/structured.php?slug=withdrawn-source")
             check(status == 404 and "WITHDRAWN_CMS03_MARKER" not in withdrawn,
                   "A withdrawn structured record is publicly accessible.")

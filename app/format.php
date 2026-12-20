@@ -3,112 +3,195 @@ declare(strict_types=1);
 require_once __DIR__ . '/bootstrap.php';
 
 /** Deliberately small document syntax. Raw HTML is always escaped. */
-function inline_text(string $text): string
+function inlineText(string $text): string
 {
     $parts = preg_split('~(`[^`\r\n]+`|\*\*[^*\r\n]+\*\*|\[[^\]\r\n]+\]\((?:https?://|mailto:|index\\.php\\?)[^\\s)]+\))~u', $text, -1, PREG_SPLIT_DELIM_CAPTURE);
-    if ($parts === false) { return h($text); }
-    $html = '';
-    foreach ($parts as $part) {
-        if (str_starts_with($part, '`') && str_ends_with($part, '`') && strlen($part) > 2) {
-            $html .= '<code>' . h(substr($part,1,-1)) . '</code>';
-        } elseif (str_starts_with($part,'**') && str_ends_with($part,'**') && strlen($part) > 4) {
-            $html .= '<strong>' . h(substr($part,2,-2)) . '</strong>';
-        } elseif (preg_match('~^\\[([^\\]]+)\\]\\(([^\\s)]+)\\)$~u', $part, $match)) {
-            $url=$match[2];
-            $valid = preg_match('~^index\\.php\\?[a-zA-Z0-9_=&%+.-]+$~D',$url) ||
-                (filter_var($url,FILTER_VALIDATE_URL) && in_array(parse_url($url,PHP_URL_SCHEME),['http','https'],true) && parse_url($url,PHP_URL_USER)===null) ||
-                (str_starts_with($url,'mailto:') && filter_var(substr($url,7),FILTER_VALIDATE_EMAIL));
-            $html .= $valid ? '<a href="' . h($url) . '">' . h($match[1]) . '</a>' : h($part);
-        } else { $html .= h($part); }
+    return $parts === false ? h($text) : implode('', array_map(renderInlinePart(...), $parts));
+}
+
+function renderInlinePart(string $part): string
+{
+    if (str_starts_with($part, '`') && str_ends_with($part, '`') && strlen($part) > 2) {
+        return '<code>' . h(substr($part, 1, -1)) . '</code>';
     }
-    return $html;
+    if (str_starts_with($part, '**') && str_ends_with($part, '**') && strlen($part) > 4) {
+        return '<strong>' . h(substr($part, 2, -2)) . '</strong>';
+    }
+    $link = preg_match('~^\[([^\]]+)\]\(([^\s)]+)\)$~u', $part, $match);
+    return $link === 1 && validDocumentLink($match[2])
+        ? '<a href="' . h($match[2]) . '">' . h($match[1]) . '</a>'
+        : h($part);
+}
+
+function validDocumentLink(string $url): bool
+{
+    return preg_match('~^index\.php\?[a-zA-Z0-9_=&%+.-]+$~D', $url) === 1 ||
+        (filter_var($url, FILTER_VALIDATE_URL) !== false &&
+            in_array(parse_url($url, PHP_URL_SCHEME), ['http', 'https'], true) &&
+            parse_url($url, PHP_URL_USER) === null) ||
+        (str_starts_with($url, 'mailto:') && filter_var(substr($url, 7), FILTER_VALIDATE_EMAIL) !== false);
 }
 
 /** The editor accepts only standalone, explicitly typed, same-site raster images. */
-function document_image_block(string $line): ?array
+function documentImageBlock(string $line): ?array
 {
     $line = trim($line);
     if (!str_starts_with($line, '![') && !str_starts_with($line, '!{decorative}')) { return null; }
+
     $path = '(assets/images/[a-zA-Z0-9][a-zA-Z0-9_-]{0,100}\.(?:avif|gif|jpe?g|png|webp))';
+    $block = ['kind'=>'invalid-image', 'text'=>$line];
     if (preg_match('~\A!\[([^\]\r\n]{0,400})\]\(' . $path . '\)\z~uD', $line, $match)) {
-        return ['kind'=>'image','purpose'=>'informative','alt'=>$match[1],'src'=>$match[2]];
+        $block = ['kind'=>'image','purpose'=>'informative','alt'=>$match[1],'src'=>$match[2]];
+    } elseif (preg_match('~\A!\{decorative\}\(' . $path . '\)\z~D', $line, $match)) {
+        $block = ['kind'=>'image','purpose'=>'decorative','alt'=>'','src'=>$match[1]];
     }
-    if (preg_match('~\A!\{decorative\}\(' . $path . '\)\z~D', $line, $match)) {
-        return ['kind'=>'image','purpose'=>'decorative','alt'=>'','src'=>$match[1]];
-    }
-    return ['kind'=>'invalid-image','text'=>$line];
+    return $block;
 }
 
-function document_blocks(string $text): array
+function documentListItem(string $line): ?array
 {
-    $lines=explode("\n",str_replace(["\r\n","\r"],"\n",$text));
-    $blocks=[]; $paragraph=[]; $list=[]; $listTag=''; $code=[]; $inCode=false; $heading=0;
-    $flushParagraph=static function() use (&$blocks,&$paragraph): void {
-        if ($paragraph) { $blocks[]=['kind'=>'p','text'=>implode("\n",$paragraph)]; $paragraph=[]; }
-    };
-    $flushList=static function() use (&$blocks,&$list,&$listTag): void {
-        if ($list) { $blocks[]=['kind'=>$listTag,'items'=>$list]; $list=[]; $listTag=''; }
-    };
-    foreach ($lines as $line) {
-        if (str_starts_with(trim($line),'```')) {
-            $flushParagraph(); $flushList();
-            if ($inCode) { $blocks[]=['kind'=>'code','text'=>implode("\n",$code)]; $code=[]; }
-            $inCode=!$inCode; continue;
-        }
-        if ($inCode) { $code[]=$line; continue; }
-        $image = document_image_block($line);
-        if ($image !== null) {
-            $flushParagraph(); $flushList(); $blocks[]=$image; continue;
-        }
-        if (preg_match('/^(#{1,3})[ \\t]+(.+)$/u',$line,$m)) {
-            $flushParagraph(); $flushList(); $heading++;
-            $blocks[]=['kind'=>'heading','level'=>min(4,strlen($m[1])+1),'text'=>$m[2],'anchor'=>'abschnitt-' . $heading]; continue;
-        }
-        if (preg_match('/^\\s*(?:([-*])|([0-9]+)\\.)[ \\t]+(.+)$/u',$line,$m)) {
-            $flushParagraph(); $tag=$m[1] !== '' ? 'ul' : 'ol';
-            if ($listTag !== '' && $listTag !== $tag) { $flushList(); }
-            $listTag=$tag; $list[]=$m[3]; continue;
-        }
-        if (str_starts_with($line,'> ')) {
-            $flushParagraph(); $flushList(); $blocks[]=['kind'=>'quote','text'=>substr($line,2)]; continue;
-        }
-        if (trim($line)==='') { $flushParagraph(); $flushList(); continue; }
-        $flushList(); $paragraph[]=$line;
-    }
-    $flushParagraph(); $flushList();
-    if ($inCode) { $blocks[]=['kind'=>'code','text'=>implode("\n",$code)]; }
-    return $blocks;
+    if (preg_match('/^\s*(?:([-*])|(\d+)\.)[ \t]+(.+)$/u', $line, $match) !== 1) { return null; }
+    $kind = $match[1] !== '' ? 'ul' : 'ol';
+    // The UTF-8 regex can match non-ASCII digits; the document grammar cannot.
+    return $kind === 'ul' || strspn($match[2], '0123456789') === strlen($match[2])
+        ? ['kind'=>$kind, 'text'=>$match[3]]
+        : null;
 }
 
-function render_body(string $text, string $format='plain'): string
+function documentLineBlock(string $line): array
 {
-    if ($format !== 'structured') { return '<p>' . nl2br(h($text),false) . '</p>'; }
-    $html='';
-    foreach (document_blocks($text) as $block) {
-        $kind=$block['kind'];
-        if ($kind==='image') {
-            $html.='<p><img src="' . h($block['src']) . '" alt="' . h($block['alt']) .
-                '" data-a11y-purpose="' . h($block['purpose']) . '"></p>';
-        } elseif ($kind==='invalid-image') {
-            $html.='<p>' . h($block['text']) . '</p>';
-        } elseif ($kind==='heading') {
-            $tag='h' . $block['level'];
-            $html.='<' . $tag . ' id="' . $block['anchor'] . '">' . inline_text($block['text']) . '</' . $tag . '>';
-        } elseif ($kind==='code') { $html.='<pre><code>' . h($block['text']) . '</code></pre>'; }
-        elseif ($kind==='ul' || $kind==='ol') {
-            $html.='<' . $kind . '>';
-            foreach ($block['items'] as $item) { $html.='<li>' . inline_text($item) . '</li>'; }
-            $html.='</' . $kind . '>';
-        } elseif ($kind==='quote') { $html.='<blockquote><p>' . inline_text($block['text']) . '</p></blockquote>'; }
-        else { $html.='<p>' . nl2br(inline_text($block['text']),false) . '</p>'; }
+    $block = documentImageBlock($line);
+    if ($block !== null) { return $block; }
+    if (preg_match('/^(#{1,3})[ \t]+(.+)$/u', $line, $match)) {
+        $block = ['kind'=>'heading','level'=>strlen($match[1])+1,'text'=>$match[2]];
+    } elseif (($list = documentListItem($line)) !== null) {
+        $block = $list;
+    } elseif (str_starts_with($line, '> ')) {
+        $block = ['kind'=>'quote','text'=>substr($line, 2)];
+    } else {
+        $block = ['kind'=>trim($line) === '' ? 'blank' : 'p', 'text'=>$line];
     }
-    return $html;
+    return $block;
 }
 
-function table_of_contents(string $text, string $format, string $label='In diesem Beitrag'): string
+/** Collect adjacent paragraphs and list items, keeping fenced code opaque. */
+final class DocumentBlockParser
+{
+    private array $blocks = [];
+    private ?string $pendingKind = null;
+    private array $pendingLines = [];
+    private ?array $codeLines = null;
+    private int $heading = 0;
+
+    public function appendLine(string $line): void
+    {
+        if (str_starts_with(trim($line), '```')) {
+            $this->toggleFence();
+        } elseif ($this->codeLines !== null) {
+            $this->codeLines[] = $line;
+        } else {
+            $this->appendBlock(documentLineBlock($line));
+        }
+    }
+
+    private function toggleFence(): void
+    {
+        $this->flushPending();
+        if ($this->codeLines === null) {
+            $this->codeLines = [];
+        } else {
+            $this->closeFence();
+        }
+    }
+
+    private function closeFence(): void
+    {
+        if ($this->codeLines !== null) {
+            $this->blocks[] = ['kind'=>'code','text'=>implode("\n", $this->codeLines)];
+            $this->codeLines = null;
+        }
+    }
+
+    private function flushPending(): void
+    {
+        if ($this->pendingKind === null) { return; }
+        $this->blocks[] = $this->pendingKind === 'p'
+            ? ['kind'=>'p','text'=>implode("\n", $this->pendingLines)]
+            : ['kind'=>$this->pendingKind,'items'=>$this->pendingLines];
+        $this->pendingKind = null;
+        $this->pendingLines = [];
+    }
+
+    private function appendBlock(array $block): void
+    {
+        $kind = $block['kind'];
+        if ($this->pendingKind !== $kind) { $this->flushPending(); }
+        if (in_array($kind, ['p','ul','ol'], true)) {
+            $this->pendingKind = $kind;
+            $this->pendingLines[] = $block['text'];
+        } elseif ($kind !== 'blank') {
+            if ($kind === 'heading') {
+                $block['anchor'] = 'abschnitt-' . ++$this->heading;
+            }
+            $this->blocks[] = $block;
+        }
+    }
+
+    public function finish(): array
+    {
+        $this->flushPending();
+        $this->closeFence();
+        return $this->blocks;
+    }
+}
+
+function documentBlocks(string $text): array
+{
+    $parser = new DocumentBlockParser();
+    foreach (explode("\n", str_replace(["\r\n", "\r"], "\n", $text)) as $line) {
+        $parser->appendLine($line);
+    }
+    return $parser->finish();
+}
+
+function renderDocumentHeading(array $block): string
+{
+    $tag = 'h' . $block['level'];
+    return '<' . $tag . ' id="' . $block['anchor'] . '">' . inlineText($block['text']) . '</' . $tag . '>';
+}
+
+function renderDocumentList(string $tag, array $items): string
+{
+    $html = '<' . $tag . '>';
+    foreach ($items as $item) { $html .= '<li>' . inlineText($item) . '</li>'; }
+    return $html . '</' . $tag . '>';
+}
+
+function renderDocumentBlock(array $block): string
+{
+    return match ($block['kind']) {
+        'image' => '<p><img src="' . h($block['src']) . '" alt="' . h($block['alt']) .
+            '" data-a11y-purpose="' . h($block['purpose']) . '"></p>',
+        'invalid-image' => '<p>' . h($block['text']) . '</p>',
+        'heading' => renderDocumentHeading($block),
+        'code' => '<pre><code>' . h($block['text']) . '</code></pre>',
+        'ul', 'ol' => renderDocumentList($block['kind'], $block['items']),
+        'quote' => '<blockquote><p>' . inlineText($block['text']) . '</p></blockquote>',
+        default => '<p>' . nl2br(inlineText($block['text']), false) . '</p>',
+    };
+}
+
+function renderBody(string $text, string $format='plain'): string
+{
+    return $format === 'structured'
+        ? implode('', array_map(renderDocumentBlock(...), documentBlocks($text)))
+        : '<p>' . nl2br(h($text), false) . '</p>';
+}
+
+function tableOfContents(string $text, string $format, string $label='In diesem Beitrag'): string
 {
     if ($format!=='structured') { return ''; }
-    $headings=array_filter(document_blocks($text),static fn(array $b): bool=>$b['kind']==='heading');
+    $headings=array_filter(documentBlocks($text),static fn(array $b): bool=>$b['kind']==='heading');
     if (count($headings)<2) { return ''; }
     $html='<nav class="contents-nav" aria-label="Inhaltsverzeichnis"><strong>'.h($label).'</strong><ol>';
     foreach ($headings as $b) { $html.='<li><a href="#' . $b['anchor'] . '">' . h($b['text']) . '</a></li>'; }

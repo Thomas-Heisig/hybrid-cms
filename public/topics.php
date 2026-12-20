@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/../app/starter.php';
 require_once __DIR__ . '/../app/relations.php';
-starter_headers();
+starterHeaders();
 
 try {
     $store = starterStorage();
@@ -14,13 +14,13 @@ try {
             ? $store->structuredItemBySlug($slug, true) : null;
         if ($topic === null || $topic->type !== \HybridCms\Content\StructuredType::topic) {
             http_response_code(404);
-            starter_page('Thema nicht gefunden');
+            starterPage('Thema nicht gefunden');
             echo '<h1>Thema nicht gefunden</h1><p>Dieses Thema ist nicht verfügbar.</p>';
         } else {
-            starter_page($topic->title, schemaContent: $topic->toArray());
+            starterPage($topic->title, schemaContent: $topic->toArray());
             echo '<article><h1>' . h($topic->title) . '</h1>';
             if ($topic->summary !== '') { echo '<p class="lead">' . h($topic->summary) . '</p>'; }
-            if ($topic->body !== '') { echo '<div class="article-body">' . render_body($topic->body, 'plain') . '</div>'; }
+            if ($topic->body !== '') { echo '<div class="article-body">' . renderBody($topic->body, 'plain') . '</div>'; }
             $items = \HybridCms\Content\getItemsForTopic($topic);
             echo '<section aria-labelledby="topic-items-heading"><h2 id="topic-items-heading">Inhalte zu diesem Thema</h2>';
             if (!$items) { echo '<p>Derzeit sind keine veröffentlichten Inhalte zugeordnet.</p>'; }
@@ -38,7 +38,7 @@ try {
         }
     } else {
         $topics = $store->structuredItems(true, \HybridCms\Content\StructuredType::topic);
-        starter_page('Themen');
+        starterPage('Themen');
         echo '<h1>Themen</h1>';
         if (!$topics) { echo '<p>Hier erscheinen veröffentlichte Themen.</p>'; }
         else {
@@ -51,7 +51,7 @@ try {
             echo '</ul>';
         }
     }
-    starter_end();
+    starterEnd();
 } catch (Throwable $error) {
-    starter_error($error);
+    starterError($error);
 }

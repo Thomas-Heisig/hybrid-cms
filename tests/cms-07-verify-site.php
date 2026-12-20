@@ -1,0 +1,134 @@
+<?php
+declare(strict_types=1);
+
+require_once dirname(__DIR__) . '/app/verification.php';
+
+use function HybridCms\Verification\fetchPage;
+use function HybridCms\Verification\publicIp;
+use function HybridCms\Verification\resolveLocation;
+use function HybridCms\Verification\verifySiteWithRequester;
+
+function checkCms07(bool $condition, string $message): void
+{
+    if (!$condition) {
+        fwrite(STDERR, "FAIL CMS-07: $message\n");
+        exit(1);
+    }
+}
+
+$site = [
+    'id' => 'example',
+    'canonical_host' => 'www.example.test',
+    'expected_title' => 'Start · Beispiel',
+    'detail_pages' => ['index.php?seite=detail'],
+];
+$base = 'https://www.example.test/';
+$home = '<!doctype html><html><head><title>Start · Beispiel</title><link rel="alternate canonical" href="https://www.example.test/"></head><body>Willkommen</body></html>';
+$detail = '<html><body><h1>Öffentlicher Detailinhalt</h1></body></html>';
+$routes = [
+    $base => ['status' => 200, 'body' => $home],
+    $base . 'index.php?seite=detail' => ['status' => 200, 'body' => $detail],
+];
+$requester = static function (string $url) use (&$routes): array {
+    return $routes[$url] ?? ['status' => 404, 'body' => ''];
+};
+$verify = static fn(array $config): array => verifySiteWithRequester($config, $base, $requester);
+$statuses = static fn(array $result): array => array_column($result, 'status', 'check');
+$allOk = static fn(array $result): bool => !in_array('FEHLER', array_column($result, 'status'), true);
+
+checkCms07($allOk($verify($site)), 'Gültige Site mit öffentlicher Detailseite.');
+$routes[$base]['body'] = str_replace('Start · Beispiel', 'Falscher Titel', $home);
+checkCms07($statuses($verify($site))['home_identity'] === 'FEHLER', 'Falscher Titel.');
+$markerSite = $site;
+unset($markerSite['expected_title']);
+$markerSite['content_marker'] = 'Willkommen';
+checkCms07($allOk($verify($markerSite)), 'Marker kann Titel ersetzen.');
+$markerSite['content_marker'] = 'Nicht vorhanden';
+checkCms07($statuses($verify($markerSite))['home_identity'] === 'FEHLER', 'Fehlender Marker.');
+$routes[$base]['body'] = '<html><head><title>Default hosting page</title></head><body>Server ready</body></html>';
+$defaultResults = $verify($site);
+checkCms07($statuses($defaultResults)['home_status'] === 'OK' &&
+    $statuses($defaultResults)['home_identity'] === 'FEHLER' &&
+    $statuses($defaultResults)['canonical_host'] === 'FEHLER' &&
+    str_contains($defaultResults[1]['message'], 'Hosting-Standardseite'), 'HTTP-200-Hosting-Standardseite.');
+$routes[$base]['body'] = str_replace('<link rel="alternate canonical" href="https://www.example.test/">', '', $home);
+checkCms07($statuses($verify($site))['canonical_host'] === 'FEHLER', 'Fehlender Canonical-Link.');
+$routes[$base]['body'] = str_replace('https://www.example.test/', 'http://www.example.test/', $home);
+checkCms07($statuses($verify($site))['canonical_host'] === 'FEHLER', 'HTTP ist kein kanonischer HTTPS-Host.');
+$routes[$base]['body'] = $home;
+$routes[$base . 'index.php?seite=detail'] = ['status' => 404, 'body' => 'Nicht gefunden'];
+checkCms07($statuses($verify($site))['detail_1'] === 'FEHLER', 'Detailseite nicht erreichbar.');
+$routes[$base . 'index.php?seite=detail'] = ['status' => 200, 'body' => '<body><script>Kein sichtbarer Inhalt</script></body>'];
+checkCms07($statuses($verify($site))['detail_1'] === 'FEHLER', 'Detailseite ohne sichtbaren Inhalt.');
+$routes[$base . 'index.php?seite=detail'] = ['status' => 200, 'body' => $home];
+checkCms07($statuses($verify($site))['detail_1'] === 'FEHLER', 'Startseiteninhalt ist kein Detailseiten-Nachweis.');
+$routes[$base . 'index.php?seite=detail'] = ['status' => 302, 'location' => '/', 'body' => ''];
+checkCms07($statuses($verify($site))['detail_1'] === 'FEHLER', 'Detailseite darf nicht auf die Startseite umleiten.');
+$routes[$base . 'index.php?seite=detail'] = ['status' => 301, 'location' => '/neu', 'body' => ''];
+$routes[$base . 'neu'] = ['status' => 200, 'body' => $detail];
+checkCms07($allOk($verify($site)), 'Redirect zur veröffentlichten Detailseite.');
+$routes[$base . 'neu'] = ['status' => 302, 'location' => '/index.php?seite=detail', 'body' => ''];
+checkCms07($statuses($verify($site))['detail_1'] === 'FEHLER', 'Redirect-Schleife.');
+$calls = 0;
+$external = static function (string $url) use (&$calls): array {
+    $calls++;
+    return ['status' => 302, 'location' => 'https://other.example.test/', 'body' => ''];
+};
+checkCms07(isset(fetchPage($base, ['www.example.test'], $external)['error']) && $calls === 1,
+    'Redirect auf fremden Host wird vor der Anfrage abgewiesen.');
+checkCms07(resolveLocation($base . 'dir/old', '../neu/?x=1') === $base . 'neu/?x=1',
+    'Relative Redirects bewahren Pfad und Query.');
+checkCms07(!publicIp('127.0.0.1') && !publicIp('10.0.0.1') && !publicIp('100.64.0.1') &&
+    !publicIp('::1') && !publicIp('::ffff:127.0.0.1') && !publicIp('2002:7f00:1::') &&
+    publicIp('8.8.8.8'), 'Nur öffentliche Zieladressen.');
+$bad = $site;
+unset($bad['detail_pages'], $bad['canonical_host'], $bad['expected_title']);
+checkCms07(count($verify($bad)) === 3 && !$allOk($verify($bad)), 'Fehlende Pflichtangaben sind einzelne Fehler.');
+$bad = $site;
+$bad['canonical_host'] = 'www.example.test/path';
+checkCms07(!$allOk($verify($bad)), 'Canonical-Host darf keinen Pfad enthalten.');
+$routes[$base]['body'] = '<html><head><title>Default</title></head><body>Default</body></html>';
+$site['github_action'] = 'green';
+$site['neighbor_project'] = 'green';
+checkCms07(!$allOk($verify($site)), 'Grüne CI oder Nachbarprojekt überdecken Site-Fehler nicht.');
+
+$fixture = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'cms07-' . bin2hex(random_bytes(12));
+if (!mkdir($fixture, 0700) || !mkdir($fixture . '/app') || !mkdir($fixture . '/bin') || !mkdir($fixture . '/config')) {
+    throw new RuntimeException('CLI-Testverzeichnis konnte nicht erstellt werden.');
+}
+try {
+    if (!copy(dirname(__DIR__) . '/app/verification.php', $fixture . '/app/verification.php') ||
+        !copy(dirname(__DIR__) . '/bin/verify-site.php', $fixture . '/bin/verify-site.php')) {
+        throw new RuntimeException('CLI-Testdateien konnten nicht kopiert werden.');
+    }
+    $runCli = static function (string $argument) use ($fixture): array {
+        $process = proc_open([PHP_BINARY, $fixture . '/bin/verify-site.php', $argument],
+            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        if (!is_resource($process)) { throw new RuntimeException('CLI-Testprozess konnte nicht starten.'); }
+        fclose($pipes[0]);
+        $stdout = stream_get_contents($pipes[1]);
+        $stderr = stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        return [proc_close($process), $stdout, $stderr];
+    };
+    file_put_contents($fixture . '/config/sites.json', '{"version":1,"sites":[]}');
+    $emptyCli = $runCli('--all');
+    file_put_contents($fixture . '/config/sites.json', '{"version":1,"sites":[{"id":"a"},{"id":"b"}]}');
+    $allCli = $runCli('--all');
+    $unknownCli = $runCli('unknown');
+} finally {
+    foreach (['/config/sites.json', '/app/verification.php', '/bin/verify-site.php'] as $file) {
+        if (is_file($fixture . $file)) { unlink($fixture . $file); }
+    }
+    rmdir($fixture . '/config');
+    rmdir($fixture . '/app');
+    rmdir($fixture . '/bin');
+    rmdir($fixture);
+}
+checkCms07($emptyCli[0] === 1 && str_contains($emptyCli[2], 'Keine Sites'), 'Leere Konfiguration scheitert in der CLI.');
+checkCms07($allCli[0] === 1 && str_contains($allCli[1], 'a / configuration') &&
+    str_contains($allCli[1], 'b / configuration'), 'CLI meldet Fehler aller ausgewählten Sites.');
+checkCms07($unknownCli[0] === 1 && str_contains($unknownCli[2], 'FEHLER'), 'Unbekannte Site scheitert in der CLI.');
+
+fwrite(STDOUT, "PASS CMS-07: site verification\n");

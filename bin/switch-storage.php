@@ -13,9 +13,11 @@ try {
     $target = $argv[1] ?? '';
     $confirmed = in_array('--confirm-switch', $argv, true);
     $emptyConfirmed = in_array('--confirm-empty-target', $argv, true);
-    if (!$confirmed || !$emptyConfirmed) {
+    $quiescentConfirmed = in_array('--confirm-quiescent-source', $argv, true);
+    if (!$confirmed || !$emptyConfirmed || !$quiescentConfirmed) {
         throw new InvalidArgumentException(
-            'Aufruf: php bin/switch-storage.php json|sqlite|mysql --confirm-switch --confirm-empty-target'
+            'Aufruf: php bin/switch-storage.php json|sqlite|mysql --confirm-switch --confirm-empty-target --confirm-quiescent-source'
+            . "\nZuerst Webzugriffe und Schreibprozesse der Installation stoppen."
         );
     }
     $result = \HybridCms\Backup\switchStorage($target);

@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 require __DIR__ . '/../app/starter.php';
-starter_headers();
+starterHeaders();
 
 try {
     $store = starterStorage();
@@ -41,15 +41,15 @@ try {
     if (!$isHome) {
         if (!$page) {
             http_response_code(404);
-            starter_page('Nicht gefunden');
+            starterPage('Nicht gefunden');
             echo '<h1>Nicht gefunden</h1><p>Diese Seite ist nicht verfügbar.</p>';
         } else {
-            starter_page($page['title'], schemaContent: $page);
-            starter_article($page);
+            starterPage($page['title'], schemaContent: $page);
+            starterArticle($page);
         }
     } else {
         $pages = $store->contents(true);
-        starter_page('Willkommen', schemaHome: true);
+        starterPage('Willkommen', schemaHome: true);
         echo '<h1>' . h($store->name()) . '</h1><h2>Inhalte</h2>';
         if (!$pages) { echo '<p>Hier erscheinen veröffentlichte Inhalte.</p>'; }
         else {
@@ -81,7 +81,7 @@ try {
         }
         if ($topics) { echo '<p><a href="topics.php">Themen durchsuchen (' . count($topics) . ')</a></p>'; }
     }
-    starter_end();
+    starterEnd();
 } catch (Throwable $error) {
-    starter_error($error);
+    starterError($error);
 }
