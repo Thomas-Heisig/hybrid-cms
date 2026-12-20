@@ -18,9 +18,7 @@ try {
             echo '<h1>Nicht gefunden</h1><p>Diese Seite ist nicht verfügbar.</p>';
         } else {
             starter_page($page['title'], schemaContent: $page);
-            echo '<article><h1>' . h($page['title']) . '</h1>';
-            if ($page['excerpt'] !== '') { echo '<p class="lead">' . h($page['excerpt']) . '</p>'; }
-            echo '<div class="article-body">' . render_body($page['body'], $page['body_format']) . '</div></article>';
+            starter_article($page);
         }
     } else {
         $pages = $store->contents(true);

@@ -108,6 +108,8 @@ def fixture_environment(backend):
     if os.name == "nt":
         env.update({name: os.environ[name] for name in ("SystemRoot", "WINDIR", "TEMP", "TMP")
                     if name in os.environ})
+    env["CMS_PUBLIC_API_ENABLED"] = "1"
+    env["CMS_PUBLIC_BASE_URL"] = "https://starter-preview.example.test/"
     if backend != "mariadb":
         return env
     check(os.environ.get("HYBRID_CMS_TEST_DATABASE") == "ephemeral-mariadb",
@@ -183,6 +185,20 @@ def verify_visibility(browser, visible=None, hidden=()):
         check(marker not in combined, "Private or rejected synthetic content leaked")
 
 
+def private_article(response):
+    status, page, headers = response
+    check(status == 200 and 'data-preview="true"' in page and 'class="starter-main"' in page,
+          "Preview is unavailable or not in the real site layout")
+    check(headers.get("Cache-Control") == "no-store" and headers.get("Referrer-Policy") == "no-referrer"
+          and "noindex" in headers.get("X-Robots-Tag", ""),
+          "Preview is cacheable, indexable, or leaks its URL through the referrer")
+    check("application/ld+json" not in page and 'rel="canonical"' not in page,
+          "Preview exposed public canonical or structured metadata")
+    matches = re.findall(r"<article>.*?</article>", page, re.S)
+    check(len(matches) == 1, "Preview did not render exactly one article")
+    return matches[0]
+
+
 def save_form(editor, **updates):
     return {"title": TITLE, "slug": SLUG, "excerpt": "Synthetic summary",
             "body": "Synthetic draft body", "type": "post", "status": "draft", **editor, **updates}
@@ -251,6 +267,30 @@ def exercise(root, sessions, env, php, backend):
               "Release preview omitted its limitations or safe image placeholder")
         initial_editor = writer.editor()
         check(initial_editor["id"] == 0, "Running a release check unexpectedly saved content")
+        editor_markup = writer.request("admin.php")[1]
+        check('id="content-editor"' in editor_markup
+              and re.search(r'<button[^>]+form="content-editor"[^>]+formaction="preview.php"[^>]+'
+                            r'formtarget="_blank"[^>]+formnovalidate[^>]+name="preview" value="inputs"', editor_markup),
+              "Unsaved preview is not reachable from the real editing form")
+        unsaved_marker = "Synthetic transient text for preview only"
+        unsaved = save_form(initial_editor, preview="inputs", title="", slug="", status="published",
+                            body=unsaved_marker)
+        before_new_preview = editor_snapshot(root, env, php, 0)
+        denied = guest.request("preview.php", unsaved)
+        check(denied[0] == 404 and unsaved_marker not in denied[1],
+              "Anonymous preview received unsaved text")
+        denied = writer.request("preview.php", {**unsaved, "csrf": ""})
+        check(denied[0] == 403 and unsaved_marker not in denied[1],
+              "Unsaved preview accepted a missing CSRF token")
+        malformed = writer.request("preview.php", {**unsaved, "body_format": "unsupported"})
+        check(malformed[0] == 422 and unsaved_marker not in malformed[1],
+              "Unsaved preview accepted an unsupported format")
+        blank_preview = writer.request("preview.php", unsaved)
+        check("<h1>Ohne Titel</h1>" in private_article(blank_preview)
+              and unsaved_marker in blank_preview[1] and "Ungespeicherte Eingaben" in blank_preview[1],
+              "Preview of a new unwritten form did not show the current text")
+        check(writer.request("preview.php")[0] == 404 and editor_snapshot(root, env, php, 0) == before_new_preview,
+              "An empty preview URL was accessible or unsaved new inputs were stored")
         rejected_csrf = writer.request("admin.php", save_form(initial_editor, csrf=""))
         check(rejected_csrf[0] == 403, "Editor accepted a write without a CSRF token")
         created = writer.request("admin.php", save_form(initial_editor))
@@ -268,17 +308,10 @@ def exercise(root, sessions, env, php, backend):
         before_preview = editor_snapshot(root, env, php, draft["id"])
         check(before_preview is not None, "The active fixture backend did not return the saved draft")
         preview = writer.request(preview_path)
-        check(preview[0] == 200 and TITLE in preview[1] and "Synthetic draft body" in preview[1],
-              "Authenticated editor did not see the saved draft in the site layout")
-        for marker in ('data-preview="true"', 'name="robots" content="noindex,nofollow"',
-                       "Entwurfsvorschau", "class=\"starter-main\""):
-            check(marker in preview[1], f"Preview context or real layout marker missing: {marker}")
-        check("application/ld+json" not in preview[1] and 'rel="canonical"' not in preview[1],
-              "Preview exposed public canonical or structured metadata")
-        check(preview[2].get("Cache-Control") == "no-store",
-              f"Preview was cached: Cache-Control={preview[2].get('Cache-Control')!r}")
-        check("noindex" in preview[2].get("X-Robots-Tag", ""),
-              f"Preview response is not noindex: {preview[2].get('X-Robots-Tag')!r}")
+        saved_article = private_article(preview)
+        check(TITLE in saved_article and "Synthetic draft body" in saved_article
+              and 'name="robots" content="noindex,nofollow"' in preview[1] and "Entwurfsvorschau" in preview[1],
+              "Authenticated editor did not see the exact saved draft in the site layout")
         check(editor_snapshot(root, env, php, draft["id"]) == before_preview,
               "Opening preview changed stored content or revision")
         verify_visibility(guest, hidden=(TITLE, "Synthetic draft body"))
@@ -287,6 +320,32 @@ def exercise(root, sessions, env, php, backend):
         check(f'href="{editor_preview_href}" target="_blank"' in editor_after_preview[1]
               and " (Entwurf)</li>" in editor_after_preview[1],
               "Preview link missing from editor or preview changed the draft status")
+
+        # Editing the draft and selecting "published" in the form still shows
+        # only an isolated preview, including its selected formatting.
+        typed = save_form(draft, preview="inputs", status="published", title="Synthetic <draft>",
+                          body="# Synthetic section\n\n" + unsaved_marker, body_format="structured")
+        typed_response = writer.request("preview.php", typed)
+        typed_article = private_article(typed_response)
+        check("<h1>Synthetic &lt;draft&gt;</h1>" in typed_article and
+              '<h2 id="abschnitt-1">Synthetic section</h2>' in typed_article and unsaved_marker in typed_article,
+              "Unsaved preview did not escape the title or apply the current formatting")
+        check(writer.request(preview_path, typed)[0] == 404, "Unsaved preview accepted stored revision URL arguments")
+        check(private_article(writer.request(preview_path)) == saved_article
+              and editor_snapshot(root, env, php, draft["id"]) == before_preview,
+              "Unsaved preview changed the persisted draft or stored preview")
+        verify_visibility(guest, hidden=(TITLE, unsaved_marker, "Synthetic draft body"))
+        api_index = guest.request("content-api-v1.php")
+        api_item = guest.request(f"content-api-v1.php?id={draft['id']}")
+        check(api_index[0] == 200 and json.loads(api_index[1])["items"] == []
+              and api_item[0] == 404 and unsaved_marker not in api_item[1],
+              "The public content API exposed a stored or unsaved preview")
+
+        contenders = ("Synthetic publication alpha", "Synthetic publication beta")
+        candidate_articles = {marker: private_article(writer.request(
+            "preview.php", save_form(draft, preview="inputs", status="published", body=marker)))
+            for marker in contenders}
+        check(editor_snapshot(root, env, php, draft["id"]) == before_preview, "Preview affected a planned publication")
 
         # Two PHP dev servers listen on distinct loopback ports so the requests
         # can really overlap, without session locking serializing one browser.
@@ -304,8 +363,8 @@ def exercise(root, sessions, env, php, backend):
                 return result[0], result[1], result[2].get("Location"), marker
 
             with ThreadPoolExecutor(max_workers=2) as pool:
-                tasks = [pool.submit(publish, writer, draft, "Synthetic publication alpha"),
-                         pool.submit(publish, second, second_draft, "Synthetic publication beta")]
+                tasks = [pool.submit(publish, writer, draft, contenders[0]),
+                         pool.submit(publish, second, second_draft, contenders[1])]
                 changes = [task.result(timeout=30) for task in tasks]
             check(sorted(change[0] for change in changes) == [303, 422],
                   f"Concurrent publishing did not serialize to one winner and one conflict: {[change[0] for change in changes]}")
@@ -314,6 +373,9 @@ def exercise(root, sessions, env, php, backend):
             check(winner[2] == location and "Inhalt oder Fassung geändert" in stale[1],
                   "Concurrent editor got the wrong success or conflict response")
             verify_visibility(guest, visible=winner[3], hidden=(stale[3], "Synthetic draft body"))
+            public_article = guest.request("index.php?seite=" + SLUG)
+            check(re.findall(r"<article>.*?</article>", public_article[1], re.S) == [candidate_articles[winner[3]]],
+                  "Public article differs from the preview of the same inputs")
             verify_visibility(Browser(second_base), visible=winner[3], hidden=(stale[3],))
 
             published = second.editor(location)
@@ -328,8 +390,14 @@ def exercise(root, sessions, env, php, backend):
             check(writer.editor(location)["version"] == published["version"] + 1,
                   "Withdrawal is not persisted for the other server")
 
+            fresh_draft = writer.editor(location)
+            fresh_preview = f"preview.php?id={fresh_draft['id']}&version={fresh_draft['version']}"
+            private_article(writer.request(fresh_preview))
             new_password = secrets.token_urlsafe(27)
             cli(root, env, php, ["bin/set-password.php"], f"{new_password}\n{new_password}\n")
+            check(writer.request(fresh_preview)[0] == 404
+                  and writer.request("preview.php", save_form(fresh_draft, preview="inputs"))[0] == 404,
+                  "A session from before password rotation could still preview")
             ended = writer.request(location)
             check(ended[0] == 200 and 'name="password"' in ended[1]
                   and 'name="action" value="save"' not in ended[1],
@@ -338,7 +406,7 @@ def exercise(root, sessions, env, php, backend):
             logged_out = second.request("admin.php", {"action": "logout", "csrf": get_csrf(second.request("admin.php"))})
             check(logged_out[0] == 303 and 'name="password"' in second.request(location)[1],
                   "Explicit logout did not terminate the editor session")
-    print(f"PASS {backend}: setup, login, draft, concurrent publish, conflict, withdrawal, and session revocation")
+    print(f"PASS {backend}: setup, private stored/unsaved previews and public parity, concurrent publish, withdrawal, session revocation")
 
 
 def main():

@@ -110,7 +110,7 @@ try {
 <?php endforeach; ?>
 </ul>
 <h2><?= $item['id'] ? 'Inhalt ändern' : 'Inhalt anlegen' ?></h2>
-<form method="post" class="starter-form">
+<form method="post" class="starter-form" id="content-editor" rel="noopener">
 <?php starter_action('save'); ?>
 <input type="hidden" name="id" value="<?= (int) $item['id'] ?>">
 <input type="hidden" name="version" value="<?= (int) $item['version'] ?>">
@@ -129,6 +129,9 @@ try {
 <?php endif; ?>
 <button>Speichern</button>
 </form>
+<div class="starter-form">
+  <button type="submit" form="content-editor" formaction="preview.php" formtarget="_blank" formnovalidate name="preview" value="inputs">Aktuelle Eingaben ansehen (neuer Tab)</button>
+</div>
 <section class="release-check" id="freigabecheck" aria-labelledby="freigabecheck-title">
 <h2 id="freigabecheck-title">Freigabecheck: Barrierefreiheit &amp; Vorschau</h2>
 <p>Der HTML-Ausschnitt ist mit der zuletzt gespeicherten Fassung vorbefüllt. Passe ihn bei ungespeicherten Änderungen an. Er wird nur für diese Prüfung verwendet und nicht gespeichert. Die automatische Prüfung gibt konkrete Hinweise, aber keine Konformitätsaussage.</p>
