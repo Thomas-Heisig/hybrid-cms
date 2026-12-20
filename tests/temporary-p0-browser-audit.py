@@ -68,6 +68,9 @@ def geometry(page, label):
     })""")
     event(label, **result)
     assert result["scroll"] <= result["width"] + 1, "Horizontal overflow: " + json.dumps(result)
+    if label.startswith("structured panel geometry"):
+        assert not result["majorOverflow"], "Structured controls exceed the viewport: " + json.dumps(result)
+        assert result["mainScrollWidth"] <= result["mainWidth"] + 1, "Nested structured work area overflows: " + json.dumps(result)
 
 
 def authenticate(page, base):
@@ -197,6 +200,9 @@ def structured_path(page, guest, base, suffix):
     restore = history.get_by_role("button",name="Fassung 1 als Arbeitsentwurf wiederherstellen")
     observe_confirmation(page,restore,"restore-structured-version")
     width = page.viewport_size["width"]
+    for relation_picker in section.locator("details.relation-picker").all():
+        if relation_picker.get_attribute("open") is None:
+            relation_picker.locator("summary").click()
     geometry(page,f"structured panel geometry {width}")
     page.locator("#cms03-title").scroll_into_view_if_needed()
     page.screenshot(path=OUT / f"structured-panel-{width}.png")
