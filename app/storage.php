@@ -196,7 +196,8 @@ interface StarterStorage // NOSONAR - CMS storage contract intentionally exposes
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function editorPage(int $id): ?array;
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
-    public function save(int $id, int $version, array $input): int;
+    /** Supply $actor only from a trusted server-side identity, never from content or request data. */
+    public function save(int $id, int $version, array $input, string $actor = 'admin'): int;
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function migrateStructured(): void;
     /** @return list<\HybridCms\Content\StructuredItem> */
@@ -319,6 +320,15 @@ function starterAssertPublicWindow(int $after, int $limit, ?string $type): void
         || ($type !== null && !in_array($type, ['page', 'post', 'project'], true))) {
         throw new StorageValidationException('Ungültiges öffentliches Inhaltsfenster.');
     }
+}
+
+function starterRevisionActor(string $actor): string
+{
+    if ($actor === '' || strlen($actor) > 180 || trim($actor) !== $actor
+        || preg_match('/\A[^\p{C}\p{Zl}\p{Zp}]+\z/uD', $actor) !== 1) {
+        throw new StorageValidationException('Ungültige Kennung für die Fassungshistorie.');
+    }
+    return $actor;
 }
 
 function starterCredentialVersion(string $hash): string
@@ -642,7 +652,7 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
         });
     }
 
-    private static function createJsonContent(array &$state, array $input): int
+    private static function createJsonContent(array &$state, array $input, string $actor): int
     {
         self::assertClassicSlugAvailable($state,0,(string)$input['slug']);
         $id = $state['next_id']++;
@@ -654,7 +664,7 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
         $state['cms_versions'][] = [
             'id'=>$versionId,'content_id'=>$id,'version_number'=>1,'created_at'=>gmdate('c'),
             'change_summary'=>'Erste Fassung angelegt','snapshot'=>json_encode($snapshot,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),
-            'updated_by'=>'admin','published'=>$input['status']==='published',
+            'updated_by'=>$actor,'published'=>$input['status']==='published',
         ];
         if ($input['status'] === 'published') {
             $publishedId = $versionId;
@@ -662,7 +672,7 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
         }
         $state['content'][$rowIndex]['published_version_id'] = $publishedId > 0 ? $publishedId : null;
         $state['cms_working_drafts'][$id] = [
-            'content_id'=>$id,'base_version_id'=>$versionId,'snapshot'=>$snapshot,'updated_at'=>gmdate('c'),'updated_by'=>'admin','conflict_marker'=>'',
+            'content_id'=>$id,'base_version_id'=>$versionId,'snapshot'=>$snapshot,'updated_at'=>gmdate('c'),'updated_by'=>$actor,'conflict_marker'=>'',
         ];
         return $id;
     }
@@ -681,23 +691,24 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
         ];
     }
 
-    public function save(int $id, int $version, array $input): int
+    public function save(int $id, int $version, array $input, string $actor = 'admin'): int
     {
-        return $this->access(true,static function(array &$s) use ($id,$version,$input): int {
+        $actor = starterRevisionActor($actor);
+        return $this->access(true,static function(array &$s) use ($id,$version,$input,$actor): int {
             if ($id === 0) {
-                return self::createJsonContent($s, $input);
+                return self::createJsonContent($s, $input, $actor);
             }
             foreach ($s['content'] as &$row) {
                 if ($row['id'] !== $id) { continue; }
                 if ($row['version'] !== $version) { break; }
-                self::saveJsonRevision($s,$row,$id,$version,$input);
+                self::saveJsonRevision($s,$row,$id,$version,$input,$actor);
                 return $id;
             }
             throw new StorageValidationException(STORAGE_REVISION_CONFLICT);
         });
     }
 
-    private static function saveJsonRevision(array &$s, array &$row, int $id, int $version, array $input): void
+    private static function saveJsonRevision(array &$s, array &$row, int $id, int $version, array $input, string $actor): void
     {
         self::assertClassicSlugAvailable($s,$id,(string)$input['slug']);
         $before = $row;
@@ -711,7 +722,7 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
         $s['cms_versions'][] = [
             'id'=>$versionId,'content_id'=>$id,'version_number'=>$version+1,'created_at'=>gmdate('c'),
             'change_summary'=>$summary,'snapshot'=>json_encode($snapshot,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),
-            'updated_by'=>'admin','published'=>$newPublished,
+            'updated_by'=>$actor,'published'=>$newPublished,
         ];
         if ($newPublished) {
             $record['published_version_id'] = $versionId;
@@ -723,7 +734,7 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
         $row = $record;
         self::addJsonSlugRedirect($s, $oldSlug, $input);
         $s['cms_working_drafts'][$id] = [
-            'content_id'=>$id,'base_version_id'=>$versionId,'snapshot'=>$snapshot,'updated_at'=>gmdate('c'),'updated_by'=>'admin','conflict_marker'=>'',
+            'content_id'=>$id,'base_version_id'=>$versionId,'snapshot'=>$snapshot,'updated_at'=>gmdate('c'),'updated_by'=>$actor,'conflict_marker'=>'',
         ];
     }
 
@@ -1876,7 +1887,7 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
         return $row !== false ? $row : null;
     }
 
-    private function createSqlContent(array $input): int
+    private function createSqlContent(array $input, string $actor): int
     {
         $this->assertClassicSlugAvailable(0,(string)$input['slug']);
         $r = starterRecord($input,0,1,'');
@@ -1886,14 +1897,13 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
         $snapshot = \HybridCms\Versions\normalizeSnapshot($input);
         $raw = json_encode($snapshot, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
         $v = $this->pdo->prepare(STORAGE_VERSION_INSERT);
-        $v->execute([$newId,1,gmdate('c'),'Erste Fassung angelegt',$raw,'admin',$input['status']==='published'?1:0]);
+        $v->execute([$newId,1,gmdate('c'),'Erste Fassung angelegt',$raw,$actor,$input['status']==='published'?1:0]);
         $versionId = (int)$this->pdo->lastInsertId();
         if ($input['status'] === 'published') {
             $u = $this->pdo->prepare(STORAGE_PUBLISHED_UPDATE);
             $u->execute([$versionId,$newId]);
         }
-        $d = $this->pdo->prepare(STORAGE_WORKING_DRAFT_INSERT);
-        $d->execute([$newId,$versionId,$raw,gmdate('c'),'admin']);
+        $this->saveSqlWorkingDraft($newId, $versionId, $raw, $actor);
         return $newId;
     }
 
@@ -1915,10 +1925,11 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
         }
     }
 
-    public function save(int $id, int $version, array $input): int
+    public function save(int $id, int $version, array $input, string $actor = 'admin'): int
     {
-        return $this->write(function() use ($id,$version,$input): int {
-            if ($id === 0) { return $this->createSqlContent($input); }
+        $actor = starterRevisionActor($actor);
+        return $this->write(function() use ($id,$version,$input,$actor): int {
+            if ($id === 0) { return $this->createSqlContent($input, $actor); }
             $existing = $this->editorPage($id);
             if ($existing === null || (int)$existing['version'] !== $version) {
                 throw new StorageValidationException(STORAGE_REVISION_CONFLICT);
@@ -1936,19 +1947,19 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
             $raw = json_encode($snapshot, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
             $summary = \HybridCms\Diff\changeSummary($existing,$input);
             $v = $this->pdo->prepare(STORAGE_VERSION_INSERT);
-            $v->execute([$id,$version+1,gmdate('c'),$summary,$raw,'admin',$input['status']==='published'?1:0]);
+            $v->execute([$id,$version+1,gmdate('c'),$summary,$raw,$actor,$input['status']==='published'?1:0]);
             $versionId = (int)$this->pdo->lastInsertId();
             if ($input['status'] === 'published') {
                 $u = $this->pdo->prepare(STORAGE_PUBLISHED_UPDATE);
                 $u->execute([$versionId,$id]);
             }
-            $this->saveSqlWorkingDraft($id,$versionId,$raw);
+            $this->saveSqlWorkingDraft($id,$versionId,$raw,$actor);
             $this->addSqlSlugRedirect($oldSlug, $input);
             return $id;
         });
     }
 
-    private function saveSqlWorkingDraft(int $id, int $versionId, string $raw): void
+    private function saveSqlWorkingDraft(int $id, int $versionId, string $raw, string $actor): void
     {
         if ($this->mysql) {
             $d = $this->pdo->prepare(
@@ -1961,7 +1972,7 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
                 . 'ON CONFLICT(content_id) DO UPDATE SET base_version_id=excluded.base_version_id,snapshot=excluded.snapshot,updated_at=excluded.updated_at,updated_by=excluded.updated_by,conflict_marker=\'\''
             );
         }
-        $d->execute([$id,$versionId,$raw,gmdate('c'),'admin']);
+        $d->execute([$id,$versionId,$raw,gmdate('c'),$actor]);
     }
 
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
