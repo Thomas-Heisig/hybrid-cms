@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require __DIR__ . '/../app/starter.php';
+require_once __DIR__ . '/../app/accessibility.php';
 starter_headers(true);
 
 function starter_action(string $action): void
@@ -14,6 +15,9 @@ try {
     session_name('STARTERCMS');
     $authenticated = starter_authenticated();
     $error = '';
+    $releaseHtml = '';
+    $releaseReport = null;
+    $manualChecks = ['keyboard' => false, 'focus' => false, 'mobile' => false];
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         check_csrf();
         $action = $_POST['action'] ?? '';
@@ -35,6 +39,21 @@ try {
             $_SESSION = [];
             session_destroy();
             redirect('admin.php');
+        } elseif ($action === 'release-check' && $authenticated) {
+            try {
+                $releaseHtml = starter_text($_POST, 'release_html', 65536);
+                $postedChecks = $_POST['manual_checks'] ?? [];
+                if (!is_array($postedChecks)) {
+                    throw new InvalidArgumentException('Die Auswahl der manuellen Tests ist ungültig.');
+                }
+                foreach (array_keys($manualChecks) as $key) {
+                    $manualChecks[$key] = ($postedChecks[$key] ?? null) === 'done';
+                }
+                $releaseReport = \HybridCms\Accessibility\analyzeHtml($releaseHtml);
+            } catch (InvalidArgumentException $problem) {
+                http_response_code(422);
+                $error = $problem->getMessage();
+            }
         } elseif ($action === 'save' && $authenticated) {
             try {
                 $title = starter_text($_POST,'title',180);
@@ -75,6 +94,13 @@ try {
             $item = $store->editorPage($filter);
         }
         $item = $item ?: ['id'=>0,'title'=>'','excerpt'=>'','body'=>'','type'=>'page','status'=>'draft','slug'=>'','version'=>1]; ?>
+<?php
+        if ($releaseReport === null && $releaseHtml === '') {
+            $releaseHtml = '<h1>' . h($item['title']) . '</h1>';
+            if ($item['excerpt'] !== '') { $releaseHtml .= '<p>' . h($item['excerpt']) . '</p>'; }
+            $releaseHtml .= render_body($item['body'], $item['body_format'] ?? 'plain');
+        }
+?>
 <form method="post" class="starter-form"><?php starter_action('logout'); ?><button>Abmelden</button></form>
 <h2>Inhalte bearbeiten</h2>
 <p><a href="admin.php">Neuer Entwurf</a></p>
@@ -100,6 +126,71 @@ try {
 <label>Sichtbarkeit<select name="status"><option value="draft" <?= $item['status']==='draft' ? 'selected' : '' ?>>Entwurf</option><option value="published" <?= $item['status']==='published' ? 'selected' : '' ?>>Veröffentlicht</option></select></label>
 <button>Speichern</button>
 </form>
+<section class="release-check" id="freigabecheck" aria-labelledby="freigabecheck-title">
+<h2 id="freigabecheck-title">Freigabecheck: Barrierefreiheit &amp; Vorschau</h2>
+<p>Der HTML-Ausschnitt ist mit der zuletzt gespeicherten Fassung vorbefüllt. Passe ihn bei ungespeicherten Änderungen an. Er wird nur für diese Prüfung verwendet und nicht gespeichert. Die automatische Prüfung gibt konkrete Hinweise, aber keine Konformitätsaussage.</p>
+<form method="post" class="starter-form">
+<?php starter_action('release-check'); ?>
+<label>HTML-Ausschnitt<textarea name="release_html" rows="12" maxlength="65536"><?= h($releaseHtml) ?></textarea></label>
+<fieldset class="release-manual-tests">
+<legend>Manuelle Tests (erst nach tatsächlichem Test markieren)</legend>
+<label><input type="checkbox" name="manual_checks[keyboard]" value="done" <?= $manualChecks['keyboard'] ? 'checked' : '' ?>> Tastaturbedienung</label>
+<label><input type="checkbox" name="manual_checks[focus]" value="done" <?= $manualChecks['focus'] ? 'checked' : '' ?>> Fokusreihenfolge und sichtbarer Fokus</label>
+<label><input type="checkbox" name="manual_checks[mobile]" value="done" <?= $manualChecks['mobile'] ? 'checked' : '' ?>> Mobilansicht</label>
+</fieldset>
+<button>Prüfen und Vorschau anzeigen</button>
+</form>
+<?php if ($releaseReport instanceof \HybridCms\Accessibility\Report): ?>
+<section class="release-results" aria-labelledby="release-results-title" aria-live="polite">
+<h3 id="release-results-title">Automatische Befunde</h3>
+<p>Diese Hinweise ersetzen keine manuelle Prüfung und belegen keine Barrierefreiheit oder WCAG-Konformität.</p>
+<?php if ($releaseReport->findings === []): ?>
+<p>Für die geprüften Merkmale wurden keine automatischen Auffälligkeiten gefunden.</p>
+<?php else: ?>
+<ul class="release-findings">
+<?php foreach ($releaseReport->findings as $finding): ?>
+<li>
+<span class="release-severity release-severity--<?= h($finding->severity->value) ?>"><?= h(match ($finding->severity) {
+    \HybridCms\Accessibility\Severity::error => 'Fehler',
+    \HybridCms\Accessibility\Severity::warning => 'Prüfen',
+    \HybridCms\Accessibility\Severity::info => 'Hinweis',
+}) ?></span>
+<strong><?= h($finding->element) ?>:</strong> <?= h($finding->message) ?>
+<p>Vorschlag: <?= h($finding->fixHint) ?></p>
+</li>
+<?php endforeach; ?>
+</ul>
+<?php endif; ?>
+<h3>Bilder im Ausschnitt</h3>
+<?php if ($releaseReport->images === []): ?>
+<p>Keine Bilder gefunden.</p>
+<?php else: ?>
+<ul class="release-images">
+<?php foreach ($releaseReport->images as $image): ?>
+<li>
+<strong>Bild <?= (int) $image->index ?>:</strong>
+<?= h(match ($image->role) {
+    \HybridCms\Accessibility\ImageRole::informative => 'informativ',
+    \HybridCms\Accessibility\ImageRole::decorative => 'dekorativ',
+    \HybridCms\Accessibility\ImageRole::needsReview => 'Einordnung offen',
+}) ?>;
+Alt-Text: <?= h(match ($image->altStatus) {
+    'provided' => 'vorhanden („' . $image->altText . '“)',
+    'empty' => 'leer (alt="")',
+    'whitespace' => 'besteht nur aus Leerzeichen',
+    default => 'fehlt',
+}) ?>.
+<?php if ($image->source !== ''): ?><code><?= h($image->source) ?></code><?php endif; ?>
+</li>
+<?php endforeach; ?>
+</ul>
+<?php endif; ?>
+<h3>Sanitisierte Vorschau</h3>
+<div class="release-preview"><?= \HybridCms\Accessibility\renderSafePreview($releaseHtml) ?></div>
+<p>Aktive Inhalte und externe Bildquellen werden in der Vorschau nicht geladen.</p>
+</section>
+<?php endif; ?>
+</section>
 <?php
     }
     starter_end();

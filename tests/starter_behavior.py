@@ -94,6 +94,9 @@ def cli(root, env, php, args, data=None, success=True):
 def fixture_environment(backend):
     # Avoid inheriting connection targets, proxies, PHP overrides or credentials.
     env = {name: os.environ[name] for name in ("PATH", "LANG", "LC_ALL") if name in os.environ}
+    if os.name == "nt":
+        env.update({name: os.environ[name] for name in ("SystemRoot", "WINDIR", "TEMP", "TMP")
+                    if name in os.environ})
     if backend != "mariadb":
         return env
     check(os.environ.get("HYBRID_CMS_TEST_DATABASE") == "ephemeral-mariadb",
@@ -214,7 +217,29 @@ def exercise(root, sessions, env, php, backend):
 
         writer = Browser(base)
         writer.sign_in(password)
+        checker_form = writer.request("admin.php")
+        check(checker_form[0] == 200 and 'Freigabecheck: Barrierefreiheit' in checker_form[1],
+              "Authenticated editor does not show the accessibility release check")
+        checked = writer.request("admin.php", {
+            "action": "release-check",
+            "csrf": get_csrf(checker_form),
+            "release_html": '<h1>Freigabe</h1><h3>Kapitel</h3><a href="/kontakt">Hier klicken</a>'
+                            '<img src="diagramm.png" data-a11y-purpose="informative" alt="">'
+                            '<img src="ornament.png" alt="">',
+            "manual_checks[keyboard]": "done",
+        })
+        check(checked[0] == 200, "Release check returned an unexpected HTTP status")
+        for expected in ("überspringt die vorherige Überschriftenebene",
+                         "beschreibt das Ziel nicht ausreichend",
+                         "benötigt einen aussagekräftigen Alt-Text",
+                         'name="manual_checks[keyboard]" value="done" checked'):
+            check(expected in checked[1], f"Release check omitted an expected result: {expected}")
+        check(re.search(r"Bild 2:</strong>\s*dekorativ", checked[1]) is not None,
+              "Release check omitted decorative image classification")
+        check("keine Konformitätsaussage" in checked[1] and "Bildvorschau nicht geladen" in checked[1],
+              "Release preview omitted its limitations or safe image placeholder")
         initial_editor = writer.editor()
+        check(initial_editor["id"] == 0, "Running a release check unexpectedly saved content")
         rejected_csrf = writer.request("admin.php", save_form(initial_editor, csrf=""))
         check(rejected_csrf[0] == 403, "Editor accepted a write without a CSRF token")
         created = writer.request("admin.php", save_form(initial_editor))

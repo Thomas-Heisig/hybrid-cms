@@ -1,0 +1,444 @@
+<?php
+declare(strict_types=1);
+
+namespace HybridCms\Accessibility;
+
+use DOMDocument;
+use DOMElement;
+use DOMNode;
+use DOMXPath;
+use InvalidArgumentException;
+
+enum Severity: string
+{
+    case error = 'error';
+    case warning = 'warning';
+    case info = 'info';
+}
+
+enum ImageRole: string
+{
+    case informative = 'informative';
+    case decorative = 'decorative';
+    case needsReview = 'needs-review';
+}
+
+final readonly class Finding
+{
+    public function __construct(
+        public Severity $severity,
+        public string $element,
+        public string $message,
+        public string $fixHint,
+    ) {}
+}
+
+final readonly class ImageReview
+{
+    public function __construct(
+        public int $index,
+        public ImageRole $role,
+        public string $altStatus,
+        public string $altText,
+        public string $source,
+    ) {}
+}
+
+final readonly class Report
+{
+    /**
+     * @param list<Finding> $findings
+     * @param list<ImageReview> $images
+     */
+    public function __construct(public array $findings, public array $images) {}
+}
+
+function parseFragment(string $html): DOMElement
+{
+    if (strlen($html) > 65536) {
+        throw new InvalidArgumentException('Der HTML-Ausschnitt darf höchstens 65536 Bytes umfassen.');
+    }
+
+    $marker = bin2hex(random_bytes(12));
+    $document = new DOMDocument('1.0', 'UTF-8');
+    $previous = libxml_use_internal_errors(true);
+    try {
+        $loaded = $document->loadHTML(
+            '<?xml encoding="UTF-8"><!doctype html><html><body><main data-release-check-root="' .
+                $marker . '">' . $html . '</main></body></html>',
+            LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING,
+        );
+    } finally {
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+    }
+    if (!$loaded) {
+        throw new InvalidArgumentException('Der HTML-Ausschnitt konnte nicht gelesen werden.');
+    }
+
+    $matches = (new DOMXPath($document))->query('//*[@data-release-check-root="' . $marker . '"]');
+    $root = $matches?->item(0);
+    if (!$root instanceof DOMElement) {
+        throw new InvalidArgumentException('Der HTML-Ausschnitt konnte nicht gelesen werden.');
+    }
+    return $root;
+}
+
+/**
+ * @return list<DOMElement>
+ */
+function elements(DOMElement $root, string $tag): array
+{
+    $result = [];
+    foreach ($root->getElementsByTagName($tag) as $element) {
+        if ($element instanceof DOMElement) {
+            $result[] = $element;
+        }
+    }
+    return $result;
+}
+
+/**
+ * @return list<Finding>
+ */
+function checkHeadingOrder(string $html): array
+{
+    $root = parseFragment($html);
+    $headings = [];
+    foreach ($root->getElementsByTagName('*') as $element) {
+        if ($element instanceof DOMElement && preg_match('/\Ah([1-6])\z/i', $element->tagName, $match)) {
+            $headings[] = ['element' => $element, 'level' => (int)$match[1]];
+        }
+    }
+
+    $h1Count = count(array_filter($headings, static fn(array $heading): bool => $heading['level'] === 1));
+    $findings = [];
+    if ($h1Count !== 1) {
+        $findings[] = new Finding(
+            Severity::error,
+            'h1',
+            $h1Count === 0
+                ? 'Es wurde keine H1-Überschrift gefunden; genau eine ist vorgesehen.'
+                : "Es wurden $h1Count H1-Überschriften gefunden; genau eine ist vorgesehen.",
+            'Formuliere eine H1 als Hauptüberschrift und verwende für untergeordnete Abschnitte H2 bis H6.',
+        );
+    }
+
+    if ($headings !== [] && $headings[0]['level'] !== 1) {
+        $findings[] = new Finding(
+            Severity::warning,
+            $headings[0]['element']->tagName,
+            'Die erste Überschrift ist keine H1.',
+            'Beginne den geprüften Inhaltsausschnitt mit seiner Hauptüberschrift als H1.',
+        );
+    }
+
+    $previousLevel = null;
+    $counts = [];
+    foreach ($headings as $heading) {
+        $level = $heading['level'];
+        $counts[$level] = ($counts[$level] ?? 0) + 1;
+        if ($previousLevel !== null && $level > $previousLevel + 1) {
+            $findings[] = new Finding(
+                Severity::error,
+                'h' . $level . ' #' . $counts[$level],
+                "H$level überspringt die vorherige Überschriftenebene H$previousLevel.",
+                'Füge die fehlende Ebene ein oder wähle die passende Überschriftsebene.',
+            );
+        }
+        $previousLevel = $level;
+    }
+    return $findings;
+}
+
+function normalizedText(string $text): string
+{
+    return trim(preg_replace('/\s+/u', ' ', $text) ?? $text);
+}
+
+function linkLabel(DOMElement $link, DOMElement $root): string
+{
+    $label = normalizedText($link->getAttribute('aria-label'));
+    if ($label !== '') {
+        return $label;
+    }
+
+    $labelledByValue = trim($link->getAttribute('aria-labelledby'));
+    $labelledBy = $labelledByValue === '' ? [] : (preg_split('/\s+/', $labelledByValue) ?: []);
+    if ($labelledBy !== []) {
+        $parts = [];
+        foreach ($root->getElementsByTagName('*') as $element) {
+            if ($element instanceof DOMElement && in_array($element->getAttribute('id'), $labelledBy, true)) {
+                $parts[] = $element->textContent;
+            }
+        }
+        $label = normalizedText(implode(' ', $parts));
+        if ($label !== '') {
+            return $label;
+        }
+    }
+
+    $label = normalizedText($link->textContent);
+    if ($label !== '') {
+        return $label;
+    }
+
+    $imageLabels = [];
+    foreach ($link->getElementsByTagName('img') as $image) {
+        if ($image instanceof DOMElement && $image->hasAttribute('alt')) {
+            $alt = normalizedText($image->getAttribute('alt'));
+            if ($alt !== '') {
+                $imageLabels[] = $alt;
+            }
+        }
+    }
+    return normalizedText(implode(' ', $imageLabels));
+}
+
+/**
+ * @return list<Finding>
+ */
+function checkLinkTexts(string $html): array
+{
+    $root = parseFragment($html);
+    $findings = [];
+    $weakLabels = [
+        'hier', 'hier klicken', 'klicken sie hier', 'mehr', 'mehr erfahren', 'weiter',
+        'weiterlesen', 'click here', 'here', 'more', 'read more', 'link',
+    ];
+    foreach (elements($root, 'a') as $index => $link) {
+        $label = linkLabel($link, $root);
+        $element = 'a #' . ($index + 1);
+        if ($label === '') {
+            $findings[] = new Finding(
+                Severity::error,
+                $element,
+                'Der Link hat keinen erkennbaren Linktext.',
+                'Ergänze einen kurzen Linktext, der Ziel oder Zweck des Links benennt.',
+            );
+            continue;
+        }
+
+        if (in_array(mb_strtolower($label, 'UTF-8'), $weakLabels, true)) {
+            $findings[] = new Finding(
+                Severity::warning,
+                $element,
+                'Der Linktext „' . $label . '“ beschreibt das Ziel nicht ausreichend.',
+                'Ersetze den allgemeinen Text durch eine aussagekräftige Ziel- oder Aktionsbeschreibung.',
+            );
+        }
+    }
+    return $findings;
+}
+
+function inspectImage(DOMElement $image, int $index): ImageReview
+{
+    $hasAlt = $image->hasAttribute('alt');
+    $alt = $hasAlt ? $image->getAttribute('alt') : '';
+    $altStatus = !$hasAlt ? 'missing' : ($alt === '' ? 'empty' : (trim($alt) === '' ? 'whitespace' : 'provided'));
+    $purpose = strtolower($image->getAttribute('data-a11y-purpose'));
+    $role = strtolower($image->getAttribute('role'));
+    $hidden = strtolower($image->getAttribute('aria-hidden')) === 'true';
+
+    if ($purpose === 'informative') {
+        $classification = ImageRole::informative;
+    } elseif ($purpose === 'decorative') {
+        $classification = ImageRole::decorative;
+    } elseif (in_array($role, ['presentation', 'none'], true) || $hidden || $altStatus === 'empty') {
+        $classification = ImageRole::decorative;
+    } elseif ($altStatus === 'provided') {
+        $classification = ImageRole::informative;
+    } else {
+        $classification = ImageRole::needsReview;
+    }
+
+    return new ImageReview($index, $classification, $altStatus, $alt, $image->getAttribute('src'));
+}
+
+/**
+ * The role is inferred from explicit review metadata or the alt attribute; a person
+ * still needs to confirm whether the image is informative in its actual context.
+ *
+ * @return list<ImageReview>
+ */
+function classifyImages(string $html): array
+{
+    $images = [];
+    foreach (elements(parseFragment($html), 'img') as $index => $image) {
+        $images[] = inspectImage($image, $index + 1);
+    }
+    return $images;
+}
+
+/**
+ * @param list<ImageReview> $images
+ * @return list<Finding>
+ */
+function imageFindings(array $images): array
+{
+    $findings = [];
+    foreach ($images as $image) {
+        $element = 'img #' . $image->index;
+        if ($image->role === ImageRole::informative && $image->altStatus !== 'provided') {
+            $findings[] = new Finding(
+                Severity::error,
+                $element,
+                'Das informative Bild benötigt einen aussagekräftigen Alt-Text.',
+                'Beschreibe knapp die für den Inhalt relevante Bildinformation; keine Dateinamen oder „Bild von“ verwenden.',
+            );
+        } elseif ($image->role === ImageRole::decorative && $image->altStatus !== 'empty') {
+            $findings[] = new Finding(
+                Severity::error,
+                $element,
+                'Ein dekoratives Bild muss mit einem leeren alt-Attribut (alt="") ausgegeben werden.',
+                'Setze alt="" und entferne ein widersprüchliches data-a11y-purpose, falls das Bild doch informativ ist.',
+            );
+        } elseif ($image->role === ImageRole::needsReview) {
+            $findings[] = new Finding(
+                Severity::warning,
+                $element,
+                'Die Bildfunktion ist unklar; der Alt-Text fehlt oder besteht nur aus Leerzeichen.',
+                'Entscheide im Bildkontext: informativ mit aussagekräftigem Alt-Text oder dekorativ mit alt="".',
+            );
+        } elseif ($image->role === ImageRole::informative) {
+            $findings[] = new Finding(
+                Severity::info,
+                $element,
+                'Alt-Text ist vorhanden; seine Relevanz muss im Bildkontext geprüft werden.',
+                'Bestätige manuell, dass der Alt-Text Zweck und wichtige Information des Bildes vermittelt.',
+            );
+        } else {
+            $findings[] = new Finding(
+                Severity::info,
+                $element,
+                'Das Bild ist als dekorativ markiert und hat einen leeren Alt-Text.',
+                'Prüfe manuell, dass das Bild keine Information oder Funktion vermittelt.',
+            );
+        }
+    }
+    return $findings;
+}
+
+function analyzeHtml(string $html): Report
+{
+    $images = classifyImages($html);
+    return new Report(
+        [...checkHeadingOrder($html), ...checkLinkTexts($html), ...imageFindings($images)],
+        $images,
+    );
+}
+
+function safePreviewHref(string $href): ?string
+{
+    $href = trim($href);
+    if ($href === '' || preg_match('/[\x00-\x20\x7f\\\\]/', $href) || str_starts_with($href, '//')) {
+        return null;
+    }
+    $scheme = parse_url($href, PHP_URL_SCHEME);
+    if ($scheme === null) {
+        return $href;
+    }
+    if (!in_array(strtolower($scheme), ['http', 'https', 'mailto', 'tel'], true)) {
+        return null;
+    }
+    if (in_array(strtolower($scheme), ['http', 'https'], true)) {
+        $parts = parse_url($href);
+        if (!is_array($parts) || isset($parts['user']) || isset($parts['pass'])) {
+            return null;
+        }
+    }
+    return $href;
+}
+
+function escapePreview(string $value): string
+{
+    return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+function imagePlaceholder(ImageReview $image): string
+{
+    $role = match ($image->role) {
+        ImageRole::informative => 'Informativ',
+        ImageRole::decorative => 'Dekorativ',
+        ImageRole::needsReview => 'Einordnung offen',
+    };
+    $altStatus = match ($image->altStatus) {
+        'provided' => 'Alt-Text vorhanden: „' . $image->altText . '“',
+        'empty' => 'Alt-Text leer (alt="")',
+        'whitespace' => 'Alt-Text enthält nur Leerzeichen',
+        default => 'Alt-Text fehlt',
+    };
+    $source = $image->source === '' ? 'Quelle fehlt' : $image->source;
+    return '<figure class="release-image-card"><div class="release-image-placeholder" aria-hidden="true">Bildvorschau nicht geladen</div>' .
+        '<figcaption><strong>Bild ' . $image->index . ': ' . $role . '</strong><br>' .
+        escapePreview($altStatus) . '<br><code>' . escapePreview($source) . '</code></figcaption></figure>';
+}
+
+/**
+ * @param list<DOMNode> $nodes
+ */
+function renderPreviewNodes(array $nodes, int &$imageIndex): string
+{
+    $output = '';
+    $allowed = [
+        'a', 'article', 'blockquote', 'br', 'dd', 'div', 'dl', 'dt', 'em', 'figcaption', 'figure',
+        'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'img', 'li', 'ol', 'p', 'section', 'small',
+        'span', 'strong', 'sub', 'sup', 'table', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr', 'ul',
+    ];
+    $blocked = ['base', 'embed', 'form', 'iframe', 'link', 'meta', 'object', 'script', 'style', 'svg', 'template'];
+
+    foreach ($nodes as $node) {
+        if ($node->nodeType === XML_TEXT_NODE) {
+            $output .= escapePreview($node->nodeValue ?? '');
+            continue;
+        }
+        if (!$node instanceof DOMElement) {
+            continue;
+        }
+        $tag = strtolower($node->tagName);
+        if (in_array($tag, $blocked, true)) {
+            continue;
+        }
+        if ($tag === 'img') {
+            $output .= imagePlaceholder(inspectImage($node, ++$imageIndex));
+            continue;
+        }
+        $children = [];
+        foreach ($node->childNodes as $child) {
+            $children[] = $child;
+        }
+        $inner = renderPreviewNodes($children, $imageIndex);
+        if (!in_array($tag, $allowed, true)) {
+            $output .= $inner;
+            continue;
+        }
+        $attributes = '';
+        $id = $node->getAttribute('id');
+        if ($id !== '' && preg_match('/\A[A-Za-z][A-Za-z0-9_.:-]*\z/D', $id)) {
+            $attributes .= ' id="' . escapePreview($id) . '"';
+        }
+        if ($tag === 'a') {
+            $href = safePreviewHref($node->getAttribute('href'));
+            if ($href !== null) {
+                $attributes .= ' href="' . escapePreview($href) . '"';
+            }
+        }
+        if ($tag === 'br' || $tag === 'hr') {
+            $output .= '<' . $tag . $attributes . '>';
+        } else {
+            $output .= '<' . $tag . $attributes . '>' . $inner . '</' . $tag . '>';
+        }
+    }
+    return $output;
+}
+
+function renderSafePreview(string $html): string
+{
+    $root = parseFragment($html);
+    $children = [];
+    foreach ($root->childNodes as $child) {
+        $children[] = $child;
+    }
+    $imageIndex = 0;
+    return renderPreviewNodes($children, $imageIndex);
+}
