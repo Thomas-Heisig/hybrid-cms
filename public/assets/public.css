@@ -45,6 +45,12 @@ body.starter a:hover{color:var(--pub-primary-dark)}
 body.starter img{max-width:100%}
 body.starter h1,body.starter h2,body.starter h3{font-family:var(--pub-serif);font-weight:400;letter-spacing:-.02em;line-height:1.15}
 body.starter :focus-visible{outline:3px solid #b47716;outline-offset:3px}
+.starter .public-search{display:flex;flex-wrap:wrap;align-items:end;gap:.75rem;margin:1.5rem 0}
+.starter .public-search label{font-weight:650}
+.starter .public-search input,.starter .public-search select,.starter .public-search button{
+  font:inherit;padding:.55rem .75rem;border:1px solid var(--pub-line-strong);border-radius:var(--pub-radius-sm);background:var(--pub-surface);color:var(--pub-ink)
+}
+.starter .public-search button{background:var(--pub-primary);color:#fff;border-color:var(--pub-primary);cursor:pointer}
 
 /* Header: same dark sidebar tone as the backend brand, light surface bar. */
 .starter .header{

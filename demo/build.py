@@ -69,6 +69,9 @@ def export_html(source):
     require(source.count('<a href="admin.php">Redaktion</a>') == 1,
             "Unerwarteter Redaktionslink im Fußbereich.")
     source = source.replace('<a href="admin.php">Redaktion</a>', "")
+    require(source.count('<a href="suche">Suche</a>') == 2,
+            "Unerwartete Suchlinks in der öffentlichen Ansicht.")
+    source = source.replace('<a href="suche">Suche</a>', "")
     source = source.replace('href="index.php"', 'href="index.html"')
     source = source.replace('href="topics.php"', 'href="themen.html"')
     for kind, path in CATALOG.items():

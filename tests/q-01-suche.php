@@ -1,0 +1,102 @@
+<?php
+declare(strict_types=1);
+
+if (PHP_SAPI !== 'cli' || getenv('HYBRID_CMS_SEARCH_FIXTURE') !== '1') {
+    exit("Nur für isolierte Testinstallationen.\n");
+}
+require __DIR__ . '/../app/search.php';
+
+use function HybridCms\Search\buildSearchIndex;
+use function HybridCms\Search\listSearchableDetailUrls;
+use function HybridCms\Search\searchByTopic;
+use function HybridCms\Search\searchContent;
+
+function checkSearch(bool $condition, string $message): void
+{
+    if (!$condition) { throw new LogicException($message); }
+}
+
+$store = starterStorage();
+$mode = $argv[1] ?? '';
+if ($mode === 'seed') {
+    $topic = $store->saveStructuredItem(0, 0, [
+        'type'=>'topic', 'status'=>'published', 'slug'=>'natur', 'title'=>'Natur',
+        'summary'=>'', 'body'=>'',
+    ], []);
+    $other = $store->saveStructuredItem(0, 0, [
+        'type'=>'topic', 'status'=>'published', 'slug'=>'technik', 'title'=>'Technik',
+        'summary'=>'', 'body'=>'',
+    ], []);
+    $hiddenTopic = $store->saveStructuredItem(0, 0, [
+        'type'=>'topic', 'status'=>'draft', 'slug'=>'privates-thema', 'title'=>'GEHEIMES THEMA',
+        'summary'=>'', 'body'=>'',
+    ], []);
+    $store->saveStructuredItem(0, 0, [
+        'type'=>'chapter', 'status'=>'published', 'slug'=>'kapitel-natur', 'title'=>'Ökologie',
+        'summary'=>'', 'body'=>'Die Bäume wachsen im Wald.',
+    ], ['belongsTo'=>[$topic, $hiddenTopic]]);
+    $store->saveStructuredItem(0, 0, [
+        'type'=>'chapter', 'status'=>'published', 'slug'=>'kapitel-technik', 'title'=>'Technik',
+        'summary'=>'', 'body'=>'Die Bäume stehen hier ebenfalls.',
+    ], ['belongsTo'=>[$other]]);
+    $store->saveStructuredItem(0, 0, [
+        'type'=>'chapter', 'status'=>'draft', 'slug'=>'privates-kapitel', 'title'=>'GEHEIMER ENTWURF',
+        'summary'=>'', 'body'=>'Die Bäume sind geheim.',
+    ], ['belongsTo'=>[$topic]]);
+    for ($i = 0; $i < 52; $i++) {
+        $store->save(0, 0, [
+            'type'=>'page', 'status'=>'published', 'slug'=>'klassisch-' . $i,
+            'title'=>'Klassische Seite ' . $i, 'excerpt'=>'', 'body'=>$i === 0 ? 'KlassischesSuchwort' : 'Inhalt',
+        ]);
+    }
+    echo "seeded\n";
+    exit;
+}
+
+$chapter = $store->structuredItemBySlug('kapitel-natur', false);
+checkSearch($chapter !== null, 'Kapitel fehlt.');
+if ($mode === 'draft') {
+    $store->saveStructuredItem($chapter->id, $chapter->version, [
+        'type'=>'chapter', 'status'=>'draft', 'slug'=>'kapitel-natur', 'title'=>'NEUER GEHEIMER TITEL',
+        'summary'=>'', 'body'=>'NEUER GEHEIMER TEXT',
+    ], []);
+} elseif ($mode === 'withdraw') {
+    $store->saveStructuredItem($chapter->id, $chapter->version, ['status'=>'withdrawn'], []);
+} elseif ($mode !== 'check') {
+    throw new LogicException('Unbekannter Testschritt.');
+}
+
+$index = buildSearchIndex();
+$serialized = json_encode($index, JSON_THROW_ON_ERROR);
+checkSearch(!str_contains($serialized, 'GEHEIM') && !str_contains($serialized, 'privates-thema'),
+    'Private Inhalte oder Beziehungen im Index.');
+checkSearch(count(searchContent('KlassischesSuchwort')['results']) === 1,
+    'Klassische Inhalte jenseits der 50er-Grenze fehlen.');
+checkSearch(searchContent('')['results'] === [] && searchContent('')['message'] !== ''
+    && searchContent('x')['results'] === [] && searchContent('x')['message'] !== '',
+    'Leere und kurze Anfragen müssen eine Meldung liefern.');
+checkSearch(searchContent('nichts-gefunden')['results'] === []
+    && searchContent('nichts-gefunden')['message'] !== '', 'Leerergebnis fehlt.');
+checkSearch(searchContent('GEHEIMER ENTWURF')['results'] === [], 'Entwurf in Textsuche.');
+checkSearch(!str_contains(json_encode(searchContent('Baeume'), JSON_THROW_ON_ERROR), 'GEHEIM'),
+    'Entwurf oder privates Thema in Treffern oder Facetten.');
+$text = searchContent('baeume');
+$topic = searchByTopic('natur');
+$combined = searchContent('BÄUME', ['topic'=>'natur']);
+if ($mode === 'withdraw') {
+    checkSearch(count($text['results']) === 1 && $topic['results'] === [] && $combined['results'] === [],
+        'Zurückgezogenes Kapitel bleibt suchbar.');
+    checkSearch(!in_array('structured.php?slug=kapitel-natur', listSearchableDetailUrls(), true),
+        'Zurückgezogene Detailseite bleibt in URL-Liste.');
+} else {
+    checkSearch(count($text['results']) === 2 && count($topic['results']) === 1
+        && count($combined['results']) === 1 && $combined['results'][0]['title'] === 'Ökologie',
+        'Text-, Themen- oder kombinierte Suche falsch.');
+    checkSearch(array_column($text['facets'], 'count', 'slug') === ['natur'=>1, 'technik'=>1],
+        'Facetten zählen nicht ausschließlich öffentliche Treffer.');
+    checkSearch(searchByTopic('natur', ['query'=>'baeume'])['results'] === $combined['results'],
+        'Kombination über Themensuche liefert andere Treffer.');
+    checkSearch(in_array('structured.php?slug=kapitel-natur', listSearchableDetailUrls(), true),
+        'Veröffentlichte Detailseite fehlt in URL-Liste.');
+}
+echo "$mode passed\n";

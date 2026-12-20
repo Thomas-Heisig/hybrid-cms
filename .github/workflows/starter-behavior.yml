@@ -33,6 +33,7 @@ jobs:
         run: |
           python3 tests/starter_behavior.py --backend "$BACKEND"
           python3 tests/content-relations.py --backend "$BACKEND"
+          python3 tests/q-01-suche.py --backend "$BACKEND"
 
   mariadb:
     name: Starter / MariaDB

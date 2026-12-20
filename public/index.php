@@ -17,6 +17,10 @@ try {
     if ($prefix !== '' && ($requestPath === $prefix || str_starts_with($requestPath, $mount))) {
         $requestPath = substr($requestPath, strlen($prefix)) ?: '/';
     }
+    if ($requestPath === '/suche') {
+        require __DIR__ . '/suche.php';
+        exit;
+    }
     $query = parse_url($uri, PHP_URL_QUERY);
     $isHome = $slug === null && in_array($requestPath, ['/', '/index.php'], true);
     if ($page === null && in_array($_SERVER['REQUEST_METHOD'] ?? '', ['GET','HEAD'], true) &&
