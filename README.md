@@ -36,7 +36,7 @@ Redaktion: http://127.0.0.1:8000/admin.php
 
 Zuerst einen Entwurf erstellen. Erst die Wahl „Veröffentlicht“ und Speichern macht ihn auf der Startseite und unter seiner Adresse sichtbar. Kein Standardkonto; Passwort nur an einer privaten Konsole festlegen. PHP-Entwicklungsserver nicht öffentlich verwenden.
 
-Nur `public/` darf der Dokumentenstamm sein. `app/`, `bin/` und `var/` bleiben außerhalb. Datenbank, Medien, Anmeldedaten und Sicherungen nicht in Git einchecken. Vor Veröffentlichung pro Site u. a. TLS, Redaktion/Backups und Rechtstexte prüfen. Dieser Starter liefert noch keine fertige Multisite-, Rollen-, Medien- oder Audit-Verwaltung.
+Nur `public/` darf der Dokumentenstamm sein. `app/`, `bin/` und `var/` bleiben außerhalb. Datenbank, Medien, Anmeldedaten und Sicherungen nicht in Git einchecken. Die Redaktion verlangt HTTPS; HTTP ist nur mit dem lokal gebundenen PHP-Entwicklungsserver und lokalem Zugriff erlaubt. Bei TLS-Terminierung an einem Proxy muss der Webserver HTTPS gegenüber PHP korrekt ausweisen; weitergeleitete HTTP-Header werden nicht vertraut. Vor Veröffentlichung pro Site u. a. TLS, Redaktion/Backups und Rechtstexte prüfen. Dieser Starter liefert noch keine fertige Multisite-, Rollen-, Medien- oder Audit-Verwaltung.
 
 ## Öffentliche Lese-Demo
 

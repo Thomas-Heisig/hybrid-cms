@@ -163,26 +163,12 @@ function normalizedText(string $text): string
 function linkLabel(DOMElement $link, DOMElement $root): string
 {
     $label = normalizedText($link->getAttribute('aria-label'));
-    if ($label !== '') {
-        return $label;
+    if ($label === '') {
+        $label = labelledByText($link, $root);
     }
-
-    $labelledByValue = trim($link->getAttribute('aria-labelledby'));
-    $labelledBy = $labelledByValue === '' ? [] : (preg_split('/\s+/', $labelledByValue) ?: []);
-    if ($labelledBy !== []) {
-        $parts = [];
-        foreach ($root->getElementsByTagName('*') as $element) {
-            if ($element instanceof DOMElement && in_array($element->getAttribute('id'), $labelledBy, true)) {
-                $parts[] = $element->textContent;
-            }
-        }
-        $label = normalizedText(implode(' ', $parts));
-        if ($label !== '') {
-            return $label;
-        }
+    if ($label === '') {
+        $label = normalizedText($link->textContent);
     }
-
-    $label = normalizedText($link->textContent);
     if ($label !== '') {
         return $label;
     }
@@ -197,6 +183,24 @@ function linkLabel(DOMElement $link, DOMElement $root): string
         }
     }
     return normalizedText(implode(' ', $imageLabels));
+}
+
+function labelledByText(DOMElement $link, DOMElement $root): string
+{
+    $labelledByValue = trim($link->getAttribute('aria-labelledby'));
+    $labelledBy = [];
+    if ($labelledByValue !== '') {
+        $labelledBy = preg_split('/\s+/', $labelledByValue) ?: [];
+    }
+    $parts = [];
+    if ($labelledBy !== []) {
+        foreach ($root->getElementsByTagName('*') as $element) {
+            if ($element instanceof DOMElement && in_array($element->getAttribute('id'), $labelledBy, true)) {
+                $parts[] = $element->textContent;
+            }
+        }
+    }
+    return normalizedText(implode(' ', $parts));
 }
 
 /**
@@ -239,7 +243,15 @@ function inspectImage(DOMElement $image, int $index): ImageReview
 {
     $hasAlt = $image->hasAttribute('alt');
     $alt = $hasAlt ? $image->getAttribute('alt') : '';
-    $altStatus = !$hasAlt ? 'missing' : ($alt === '' ? 'empty' : (normalizedText($alt) === '' ? 'whitespace' : 'provided'));
+    if (!$hasAlt) {
+        $altStatus = 'missing';
+    } elseif ($alt === '') {
+        $altStatus = 'empty';
+    } elseif (normalizedText($alt) === '') {
+        $altStatus = 'whitespace';
+    } else {
+        $altStatus = 'provided';
+    }
     $purpose = strtolower($image->getAttribute('data-a11y-purpose'));
     $role = strtolower($image->getAttribute('role'));
     $hidden = strtolower($image->getAttribute('aria-hidden')) === 'true';
@@ -384,19 +396,12 @@ function safePreviewHref(string $href): ?string
         return null;
     }
     $scheme = parse_url($href, PHP_URL_SCHEME);
-    if ($scheme === null) {
-        return $href;
-    }
-    if (!in_array(strtolower($scheme), ['http', 'https', 'mailto', 'tel'], true)) {
-        return null;
-    }
-    if (in_array(strtolower($scheme), ['http', 'https'], true)) {
+    $valid = $scheme === null || in_array(strtolower($scheme), ['http', 'https', 'mailto', 'tel'], true);
+    if ($scheme !== null && in_array(strtolower($scheme), ['http', 'https'], true)) {
         $parts = parse_url($href);
-        if (!is_array($parts) || isset($parts['user']) || isset($parts['pass'])) {
-            return null;
-        }
+        $valid = is_array($parts) && !isset($parts['user']) && !isset($parts['pass']);
     }
-    return $href;
+    return $valid ? $href : null;
 }
 
 function escapePreview(string $value): string
@@ -429,11 +434,6 @@ function imagePlaceholder(ImageReview $image): string
 function renderPreviewNodes(array $nodes, int &$imageIndex): string
 {
     $output = '';
-    $allowed = [
-        'a', 'article', 'blockquote', 'br', 'dd', 'div', 'dl', 'dt', 'em', 'figcaption', 'figure',
-        'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'img', 'li', 'ol', 'p', 'section', 'small',
-        'span', 'strong', 'sub', 'sup', 'table', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr', 'ul',
-    ];
     $blocked = ['base', 'embed', 'form', 'iframe', 'link', 'meta', 'object', 'script', 'style', 'svg', 'template'];
 
     foreach ($nodes as $node) {
@@ -452,33 +452,42 @@ function renderPreviewNodes(array $nodes, int &$imageIndex): string
             $output .= imagePlaceholder(inspectImage($node, ++$imageIndex));
             continue;
         }
-        $children = [];
-        foreach ($node->childNodes as $child) {
-            $children[] = $child;
-        }
-        $inner = renderPreviewNodes($children, $imageIndex);
-        if (!in_array($tag, $allowed, true)) {
-            $output .= $inner;
-            continue;
-        }
-        $attributes = '';
-        $id = $node->getAttribute('id');
-        if ($id !== '' && preg_match('/\A[A-Za-z][A-Za-z0-9_.:-]*\z/D', $id)) {
-            $attributes .= ' id="' . escapePreview($id) . '"';
-        }
-        if ($tag === 'a') {
-            $href = safePreviewHref($node->getAttribute('href'));
-            if ($href !== null) {
-                $attributes .= ' href="' . escapePreview($href) . '"';
-            }
-        }
-        if ($tag === 'br' || $tag === 'hr') {
-            $output .= '<' . $tag . $attributes . '>';
-        } else {
-            $output .= '<' . $tag . $attributes . '>' . $inner . '</' . $tag . '>';
-        }
+        $output .= renderPreviewElement($node, $tag, $imageIndex);
     }
     return $output;
+}
+
+function renderPreviewElement(DOMElement $node, string $tag, int &$imageIndex): string
+{
+    $allowed = [
+        'a', 'article', 'blockquote', 'br', 'dd', 'div', 'dl', 'dt', 'em', 'figcaption', 'figure',
+        'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'img', 'li', 'ol', 'p', 'section', 'small',
+        'span', 'strong', 'sub', 'sup', 'table', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr', 'ul',
+    ];
+    $children = [];
+    foreach ($node->childNodes as $child) {
+        $children[] = $child;
+    }
+    $inner = renderPreviewNodes($children, $imageIndex);
+    if (!in_array($tag, $allowed, true)) {
+        return $inner;
+    }
+
+    $attributes = '';
+    $id = $node->getAttribute('id');
+    if ($id !== '' && preg_match('/\A[A-Za-z][A-Za-z0-9_.:-]*\z/D', $id)) {
+        $attributes .= ' id="' . escapePreview($id) . '"';
+    }
+    if ($tag === 'a') {
+        $href = safePreviewHref($node->getAttribute('href'));
+        if ($href !== null) {
+            $attributes .= ' href="' . escapePreview($href) . '"';
+        }
+    }
+    if ($tag === 'br' || $tag === 'hr') {
+        return '<' . $tag . $attributes . '>';
+    }
+    return '<' . $tag . $attributes . '>' . $inner . '</' . $tag . '>';
 }
 
 function renderSafePreview(string $html, int $maxBytes = 65536): string

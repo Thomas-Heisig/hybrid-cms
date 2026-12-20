@@ -20,7 +20,7 @@ try {
             http_response_code(404);
             exit('Nicht gefunden.');
         }
-        check_csrf();
+        checkCsrf();
         try {
             $article = previewInputs($_POST);
         } catch (InvalidArgumentException $invalid) {

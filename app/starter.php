@@ -6,7 +6,7 @@ require_once __DIR__ . '/format.php';
 
 function starter_authenticated(): bool
 {
-    start_session();
+    startSession();
     if (empty($_SESSION['admin'])) { return false; }
     $version = starter_storage()->passwordVersion();
     $valid = $version !== '' && (int)($_SESSION['last_activity'] ?? 0) >= time()-3600 &&

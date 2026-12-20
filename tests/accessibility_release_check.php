@@ -9,7 +9,10 @@ use function HybridCms\Accessibility\analyzeHtml;
 use function HybridCms\Accessibility\checkHeadingOrder;
 use function HybridCms\Accessibility\checkLinkTexts;
 use function HybridCms\Accessibility\classifyImages;
+use function HybridCms\Accessibility\linkLabel;
+use function HybridCms\Accessibility\parseFragment;
 use function HybridCms\Accessibility\renderSafePreview;
+use function HybridCms\Accessibility\safePreviewHref;
 
 function expect(bool $condition, string $message): void
 {
@@ -33,6 +36,19 @@ expect($linkFindings[0]->severity === Severity::warning && $linkFindings[1]->sev
     'Link text findings have unexpected severities');
 expect(checkLinkTexts('<a href="/diagramm"><img src="diagramm.png" alt="Ablauf der Datensicherung"></a>') === [],
     'An informative image alt text was not accepted as link text');
+
+$labelRoot = parseFragment(
+    '<span id="first">Erstes</span><span id="second">Zweites</span>' .
+    '<a aria-label=" Vorrang " aria-labelledby="first">Text<img alt="Bild"></a>' .
+    '<a aria-labelledby="second first">Text<img alt="Bild"></a>' .
+    '<a aria-labelledby="missing">Text<img alt="Bild"></a>' .
+    '<a aria-labelledby=" "><img alt="  "><img alt=" Bild eins "><img alt="Bild zwei"></a>'
+);
+$links = $labelRoot->getElementsByTagName('a');
+expect(linkLabel($links->item(0), $labelRoot) === 'Vorrang', 'aria-label did not take precedence');
+expect(linkLabel($links->item(1), $labelRoot) === 'Erstes Zweites', 'aria-labelledby order or precedence changed');
+expect(linkLabel($links->item(2), $labelRoot) === 'Text', 'Link text fallback changed');
+expect(linkLabel($links->item(3), $labelRoot) === 'Bild eins Bild zwei', 'Image alt fallback changed');
 
 $images = classifyImages(
     '<img src="chart.png" data-a11y-purpose="informative" alt="Verkäufe steigen">' .
@@ -67,5 +83,25 @@ expect(str_contains($preview, 'Bildvorschau nicht geladen'), 'Image status place
 expect(!str_contains($preview, '<script') && !str_contains($preview, 'onclick=') &&
     !str_contains($preview, 'javascript:') && !str_contains($preview, 'src="https://'),
     'Unsafe preview content or an external image source was retained');
+
+$safeHrefs = ['/path?x=1', '#section', 'https://example.org/path', 'mailto:test@example.org', 'tel:+49123'];
+foreach ($safeHrefs as $href) {
+    expect(safePreviewHref(' ' . $href . ' ') === $href, 'Safe preview link was changed: ' . $href);
+}
+foreach (['', '//example.org', 'javascript:alert(1)', 'https://user@example.org', '/bad path', '/bad\\path'] as $href) {
+    expect(safePreviewHref($href) === null, 'Unsafe preview link was accepted: ' . $href);
+}
+
+$nestedPreview = renderSafePreview(
+    '<div id="valid-id"><custom><a href="/safe?a=1&amp;b=2">Text</a>' .
+    '<img alt=""><script><img alt=""></script><span id="bad id">Ende</span><img alt=""></custom><br></div>'
+);
+expect(str_contains($nestedPreview, '<div id="valid-id"><a href="/safe?a=1&amp;b=2">Text</a>'),
+    'Allowed preview elements or attributes changed');
+expect(!str_contains($nestedPreview, '<custom') && !str_contains($nestedPreview, 'bad id') &&
+    !str_contains($nestedPreview, '<script') && str_contains($nestedPreview, '<span>Ende</span>') &&
+    str_contains($nestedPreview, 'Bild 1:') && str_contains($nestedPreview, 'Bild 2:') &&
+    !str_contains($nestedPreview, 'Bild 3:') && str_ends_with($nestedPreview, '<br></div>'),
+    'Nested preview filtering or image numbering changed');
 
 echo "PASS accessibility release check\n";
