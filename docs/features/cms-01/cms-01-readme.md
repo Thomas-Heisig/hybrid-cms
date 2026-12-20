@@ -1,12 +1,12 @@
 # CMS-01 · Entwurfsvorschau verwenden
 
-1. Melde dich in der Redaktion an und öffne den gewünschten Entwurf.
-2. Speichere deine Änderungen.
-3. Wähle **„Gespeicherten Entwurf in der Vorschau öffnen“**. Die Vorschau öffnet sich in einem neuen Tab und zeigt die gespeicherte Fassung im Seitenlayout.
-4. Kehre zum Editor zurück, wenn du weiterarbeiten möchtest. Nach einer Änderung musst du erneut speichern und die aktuelle Vorschau öffnen.
+In der Redaktion gibt es zwei Vorschauwege:
 
-Die Preview-Route ist an die gültige Redaktionssitzung gebunden. Ohne Anmeldung sind Entwurfsdaten nicht sichtbar. Eine falsche oder veraltete Fassungsnummer sowie ein bereits veröffentlichter Datensatz ergeben ebenfalls eine nicht unterscheidbare „Nicht gefunden“-Antwort.
+1. **„Aktuelle Eingaben ansehen (neuer Tab)“** zeigt, was gerade im Formular steht, einschließlich des gewählten Textformats. Du musst dafür nicht speichern. Der Editor bleibt zum Weiterarbeiten offen.
+2. **„Gespeicherten Entwurf in der Vorschau öffnen“** zeigt genau die gespeicherte Fassung eines Entwurfs. Nach dem Speichern einer neuen Fassung den aktuellen Link aus dem Editor öffnen.
 
-Entwürfe werden aus öffentlichen HTML-Listen und Detailseiten, REST-API, Canonical-/Schema.org-Metadaten und statischem Demo-Export ausgeschlossen. Eine Suche gibt es derzeit nicht; ein späterer Suchendpunkt muss denselben Sichtbarkeitsfilter anwenden.
+Beide Wege benötigen eine gültige Redaktionssitzung. Ungespeicherte Eingaben werden per Formular und mit CSRF-Schutz übertragen, nicht in der Adresse. Eine falsche oder veraltete Fassungsnummer, ein bereits veröffentlichter Datensatz oder eine fehlende Anmeldung geben für den gespeicherten Entwurf keine Daten preis.
 
-Das Öffnen der Vorschau ist ein reiner Lesevorgang: Es speichert nichts, veröffentlicht nichts und ändert weder Status noch Versionsnummer. Vorschauantworten werden nicht gecacht und sind mit `noindex` markiert. Die Preview-Adresse ist nicht zur Weitergabe als öffentlicher Link gedacht.
+Vorschau speichert und veröffentlicht nichts. Sie nutzt das gleiche Seitenlayout, lässt Canonical- und Schema.org-Metadaten bewusst weg und wird nicht gecacht. Entwürfe erscheinen nicht in öffentlichem HTML, REST-API oder im statischen Demo-Export. Die Vorschau ist kein öffentlicher Freigabelink.
+
+Zum Prüfen statt Ansehen: [Freigabecheck im Editor](../cms-02/cms-02-freigabe-im-editor.md).
