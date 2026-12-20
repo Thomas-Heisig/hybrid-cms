@@ -27,10 +27,12 @@ jobs:
           php-version: '8.3'
           extensions: mbstring, pdo_sqlite
           coverage: none
-      - name: Check real editor and public entry points
+      - name: Check editor, public entry points and structured relations
         env:
           BACKEND: ${{ matrix.backend }}
-        run: python3 tests/starter_behavior.py --backend "$BACKEND"
+        run: |
+          python3 tests/starter_behavior.py --backend "$BACKEND"
+          python3 tests/content-relations.py --backend "$BACKEND"
 
   mariadb:
     name: Starter / MariaDB

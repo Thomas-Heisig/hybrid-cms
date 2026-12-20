@@ -45,4 +45,26 @@ $fixtures = [
 foreach ($fixtures as $fixture) {
     $store->save(0,1,$fixture);
 }
+$history = $store->saveStructuredItem(0, 0, [
+    'type' => 'topic', 'status' => 'published', 'slug' => 'geschichte',
+    'title' => 'Geschichte', 'summary' => 'Ein fiktives Themengebiet.', 'body' => '',
+], []);
+$research = $store->saveStructuredItem(0, 0, [
+    'type' => 'topic', 'status' => 'published', 'slug' => 'recherche',
+    'title' => 'Recherche', 'summary' => 'Ein zweites fiktives Themengebiet.', 'body' => '',
+], []);
+$reference = $store->saveStructuredItem(0, 0, [
+    'type' => 'reference', 'status' => 'published', 'slug' => 'beispielreferenz',
+    'title' => 'Gemeinsame Beispielreferenz', 'summary' => 'Ein Datensatz, der zwei Themen zugeordnet ist.',
+    'body' => 'Die Themen verweisen auf denselben Datensatz, ohne den Inhalt zu kopieren.',
+], ['belongsTo' => [$history, $research]]);
+$withdrawn = $store->saveStructuredItem(0, 0, [
+    'type' => 'source', 'status' => 'withdrawn', 'slug' => 'zurueckgezogene-quelle',
+    'title' => 'CMS03_WITHDRAWN_FIXTURE', 'summary' => 'Darf nicht öffentlich erscheinen.', 'body' => '',
+], []);
+$store->saveStructuredItem($reference, 1, [
+    'type' => 'reference', 'status' => 'published', 'slug' => 'beispielreferenz',
+    'title' => 'Gemeinsame Beispielreferenz', 'summary' => 'Ein Datensatz, der zwei Themen zugeordnet ist.',
+    'body' => 'Die Themen verweisen auf denselben Datensatz, ohne den Inhalt zu kopieren.',
+], ['belongsTo' => [$history, $research], 'cites' => [$withdrawn]]);
 echo "Synthetische Inhalte eingerichtet.\n";

@@ -220,14 +220,18 @@ def exercise(root, sessions, env, php, backend):
 
 
 def strict_demo():
-    expected = {"index.html", "erste-inhalte.html", "projekt-notiz.html", ".nojekyll", "LICENSE.txt",
-                "assets/style.css", "assets/cms.css", "assets/starter.css"}
+    expected = {"index.html", "erste-inhalte.html", "projekt-notiz.html", "themen.html",
+                "thema-geschichte.html", "thema-recherche.html", "referenz-beispiel.html",
+                ".nojekyll", "LICENSE.txt", "assets/style.css", "assets/cms.css", "assets/starter.css"}
+    # A PHP integration fixture configures the public API/JSON-LD. Static Pages intentionally does neither.
+    env = {name: value for name, value in fixture_environment("json").items()
+           if not name.startswith("CMS_") and name != "SITE_DB_PATH"}
     with tempfile.TemporaryDirectory(prefix="hybrid-cms-release-demo-") as directory:
         root = Path(directory)
         hashes = []
         for output in (root / "first", root / "second"):
             result = subprocess.run([sys.executable, str(ROOT / "demo/build.py"), "--output", str(output)],
-                                    env=fixture_environment("json"), capture_output=True, text=True, timeout=60, check=False)
+                                    env=env, capture_output=True, text=True, timeout=60, check=False)
             check(result.returncode == 0, f"Static demo build failed:\n{result.stderr}")
             exported = {path.relative_to(output).as_posix(): path.read_bytes()
                         for path in output.rglob("*") if path.is_file()}
@@ -237,11 +241,14 @@ def strict_demo():
                     continue
                 page = exported[name].decode("utf-8")
                 check(not any(marker in page for marker in (
-                    "DRAFT_FIXTURE", "interner-testentwurf", SLUG, STORED, UNSAVED,
-                    "application/ld+json", "admin.php", "preview.php", "content-api-v1.php",
+                    "DRAFT_FIXTURE", "CMS03_WITHDRAWN_FIXTURE", "interner-testentwurf", SLUG, STORED, UNSAVED,
+                    "application/ld+json", "admin.php", "preview.php", "content-api-v1.php", "structured-content-v1.php",
                 )), f"Static article contains non-demo or server-only references: {name}")
             check(b"erste-inhalte.html" in exported["index.html"] and b"projekt-notiz.html" in exported["index.html"],
                   "Strict static output lost its public synthetic links")
+            for name in ("thema-geschichte.html", "thema-recherche.html"):
+                check(b'referenz-beispiel.html' in exported[name],
+                      f"Static topic lost its shared published reference: {name}")
             hashes.append(exported)
         check(hashes[0] == hashes[1], "Strict static demo is not reproducible")
     print("PASS static Pages: exact repeatable synthetic artifact, no draft or server routes")

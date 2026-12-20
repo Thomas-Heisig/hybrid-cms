@@ -11,6 +11,8 @@ Hier liegt die zentrale Dokumentation des Hybrid CMS. Die [README im Repository]
 | [Schema.org und Canonical-URLs](structured-data.md) | Strukturierte Daten und öffentliche Website-Adresse |
 | [CMS-01 · Entwurfsvorschau](cms-01-entwurfsvorschau.md) | Architektur, öffentliche Sichtbarkeitsgrenze und Abnahmekriterien |
 | [CMS-01 verwenden](cms-01-readme.md) | Vorschau für gespeicherte Entwürfe öffnen |
+| [CMS-03 · Typen, Themen und Beziehungen](cms-03-typen-themen-beziehungen.md) | Datenmodell, Sichtbarkeit, Migration und Abnahme |
+| [CMS-03 verwenden](cms-03-readme.md) | Strukturierte Datensätze und Beziehungen pflegen |
 | [Freigabecheck-Checkliste](freigabecheck.md) | Manuelle Prüfung von Struktur, Links, Bildern und Vorschau |
 | [Freigabecheck verwenden](freigabecheck-readme.md) | Anleitung zum eingebauten redaktionellen Check |
 

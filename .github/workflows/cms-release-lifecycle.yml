@@ -30,10 +30,13 @@ jobs:
       - name: Check preview, publication and withdrawal across public entry points
         env:
           BACKEND: ${{ matrix.backend }}
-        run: python3 tests/cms-release-lifecycle.py --backend "$BACKEND"
+        run: |
+          python3 tests/cms-release-lifecycle.py --backend "$BACKEND"
+          python3 tests/content-relations.py --backend "$BACKEND"
+          python3 tests/starter_behavior.py --backend "$BACKEND"
 
   mariadb:
-    name: Starter / MariaDB
+    name: Release lifecycle / MariaDB
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -53,24 +56,34 @@ jobs:
           export MARIADB_PASSWORD
           MARIADB_PASSWORD="$(python3 -c 'import secrets; print(secrets.token_urlsafe(36))')"
           echo "::add-mask::$MARIADB_PASSWORD"
-          container="$(docker run --rm --detach -p 127.0.0.1::3306 \
-            -e MARIADB_RANDOM_ROOT_PASSWORD=1 -e MARIADB_DATABASE -e MARIADB_USER -e MARIADB_PASSWORD \
-            --health-cmd 'healthcheck.sh --connect --innodb_initialized' \
-            --health-interval 2s --health-timeout 5s --health-retries 30 mariadb:11.4)"
-          trap 'docker rm --force "$container" >/dev/null 2>&1 || true' EXIT
-          for _ in $(seq 1 36); do
-            health="$(docker inspect --format '{{.State.Health.Status}}' "$container")"
-            if [[ "$health" == healthy ]]; then break; fi
-            if [[ "$health" == unhealthy ]]; then exit 1; fi
-            sleep 2
+          container=""
+          trap 'if [[ -n "${container:-}" ]]; then docker rm --force "$container" >/dev/null 2>&1 || true; fi' EXIT
+          # Each suite initializes a fresh installation. Its database must start empty.
+          for suite in lifecycle relations starter; do
+            container="$(docker run --rm --detach -p 127.0.0.1::3306 \
+              -e MARIADB_RANDOM_ROOT_PASSWORD=1 -e MARIADB_DATABASE -e MARIADB_USER -e MARIADB_PASSWORD \
+              --health-cmd 'healthcheck.sh --connect --innodb_initialized' \
+              --health-interval 2s --health-timeout 5s --health-retries 30 mariadb:11.4)"
+            for _ in $(seq 1 36); do
+              health="$(docker inspect --format '{{.State.Health.Status}}' "$container")"
+              if [[ "$health" == healthy ]]; then break; fi
+              if [[ "$health" == unhealthy ]]; then exit 1; fi
+              sleep 2
+            done
+            [[ "$health" == healthy ]]
+            host_port="$(docker port "$container" 3306/tcp)"
+            [[ "$host_port" =~ ^127\.0\.0\.1:[0-9]+$ ]]
+            export HYBRID_CMS_TEST_DATABASE=ephemeral-mariadb
+            export CMS_DB_HOST=127.0.0.1 CMS_DB_PORT="${host_port##*:}"
+            export CMS_DB_NAME="$MARIADB_DATABASE" CMS_DB_USER="$MARIADB_USER" CMS_DB_PASSWORD="$MARIADB_PASSWORD"
+            case "$suite" in
+              lifecycle) python3 tests/cms-release-lifecycle.py --backend mariadb ;;
+              relations) python3 tests/content-relations.py --backend mysql ;;
+              starter) python3 tests/starter_behavior.py --backend mariadb ;;
+            esac
+            docker rm --force "$container" >/dev/null
+            container=""
           done
-          [[ "$health" == healthy ]]
-          host_port="$(docker port "$container" 3306/tcp)"
-          [[ "$host_port" =~ ^127\.0\.0\.1:[0-9]+$ ]]
-          export HYBRID_CMS_TEST_DATABASE=ephemeral-mariadb
-          export CMS_DB_HOST=127.0.0.1 CMS_DB_PORT="${host_port##*:}"
-          export CMS_DB_NAME="$MARIADB_DATABASE" CMS_DB_USER="$MARIADB_USER" CMS_DB_PASSWORD="$MARIADB_PASSWORD"
-          python3 tests/cms-release-lifecycle.py --backend mariadb
 
   static-demo:
     name: Strict static demo (no deployment)

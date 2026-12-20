@@ -15,7 +15,7 @@ from urllib.parse import urlencode
 from urllib.request import build_opener, HTTPCookieProcessor, HTTPRedirectHandler
 
 ROOT = Path(__file__).resolve().parents[1]
-PIXEL = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==")
+PIXEL = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGOQCEn+DwADJgHPt+ClDQAAAABJRU5ErkJggg==")
 IMAGE = "assets/images/beispiel.png"
 
 
@@ -33,6 +33,7 @@ def case(driver):
         image_file = root / "public" / IMAGE
         image_file.parent.mkdir(parents=True, exist_ok=True)
         image_file.write_bytes(PIXEL)
+        (image_file.parent / "kein-bild.png").write_text("Kein Bild", encoding="utf-8")
         subprocess.run(["php", "bin/setup.php", "Fiktive Redaktion", driver], cwd=root, check=True)
         password = "Synthetic-fixture-only!"
         subprocess.run(["php", "bin/set-password.php"], cwd=root, check=True,
@@ -102,6 +103,8 @@ def case(driver):
             assert code == 422 and "Die Bildangabe ist ungültig." in malformed
             code, _, missing = request(editor, path, {**edit, "body": "![Beschreibung](assets/images/fehlt.webp)"})
             assert code == 422 and "Die angegebene lokale Bilddatei fehlt" in missing
+            code, _, invalid_image = request(editor, path, {**edit, "body": "![Beschreibung](assets/images/kein-bild.png)"})
+            assert code == 422 and "passt nicht zum Dateiformat" in invalid_image
             code, _, whitespace = request(editor, path, {**edit, "body": "![\u00a0\u200b](" + IMAGE + ")"})
             assert code == 422 and "benötigt einen aussagekräftigen Alt-Text" in whitespace
 
@@ -114,6 +117,8 @@ def case(driver):
             assert f'src="{IMAGE}" alt="Weg &amp; Eingang"' in page
             assert f'src="{IMAGE}" alt="" data-a11y-purpose="decorative"' in page
             assert "&lt;strong&gt;Kein HTML&lt;/strong&gt;" in page
+            with anonymous.open(host + IMAGE, timeout=4) as image:
+                assert image.status == 200 and image.headers.get_content_type() == "image/png" and image.read() == PIXEL
 
             code, _, blocked_live_edit = request(editor, path, {**edit, "version": "2", "title": "Nicht freigeben"})
             assert code == 422 and "Nicht freigeben" in blocked_live_edit

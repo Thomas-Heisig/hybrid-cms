@@ -17,7 +17,8 @@ from urllib.request import Request, urlopen
 ROOT = Path(__file__).resolve().parents[1]
 # Use the same runtime file boundary as the static demo.
 RUNTIME = (
-    "app/bootstrap.php", "app/format.php", "app/accessibility.php", "app/visibility.php", "app/storage.php",
+    "app/bootstrap.php", "app/format.php", "app/accessibility.php", "app/visibility.php",
+    "app/content-model.php", "app/storage.php", "app/relations.php",
     "app/starter.php", "app/preview.php", "public/index.php", "public/admin.php",
     "public/preview.php", "bin/setup.php",
 )

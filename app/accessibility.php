@@ -353,7 +353,7 @@ function analyzeContent(array $item): Report
                 'Bilder stehen allein in einer Zeile und verwenden ausschließlich lokale Rasterbilder unter assets/images/.');
         } elseif ($block['kind'] === 'image' && !localContentImageExists($block['src'])) {
             $extra[] = new Finding(Severity::error, 'Textblock ' . ($index + 1),
-                'Die angegebene lokale Bilddatei fehlt oder liegt nicht im öffentlichen Bilderordner.',
+                'Die angegebene lokale Bilddatei fehlt, liegt nicht im öffentlichen Bilderordner oder passt nicht zum Dateiformat.',
                 'Lass das Rasterbild im vorgesehenen öffentlichen Ordner bereitstellen und überprüfe den Dateinamen.');
         }
     }
@@ -366,7 +366,15 @@ function localContentImageExists(string $source): bool
     $public = realpath(dirname(__DIR__) . '/public');
     if ($public === false) { return false; }
     $expected = $public . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $source);
-    return realpath($expected) === $expected && is_file($expected) && is_readable($expected);
+    if (realpath($expected) !== $expected || !is_file($expected) || !is_readable($expected)) { return false; }
+    $expectedTypes = [
+        'avif'=>IMAGETYPE_AVIF, 'gif'=>IMAGETYPE_GIF, 'jpeg'=>IMAGETYPE_JPEG, 'jpg'=>IMAGETYPE_JPEG,
+        'png'=>IMAGETYPE_PNG, 'webp'=>IMAGETYPE_WEBP,
+    ];
+    $expectedType = $expectedTypes[pathinfo($source, PATHINFO_EXTENSION)] ?? null;
+    $image = @getimagesize($expected);
+    return $expectedType !== null && is_array($image) && $image[2] === $expectedType &&
+        $image[0] > 0 && $image[1] > 0;
 }
 
 function safePreviewHref(string $href): ?string

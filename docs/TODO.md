@@ -10,7 +10,7 @@ Diese nummerierten Aufgaben sind die **Umsetzungsreihenfolge**. Der Funktionskat
 
 - [x] **CMS-01 · Entwurfsvorschau.** Die Redaktion sieht die gespeicherte Entwurfsfassung im echten Seitenlayout. Ohne gültige Sitzung, bei veralteter Fassung oder nach Veröffentlichung liefert die geschützte Route nur 404. Öffnen ist ein lese-only Vorgang. Öffentliche HTML-, API-, Schema.org- und statische Demo-Ausgaben filtern Entwürfe; Suche ist noch nicht implementiert. [Spec & Abnahme](cms-01-entwurfsvorschau.md), [Nutzungsanleitung](cms-01-readme.md).
 - [x] **CMS-02 · Barrierefreiheitscheck vor Freigabe.** Überschriftenfolge, Linktexte sowie informative und dekorative Bilder im Editor prüfen. **Abnahme:** Ein informatives Bild ohne Alt-Text wird vor Veröffentlichung beanstandet; ein bewusst dekoratives Bild wird mit `alt=""` ausgegeben. Hinweise sind per Tastatur erreichbar; Mobilansicht und Fokus werden manuell geprüft. [Checkliste](freigabecheck.md), [Nutzungsanleitung](freigabecheck-readme.md).
-- [ ] **CMS-03 · Typen, Themen und Beziehungen.** Leistungen, Referenzen, Projekte, Kapitel und Quellen als strukturierte Datensätze verknüpfen. **Abnahme:** Dieselbe Referenz ist ohne Textkopie in zwei Themen auffindbar. Ein zurückgezogener Datensatz verschwindet beim nächsten Abruf aus den dynamischen Ausgaben und nach der nächsten Veröffentlichung aus dem statischen Export; im Editor bleibt die Beziehung nachvollziehbar.
+- [x] **CMS-03 · Typen, Themen und Beziehungen.** Leistungen, Referenzen, Projekte, Kapitel, Quellen und Themen als ID-verknüpfte Datensätze; Zurückziehen blendet sie sofort aus dynamischen HTML-, API- und Schema.org-Ausgaben aus, ohne Editor-Beziehungen zu löschen. Die statische Demo prüft den Ausschluss beim nächsten Build. Suche und ein allgemeiner Produktions-Export sind noch nicht vorhanden. [Spec & Abnahme](cms-03-typen-themen-beziehungen.md), [Nutzungsanleitung](cms-03-readme.md).
 - [ ] **CMS-04 · Fassungen vergleichen und wiederherstellen.** Beim Speichern Fassungen mit Datum und Änderung speichern; ältere Fassung vergleichen und als Entwurf wiederherstellen. **Abnahme:** Eine Wiederherstellung ändert weder die aktuelle öffentliche Fassung noch überschreibt sie zwischenzeitliche Bearbeitungen.
 - [ ] **CMS-05 · Alte Adressen behalten.** Slug-Änderungen und übernommene WordPress-Pfade über eine Redirect-Liste verwalten. **Abnahme:** Eine alte Adresse führt mit einem 301 ohne Schleife oder Kette zum veröffentlichten Ziel. Ist das Ziel privat oder zurückgezogen, wird kein Inhalt offengelegt.
 - [ ] **CMS-06 · Sicherung, Wiederherstellung und Speicherwechsel.** Konfiguration und freigegebenen Sicherungsumfang dokumentieren; JSON, SQLite und MariaDB über einen versionierten, getrennten Import/Export verbinden. **Abnahme:** Ein Testbestand lässt sich mit gleicher Datensatzanzahl, Beziehungen und Status in einer neuen Instanz wiederherstellen. Die Prüfung meldet Lücken vor der Umschaltung. Das Original bleibt unangetastet; es gibt keinen stillen Fallback.
@@ -35,13 +35,13 @@ Diese nummerierten Aufgaben sind die **Umsetzungsreihenfolge**. Der Funktionskat
 - [ ] **CMS-19 · KI-Vorschläge, aber keine autonome Veröffentlichung.** Vorschläge mit Quellen in einem Entwurf ablegen. **Abnahme:** Ohne menschliche Freigabe bleibt der Text in allen öffentlichen Ausgaben unsichtbar und Änderungen sind nachvollziehbar.
 - [ ] **CMS-20 · Schnittstellen und Mandantenbetrieb nach Bedarf.** Webhooks oder GraphQL erst nach einem konkreten Bedarf; zentrale Verwaltung erst nach geprüfter Isolierung. **Abnahme:** Ein Integrationstest weist nach, dass fremde Daten, Medien, Rollen, Zugangsdaten und Vorschauen auch bei fehlerhafter Zuordnung unerreichbar bleiben.
 
-**Erstes Paket:** CMS-01 und CMS-02 gemeinsam umsetzen. CMS-03 danach mit einem schmalen Piloten aus Themen, Projekten und Quellen beginnen.
+**Umgesetzt:** CMS-01 und CMS-02 bilden den redaktionellen Freigabe-Workflow. CMS-03 ergänzt darauf aufbauend strukturierte Typen, Themen und ID-Beziehungen.
 
 ## Vollständiger Funktionskatalog
 
 ## 1. Content-Modellierung & Redaktion
 
-- [ ] Strukturierte Inhalte ausbauen: Statt nur der festen Inhaltstypen `page`, `post` und `project` konfigurierbare Content-Types, Custom Fields, Relationen und Taxonomien unterstützen.
+- [ ] Strukturierte Inhalte weiter ausbauen: CMS-03 stellt feste Datensatztypen, Themen und ID-Relationen bereit; frei konfigurierbare Content-Types und Custom Fields fehlen noch.
 - [ ] Wiederverwendbare Content-Blöcke, Fragmente, Komponenten und Templates ergänzen.
 - [ ] Visuellen Editor mit Page-Builder und Inline-Editing bereitstellen.
 - [ ] Redaktionelle Entwurfsfunktionen ergänzen: Vorschau, Versionshistorie, Diff, Rollback und Papierkorb. Entwürfe und manuelles Veröffentlichen sind bereits vorhanden; die Versionsnummer dient derzeit nur der Konflikterkennung.
