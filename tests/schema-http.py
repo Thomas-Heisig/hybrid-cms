@@ -24,7 +24,7 @@ RUNTIME = (
     "app/content-model.php", "app/storage.php", "app/relations.php",
     "app/diff.php", "app/versions.php", "app/restore.php", "app/redirects.php",
     "app/backup.php", "app/backup-integrity.php",
-    "app/starter.php", "app/preview.php", "public/index.php", "public/admin.php",
+    "app/admin-workspace.php", "app/starter.php", "app/preview.php", "public/index.php", "public/admin.php",
     "public/preview.php", "bin/setup.php",
 )
 BASE = "https://cms.example.test/dokumentation/"

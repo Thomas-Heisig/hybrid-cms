@@ -65,7 +65,7 @@ class Browser:
             check(form[0] == 200 and 'name="action" value="save"' in form[1], "Editor is not available after sign-in")
         return result
 
-    def editor(self, path="admin.php"):
+    def editor(self, path="admin.php?bereich=inhalte"):
         response = self.request(path)
         fields = {}
         for key in ("id", "version"):
@@ -265,9 +265,17 @@ def exercise(root, sessions, env, php, backend):
               "Release check omitted decorative image classification")
         check("keine Konformitätsaussage" in checked[1] and "Bildvorschau nicht geladen" in checked[1],
               "Release preview omitted its limitations or safe image placeholder")
+        workspace_status, workspace_html, _ = writer.request("admin.php")
+        check(workspace_status == 200 and 'aria-label="Redaktionsbereiche"' in workspace_html
+              and 'id="content-editor"' not in workspace_html and 'id="cms06"' not in workspace_html,
+              "The overview should load only workspace navigation, not every editor and backup form.")
+        for path, section in (("weiterleitungen", "cms05"), ("sicherung", "cms06"), ("struktur", "cms03")):
+            area_status, area_html, _ = writer.request("admin.php?bereich=" + path)
+            check(area_status == 200 and f'id="{section}"' in area_html and 'id="content-editor"' not in area_html,
+                  f"Workspace area {path} did not open only its own editor.")
         initial_editor = writer.editor()
         check(initial_editor["id"] == 0, "Running a release check unexpectedly saved content")
-        editor_markup = writer.request("admin.php")[1]
+        editor_markup = writer.request("admin.php?bereich=inhalte")[1]
         check('id="content-editor"' in editor_markup
               and re.search(r'<button[^>]+form="content-editor"[^>]+formaction="preview.php"[^>]+'
                             r'formtarget="_blank"[^>]+formnovalidate[^>]+name="preview" value="inputs"', editor_markup),
