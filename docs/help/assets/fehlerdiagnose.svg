@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="260" viewBox="0 0 960 260" role="img" aria-labelledby="title desc">
+  <title id="title">Vier Schritte zur Fehlerdiagnose</title>
+  <desc id="desc">Beobachtung erfassen, Bereich eingrenzen, lokal reproduzieren und einen sicheren Supportfall melden.</desc>
+  <rect width="960" height="260" fill="#f7f8fa"/>
+  <g font-family="Arial, sans-serif" text-anchor="middle">
+    <g>
+      <circle cx="120" cy="130" r="70" fill="#fff" stroke="#2455a4" stroke-width="3"/>
+      <text x="120" y="126" font-size="22">1</text>
+      <text x="120" y="154" font-size="16">Beobachtung</text>
+    </g>
+    <path d="M190 130H260" stroke="#2455a4" stroke-width="4" marker-end="url(#arrow)"/>
+    <g>
+      <circle cx="330" cy="130" r="70" fill="#fff" stroke="#2455a4" stroke-width="3"/>
+      <text x="330" y="126" font-size="22">2</text>
+      <text x="330" y="154" font-size="16">Bereich eingrenzen</text>
+    </g>
+    <path d="M400 130H470" stroke="#2455a4" stroke-width="4" marker-end="url(#arrow)"/>
+    <g>
+      <circle cx="540" cy="130" r="70" fill="#fff" stroke="#2455a4" stroke-width="3"/>
+      <text x="540" y="126" font-size="22">3</text>
+      <text x="540" y="154" font-size="16">Lokal reproduzieren</text>
+    </g>
+    <path d="M610 130H680" stroke="#2455a4" stroke-width="4" marker-end="url(#arrow)"/>
+    <g>
+      <circle cx="750" cy="130" r="70" fill="#fff" stroke="#2455a4" stroke-width="3"/>
+      <text x="750" y="126" font-size="22">4</text>
+      <text x="750" y="154" font-size="16">Sicher melden</text>
+    </g>
+  </g>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#2455a4"/>
+    </marker>
+  </defs>
+</svg>

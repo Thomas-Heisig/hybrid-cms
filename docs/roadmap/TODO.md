@@ -165,4 +165,4 @@ Diese Aufgaben ergänzen die CMS-Nummern. Die zugehörigen Einträge im Funktion
 - [ ] Container/Kubernetes, horizontale Skalierung und Multi-Region-Betrieb unterstützen.
 - [ ] Monitoring, Logging, APM und Uptime/SLA etablieren.
 - [x] [Dokumentationsverzeichnis](../README.md) mit [Hilfe](../help/README.md), Website-Vergleich und Roadmap anlegen.
-- [ ] Redaktionelle Hilfen, bebilderte Bedienwege, Fehlerdiagnose und Support-/Beitragsleitfäden ausbauen.
+- [x] Redaktionelle Hilfen, bebilderte Bedienwege, Fehlerdiagnose und Support-/Beitragsleitfäden ausbauen.

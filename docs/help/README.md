@@ -3,6 +3,9 @@
 - [CMS-02 · Barrierefreiheitscheck verwenden](../features/cms-02/cms-02-readme.md)
 - [HTML-Freigabecheck verwenden](freigabecheck-readme.md)
 - [Manuelle Freigabecheckliste](freigabecheck.md)
+- [Redaktioneller Leitfaden mit bebilderten Bedienwegen](redaktion.md)
+- [Fehlerdiagnose und Support](fehlerdiagnose.md)
+- [Beitragsleitfaden](beitragen.md)
 
 ## Erste Schritte
 

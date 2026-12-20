@@ -94,6 +94,7 @@ Diese Ausgaben verwenden dieselbe Veröffentlichungssicht wie die HTML-Website. 
 ## Dokumentation
 
 - [Dokumentationsübersicht](docs/README.md) und [Hilfe für Redaktion und Betrieb](docs/help/README.md)
+- [Redaktioneller Leitfaden](docs/help/redaktion.md), [Fehlerdiagnose und Support](docs/help/fehlerdiagnose.md) und [Beitragsleitfaden](docs/help/beitragen.md)
 - [Deployment und Live-Stand](docs/deployment.md)
 - [Roadmap und To-do](docs/roadmap/TODO.md): priorisierte Aufgaben und vollständiger Funktionskatalog
 - [Website-Vergleich](docs/roadmap/website-vergleich.md): Stärken der Referenzseiten und konkrete Anforderungen an das CMS

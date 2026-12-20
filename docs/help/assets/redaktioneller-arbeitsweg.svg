@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="320" viewBox="0 0 960 320" role="img" aria-labelledby="title desc">
+  <title id="title">Redaktioneller Arbeitsweg</title>
+  <desc id="desc">Von einem Entwurf über Vorschau und Freigabecheck zur Veröffentlichung und Kontrolle.</desc>
+  <rect width="960" height="320" fill="#f7f8fa"/>
+  <g font-family="Arial, sans-serif" font-size="18" text-anchor="middle">
+    <g>
+      <rect x="30" y="85" width="150" height="90" rx="12" fill="#fff" stroke="#2455a4" stroke-width="3"/>
+      <text x="105" y="124">Entwurf</text>
+      <text x="105" y="150" font-size="14">Neuer Inhalt</text>
+    </g>
+    <path d="M180 130H220" stroke="#2455a4" stroke-width="4" marker-end="url(#arrow)"/>
+    <g>
+      <rect x="220" y="85" width="150" height="90" rx="12" fill="#fff" stroke="#2455a4" stroke-width="3"/>
+      <text x="295" y="124">Vorschau</text>
+      <text x="295" y="150" font-size="14">Layout prüfen</text>
+    </g>
+    <path d="M370 130H410" stroke="#2455a4" stroke-width="4" marker-end="url(#arrow)"/>
+    <g>
+      <rect x="410" y="85" width="150" height="90" rx="12" fill="#fff" stroke="#2455a4" stroke-width="3"/>
+      <text x="485" y="124">Freigabecheck</text>
+      <text x="485" y="150" font-size="14">Inhalt prüfen</text>
+    </g>
+    <path d="M560 130H600" stroke="#2455a4" stroke-width="4" marker-end="url(#arrow)"/>
+    <g>
+      <rect x="600" y="85" width="150" height="90" rx="12" fill="#fff" stroke="#2455a4" stroke-width="3"/>
+      <text x="675" y="124">Veröffentlichen</text>
+      <text x="675" y="150" font-size="14">Status setzen</text>
+    </g>
+    <path d="M750 130H790" stroke="#2455a4" stroke-width="4" marker-end="url(#arrow)"/>
+    <g>
+      <rect x="790" y="85" width="150" height="90" rx="12" fill="#fff" stroke="#2455a4" stroke-width="3"/>
+      <text x="865" y="124">Öffentliche Seite</text>
+      <text x="865" y="150" font-size="14">Ergebnis prüfen</text>
+    </g>
+    <path d="M485 175V235H105V175" fill="none" stroke="#9a5b00" stroke-width="3" marker-end="url(#arrow)"/>
+    <text x="295" y="225" font-size="15" fill="#9a5b00">Bei Fehlern zurück zum Entwurf</text>
+  </g>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#2455a4"/>
+    </marker>
+  </defs>
+</svg>
