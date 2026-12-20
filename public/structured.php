@@ -61,6 +61,9 @@ try {
             starterPage($item->title, schemaContent: $item->toArray());
             echo '<article><p class="eyebrow">' . h($item->type->label()) . '</p><h1>' . h($item->title) . '</h1>';
             if ($item->summary !== '') { echo '<p class="lead">' . h($item->summary) . '</p>'; }
+            if (preg_match('/\Amedia:([1-9][0-9]{0,8})\z/D', $item->image, $mediaId) === 1) {
+                echo \HybridCms\Media\imageBlockMarkup((int)$mediaId[1]);
+            }
             if ($item->body !== '') { echo '<div class="article-body">' . renderBody($item->body, 'plain') . '</div>'; }
             $topics = \HybridCms\Content\getTopicsFor($item);
             if ($topics) {

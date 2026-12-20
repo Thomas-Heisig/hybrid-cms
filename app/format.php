@@ -5,7 +5,7 @@ require_once __DIR__ . '/bootstrap.php';
 /** Deliberately small document syntax. Raw HTML is always escaped. */
 function inlineText(string $text): string
 {
-    $parts = preg_split('~(`[^`\r\n]+`|\*\*[^*\r\n]+\*\*|\[[^\]\r\n]+\]\((?:https?://|mailto:|index\\.php\\?)[^\\s)]+\))~u', $text, -1, PREG_SPLIT_DELIM_CAPTURE);
+    $parts = preg_split('~(`[^`\r\n]+`|\*\*[^*\r\n]+\*\*|\[[^\]\r\n]+\]\((?:https?://|mailto:|index\\.php\\?|media:)[^\\s)]+\))~u', $text, -1, PREG_SPLIT_DELIM_CAPTURE);
     return $parts === false ? h($text) : implode('', array_map(renderInlinePart(...), $parts));
 }
 
@@ -176,8 +176,7 @@ function renderDocumentList(string $tag, array $items): string
 function renderDocumentBlock(array $block): string
 {
     return match ($block['kind']) {
-        'media-image' => \HybridCms\Media\imageMarkup($block['media_id'], 'content-image') .
-            \HybridCms\Media\publicCredit($block['media_id']),
+        'media-image' => \HybridCms\Media\imageBlockMarkup($block['media_id']),
         'image' => '<p><img src="' . h($block['src']) . '" alt="' . h($block['alt']) .
             '" data-a11y-purpose="' . h($block['purpose']) . '"></p>',
         'invalid-image' => '<p>' . h($block['text']) . '</p>',

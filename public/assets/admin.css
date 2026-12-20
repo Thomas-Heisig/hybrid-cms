@@ -211,6 +211,15 @@ body.admin-body{margin:0;background:var(--admin-bg);color:var(--admin-ink);font-
 .admin-content-list .admin-badge{order:2}
 .admin-content-list .admin-content-status-text{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
 .admin-content-meta{display:flex;align-items:center;gap:.6rem;flex:none}
+.admin-media-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:1rem;margin-top:1rem}
+.admin-media-card{min-width:0;border:1px solid var(--admin-line);border-radius:var(--admin-radius);overflow:hidden;background:var(--admin-surface)}
+.admin-media-card>img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:var(--admin-surface-soft)}
+.admin-media-pdf{display:grid;place-items:center;aspect-ratio:16/9;background:var(--admin-surface-soft);color:var(--admin-primary);font-size:2rem;font-weight:750}
+.admin-media-copy{display:grid;gap:.75rem;padding:1rem}
+.admin-media-copy h3,.admin-media-copy h4{margin:0}
+.admin-media-copy>p{margin:0}
+.admin-inline-media{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
+.admin-inline-media select{flex:1;min-width:14rem}
 
 /* Details / accordions */
 .admin-details{border:1px solid var(--admin-line);border-radius:var(--admin-radius);background:var(--admin-surface);box-shadow:var(--admin-shadow);min-width:0}

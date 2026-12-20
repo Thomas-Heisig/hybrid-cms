@@ -988,7 +988,8 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
                 count($s['cms_versions'] ?? []) > 0 || count($s['cms_working_drafts'] ?? []) > 0 ||
                 count($s['cms_redirects'] ?? []) > 0 || count($s['structured_relations'] ?? []) > 0 ||
                 count($s['cms_structured_versions'] ?? []) > 0 ||
-                count($s['cms_media']['items'] ?? []) > 0;
+                count($s['cms_media']['items'] ?? []) > 0 ||
+                count($s['cms_media']['versions'] ?? []) > 0;
             if ($hasContent) {
                 throw new InvalidArgumentException('Das Ziel ist nicht leer; Wiederherstellung wurde abgebrochen.');
             }
@@ -1072,6 +1073,7 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
                 'relations'=>count($snapshot['structured_relations']),
                 'versions'=>count($snapshot['versions']),
                 'redirects'=>count($snapshot['redirects']),
+                'media' => count($snapshot['media_state']['items'] ?? []),
             ],
             'status'=>$status,
         ];

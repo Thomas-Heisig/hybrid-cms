@@ -64,34 +64,63 @@ function normalizeState(array $state): array
     } else {
         $state['next_version_id'] = 1;
     }
+    $itemIds = $storageKeys = [];
     foreach ($state['items'] as $entry) {
         validateItem($entry);
+        if (isset($itemIds[$entry['id']]) || isset($storageKeys[$entry['storageKey']])) {
+            throw new StorageException('CMS-09-Medien-IDs oder Speicherschlüssel kommen mehrfach vor.');
+        }
+        $itemIds[$entry['id']] = $storageKeys[$entry['storageKey']] = true;
     }
+    $versionIds = $versionNumbers = [];
     foreach ($state['versions'] as $entry) {
         if (!is_array($entry) || !is_int($entry['id'] ?? null) || $entry['id'] < 1 ||
             !is_int($entry['media_id'] ?? null) || $entry['media_id'] < 1 ||
             !is_int($entry['version_number'] ?? null) || $entry['version_number'] < 1 ||
-            !is_array($entry['snapshot'] ?? null)) {
+            !isset($itemIds[$entry['media_id']]) || !is_array($entry['snapshot'] ?? null) ||
+            ($entry['snapshot']['id'] ?? null) !== $entry['media_id'] ||
+            ($entry['snapshot']['version'] ?? null) !== $entry['version_number'] ||
+            isset($versionIds[$entry['id']]) || isset($versionNumbers[$entry['media_id']][$entry['version_number']])) {
             throw new StorageException('CMS-09-Fassungsverlauf ist beschädigt.');
         }
+        validateItem($entry['snapshot']);
+        $versionIds[$entry['id']] = $versionNumbers[$entry['media_id']][$entry['version_number']] = true;
+    }
+    $maxId = $itemIds === [] ? 0 : max(array_keys($itemIds));
+    $maxVersionId = $versionIds === [] ? 0 : max(array_keys($versionIds));
+    if ($state['next_id'] <= $maxId || $state['next_version_id'] <= $maxVersionId) {
+        throw new StorageException('CMS-09-ID-Zähler ist ungültig.');
     }
     return $state;
 }
 
 function validateItem(array $item): void
 {
-    $requiredStrings = ['storageKey','filename','originalName','mimeType','altText','creator','license','createdAt','updatedAt'];
+    $requiredStrings = ['storageKey','filename','originalName','mimeType','altText','creator','license','path','createdAt','updatedAt'];
     foreach ($requiredStrings as $key) {
         if (!is_string($item[$key] ?? null)) { throw new StorageException('CMS-09-Metadaten sind beschädigt.'); }
     }
     if (!is_int($item['id'] ?? null) || $item['id'] < 1 ||
         !preg_match('/\A[a-f0-9]{32}\z/D', $item['storageKey']) ||
         !in_array($item['mimeType'], ['image/jpeg','image/png','image/gif','image/webp','application/pdf'], true) ||
-        !is_int($item['size'] ?? null) || $item['size'] < 1 ||
+        !is_int($item['size'] ?? null) || $item['size'] < 1 || $item['size'] > MAX_UPLOAD_BYTES ||
         !in_array($item['status'] ?? null, ['draft','published'], true) ||
         !is_int($item['version'] ?? null) || $item['version'] < 1 ||
         !is_bool($item['deleted'] ?? null) || !is_array($item['variants'] ?? null)) {
         throw new StorageException('CMS-09-Metadaten sind ungültig.');
+    }
+    foreach (['filename'=>180,'originalName'=>180,'altText'=>500,'creator'=>180,'license'=>240,'createdAt'=>40,'updatedAt'=>40] as $key=>$max) {
+        if (strlen($item[$key]) > $max || !mb_check_encoding($item[$key], 'UTF-8')) {
+            throw new StorageException('CMS-09-Metadaten sind zu lang oder ungültig kodiert.');
+        }
+    }
+    $extension = match ($item['mimeType']) {
+        'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif',
+        'image/webp' => 'webp', 'application/pdf' => 'pdf',
+    };
+    if ($item['filename'] !== 'original.' . $extension ||
+        $item['path'] !== 'media/' . $item['storageKey'] . '/original.' . $extension) {
+        throw new StorageException('CMS-09-Originalpfad stimmt nicht mit dem Medientyp überein.');
     }
     if ($item['mimeType'] === 'application/pdf' && $item['variants'] !== []) {
         throw new StorageException('CMS-09-PDF-Metadaten enthalten unerlaubte Varianten.');
@@ -101,14 +130,23 @@ function validateItem(array $item): void
          trim($item['creator']) === '' || trim($item['license']) === '')) {
         throw new StorageException('CMS-09-Bildmetadaten sind unvollständig.');
     }
-    safeRelativePath((string)($item['path'] ?? ''));
+    safeRelativePath($item['path']);
+    if ($item['mimeType'] !== 'application/pdf' && array_diff(array_keys(VARIANT_LIMITS), array_keys($item['variants'])) !== []) {
+        throw new StorageException('CMS-09-Bildvarianten fehlen.');
+    }
     foreach ($item['variants'] as $name => $variant) {
         if (!isset(VARIANT_LIMITS[$name]) || !is_array($variant) ||
+            ($variant['name'] ?? null) !== $name ||
             !is_int($variant['width'] ?? null) || $variant['width'] < 1 ||
             !is_int($variant['height'] ?? null) || $variant['height'] < 1) {
             throw new StorageException('CMS-09-Bildvariante ist ungültig.');
         }
-        safeRelativePath((string)($variant['path'] ?? ''));
+        [$maxWidth, $maxHeight] = VARIANT_LIMITS[$name];
+        if (!is_string($variant['path'] ?? null) || $variant['path'] !== 'media/' . $item['storageKey'] . '/' . $name . '.' . $extension ||
+            $variant['width'] > $maxWidth || $variant['height'] > $maxHeight) {
+            throw new StorageException('CMS-09-Variantenpfad stimmt nicht mit dem Medium überein.');
+        }
+        safeRelativePath($variant['path']);
     }
 }
 
@@ -496,9 +534,14 @@ function imageMarkup(int $id, string $class = 'public-card-image'): string
     $item = publicItem(\starterStorage(), $id);
     if ($item === null || !str_starts_with($item['mimeType'], 'image/')) { return ''; }
     $srcset = [];
+    $seenWidths = [];
     foreach (['thumbnail','medium','large'] as $name) {
         if (isset($item['variants'][$name])) {
-            $srcset[] = \h(url($id, $name)) . ' ' . (int)$item['variants'][$name]['width'] . 'w';
+            $width = (int)$item['variants'][$name]['width'];
+            if (!isset($seenWidths[$width])) {
+                $srcset[] = \h(url($id, $name)) . ' ' . $width . 'w';
+                $seenWidths[$width] = true;
+            }
         }
     }
     $html = '<img class="' . \h($class) . '" src="' . \h(url($id, 'medium')) . '"';
@@ -513,6 +556,15 @@ function publicCredit(int $id): string
     if ($item === null) { return ''; }
     $parts = array_filter([$item['creator'], $item['license']], static fn(string $part): bool => $part !== '');
     return $parts === [] ? '' : '<span class="media-credit">' . \h(implode(' · ', $parts)) . '</span>';
+}
+
+function imageBlockMarkup(int $id): string
+{
+    $image = imageMarkup($id, 'content-image');
+    if ($image === '') { return ''; }
+    $credit = publicCredit($id);
+    return '<figure class="media-figure">' . $image .
+        ($credit === '' ? '' : '<figcaption>' . $credit . '</figcaption>') . '</figure>';
 }
 
 function pdfLinkMarkup(int $id, string $label): string
