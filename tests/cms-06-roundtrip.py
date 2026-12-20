@@ -190,6 +190,45 @@ def verify_restore_version(admin, item_id, backup):
           "The working-draft snapshot after import no longer compares/restores correctly")
 
 
+def assert_binary_zip_roundtrip(root, env, php):
+    fixture_bytes = b"%PDF-1.4\n% Synthetic archive round-trip\n"
+    picture = root / "synthetic-zip-media.pdf"
+    picture.write_bytes(fixture_bytes)
+    result = json.loads(cli(root, env, php, ["-r", r'''
+require "app/starter.php";
+require "app/backup-zip.php";
+use HybridCms\Backup as Backup;
+use HybridCms\Media as Media;
+$store = starterStorage();
+$id = Media\storeBytes($store, file_get_contents($argv[1]), "synthetic-zip-media.pdf",
+    ["revision"=>Media\state($store)["revision"]]);
+$item = Media\item($store, $id);
+echo json_encode(["archive"=>Backup\createZipBackup($store), "id"=>$id, "path"=>$item["path"]], JSON_THROW_ON_ERROR);
+''', str(picture)]))
+    archive_path = Path(result["archive"])
+    try:
+        with zipfile.ZipFile(archive_path) as archive:
+            check(archive.read(result["path"]) == fixture_bytes, "Binary ZIP media was not exported intact.")
+        cli(root, env, php, ["-r", r'''
+require "app/starter.php";
+require "app/backup-zip.php";
+use HybridCms\Backup as Backup;
+use HybridCms\Media as Media;
+$store = starterStorage();
+$id = (int)$argv[2];
+$old = Media\item($store, $id);
+$result = Backup\importZipBackup($store, $argv[1], true);
+$new = Media\item($store, $id);
+if ($result["counts"]["media"] !== 1 || $new["path"] === $old["path"] ||
+    $store->readMediaFile($new["path"]) !== file_get_contents($argv[3]) ||
+    is_file(starterPrivate() . DIRECTORY_SEPARATOR . $old["path"])) {
+    throw new LogicException("The binary media restore did not rekey, preserve data, and remove old files.");
+}
+''', str(archive_path), str(result["id"]), str(picture)])
+    finally:
+        archive_path.unlink()
+
+
 def exercise(base, env, php, backend):
     source_driver = "sqlite" if backend == "sqlite" else "json"
     switch_driver = {"json": "sqlite", "sqlite": "json", "mariadb": "mysql"}[backend]
@@ -248,6 +287,9 @@ def exercise(base, env, php, backend):
                   and all(key not in archive.read("backup.json").decode()
                           for key in ("password_hash", "database_password")),
                   "ZIP backup included program files, embedded media, or credentials.")
+
+    # With HTTP stopped, test binary media replacement on the real switched backend.
+    assert_binary_zip_roundtrip(root, env, php)
 
     # Restore a SQL-produced export into JSON and exercise the real admin flow.
     # The target login is intentionally different and must not be changed by import.
@@ -312,7 +354,7 @@ def exercise(base, env, php, backend):
             "action":"validate-zip-backup",
             "csrf":get_csrf(writer.request("admin.php?bereich=sicherung")),
         }, ("backup_zip_file", "incomplete-example.zip", partial_zip.getvalue()))
-        check(invalid_zip[0] == 422 and b"ZIP-Wiederherstellung" in invalid_zip[1],
+        check(invalid_zip[0] == 422 and "ZIP-Wiederherstellung benötigt eine vollständige CMS-Sicherung.".encode() in invalid_zip[1],
               "ZIP validation accepted a partial-scope archive.")
         upload = raw_post(writer, "admin.php", {
             "action":"validate-zip-backup",
