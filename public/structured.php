@@ -116,8 +116,12 @@ try {
                     ? array_fill_keys(array_column(\HybridCms\Content\getItemsForTopic($topic), 'id'), true) : [];
                 $items = array_values(array_filter($items, static fn($item): bool => isset($ids[$item->id])));
             }
-            starterPage('Inhalte');
-            echo '<h1>Inhalte</h1>';
+            $heading = $type === \HybridCms\Content\StructuredType::chapter ? 'Bibliothek' : 'Inhalte';
+            starterPage($heading);
+            echo '<h1>' . h($heading) . '</h1>';
+            if ($type === \HybridCms\Content\StructuredType::chapter) {
+                echo '<p>Veröffentlichte Kapitel nach Thema entdecken.</p>';
+            }
             renderContentTypeFilter($type, $topicName);
             renderTopicFilter($topics, $type, $topicName);
             $count = count($items);

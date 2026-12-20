@@ -1,0 +1,240 @@
+<?php
+declare(strict_types=1);
+
+namespace HybridCms\Update;
+
+const REPOSITORY_URL = 'https://github.com/Thomas-Heisig/hybrid-cms.git';
+
+/**
+ * The transport can be replaced by an isolated test fixture. Public entry
+ * points always use the fixed HTTPS transport.
+ */
+final class UpdateChecker
+{
+    private \Closure $git;
+    private string $private;
+
+    public function __construct(private string $root, ?callable $git = null)
+    {
+        $this->private = $root . DIRECTORY_SEPARATOR . 'var';
+        $this->git = $git !== null ? \Closure::fromCallable($git) : $this->runGit(...);
+    }
+
+    private function privateDirectory(): string
+    {
+        $root = realpath($this->root);
+        $private = realpath($this->private);
+        if ($root === false || $private === false || is_link($this->private)
+            || $private !== $root . DIRECTORY_SEPARATOR . 'var') {
+            throw new \RuntimeException('Das private Datenverzeichnis fehlt oder ist nicht sicher.');
+        }
+        return $private;
+    }
+
+    public function configuration(): array
+    {
+        $path = $this->privateDirectory() . DIRECTORY_SEPARATOR . 'update.json';
+        if (is_link($path) || !is_file($path)) {
+            throw new \RuntimeException('Die private Update-Konfiguration fehlt oder ist nicht sicher.');
+        }
+        $raw = file_get_contents($path, false, null, 0, 16385);
+        if (!is_string($raw) || strlen($raw) > 16384) {
+            throw new \RuntimeException('Die Update-Konfiguration kann nicht gelesen werden.');
+        }
+        try {
+            $config = json_decode($raw, true, 16, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            throw new \RuntimeException('Die Update-Konfiguration ist kein gültiges JSON.');
+        }
+        if (!is_array($config) || array_is_list($config)) {
+            throw new \RuntimeException('Die Update-Konfiguration muss ein JSON-Objekt sein.');
+        }
+        if (array_diff(array_keys($config), ['repository_url', 'ref_type', 'ref_name', 'auto_check', 'check_interval', 'rollback_dir'])) {
+            throw new \RuntimeException('Die Update-Konfiguration enthält unbekannte Felder.');
+        }
+        if (($config['repository_url'] ?? null) !== REPOSITORY_URL) {
+            throw new \RuntimeException('Die Repository-Adresse fehlt oder ist nicht erlaubt.');
+        }
+        if (!in_array($config['ref_type'] ?? null, ['branch', 'tag', 'release'], true)) {
+            throw new \RuntimeException('Der Referenztyp muss branch, tag oder release sein.');
+        }
+        $name = $config['ref_name'] ?? null;
+        if (!is_string($name) || strlen($name) > 200
+            || !preg_match('/\A[A-Za-z0-9][A-Za-z0-9._-]*(?:\/[A-Za-z0-9][A-Za-z0-9._-]*)*\z/D', $name)
+            || str_contains($name, '..') || str_ends_with($name, '.')
+            || preg_match('/(?:\A|\/)[^\/]*\.lock(?:\/|\z)/iD', $name)) {
+            throw new \RuntimeException('Der Name der Update-Referenz fehlt oder ist ungültig.');
+        }
+        if (array_key_exists('auto_check', $config) && !is_bool($config['auto_check'])) {
+            throw new \RuntimeException('auto_check muss ein boolescher Wert sein.');
+        }
+        if (($config['auto_check'] ?? false) === true) {
+            throw new \RuntimeException('Automatische Prüfungen sind noch nicht verfügbar; auto_check muss false sein.');
+        }
+        if (array_key_exists('check_interval', $config) && (!is_int($config['check_interval']) || $config['check_interval'] < 1)) {
+            throw new \RuntimeException('check_interval muss eine positive ganze Zahl sein.');
+        }
+        if (array_key_exists('rollback_dir', $config) && (!is_string($config['rollback_dir']) || $config['rollback_dir'] === '')) {
+            throw new \RuntimeException('rollback_dir muss ein nicht leerer Text sein.');
+        }
+        return $config;
+    }
+
+    private function log(string $operation, string $status, string $message, ?string $commit = null): void
+    {
+        $private = $this->privateDirectory();
+        $directory = $private . DIRECTORY_SEPARATOR . 'log';
+        if (is_link($directory) || (!is_dir($directory) && !mkdir($directory, 0700))
+            || realpath($directory) !== $directory) {
+            throw new \RuntimeException('Das private Update-Logverzeichnis ist nicht verfügbar.');
+        }
+        $path = $directory . DIRECTORY_SEPARATOR . 'update.log';
+        if (is_link($path)) {
+            throw new \RuntimeException('Die Update-Logdatei ist nicht sicher.');
+        }
+        $entry = ['time' => gmdate('c'), 'operation' => $operation, 'status' => $status, 'message' => $message];
+        if ($commit !== null) { $entry['commit'] = $commit; }
+        $line = json_encode($entry, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
+        $old = umask(0077);
+        try { $written = file_put_contents($path, $line, FILE_APPEND | LOCK_EX); } finally { umask($old); }
+        if ($written !== strlen($line)) {
+            throw new \RuntimeException('Das Update-Log konnte nicht geschrieben werden.');
+        }
+    }
+
+    /** @return array{status:string,current_commit?:string,commit?:string,version?:string,available?:bool,summary?:string,error?:string} */
+    public function check(): array
+    {
+        try {
+            $config = $this->configuration();
+            if ($config['ref_type'] !== 'branch') {
+                throw new \RuntimeException('Die Prüfung von Tags und Releases ist noch nicht verfügbar.');
+            }
+            $current = trim(($this->git)(['rev-parse', '--verify', 'HEAD'], false));
+            if (!preg_match('/\A[0-9a-f]{40,64}\z/D', $current)) {
+                throw new \RuntimeException('Der lokale Git-Stand konnte nicht bestimmt werden.');
+            }
+            $ref = ($config['ref_type'] === 'branch' ? 'refs/heads/' : 'refs/tags/') . $config['ref_name'];
+            $output = ($this->git)([
+                'ls-remote', '--exit-code', REPOSITORY_URL, $ref, $ref . '^{}',
+            ], true);
+            $refs = [];
+            foreach (explode("\n", trim($output)) as $line) {
+                if (preg_match('/\A([0-9a-f]{40,64})\t([^\r\n]+)\z/D', $line, $match)) {
+                    $refs[$match[2]] = $match[1];
+                }
+            }
+            $commit = $refs[$ref . '^{}'] ?? $refs[$ref] ?? null;
+            if ($commit === null) {
+                throw new \RuntimeException('Die konfigurierte Referenz wurde im Repository nicht gefunden.');
+            }
+            $result = [
+                'status' => 'success', 'current_commit' => $current, 'commit' => $commit,
+                'version' => $config['ref_name'], 'available' => $current !== $commit,
+                'summary' => 'Eine Änderungszusammenfassung ist bei dieser Prüfung nicht verfügbar.',
+            ];
+            $this->log('check', 'success', $result['available'] ? 'Neuer Stand verfügbar.' : 'Kein neuer Stand.', $commit);
+            return $result;
+        } catch (\RuntimeException $error) {
+            try {
+                $this->log('check', 'failed', $error->getMessage());
+            } catch (\RuntimeException $loggingError) {
+                return ['status' => 'failed', 'error' => $error->getMessage() . ' ' . $loggingError->getMessage()];
+            }
+            return ['status' => 'failed', 'error' => $error->getMessage()];
+        }
+    }
+
+    public function unavailable(string $operation): array
+    {
+        $message = $operation === 'apply'
+            ? 'Die Update-Anwendung ist noch nicht implementiert; es wurden keine Programmdateien verändert.'
+            : 'Die Update-Wiederherstellung ist noch nicht implementiert; es wurden keine Programmdateien verändert.';
+        try {
+            $this->log($operation, 'failed', $message);
+        } catch (\RuntimeException $error) {
+            $message .= ' ' . $error->getMessage();
+        }
+        return ['status' => 'failed', 'steps' => [], 'error' => $message];
+    }
+
+    private function runGit(array $arguments, bool $remote): string
+    {
+        $private = $this->privateDirectory();
+        if ($remote && (file_exists($private . DIRECTORY_SEPARATOR . '.git') || is_link($private . DIRECTORY_SEPARATOR . '.git'))) {
+            throw new \RuntimeException('Der isolierte Git-Aufruf kann nicht sicher gestartet werden.');
+        }
+        $stdout = tempnam($private, '.update-out-');
+        $stderr = tempnam($private, '.update-err-');
+        if ($stdout === false || $stderr === false) {
+            if (is_string($stdout)) { unlink($stdout); }
+            if (is_string($stderr)) { unlink($stderr); }
+            throw new \RuntimeException('Die private Git-Zwischenablage konnte nicht erstellt werden.');
+        }
+        $env = [];
+        foreach (['PATH', 'SystemRoot', 'WINDIR', 'TEMP', 'TMP'] as $name) {
+            $value = getenv($name);
+            if (is_string($value)) { $env[$name] = $value; }
+        }
+        $env += [
+            'GIT_CONFIG_NOSYSTEM' => '1',
+            'GIT_CONFIG_GLOBAL' => PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null',
+            'GIT_TERMINAL_PROMPT' => '0',
+            'GCM_INTERACTIVE' => 'Never',
+        ];
+        if ($remote) { $env['GIT_CEILING_DIRECTORIES'] = $this->root; }
+        $command = array_merge([
+            'git', '-c', 'credential.helper=', '-c', 'http.followRedirects=false',
+            '-c', 'http.lowSpeedLimit=100', '-c', 'http.lowSpeedTime=15',
+            '-c', 'protocol.allow=never', '-c', 'protocol.https.allow=always',
+        ], $arguments);
+        try {
+            $process = proc_open($command, [0 => ['pipe', 'r'], 1 => ['file', $stdout, 'w'], 2 => ['file', $stderr, 'w']],
+                $pipes, $remote ? $private : $this->root, $env);
+            if (!is_resource($process)) {
+                throw new \RuntimeException('Git konnte nicht gestartet werden.');
+            }
+            fclose($pipes[0]);
+            $deadline = microtime(true) + 45;
+            do {
+                $status = proc_get_status($process);
+                if (!$status['running']) { break; }
+                if (microtime(true) >= $deadline) {
+                    proc_terminate($process);
+                    proc_close($process);
+                    throw new \RuntimeException('Die Git-Abfrage hat das Zeitlimit überschritten.');
+                }
+                usleep(100000);
+            } while (true);
+            proc_close($process);
+            if ($status['exitcode'] !== 0) {
+                throw new \RuntimeException($remote
+                    ? 'Die Repository-Abfrage ist fehlgeschlagen oder die Referenz fehlt.'
+                    : 'Der lokale Git-Stand konnte nicht bestimmt werden.');
+            }
+            $output = file_get_contents($stdout, false, null, 0, 1048577);
+            if (!is_string($output) || strlen($output) > 1048576) {
+                throw new \RuntimeException('Die Git-Antwort konnte nicht gelesen werden.');
+            }
+            return $output;
+        } finally {
+            unlink($stdout);
+            unlink($stderr);
+        }
+    }
+}
+
+function checkForUpdate(): array
+{
+    return (new UpdateChecker(dirname(__DIR__)))->check();
+}
+
+function applyUpdate(array $options): array
+{
+    return (new UpdateChecker(dirname(__DIR__)))->unavailable('apply');
+}
+
+function rollbackUpdate(string $backupId): array
+{
+    return (new UpdateChecker(dirname(__DIR__)))->unavailable('rollback');
+}

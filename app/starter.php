@@ -215,6 +215,7 @@ if ($metadata !== null) {
 <nav class="public-nav" aria-label="Öffentliche Bereiche">
 <a href="index.php"<?= $schemaHome ? ' aria-current="page"' : '' ?>>Startseite</a>
 <a href="structured.php">Inhalte</a>
+<a href="structured.php?type=chapter">Bibliothek</a>
 <a href="topics.php">Themen</a>
 <a href="suche">Suche</a>
 <a class="public-nav-admin" href="admin.php">Redaktion</a>

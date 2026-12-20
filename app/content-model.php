@@ -190,6 +190,12 @@ function normalizeStructuredInput(array $input): array
     if ($fields['title'] === '' || !preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D', $fields['slug'])) {
         throw new \InvalidArgumentException('Bitte Titel und eine gültige Adresse angeben.');
     }
+    if ($type === StructuredType::chapter) {
+        require_once __DIR__ . '/library.php';
+        if (\HybridCms\Library\isLearningChapter($fields['body'])) {
+            \HybridCms\Library\parseLearningChapter($fields['body']);
+        }
+    }
     return ['type' => $type, 'status' => $status] + $fields;
 }
 

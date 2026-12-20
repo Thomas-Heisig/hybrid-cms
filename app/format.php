@@ -197,11 +197,11 @@ function renderBody(string $text, string $format='plain'): string
         : '<p>' . nl2br(h($text), false) . '</p>';
 }
 
-function tableOfContents(string $text, string $format, string $label='In diesem Beitrag'): string
+function tableOfContents(string $text, string $format, string $label='In diesem Beitrag', int $minimumHeadings = 2): string
 {
     if ($format!=='structured') { return ''; }
     $headings=array_filter(documentBlocks($text),static fn(array $b): bool=>$b['kind']==='heading');
-    if (count($headings)<2) { return ''; }
+    if (count($headings)<$minimumHeadings) { return ''; }
     $html='<nav class="contents-nav" aria-label="Inhaltsverzeichnis"><strong>'.h($label).'</strong><ol>';
     foreach ($headings as $b) { $html.='<li><a href="#' . $b['anchor'] . '">' . h($b['text']) . '</a></li>'; }
     return $html . '</ol></nav>';

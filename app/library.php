@@ -107,7 +107,7 @@ function parseLearningChapter(string $body): array
 function renderLearningChapter(string $body): string
 {
     $chapter = parseLearningChapter($body);
-    $html = \tableOfContents($chapter['body'], 'structured', 'In diesem Kapitel');
+    $html = \tableOfContents($chapter['body'], 'structured', 'In diesem Kapitel', 1);
     $html .= '<div class="article-body">' . \renderBody($chapter['body'], 'structured') . '</div>';
     foreach ($chapter['units'] as $unit) {
         $html .= '<section class="public-section"><h2>' . \h($unit['Titel']) . '</h2><dl>';
