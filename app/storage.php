@@ -151,8 +151,19 @@ interface StarterStorage
     public function attemptLogin(string $password): array;
     public function contents(bool $public): array;
     public function publicPage(string $slug): ?array;
+    /** Public-only metadata; callers can request one extra row for pagination. */
+    public function publicContentWindow(int $after, int $limit, ?string $type): array;
+    public function publicContentSummary(int $id): ?array;
     public function editorPage(int $id): ?array;
     public function save(int $id, int $version, array $input): int;
+}
+
+function starter_assert_public_window(int $after, int $limit, ?string $type): void
+{
+    if ($after < 0 || $limit < 1 || $limit > 51
+        || ($type !== null && !in_array($type, ['page', 'post', 'project'], true))) {
+        throw new InvalidArgumentException('Ungültiges öffentliches Inhaltsfenster.');
+    }
 }
 
 function starter_credential_version(string $hash): string
@@ -184,6 +195,8 @@ function starter_record(array $input, int $id, int $version, string $published):
 final class StarterJsonStorage implements StarterStorage
 {
     public function __construct(private string $installation) {}
+
+    private static function published(array $row): bool { return ($row['status'] ?? null) === 'published'; }
 
     public static function initialize(string $name, string $installation): void
     {
@@ -238,7 +251,7 @@ final class StarterJsonStorage implements StarterStorage
     public function contents(bool $public): array
     {
         return $this->access(false,static function(array $s) use ($public): array {
-            $rows = $public ? array_values(array_filter($s['content'],static fn(array $row) => $row['status'] === 'published')) : $s['content'];
+            $rows = $public ? array_values(array_filter($s['content'],static fn(array $row) => self::published($row))) : $s['content'];
             usort($rows,$public
                 ? static fn(array $a,array $b) => strcmp($b['published_at'],$a['published_at']) ?: ($b['id'] <=> $a['id'])
                 : static fn(array $a,array $b) => $b['id'] <=> $a['id']);
@@ -251,8 +264,45 @@ final class StarterJsonStorage implements StarterStorage
     {
         return $this->access(false,static function(array $s) use ($slug): ?array {
             foreach ($s['content'] as $row) {
-                if ($row['slug'] === $slug && $row['status'] === 'published') {
+                if ($row['slug'] === $slug && self::published($row)) {
                     return array_intersect_key($row,array_flip(['id','type','title','excerpt','body','body_format','published_at','slug']));
+                }
+            }
+            return null;
+        });
+    }
+
+    public function publicContentWindow(int $after, int $limit, ?string $type): array
+    {
+        starter_assert_public_window($after, $limit, $type);
+        return $this->access(false, static function(array $s) use ($after, $limit, $type): array {
+            // The backend already reads a capped JSON document. Retain at
+            // most $limit summaries even if the source is not ID-ordered.
+            $window = [];
+            $keys = array_flip(['id', 'slug', 'type', 'title', 'excerpt']);
+            foreach ($s['content'] as $row) {
+                if (!self::published($row) || $row['id'] <= $after || ($type !== null && $row['type'] !== $type)) {
+                    continue;
+                }
+                $id = $row['id'];
+                if (count($window) === $limit) {
+                    $max = max(array_keys($window));
+                    if ($id >= $max) { continue; }
+                    unset($window[$max]);
+                }
+                $window[$id] = array_intersect_key($row, $keys);
+            }
+            ksort($window, SORT_NUMERIC);
+            return array_values($window);
+        });
+    }
+
+    public function publicContentSummary(int $id): ?array
+    {
+        return $this->access(false, static function(array $s) use ($id): ?array {
+            foreach ($s['content'] as $row) {
+                if ($row['id'] === $id && self::published($row)) {
+                    return array_intersect_key($row, array_flip(['id', 'slug', 'type', 'title', 'excerpt']));
                 }
             }
             return null;
@@ -398,6 +448,28 @@ final class StarterSqlStorage implements StarterStorage
         $row = $q->fetch();
         // Preserve the exact slug contract despite case-insensitive server collation.
         return $row !== false && $row['slug'] === $slug ? $row : null;
+    }
+
+    public function publicContentWindow(int $after, int $limit, ?string $type): array
+    {
+        starter_assert_public_window($after, $limit, $type);
+        $sql = 'SELECT id,slug,type,title,excerpt FROM public_content WHERE id > ?'
+            . ($type === null ? '' : ' AND type = ?') . ' ORDER BY id LIMIT ?';
+        $statement = $this->pdo->prepare($sql);
+        $statement->bindValue(1, $after, PDO::PARAM_INT);
+        if ($type !== null) { $statement->bindValue(2, $type); }
+        $statement->bindValue($type === null ? 2 : 3, $limit, PDO::PARAM_INT);
+        $statement->execute();
+        return $statement->fetchAll();
+    }
+
+    public function publicContentSummary(int $id): ?array
+    {
+        $statement = $this->pdo->prepare('SELECT id,slug,type,title,excerpt FROM public_content WHERE id = ?');
+        $statement->bindValue(1, $id, PDO::PARAM_INT);
+        $statement->execute();
+        $row = $statement->fetch();
+        return $row === false ? null : $row;
     }
 
     public function editorPage(int $id): ?array
