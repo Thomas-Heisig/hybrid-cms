@@ -96,6 +96,9 @@ if (($argv[1] ?? '') === 'storage') {
     saveDefinition($store, 4, '', array_replace($configuration, ['id'=>'temporary']));
     saveDefinition($store, 5, 'temporary', null);
     checkCalculator($store->calculatorState()['revision'] === 6 && count(definitions($store, false)) === 4, 'Löschen oder Revision falsch.');
-    checkCalculator($store->exportSnapshot() === $before, 'CMS-01 bis CMS-08-Speicher durch CMS-17 verändert.');
+    $after = $store->exportSnapshot();
+    unset($before['calculator_state']);
+    unset($after['calculator_state']);
+    checkCalculator($after === $before, 'CMS-01 bis CMS-08-Speicher durch CMS-17 verändert.');
 }
 echo "CMS-17: Berechnung, Validierung, Formelgrenzen und Tabellen geprüft.\n";

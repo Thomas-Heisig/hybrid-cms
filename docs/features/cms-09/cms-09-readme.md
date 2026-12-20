@@ -1,95 +1,64 @@
 # CMS-09 · Medienbibliothek und Downloads
 
-**Status: spezifiziert, noch nicht implementiert.** Die nachfolgenden
-Bedienungs- und Implementierungsangaben beschreiben das Ziel, nicht den
-aktuellen Funktionsumfang.
+**Status: umgesetzt** für Bilder und PDF-Dateien in der PHP-Installation.
+Die statische Demo exportiert keine Medien.
 
-## Ziel und Abnahme
+## Bedienung
 
-Die Redaktion pflegt Bilder und PDFs einschließlich Alt-Text, Urheber,
-Nutzungsrecht, Bildvarianten und Downloads gemeinsam. Für Bilder sind
-Alt-Text, Urheber und Nutzungsrecht Pflichtfelder. Ein Medium kann einem
-strukturierten Inhalt und klassischen Seiten oder Beiträgen zugeordnet werden.
+Öffne in der geschützten Redaktion **Medienbibliothek**. Lade JPEG-, PNG-,
+GIF-, WebP- oder PDF-Dateien hoch. Bilder benötigen Alt-Text, Urheber und
+Nutzungsrecht. Neue Dateien bleiben zunächst Entwürfe. In der Liste lassen
+sich Medientyp und Status filtern, Metadaten bearbeiten sowie Dateien
+veröffentlichen, zurückziehen oder löschen. Bildvorschauen in der Redaktion
+erfordern eine Anmeldung.
 
-- Ein Bild oder PDF im Entwurf ist auch über eine direkte Datei-Adresse nicht
-  abrufbar. Dies gilt ebenso für sämtliche Bildvarianten.
-- Nach Veröffentlichung funktionieren Bildvarianten und PDF-Downloads.
-- Alt-Text und Urheberschaft bleiben nach der Veröffentlichung erhalten und
-  werden bei der öffentlichen Ausgabe berücksichtigt.
-- Öffentliche Ausgaben enthalten keine Entwurfsmedien.
-- Bestehende Funktionen von CMS-01 bis CMS-08 bleiben erhalten.
+Ein Bild kann in strukturiertem Inhalt als `media:ID` im Bildfeld und in
+klassischem Inhalt mit `![Alt-Text](media:ID)` referenziert werden. PDFs
+können mit `[Download](media:ID)` verlinkt werden. Nur veröffentlichte Medien
+werden öffentlich ausgegeben. Ein zurückgezogenes oder gelöschtes Medium
+liefert auch über eine gespeicherte Referenz keine Datei aus.
 
-## Geplante Bedienung
+## Dateigrenzen und Varianten
 
-In der geschützten Redaktion sollen Bilder und PDFs hochgeladen, gefiltert,
-bearbeitet, veröffentlicht, zurückgezogen und gelöscht werden können.
-Eine Liste zeigt Typ und Status; Bildvarianten sollen dort vorab sichtbar
-sein. Die Redaktion ordnet Medien den Inhalten zu. Die öffentliche Ausgabe
-zeigt bei Bildern Alt-Text und Urheberschaft sowie geeignete Varianten über
-`srcset` und `sizes`; PDF-Links enthalten die zugehörigen Metadaten.
+- Upload: höchstens 8 MiB je Datei.
+- Gesamtbestand: höchstens 16 MiB für Originale und erzeugte Varianten.
+- Bildvarianten: `thumbnail` bis 320×320, `medium` bis 1280×1280 und `large`
+  bis 1920×1920 Pixel. Bilder werden nicht vergrößert.
+- Unterstützt werden JPEG, PNG, GIF, WebP und PDF. Bilder dürfen höchstens
+  10.000 Pixel je Kante und 40 Millionen Pixel insgesamt haben.
 
-Die Bildvarianten `thumbnail`, `medium` und `large` sollen beim Upload
-automatisch erzeugt werden. Ihre tatsächlichen Abmessungen und ihr
-Speicherpfad werden gespeichert; Bilder werden dabei nicht vergrößert.
-Die konkreten Grenzmaße sind vor der Implementierung festzulegen.
+Die Uploadgrenze von 8 MiB ist der aktuelle Standardwert. Dateien und
+Varianten liegen unter `var/media`, also außerhalb des öffentlichen
+Dokumentenstamms. Die Auslieferung wählt eine Datei nur über Medien-ID und
+erlaubten Variantennamen aus. Antworten werden nicht öffentlich
+zwischengespeichert; PDFs erhalten `Content-Disposition: attachment`.
 
-## Technischer Vertrag
+## Sicherung und Migration
 
-### Metadaten
+Backups der Schema-Version 3 enthalten Metadaten, Versionsverlauf und alle
+nicht gelöschten Originale und Varianten, einschließlich Entwürfen. Beim
+Import werden Dateien wieder unter `var/media` angelegt. Der bestehende
+Speicherwechsel verwendet denselben Backup- und Wiederherstellungspfad.
+Öffentliche Seiten und statische Exporte erhalten keine Entwurfsdateien.
 
-Ein `MediaItem` enthält `id`, `filename`, `originalName`, `mimeType`, `size`,
-`altText`, `creator`, `license`, `variants`, `status`, `createdAt` und
-`updatedAt`. Der Status ist `draft` oder `published`. Jede Bildvariante
-enthält `name`, `width`, `height` und `path`; PDFs haben keine Bildvarianten.
-Änderungen an Metadaten und Status sind versioniert nachvollziehbar.
+Vor dem Aktualisieren eine Sicherung erstellen und Schreibzugriffe
+unterbrechen. Bei einer bestehenden Installation einmalig aus dem
+Installationsverzeichnis ausführen:
 
-Das bestehende `StructuredItem.image` soll eine Medien-ID oder eine
-geschützte Auslieferungsadresse referenzieren. Vorhandene gültige
-`assets/images/...`-Werte müssen weiterhin funktionieren. Zuordnungen zu
-klassischen und strukturierten Inhalten müssen deren bestehende Trennung
-zwischen Arbeitsentwurf und veröffentlichter Fassung respektieren.
+```sh
+php bin/migrate-cms09.php
+```
 
-Metadaten und Dateien werden über die bestehende Speicherabstraktion
-verwaltet. JSON, SQLite und MySQL/MariaDB sowie bestehende Installationen
-benötigen einen geeigneten Initialisierungs- und Migrationspfad.
-Sicherung, Wiederherstellung und Speicherwechsel müssen Medien einschließlich
-Dateien und Zuordnungen konsistent behandeln; öffentliche Exporte dürfen keine
-Entwurfsmedien enthalten.
+Neue Installationen sind bereits vorbereitet. Die Migration richtet den
+Medienzustand im gewählten JSON-, SQLite- oder MySQL/MariaDB-Speicher ein;
+private Medien-Dateien werden weiterhin im lokalen `var`-Verzeichnis
+gespeichert.
 
-### Dateiauslieferung
+## Prüfungen
 
-Originale und Varianten liegen außerhalb des öffentlich bedienten
-Dokumentenstamms. `public/media.php` liefert veröffentlichte Dateien mit
-passendem Content-Type aus; PDFs erhalten `Content-Disposition: attachment`.
-Varianten werden anhand des Mediums und eines erlaubten Variantennamens
-ausgewählt, nicht anhand eines vom Client gelieferten Dateisystempfads.
-Es darf keinen direkt öffentlich bedienten Medienordner geben.
-
-### Zugriffskontrolle
-
-Jede Anfrage an `public/media.php` prüft den aktuellen Status des zugehörigen
-Mediums mit der bestehenden Sichtbarkeitslogik. Entwürfe und unbekannte
-Medien oder Varianten liefern eine nicht verräterische 403- oder 404-Antwort,
-ohne Dateiinhalt oder dateispezifische Header. Varianten unterliegen derselben
-Prüfung wie Originale. Cache-Header dürfen die Statusprüfung nach einem
-Zurückziehen nicht unterlaufen. Administrative Vorschauen benötigen eine
-gesondert authentifizierte Zugriffskontrolle und dürfen nicht öffentlich
-zwischengespeichert werden.
-
-## Erforderliche Prüfungen
-
-Neben Upload, Bearbeitung, Löschung und Filterung sind mindestens folgende
-Fälle mit isolierten Testdaten für die unterstützten Speicher zu prüfen:
-
-1. Entwurfsbild und Entwurfs-PDF sind weder über direkte Datei-Adressen noch
-   über den Auslieferungsendpunkt abrufbar; auch Varianten bleiben geschützt.
-2. Veröffentlichte Bildvarianten und PDF-Downloads sind mit korrektem
-   Content-Type und passender Content-Disposition abrufbar.
-3. Alt-Text und Urheberschaft bleiben nach Veröffentlichung erhalten.
-4. Rücknahme, fehlende IDs, unbekannte Varianten und manipulierte Pfade geben
-   keine privaten Daten preis.
-5. Veröffentlichte Inhaltsfassungen und ihre Medienzuordnungen bleiben beim
-   Bearbeiten eines Arbeitsentwurfs unverändert.
-6. Sicherung, Wiederherstellung und Speicherwechsel erhalten die Medien
-   konsistent; öffentliche Exporte schließen Entwürfe aus.
-7. Die vorhandenen Regressionstests für CMS-01 bis CMS-08 bestehen weiterhin.
+`python3 tests/cms-09-media.py --backend json` und `--backend sqlite` prüfen
+Upload, geschützte Vorschau, Veröffentlichung, Rücknahme, PDF-Header sowie
+Backup und Wiederherstellung. Der CI-Workflow führt dieselben
+Medienprüfungen zusätzlich mit einer kurzlebigen MariaDB-Instanz aus.
+CMS-06- und CMS-17-Tests prüfen die daran angrenzenden Speicher- und
+Sicherungsfunktionen.

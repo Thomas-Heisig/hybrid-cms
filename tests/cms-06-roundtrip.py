@@ -131,10 +131,12 @@ def assert_portable(backup):
           and data["calculator_state"][0]["state"]["revision"] == 2
           and data["calculator_state"][0]["state"]["definitions"][0]["label"] == "PRIVATE_CALCULATOR_BACKUP_MARKER",
           "Full backup lost extension state or calculator revisions")
-    check(backup["schema_version"] == 2, "Structured backup was exported under the legacy schema")
-    check(set(data) == {"content","versions","redirects","structured_content","structured_relations","working_drafts","structured_versions","plugin_state","calculator_state"}
+    check(backup["schema_version"] == 3, "Media-enabled structured backup did not use schema version 3")
+    check(set(data) == {"content","versions","redirects","structured_content","structured_relations","working_drafts","structured_versions","plugin_state","calculator_state","media_state","media_files"}
           and [len(data[k]) for k in ("content","versions","redirects","structured_content","structured_relations","working_drafts","structured_versions")]
           == [2,4,1,5,3,2,7], "Portable backup lost data, included access credentials or has the wrong scope")
+    check(data["media_state"]["items"] == [] and data["media_files"] == [],
+          "An empty media library changed the CMS-06 fixture backup")
     check({row["content_id"] for row in data["working_drafts"]} == {row["id"] for row in data["content"]}
           and all(isinstance(row["snapshot"], dict) for row in data["working_drafts"]),
           "Working drafts are not in the portable format")
@@ -190,8 +192,13 @@ def exercise(base, env, php, backend):
           and (root / "var" / ("site.sqlite" if source_driver == "sqlite" else "content.json")).is_file(),
           "Activation failed or discarded the source database")
     switched = json.loads(cli(root, env, php, ["bin/export-backup.php"]))
+    changed_keys = sorted(key for key in set(switched["data"]) | set(original["data"])
+                          if switched["data"].get(key) != original["data"].get(key))
+    version_delta = next(((before, after) for before, after in zip(
+        original["data"].get("versions", []), switched["data"].get("versions", [])
+    ) if before != after), None)
     check(switched["data"] == original["data"] and switched["settings"] == original["settings"],
-          "Actual switch changed file content, immutable history, relations, redirects, or site settings")
+          f"Actual switch changed file content, immutable history, relations, redirects, or site settings: {changed_keys}; version delta: {ascii(version_delta)}")
     cli(root, env, php, ["bin/import-backup.php", str(dump), "--confirm-empty-target"], success=False)
     unchanged_sql = json.loads(cli(root, env, php, ["bin/export-backup.php"]))
     check(unchanged_sql["data"] == switched["data"], "A restore refusal changed the active switched store")

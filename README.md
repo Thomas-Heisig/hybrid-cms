@@ -21,11 +21,12 @@ Ein schlankes PHP-CMS für eigenständige Websites. Redaktion und öffentliche H
 - Optionale [Rechner und Tabellen (CMS-17)](docs/features/cms-17/cms-17-readme.md) mit getrennten Eingaben, Einheiten, Formeln und Hinweisen, sicherer Mathematik-Auswertung und eigenem Redaktionsbereich. Projektspezifische Steuerformeln bleiben außerhalb des Kerns.
 - [CMS-07](docs/features/cms-07/cms-07-readme.md) prüft konfigurierte veröffentlichte Sites über HTTPS; CI und Nachbarprojekte ersetzen diesen Nachweis nicht.
 - Optionale [öffentliche Lese-API](docs/api/content-api.md) und [Schema.org-JSON-LD mit kanonischen URLs](docs/api/structured-data.md). Beide greifen nur auf veröffentlichte Inhalte zu und sind standardmäßig aus.
+- [CMS-09-Medienbibliothek](docs/features/cms-09/cms-09-readme.md) für private Bild- und PDF-Uploads, responsive Bildvarianten und kontrollierte Downloads. Entwürfe bleiben auch über direkte Datei-Adressen geschützt.
 - [Erweiterungen](docs/features/extensions/erweiterungen.md) sind geprüfte Konfiguration, kein fremder Code: Ein Manifest darf nur feste Fähigkeiten füllen, ein Katalog prüft die Prüfsumme. Aktivieren und Entfernen wirken sofort auf die öffentliche Ausgabe.
 
 ## Lokaler Start
 
-Voraussetzung: PHP 8.3+ mit `mbstring` und `dom` sowie die Erweiterung für den gewählten Speicher.
+Voraussetzung: PHP 8.3+ mit `mbstring`, `dom` und `gd` sowie die Erweiterung für den gewählten Speicher.
 
 Nach einem frischen Git-Klon das lokale Datenverzeichnis anlegen. Unter Windows die Zugriffsrechte zusätzlich im Dateisystem auf das Betriebskonto beschränken.
 
@@ -43,7 +44,7 @@ Zuerst einen Entwurf erstellen. Erst die Wahl „Veröffentlicht“ und Speicher
 
 Die Redaktion verweigert Anmeldungen ohne HTTPS. Das Sitzungs-Cookie setzt `Secure`, `HttpOnly` und `SameSite=Strict`. Für die lokale Entwicklung ist HTTP nur beim eingebauten PHP-Server zulässig, wenn Server und Gegenstelle auf Loopback liegen. Betreibe diesen Entwicklungsserver nicht hinter einem öffentlichen Proxy. Bei TLS-Terminierung muss ein vertrauenswürdig konfigurierter Webserver bzw. FastCGI-Proxy PHPs Serverparameter `HTTPS=on` (oder `1`) setzen. Das CMS wertet weder `Forwarded` noch `X-Forwarded-Proto` aus. `session.auto_start` muss deaktiviert bleiben.
 
-Nur `public/` darf der Dokumentenstamm sein. `app/`, `bin/` und `var/` bleiben außerhalb. Datenbank, Medien, Anmeldedaten und Sicherungen nicht in Git einchecken. Vor Veröffentlichung pro Site u. a. TLS, Redaktion/Backups und Rechtstexte prüfen. Dieser Starter liefert noch keine fertige Multisite-, Rollen-, Medien- oder Audit-Verwaltung.
+Nur `public/` darf der Dokumentenstamm sein. `app/`, `bin/` und `var/` bleiben außerhalb. Datenbank, Medien, Anmeldedaten und Sicherungen nicht in Git einchecken. Vor Veröffentlichung pro Site u. a. TLS, Redaktion/Backups und Rechtstexte prüfen. Dieser Starter liefert noch keine fertige Multisite-, Rollen- oder Audit-Verwaltung.
 
 ## Öffentliche Lese-Demo
 
@@ -88,6 +89,10 @@ Klassische und strukturierte Inhalte haben jeweils eine getrennte öffentliche F
 
 Nach der Datensicherung auf der eingerichteten PHP-Instanz `php bin/migrate-cms17.php` ausführen und erst danach `CMS_CALCULATOR_ENABLED=1` setzen. Der [CMS-17-Leitfaden](docs/features/cms-17/cms-17-readme.md) erklärt Vorschau, Veröffentlichung und separate Sicherung. Ein automatisches Update aus Git ist noch nicht verfügbar; siehe [manuellen Betrieb](docs/deployment.md#eine-eigene-php-installation-aktualisieren).
 
+### Medienbibliothek aktivieren
+
+Bei einer bestehenden Installation vor dem ersten Öffnen der Medienbibliothek eine Sicherung erstellen und `php bin/migrate-cms09.php` ausführen. Uploads liegen in `var/media`, außerhalb von `public/`; das Datenverzeichnis muss privat bleiben. Details und Grenzen stehen im [CMS-09-Leitfaden](docs/features/cms-09/cms-09-readme.md).
+
 ## Lese-API und strukturierte Daten
 
 Diese Optionen gelten für eine eigene PHP-Installation, nicht für die statische Demo:
@@ -110,10 +115,10 @@ Diese Ausgaben verwenden dieselbe Veröffentlichungssicht wie die HTML-Website. 
 
 ## Tests und Grenzen
 
-- GitHub Actions prüft PHP-Syntax sowie das Verhalten mit JSON, SQLite und MariaDB 11.4: Anmeldung, Entwürfe, konkurrierende Bearbeitung, Veröffentlichung und Rücknahme. Separate HTTP-Tests prüfen die Leseschnittstelle und strukturierte Daten. Oracle MySQL und einzelne Hosting-Tarife wurden nicht separat getestet. Der [Pages-Workflow](.github/workflows/pages-demo.yml) rendert die Demo zweimal und vergleicht die Ausgaben. Er prüft veröffentlichte Links sowie den Ausschluss von Entwürfen und internen Dateien.
+- GitHub Actions prüft PHP-Syntax sowie das Verhalten mit JSON, SQLite und MariaDB 11.4: Anmeldung, Entwürfe, konkurrierende Bearbeitung, Veröffentlichung und Rücknahme. CMS-09 prüft Medien-Upload, private Vorschau, öffentliche Auslieferung sowie Backup-Wiederherstellung. Separate HTTP-Tests prüfen die Leseschnittstelle und strukturierte Daten. Oracle MySQL und einzelne Hosting-Tarife wurden nicht separat getestet. Der [Pages-Workflow](.github/workflows/pages-demo.yml) rendert die Demo zweimal und vergleicht die Ausgaben. Er prüft veröffentlichte Links sowie den Ausschluss von Entwürfen und internen Dateien.
 - Suche und Rechner sind dynamisch und stehen nicht in der statischen Demo bereit. CMS-07 prüft unabhängig davon weiterhin ausdrücklich konfigurierte Detailseiten.
 - Für den Betrieb einen PHP-fähigen Webserver mit HTTPS, private Datenverzeichnisse und eigene Backups nutzen. GitHub Pages ist nur für den statischen Export vorgesehen. Eine Aktualisierung der Pages-Demo ändert keine installierte Website.
-- Ein Konto pro Installation. Rollen, getrennte redaktionelle Freigaben, Medienbibliothek, Mandantenverwaltung und Audit-Protokoll sind noch nicht Bestandteil dieses Standes.
+- Ein Konto pro Installation. Rollen, getrennte redaktionelle Freigaben, Mandantenverwaltung und Audit-Protokoll sind noch nicht Bestandteil dieses Standes. CMS-09 verwaltet Bilder und PDFs, nicht Videos.
 - Erweiterungen führen keinen fremden Code aus. Ein Marktplatz, signierte Fremdpakete und Sandboxing sind noch nicht vorhanden.
 - Die automatische Prüfung ist kein Nachweis vollständiger Barrierefreiheit. Rollen und Vier-Augen-Freigaben sowie eine öffentliche Schreib-API sind noch nicht vorhanden.
 

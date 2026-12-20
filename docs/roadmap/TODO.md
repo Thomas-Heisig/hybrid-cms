@@ -20,7 +20,7 @@ Diese nummerierten Aufgaben sind die **Umsetzungsreihenfolge**. Der Funktionskat
 ### P1 · Bewährte Funktionen als CMS-Bausteine
 
 - [x] **CMS-08 · Katalog, Karten und Filter.** Leistungen, Referenzen, Projekte oder Spiele mit Titel, Kategorie, Bild, Kurztext und Ziel verwalten. **Abnahme:** Ein Filter mit sieben Treffern meldet sieben, nicht den Gesamtbestand. Ein Link öffnet die richtige Detail- oder Startseite; ohne Treffer erscheint ein verständlicher Leerzustand. Die PHP-Site unterstützt Kartenbilder, kombinierte Typ- und Themenfilter sowie alternative Ziele; die statische Demo bietet weiterhin nur den Typfilter. [Anleitung zum Katalog](../features/cms-08/typfilter.md). Vorbild: Heisig Naturstein und Spielesammlung.
-- [ ] **CMS-09 · Medienbibliothek und Downloads.** [Geplante Umsetzung und Abnahme](../features/cms-09/cms-09-readme.md). Bild, Alt-Text, Urheber, Nutzungsrecht, Bildvarianten und kontrollierte PDF-Downloads gemeinsam pflegen. **Abnahme:** Ein Bild oder PDF eines Entwurfs ist ohne Freigabe auch über die direkte Datei-Adresse nicht abrufbar. Nach Veröffentlichung funktionieren Bildvarianten und Downloads; Angabe zur Urheberschaft bleibt erhalten.
+- [x] **CMS-09 · Medienbibliothek und Downloads.** [Nutzung und Grenzen](../features/cms-09/cms-09-readme.md). Bilder und PDFs mit Alt-Text, Urheber, Nutzungsrecht, responsive Bildvarianten und kontrollierten Downloads verwalten. Entwurfsmedien bleiben auch über direkte Datei-Adressen privat; Backup und Wiederherstellung schließen Dateien ein. Die statische Demo exportiert keine Medien.
 - [ ] **CMS-10 · Bibliothek, Suche und Lernkapitel.** Volltext, Themenfilter, Inhaltsverzeichnis und Lernbausteine mit Lernziel, Dauer, Mikroaufgabe, Quelle und Weiterlink. **Abnahme:** Ein veröffentlichtes Kapitel ist über Schlagwort und Thema auffindbar, interne Sprungmarken funktionieren, und ein zurückgezogener Treffer verschwindet. Spielstände verwaltet das CMS nicht. Vorbild: persönliche Bibliothek und Lernplattform. **Teilstand:** [Die öffentliche Suche Q-01](../features/querschnitt/q-01-suche-readme.md) ist umgesetzt; der übrige Bibliotheks- und Lernumfang bleibt offen.
 - [ ] **CMS-11 · Chronologie und Quellen.** Ereignisdatum, Veröffentlichungs- oder Erfassungsdatum, Quelle und Prüfdatum getrennt pflegen; Orte, Ereignisse und Beiträge verlinken. **Abnahme:** Chronologie lässt sich durchsuchen und sortieren; bei einer Sage oder archivierten Abschrift bleibt erkennbar, was Quelle, Überlieferung oder redaktionelle Einordnung ist. Vorbilder: Gandrikesarde, 10-Prozent.org.
 - [ ] **CMS-12 · Forschungs- und Kennzahlenblöcke.** Quellen, Stichtag, Einheit, Methode, externe Kennungen und Downloads als Felder. **Abnahme:** Ein Kennzahlenblock bezeichnet Ist-Wert und Modellprojektion getrennt; ein Projekt zeigt Quellen und externe Kennungen mit funktionierenden Links. Vorbilder: MHRN und 10-Prozent.org.
@@ -87,9 +87,9 @@ Diese Aufgaben ergänzen die CMS-Nummern. Die zugehörigen Einträge im Funktion
 
 ## 4. Medien & DAM
 
-- [ ] Media Library für Bilder, Videos und Dokumente bereitstellen.
-- [ ] Medien-Metadaten, Tags, Alt-Texte und Focal Points verwalten.
-- [ ] Bildoptimierung, responsive Bilder, WebP/AVIF und Lazy Loading unterstützen.
+- [x] Media Library für Bilder und PDF-Dokumente mit Metadaten, Alt-Text, Urheber, Nutzungsrecht und Fassungsverlauf (CMS-09); Videos und Focal Points fehlen.
+- [ ] Tags und Nutzungshistorie für Medien verwalten.
+- [x] Bildvarianten, responsive `srcset`-Ausgabe und Lazy Loading unterstützen (CMS-09); AVIF-Generierung fehlt.
 - [ ] DAM-Integration ermöglichen.
 - [ ] Medienrechte, Versionen und Nutzungshistorie verwalten.
 

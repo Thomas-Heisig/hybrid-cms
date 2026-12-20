@@ -21,6 +21,7 @@
 | **Übersicht** | Inhalt, Status und Einstieg in die Arbeitsbereiche. |
 | **Seiten & Beiträge** | Klassische Inhalte bearbeiten, Vorschau öffnen, Fassungen vergleichen und veröffentlichen. |
 | **Strukturierte Inhalte** | Leistungen, Referenzen, Projekte, Kapitel, Quellen und Themen einschließlich Beziehungen, Kartenbild und Kartenziel pflegen. |
+| **Medienbibliothek** | Bilder und PDFs hochladen, Metadaten pflegen, Vorschau öffnen sowie Medien veröffentlichen oder zurückziehen. [Anleitung](../features/cms-09/cms-09-readme.md) |
 | **Weiterleitungen** | Alte Adressen mit veröffentlichten Zielen verbinden. |
 | **Sicherung** | Backup herunterladen oder unter **Speicherwechsel vorbereiten** den Offline-Befehl anzeigen. Die Oberfläche führt den Wechsel nicht aus. |
 | **Erweiterungen** | Lokale Katalogeinträge installieren, aktivieren, deaktivieren oder entfernen. [Anleitung](../features/extensions/erweiterungen.md) |
@@ -53,7 +54,7 @@
 
 **Eine Erweiterung fehlt oder erscheint falsch:** Unter **Erweiterungen → Status** nach einer Meldung sehen. Die [Erweiterungshilfe](../features/extensions/erweiterungen.md#sicherung-und-fehlersuche) erklärt Katalog, Prüfsummen und Wiederherstellung.
 
-**Kartenbild ist nicht sichtbar:** Bildpfad, tatsächlich bereitgestellte Datei und veröffentlichte Fassung prüfen. Kartenbilder sind öffentliche Dateien. Für unveröffentlichte oder vertrauliche Uploads gibt es noch keine [Medienbibliothek](../features/cms-09/cms-09-readme.md).
+**Kartenbild ist nicht sichtbar:** Prüfen, ob das Medium veröffentlicht ist und im strukturierten Inhalt die richtige Medien-ID verwendet wird. Medienentwürfe sind auch über direkte Datei-Adressen nicht öffentlich abrufbar. [Medienbibliothek](../features/cms-09/cms-09-readme.md)
 
 **Rechner-Arbeitsbereich fehlt:** Installation und Aktivierung laut [CMS-17-Leitfaden](../features/cms-17/cms-17-readme.md) prüfen. Die statische Demo hat keinen Rechner.
 
