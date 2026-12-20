@@ -35,6 +35,16 @@ Diese nummerierten Aufgaben sind die **Umsetzungsreihenfolge**. Der Funktionskat
 - [ ] **CMS-19 · KI-Vorschläge, aber keine autonome Veröffentlichung.** Vorschläge mit Quellen in einem Entwurf ablegen. **Abnahme:** Ohne menschliche Freigabe bleibt der Text in allen öffentlichen Ausgaben unsichtbar und Änderungen sind nachvollziehbar.
 - [ ] **CMS-20 · Schnittstellen und Mandantenbetrieb nach Bedarf.** Webhooks oder GraphQL erst nach einem konkreten Bedarf; zentrale Verwaltung erst nach geprüfter Isolierung. **Abnahme:** Ein Integrationstest weist nach, dass fremde Daten, Medien, Rollen, Zugangsdaten und Vorschauen auch bei fehlerhafter Zuordnung unerreichbar bleiben.
 
+### Querschnitt · Featureübergreifende Aufgaben
+
+Diese Aufgaben ergänzen die CMS-Nummern. Die zugehörigen Einträge im Funktionskatalog beschreiben denselben offenen Umfang, keine zusätzlichen Aufgaben.
+
+- [ ] **Q-01 · Volltext- und Facettensuche (P1; CMS-10, CMS-07).** Veröffentlichte Inhalte nach Text und Themen durchsuchbar machen; die Suche kann später die Ermittlung von CMS-07-Detailseiten unterstützen. **Abnahme:** Ein veröffentlichtes Kapitel ist über Text und Thema auffindbar; Entwürfe erscheinen nicht und zurückgezogene Inhalte verschwinden. Die bestehende CMS-07-Prüfung ausdrücklich konfigurierter Detailseiten bleibt ohne Suche nutzbar.
+- [ ] **Q-02 · Sitemap, robots.txt und Open Graph (P1; CMS-07, CMS-16).** Öffentliche Metadaten und Suchmaschinenhinweise für dynamische Sites und den statischen Export bereitstellen. **Abnahme:** Sitemap und Open-Graph-Daten verwenden korrekte kanonische HTTPS-Adressen und enthalten keine Entwürfe oder zurückgezogenen Inhalte; die robots.txt ist abrufbar. Zugriffsschutz für private Inhalte darf nicht von robots.txt abhängen.
+- [ ] **Q-03 · Broken-Link-Checker (P1; CMS-05, CMS-07).** Öffentliche Links einschließlich Redirect-Zielen prüfen und Fehler sitebezogen ausweisen. **Abnahme:** Ein defekter Link und eine Redirect-Schleife werden mit konkretem Hinweis gemeldet; ein gültiger Redirect auf eine veröffentlichte Zielseite wird korrekt aufgelöst. Die Prüfung legt keine privaten Inhalte oder Zugangsdaten offen.
+- [ ] **Q-04 · Release und Rollback für echte Sites (P0; CMS-06, CMS-16).** Einen vom Demo-Deploy getrennten Prozess für Sicherung, Veröffentlichung, sitebezogene Prüfung und Rücknahme dokumentieren und erproben. **Abnahme:** Ein fehlgeschlagenes Release lässt sich anhand einer Sicherung auf den vorherigen Stand zurücksetzen; anschließend werden erwarteter Inhalt und kanonischer Host der betroffenen Site geprüft. Eine grüne Demo oder CI ersetzt diese Prüfung nicht.
+- [ ] **Q-05 · Update aus fest konfiguriertem Git-Repository (P1; nach CMS-06).** Updates nur aus der ausdrücklich konfigurierten öffentlichen Repository-Quelle und einem festgelegten Branch oder Release ermöglichen. **Abnahme:** Ergebnis und Fehler sind nachvollziehbar, vorherige Dateien lassen sich wiederherstellen und lokale Konfiguration, Daten sowie Zugangsdaten bleiben unverändert und werden nicht veröffentlicht.
+
 **Umgesetzt:** CMS-01 und CMS-02 bilden den redaktionellen Freigabe-Workflow. CMS-03 ergänzt darauf aufbauend strukturierte Typen, Themen und ID-Beziehungen.
 
 ## Vollständiger Funktionskatalog
