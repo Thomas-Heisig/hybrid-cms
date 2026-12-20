@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 import time
 from urllib.request import urlopen
+from urllib.parse import parse_qs
 from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -76,6 +77,46 @@ def authenticate(page, base):
     expect(page.locator("#content-editor")).to_be_visible()
 
 
+def observe_confirmation(page, button, action):
+    """The browser may prepare a submission, but the test never passes it to PHP."""
+    dialogs, intercepted, csp = [], [], []
+
+    def divert(route):
+        post = parse_qs(route.request.post_data or "")
+        if route.request.method == "POST" and post.get("action") == [action]:
+            intercepted.append(route.request.method)
+            route.fulfill(status=204, body="")
+        else:
+            route.continue_()
+
+    def dialog(d):
+        dialogs.append(d.type)
+        d.dismiss()
+
+    def console(message):
+        if "inline event handler" in message.text and "Content Security Policy" in message.text:
+            csp.append(message.text[:450])
+
+    pattern = "**/admin.php*"
+    page.route(pattern, divert)
+    page.on("dialog", dialog)
+    page.on("console", console)
+    try:
+        # A backup confirmation form requires the acknowledgement checkbox. It
+        # can be checked in the fixture because POST is completely intercepted.
+        button.click(timeout=3000, no_wait_after=True)
+        for _ in range(20):
+            if dialogs or intercepted:
+                break
+            page.wait_for_timeout(50)
+        event("confirmation behavior", action=action, dialogs=dialogs, intercepted_posts=intercepted,
+              csp_block=csp, delivered_to_backend=False)
+    finally:
+        page.unroute(pattern, divert)
+        page.remove_listener("dialog", dialog)
+        page.remove_listener("console", console)
+
+
 def run_interactions(browser, base):
     context = browser.new_context(viewport={"width": 1440, "height": 900}, accept_downloads=True)
     page = context.new_page()
@@ -137,8 +178,15 @@ def run_interactions(browser, base):
         history.locator("[name=version_b]").select_option(b)
         history.get_by_role("button",name="Fassungen vergleichen").click()
         expect(history.get_by_role("heading",name="Vergleich")).to_be_visible()
-        page.on("dialog", lambda dialog: dialog.accept())
-        history.get_by_role("button", name="Als Entwurf wiederherstellen").last.click()
+        restore = history.get_by_role("button", name="Als Entwurf wiederherstellen").last
+        observe_confirmation(page,restore,"restore-version")
+        def accept(dialog):
+            dialog.accept()
+        page.on("dialog",accept)
+        try:
+            restore.click()
+        finally:
+            page.remove_listener("dialog",accept)
         expect(editor.locator("textarea[name=body]")).to_have_value("### Fiktiver Sprung")
         assert guest.reload().status == 200
         expect(guest.locator("main")).to_contain_text("Öffentliche Fassung A")
@@ -186,6 +234,10 @@ def run_interactions(browser, base):
         page.get_by_role("button",name="Backup prüfen",exact=True).click()
         expect(page.get_by_role("button",name="Backup wiederherstellen")).to_be_visible()
         page.locator("#cms06").screenshot(path=OUT / "backup-desktop.png")
+        backup_restore = page.get_by_role("button",name="Backup wiederherstellen")
+        restore_section = backup_restore.locator("xpath=ancestor::form")
+        restore_section.get_by_role("checkbox").check()
+        observe_confirmation(page,backup_restore,"restore-backup")
         event("backup restore limitation",detail="No overwrite of populated instance; blank-target restoration left to lifecycle tests")
     audit("CMS06 backup export and upload validation",c06)
 
