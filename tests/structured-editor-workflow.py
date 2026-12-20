@@ -74,8 +74,9 @@ def verify_public(guest, item_id, expected=None, topic=None):
         check(all(marker not in a[1] + b[1] for marker in (PUBLIC_A, WORKING_B, WORKING_C)),
               "A non-public record appeared in topics")
         return
-    check(html[0] == api[0] == 200 and expected in html[1] and expected in api[1]
-          and "application/ld+json" in html[1], "Public HTML, schema or structured API lost the released revision")
+    check(html[0] == 200 and expected in html[1], f"Public HTML release is missing (HTTP {html[0]})")
+    check(api[0] == 200 and expected in api[1], f"Structured API release is missing (HTTP {api[0]})")
+    check("application/ld+json" in html[1], "Public schema is missing the released revision")
     hidden = {PUBLIC_A, WORKING_B, WORKING_C} - {expected}
     check(all(marker not in html[1] + api[1] + a[1] + b[1] for marker in hidden),
           "An unreleased structured snapshot leaked")
@@ -90,6 +91,7 @@ def suite(root, sessions, env, php, backend):
     cli(root, env, php, ["bin/setup.php", "Synthetic structured editor release", driver])
     password = secrets.token_urlsafe(27)
     cli(root, env, php, ["bin/set-password.php"], f"{password}\n{password}\n")
+    env = env | {"CMS_STRUCTURED_API_ENABLED": "1"}
     with serve(root, sessions, env, php, "structured-editor") as host:
         admin, second_editor, guest = Browser(host), Browser(host), Browser(host)
         admin.sign_in(password)
