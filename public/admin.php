@@ -370,6 +370,7 @@ try {
         }
 ?>
 <form method="post" class="starter-form"><?php starter_action('logout'); ?><button>Abmelden</button></form>
+<p><a href="verify-sites.php">CMS-07 · Veröffentlichten Stand prüfen</a></p>
 <h2>Inhalte bearbeiten</h2>
 <p><a href="admin.php">Neuer Entwurf</a></p>
 <ul>
