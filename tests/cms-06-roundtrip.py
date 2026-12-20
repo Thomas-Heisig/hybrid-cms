@@ -168,6 +168,9 @@ def exercise(base, env, php, backend):
     switched = json.loads(cli(root, env, php, ["bin/export-backup.php"]))
     check(switched["data"] == original["data"] and switched["settings"] == original["settings"],
           "Actual switch changed file content, immutable history, relations, redirects, or site settings")
+    cli(root, env, php, ["bin/import-backup.php", str(dump), "--confirm-empty-target"], success=False)
+    unchanged_sql = json.loads(cli(root, env, php, ["bin/export-backup.php"]))
+    check(unchanged_sql["data"] == switched["data"], "A restore refusal changed the active switched store")
     with serve(root, sessions, env, php, "after-switch") as url:
         assert_visible(Browser(url))
         admin = Browser(url)
@@ -207,6 +210,9 @@ def exercise(base, env, php, backend):
         verify_restore_version(fresh, item_id, original)
 
     target_cli, _ = install(base / "cli-restore", php, env, "sqlite", "Synthetic CLI receiver", restore_password)
+    empty_dump = base / "empty-backup.json"
+    empty_dump.touch()
+    cli(target_cli, env, php, ["bin/import-backup.php", str(empty_dump), "--confirm-empty-target"], success=False)
     cli(target_cli, env, php, ["bin/import-backup.php", str(dump), "--confirm-empty-target"])
     restored_cli = json.loads(cli(target_cli, env, php, ["bin/export-backup.php"]))
     check(restored_cli["data"] == original["data"] and restored_cli["settings"] == original["settings"],

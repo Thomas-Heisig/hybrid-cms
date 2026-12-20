@@ -19,12 +19,12 @@ try {
         throw new InvalidArgumentException('Wiederherstellung verweigert: --confirm-empty-target fehlt.');
     }
     $raw = file_get_contents($path, false, null, 0, 33554433);
-    if (!is_string($raw) || strlen($raw) > 33554432) {
-        throw new RuntimeException('Backup-Datei ist leer oder zu groß.');
+    if (!is_string($raw) || $raw === '' || strlen($raw) > 33554432) {
+        throw new \HybridCms\Backup\BackupFileException('Backup-Datei ist leer oder zu groß.');
     }
     $backup = json_decode($raw, true, 64, JSON_THROW_ON_ERROR);
     if (!is_array($backup)) {
-        throw new RuntimeException('Backup ist keine gültige JSON-Struktur.');
+        throw new \HybridCms\Backup\BackupFileException('Backup ist keine gültige JSON-Struktur.');
     }
     $result = \HybridCms\Backup\importBackup(starterStorage(), $backup, ['target_must_be_empty'=>true]);
     fwrite(STDOUT, 'Backup geprüft und wiederhergestellt: ' .

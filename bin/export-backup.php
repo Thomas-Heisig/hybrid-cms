@@ -11,9 +11,9 @@ require_once dirname(__DIR__) . '/app/backup.php';
 
 try {
     $backup = \HybridCms\Backup\exportBackup(starterStorage());
-    $output = $argv[1] ?? 'php://stdout';
+    $output = $argv[1] ?? null;
     $json = json_encode($backup, JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR) . "\n";
-    if ($output === 'php://stdout') {
+    if ($output === null || $output === 'php://stdout') {
         writeBackupBytes(STDOUT, $json);
     } else {
         $mask = umask(0077);
@@ -23,14 +23,14 @@ try {
             umask($mask);
         }
         if ($file === false) {
-            throw new RuntimeException('Backup-Datei nicht neu anlegbar; vorhandene Dateien werden nicht überschrieben.');
+            throw new \HybridCms\Backup\BackupFileException('Backup-Datei nicht neu anlegbar; vorhandene Dateien werden nicht überschrieben.');
         }
         $complete = false;
         try {
             writeBackupBytes($file, $json);
             $complete = fflush($file) && fsync($file);
             if (!$complete) {
-                throw new RuntimeException('Backup-Datei konnte nicht synchronisiert werden.');
+                throw new \HybridCms\Backup\BackupFileException('Backup-Datei konnte nicht synchronisiert werden.');
             }
         } finally {
             fclose($file);
@@ -52,7 +52,7 @@ function writeBackupBytes($output, string $json): void
     for ($offset = 0; $offset < $length; $offset += $written) {
         $written = fwrite($output, substr($json, $offset, 65536));
         if (!$written) {
-            throw new RuntimeException('Backup-Datei konnte nicht vollständig geschrieben werden.');
+            throw new \HybridCms\Backup\BackupFileException('Backup-Datei konnte nicht vollständig geschrieben werden.');
         }
     }
 }

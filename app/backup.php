@@ -10,6 +10,7 @@ const SCHEMA_VERSION = 1;
 class BackupValidationException extends \RuntimeException {}
 class BackupTargetException extends \InvalidArgumentException {}
 class BackupSwitchException extends \RuntimeException {}
+class BackupFileException extends \RuntimeException {}
 
 function addBackupProblem(array &$problems, string $message, string $fixHint): void
 {
