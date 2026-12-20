@@ -24,6 +24,21 @@ Zuerst einen Entwurf erstellen. Erst die Wahl „Veröffentlicht“ und Speicher
 
 Nur `public/` darf der Dokumentenstamm sein. `app/`, `bin/` und `var/` bleiben außerhalb. Datenbank, Medien, Anmeldedaten und Sicherungen nicht in Git einchecken. Vor Veröffentlichung pro Site u. a. TLS, Redaktion/Backups und Rechtstexte prüfen. Dieser Starter liefert noch keine fertige Multisite-, Rollen-, Medien- oder Audit-Verwaltung.
 
+## Öffentliche Lese-Demo
+
+Die [GitHub-Pages-Demo](https://thomas-heisig.github.io/hybrid-cms/) zeigt die tatsächliche öffentliche PHP-Ansicht als statischen Export mit fiktiven Beispielinhalten. Sie ist **keine laufende PHP-Installation**: Anmeldung, Redaktion und Schreibfunktionen stehen nur in einer eigenen Installation zur Verfügung. Pages enthält nur HTML, CSS und den MIT-Lizenzhinweis, keine Datenbank, Zugangsdaten, Entwürfe oder PHP-Dateien.
+
+Lokal reproduzieren (Python 3 und PHP wie oben):
+
+```sh
+python3 demo/build.py --output _site
+python3 -m http.server 8000 --bind 127.0.0.1 --directory _site
+```
+
+Der Export erzeugt in einem temporären Verzeichnis einen eigenen JSON-Testbestand und nutzt die öffentliche PHP-Ausgabe. Anschließend prüft er, dass ein privater Entwurf nicht erreichbar ist, nur erlaubte Dateien exportiert werden und relative Links auch unter einem GitHub-Pages-Unterpfad funktionieren. Das Ausgabeziel muss neu sein; der Build überschreibt keine vorhandenen Dateien.
+
+Einmalig im Repository **Settings → Pages → Source → GitHub Actions** wählen. Der Workflow `Static CMS demo` baut und prüft auf Pull Requests; veröffentlichen darf nur `main` nach erfolgreichem Build. Es werden keine Zugangsdaten für Alfahosting oder andere Websites benötigt.
+
 ## Speicherwahl bei einer neuen Installation
 
 | Befehl für die erste Einrichtung | Speicher |
