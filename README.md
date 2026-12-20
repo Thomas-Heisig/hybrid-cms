@@ -70,9 +70,9 @@ Dies sind Optionen für **Neuinstallationen**. Eine bestehende Site wird damit n
 
 ## Lese-API und strukturierte Daten
      
-### Bestehende Installationen auf CMS-04 aktualisieren
+### Bestehende Installationen auf CMS-04 und CMS-05 aktualisieren
 
-Vor dem Wechsel die aktive JSON-Datei bzw. SQL-Datenbank sowie `var/storage.json` sichern und Schreibzugriffe unterbrechen. Mit der neuen Programmversion im Installationsverzeichnis einmal `php bin/migrate-cms04.php` ausführen. Erst nach Erfolg die PHP-Installation wieder freigeben. Die Migration übernimmt vorhandene Veröffentlichungen und Entwürfe; sie ändert keine bestehenden URLs. Neue Installationen sind bereits vorbereitet. Für die statische GitHub-Pages-Demo ist keine Migration notwendig.
+Vor dem Wechsel die aktive JSON-Datei bzw. SQL-Datenbank sowie `var/storage.json` sichern und Schreibzugriffe unterbrechen. Mit der neuen Programmversion im Installationsverzeichnis zuerst `php bin/migrate-cms04.php`, danach `php bin/migrate-cms05.php` ausführen. Erst nach Erfolg die PHP-Installation wieder freigeben. Die Migration übernimmt vorhandene Veröffentlichungen und Entwürfe; sie ändert keine bestehenden URLs. Neue Installationen sind bereits vorbereitet. Für die statische GitHub-Pages-Demo ist keine Migration notwendig.
 
 Die Fassungen, Vergleichsansicht und Wiederherstellung gelten für klassische Seiten, Beiträge und Projekte. CMS-03-Inhalte und Beziehungen nutzen weiterhin den eigenen Editor. Zum Entfernen einer laufenden Veröffentlichung gibt es eine eigene Aktion; ein Entwurf ersetzt sie nicht.
 

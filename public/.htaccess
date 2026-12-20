@@ -1,2 +1,10 @@
 Options -Indexes
 DirectoryIndex index.php
+
+# Send only missing paths through CMS routing. Real files/directories win.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.php [END]
+</IfModule>

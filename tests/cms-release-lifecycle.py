@@ -262,6 +262,41 @@ def exercise(root, sessions, env, php, backend):
         final = writer.editor(edit_path)
         check(final["version"] == after_edit["version"] + 1, "Withdrawal did not advance one revision")
         private_preview(writer.request(f"preview.php?id={identifier}&version={final['version']}"), WITHDRAWN)
+
+        # A draft address never reserves a redirect or exposes the new public path.
+        old_slug, new_slug = "vor-dem-umzug", "nach-dem-umzug"
+        old_url, new_url = "index.php?seite=" + old_slug, "index.php?seite=" + new_slug
+        created_move = writer.request("admin.php", save_fields(
+            writer.editor(), title="Öffentliche Fassung vor dem Umzug", slug=old_slug,
+            body="# Abschnitt\n\nÖffentlich vor dem Umzug", status="published",
+        ))
+        move_edit = created_move[2].get("Location", "")
+        check(created_move[0] == 303 and move_edit.startswith("admin.php?bearbeiten="), "Could not publish the initial address")
+        move_id = int(move_edit.split("=")[-1])
+        working = writer.request(move_edit, save_fields(
+            writer.editor(move_edit), slug=new_slug, body="# Abschnitt\n\nPrivate neue Adresse",
+        ))
+        check(working[0] == 303, "Could not save an unpublished address change")
+        check(guest.request(old_url)[0] == 200 and guest.request(new_url)[0] == 404
+              and parsed_api(guest.request(f"content-api-v1.php?id={move_id}"), 200)["item"]["path"] == old_url,
+              "Working address displaced the existing public address")
+        collision = writer.request("admin.php", save_fields(
+            writer.editor(), title="Doppelte öffentliche Adresse", slug=old_slug,
+        ))
+        check(collision[0] == 422 and guest.request(old_url)[0] == 200,
+              "Another record claimed an address still occupied by the published snapshot")
+        published_move = writer.request(move_edit, save_fields(
+            writer.editor(move_edit), title="Öffentliche Fassung nach dem Umzug", slug=new_slug,
+            body="# Abschnitt\n\nÖffentlich nach dem Umzug", status="published",
+        ))
+        check(published_move[0] == 303, "Explicit publication of the new address failed")
+        moved = guest.request(old_url)
+        result = guest.request(new_url)
+        check(moved[0] == 301 and moved[2].get("Location", "").endswith("/" + new_url)
+              and result[0] == 200 and Document(result[1]).canonical == [CANONICAL + new_url]
+              and parsed_api(guest.request(f"content-api-v1.php?id={move_id}"), 200)["item"]["path"] == new_url,
+              "Publishing a new address did not update redirect, canonical URL and REST together")
+
     print(f"PASS {backend}: private previews, accessibility release gate, HTML/REST/JSON-LD parity, compare/restore, draft isolation and explicit withdrawal")
 
 
