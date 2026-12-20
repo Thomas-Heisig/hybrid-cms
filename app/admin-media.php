@@ -60,7 +60,7 @@ function editor(StarterStorage $store, array $query, array $result): void
 <section class="admin-card">
 <header class="admin-card-header"><h2>Medium hochladen</h2></header>
 <div class="admin-card-body">
-<p class="admin-field-help">JPEG, PNG, GIF, WebP und PDF bis 8 MiB. Bilder benötigen Alt-Text, Urheber und Nutzungsrecht. Originale und Varianten liegen außerhalb des öffentlichen Dokumentenstamms. Bibliothekslimit: 16 MiB einschließlich Varianten.</p>
+<p class="admin-field-help">JPEG, PNG, GIF, WebP und PDF bis 8 MiB. Bilder benötigen Alt-Text, Urheber und Nutzungsrecht. Originale und Varianten liegen außerhalb des öffentlichen Dokumentenstamms. Bibliothekslimit: <?= intdiv(\HybridCms\Media\libraryLimit(), 1024 * 1024) ?> MiB einschließlich Varianten.</p>
 <form method="post" class="admin-form" enctype="multipart/form-data">
 <?php \starter_action('upload-media'); ?>
 <input type="hidden" name="revision" value="<?= (int)$state['revision'] ?>">

@@ -25,7 +25,18 @@ Urheberschaft bleibt sichtbar.
 ## Dateigrenzen und Varianten
 
 - Upload: höchstens 8 MiB je Datei.
-- Gesamtbestand: höchstens 16 MiB für Originale und erzeugte Varianten.
+- Gesamtbestand: standardmäßig höchstens 16 MiB für Originale und Varianten.
+  Betreiber können in der PHP-Prozessumgebung ausdrücklich `CMS_MEDIA_LIBRARY_PROFILE=archive`
+  setzen. Nur der genaue Wert `archive` aktiviert 128 MiB. Leere oder andere Werte
+  belassen 16 MiB. Das 8-MiB-Limit pro Datei und die Bildgrößenprüfung bleiben bestehen.
+- Browser-Sicherungen bleiben bei höchstens 16 MiB Mediendaten und 32 MiB
+  eingelesenem JSON. Größere Sicherungen nur lokal per CLI mit Archivprofil
+  und endlichem PHP-`memory_limit` von mindestens 1024 MiB exportieren und
+  in eine bestätigte leere Zielinstanz einlesen. CLI-Beispiele:
+  `php -d memory_limit=1024M bin/export-backup.php backup.json` und
+  `php -d memory_limit=1024M bin/import-backup.php backup.json --confirm-empty-target`.
+  Das Archivprofil in Webserver, CLI und geplanten Jobs konsistent setzen.
+  Ein großes Archiv-Backup ist nicht für die Wiederherstellung per Browser gedacht.
 - Bildvarianten: `thumbnail` bis 320×320, `medium` bis 1280×1280 und `large`
   bis 1920×1920 Pixel. Bilder werden nicht vergrößert.
 - Unterstützt werden JPEG, PNG, GIF, WebP und PDF. Bilder dürfen höchstens
@@ -94,3 +105,11 @@ Backup und Wiederherstellung. Der CI-Workflow führt dieselben
 Medienprüfungen zusätzlich mit einer kurzlebigen MariaDB-Instanz aus.
 CMS-06- und CMS-17-Tests prüfen die daran angrenzenden Speicher- und
 Sicherungsfunktionen.
+
+
+Für einen programmgesteuerten, vertrauenswürdigen Import kann `storeBytes()`
+die gleichen Prüfungen und privaten Speicherpfade wie der Upload nutzen.
+Neue Medien bleiben Entwürfe. Der Archiv-Prüfmarker für Rechte ist keine
+Freigabe und muss vor einer Veröffentlichung durch geprüfte Angaben ersetzt
+werden. Der optionale interne Speicherschlüssel ist kein öffentlicher Pfad
+oder alleiniger Berechtigungsnachweis.
