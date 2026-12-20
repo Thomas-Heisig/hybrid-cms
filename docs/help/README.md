@@ -20,7 +20,7 @@
 | **Strukturierte Inhalte** | Leistungen, Referenzen, Projekte, Kapitel, Quellen und Themen sowie deren Beziehungen pflegen. |
 | **Weiterleitungen** | Alte Adressen mit veröffentlichten Zielen verbinden. |
 | **Sicherung** | Speicher und Sicherungsstatus prüfen. Einen Speicherwechsel erst nach einem getesteten Export und Import durchführen. |
-| **Erweiterungen** | Geprüfte Erweiterungen aus `config/plugins/catalog.json` installieren, aktivieren, deaktivieren und entfernen. |
+| **Erweiterungen** | Lokale Katalogeinträge installieren, aktivieren, deaktivieren oder entfernen. [Anleitung](../features/extensions/erweiterungen.md) |
 | **Website prüfen** | Eine konfigurierte Website nach Veröffentlichung prüfen. Der Knopf löst kein Deployment aus. |
 
 ## Demo oder eigenes CMS?
@@ -35,6 +35,8 @@
 
 In der öffentlichen Navigation **Inhalte** öffnen und beispielsweise **Projekte** oder **Referenzen** wählen. Die Trefferzahl gilt nur für die gewählte Liste; **Alle anzeigen** setzt den Filter zurück. Entwürfe und zurückgezogene Inhalte werden nicht angezeigt. **Themen** bleibt eine eigene Übersicht. In der GitHub-Pages-Demo funktioniert der Filter über vorbereitete Seiten mit Beispieldaten.
 
+[Typfilter in PHP und in der Demo prüfen](../features/cms-08/typfilter.md).
+
 ## Häufige Fragen
 
 **Eine gespeicherte Seite fehlt öffentlich:** Status und Seitenadresse kontrollieren, dann den direkten Link ohne Anmeldung öffnen.
@@ -42,5 +44,9 @@ In der öffentlichen Navigation **Inhalte** öffnen und beispielsweise **Projekt
 **Beim Speichern wurde die Fassung abgelehnt:** Jemand hat den Inhalt seit dem Öffnen verändert. Den Text zuerst außerhalb des Formulars für den Vergleich sichern, den Eintrag neu laden und die Änderungen bewusst zusammenführen.
 
 **Der Speicher soll gewechselt werden:** Die Auswahl nicht in `var/storage.json` umstellen. Den [Sicherungs- und Speicherwechsel aus CMS-06](../features/cms-06/cms-06-readme.md) verwenden: Daten und Konfiguration getrennt sichern, eine Wiederherstellung an einem leeren Testziel prüfen und erst dann im Wartungsfenster umstellen.
+
+**Kopf- oder Fußzeile soll mitscrollen:** In der PHP-Serverumgebung `CMS_STICKY_HEADER=0` bzw. `CMS_STICKY_FOOTER=0` setzen. Das betrifft die öffentliche Website, nicht die Redaktion oder die bereits gebaute Demo.
+
+**Eine Erweiterung fehlt oder erscheint falsch:** Unter **Erweiterungen → Status** nach einer Meldung sehen. Die [Erweiterungshilfe](../features/extensions/erweiterungen.md#wenn-etwas-fehlt) erklärt Katalog, Prüfsummen und Wiederherstellung.
 
 Weitere Hilfe zu Medien, Suche und Rollen hier ergänzen, sobald diese Funktionen tatsächlich verfügbar sind. Geplantes steht in der [Roadmap](../roadmap/TODO.md).

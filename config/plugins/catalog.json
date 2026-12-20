@@ -3,7 +3,7 @@
   "plugins": [
     {
       "version": "1.0.0",
-      "sha256": "02d011e7c1588daa577795e50a685e2628c7d0e759faeaf1ebf90939c5faa9d9",
+      "sha256": "a26f13a98114e4aaad21d08b696124b7a185aee09a406dcd9eef7a8074c96b6b",
       "author": "Hybrid CMS",
       "description": "Zeigt einen gepflegten Hinweis im öffentlichen Inhalt und einen Zusatz im Fußbereich.",
       "manifest": "manifests/beispiel-hinweis.json",
@@ -19,7 +19,7 @@
       "author": "Hybrid CMS",
       "license": "MIT",
       "manifest": "manifests/beispiel-navigation.json",
-      "sha256": "36737289172ce823934542d233a3fc9d6f50e740f720575ec5f3a84992fb01e5"
+      "sha256": "4f1db26b4dd082aa8299e4d970522f3265075fa5b45625884cc6cbc5b7bee083"
     }
   ]
 }
