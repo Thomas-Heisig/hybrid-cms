@@ -77,6 +77,23 @@ Der PHP-Adapter ist ein Teil des vertrauenswürdigen Projektcodes, kein Upload
 und keine redaktionelle PHP-Erweiterung. Die neutrale GitHub-Pages-Demo
 liefert keinen Adapter aus.
 
+### Navigation, Inhaltsverzeichnis und Footer
+
+Die öffentliche Navigation verlinkt direkt auf die Bibliothek (veröffentlichte
+Kapitel). Klassische Beiträge mit mindestens zwei strukturierten Überschriften
+erhalten automatisch ein Inhaltsverzeichnis mit Sprungmarken. Das gilt auch
+für die geschützte Vorschau. Klartext und Beiträge mit nur einer Überschrift
+bleiben unverändert.
+
+Der Projektadapter kann außerdem `hybridCmsSiteFooterMode(): string`
+definieren. Erlaubt sind `sticky` (Standard), `static` (normaler Seitenfluss)
+und `fixed` (dauerhaft am Fensterrand, sobald das Fenster groß genug ist).
+Ein gültiger Serverwert in `CMS_STICKY_FOOTER` hat Vorrang; ein ungültiger
+Wert führt zum Projektstandard oder zu `sticky` zurück. Bei schmalen oder
+kurzen Fenstern bleibt ein auf `fixed` gestellter Footer im normalen
+Seitenfluss, damit er keine Inhalte verdeckt. Die bisherigen Sticky-Attribute
+bleiben im Sticky-Modus verfügbar.
+
 ### Optionales Website-Symbol
 
 Der fest installierte Projektadapter `app/site-theme.php` kann zusätzlich
@@ -156,7 +173,8 @@ Diese Optionen gelten für eine eigene PHP-Installation, nicht für die statisch
 | --- | --- |
 | `CMS_PUBLIC_API_ENABLED=1` | `GET` und `HEAD` auf `content-api-v1.php`. Liefert Titel, Kurztext und relative Seitenlinks öffentlicher Inhalte; filter- und seitenweise abrufbar. Keine Volltexte, Entwürfe, Schreibzugriffe oder Cookies. [API-Details](docs/api/content-api.md) |
 | `CMS_PUBLIC_BASE_URL=https://www.example.org/wissen/` | Optionaler kanonischer Link und Schema.org-JSON-LD für Startseite und veröffentlichte Detailseiten. Die Adresse kommt aus der Konfiguration, nicht aus Browser-Headern. [Schema.org-Details](docs/api/structured-data.md) |
-| `CMS_STICKY_HEADER=0` / `CMS_STICKY_FOOTER=0` | Öffentlicher Header und Footer sind standardmäßig fixiert. `0`, `false`, `no` oder `off` schalten die Fixierung für den jeweiligen Bereich ab. |
+| `CMS_STICKY_HEADER=0` | Schaltet den standardmäßig haftenden Header aus. `false`, `no` und `off` sind gleichwertig. |
+| `CMS_STICKY_FOOTER=static` | Footer bleibt im Seitenfluss (`0`, `false`, `no` und `off` sind gleichwertig). Auch `sticky` und `fixed` sind gültig; ohne Einstellung gilt der Projektstandard. |
 
 Diese Ausgaben verwenden dieselbe Veröffentlichungssicht wie die HTML-Website. Änderungen in der Redaktion brauchen keinen zusätzlichen Abgleich. Zurückgezogene Inhalte werden bei neuen Anfragen nicht mehr ausgeliefert; bereits anderweitig kopierte Inhalte lassen sich nicht zurückrufen.
 
