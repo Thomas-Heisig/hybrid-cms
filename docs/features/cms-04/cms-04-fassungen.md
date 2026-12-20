@@ -12,7 +12,7 @@ Die öffentliche Ausgabe zeigt nicht automatisch die neueste gespeicherte oder b
 
 ## Speicher
 
-Jedes erfolgreiche Speichern legt eine neue Fassung an. Der Speicherschnappschuss enthält Titel, Adresse, Kurztext, Text, Inhaltstyp, Status, Textformat und Beziehungen. Fassungen werden nicht überschrieben.
+Jedes erfolgreiche Speichern legt eine neue Fassung an. Der Speicherschnappschuss enthält Titel, Adresse, Kurztext, Text, Inhaltstyp, Status und Textformat. Fassungen werden nicht überschrieben. Die Beziehungen strukturierter CMS-03-Inhalte werden noch nicht versioniert.
 
 Das SQL-Speicherschema enthält `cms_content_versions` und `cms_working_drafts`. JSON-Speicher enthält dieselben Daten in `cms_versions` und `cms_working_drafts`.
 
@@ -26,7 +26,7 @@ Für neu eingerichtete Installationen und die statische Pages-Demo entfällt die
 
 ## Vergleich
 
-Zwei Fassungen werden feldweise verglichen. Für Text werden Hinzufügungen und Entfernungen zeilenweise dargestellt. Unterstützte Felder sind Titel, Adresse, Kurztext, Text, Inhaltstyp, Status, Textformat und Beziehungen.
+Zwei Fassungen werden feldweise verglichen. Für Text werden Hinzufügungen und Entfernungen zeilenweise dargestellt. Unterstützte Felder sind Titel, Adresse, Kurztext, Text, Inhaltstyp, Status und Textformat.
 
 ## Wiederherstellung
 
@@ -34,10 +34,11 @@ Zwei Fassungen werden feldweise verglichen. Für Text werden Hinzufügungen und 
 
 Wenn der aktuelle Arbeitsentwurf seit seiner Basisfassung verändert wurde, meldet die Wiederherstellung `conflict: true`, die Basisfassungs-ID und die aktuelle Fassungs-ID. In diesem Fall wird nichts stillschweigend überschrieben. Die Redaktion kann den aktuellen Entwurf separat öffnen oder die Wiederherstellung nach bewusster Entscheidung erneut durchführen.
 
-## Abnahme
+## Abnahme im klassischen Editor
 
 - [x] Speichern erzeugt eine datierte, autorisierte, append-only Fassung.
 - [x] Zwei Fassungen können feldweise verglichen werden.
 - [x] Wiederherstellung erstellt nur einen Entwurf.
 - [x] Wiederherstellung verändert weder Status noch öffentliche Schnappschussreferenz.
 - [x] Zwischenzeitliche Arbeitsentwurfsänderungen lösen einen Konflikt aus.
+- [ ] Entsprechende Fassungen für CMS-03 und seine Beziehungen mit dem vollständigen Veröffentlichungsablauf in den öffentlichen Ausgaben prüfen.
