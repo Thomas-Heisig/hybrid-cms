@@ -1,4 +1,14 @@
 :root{--ink:#222620;--cream:#f6f5ee;--green:#253d32;--lime:#d8e6a3;--line:#ddded4;--muted:#6d746a}
+.calculator-form{display:grid;gap:.75rem;max-width:36rem}
+.calculator-form input,.calculator-form select,.calculator-form button{width:100%;padding:.75rem;border:1px solid var(--green)}
+.calculator-form button{background:var(--green);color:white}
+.calculator-error{border-left:4px solid #a32424;padding:1rem;background:#fff0f0;color:#781818}
+.calculator-result{padding:1rem;border:2px solid var(--green)}
+.calculator-table{max-width:100%;overflow-x:auto;margin:1rem 0}
+.calculator-table table{border-collapse:collapse;min-width:100%}
+.calculator-table th,.calculator-table td{padding:.75rem;border:1px solid var(--line);text-align:left}
+.calculator-table caption{font-weight:bold;text-align:left;padding:.75rem 0}
+.calculator-form :focus-visible,.calculator-table:focus-visible{outline:3px solid var(--green);outline-offset:3px}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--cream);color:var(--ink);font-family:"DM Sans",sans-serif;font-size:15px;line-height:1.6}

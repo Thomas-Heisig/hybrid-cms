@@ -252,6 +252,30 @@ interface StarterStorage // NOSONAR - CMS storage contract intentionally exposes
     public function restoreSnapshot(array $backup, array $options): array;
     public function backupStatus(): array;
     public function backupStorageName(): string;
+    public function migrateCalculators(): void;
+    /** @return array{revision:int,definitions:array} */
+    public function calculatorState(): array;
+    public function saveCalculatorState(int $expectedRevision, array $definitions): void;
+}
+
+function starterCalculatorPayload(array $definitions): string
+{
+    if (!array_is_list($definitions) || count($definitions) > 100) {
+        throw new StorageValidationException('CMS-17 benötigt eine Liste mit höchstens 100 Definitionen.');
+    }
+    $payload = json_encode($definitions, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+    if (strlen($payload) > 60000) { throw new StorageValidationException('CMS-17-Konfiguration überschreitet 60.000 Bytes.'); }
+    return $payload;
+}
+
+function starterCalculatorState(mixed $value): array
+{
+    if (!is_array($value) || !is_int($value['revision'] ?? null) || $value['revision'] < 0 ||
+        !is_array($value['definitions'] ?? null) || !array_is_list($value['definitions'])) {
+        throw new StorageException('CMS-17-Speicher ist beschädigt oder nicht vorbereitet. Bitte bin/migrate-cms17.php ausführen.');
+    }
+    starterCalculatorPayload($value['definitions']);
+    return $value;
 }
 
 function starterAssertPublicWindow(int $after, int $limit, ?string $type): void
@@ -292,6 +316,33 @@ function starterRecord(array $input, int $id, int $version, string $published): 
 
 final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON backend intentionally mirrors the shared storage contract.
 {
+    public function migrateCalculators(): void
+    {
+        $this->access(true, static function(array &$state): void {
+            if (!array_key_exists('cms_calculators', $state)) {
+                $state['cms_calculators'] = ['revision'=>0, 'definitions'=>[]];
+            }
+            starterCalculatorState($state['cms_calculators']);
+        });
+    }
+
+    public function calculatorState(): array
+    {
+        return $this->access(false, static fn(array $state): array => starterCalculatorState($state['cms_calculators'] ?? null));
+    }
+
+    public function saveCalculatorState(int $expectedRevision, array $definitions): void
+    {
+        starterCalculatorPayload($definitions);
+        $this->access(true, static function(array &$state) use ($expectedRevision, $definitions): void {
+            $current = starterCalculatorState($state['cms_calculators'] ?? null);
+            if ($current['revision'] !== $expectedRevision) {
+                throw new StorageValidationException(STORAGE_RECORD_REVISION_CONFLICT);
+            }
+            $state['cms_calculators'] = ['revision'=>$expectedRevision + 1, 'definitions'=>$definitions];
+        });
+    }
+
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function __construct(private string $installation) {}
 
@@ -1241,6 +1292,36 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
 
 final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL backend intentionally mirrors the shared storage contract.
 {
+    public function migrateCalculators(): void
+    {
+        $this->pdo->exec('CREATE TABLE IF NOT EXISTS cms_calculators (id INTEGER PRIMARY KEY, revision INTEGER NOT NULL, definitions TEXT NOT NULL)' .
+            ($this->mysql ? STORAGE_TABLE_OPTIONS : ''));
+        $this->write(function(): void {
+            if ($this->pdo->query('SELECT id FROM cms_calculators WHERE id=1')->fetchColumn() === false) {
+                $this->pdo->exec("INSERT INTO cms_calculators (id,revision,definitions) VALUES (1,0,'[]')");
+            }
+            $this->calculatorState();
+        });
+    }
+
+    public function calculatorState(): array
+    {
+        $row = $this->pdo->query('SELECT revision,definitions FROM cms_calculators WHERE id=1')->fetch();
+        if ($row === false) { return starterCalculatorState(null); }
+        return starterCalculatorState(['revision'=>(int)$row['revision'],
+            'definitions'=>json_decode($row['definitions'], true, 32, JSON_THROW_ON_ERROR)]);
+    }
+
+    public function saveCalculatorState(int $expectedRevision, array $definitions): void
+    {
+        $payload = starterCalculatorPayload($definitions);
+        $this->write(function() use ($expectedRevision, $payload): void {
+            $query = $this->pdo->prepare('UPDATE cms_calculators SET revision=revision+1,definitions=? WHERE id=1 AND revision=?');
+            $query->execute([$payload, $expectedRevision]);
+            if ($query->rowCount() !== 1) { throw new StorageValidationException(STORAGE_RECORD_REVISION_CONFLICT); }
+        });
+    }
+
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function __construct(private PDO $pdo, private bool $mysql, string $installation) {
         $state = $this->state();

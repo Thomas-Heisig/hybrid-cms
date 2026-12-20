@@ -11,6 +11,7 @@ require_once __DIR__ . '/../app/backup.php';
 require_once __DIR__ . '/../app/admin-layout.php';
 require_once __DIR__ . '/../app/admin-workspace.php';
 require_once __DIR__ . '/../app/admin-structured.php';
+require_once __DIR__ . '/../app/admin-calculator.php';
 starterHeaders(true);
 
 function starter_action(string $action): void
@@ -89,6 +90,7 @@ try {
     $releaseFromEditor = false;
     $manualChecks = ['keyboard' => false, 'focus' => false, 'mobile' => false];
     $structuredResult = [];
+    $calculatorResult = [];
     $versionHistory = [];
     $restoreResult = null;
     $redirectNotice = '';
@@ -329,6 +331,9 @@ try {
                 http_response_code(422);
                 $error = $problem->getMessage();
             }
+        } elseif ($authenticated && in_array($action, ['save-calculator', 'preview-calculator', 'delete-calculator'], true)) {
+            $calculatorResult = \HybridCms\AdminCalculator\handleAction($store, $action, $_POST);
+            $error = $calculatorResult['error'];
         } elseif ($authenticated && \HybridCms\AdminStructured\isAction($action)) {
             $structuredResult = \HybridCms\AdminStructured\handleAction($store, $action, $_POST);
             $error = $structuredResult['error'];
@@ -378,6 +383,7 @@ try {
         'uebersicht' => ['Übersicht', 'Die wichtigsten Bereiche und der aktuelle Stand deiner Website.'],
         'inhalte' => ['Seiten & Beiträge', 'Klassische Seiten, Beiträge und Projekte mit Vorschau, Freigabe und Fassungsverlauf.'],
         'struktur' => ['Strukturierte Inhalte', 'Themen, Referenzen, Quellen und weitere verknüpfte Datensätze.'],
+        'rechner' => ['Rechner und Tabellen', 'Optionale generische Definitionen und Beispieldaten.'],
         'weiterleitungen' => ['Weiterleitungen', 'Alte Adressen pflegen und WordPress-Weiterleitungen importieren.'],
         'sicherung' => ['Sicherung', 'Backups exportieren, prüfen und in einer leeren Instanz wiederherstellen.'],
         'erweiterungen' => ['Erweiterungen', 'Geprüfte Erweiterungen aus dem Katalog installieren, aktivieren und entfernen.'],
@@ -938,6 +944,8 @@ echo h(implode(', ', $labels)); ?></td>
 </div>
 </section>
 </div>
+<?php } elseif ($adminSection === 'rechner' && \HybridCms\Calculator\enabled()) { ?>
+<?php \HybridCms\AdminCalculator\editor($store, $_GET, $calculatorResult); ?>
 <?php } elseif ($adminSection === 'struktur') { ?>
 <?php
 $structuredView = \HybridCms\AdminStructured\viewState($store, $_GET, $structuredResult);

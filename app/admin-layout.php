@@ -8,7 +8,7 @@ declare(strict_types=1);
 
 function adminNavItems(): array
 {
-    return [
+    $items = [
         'uebersicht' => ['Übersicht', 'admin.php', 'dashboard'],
         'inhalte' => ['Seiten & Beiträge', 'admin.php?bereich=inhalte', 'pages'],
         'struktur' => ['Strukturierte Inhalte', 'admin.php?bereich=struktur', 'structure'],
@@ -17,6 +17,10 @@ function adminNavItems(): array
         'erweiterungen' => ['Erweiterungen', 'admin.php?bereich=erweiterungen', 'plugins'],
         'pruefung' => ['Website prüfen', 'verify-sites.php', 'verify'],
     ];
+    if (\HybridCms\Calculator\enabled()) {
+        $items['rechner'] = ['Rechner und Tabellen', 'admin.php?bereich=rechner', 'structure'];
+    }
+    return $items;
 }
 
 function adminNavIcon(string $icon): string
