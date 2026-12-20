@@ -4,6 +4,9 @@ declare(strict_types=1);
 require __DIR__ . '/../app/starter.php';
 require_once __DIR__ . '/../app/accessibility.php';
 require_once __DIR__ . '/../app/relations.php';
+require_once __DIR__ . '/../app/diff.php';
+require_once __DIR__ . '/../app/versions.php';
+require_once __DIR__ . '/../app/restore.php';
 starter_headers(true);
 
 function starter_action(string $action): void
@@ -15,6 +18,54 @@ try {
     $store = starter_storage();
     session_name('STARTERCMS');
     $authenticated = starter_authenticated();
+    $requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/admin.php', PHP_URL_PATH);
+    if (is_string($requestPath) && preg_match('~/api/content/(\d+)(?:/versions(?:/(\d+))?(?:/(diff|restore))?)?/?$~D', $requestPath, $apiMatch)) {
+        if (!$authenticated) {
+            http_response_code(401);
+            header('Content-Type: application/json; charset=UTF-8');
+            header('Cache-Control: no-store');
+            echo json_encode(['error'=>'authentication_required'], JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
+            exit;
+        }
+        $contentId = (int)$apiMatch[1];
+        $versionId = isset($apiMatch[2]) && $apiMatch[2] !== '' ? (int)$apiMatch[2] : null;
+        $action = $apiMatch[3] ?? null;
+        header('Content-Type: application/json; charset=UTF-8');
+        header('Cache-Control: no-store');
+        $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+        if ($method === 'GET' && $versionId === null && $action === null) {
+            echo json_encode(['versions'=>$store->listVersions($contentId)], JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
+            exit;
+        }
+        if ($method === 'GET' && $versionId !== null && $action === null) {
+            $version = $store->getVersion($contentId,$versionId);
+            if ($version === null) { http_response_code(404); echo json_encode(['error'=>'not_found']); exit; }
+            echo json_encode(['version'=>$version], JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
+            exit;
+        }
+        if ($method === 'GET' && $versionId !== null && $action === 'diff') {
+            $againstId = filter_var($_GET['against'] ?? null, FILTER_VALIDATE_INT);
+            if ($againstId === false) { http_response_code(400); echo json_encode(['error'=>'against_required']); exit; }
+            $a = $store->getVersion($contentId,$versionId);
+            $b = $store->getVersion($contentId,$againstId);
+            if ($a === null || $b === null) { http_response_code(404); echo json_encode(['error'=>'not_found']); exit; }
+            $aSnapshot = is_array($a['snapshot'] ?? null) ? $a['snapshot'] : [];
+            $bSnapshot = is_array($b['snapshot'] ?? null) ? $b['snapshot'] : [];
+            $aSnapshot['id'] = $versionId;
+            $bSnapshot['id'] = $againstId;
+            echo json_encode(['diff'=>\HybridCms\Diff\diffVersions($aSnapshot,$bSnapshot)], JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
+            exit;
+        }
+        if ($method === 'POST' && $versionId !== null && $action === 'restore') {
+            check_csrf();
+            $result = $store->restoreAsDraft($contentId,$versionId,'admin');
+            echo json_encode(['restore'=>$result], JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
+            exit;
+        }
+        http_response_code(404);
+        echo json_encode(['error'=>'not_found'], JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
+        exit;
+    }
     $error = '';
     $releaseHtml = '';
     $releaseReport = null;
@@ -25,6 +76,8 @@ try {
     $structuredFormRelations = [];
     $structuredFormId = null;
     $structuredFormVersion = null;
+    $versionHistory = [];
+    $restoreResult = null;
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         check_csrf();
         $action = $_POST['action'] ?? '';
@@ -46,6 +99,18 @@ try {
             $_SESSION = [];
             session_destroy();
             redirect('admin.php');
+        } elseif ($action === 'restore-version' && $authenticated) {
+            $contentId = filter_var($_POST['content_id'] ?? null,FILTER_VALIDATE_INT);
+            $versionId = filter_var($_POST['version_id'] ?? null,FILTER_VALIDATE_INT);
+            if ($contentId === false || $contentId < 1 || $versionId === false || $versionId < 1) {
+                http_response_code(422);
+                $error = 'Die wiederherzustellende Fassung ist ungültig.';
+            } else {
+                $restoreResult = $store->restoreAsDraft($contentId,$versionId,'admin');
+                if (!($restoreResult['conflict'] ?? false) && ($restoreResult['draft_created'] ?? false)) {
+                    redirect('admin.php?bearbeiten=' . $contentId);
+                }
+            }
         } elseif ($action === 'release-check' && $authenticated) {
             try {
                 $releaseHtml = starter_text($_POST, 'release_html', 65536);
@@ -175,6 +240,67 @@ try {
 <li><a href="admin.php?bearbeiten=<?= (int) $row['id'] ?>"><?= h($row['title']) ?></a> (<?= $row['status'] === 'published' ? 'Veröffentlicht' : 'Entwurf' ?>)</li>
 <?php endforeach; ?>
 </ul>
+<?php if ($savedItem !== null): ?>
+<?php $versionHistory = $store->listVersions((int)$savedItem['id']); ?>
+<section class="version-history" aria-labelledby="version-history-title">
+<h2 id="version-history-title">CMS-04 · Fassungshistorie</h2>
+<p>Fassungen sind unveränderliche Schnappschüsse. Die Wiederherstellung öffnet nur einen neuen Arbeitsentwurf.</p>
+<?php if ($restoreResult !== null): ?>
+<p role="alert"><strong>Konflikt:</strong> Zwischenzeitliche Bearbeitungen wurden erkannt und nicht überschrieben. <a href="admin.php?bearbeiten=<?= (int)$savedItem['id'] ?>">Aktuellen Entwurf öffnen</a>.</p>
+<?php endif; ?>
+<form method="get" class="starter-form" action="admin.php">
+<input type="hidden" name="bearbeiten" value="<?= (int)$savedItem['id'] ?>">
+<label>Fassung A<select name="version_a">
+<?php foreach ($versionHistory as $version): ?>
+<option value="<?= (int)$version['id'] ?>" <?= (int)($_GET['version_a'] ?? 0) === (int)$version['id'] ? 'selected' : '' ?>>#<?= (int)$version['version_number'] ?> · <?= h($version['created_at']) ?></option>
+<?php endforeach; ?>
+</select></label>
+<label>Fassung B<select name="version_b">
+<?php foreach ($versionHistory as $version): ?>
+<option value="<?= (int)$version['id'] ?>" <?= (int)($_GET['version_b'] ?? 0) === (int)$version['id'] ? 'selected' : '' ?>>#<?= (int)$version['version_number'] ?> · <?= h($version['created_at']) ?></option>
+<?php endforeach; ?>
+</select></label>
+<button>Fassungen vergleichen</button>
+</form>
+<ul class="starter-list">
+<?php foreach ($versionHistory as $version): ?>
+<li>
+<strong>Fassung <?= (int)$version['version_number'] ?></strong>
+— <?= h($version['created_at']) ?> — <?= h($version['author'] ?? 'admin') ?><br>
+<?= h($version['change_summary']) ?>
+<?php if ($version['published']): ?> <strong>Aktuell öffentlich</strong><?php endif; ?>
+<form method="post" class="starter-form" onsubmit="return confirm('Wird als Entwurf übernommen – die öffentliche Fassung bleibt unverändert.');">
+<?php starter_action('restore-version'); ?>
+<input type="hidden" name="content_id" value="<?= (int)$savedItem['id'] ?>">
+<input type="hidden" name="version_id" value="<?= (int)$version['id'] ?>">
+<button>Als Entwurf wiederherstellen</button>
+</form>
+</li>
+<?php endforeach; ?>
+</ul>
+<?php
+$diffA = filter_var($_GET['version_a'] ?? null,FILTER_VALIDATE_INT);
+$diffB = filter_var($_GET['version_b'] ?? null,FILTER_VALIDATE_INT);
+if ($diffA !== false && $diffB !== false) {
+    $a = $store->getVersion((int)$savedItem['id'],$diffA);
+    $b = $store->getVersion((int)$savedItem['id'],$diffB);
+    if ($a !== null && $b !== null) {
+        $aSnapshot = is_array($a['snapshot']) ? $a['snapshot'] : [];
+        $bSnapshot = is_array($b['snapshot']) ? $b['snapshot'] : [];
+        $aSnapshot['id']=$diffA;
+        $bSnapshot['id']=$diffB;
+        $diff = \HybridCms\Diff\diffVersions($aSnapshot,$bSnapshot);
+        echo '<h3>Vergleich</h3><dl>';
+        foreach ($diff['changes'] as $field=>$change) {
+            echo '<dt>' . h($field) . '</dt><dd><span class="diff-removed">' . h((string)$change['before']) . '</span><br><span class="diff-added">' . h((string)$change['after']) . '</span></dd>';
+        }
+        if ($diff['identical']) { echo '<dd>Keine Unterschiede.</dd>'; }
+        echo '</dl>';
+    }
+}
+?>
+</section>
+<?php endif; ?>
 <h2><?= $item['id'] ? 'Inhalt ändern' : 'Inhalt anlegen' ?></h2>
 <form method="post" class="starter-form" id="content-editor" rel="noopener">
 <?php starter_action('save'); ?>

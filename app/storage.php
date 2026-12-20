@@ -4,6 +4,8 @@ declare(strict_types=1);
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/visibility.php';
 require_once __DIR__ . '/content-model.php';
+require_once __DIR__ . '/diff.php';
+require_once __DIR__ . '/versions.php';
 
 /** One immutable storage selection per exported website. No silent fallback. */
 function starter_private(): string
@@ -169,6 +171,11 @@ interface StarterStorage
      *  @param array<string, mixed> $relations Relation type => target ID list
      */
     public function saveStructuredItem(int $id, int $version, array $input, array $relations): int;
+    public function migrateVersions(): void;
+    /** @return list<array<string,mixed>> */
+    public function listVersions(int $contentId): array;
+    public function getVersion(int $contentId, int $versionId): ?array;
+    public function restoreAsDraft(int $contentId, int $versionId, string $userId): array;
 }
 
 function starter_assert_public_window(int $after, int $limit, ?string $type): void
@@ -202,6 +209,7 @@ function starter_record(array $input, int $id, int $version, string $published):
         'excerpt'=>$input['excerpt'],'body'=>$input['body'],'type'=>$input['type'],'status'=>$input['status'],
         'published_at'=>($published === '' && $input['status'] === 'published') ? gmdate('c') : $published,
         'body_format'=>($input['body_format'] ?? 'plain') === 'structured' ? 'structured' : 'plain',
+        'published_version_id'=>null,
     ];
 }
 
@@ -217,6 +225,7 @@ final class StarterJsonStorage implements StarterStorage
             starter_atomic_json($path,[
                 'schema'=>1,'installation'=>$installation,'name'=>$name,'password_hash'=>'','failures'=>0,'locked_until'=>0,
                 'next_id'=>1,'content'=>[],'structured_content'=>[],'structured_relations'=>[],'next_structured_id'=>1,
+                'cms_versions'=>[],'cms_working_drafts'=>[],'next_version_id'=>1,
             ]);
         });
     }
@@ -233,6 +242,9 @@ final class StarterJsonStorage implements StarterStorage
                 !is_array($state['content'] ?? null) || !array_is_list($state['content'])) {
                 throw new RuntimeException('JSON-Inhaltsbestand ist beschädigt.');
             }
+            $state['cms_versions'] ??= [];
+            $state['cms_working_drafts'] ??= [];
+            $state['next_version_id'] ??= 1;
             $before = $write ? $state : null;
             $result = $work($state);
             if ($write && $state !== $before) { starter_atomic_json($path,$state); }
@@ -264,8 +276,16 @@ final class StarterJsonStorage implements StarterStorage
         return $this->access(false,static function(array $s) use ($public): array {
             $rows = $public ? array_values(array_filter(
                 $s['content'],
-                static fn(array $row): bool => \HybridCms\Content\isPubliclyVisible($row),
+                static fn(array $row): bool => (int)($row['published_version_id'] ?? 0) > 0,
             )) : $s['content'];
+            if ($public) {
+                $versions = array_column($s['cms_versions'] ?? [], null, 'id');
+                $rows = array_map(static function(array $row) use ($versions): array {
+                    $version = $versions[(int)$row['published_version_id']] ?? null;
+                    $snapshot = $version !== null ? \HybridCms\Versions\decodeSnapshot($version) : [];
+                    return array_merge($row, $snapshot, ['status'=>'published']);
+                }, $rows);
+            }
             usort($rows,$public
                 ? static fn(array $a,array $b) => strcmp($b['published_at'],$a['published_at']) ?: ($b['id'] <=> $a['id'])
                 : static fn(array $a,array $b) => $b['id'] <=> $a['id']);
@@ -278,8 +298,18 @@ final class StarterJsonStorage implements StarterStorage
     {
         return $this->access(false,static function(array $s) use ($slug): ?array {
             foreach ($s['content'] as $row) {
-                if ($row['slug'] === $slug && \HybridCms\Content\isPubliclyVisible($row)) {
-                    return array_intersect_key($row,array_flip([
+                $publishedId = (int)($row['published_version_id'] ?? 0);
+                if ($row['slug'] === $slug && $publishedId > 0) {
+                    $snapshot = null;
+                    foreach ($s['cms_versions'] ?? [] as $version) {
+                        if ((int)$version['id'] === $publishedId && (int)$version['content_id'] === (int)$row['id']) {
+                            $snapshot = \HybridCms\Versions\decodeSnapshot($version);
+                            break;
+                        }
+                    }
+                    if ($snapshot === null) { continue; }
+                    $public = array_merge($row, $snapshot, ['status'=>'published','published_version_id'=>$publishedId]);
+                    return array_intersect_key($public,array_flip([
                         'id','type','title','excerpt','body','body_format','published_at','slug','status',
                     ]));
                 }
@@ -297,8 +327,18 @@ final class StarterJsonStorage implements StarterStorage
             $window = [];
             $keys = array_flip(['id', 'slug', 'type', 'title', 'excerpt']);
             foreach ($s['content'] as $row) {
-                if (!\HybridCms\Content\isPubliclyVisible($row) ||
-                    $row['id'] <= $after || ($type !== null && $row['type'] !== $type)) {
+                $publishedId = (int)($row['published_version_id'] ?? 0);
+                if ($publishedId <= 0 || $row['id'] <= $after) { continue; }
+                $snapshot = null;
+                foreach ($s['cms_versions'] ?? [] as $version) {
+                    if ((int)$version['id'] === $publishedId && (int)$version['content_id'] === (int)$row['id']) {
+                        $snapshot = \HybridCms\Versions\decodeSnapshot($version);
+                        break;
+                    }
+                }
+                if ($snapshot === null) { continue; }
+                $public = array_merge($row, $snapshot, ['status'=>'published']);
+                if ($type !== null && $public['type'] !== $type) {
                     continue;
                 }
                 $id = $row['id'];
@@ -307,7 +347,7 @@ final class StarterJsonStorage implements StarterStorage
                     if ($id >= $max) { continue; }
                     unset($window[$max]);
                 }
-                $window[$id] = array_intersect_key($row, $keys);
+                $window[$id] = array_intersect_key($public, $keys);
             }
             ksort($window, SORT_NUMERIC);
             return array_values($window);
@@ -318,8 +358,15 @@ final class StarterJsonStorage implements StarterStorage
     {
         return $this->access(false, static function(array $s) use ($id): ?array {
             foreach ($s['content'] as $row) {
-                if ($row['id'] === $id && \HybridCms\Content\isPubliclyVisible($row)) {
-                    return array_intersect_key($row, array_flip(['id', 'slug', 'type', 'title', 'excerpt']));
+                $publishedId = (int)($row['published_version_id'] ?? 0);
+                if ($row['id'] === $id && $publishedId > 0) {
+                    foreach ($s['cms_versions'] ?? [] as $version) {
+                        if ((int)$version['id'] === $publishedId && (int)$version['content_id'] === $id) {
+                            $snapshot = \HybridCms\Versions\decodeSnapshot($version);
+                            $public = array_merge($row, $snapshot, ['status'=>'published']);
+                            return array_intersect_key($public, array_flip(['id', 'slug', 'type', 'title', 'excerpt']));
+                        }
+                    }
                 }
             }
             return null;
@@ -343,15 +390,144 @@ final class StarterJsonStorage implements StarterStorage
                 }
                 $new = $s['next_id']++;
                 $s['content'][] = starter_record($input,$new,1,'');
+                $rowIndex = count($s['content']) - 1;
+                $publishedId = 0;
+                $snapshot = \HybridCms\Versions\normalizeSnapshot($input);
+                $versionId = (int)$s['next_version_id']++;
+                $s['cms_versions'][] = [
+                    'id'=>$versionId,'content_id'=>$new,'version_number'=>1,'created_at'=>gmdate('c'),
+                    'change_summary'=>'Erste Fassung angelegt','snapshot'=>json_encode($snapshot,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),
+                    'updated_by'=>'admin','published'=>$input['status']==='published',
+                ];
+                if ($input['status'] === 'published') {
+                    $publishedId = $versionId;
+                    $s['content'][$rowIndex]['published_at'] = gmdate('c');
+                }
+                $s['content'][$rowIndex]['published_version_id'] = $publishedId > 0 ? $publishedId : null;
+                $s['cms_working_drafts'][$new] = [
+                    'content_id'=>$new,'base_version_id'=>$versionId,'snapshot'=>$snapshot,'updated_at'=>gmdate('c'),'updated_by'=>'admin','conflict_marker'=>'',
+                ];
                 return $new;
             }
             foreach ($s['content'] as &$row) {
                 if ($row['id'] !== $id) { continue; }
                 if ($row['version'] !== $version || $row['slug'] !== $input['slug']) { break; }
-                $row = starter_record($input,$id,$version+1,$row['published_at']);
+                $before = $row;
+                $summary = \HybridCms\Diff\changeSummary($before,$input);
+                $record = starter_record($input,$id,$version+1,$row['published_at']);
+                $record['published_version_id'] = $row['published_version_id'] ?? null;
+                $snapshot = \HybridCms\Versions\normalizeSnapshot($input);
+                $versionId = (int)$s['next_version_id']++;
+                $newPublished = $input['status'] === 'published';
+                $s['cms_versions'][] = [
+                    'id'=>$versionId,'content_id'=>$id,'version_number'=>$version+1,'created_at'=>gmdate('c'),
+                    'change_summary'=>$summary,'snapshot'=>json_encode($snapshot,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),
+                    'updated_by'=>'admin','published'=>$newPublished,
+                ];
+                if ($newPublished) {
+                    $record['published_version_id'] = $versionId;
+                    if (($row['published_at'] ?? '') === '') { $record['published_at'] = gmdate('c'); }
+                } elseif (($before['status'] ?? '') === 'published') {
+                    $record['published_version_id'] = null;
+                    $record['published_at'] = '';
+                }
+                $row = $record;
+                $s['cms_working_drafts'][$id] = [
+                    'content_id'=>$id,'base_version_id'=>$versionId,'snapshot'=>$snapshot,'updated_at'=>gmdate('c'),'updated_by'=>'admin','conflict_marker'=>'',
+                ];
                 return $id;
             }
             throw new InvalidArgumentException('Inhalt oder Fassung geändert. Bitte neu öffnen.');
+        });
+    }
+
+    public function listVersions(int $contentId): array
+    {
+        return $this->access(false, static function(array $s) use ($contentId): array {
+            $publishedId = null;
+            foreach ($s['content'] as $row) {
+                if ((int)$row['id'] === $contentId) { $publishedId = (int)($row['published_version_id'] ?? 0); break; }
+            }
+            $versions = [];
+            foreach ($s['cms_versions'] ?? [] as $version) {
+                if ((int)$version['content_id'] === $contentId) {
+                    $version['published'] = (int)$version['id'] === $publishedId;
+                    $version['author'] = $version['updated_by'] ?? 'admin';
+                    $version['snapshot'] = \HybridCms\Versions\decodeSnapshot($version);
+                    $versions[] = $version;
+                }
+            }
+            usort($versions, static fn(array $a,array $b): int => (int)$b['version_number'] <=> (int)$a['version_number']);
+            return $versions;
+        });
+    }
+
+    public function getVersion(int $contentId, int $versionId): ?array
+    {
+        foreach ($this->listVersions($contentId) as $version) {
+            if ((int)$version['id'] === $versionId) { return $version; }
+        }
+        return null;
+    }
+
+    public function restoreAsDraft(int $contentId, int $versionId, string $userId): array
+    {
+        return $this->access(true, static function(array &$s) use ($contentId,$versionId,$userId): array {
+            $target = null;
+            foreach ($s['cms_versions'] ?? [] as $version) {
+                if ((int)$version['content_id'] === $contentId && (int)$version['id'] === $versionId) {
+                    $target = $version;
+                    break;
+                }
+            }
+            if ($target === null) { throw new InvalidArgumentException('Die gewünschte Fassung existiert nicht.'); }
+            $latestDraft = null;
+            foreach ($s['cms_versions'] ?? [] as $version) {
+                if ((int)$version['content_id'] === $contentId &&
+                    ($latestDraft === null || (int)$version['version_number'] > (int)$latestDraft['version_number'])) {
+                    $latestDraft = $version;
+                }
+            }
+            $working = $s['cms_working_drafts'][$contentId] ?? null;
+            $targetSnapshot = \HybridCms\Versions\decodeSnapshot($target);
+            $conflict = false;
+            if (is_array($working)) {
+                $baseId = (int)($working['base_version_id'] ?? 0);
+                $base = null;
+                foreach ($s['cms_versions'] ?? [] as $version) {
+                    if ((int)$version['id'] === $baseId) { $base = $version; break; }
+                }
+                $baseSnapshot = $base !== null ? \HybridCms\Versions\decodeSnapshot($base) : [];
+                $currentSnapshot = \HybridCms\Versions\normalizeSnapshot(is_array($working['snapshot'] ?? null) ? $working['snapshot'] : []);
+                $conflict = $base !== null && $currentSnapshot !== $baseSnapshot;
+            }
+            $result = [
+                'conflict'=>$conflict,
+                'base_version_id'=>$versionId,
+                'latest_draft_id'=>$latestDraft !== null ? (int)$latestDraft['id'] : null,
+            ];
+            if ($conflict) {
+                $s['cms_working_drafts'][$contentId]['conflict_marker'] = 'Zwischenzeitliche Bearbeitung erkannt';
+                return $result;
+            }
+            foreach ($s['content'] as &$row) {
+                if ((int)$row['id'] !== $contentId) { continue; }
+                $restored = $targetSnapshot;
+                $restored['status'] = 'draft';
+                $row = array_merge($row,$restored,[
+                    'status'=>'draft',
+                    'version'=>(int)$row['version']+1,
+                ]);
+                break;
+            }
+            $now = gmdate('c');
+            $s['cms_working_drafts'][$contentId] = [
+                'content_id'=>$contentId,'base_version_id'=>$versionId,'snapshot'=>$targetSnapshot,
+                'updated_at'=>$now,'updated_by'=>$userId,'conflict_marker'=>'',
+            ];
+            $result['draft_created'] = true;
+            $result['content_id'] = $contentId;
+            return $result;
         });
     }
 
@@ -361,6 +537,15 @@ final class StarterJsonStorage implements StarterStorage
             $s['structured_content'] ??= [];
             $s['structured_relations'] ??= [];
             $s['next_structured_id'] ??= 1;
+        });
+    }
+
+    public function migrateVersions(): void
+    {
+        $this->access(true, static function(array &$s): void {
+            $s['cms_versions'] ??= [];
+            $s['cms_working_drafts'] ??= [];
+            $s['next_version_id'] ??= 1;
         });
     }
 
@@ -485,9 +670,30 @@ final class StarterSqlStorage implements StarterStorage
 {
     public function __construct(private PDO $pdo, private bool $mysql, string $installation) {
         $state = $this->state();
-        if ((string)($state['installation'] ?? '') !== $installation || !in_array((int)($state['schema_version'] ?? 0), [1, 2], true)) {
+        if ((string)($state['installation'] ?? '') !== $installation || !in_array((int)($state['schema_version'] ?? 0), [1, 2, 3], true)) {
             throw new RuntimeException('Falscher SQL-Datenbestand oder ungültiges Schema.');
         }
+    }
+
+    private static function cms04Schema(PDO $pdo, bool $mysql): void
+    {
+        $tableOptions = $mysql ? ' ENGINE=InnoDB DEFAULT CHARACTER SET=utf8mb4' : '';
+        $foreignId = $mysql ? 'BIGINT UNSIGNED NOT NULL' : 'INTEGER NOT NULL';
+        $nullableId = $mysql ? 'BIGINT UNSIGNED NULL' : 'INTEGER NULL';
+        $versionId = $mysql ? 'BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+        if ($mysql) {
+            $columns = $pdo->query('SHOW COLUMNS FROM content')->fetchAll(PDO::FETCH_COLUMN);
+            if (!in_array('published_version_id',$columns,true)) {
+                $pdo->exec("ALTER TABLE content ADD COLUMN published_version_id $nullableId");
+            }
+        } else {
+            $columns = $pdo->query('PRAGMA table_info(content)')->fetchAll();
+            if (!in_array('published_version_id', array_column($columns,'name'), true)) {
+                $pdo->exec("ALTER TABLE content ADD COLUMN published_version_id $nullableId");
+            }
+        }
+        $pdo->exec("CREATE TABLE IF NOT EXISTS cms_content_versions (id $versionId, content_id $foreignId, version_number INTEGER NOT NULL, created_at VARCHAR(40) NOT NULL, change_summary TEXT NOT NULL, snapshot MEDIUMTEXT NOT NULL, updated_by VARCHAR(180) NOT NULL, published BOOLEAN NOT NULL DEFAULT 0, UNIQUE(content_id,version_number), FOREIGN KEY(content_id) REFERENCES content(id) ON DELETE CASCADE)" . $tableOptions);
+        $pdo->exec("CREATE TABLE IF NOT EXISTS cms_working_drafts (content_id $foreignId PRIMARY KEY, base_version_id $nullableId, snapshot MEDIUMTEXT NOT NULL, updated_at VARCHAR(40) NOT NULL, updated_by VARCHAR(180) NOT NULL, conflict_marker TEXT NOT NULL, FOREIGN KEY(content_id) REFERENCES content(id) ON DELETE CASCADE)" . $tableOptions);
     }
 
     private static function structuredSchema(PDO $pdo, bool $mysql): void
@@ -518,10 +724,15 @@ final class StarterSqlStorage implements StarterStorage
         $id = $mysql ? 'BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY';
         $tableOptions = $mysql ? ' ENGINE=InnoDB DEFAULT CHARACTER SET=utf8mb4' : '';
         $pdo->exec("CREATE TABLE starter_settings (id INTEGER PRIMARY KEY CHECK(id=1), installation VARCHAR(32) NOT NULL, schema_version INTEGER NOT NULL, site_name VARCHAR(120) NOT NULL, password_hash VARCHAR(255) NOT NULL, failures INTEGER NOT NULL, locked_until BIGINT NOT NULL)" . $tableOptions);
-        $pdo->exec("CREATE TABLE content (id $id, type VARCHAR(10) NOT NULL CHECK(type IN ('project','post','page')), title VARCHAR(180) NOT NULL, excerpt TEXT NOT NULL, body MEDIUMTEXT NOT NULL, published_at VARCHAR(40) NOT NULL, status VARCHAR(10) NOT NULL CHECK(status IN ('draft','published')), slug VARCHAR(100) NOT NULL UNIQUE, body_format VARCHAR(10) NOT NULL, version INTEGER NOT NULL)" . $tableOptions);
+        $foreignId = $mysql ? 'BIGINT UNSIGNED' : 'INTEGER';
+        $pdo->exec("CREATE TABLE content (id $id, type VARCHAR(10) NOT NULL CHECK(type IN ('project','post','page')), title VARCHAR(180) NOT NULL, excerpt TEXT NOT NULL, body MEDIUMTEXT NOT NULL, published_at VARCHAR(40) NOT NULL, status VARCHAR(10) NOT NULL CHECK(status IN ('draft','published')), slug VARCHAR(100) NOT NULL UNIQUE, body_format VARCHAR(10) NOT NULL, version INTEGER NOT NULL, published_version_id $foreignId NULL)" . $tableOptions);
+        $versionId = $mysql ? 'BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+        $contentForeignId = $mysql ? 'BIGINT UNSIGNED NOT NULL' : 'INTEGER NOT NULL';
+        $pdo->exec("CREATE TABLE cms_content_versions (id $versionId, content_id $contentForeignId, version_number INTEGER NOT NULL, created_at VARCHAR(40) NOT NULL, change_summary TEXT NOT NULL, snapshot MEDIUMTEXT NOT NULL, updated_by VARCHAR(180) NOT NULL, published BOOLEAN NOT NULL DEFAULT 0, UNIQUE(content_id,version_number), FOREIGN KEY(content_id) REFERENCES content(id) ON DELETE CASCADE)" . $tableOptions);
+        $pdo->exec("CREATE TABLE cms_working_drafts (content_id $contentForeignId PRIMARY KEY, base_version_id $foreignId NULL, snapshot MEDIUMTEXT NOT NULL, updated_at VARCHAR(40) NOT NULL, updated_by VARCHAR(180) NOT NULL, conflict_marker TEXT NOT NULL, FOREIGN KEY(content_id) REFERENCES content(id) ON DELETE CASCADE)" . $tableOptions);
         $pdo->exec("CREATE VIEW public_content AS SELECT id,type,title,excerpt,body,body_format,published_at,slug FROM content WHERE status='published'");
         self::structuredSchema($pdo, $mysql);
-        $q = $pdo->prepare("INSERT INTO starter_settings (id,installation,schema_version,site_name,password_hash,failures,locked_until) VALUES (1,?,2,?,'',0,0)");
+        $q = $pdo->prepare("INSERT INTO starter_settings (id,installation,schema_version,site_name,password_hash,failures,locked_until) VALUES (1,?,3,?,'',0,0)");
         $q->execute([$installation,$name]);
     }
 
@@ -606,24 +817,38 @@ final class StarterSqlStorage implements StarterStorage
             return $this->pdo->query('SELECT id,title,status FROM content ORDER BY id DESC LIMIT 50')->fetchAll();
         }
         $rows = $this->pdo->query(
-            "SELECT id,slug,title,excerpt,status FROM content WHERE status='published' ORDER BY published_at DESC,id DESC LIMIT 50"
+            "SELECT id,slug,title,excerpt,status,published_at,published_version_id FROM content WHERE published_version_id IS NOT NULL ORDER BY published_at DESC,id DESC LIMIT 50"
         )->fetchAll();
-        return array_map(
-            static fn(array $row): array => array_intersect_key($row, array_flip(['slug','title','excerpt'])),
-            array_values(array_filter($rows, static fn(array $row): bool => \HybridCms\Content\isPubliclyVisible($row))),
-        );
+        $output = [];
+        foreach ($rows as $row) {
+            $q = $this->pdo->prepare('SELECT snapshot FROM cms_content_versions WHERE id=? AND content_id=?');
+            $q->execute([(int)$row['published_version_id'], (int)$row['id']]);
+            $raw = $q->fetchColumn();
+            if (!is_string($raw)) { continue; }
+            $snapshot = json_decode($raw, true);
+            if (!is_array($snapshot)) { continue; }
+            $output[] = array_intersect_key(array_merge($row, $snapshot, ['status'=>'published']), array_flip(['slug','title','excerpt']));
+        }
+        return $output;
     }
 
     public function publicPage(string $slug): ?array
     {
-        $q = $this->pdo->prepare("SELECT * FROM content WHERE slug=? AND status='published'");
+        $q = $this->pdo->prepare("SELECT * FROM content WHERE slug=? AND published_version_id IS NOT NULL");
         $q->execute([$slug]);
         $row = $q->fetch();
-        // Preserve the exact slug contract despite case-insensitive server collation.
-        if ($row === false || $row['slug'] !== $slug || !\HybridCms\Content\isPubliclyVisible($row)) {
+        if ($row === false || $row['slug'] !== $slug) {
             return null;
         }
-        return array_intersect_key($row, array_flip([
+        $v = $this->pdo->prepare('SELECT snapshot FROM cms_content_versions WHERE id=? AND content_id=?');
+        $v->execute([(int)$row['published_version_id'], (int)$row['id']]);
+        $raw = $v->fetchColumn();
+        if (!is_string($raw)) { return null; }
+        $snapshot = json_decode($raw, true);
+        if (!is_array($snapshot)) { return null; }
+        $public = array_merge($row, $snapshot, ['status'=>'published']);
+        if (!\HybridCms\Content\isPubliclyVisible($public)) { return null; }
+        return array_intersect_key($public, array_flip([
             'id','type','title','excerpt','body','body_format','published_at','slug','status',
         ]));
     }
@@ -631,36 +856,52 @@ final class StarterSqlStorage implements StarterStorage
     public function publicContentWindow(int $after, int $limit, ?string $type): array
     {
         starter_assert_public_window($after, $limit, $type);
-        $sql = "SELECT id,slug,type,title,excerpt,status FROM content WHERE status='published' AND id > ?"
-            . ($type === null ? '' : ' AND type = ?') . ' ORDER BY id LIMIT ?';
+        $sql = "SELECT id,slug,type,title,excerpt,status,published_at,published_version_id FROM content WHERE published_version_id IS NOT NULL AND id > ?"
+            . ' ORDER BY id LIMIT ?';
         $statement = $this->pdo->prepare($sql);
         $statement->bindValue(1, $after, PDO::PARAM_INT);
-        if ($type !== null) { $statement->bindValue(2, $type); }
-        $statement->bindValue($type === null ? 2 : 3, $limit, PDO::PARAM_INT);
+        $statement->bindValue(2, $limit, PDO::PARAM_INT);
         $statement->execute();
         $rows = $statement->fetchAll();
-        return array_map(
-            static fn(array $row): array => array_intersect_key($row, array_flip(['id','slug','type','title','excerpt'])),
-            array_values(array_filter($rows, static fn(array $row): bool => \HybridCms\Content\isPubliclyVisible($row))),
-        );
+        $output = [];
+        foreach ($rows as $row) {
+            $v = $this->pdo->prepare('SELECT snapshot FROM cms_content_versions WHERE id=? AND content_id=?');
+            $v->execute([(int)$row['published_version_id'], (int)$row['id']]);
+            $raw = $v->fetchColumn();
+            if (!is_string($raw)) { continue; }
+            $snapshot = json_decode($raw, true);
+            if (!is_array($snapshot)) { continue; }
+            $public = array_merge($row, $snapshot, ['status'=>'published']);
+            if ($type !== null && $public['type'] !== $type) { continue; }
+            $output[] = array_intersect_key($public, array_flip(['id','slug','type','title','excerpt']));
+        }
+        return $output;
     }
 
     public function publicContentSummary(int $id): ?array
     {
         $statement = $this->pdo->prepare(
-            "SELECT id,slug,type,title,excerpt,status FROM content WHERE id = ? AND status='published'"
+            "SELECT id,slug,type,title,excerpt,status,published_at,published_version_id FROM content WHERE id = ? AND published_version_id IS NOT NULL"
         );
         $statement->bindValue(1, $id, PDO::PARAM_INT);
         $statement->execute();
         $row = $statement->fetch();
-        return $row !== false && \HybridCms\Content\isPubliclyVisible($row)
-            ? array_intersect_key($row, array_flip(['id','slug','type','title','excerpt']))
+        if ($row === false) { return null; }
+        $v = $this->pdo->prepare('SELECT snapshot FROM cms_content_versions WHERE id=? AND content_id=?');
+        $v->execute([(int)$row['published_version_id'], (int)$row['id']]);
+        $raw = $v->fetchColumn();
+        if (!is_string($raw)) { return null; }
+        $snapshot = json_decode($raw, true);
+        if (!is_array($snapshot)) { return null; }
+        $public = array_merge($row, $snapshot, ['status'=>'published']);
+        return \HybridCms\Content\isPubliclyVisible($public)
+            ? array_intersect_key($public, array_flip(['id','slug','type','title','excerpt']))
             : null;
     }
 
     public function editorPage(int $id): ?array
     {
-        $q = $this->pdo->prepare('SELECT id,title,excerpt,body,type,status,slug,version,published_at,body_format FROM content WHERE id=?');
+        $q = $this->pdo->prepare('SELECT id,title,excerpt,body,type,status,slug,version,published_at,body_format,published_version_id FROM content WHERE id=?');
         $q->execute([$id]);
         $row = $q->fetch();
         return $row !== false ? $row : null;
@@ -674,19 +915,173 @@ final class StarterSqlStorage implements StarterStorage
                 $check->execute([$input['slug']]);
                 if ($check->fetchColumn() !== false) { throw new InvalidArgumentException('Die Adresse ist bereits vergeben.'); }
                 $r = starter_record($input,0,1,'');
-                $q = $this->pdo->prepare('INSERT INTO content (title,slug,excerpt,body,type,status,published_at,body_format,version) VALUES (?,?,?,?,?,?,?,?,1)');
+                $q = $this->pdo->prepare('INSERT INTO content (title,slug,excerpt,body,type,status,published_at,body_format,version,published_version_id) VALUES (?,?,?,?,?,?,?,?,1,NULL)');
                 $q->execute([$r['title'],$r['slug'],$r['excerpt'],$r['body'],$r['type'],$r['status'],$r['published_at'],$r['body_format']]);
-                return (int)$this->pdo->lastInsertId();
+                $newId = (int)$this->pdo->lastInsertId();
+                $snapshot = \HybridCms\Versions\normalizeSnapshot($input);
+                $raw = json_encode($snapshot, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
+                $v = $this->pdo->prepare('INSERT INTO cms_content_versions (content_id,version_number,created_at,change_summary,snapshot,updated_by,published) VALUES (?,?,?,?,?,?,?)');
+                $v->execute([$newId,1,gmdate('c'),'Erste Fassung angelegt',$raw,'admin',$input['status']==='published'?1:0]);
+                $versionId = (int)$this->pdo->lastInsertId();
+                if ($input['status'] === 'published') {
+                    $u = $this->pdo->prepare('UPDATE content SET published_version_id=? WHERE id=?');
+                    $u->execute([$versionId,$newId]);
+                }
+                $d = $this->pdo->prepare('INSERT INTO cms_working_drafts (content_id,base_version_id,snapshot,updated_at,updated_by,conflict_marker) VALUES (?,?,?,?,?,\'\')');
+                $d->execute([$newId,$versionId,$raw,gmdate('c'),'admin']);
+                return $newId;
             }
             $existing = $this->editorPage($id);
             if ($existing === null || (int)$existing['version'] !== $version || $existing['slug'] !== $input['slug']) {
                 throw new InvalidArgumentException('Inhalt oder Fassung geändert. Bitte neu öffnen.');
             }
             $r = starter_record($input,$id,$version+1,$existing['published_at']);
-            $q = $this->pdo->prepare('UPDATE content SET title=?,excerpt=?,body=?,type=?,status=?,published_at=?,body_format=?,version=version+1 WHERE id=? AND version=?');
-            $q->execute([$r['title'],$r['excerpt'],$r['body'],$r['type'],$r['status'],$r['published_at'],$r['body_format'],$id,$version]);
+            $publishedId = $input['status'] === 'published'
+                ? null
+                : (($existing['status'] === 'published') ? null : ($existing['published_version_id'] ?? null));
+            $q = $this->pdo->prepare('UPDATE content SET title=?,excerpt=?,body=?,type=?,status=?,published_at=?,body_format=?,version=version+1,published_version_id=? WHERE id=? AND version=?');
+            $q->execute([$r['title'],$r['excerpt'],$r['body'],$r['type'],$r['status'],$r['published_at'],$r['body_format'],$publishedId,$id,$version]);
             if ($q->rowCount() !== 1) { throw new InvalidArgumentException('Inhalt oder Fassung geändert. Bitte neu öffnen.'); }
+            $snapshot = \HybridCms\Versions\normalizeSnapshot($input);
+            $raw = json_encode($snapshot, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
+            $summary = \HybridCms\Diff\changeSummary($existing,$input);
+            $v = $this->pdo->prepare('INSERT INTO cms_content_versions (content_id,version_number,created_at,change_summary,snapshot,updated_by,published) VALUES (?,?,?,?,?,?,?)');
+            $v->execute([$id,$version+1,gmdate('c'),$summary,$raw,'admin',$input['status']==='published'?1:0]);
+            $versionId = (int)$this->pdo->lastInsertId();
+            if ($input['status'] === 'published') {
+                $u = $this->pdo->prepare('UPDATE content SET published_version_id=? WHERE id=?');
+                $u->execute([$versionId,$id]);
+            } elseif ($existing['status'] === 'published') {
+                $u = $this->pdo->prepare('UPDATE content SET published_version_id=NULL WHERE id=?');
+                $u->execute([$id]);
+            }
+            if ($this->mysql) {
+                $d = $this->pdo->prepare(
+                    'INSERT INTO cms_working_drafts (content_id,base_version_id,snapshot,updated_at,updated_by,conflict_marker) VALUES (?,?,?,?,?,\'\') '
+                    . 'ON DUPLICATE KEY UPDATE base_version_id=VALUES(base_version_id),snapshot=VALUES(snapshot),updated_at=VALUES(updated_at),updated_by=VALUES(updated_by),conflict_marker=\'\''
+                );
+            } else {
+                $d = $this->pdo->prepare(
+                    'INSERT INTO cms_working_drafts (content_id,base_version_id,snapshot,updated_at,updated_by,conflict_marker) VALUES (?,?,?,?,?,\'\') '
+                    . 'ON CONFLICT(content_id) DO UPDATE SET base_version_id=excluded.base_version_id,snapshot=excluded.snapshot,updated_at=excluded.updated_at,updated_by=excluded.updated_by,conflict_marker=\'\''
+                );
+            }
+            $d->execute([$id,$versionId,$raw,gmdate('c'),'admin']);
             return $id;
+        });
+    }
+
+    public function listVersions(int $contentId): array
+    {
+        $content = $this->editorPage($contentId);
+        $publishedId = (int)($content['published_version_id'] ?? 0);
+        $q = $this->pdo->prepare('SELECT * FROM cms_content_versions WHERE content_id=? ORDER BY version_number DESC');
+        $q->execute([$contentId]);
+        $versions = $q->fetchAll();
+        foreach ($versions as &$version) {
+            $version['published'] = (int)$version['id'] === $publishedId;
+            $version['author'] = $version['updated_by'] ?: 'admin';
+            $decoded = json_decode((string)$version['snapshot'], true);
+            $version['snapshot'] = is_array($decoded) ? \HybridCms\Versions\normalizeSnapshot($decoded) : [];
+        }
+        unset($version);
+        return $versions;
+    }
+
+    public function getVersion(int $contentId, int $versionId): ?array
+    {
+        foreach ($this->listVersions($contentId) as $version) {
+            if ((int)$version['id'] === $versionId) { return $version; }
+        }
+        return null;
+    }
+
+    public function restoreAsDraft(int $contentId, int $versionId, string $userId): array
+    {
+        return $this->write(function(array $state) use ($contentId,$versionId,$userId): array {
+            $target = $this->getVersion($contentId,$versionId);
+            if ($target === null) { throw new InvalidArgumentException('Die gewünschte Fassung existiert nicht.'); }
+            $latest = $this->listVersions($contentId);
+            $latestDraft = $latest[0] ?? null;
+            $working = $this->pdo->prepare('SELECT * FROM cms_working_drafts WHERE content_id=?');
+            $working->execute([$contentId]);
+            $workingRow = $working->fetch();
+            $conflict = false;
+            if (is_array($workingRow)) {
+                $baseId = (int)($workingRow['base_version_id'] ?? 0);
+                $base = $this->getVersion($contentId,$baseId);
+                $currentRaw = json_decode((string)$workingRow['snapshot'], true);
+                $current = is_array($currentRaw) ? \HybridCms\Versions\normalizeSnapshot($currentRaw) : [];
+                $baseSnapshot = $base['snapshot'] ?? [];
+                $conflict = $base !== null && $current !== $baseSnapshot;
+            }
+            $result = [
+                'conflict'=>$conflict,
+                'base_version_id'=>$versionId,
+                'latest_draft_id'=>$latestDraft !== null ? (int)$latestDraft['id'] : null,
+            ];
+            if ($conflict) {
+                $u = $this->pdo->prepare('UPDATE cms_working_drafts SET conflict_marker=?,updated_at=?,updated_by=? WHERE content_id=?');
+                $u->execute(['Zwischenzeitliche Bearbeitung erkannt',gmdate('c'),$userId,$contentId]);
+                return $result;
+            }
+            $snapshot = $target['snapshot'];
+            $snapshot['status'] = 'draft';
+            $existing = $this->editorPage($contentId);
+            if ($existing === null) { throw new InvalidArgumentException('Der Inhalt existiert nicht.'); }
+            $u = $this->pdo->prepare(
+                'UPDATE content SET title=?,excerpt=?,body=?,type=?,status=?,body_format=?,version=version+1 WHERE id=?'
+            );
+            $u->execute([
+                $snapshot['title'],$snapshot['excerpt'],$snapshot['body'],$snapshot['type'],'draft',$snapshot['body_format'],$contentId,
+            ]);
+            $raw = json_encode($snapshot, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
+            $d = $this->pdo->prepare(
+                'INSERT INTO cms_working_drafts (content_id,base_version_id,snapshot,updated_at,updated_by,conflict_marker) VALUES (?,?,?,?,?,\'\') '
+                . ($this->mysql
+                    ? 'ON DUPLICATE KEY UPDATE base_version_id=VALUES(base_version_id),snapshot=VALUES(snapshot),updated_at=VALUES(updated_at),updated_by=VALUES(updated_by),conflict_marker=\'\''
+                    : 'ON CONFLICT(content_id) DO UPDATE SET base_version_id=excluded.base_version_id,snapshot=excluded.snapshot,updated_at=excluded.updated_at,updated_by=excluded.updated_by,conflict_marker=\'\'')
+            );
+            $d->execute([$contentId,$versionId,$raw,gmdate('c'),$userId]);
+            $result['draft_created'] = true;
+            $result['content_id'] = $contentId;
+            return $result;
+        });
+    }
+
+    public function migrateVersions(): void
+    {
+        $this->write(function(array $state): void {
+            self::cms04Schema($this->pdo,$this->mysql);
+            $rows = $this->pdo->query('SELECT * FROM content')->fetchAll();
+            foreach ($rows as $row) {
+                $check = $this->pdo->prepare('SELECT id FROM cms_content_versions WHERE content_id=?');
+                $check->execute([(int)$row['id']]);
+                if ($check->fetch() !== false) { continue; }
+                $snapshot = \HybridCms\Versions\normalizeSnapshot($row);
+                $raw = json_encode($snapshot, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
+                $v = $this->pdo->prepare(
+                    'INSERT INTO cms_content_versions (content_id,version_number,created_at,change_summary,snapshot,updated_by,published) VALUES (?,?,?,?,?,?,?)'
+                );
+                $v->execute([
+                    (int)$row['id'], (int)$row['version'], (string)($row['published_at'] ?: gmdate('c')),
+                    'Bestehende Fassung übernommen', $raw, 'migration',
+                    $row['status']==='published'?1:0,
+                ]);
+                $versionId = (int)$this->pdo->lastInsertId();
+                if ($row['status'] === 'published') {
+                    $u = $this->pdo->prepare('UPDATE content SET published_version_id=? WHERE id=?');
+                    $u->execute([$versionId,(int)$row['id']]);
+                }
+                $d = $this->pdo->prepare(
+                    'INSERT INTO cms_working_drafts (content_id,base_version_id,snapshot,updated_at,updated_by,conflict_marker) VALUES (?,?,?,?,?,\'\') '
+                    . ($this->mysql
+                        ? 'ON DUPLICATE KEY UPDATE base_version_id=VALUES(base_version_id)'
+                        : 'ON CONFLICT(content_id) DO UPDATE SET base_version_id=excluded.base_version_id')
+                );
+                $d->execute([(int)$row['id'],$versionId,$raw,gmdate('c'),'migration']);
+            }
+            $this->pdo->exec('UPDATE starter_settings SET schema_version=3 WHERE id=1');
         });
     }
 
@@ -694,6 +1089,10 @@ final class StarterSqlStorage implements StarterStorage
     {
         $state = $this->state();
         $version = (int)$state['schema_version'];
+        if ($version === 3) {
+            self::structuredSchema($this->pdo, $this->mysql);
+            return;
+        }
         if ($version === 2) {
             self::structuredSchema($this->pdo, $this->mysql);
             return;

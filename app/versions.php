@@ -1,0 +1,30 @@
+<?php
+declare(strict_types=1);
+
+namespace HybridCms\Versions;
+
+function normalizeSnapshot(array $snapshot): array
+{
+    return [
+        'title' => (string)($snapshot['title'] ?? ''),
+        'slug' => (string)($snapshot['slug'] ?? ''),
+        'excerpt' => (string)($snapshot['excerpt'] ?? ''),
+        'body' => (string)($snapshot['body'] ?? ''),
+        'type' => (string)($snapshot['type'] ?? 'page'),
+        'status' => (string)($snapshot['status'] ?? 'draft'),
+        'body_format' => (string)($snapshot['body_format'] ?? 'plain'),
+        'relations' => is_array($snapshot['relations'] ?? null) ? $snapshot['relations'] : [],
+    ];
+}
+
+function decodeSnapshot(array $version): array
+{
+    $raw = $version['snapshot'] ?? null;
+    if (is_string($raw)) {
+        $decoded = json_decode($raw, true);
+        if (is_array($decoded)) {
+            $raw = $decoded;
+        }
+    }
+    return normalizeSnapshot(is_array($raw) ? $raw : []);
+}

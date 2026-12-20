@@ -17,6 +17,8 @@ Die zentrale Dokumentation liegt in thematischen Unterordnern. Die [Repository-R
 - [Freigabecheck-Checkliste](help/freigabecheck.md)
 - [CMS-03 · Typen, Themen und Beziehungen](features/cms-03/cms-03-typen-themen-beziehungen.md)
 - [CMS-03 verwenden](features/cms-03/cms-03-readme.md)
+- [CMS-04 · Fassungen vergleichen und wiederherstellen](features/cms-04/cms-04-fassungen.md)
+- [CMS-04 verwenden](features/cms-04/cms-04-readme.md)
 
 ## Schnittstellen
 
