@@ -89,35 +89,38 @@ $draftId = $store->saveStructuredItem(0, 0, [
     'title' => 'DRAFT_CMS03_MARKER', 'summary' => 'Private summary', 'body' => '',
 ], []);
 
-$primary = [
-    'type' => 'project', 'status' => 'published', 'slug' => 'related-primary',
-    'title' => 'Primary relation fixture', 'summary' => '', 'body' => '',
-];
-$primaryId = $store->saveStructuredItem(0, 0, $primary, []);
-$bothWaysId = $store->saveStructuredItem(0, 0, [
-    'type' => 'project', 'status' => 'published', 'slug' => 'related-both-ways',
-    'title' => 'Mutual relation fixture', 'summary' => '', 'body' => '',
-], ['relatedTo' => [$primaryId]]);
-$incomingId = $store->saveStructuredItem(0, 0, [
-    'type' => 'project', 'status' => 'published', 'slug' => 'related-incoming',
-    'title' => 'Incoming relation fixture', 'summary' => '', 'body' => '',
-], ['relatedTo' => [$primaryId]]);
-$store->saveStructuredItem($primaryId, 1, $primary, [
-    'relatedTo' => [$bothWaysId, $draftId, $sourceId],
-]);
-requireRelationFixture(array_column(getRelated($primaryId, 'relatedTo'), 'id') === [$bothWaysId, $incomingId],
-    'Bidirectional relations keep outgoing order, add incoming matches and skip private records and duplicates.');
-requireRelationFixture(getRelated($draftId, RelationType::relatedTo) === [], 'A hidden source has no public relations.');
-requireRelationFixture(getRelated($topicA, RelationType::belongsTo) === [], 'Non-symmetric relations do not expose incoming edges.');
-$reference = $store->structuredItem($referenceId, true);
-requireRelationFixture($reference !== null, 'Expected a public fixture reference.');
-foreach ([$reference, $referenceId, ['id' => (string)$referenceId]] as $input) {
-    requireRelationFixture(array_column(getTopicsFor($input), 'id') === [$topicA, $topicB], 'Expected both published topics.');
-}
-$topic = $store->structuredItem($topicA, true);
-requireRelationFixture($topic !== null, 'Expected a public fixture topic.');
-foreach ([$topic, $topicA, ['id' => (string)$topicA]] as $input) {
-    requireRelationFixture(array_column(getItemsForTopic($input), 'id') === [$referenceId], 'Expected only the published item.');
+// The backup suite uses the base fixture and its exact row counts.
+if (($argv[1] ?? '') === 'relation-contract') {
+    $primary = [
+        'type' => 'project', 'status' => 'published', 'slug' => 'related-primary',
+        'title' => 'Primary relation fixture', 'summary' => '', 'body' => '',
+    ];
+    $primaryId = $store->saveStructuredItem(0, 0, $primary, []);
+    $bothWaysId = $store->saveStructuredItem(0, 0, [
+        'type' => 'project', 'status' => 'published', 'slug' => 'related-both-ways',
+        'title' => 'Mutual relation fixture', 'summary' => '', 'body' => '',
+    ], ['relatedTo' => [$primaryId]]);
+    $incomingId = $store->saveStructuredItem(0, 0, [
+        'type' => 'project', 'status' => 'published', 'slug' => 'related-incoming',
+        'title' => 'Incoming relation fixture', 'summary' => '', 'body' => '',
+    ], ['relatedTo' => [$primaryId]]);
+    $store->saveStructuredItem($primaryId, 1, $primary, [
+        'relatedTo' => [$bothWaysId, $draftId, $sourceId],
+    ]);
+    requireRelationFixture(array_column(getRelated($primaryId, 'relatedTo'), 'id') === [$bothWaysId, $incomingId],
+        'Bidirectional relations keep outgoing order, add incoming matches and skip private records and duplicates.');
+    requireRelationFixture(getRelated($draftId, RelationType::relatedTo) === [], 'A hidden source has no public relations.');
+    requireRelationFixture(getRelated($topicA, RelationType::belongsTo) === [], 'Non-symmetric relations do not expose incoming edges.');
+    $reference = $store->structuredItem($referenceId, true);
+    requireRelationFixture($reference !== null, 'Expected a public fixture reference.');
+    foreach ([$reference, $referenceId, ['id' => (string)$referenceId]] as $input) {
+        requireRelationFixture(array_column(getTopicsFor($input), 'id') === [$topicA, $topicB], 'Expected both published topics.');
+    }
+    $topic = $store->structuredItem($topicA, true);
+    requireRelationFixture($topic !== null, 'Expected a public fixture topic.');
+    foreach ([$topic, $topicA, ['id' => (string)$topicA]] as $input) {
+        requireRelationFixture(array_column(getItemsForTopic($input), 'id') === [$referenceId], 'Expected only the published item.');
+    }
 }
 
 echo json_encode([

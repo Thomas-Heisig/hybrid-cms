@@ -113,7 +113,7 @@ $pdo->exec('DROP TABLE cms_structured_content');
 $pdo->exec('UPDATE starter_settings SET schema_version=1 WHERE id=1');
 """, database, env=env)
         run(php, home, "bin/migrate-cms03.php", env=env)
-        ids = json.loads(run(php, home, "tests/content-relations-fixture.php", env=env))
+        ids = json.loads(run(php, home, "tests/content-relations-fixture.php", "relation-contract", env=env))
 
         password = secrets.token_urlsafe(24)
         run(php, home, "bin/set-password.php", input_text=f"{password}\n{password}\n", env=env)
