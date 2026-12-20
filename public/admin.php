@@ -554,8 +554,9 @@ if ($diffA !== false && $diffB !== false) {
 <div class="admin-field admin-field--full">
 <p class="admin-field-help" id="editor-text-help">Strukturierter Text: <code># Abschnitt</code> (H2), <code>## Unterabschnitt</code> (H3),
 <code>[Aussagekräftiger Linktext](https://beispiel.de/themen)</code>.
-Bilder als eigene Zeile: <code>![Beschreibung](assets/images/datei.png)</code> oder
-<code>!{decorative}(assets/images/datei.png)</code> für rein dekorative Bilder. Kein HTML oder Upload.</p>
+Bilder als eigene Zeile: <code>![Beschreibung](assets/images/datei.png)</code> für vorhandene Dateien oder
+<code>![Bild](media:123)</code> für ein Bibliotheksmedium; PDF-Links verwenden <code>[PDF herunterladen](media:123)</code>.
+<code>!{decorative}(assets/images/datei.png)</code> kennzeichnet ein dekoratives Alt-Text-freies Legacy-Bild. Kein HTML.</p>
 </div>
 <label class="admin-field admin-field--full"><span>Text</span><textarea class="admin-editor-body" id="editor-body" name="body" rows="16" maxlength="65536" aria-describedby="editor-text-help"><?= h($item['body']) ?></textarea></label>
 <?php if ($mediaState !== null): ?>
