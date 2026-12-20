@@ -59,6 +59,21 @@ liefern Exit-Code 1. In der Redaktion zeigt **Updates** die konfigurierte
 Quelle, den Git-Stand und die letzten Log-Einträge; dort kann die Prüfung
 manuell ausgelöst werden. Ein Update lässt sich dort noch nicht anwenden.
 
+### Festgelegten Upstream-Stand vergleichen
+
+Ein abgeleitetes CMS-Projekt kann mit
+`UpdateChecker::checkPinnedUpstream($baseline)` seinen eingecheckten
+Hybrid-CMS-Basiscommit mit `main` des festen **öffentlichen Hybrid-CMS-Repos**
+vergleichen. Dazu muss der Projektcode eine kleingeschriebene Hex-Kennung
+mit 40 bis 64 Stellen angeben. Die Prüfung benötigt weder eine lokale
+`var/update.json` noch einen lokalen Git-Checkout, aber Git, aktivierte
+PHP-Prozessfunktionen und das private `var/` für das Ergebnisprotokoll.
+
+Diese Prüfung liest nur die feste Upstream-Referenz. Ein anderer Commit
+bedeutet nicht, dass er installiert werden kann oder dass er in der
+Git-Historie neuer ist. Die Methode greift nicht auf ein privates
+Projektrepository zu und wendet keine Änderungen an.
+
 ## Schutz lokaler Daten und Kompatibilität
 
 `var/`, `.env` und `config/` sowie lokale Inhalte, Medien und Zugangsdaten

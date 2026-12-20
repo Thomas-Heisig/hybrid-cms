@@ -25,3 +25,6 @@ jobs:
         run: php tests/cms-07-verify-site.php
       - name: Test the extension registry
         run: python3 tests/run-plugins.py
+
+      - name: Test the read-only update checks
+        run: php tests/update.test.php

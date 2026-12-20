@@ -186,32 +186,60 @@ final class UpdateChecker
     /** @return array{status:string,current_commit?:string,commit?:string,version?:string,available?:bool,summary?:string,error?:string} */
     public function check(): array
     {
-        try {
+        return $this->runCheck(function (): array {
             $config = $this->configuration();
-            $current = $this->localCommit();
-            $ref = ($config['ref_type'] === 'branch' ? 'refs/heads/' : 'refs/tags/') . $config['ref_name'];
-            $output = ($this->git)([
-                'ls-remote', '--exit-code', REPOSITORY_URL, $ref, $ref . '^{}',
-            ], true);
-            $refs = [];
-            foreach (explode("\n", trim($output)) as $line) {
-                if (preg_match('/\A([0-9a-f]{40,64})\t([^\r\n]+)\z/D', $line, $match)) {
-                    $refs[$match[2]] = $match[1];
-                }
+            return $this->checkReference($this->localCommit(), $config['ref_type'], $config['ref_name']);
+        });
+    }
+
+    /**
+     * Compare a project's pinned CMS core against the fixed public upstream.
+     * This is a read-only check, not a check of the project's own repository.
+     *
+     * @return array{status:string,current_commit?:string,commit?:string,version?:string,available?:bool,summary?:string,error?:string}
+     */
+    public function checkPinnedUpstream(string $baseline): array
+    {
+        return $this->runCheck(function () use ($baseline): array {
+            if (!preg_match('/\A[0-9a-f]{40,64}\z/D', $baseline)) {
+                throw new \RuntimeException('Der festgelegte Hybrid-CMS-Programmstand fehlt oder ist ungültig.');
             }
-            $commit = $refs[$ref . '^{}'] ?? $refs[$ref] ?? null;
-            if ($commit === null) {
-                throw new \RuntimeException('Die konfigurierte Referenz wurde im Repository nicht gefunden.');
+            return $this->checkReference($baseline, 'branch', 'main');
+        });
+    }
+
+    private function checkReference(string $current, string $kind, string $name): array
+    {
+        $ref = ($kind === 'branch' ? 'refs/heads/' : 'refs/tags/') . $name;
+        $output = ($this->git)([
+            'ls-remote', '--exit-code', REPOSITORY_URL, $ref, $ref . '^{}',
+        ], true);
+        $refs = [];
+        foreach (explode("\n", trim($output)) as $line) {
+            if (preg_match('/\A([0-9a-f]{40,64})\t([^\r\n]+)\z/D', $line, $match)) {
+                $refs[$match[2]] = $match[1];
             }
-            if ($config['ref_type'] !== 'branch') {
-                $commit = $this->verifyTagCommit($ref, $commit);
-            }
-            $result = [
-                'status' => 'success', 'current_commit' => $current, 'commit' => $commit,
-                'version' => $config['ref_name'], 'available' => $current !== $commit,
-                'summary' => 'Eine Änderungszusammenfassung ist bei dieser Prüfung nicht verfügbar.',
-            ];
-            $this->log('check', 'success', $result['available'] ? 'Neuer Stand verfügbar.' : 'Kein neuer Stand.', $commit);
+        }
+        $commit = $kind === 'branch' ? ($refs[$ref] ?? null) : ($refs[$ref . '^{}'] ?? $refs[$ref] ?? null);
+        if ($commit === null) {
+            throw new \RuntimeException('Die konfigurierte Referenz wurde im Repository nicht gefunden.');
+        }
+        if ($kind !== 'branch') {
+            $commit = $this->verifyTagCommit($ref, $commit);
+        }
+
+        return [
+            'status' => 'success', 'current_commit' => $current, 'commit' => $commit,
+            'version' => $name, 'available' => $current !== $commit,
+            'summary' => 'Eine Änderungszusammenfassung ist bei dieser Prüfung nicht verfügbar.',
+        ];
+    }
+
+    private function runCheck(callable $compare): array
+    {
+        try {
+            $result = $compare();
+            $this->log('check', 'success', $result['available'] ? 'Neuer Stand verfügbar.' : 'Kein neuer Stand.', $result['commit']);
             return $result;
         } catch (\RuntimeException $error) {
             try {
