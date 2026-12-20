@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace HybridCms\Content;
 
 require_once __DIR__ . '/chronology.php';
+require_once __DIR__ . '/research.php';
 
 enum StructuredType: string
 {
@@ -193,13 +194,14 @@ function normalizeStructuredInput(array $input): array
         throw new \InvalidArgumentException('Bitte Titel und eine gültige Adresse angeben.');
     }
     $chronology = \HybridCms\Chronology\parse($fields['body']);
-    if ($type === StructuredType::topic && $chronology['meta'] !== []) {
-        throw new \InvalidArgumentException('Themen sind Filter, keine Chronologieeinträge.');
+    $research = \HybridCms\Research\parse($chronology['content']);
+    if ($type === StructuredType::topic && ($chronology['meta'] !== [] || $research['meta'] !== [])) {
+        throw new \InvalidArgumentException('Themen sind Filter. Chronologie- und Forschungsangaben gehören zu Inhalten.');
     }
     if ($type === StructuredType::chapter) {
         require_once __DIR__ . '/library.php';
-        if (\HybridCms\Library\isLearningChapter($chronology['content'])) {
-            \HybridCms\Library\parseLearningChapter($chronology['content']);
+        if (\HybridCms\Library\isLearningChapter($research['content'])) {
+            \HybridCms\Library\parseLearningChapter($research['content']);
         }
     }
     return ['type' => $type, 'status' => $status] + $fields;

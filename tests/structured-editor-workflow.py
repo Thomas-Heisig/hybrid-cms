@@ -22,7 +22,7 @@ SLUG = "synthetic-structured-reference"
 
 
 def stage(browser, item_id, title, *, slug=SLUG, kind="reference", summary="", text="",
-          topic=None, project=None, image="", target="", chronology=None, related=None):
+          topic=None, project=None, image="", target="", chronology=None, related=None, research=None):
     page = f"admin.php?strukturiert={item_id}"
     document = browser.request(page)
     check(document[0] == 200 and 'name="structured_title"' in document[1], "Structured editor did not open")
@@ -41,6 +41,8 @@ def stage(browser, item_id, title, *, slug=SLUG, kind="reference", summary="", t
         form["relations[relatedTo][]"] = related
     if chronology is not None:
         form.update({f"chronology_{key}": value for key, value in chronology.items()})
+    if research is not None:
+        form.update({f"research_{key}": value for key, value in research.items()})
     response = browser.request(page, form)
     location = response[2].get("Location", "")
     check(response[0] == 303 and location.endswith("#cms03"), f"Draft stage failed (HTTP {response[0]})")
@@ -180,6 +182,88 @@ def exercise_chronology(admin, guest):
     print("CMS-11 chronology: editor, dates, source labels, public sort/search, private targets and lifecycle passed")
 
 
+def exercise_research(admin, guest):
+    slug = "cms12-test-research"
+    title = "Reines Testprojekt zur Messreihe"
+    fields = {
+        "indicator":"Auswertung einer fiktiven Reihe", "unit":"Testeinheiten",
+        "observed":"125,50", "observed_on":"2026-03-04",
+        "projection":"140", "projection_for":"2027-01-01",
+        "method":"FIKTIVE_METHODE_12: Annahmen ausdrücklich beschrieben.",
+        "source":"Versuchsprotokoll Nummer FIKTIV-0012",
+        "source_url":"https://example.test/quelle",
+        "doi":"10.12345/synthetisch-12", "orcid":"0000-0000-0000-0001", "osf":"abc12",
+        "download_label":"Fiktive Auswertung (CSV)", "download_url":"https://example.test/auswertung.csv",
+    }
+    chronology = {"kind":"editorial", "event_date":"2026", "editorial":"Fiktive redaktionelle Einordnung"}
+    narrative = "Fiktiver Begleittext zur Kennzahl."
+    item = stage(admin, 0, title, slug=slug, kind="project", text=narrative, research=fields, chronology=chronology)
+    public = f"structured.php?slug={slug}"
+    editor = f"admin.php?strukturiert={item}"
+    check(guest.request(public)[0] == 404 and title not in guest.request("suche?q=FIKTIVE_METHODE_12")[1],
+          "Draft research appeared in public HTML or Q01 search")
+    opened = admin.request(editor)[1]
+    check('name="research_observed" value="125,50"' in opened and
+          'name="research_projection_for" value="2027-01-01"' in opened and
+          'name="chronology_event_date" value="2026"' in opened and ":::cms12-research-v1" not in opened,
+          "Research and chronology did not roundtrip as separate editable fields")
+
+    post(admin, editor, item, "publish-structured")
+    status, html, _ = guest.request(public)
+    check(status == 200 and '<dt>Ist-Wert</dt><dd>125,50 Testeinheiten' in html and
+          '<dt>Modellprojektion</dt><dd>140 Testeinheiten' in html and
+          '<time datetime="2026-03-04">' in html and '<time datetime="2027-01-01">' in html and
+          "(berechnet, nicht gemessen)" in html, "Public view confused measured values with forecasts or lost dates")
+    for marker in (narrative, "Fiktive redaktionelle Einordnung", "FIKTIVE_METHODE_12", "FIKTIV-0012",
+                   'href="https://example.test/quelle"', 'href="https://example.test/auswertung.csv"',
+                   'href="https://doi.org/10.12345/synthetisch-12"', 'href="https://orcid.org/0000-0000-0000-0001"',
+                   'href="https://osf.io/abc12/"'):
+        check(marker in html, f"Public project omitted separate research/chronology content: {marker}")
+    check(":::cms12-research-v1" not in html and ":::cms11-chronology-v1" not in html and
+          title in guest.request("suche?q=FIKTIVE_METHODE_12")[1] and
+          title in guest.request("chronologie.php?q=FIKTIV-0012")[1],
+          "Raw research metadata leaked or public search omitted released evidence")
+
+    old = admin.request(editor)
+    payload = {"action":"save-structured", "csrf":get_csrf(old), "structured_id":item,
+               "structured_version":revision(old), "structured_title":title, "structured_slug":slug,
+               "structured_type":"project", "structured_summary":"", "structured_body":narrative,
+               **{f"research_{key}": value for key, value in fields.items()}}
+    for invalid in ({"research_observed_on":"2026-02-29"}, {"research_observed":"1.234,00"},
+                    {"research_method":""}, {"research_orcid":"0000-0000-0000-0002"},
+                    {"research_doi":"10.12345/x/../y"}, {"research_source_url":"javascript:alert(1)"},
+                    {"research_download_url":"https://user:password@example.test/private"}):
+        rejected = admin.request(editor, {**payload, **invalid})
+        check(rejected[0] == 422 and revision(admin.request(editor)) == revision(old),
+              "Invalid measurement, method or external link produced a revision")
+
+    stage(admin, item, title, slug=slug, kind="project", text=narrative, chronology=chronology,
+          research={**fields, "observed":"135,50", "source":"DRAFT_HIDDEN_CMS12_VALUE"})
+    still_public = guest.request(public)[1]
+    check("125,50 Testeinheiten" in still_public and "135,50 Testeinheiten" not in still_public and
+          "DRAFT_HIDDEN_CMS12_VALUE" not in still_public and
+          title not in guest.request("suche?q=DRAFT_HIDDEN_CMS12_VALUE")[1], "Changes to private research escaped")
+    post(admin, editor, item, "publish-structured")
+    check("135,50 Testeinheiten" in guest.request(public)[1], "Explicit publish did not switch research values")
+    history = HISTORY.findall(admin.request(editor)[1])
+    first = next(int(identifier) for version, identifier in history if int(version) == 1)
+    post(admin, editor, item, "restore-structured-version", version_id=first)
+    check('name="research_observed" value="125,50"' in admin.request(editor)[1] and
+          "135,50 Testeinheiten" in guest.request(public)[1], "Restoration overwrote the released research revision")
+    post(admin, editor, item, "withdraw-structured")
+    check(guest.request(public)[0] == 404 and title not in guest.request("suche?q=FIKTIVE_METHODE_12")[1],
+          "Withdrawn research remains public or searchable")
+
+    only_sources = stage(admin, 0, "Fiktives Quellenprojekt", slug="cms12-test-sources", kind="project",
+                         research={"source":"Ein dokumentierter fiktiver Beleg", "osf":"abc12"})
+    post(admin, f"admin.php?strukturiert={only_sources}", only_sources, "publish-structured")
+    source_view = guest.request("structured.php?slug=cms12-test-sources")
+    check(source_view[0] == 200 and 'href="https://osf.io/abc12/"' in source_view[1] and
+          "Ein dokumentierter fiktiver Beleg" in source_view[1] and "<dt>Ist-Wert</dt>" not in source_view[1],
+          "A documented research project cannot stand without invented numbers")
+    print("CMS-12 research: separate values/dates, references, validation and visibility passed")
+
+
 def suite(root, sessions, env, php, backend):
     driver = "mysql" if backend == "mariadb" else backend
     if backend == "mariadb":
@@ -300,6 +384,7 @@ def suite(root, sessions, env, php, backend):
         check("Zurückgezogen" in final[1] and len(HISTORY.findall(final[1])) >= 7,
               "Withdrawal lost immutable history or the current editor state")
         exercise_chronology(admin, guest)
+        exercise_research(admin, guest)
 
 
 if __name__ == "__main__":

@@ -48,26 +48,28 @@ function submittedDraft(array $post): array
     ];
 }
 
-function submittedChronology(array $post): array
+function submittedStructuredBlock(array $post, string $prefix, array $fields): array
 {
     $values = [];
-    foreach (\HybridCms\Chronology\FIELDS as $key => $limit) {
-        $name = 'chronology_' . $key;
+    foreach ($fields as $key => $limit) {
+        $name = $prefix . $key;
         $values[$key] = \starterText($post + [$name=>''], $name, $limit);
     }
     return $values;
 }
 
-function chronologyEditorValues(array $values): array
+function structuredEditorFields(array $values): array
 {
-    if (isset($values['chronology_form'])) { return $values; }
+    if (isset($values['chronology_form'], $values['research_form'])) { return $values; }
     try {
         $chronology = \HybridCms\Chronology\parse($values['body']);
-        $values['body'] = $chronology['content'];
+        $research = \HybridCms\Research\parse($chronology['content']);
+        $values['body'] = $research['content'];
         $values['chronology_form'] = $chronology['meta'];
+        $values['research_form'] = $research['meta'];
     } catch (InvalidArgumentException) {
         // Keep conflicting legacy source text visible to the editor for manual recovery.
-        $values['chronology_form'] = [];
+        $values['chronology_form'] = $values['research_form'] = [];
     }
     return $values;
 }
@@ -96,7 +98,8 @@ function mutate(StarterStorage $store, string $action, array $post, array &$atte
 
     if ($action === 'save-structured') {
         $draft = submittedDraft($post);
-        $draft['chronology_form'] = submittedChronology($post);
+        $draft['chronology_form'] = submittedStructuredBlock($post, 'chronology_', \HybridCms\Chronology\FIELDS);
+        $draft['research_form'] = submittedStructuredBlock($post, 'research_', \HybridCms\Research\FIELDS);
         $relations = $post['relations'] ?? [];
         if (!is_array($relations)) {
             throw new InvalidArgumentException('Bitte die ausgewählten Beziehungen prüfen.');
@@ -105,8 +108,9 @@ function mutate(StarterStorage $store, string $action, array $post, array &$atte
         // never be re-rendered with a newly fetched expected revision.
         $attempt['values'] = $draft;
         $attempt['relations'] = submittedRelationIds($relations);
+        $draft['body'] = \HybridCms\Research\encode($draft['body'], $draft['research_form']);
         $draft['body'] = \HybridCms\Chronology\encode($draft['body'], $draft['chronology_form']);
-        unset($draft['chronology_form']);
+        unset($draft['chronology_form'], $draft['research_form']);
         $saved = $store->saveStructuredItem($id, $expected, $draft, $relations);
         \redirect(editorPath($saved) . '#cms03');
     }
@@ -241,7 +245,7 @@ function viewState(StarterStorage $store, array $query, array $result): array
         'compare_a'=>$a, 'compare_b'=>$b, 'conflict'=>$result['conflict'] ?? false,
         'version'=>$attempt['version'] ?? $item?->version ?? 0,
         'relation_ids'=>$attempt['relations'] ?? $working,
-        'values'=>chronologyEditorValues($attempt['values'] ?? $item?->toArray() ?? [
+        'values'=>structuredEditorFields($attempt['values'] ?? $item?->toArray() ?? [
             'type'=>StructuredType::service->value, 'slug'=>'', 'title'=>'', 'summary'=>'', 'body'=>'', 'image'=>'', 'target'=>'',
         ]),
     ];
@@ -269,8 +273,15 @@ function compareFields(array $a, array $b): array
     $changes = [];
     $oldChronology = \HybridCms\Chronology\readable($a['body'] ?? '');
     $newChronology = \HybridCms\Chronology\readable($b['body'] ?? '');
-    $a['body'] = $oldChronology['content'];
-    $b['body'] = $newChronology['content'];
+    $oldResearch = \HybridCms\Research\readable($oldChronology['content']);
+    $newResearch = \HybridCms\Research\readable($newChronology['content']);
+    $a['body'] = $oldResearch['content'];
+    $b['body'] = $newResearch['content'];
+    foreach (\HybridCms\Research\LABELS as $field => $label) {
+        $before = $oldResearch['meta'][$field] ?? '';
+        $after = $newResearch['meta'][$field] ?? '';
+        if ($before !== $after) { $changes['Forschung: ' . $label] = [$before, $after]; }
+    }
     foreach (\HybridCms\Chronology\LABELS as $field => $label) {
         $before = $oldChronology['meta'][$field] ?? '';
         $after = $newChronology['meta'][$field] ?? '';

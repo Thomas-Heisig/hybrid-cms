@@ -159,6 +159,22 @@ Derzeit ist keine Fassung öffentlich.
 <?php endforeach; ?>
 <p class="admin-field-help">„Verknüpfte Inhalte“ und „Zitiert Quelle“ unten für Orte, Ereignisse und strukturierte Beiträge nutzen. Optional auch einen klassischen Beitrag über seinen Slug verknüpfen; die Verknüpfung wird erst sichtbar, wenn dieser Beitrag veröffentlicht ist.</p>
 </fieldset>
+<fieldset class="admin-field admin-field--full">
+<legend>Forschung und Kennzahlen (optional)</legend>
+<p class="admin-field-help">Ist-Wert mit Stichtag und Modellprojektion mit Zieldatum getrennt erfassen. Beide Werte verwenden die gleiche Einheit. Ohne Beleg keine Zahl erfinden. Quellen und Kennungen können ohne Kennzahl gepflegt werden.</p>
+<?php $research = ($structuredValues['research_form'] ?? []) + \HybridCms\Research\defaultFields(); ?>
+<?php foreach (\HybridCms\Research\FIELDS as $name => $limit): ?>
+<label class="admin-field"><span><?= h(\HybridCms\Research\LABELS[$name]) ?></span>
+<?php if (in_array($name, ['method','source'], true)): ?>
+<textarea name="research_<?= h($name) ?>" rows="3" maxlength="<?= $limit ?>"><?= h($research[$name]) ?></textarea>
+<?php else: ?>
+<input name="research_<?= h($name) ?>" value="<?= h($research[$name]) ?>" maxlength="<?= $limit ?>"<?= in_array($name, ['observed','projection'], true) ? ' inputmode="decimal"' : '' ?>>
+<?php endif; ?>
+</label>
+<?php endforeach; ?>
+<p class="admin-field-help">Zahl ohne Tausendertrennzeichen. Datum im Format JJJJ-MM-TT. Modellannahmen sind bei Projektionen Pflicht. DOI, ORCID iD und OSF bitte als Kennungen ohne URL; Links zur Quelle und Datei müssen öffentlich und mit HTTPS erreichbar sein.</p>
+</fieldset>
+
 
 <details class="admin-field admin-field--full"><summary>Lernkapitel mit Inhaltsverzeichnis und Lernbausteinen</summary>
 <p class="admin-field-help">Für den Typ Kapitel einen Lernbaustein einfügen oder das folgende Beispiel in das Textfeld kopieren und ausfüllen. Überschriften beginnen mit # oder ##. Die Dauer ist eine positive Minutenzahl; Quelle und Weiterlink sind HTTPS-Adressen oder interne Kapitel-Links. Weiterlinks können auch auf eine Abschnittsmarke zeigen. Weitere Lernbausteine können angehängt werden. Bestehender Klartext bleibt ohne Formatkennung unverändert.</p>
