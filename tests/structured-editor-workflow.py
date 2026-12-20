@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+"""Exercise the actual structured admin editor and public projections, on fixture data only."""
+
+import argparse
+import re
+import secrets
+import shutil
+import tempfile
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+from starter_behavior import (
+    Browser, ROOT, check, cli, fixture_environment, get_csrf, serve, verify_unused_mariadb,
+)
+
+HISTORY = re.compile(r'<li>\s*<strong>Fassung (\d+)</strong>.*?name="structured_history_id" value="(\d+)"', re.S)
+REVISION = re.compile(r'name="structured_version" value="([1-9]\d*)"')
+PUBLIC_A = "VISIBLE_STRUCTURED_A"
+WORKING_B = "PRIVATE_STRUCTURED_B"
+WORKING_C = "PRIVATE_STRUCTURED_C"
+SLUG = "synthetic-structured-reference"
+
+
+def stage(browser, item_id, title, *, slug=SLUG, kind="reference", summary="", text="",
+          topic=None, project=None):
+    page = f"admin.php?strukturiert={item_id}"
+    document = browser.request(page)
+    check(document[0] == 200 and 'name="structured_title"' in document[1], "Structured editor did not open")
+    form = {"action":"save-structured", "csrf":get_csrf(document), "structured_id":item_id,
+            "structured_version":revision(document) if item_id else 0,
+            "structured_title":title, "structured_slug":slug, "structured_type":kind,
+            "structured_summary":summary, "structured_body":text,
+            # The legacy dropdown value must not publish the save-draft operation.
+            "structured_status":"published"}
+    if topic is not None:
+        form["relations[belongsTo][]"] = topic
+    if project is not None:
+        form["relations[partOf][]"] = project
+    response = browser.request(page, form)
+    location = response[2].get("Location", "")
+    check(response[0] == 303 and location.endswith("#cms03"), f"Draft stage failed (HTTP {response[0]})")
+    return int(parse_qs(urlsplit(location).query)["strukturiert"][0])
+
+
+def revision(document):
+    match = REVISION.search(document[1])
+    check(match, "Missing optimistic editor revision")
+    return int(match.group(1))
+
+
+def action_form(document, item_id, action, version_id=None):
+    form = {"action":action,"csrf":get_csrf(document),"structured_id":item_id,
+            "structured_version":revision(document)}
+    if version_id is not None:
+        form["structured_history_id"] = version_id
+    return form
+
+
+def post(browser, path, item_id, action, *, previous_document=None, version_id=None, status=303):
+    document = previous_document if previous_document is not None else browser.request(path)
+    response = browser.request(path, action_form(document, item_id, action, version_id))
+    check(response[0] == status, f"{action}: got HTTP {response[0]}, expected {status}")
+    return response
+
+
+def verify_public(guest, item_id, expected=None, topic=None):
+    html = guest.request("structured.php?slug=" + SLUG)
+    api = guest.request(f"structured-content-v1.php?id={item_id}")
+    a = guest.request("topics.php?slug=structured-topic-a")
+    b = guest.request("topics.php?slug=structured-topic-b")
+    check(a[0] == b[0] == 200, "Fixture topics did not remain public")
+    if expected is None:
+        check(html[0] == api[0] == 404, "Draft or withdrawn record remained publicly addressable")
+        check(all(marker not in a[1] + b[1] for marker in (PUBLIC_A, WORKING_B, WORKING_C)),
+              "A non-public record appeared in topics")
+        return
+    check(html[0] == api[0] == 200 and expected in html[1] and expected in api[1]
+          and "application/ld+json" in html[1], "Public HTML, schema or structured API lost the released revision")
+    hidden = {PUBLIC_A, WORKING_B, WORKING_C} - {expected}
+    check(all(marker not in html[1] + api[1] + a[1] + b[1] for marker in hidden),
+          "An unreleased structured snapshot leaked")
+    check((expected in a[1]) == (topic == "a") and (expected in b[1]) == (topic == "b"),
+          "Public topic traversal followed unpublished working relationships")
+
+
+def suite(root, sessions, env, php, backend):
+    driver = "mysql" if backend == "mariadb" else backend
+    if backend == "mariadb":
+        verify_unused_mariadb(root, env, php)
+    cli(root, env, php, ["bin/setup.php", "Synthetic structured editor release", driver])
+    password = secrets.token_urlsafe(27)
+    cli(root, env, php, ["bin/set-password.php"], f"{password}\n{password}\n")
+    with serve(root, sessions, env, php, "structured-editor") as host:
+        admin, second_editor, guest = Browser(host), Browser(host), Browser(host)
+        admin.sign_in(password)
+        second_editor.sign_in(password)
+        topic_a = stage(admin, 0, "Structured subject A", slug="structured-topic-a", kind="topic")
+        topic_b = stage(admin, 0, "Structured subject B", slug="structured-topic-b", kind="topic")
+        project = stage(admin, 0, "Shared project", slug="structured-project", kind="project")
+        for item in (topic_a, topic_b, project):
+            post(admin, f"admin.php?strukturiert={item}", item, "publish-structured")
+        filtered = admin.request("admin.php?bereich=struktur&struktur_suche=projekt")
+        check(filtered[0] == 200 and "Datensätze (1 von 3)" in filtered[1] and "Shared project" in filtered[1],
+              "Editor search does not use localized type labels")
+        item_id = stage(admin, 0, PUBLIC_A, summary="First released summary", text="First released body", topic=topic_a)
+        path = f"admin.php?strukturiert={item_id}"
+        verify_public(guest, item_id)
+        csrf_denied = admin.request(path, {"action":"publish-structured", "structured_id":item_id,
+                                          "structured_version":revision(admin.request(path))})
+        check(csrf_denied[0] == 403, "Publish action bypassed CSRF")
+        anonymous = guest.request("admin.php")
+        no_login = guest.request(path, {"action":"publish-structured", "csrf":get_csrf(anonymous),
+                                        "structured_id":item_id, "structured_version":revision(admin.request(path))})
+        check(no_login[0] == 403, "Anonymous visitor could publish a stored draft")
+        verify_public(guest, item_id)
+        post(admin, path, item_id, "publish-structured")
+        verify_public(guest, item_id, PUBLIC_A, "a")
+
+        stage(admin, item_id, WORKING_B, summary="Another working summary", text="Another working body",
+              topic=topic_b, project=project)
+        after_b = admin.request(path)
+        versions = {int(number): int(identifier) for number, identifier in HISTORY.findall(after_b[1])}
+        b_version = versions[revision(after_b)]
+        old_editor_state = second_editor.request(path)
+        check('name="relations[belongsTo][]" value="' + str(topic_b) + '" checked' in after_b[1]
+              and 'name="relations[partOf][]" value="' + str(project) + '" checked' in after_b[1]
+              and "öffentliche Fassung" in after_b[1], "Working fields/relationships are not editable")
+        verify_public(guest, item_id, PUBLIC_A, "a")
+
+        stage(admin, item_id, WORKING_C, summary="The newest working summary", text="The newest working body", topic=topic_a)
+        after_c = admin.request(path)
+        post(second_editor, path, item_id, "publish-structured", previous_document=old_editor_state, status=409)
+        stale = post(second_editor, path, item_id, "restore-structured-version", previous_document=old_editor_state,
+                     version_id=b_version, status=409)
+        check("Aktuellen Arbeitsentwurf öffnen" in stale[1] and revision(admin.request(path)) == revision(after_c),
+              "Stale editor confusingly refreshed or replaced newer work")
+        verify_public(guest, item_id, PUBLIC_A, "a")
+
+        versions = {int(number): int(identifier) for number, identifier in HISTORY.findall(after_c[1])}
+        c_version = versions[revision(after_c)]
+        compared = admin.request(f"{path}&struktur_fassung_a={b_version}&struktur_fassung_b={c_version}")
+        check(compared[0] == 200 and "Vergleich der gewählten Fassungen" in compared[1]
+              and "Another working summary" in compared[1] and "The newest working summary" in compared[1]
+              and "Beziehungen" in compared[1] and f"Teil von Projekt oder Kapitel: #{project}" in compared[1],
+              "Stored summaries and relationship changes are missing from comparison")
+
+        foreign = admin.request(f"admin.php?strukturiert={project}")
+        unrelated_version = int(HISTORY.findall(foreign[1])[0][1])
+        post(admin, path, item_id, "restore-structured-version", version_id=unrelated_version, status=422)
+        post(admin, path, item_id, "restore-structured-version", version_id=b_version)
+        restored = admin.request(path)
+        check(revision(restored) == revision(after_c) + 1 and WORKING_B in restored[1]
+              and 'name="relations[belongsTo][]" value="' + str(topic_b) + '" checked' in restored[1]
+              and 'name="relations[partOf][]" value="' + str(project) + '" checked' in restored[1],
+              "Restore is not a new working revision with the old relations")
+        verify_public(guest, item_id, PUBLIC_A, "a")
+        post(admin, path, item_id, "publish-structured")
+        verify_public(guest, item_id, WORKING_B, "b")
+        post(admin, path, item_id, "withdraw-structured")
+        verify_public(guest, item_id)
+        final = admin.request(path)
+        check("Zurückgezogen" in final[1] and len(HISTORY.findall(final[1])) >= 7,
+              "Withdrawal lost immutable history or the current editor state")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--backend", choices=("json","sqlite","mariadb"), required=True)
+    args = parser.parse_args()
+    interpreter = shutil.which("php")
+    check(interpreter, "PHP is required")
+    with tempfile.TemporaryDirectory(prefix="hybrid-structured-editor-") as directory:
+        parent = Path(directory)
+        root = parent / "site"
+        sessions = parent / "sessions"
+        sessions.mkdir()
+        root.mkdir()
+        for folder in ("app", "bin", "public"):
+            shutil.copytree(ROOT / folder, root / folder)
+        (root / "var").mkdir()
+        suite(root, sessions, fixture_environment(args.backend), interpreter, args.backend)
+    print(f"{args.backend}: structured editor working/public separation, history, relationships and conflict handling passed")
