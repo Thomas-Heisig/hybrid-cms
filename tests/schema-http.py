@@ -184,6 +184,58 @@ def check_site_stylesheet(base: str, home: str, headers: Message, expected: bool
     return headers["Content-Security-Policy"]
 
 
+def check_project_theme(base: str, home: str, headers: Message, theme: str, styles: tuple[str, ...]) -> str:
+    link = lambda name: f'<link rel="stylesheet" href="assets/{name}">'
+    expected = ["public.css", "site.css", *styles]
+    body_class = "theme-stone starter" + (" " + theme if theme else "")
+    css_links = re.findall(r'<link rel="stylesheet" href="assets/([^"]+)">', home)
+    assert css_links == expected, f"Unexpected stylesheet order or set: {css_links!r}"
+    assert f'<body class="{body_class}"' in home
+    status, article, _ = request(base, "/index.php?seite=oeffentlich")
+    assert status == 200 and f'<body class="{body_class}"' in article
+    assert all(article.count(link(name)) == 1 for name in expected)
+    return headers["Content-Security-Policy"]
+
+
+def check_project_theme_adapter(site: Path, env: dict[str, str], assets: Path) -> None:
+    for name in ("theme-fantasy.css", "theme-detail.css", "theme-business.css"):
+        (assets / name).write_text("body{color:inherit}", encoding="utf-8")
+    adapter = site / "app" / "site-theme.php"
+    valid = """<?php
+    function hybridCmsSiteTheme(): array {
+        return ['class' => 'theme-fantasy', 'styles' => [
+            'theme-fantasy.css', 'theme-detail.css', 'theme-fantasy.css', 'public.css', 'site.css',
+            '../theme-business.css', 'missing.css', 'linked.css',
+        ]];
+    }
+    """
+    default = lambda base, home, headers: check_project_theme(base, home, headers, "", ())
+    if os.name != "nt":
+        candidate = site / "app" / "candidate.php"
+        candidate.write_text(valid, encoding="utf-8")
+        adapter.symlink_to(candidate)
+        run_server(site, env, default)
+        adapter.unlink()
+        (assets / "linked.css").symlink_to(assets / "theme-business.css")
+    adapter.write_text(
+        """<?php
+        function hybridCmsSiteTheme(): array {
+            return ['class' => 'theme-with second-class', 'styles' => array_fill(0, 9, 'theme-business.css')];
+        }
+        """,
+        encoding="utf-8",
+    )
+    run_server(site, env, default)
+    adapter.write_text(valid, encoding="utf-8")
+    run_server(site, env, lambda base, home, headers: check_project_theme(
+        base, home, headers, "theme-fantasy", ("theme-fantasy.css", "theme-detail.css")
+    ))
+    subprocess.run(
+        ["php", "-r", "require 'app/starter.php'; exit(function_exists('hybridCmsSiteTheme') ? 0 : 1);"],
+        cwd=site, env=env, check=True, timeout=20,
+    )
+
+
 def main() -> None:
     driver = sys.argv[1]
     assert driver in {"json", "sqlite", "mysql"}
@@ -243,6 +295,7 @@ def main() -> None:
             style.unlink()
         style.write_text("body{color:inherit}", encoding="utf-8")
         run_server(site, env, lambda base, home, headers: check_site_stylesheet(base, home, headers, True))
+        check_project_theme_adapter(site, env, asset_dir)
     print(f"JSON-LD HTTP checks passed ({driver}).")
 
 
