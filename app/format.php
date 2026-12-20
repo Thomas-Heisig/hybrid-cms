@@ -24,6 +24,21 @@ function inline_text(string $text): string
     return $html;
 }
 
+/** The editor accepts only standalone, explicitly typed, same-site raster images. */
+function document_image_block(string $line): ?array
+{
+    $line = trim($line);
+    if (!str_starts_with($line, '![') && !str_starts_with($line, '!{decorative}')) { return null; }
+    $path = '(assets/images/[a-zA-Z0-9][a-zA-Z0-9_-]{0,100}\.(?:avif|gif|jpe?g|png|webp))';
+    if (preg_match('~\A!\[([^\]\r\n]{0,400})\]\(' . $path . '\)\z~uD', $line, $match)) {
+        return ['kind'=>'image','purpose'=>'informative','alt'=>$match[1],'src'=>$match[2]];
+    }
+    if (preg_match('~\A!\{decorative\}\(' . $path . '\)\z~D', $line, $match)) {
+        return ['kind'=>'image','purpose'=>'decorative','alt'=>'','src'=>$match[1]];
+    }
+    return ['kind'=>'invalid-image','text'=>$line];
+}
+
 function document_blocks(string $text): array
 {
     $lines=explode("\n",str_replace(["\r\n","\r"],"\n",$text));
@@ -41,6 +56,10 @@ function document_blocks(string $text): array
             $inCode=!$inCode; continue;
         }
         if ($inCode) { $code[]=$line; continue; }
+        $image = document_image_block($line);
+        if ($image !== null) {
+            $flushParagraph(); $flushList(); $blocks[]=$image; continue;
+        }
         if (preg_match('/^(#{1,3})[ \\t]+(.+)$/u',$line,$m)) {
             $flushParagraph(); $flushList(); $heading++;
             $blocks[]=['kind'=>'heading','level'=>min(4,strlen($m[1])+1),'text'=>$m[2],'anchor'=>'abschnitt-' . $heading]; continue;
@@ -67,7 +86,12 @@ function render_body(string $text, string $format='plain'): string
     $html='';
     foreach (document_blocks($text) as $block) {
         $kind=$block['kind'];
-        if ($kind==='heading') {
+        if ($kind==='image') {
+            $html.='<p><img src="' . h($block['src']) . '" alt="' . h($block['alt']) .
+                '" data-a11y-purpose="' . h($block['purpose']) . '"></p>';
+        } elseif ($kind==='invalid-image') {
+            $html.='<p>' . h($block['text']) . '</p>';
+        } elseif ($kind==='heading') {
             $tag='h' . $block['level'];
             $html.='<' . $tag . ' id="' . $block['anchor'] . '">' . inline_text($block['text']) . '</' . $tag . '>';
         } elseif ($kind==='code') { $html.='<pre><code>' . h($block['text']) . '</code></pre>'; }
