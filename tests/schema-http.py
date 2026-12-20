@@ -1,5 +1,7 @@
 """Test the live HTML entrypoints with synthetic data and every storage backend."""
 from html.parser import HTMLParser
+from collections.abc import Callable, Mapping
+from email.message import Message
 import json
 import os
 from pathlib import Path
@@ -10,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from typing import cast
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -32,14 +35,14 @@ PROJECTION = {
 
 
 class Head(HTMLParser):
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
-        self.canonicals = []
-        self.blocks = []
-        self.in_metadata = False
-        self.markers = []
+        self.canonicals: list[str | None] = []
+        self.blocks: list[str] = []
+        self.in_metadata: bool = False
+        self.markers: list[str] = []
 
-    def handle_starttag(self, tag, attrs):
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         values = dict(attrs)
         if tag == "link" and values.get("rel") == "canonical":
             self.canonicals.append(values.get("href"))
@@ -49,16 +52,16 @@ class Head(HTMLParser):
         if values.get("id") == "metadata-fixture":
             self.markers.append(tag)
 
-    def handle_endtag(self, tag):
+    def handle_endtag(self, tag: str) -> None:
         if tag == "script":
             self.in_metadata = False
 
-    def handle_data(self, data):
+    def handle_data(self, data: str) -> None:
         if self.in_metadata:
             self.blocks[-1] += data
 
 
-def parsed(html):
+def parsed(html: str) -> dict[str, object] | None:
     head = Head()
     head.feed(html)
     head.close()
@@ -68,22 +71,29 @@ def parsed(html):
         return None
     assert len(head.blocks) == 1 and len(head.canonicals) == 1
     assert "<" not in head.blocks[0], "HTML raw-text delimiter escaped JSON"
-    data = json.loads(head.blocks[0])
+    decoded: object = json.loads(head.blocks[0])
+    assert isinstance(decoded, dict)
+    data = cast(dict[str, object], decoded)
     assert data["url"] == head.canonicals[0]
     return data
 
 
-def request(base, path, headers=None):
-    req = Request(base + path, headers=headers or {})
+def request(base: str, path: str, headers: Mapping[str, str] | None = None) -> tuple[int, str, Message]:
+    req = Request(base + path, headers=dict(headers or {}))
     try:
-        response = urlopen(req, timeout=3)
+        with urlopen(req, timeout=3) as response:
+            status = response.status
+            assert isinstance(status, int)
+            return status, response.read().decode(), response.headers
     except HTTPError as error:
-        response = error
-    with response:
-        return response.status, response.read().decode(), response.headers
+        return error.code, error.read().decode(), error.headers
 
 
-def run_server(site, env, check):
+def run_server(
+    site: Path,
+    env: dict[str, str],
+    check: Callable[[str, str, Message], str],
+) -> str:
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -108,7 +118,7 @@ def run_server(site, env, check):
             server.wait(timeout=10)
 
 
-def no_metadata(base, home, headers):
+def no_metadata(base: str, home: str, headers: Message) -> str:
     assert parsed(home) is None
     status, content, _ = request(base, "/index.php?seite=oeffentlich")
     assert status == 200 and EXCERPT.replace("&", "&amp;").replace('"', "&quot;") in content, content
@@ -116,7 +126,7 @@ def no_metadata(base, home, headers):
     return headers["Content-Security-Policy"]
 
 
-def positive(base, home, headers):
+def positive(base: str, home: str, headers: Message) -> str:
     assert parsed(home) == {
         **PROJECTION, "@type": "WebSite", "name": "Beispielredaktion",
         "url": BASE, "@id": BASE + "#website",
@@ -129,7 +139,9 @@ def positive(base, home, headers):
     status, article, _ = request(base, path)
     assert status == 200
     data = parsed(article)
-    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", data.pop("datePublished")), data
+    assert data is not None
+    date_published = data.pop("datePublished", None)
+    assert isinstance(date_published, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", date_published), data
     url = BASE + path[1:]
     assert data == {
         **PROJECTION, "@type": "Article", "url": url, "@id": url + "#article",
@@ -153,7 +165,7 @@ def positive(base, home, headers):
     return headers["Content-Security-Policy"]
 
 
-def main():
+def main() -> None:
     driver = sys.argv[1]
     assert driver in {"json", "sqlite", "mysql"}
     with tempfile.TemporaryDirectory(prefix="cms-schema-http-") as directory:
