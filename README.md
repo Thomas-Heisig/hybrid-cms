@@ -14,6 +14,7 @@ Ein schlankes PHP-CMS für eigenständige Websites. Redaktion und öffentliche H
 - Bearbeitung über eine passwortgeschützte Redaktion; Entwürfe sind für Besucher nicht erreichbar. Eine ältere Formularversion überschreibt keine neuere Bearbeitung.
 - JSON, SQLite oder eine eigene MySQL-/MariaDB-Datenbank für Neuinstallationen. SQLite ist die Voreinstellung.
 - Statische GitHub-Pages-Demo aus der tatsächlichen öffentlichen PHP-Ansicht. Kein Redaktionszugriff auf Pages.
+- Optionale [öffentliche Lese-API](docs/content-api.md) und [Schema.org-JSON-LD mit kanonischen URLs](docs/structured-data.md). Beide greifen nur auf veröffentlichte Inhalte zu und sind standardmäßig aus.
 
 ## Lokaler Start
 
@@ -65,12 +66,23 @@ Die Einrichtung speichert die Wahl und eine Installationskennung in `var/storage
 Dies sind Optionen für **Neuinstallationen**. Eine bestehende Site wird damit nicht umgestellt. Nicht den Treiber in `var/storage.json` editieren, keine alten Daten in den neuen Speicher kopieren und bei fehlgeschlagenem SQL-Setup keine Tabellen löschen. Für einen späteren Wechsel braucht es einen getrennten, getesteten Export/Import mit Sicherung und Abgleich.
 
 
+## Lese-API und strukturierte Daten
+     
+Diese Optionen gelten für eine eigene PHP-Installation, nicht für die statische Demo:
+
+| Einstellung in der PHP-Serverumgebung | Wirkung |
+| --- | --- |
+| `CMS_PUBLIC_API_ENABLED=1` | `GET` und `HEAD` auf `content-api-v1.php`. Liefert Titel, Kurztext und relative Seitenlinks öffentlicher Inhalte; filter- und seitenweise abrufbar. Keine Volltexte, Entwürfe, Schreibzugriffe oder Cookies. [API-Details](docs/content-api.md) |
+| `CMS_PUBLIC_BASE_URL=https://www.example.org/wissen/` | Optionaler kanonischer Link und Schema.org-JSON-LD für Startseite und veröffentlichte Detailseiten. Die Adresse kommt aus der Konfiguration, nicht aus Browser-Headern. [Schema.org-Details](docs/structured-data.md) |
+
+Diese Ausgaben verwenden dieselbe Veröffentlichungssicht wie die HTML-Website. Änderungen in der Redaktion brauchen keinen zusätzlichen Abgleich. Zurückgezogene Inhalte werden bei neuen Anfragen nicht mehr ausgeliefert; bereits anderweitig kopierte Inhalte lassen sich nicht zurückrufen.
+
 ## Tests und Grenzen
 
-- Die PHP-Syntax wird per GitHub Actions überprüft. Der [Pages-Workflow](.github/workflows/pages-demo.yml) rendert die Demo zweimal und vergleicht die Ausgaben. Er prüft veröffentlichte Links sowie den Ausschluss von Entwürfen und internen Dateien.
+- GitHub Actions prüft PHP-Syntax sowie das Verhalten mit JSON, SQLite und MariaDB 11.4: Anmeldung, Entwürfe, konkurrierende Bearbeitung, Veröffentlichung und Rücknahme. Separate HTTP-Tests prüfen die Leseschnittstelle und strukturierte Daten. Oracle MySQL und einzelne Hosting-Tarife wurden nicht separat getestet. Der [Pages-Workflow](.github/workflows/pages-demo.yml) rendert die Demo zweimal und vergleicht die Ausgaben. Er prüft veröffentlichte Links sowie den Ausschluss von Entwürfen und internen Dateien.
 - Für den Betrieb einen PHP-fähigen Webserver mit HTTPS, private Datenverzeichnisse und eigene Backups nutzen. GitHub Pages ist nur für den statischen Export vorgesehen. Eine Aktualisierung der Pages-Demo ändert keine installierte Website.
 - Ein Konto pro Installation. Rollen, getrennte redaktionelle Freigaben, Medienbibliothek, Mandantenverwaltung und Audit-Protokoll sind noch nicht Bestandteil dieses Standes.
-- In Arbeit: optionale öffentliche Lese-API und Schema.org-JSON-LD aus derselben veröffentlichten Sicht. Eine Schreib-API oder KI-Freigaben werden damit nicht aktiviert.
+- Als Nächstes: redaktionelle Prüfungen für Alt-Texte und Überschriften, danach Rollen mit nachvollziehbarer Freigabe. Eine Schreib-API oder KI-Freigaben sind noch nicht vorhanden.
 
 ## Credits
 
