@@ -12,7 +12,7 @@ import subprocess
 import tempfile
 import zlib
 from urllib.error import HTTPError
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 from urllib.request import Request
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -199,6 +199,100 @@ try {
     check(imported.returncode == 0, imported.stderr)
     restored_bytes = sum(p.stat().st_size for p in (restored / "var" / "media").glob("*/*"))
     check(restored_bytes > 30 * 1024 * 1024, "The archive roundtrip lost private media files.")
+
+
+def metadata_editor_test(php, directory, env):
+    site = directory / "metadata-editor"
+    site.mkdir()
+    make_fixture(php, site, "json", env)
+    password = secrets.token_urlsafe(24)
+    run(php, site, "bin/set-password.php", input_text=f"{password}\n{password}\n", env=env)
+    marker = "Unbekannt – bitte prüfen"
+
+    with serve(php, site, env) as host:
+        client = Client(host)
+        _, login, _ = client.request("/admin.php")
+        status, _, _ = client.request("/admin.php", {"action": "login", "csrf": csrf(login), "password": password})
+        check(status == 303, "Could not log in to media metadata fixture.")
+        route = "/admin.php?bereich=medien"
+
+        def editor(path=route):
+            status, html, _ = client.request(path)
+            check(status == 200, f"Media editor failed: {path} (HTTP {status}).")
+            return html
+
+        def post(data, ids=()):
+            pairs = list(data.items()) + [("media_ids[]", i) for i in ids]
+            return request_bytes(client, route, urlencode(pairs).encode(),
+                                 {"Content-Type": "application/x-www-form-urlencoded"})[0]
+
+        def controls(action, **fields):
+            html = editor()
+            return {"action": action, "revision": revision(html), "csrf": csrf(html), **fields}
+
+        initial = controls("upload-media", title="First metadata fixture", description="Searchable amber description",
+                           category="photo", alt_text="Synthetic image", creator=marker, license=marker)
+        check(multipart(client, initial, "photos.png", "image/png", PNG)[0] == 303, "Draft upload failed.")
+        second = controls("upload-media", alt_text="Another fixture", creator="Initial Author", license="Test rights")
+        check(multipart(client, second, "second.png", "image/png", PNG)[0] == 303, "Legacy-style upload failed.")
+
+        html = editor(route + "&media_rights=unknown&media_category=photo&media_search=amber")
+        check("First metadata fixture" in html and "second.png" not in html, "Combined rights/category/description query failed.")
+        check('name="publish" value="1"' in html and "confirm_rights" not in html, "Unsafe or missing combined publish UI.")
+        check("Ausgewählte Medien aktualisieren" in html, "Bulk form not available.")
+
+        refused = controls("save-media", media_id=1, media_version=1, publish=1, confirm_rights=1,
+                           title="MUST-NOT-BE-SAVED")
+        check(post(refused) == 422, "A checkbox must not make archive rights valid.")
+        check("MUST-NOT-BE-SAVED" not in editor(), "Refused combined save/publish mutated metadata.")
+        check(request_bytes(client, "/media.php?id=1")[0] == 404, "Unreviewed media became public.")
+
+        approved = controls("save-media", media_id=1, media_version=1, publish=1,
+                            title="Reviewed <title>", creator="Reviewed Author", license="Verified permission")
+        check(post(approved) == 303, "Atomic metadata save and publish failed.")
+        html = editor()
+        check("Reviewed &lt;title&gt;" in html and "Searchable amber description" in html,
+              "Optional fields were lost or were not escaped.")
+        check(request_bytes(client, "/media.php?id=1")[0] == 200, "Reviewed image did not become public.")
+        check(request_bytes(client, "/media.php?id=2")[0] == 404, "Separate draft became public.")
+
+        invalid = controls("bulk-update-media", creator="Should not persist", category="illustration")
+        invalid_csrf = dict(invalid, csrf="wrong")
+        check(post(invalid_csrf, ["1", "2"]) == 403, "Bulk update bypassed CSRF.")
+        check(post(invalid, ["1", "1"]) == 422, "Bulk update accepted duplicate IDs.")
+        check(post(invalid, [str(i) for i in range(1,202)]) == 422, "Bulk selection was not bounded.")
+        check(post(invalid, ["1", "999"]) == 422, "Bulk update accepted a missing record.")
+        rights_refused = dict(invalid, creator=marker)
+        check(post(rights_refused, ["2", "1"]) == 422, "Bulk update put a rights placeholder on a public item.")
+        check("Should not persist" not in editor() and "Reviewed Author" in editor(),
+              "Rejected bulk operation mutated some rows.")
+
+        valid = controls("bulk-update-media", creator="Shared Author", category="illustration")
+        check(post(valid, ["1", "2"]) == 303, "Atomic bulk metadata update failed.")
+        check(post(valid, ["1", "2"]) == 409, "Stale bulk revision unexpectedly accepted.")
+        html = editor(route + "&media_category=illustration&media_rights=known")
+        check("Reviewed &lt;title&gt;" in html and "second.png" in html and html.count("Shared Author") >= 2,
+              "Bulk category or rights filter failed.")
+        check("Searchable amber description" in html and "Verified permission" in html,
+              "Omitted metadata was overwritten during bulk edit.")
+        check(request_bytes(client, "/media.php?id=1")[0] == 200 and request_bytes(client, "/media.php?id=2")[0] == 404,
+              "Bulk editing changed visibility.")
+
+        withdraw = controls("withdraw-media", media_id=1, media_version=3)
+        check(post(withdraw) == 303, "Withdrawing a tagged medium failed.")
+        check("Searchable amber description" in editor(route + "&media_category=illustration"),
+              "Withdrawal removed existing media metadata.")
+        check(request_bytes(client, "/media.php?id=1")[0] == 404, "Withdrawn item stayed public.")
+
+    backup = directory / "metadata-editor.json"
+    run(php, site, "bin/export-backup.php", str(backup), env=env)
+    data = json.loads(backup.read_text(encoding="utf-8"))["data"]["media_state"]
+    first = next(item for item in data["items"] if item["id"] == 1)
+    check(first["title"] == "Reviewed <title>" and first["description"] == "Searchable amber description"
+          and first["category"] == "illustration", "Backup omitted edited media metadata.")
+    versions = [v for v in data["versions"] if v["media_id"] == 2]
+    check("category" not in versions[0]["snapshot"] and versions[1]["snapshot"]["category"] == "illustration",
+          "A legacy optional-field snapshot was overwritten.")
 
 
 def run_test(backend, php):
@@ -406,6 +500,7 @@ def run_test(backend, php):
 
         if backend == "json":
             archive_profile_test(php, Path(directory), home, env)
+            metadata_editor_test(php, Path(directory), env)
 
     print(f"{backend}: CMS-09 upload, draft privacy, publication, withdrawal and backup restore passed.")
 
