@@ -831,7 +831,7 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
             'versions' => $state['cms_versions'],
             'working_drafts' => array_values($state['cms_working_drafts']),
             'redirects' => $state['cms_redirects'],
-        ]);
+        ] + (isset($state['cms_structured_versions']) ? ['structured_versions' => $state['cms_structured_versions']] : []));
     }
 
     public function restoreSnapshot(array $backup, array $options): array
@@ -839,7 +839,8 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
         return $this->access(true, static function(array &$s) use ($backup): array {
             $hasContent = count($s['content']) > 0 || count($s['structured_content'] ?? []) > 0 ||
                 count($s['cms_versions'] ?? []) > 0 || count($s['cms_working_drafts'] ?? []) > 0 ||
-                count($s['cms_redirects'] ?? []) > 0 || count($s['structured_relations'] ?? []) > 0;
+                count($s['cms_redirects'] ?? []) > 0 || count($s['structured_relations'] ?? []) > 0 ||
+                count($s['cms_structured_versions'] ?? []) > 0;
             if ($hasContent) {
                 throw new InvalidArgumentException('Das Ziel ist nicht leer; Wiederherstellung wurde abgebrochen.');
             }
@@ -847,6 +848,8 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
             $s['content'] = self::snapshotRows($data, 'content');
             $s['structured_content'] = self::snapshotRows($data, 'structured_content');
             $s['structured_relations'] = self::snapshotRows($data, 'structured_relations');
+            $s['cms_structured_versions'] = self::snapshotRows($data, 'structured_versions');
+            $s['next_structured_version_id'] = self::nextSnapshotId($s['cms_structured_versions']);
             $s['cms_versions'] = self::snapshotRows($data, 'versions');
             $s['cms_working_drafts'] = [];
             foreach (self::snapshotRows($data, 'working_drafts') as $draft) {
@@ -865,6 +868,7 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
                 'structured_content' => count($s['structured_content']),
                 'relations' => count($s['structured_relations']),
                 'versions' => count($s['cms_versions']),
+                'structured_versions' => count($s['cms_structured_versions']),
                 'redirects' => count($s['cms_redirects']),
             ];
             return ['restored'=>true,'target'=>'json','counts'=>$counts];
@@ -1854,14 +1858,18 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
         // schema upgrades remain explicit CLI operations.
         return $this->write(function(array $state): array {
             self::requireBackupSchema($state);
+            $ready = (int)$state['schema_version'] >= 5;
+            $structured = $ready ? 'SELECT c.*, p.version_id AS published_version_id FROM cms_structured_content c
+                LEFT JOIN cms_structured_public p ON p.content_id=c.id ORDER BY c.id' :
+                'SELECT * FROM cms_structured_content ORDER BY id';
             return [
                 'content' => $this->pdo->query('SELECT * FROM content ORDER BY id')->fetchAll(),
-                'structured_content' => $this->pdo->query('SELECT * FROM cms_structured_content ORDER BY id')->fetchAll(),
+                'structured_content' => $this->pdo->query($structured)->fetchAll(),
                 'structured_relations' => $this->pdo->query('SELECT * FROM cms_structured_relations ORDER BY source_id,relation_type,target_id')->fetchAll(),
                 'versions' => $this->pdo->query('SELECT * FROM cms_content_versions ORDER BY id')->fetchAll(),
                 'working_drafts' => $this->pdo->query('SELECT * FROM cms_working_drafts ORDER BY content_id')->fetchAll(),
                 'redirects' => $this->pdo->query('SELECT * FROM cms_redirects ORDER BY id')->fetchAll(),
-            ];
+            ] + ($ready ? ['structured_versions' => $this->pdo->query('SELECT * FROM cms_structured_versions ORDER BY id')->fetchAll()] : []);
         });
     }
 
@@ -1877,8 +1885,10 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
         return $this->write(function(array $state) use ($backup): array {
             self::requireBackupSchema($state);
             // MariaDB DDL implicitly commits; restore never alters schema.
+            if ((int)$state['schema_version'] < 5) { throw new StorageValidationException(STORAGE_STRUCTURED_MIGRATION_REQUIRED); }
             foreach (['content','cms_structured_content','cms_structured_relations',
-                      'cms_content_versions','cms_working_drafts','cms_redirects'] as $table) {
+                      'cms_content_versions','cms_working_drafts','cms_redirects',
+                      'cms_structured_versions','cms_structured_public','cms_structured_public_edges'] as $table) {
                 if ($this->pdo->query('SELECT 1 FROM ' . $table . ' LIMIT 1')->fetchColumn() !== false) {
                     throw new InvalidArgumentException('Das Ziel ist nicht leer; Wiederherstellung wurde abgebrochen.');
                 }
@@ -1886,6 +1896,7 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
             $data = $backup['data'];
             $counts = $this->restoreSqlContentData($data);
             $counts += $this->restoreSqlHistoryData($data);
+            $counts['structured_versions'] = $this->restoreStructuredVersionData($data);
             $siteName = $backup['settings']['site_name'] ?? null;
             if (is_string($siteName) && $siteName !== '') {
                 $update = $this->pdo->prepare('UPDATE starter_settings SET site_name=? WHERE id=1');
@@ -1893,6 +1904,25 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
             }
             return ['restored'=>true,'target'=>$this->mysql?'mysql':'sqlite','counts'=>$counts];
         });
+    }
+
+    private function restoreStructuredVersionData(array $data): int
+    {
+        $versions = $data['structured_versions'];
+        $q = $this->pdo->prepare('INSERT INTO cms_structured_versions
+            (id,content_id,version_number,created_at,updated_by,change_summary,snapshot) VALUES (?,?,?,?,?,?,?)');
+        foreach ($versions as $v) {
+            $q->execute([$v['id'], $v['content_id'], $v['version_number'], $v['created_at'], $v['updated_by'],
+                $v['change_summary'], json_encode($v['snapshot'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)]);
+        }
+        $byId = array_column($versions, null, 'id');
+        foreach ($data['structured_content'] as $row) {
+            $pointer = $row['published_version_id'];
+            if ($pointer !== null) {
+                $this->pinSqlStructuredVersion($row['id'], $pointer, $byId[$pointer]['snapshot']['relations']);
+            }
+        }
+        return count($versions);
     }
 
     private function restoreSqlContentData(array $data): array

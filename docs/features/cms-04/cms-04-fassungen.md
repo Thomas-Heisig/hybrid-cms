@@ -22,7 +22,17 @@ Bestehende Installationen mit JSON, SQLite oder MySQL/MariaDB werden einmalig vo
 php bin/migrate-cms04.php
 ```
 
-Für neu eingerichtete Installationen und die statische Pages-Demo entfällt die Migration. Die Versionshistorie betrifft klassische Seiten, Beiträge und Projekte; CMS-03-Inhalte und ihre Beziehungen haben weiterhin ihren eigenen Editor.
+Für neu eingerichtete Installationen und die statische Pages-Demo entfällt die Migration. Für einen **bestehenden strukturierten Datenbestand** folgt nach den bisherigen Migrationen (SQL: bis CMS-05) separat:
+
+```sh
+php bin/migrate-cms04-structured.php
+```
+
+Der Schritt übernimmt je Datensatz genau den vorhandenen Arbeits- und Veröffentlichungszustand einschließlich der vorhandenen Beziehungen als Ausgangsfassung. Nicht vorhandene Historie wird nicht rekonstruiert. Bis zur Migration bleibt die dynamische öffentliche Ausgabe nach der alten Sichtbarkeitsregel lesbar; strukturierte Schreibvorgänge sind gesperrt. Die eigentliche Datenmigration ist transaktional und wiederholbar; MariaDB/MySQL bereitet das additive Schema getrennt vor.
+
+Strukturierte Fassungen enthalten Daten **und ausgehende Beziehungen**. Veröffentlichen verschiebt die öffentliche Referenz und aktualisiert den öffentlichen Beziehungsindex gemeinsam. Entwürfe und Wiederherstellungen lassen diese Referenz unverändert. „Zurückziehen“ entfernt nur die Veröffentlichung und bewahrt Arbeitsinhalt und Beziehungen. Öffentliche Beziehungen zeigen nur auf veröffentlichte, zum Beziehungstyp passende Ziele. Die Zielinhalte sind weiterhin eigenständig und werden nicht in die Quellfassung kopiert.
+
+Portable Sicherungen in Format 2 enthalten strukturierte Fassungen. In einer Sicherung ohne private Entwürfe verbleiben nur die jeweils öffentlichen Fassungen und Beziehungen zwischen enthaltenen öffentlichen Datensätzen. Alte Sicherungen in Format 1 können in leere Instanzen importiert werden, dabei entsteht je Datensatz eine Ausgangsfassung.
 
 ## Vergleich
 
