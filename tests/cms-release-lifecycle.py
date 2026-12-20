@@ -355,6 +355,8 @@ def strict_demo():
             empty = exported["inhalte-quellen.html"].decode()
             check("2 Treffer" in overview and "Fiktives Werkstattprojekt" in overview
                   and "Gemeinsame Beispielreferenz" in overview, "Unfiltered catalogue fixtures incomplete")
+            check(overview.index("Fiktives Werkstattprojekt") < overview.index("Gemeinsame Beispielreferenz"),
+                  "Synthetic catalogue is not using the fixed timestamp and ID tie-breaker")
             check("1 Treffer" in projects and "Fiktives Werkstattprojekt" in projects
                   and "Gemeinsame Beispielreferenz" not in projects, "Project filter count or listing is wrong")
             check('href="inhalte-referenzen.html" aria-current="true"' in references
@@ -363,7 +365,8 @@ def strict_demo():
             check("0 Treffer" in empty and "Keine Treffer für diesen Inhaltstyp" in empty
                   and 'href="inhalte.html"' in empty, "Empty filter does not provide a reset")
             hashes.append(exported)
-        check(hashes[0] == hashes[1], "Strict static demo is not reproducible")
+        changed = sorted(name for name in set(hashes[0]) | set(hashes[1]) if hashes[0].get(name) != hashes[1].get(name))
+        check(not changed, f"Strict static demo is not reproducible: {', '.join(changed)}")
     print("PASS static Pages: exact repeatable synthetic artifact, no draft or server routes")
 
 
