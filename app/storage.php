@@ -253,6 +253,7 @@ interface StarterStorage // NOSONAR - CMS storage contract intentionally exposes
     public function backupStatus(): array;
     public function backupStorageName(): string;
     public function migrateCalculators(): void;
+    public function optionalCalculatorState(): ?array;
     /** @return array{revision:int,definitions:array} */
     public function calculatorState(): array;
     public function saveCalculatorState(int $expectedRevision, array $definitions): void;
@@ -369,6 +370,12 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
     public function calculatorState(): array
     {
         return $this->access(false, static fn(array $state): array => starterCalculatorState($state['cms_calculators'] ?? null));
+    }
+
+    public function optionalCalculatorState(): ?array
+    {
+        return $this->access(false, static fn(array $state): ?array =>
+            array_key_exists('cms_calculators', $state) ? starterCalculatorState($state['cms_calculators']) : null);
     }
 
     public function saveCalculatorState(int $expectedRevision, array $definitions): void
@@ -923,6 +930,8 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
             'versions' => $state['cms_versions'],
             'working_drafts' => array_values($state['cms_working_drafts']),
             'redirects' => $state['cms_redirects'],
+            'plugin_state' => isset($state['cms_plugins']) ? [['id'=>1, 'state'=>starterPluginState($state['cms_plugins'])]] : [],
+            'calculator_state' => isset($state['cms_calculators']) ? [['id'=>1, 'state'=>starterCalculatorState($state['cms_calculators'])]] : [],
         ] + (isset($state['cms_structured_versions']) ? ['structured_versions' => $state['cms_structured_versions']] : []));
     }
 
@@ -937,6 +946,16 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
                 throw new InvalidArgumentException('Das Ziel ist nicht leer; Wiederherstellung wurde abgebrochen.');
             }
             $data = $backup['data'] ?? [];
+            if (($data['plugin_state'] ?? []) !== []) {
+                if (!empty($s['cms_plugins']['plugins'])) { throw new InvalidArgumentException('Das Ziel enthält Erweiterungen.'); }
+                $s['cms_plugins'] = $data['plugin_state'][0]['state'];
+            }
+            if (($data['calculator_state'] ?? []) !== []) {
+                if (isset($s['cms_calculators']) && ($s['cms_calculators']['revision'] !== 0 || $s['cms_calculators']['definitions'] !== [])) {
+                    throw new InvalidArgumentException('Das Ziel enthält Rechnerdaten.');
+                }
+                $s['cms_calculators'] = $data['calculator_state'][0]['state'];
+            }
             $s['content'] = self::snapshotRows($data, 'content');
             $s['structured_content'] = self::snapshotRows($data, 'structured_content');
             $s['structured_relations'] = self::snapshotRows($data, 'structured_relations');
@@ -1333,21 +1352,21 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
 
 final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL backend intentionally mirrors the shared storage contract.
 {
-    private function pluginTableExists(): bool
+    private function tableExists(string $name): bool
     {
         if ($this->mysql) {
             $query = $this->pdo->prepare('SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name=?');
-            $query->execute(['cms_plugin_state']);
+            $query->execute([$name]);
         } else {
             $query = $this->pdo->prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?");
-            $query->execute(['cms_plugin_state']);
+            $query->execute([$name]);
         }
         return $query->fetchColumn() !== false;
     }
 
     public function pluginState(): ?array
     {
-        if (!$this->pluginTableExists()) { return null; }
+        if (!$this->tableExists('cms_plugin_state')) { return null; }
         $payload = $this->pdo->query('SELECT payload FROM cms_plugin_state WHERE id=1')->fetchColumn();
         if (!is_string($payload)) { throw new StorageException('Erweiterungszustand fehlt.'); }
         $state = json_decode($payload, true, 32, JSON_THROW_ON_ERROR);
@@ -1358,7 +1377,7 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
     public function initializePluginState(array $state): bool
     {
         $state = starterPluginState($state);
-        if ($this->pluginTableExists()) { $this->pluginState(); return false; }
+        if ($this->tableExists('cms_plugin_state')) { $this->pluginState(); return false; }
         $this->pdo->exec('CREATE TABLE cms_plugin_state (id INTEGER PRIMARY KEY, payload MEDIUMTEXT NOT NULL)' .
             ($this->mysql ? STORAGE_TABLE_OPTIONS : ''));
         $query = $this->pdo->prepare('INSERT INTO cms_plugin_state (id,payload) VALUES (1,?)');
@@ -1369,7 +1388,7 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
     public function savePluginState(array $state): void
     {
         $payload = json_encode(starterPluginState($state), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
-        if (!$this->pluginTableExists()) {
+        if (!$this->tableExists('cms_plugin_state')) {
             throw new StorageException('Erweiterungsspeicher nicht vorbereitet. Bitte bin/migrate-plugins.php ausführen.');
         }
         $this->write(function() use ($payload): void {
@@ -1399,6 +1418,11 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
         if ($row === false) { return starterCalculatorState(null); }
         return starterCalculatorState(['revision'=>(int)$row['revision'],
             'definitions'=>json_decode($row['definitions'], true, 32, JSON_THROW_ON_ERROR)]);
+    }
+
+    public function optionalCalculatorState(): ?array
+    {
+        return $this->tableExists('cms_calculators') ? $this->calculatorState() : null;
     }
 
     public function saveCalculatorState(int $expectedRevision, array $definitions): void
@@ -2042,6 +2066,8 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
                 'versions' => $this->pdo->query('SELECT * FROM cms_content_versions ORDER BY id')->fetchAll(),
                 'working_drafts' => $this->pdo->query('SELECT * FROM cms_working_drafts ORDER BY content_id')->fetchAll(),
                 'redirects' => $this->pdo->query('SELECT * FROM cms_redirects ORDER BY id')->fetchAll(),
+                'plugin_state' => ($plugins = $this->pluginState()) === null ? [] : [['id'=>1, 'state'=>$plugins]],
+                'calculator_state' => ($calculators = $this->optionalCalculatorState()) === null ? [] : [['id'=>1, 'state'=>$calculators]],
             ] + ($ready ? ['structured_versions' => $this->pdo->query('SELECT * FROM cms_structured_versions ORDER BY id')->fetchAll()] : []);
         });
     }
@@ -2067,6 +2093,21 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
                 }
             }
             $data = $backup['data'];
+            if (($data['plugin_state'] ?? []) !== []) {
+                $current = $this->pluginState();
+                if ($current === null) { throw new StorageException('Bitte zuerst bin/migrate-plugins.php ausführen.'); }
+                if ($current['plugins'] !== []) { throw new InvalidArgumentException('Das Ziel enthält Erweiterungen.'); }
+                $update = $this->pdo->prepare('UPDATE cms_plugin_state SET payload=? WHERE id=1');
+                $update->execute([json_encode($data['plugin_state'][0]['state'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]);
+            }
+            if (($data['calculator_state'] ?? []) !== []) {
+                $current = $this->optionalCalculatorState();
+                if ($current === null) { throw new StorageException('Bitte zuerst bin/migrate-cms17.php ausführen.'); }
+                if ($current['revision'] !== 0 || $current['definitions'] !== []) { throw new InvalidArgumentException('Das Ziel enthält Rechnerdaten.'); }
+                $calculator = $data['calculator_state'][0]['state'];
+                $update = $this->pdo->prepare('UPDATE cms_calculators SET revision=?,definitions=? WHERE id=1');
+                $update->execute([$calculator['revision'], starterCalculatorPayload($calculator['definitions'])]);
+            }
             $counts = $this->restoreSqlContentData($data);
             $counts += $this->restoreSqlHistoryData($data);
             $counts['structured_versions'] = $this->restoreStructuredVersionData($data);

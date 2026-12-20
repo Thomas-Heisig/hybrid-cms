@@ -38,6 +38,7 @@ function problemText(array $result): string
 checkPlugins(PHP_SAPI === 'cli' && getenv('HYBRID_CMS_PLUGIN_FIXTURE') === '1',
     'Use the isolated extension fixture only.');
 checkPlugins(is_dir(starterPrivate()), 'The isolated fixture needs its own private data directory.');
+starterSetup('Plugin fixture', 'sqlite');
 
 $notice = [
     'schema' => 1, 'id' => 'fixture-notice', 'name' => 'Fixture', 'version' => '1.2.3',

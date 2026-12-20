@@ -332,10 +332,18 @@ function readState(): array
 {
     $empty = ['schema' => SCHEMA, 'plugins' => [], 'problems' => []];
     try {
-        $path = stateFile();
+        $state = \starterStorage()->pluginState();
     } catch (\Throwable) {
-        return ['schema' => SCHEMA, 'plugins' => [], 'problems' => ['Der private Datenbereich ist nicht verfügbar.']];
+        return ['schema' => SCHEMA, 'plugins' => [], 'problems' => ['Der Erweiterungsspeicher ist nicht verfügbar.']];
     }
+    if ($state === null) { return readLegacyState(); }
+    return validateState($state);
+}
+
+function readLegacyState(): array
+{
+    $empty = ['schema' => SCHEMA, 'plugins' => [], 'problems' => []];
+    $path = stateFile();
     if (!is_file($path)) {
         return $empty;
     }
@@ -344,6 +352,11 @@ function readState(): array
     } catch (\Throwable) {
         return ['schema' => SCHEMA, 'plugins' => [], 'problems' => ['Der Erweiterungszustand ist nicht lesbar.']];
     }
+    return validateState($state);
+}
+
+function validateState(array $state): array
+{
     if (($state['schema'] ?? null) !== SCHEMA || !isset($state['plugins']) ||
         !is_array($state['plugins']) || !array_is_list($state['plugins'])) {
         return ['schema' => SCHEMA, 'plugins' => [], 'problems' => ['Der Erweiterungszustand ist ungültig.']];
@@ -399,7 +412,33 @@ function writeState(array $plugins): void
             'manifest' => $plugin['manifest'],
         ];
     }
-    \starterAtomicJson(stateFile(), ['schema' => SCHEMA, 'plugins' => $records]);
+    $state = ['schema' => SCHEMA, 'plugins' => $records];
+    $store = \starterStorage();
+    if ($store->pluginState() === null) {
+        \starterAtomicJson(stateFile(), $state);
+        return;
+    }
+    $store->savePluginState($state);
+}
+
+function migrateState(): bool
+{
+    return \starterLocked('plugins.lock', LOCK_EX, static function (): bool {
+        $legacy = readLegacyState();
+        if ($legacy['problems'] !== []) {
+            throw new \RuntimeException('Der bisherige Erweiterungszustand ist beschädigt und wurde nicht übernommen.');
+        }
+        unset($legacy['problems']);
+        $store = \starterStorage();
+        $current = $store->pluginState();
+        if ($current !== null) {
+            if (is_file(stateFile()) && $current !== $legacy) {
+                throw new \RuntimeException('Datei und Speicher enthalten unterschiedliche Erweiterungszustände; keine Daten wurden überschrieben.');
+            }
+            return false;
+        }
+        return $store->initializePluginState($legacy);
+    });
 }
 
 function mutateState(callable $work): mixed
