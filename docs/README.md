@@ -19,6 +19,8 @@ Die zentrale Dokumentation liegt in thematischen Unterordnern. Die [Repository-R
 - [CMS-03 verwenden](features/cms-03/cms-03-readme.md)
 - [CMS-04 · Fassungen vergleichen und wiederherstellen](features/cms-04/cms-04-fassungen.md)
 - [CMS-04 verwenden](features/cms-04/cms-04-readme.md)
+- [CMS-05 · Alte Adressen behalten](features/cms-05/cms-05-redirects.md)
+- [CMS-05 verwenden](features/cms-05/cms-05-readme.md)
 
 ## Schnittstellen
 

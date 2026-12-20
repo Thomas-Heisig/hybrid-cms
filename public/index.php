@@ -7,6 +7,29 @@ starter_headers();
 try {
     $store = starter_storage();
     $slug = $_GET['seite'] ?? null;
+    $requestUri = is_string($_SERVER['REQUEST_URI'] ?? null) ? $_SERVER['REQUEST_URI'] : '/';
+    $requestPath = parse_url($requestUri, PHP_URL_PATH);
+    $requestPath = is_string($requestPath) ? $requestPath : '/';
+    if (is_string($slug) && preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D', $slug)) {
+        $redirectPath = \HybridCms\Redirects\oldPathForSlug($slug);
+    } else {
+        $redirectPath = $requestPath;
+    }
+    $redirect = $store->resolveRedirect($redirectPath);
+    if ($redirect !== null) {
+        $targetSlug = \HybridCms\Redirects\targetSlug((string)$redirect['target']);
+        if ($targetSlug !== null) {
+            header('Location: index.php?seite=' . rawurlencode($targetSlug), true, 301);
+            exit;
+        }
+    }
+    if ($store->redirectExists($redirectPath)) {
+        http_response_code(404);
+        starter_page('Nicht gefunden');
+        echo '<h1>Nicht gefunden</h1><p>Diese Seite ist nicht verfügbar.</p>';
+        starter_end();
+        exit;
+    }
     if ($slug !== null) {
         $page = false;
         if (is_string($slug) && preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D', $slug) && strlen($slug) <= 100) {

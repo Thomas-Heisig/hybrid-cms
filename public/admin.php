@@ -78,6 +78,7 @@ try {
     $structuredFormVersion = null;
     $versionHistory = [];
     $restoreResult = null;
+    $redirectNotice = '';
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         check_csrf();
         $action = $_POST['action'] ?? '';
@@ -99,6 +100,45 @@ try {
             $_SESSION = [];
             session_destroy();
             redirect('admin.php');
+        } elseif ($action === 'save-redirect' && $authenticated) {
+            try {
+                $redirectId = filter_var($_POST['redirect_id'] ?? 0, FILTER_VALIDATE_INT);
+                $redirectId = $redirectId === false ? 0 : $redirectId;
+                $store->saveRedirect($redirectId, [
+                    'old_path' => starter_text($_POST, 'redirect_old_path', 255),
+                    'new_path' => starter_text($_POST, 'redirect_new_path', 255),
+                    'source' => starter_text($_POST, 'redirect_source', 16),
+                ]);
+                redirect('admin.php#cms05');
+            } catch (InvalidArgumentException $problem) {
+                http_response_code(422);
+                $error = $problem->getMessage();
+            }
+        } elseif ($action === 'delete-redirect' && $authenticated) {
+            $redirectId = filter_var($_POST['redirect_id'] ?? null, FILTER_VALIDATE_INT);
+            if ($redirectId === false || $redirectId < 1) {
+                http_response_code(422);
+                $error = 'Redirect ist ungültig.';
+            } else {
+                $store->deleteRedirect($redirectId);
+                redirect('admin.php#cms05');
+            }
+        } elseif ($action === 'import-redirects' && $authenticated) {
+            $csvValue = $_POST['redirect_csv'] ?? '';
+            $csv = is_string($csvValue) ? trim($csvValue) : '';
+            if ($csv === '' && isset($_FILES['redirect_csv_file']) && is_array($_FILES['redirect_csv_file']) &&
+                ($_FILES['redirect_csv_file']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+                $tmp = $_FILES['redirect_csv_file']['tmp_name'] ?? '';
+                if (is_string($tmp) && is_uploaded_file($tmp)) {
+                    $loaded = file_get_contents($tmp, false, null, 0, 65537);
+                    if (is_string($loaded) && strlen($loaded) <= 65536) { $csv = $loaded; }
+                }
+            }
+            $import = $store->importRedirectCsv($csv);
+            $redirectNotice = 'Import: ' . $import['created'] . ' angelegt';
+            if ($import['duplicates'] !== []) {
+                $redirectNotice .= '; Duplikate: ' . implode(', ', $import['duplicates']);
+            }
         } elseif ($action === 'restore-version' && $authenticated) {
             $contentId = filter_var($_POST['content_id'] ?? null,FILTER_VALIDATE_INT);
             $versionId = filter_var($_POST['version_id'] ?? null,FILTER_VALIDATE_INT);
@@ -160,7 +200,11 @@ try {
                     }
                 }
                 if (!$checkOnly) {
+                    $oldSlug = $id > 0 ? (($store->editorPage($id)['slug'] ?? null)) : null;
                     $id = $store->save($id,$version,$submitted);
+                    if (is_string($oldSlug) && $oldSlug !== $slug) {
+                        $redirectNotice = 'Slug geändert: Für /' . h($oldSlug) . ' wurde ein Redirect zu /' . h($slug) . ' angelegt.';
+                    }
                     redirect('admin.php?bearbeiten=' . $id);
                 }
             } catch (InvalidArgumentException $problem) {
@@ -210,6 +254,9 @@ try {
             echo ' <a href="#freigabecheck" autofocus>Zu den Befunden</a>';
         }
         echo '</p>';
+    }
+    if ($redirectNotice !== '') {
+        echo '<p role="status">' . h($redirectNotice) . '</p>';
     }
     if (!$authenticated) {
         echo '<form method="post" class="starter-form">';
@@ -307,7 +354,7 @@ if ($diffA !== false && $diffB !== false) {
 <input type="hidden" name="id" value="<?= (int) $item['id'] ?>">
 <input type="hidden" name="version" value="<?= (int) $item['version'] ?>">
 <label>Titel<input name="title" value="<?= h($item['title']) ?>" maxlength="180" required></label>
-<label>Adresse (Kleinbuchstaben, Zahlen und Bindestriche)<input name="slug" value="<?= h($item['slug']) ?>" maxlength="100" pattern="[a-z0-9]+(-[a-z0-9]+)*" required <?= $item['id'] ? 'readonly' : '' ?>></label>
+<label>Adresse (Kleinbuchstaben, Zahlen und Bindestriche)<input name="slug" value="<?= h($item['slug']) ?>" maxlength="100" pattern="[a-z0-9]+(-[a-z0-9]+)*" required></label>
 <label>Kurztext<textarea name="excerpt" maxlength="1000"><?= h($item['excerpt']) ?></textarea></label>
 <label>Textformat<select name="body_format" aria-describedby="editor-text-help">
 <option value="plain" <?= ($item['body_format'] ?? 'plain') === 'plain' ? 'selected' : '' ?>>Klartext</option>
@@ -401,6 +448,54 @@ Alt-Text: <?= h(match ($image->altStatus) {
 <p>Aktive Inhalte und externe Bildquellen werden in der Vorschau nicht geladen.</p>
 </section>
 <?php endif; ?>
+</section>
+<section class="redirect-admin" id="cms05" aria-labelledby="cms05-title">
+<h2 id="cms05-title">CMS-05 · Alte Adressen behalten</h2>
+<p>Ein Redirect wird nur verwendet, wenn sein Ziel aktuell veröffentlicht und öffentlich sichtbar ist. Ziele dürfen keine weiteren Redirects sein.</p>
+<h3>Redirect anlegen oder bearbeiten</h3>
+<form method="post" class="starter-form" enctype="multipart/form-data">
+<?php starter_action('save-redirect'); ?>
+<input type="hidden" name="redirect_id" value="<?= (int)filter_var($_GET['redirect'] ?? 0,FILTER_VALIDATE_INT) ?>">
+<?php
+$editRedirectId = filter_var($_GET['redirect'] ?? null,FILTER_VALIDATE_INT);
+$editRedirect = $editRedirectId !== false ? $store->getRedirect($editRedirectId) : null;
+?>
+<label>Alter Pfad<input name="redirect_old_path" value="<?= h($editRedirect['old_path'] ?? '') ?>" maxlength="255" required></label>
+<label>Neuer Pfad oder Zieladresse<input name="redirect_new_path" value="<?= h($editRedirect['new_path'] ?? '') ?>" maxlength="255" required></label>
+<label>Quelle<select name="redirect_source">
+<?php foreach (['manual'=>'Manuell','wordpress'=>'WordPress','slug_change'=>'Slug-Änderung'] as $source=>$label): ?>
+<option value="<?= h($source) ?>" <?= ($editRedirect['source'] ?? 'manual') === $source ? 'selected' : '' ?>><?= h($label) ?></option>
+<?php endforeach; ?>
+</select></label>
+<button>Redirect speichern</button>
+</form>
+<h3>Redirect-Liste</h3>
+<ul class="starter-list">
+<?php foreach ($store->listRedirects() as $redirect): ?>
+<?php
+$slug = \HybridCms\Redirects\targetSlug((string)$redirect['new_path']);
+$publicTarget = $slug !== null ? $store->publicPage($slug) : null;
+?>
+<li>
+<code><?= h($redirect['old_path']) ?></code> → <code><?= h($redirect['new_path']) ?></code>
+<br>Quelle: <?= h($redirect['source']) ?> · <?= h($redirect['created_at']) ?>
+<br><strong><?= $publicTarget !== null ? 'Ziel öffentlich sichtbar' : 'Ziel nicht öffentlich; kein Redirect' ?></strong>
+<a href="admin.php?redirect=<?= (int)$redirect['id'] ?>#cms05">Bearbeiten</a>
+<form method="post" class="starter-form" onsubmit="return confirm('Redirect wirklich löschen?');">
+<?php starter_action('delete-redirect'); ?>
+<input type="hidden" name="redirect_id" value="<?= (int)$redirect['id'] ?>">
+<button>Löschen</button>
+</form>
+</li>
+<?php endforeach; ?>
+</ul>
+<h3>WordPress-CSV importieren</h3>
+<form method="post" class="starter-form" enctype="multipart/form-data">
+<?php starter_action('import-redirects'); ?>
+<label>CSV-Datei<input type="file" name="redirect_csv_file" accept=".csv,text/csv"></label>
+<label>Oder CSV-Inhalt<textarea name="redirect_csv" rows="6" maxlength="65536" placeholder="old_path,new_path&#10;/alt-seite,/neue-seite"></textarea></label>
+<button>Importieren</button>
+</form>
 </section>
 <section class="structured-editor" id="cms03" aria-labelledby="cms03-title">
 <h2 id="cms03-title">CMS-03 · Typen, Themen und Beziehungen</h2>
