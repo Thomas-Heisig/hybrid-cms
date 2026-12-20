@@ -1,5 +1,9 @@
 # Hybrid CMS: Hilfe
 
+- [CMS-02 · Barrierefreiheitscheck verwenden](../features/cms-02/cms-02-readme.md)
+- [HTML-Freigabecheck verwenden](freigabecheck-readme.md)
+- [Manuelle Freigabecheckliste](freigabecheck.md)
+
 ## Erste Schritte
 
 1. [Eigene Instanz einrichten](../../README.md#lokaler-start). Bei der **Ersteinrichtung** [JSON, SQLite oder MySQL/MariaDB](../../README.md#speicherwahl-bei-einer-neuen-installation) wählen. Der Start mit SQLite benötigt keinen Datenbankserver.
@@ -11,7 +15,7 @@
 
 - Die [öffentliche GitHub-Pages-Demo](https://thomas-heisig.github.io/hybrid-cms/) zeigt fertige Seiten mit fiktiven Inhalten. Dort gibt es keinen Login, keine Redaktion und keine schreibende Datenbank.
 - Für Redaktion und Speicher braucht es PHP. Nur `public/` darf der Dokumentenstamm sein; `var/`, `app/`, `bin/` und Backups bleiben außerhalb.
-- Die [öffentliche Lese-API](../content-api.md) und [Schema.org-Daten](../structured-data.md) müssen bewusst eingerichtet werden. Sie veröffentlichen keine Entwürfe.
+- Die [öffentliche Lese-API](../api/content-api.md) und [Schema.org-Daten](../api/structured-data.md) müssen bewusst eingerichtet werden. Sie veröffentlichen keine Entwürfe.
 
 ## Häufige Fragen
 
@@ -21,4 +25,4 @@
 
 **Der Speicher soll gewechselt werden:** Die Auswahl nicht in `var/storage.json` umstellen. Ein sicherer Wechsel bestehender Daten zwischen Speichern ist noch nicht integriert; vor jedem Umzug Daten und Konfiguration getrennt sichern.
 
-Weitere Hilfe zu Medien, Suche und Rollen hier ergänzen, sobald diese Funktionen tatsächlich verfügbar sind. Geplantes steht in der [Roadmap](../TODO.md).
+Weitere Hilfe zu Medien, Suche und Rollen hier ergänzen, sobald diese Funktionen tatsächlich verfügbar sind. Geplantes steht in der [Roadmap](../roadmap/TODO.md).

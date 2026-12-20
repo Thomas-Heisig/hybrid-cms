@@ -14,7 +14,7 @@ Ein schlankes PHP-CMS für eigenständige Websites. Redaktion und öffentliche H
 - Bearbeitung über eine passwortgeschützte Redaktion; Entwürfe sind für Besucher nicht erreichbar. Eine ältere Formularversion überschreibt keine neuere Bearbeitung.
 - JSON, SQLite oder eine eigene MySQL-/MariaDB-Datenbank für Neuinstallationen. SQLite ist die Voreinstellung.
 - Statische GitHub-Pages-Demo aus der tatsächlichen öffentlichen PHP-Ansicht. Kein Redaktionszugriff auf Pages.
-- Optionale [öffentliche Lese-API](docs/content-api.md) und [Schema.org-JSON-LD mit kanonischen URLs](docs/structured-data.md). Beide greifen nur auf veröffentlichte Inhalte zu und sind standardmäßig aus.
+- Optionale [öffentliche Lese-API](docs/api/content-api.md) und [Schema.org-JSON-LD mit kanonischen URLs](docs/api/structured-data.md). Beide greifen nur auf veröffentlichte Inhalte zu und sind standardmäßig aus.
 
 ## Lokaler Start
 
@@ -72,16 +72,17 @@ Diese Optionen gelten für eine eigene PHP-Installation, nicht für die statisch
 
 | Einstellung in der PHP-Serverumgebung | Wirkung |
 | --- | --- |
-| `CMS_PUBLIC_API_ENABLED=1` | `GET` und `HEAD` auf `content-api-v1.php`. Liefert Titel, Kurztext und relative Seitenlinks öffentlicher Inhalte; filter- und seitenweise abrufbar. Keine Volltexte, Entwürfe, Schreibzugriffe oder Cookies. [API-Details](docs/content-api.md) |
-| `CMS_PUBLIC_BASE_URL=https://www.example.org/wissen/` | Optionaler kanonischer Link und Schema.org-JSON-LD für Startseite und veröffentlichte Detailseiten. Die Adresse kommt aus der Konfiguration, nicht aus Browser-Headern. [Schema.org-Details](docs/structured-data.md) |
+| `CMS_PUBLIC_API_ENABLED=1` | `GET` und `HEAD` auf `content-api-v1.php`. Liefert Titel, Kurztext und relative Seitenlinks öffentlicher Inhalte; filter- und seitenweise abrufbar. Keine Volltexte, Entwürfe, Schreibzugriffe oder Cookies. [API-Details](docs/api/content-api.md) |
+| `CMS_PUBLIC_BASE_URL=https://www.example.org/wissen/` | Optionaler kanonischer Link und Schema.org-JSON-LD für Startseite und veröffentlichte Detailseiten. Die Adresse kommt aus der Konfiguration, nicht aus Browser-Headern. [Schema.org-Details](docs/api/structured-data.md) |
 
 Diese Ausgaben verwenden dieselbe Veröffentlichungssicht wie die HTML-Website. Änderungen in der Redaktion brauchen keinen zusätzlichen Abgleich. Zurückgezogene Inhalte werden bei neuen Anfragen nicht mehr ausgeliefert; bereits anderweitig kopierte Inhalte lassen sich nicht zurückrufen.
 
 ## Dokumentation
 
 - [Dokumentationsübersicht](docs/README.md) und [Hilfe für Redaktion und Betrieb](docs/help/README.md)
-- [Roadmap und To-do](docs/TODO.md): priorisierte Aufgaben und vollständiger Funktionskatalog
-- [Website-Vergleich](docs/website-vergleich.md): Stärken der Referenzseiten und konkrete Anforderungen an das CMS
+- [Dokumentationsübersicht](docs/README.md)
+- [Roadmap und To-do](docs/roadmap/TODO.md): priorisierte Aufgaben und vollständiger Funktionskatalog
+- [Website-Vergleich](docs/roadmap/website-vergleich.md): Stärken der Referenzseiten und konkrete Anforderungen an das CMS
 
 ## Tests und Grenzen
 

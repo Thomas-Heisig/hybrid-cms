@@ -8,9 +8,9 @@ Diese nummerierten Aufgaben sind die **Umsetzungsreihenfolge**. Der Funktionskat
 
 ### P0 · Veröffentlichen und betreiben können
 
-- [x] **CMS-01 · Entwurfsvorschau.** Die Redaktion sieht die gespeicherte Entwurfsfassung im echten Seitenlayout. Ohne gültige Sitzung, bei veralteter Fassung oder nach Veröffentlichung liefert die geschützte Route nur 404. Öffnen ist ein lese-only Vorgang. Öffentliche HTML-, API-, Schema.org- und statische Demo-Ausgaben filtern Entwürfe; Suche ist noch nicht implementiert. [Spec & Abnahme](cms-01-entwurfsvorschau.md), [Nutzungsanleitung](cms-01-readme.md).
-- [x] **CMS-02 · Barrierefreiheitscheck vor Freigabe.** Überschriftenfolge, Linktexte sowie informative und dekorative Bilder im Editor prüfen. **Abnahme:** Ein informatives Bild ohne Alt-Text wird vor Veröffentlichung beanstandet; ein bewusst dekoratives Bild wird mit `alt=""` ausgegeben. Hinweise sind per Tastatur erreichbar; Mobilansicht und Fokus werden manuell geprüft. [Checkliste](freigabecheck.md), [Nutzungsanleitung](freigabecheck-readme.md).
-- [x] **CMS-03 · Typen, Themen und Beziehungen.** Leistungen, Referenzen, Projekte, Kapitel, Quellen und Themen als ID-verknüpfte Datensätze; Zurückziehen blendet sie sofort aus dynamischen HTML-, API- und Schema.org-Ausgaben aus, ohne Editor-Beziehungen zu löschen. Die statische Demo prüft den Ausschluss beim nächsten Build. Suche und ein allgemeiner Produktions-Export sind noch nicht vorhanden. [Spec & Abnahme](cms-03-typen-themen-beziehungen.md), [Nutzungsanleitung](cms-03-readme.md).
+- [x] **CMS-01 · Entwurfsvorschau.** Die Redaktion sieht die gespeicherte Entwurfsfassung im echten Seitenlayout. Ohne gültige Sitzung, bei veralteter Fassung oder nach Veröffentlichung liefert die geschützte Route nur 404. Öffnen ist ein lese-only Vorgang. Öffentliche HTML-, API-, Schema.org- und statische Demo-Ausgaben filtern Entwürfe; Suche ist noch nicht implementiert. [Spec & Abnahme](../features/cms-01/cms-01-entwurfsvorschau.md), [Nutzungsanleitung](../features/cms-01/cms-01-readme.md).
+- [x] **CMS-02 · Barrierefreiheitscheck vor Freigabe.** Überschriftenfolge, Linktexte sowie informative und dekorative Bilder im Editor prüfen. **Abnahme:** Ein informatives Bild ohne Alt-Text wird vor Veröffentlichung beanstandet; ein bewusst dekoratives Bild wird mit `alt=""` ausgegeben. Hinweise sind per Tastatur erreichbar; Mobilansicht und Fokus werden manuell geprüft. [Checkliste](../help/freigabecheck.md), [Nutzungsanleitung](../features/cms-02/cms-02-readme.md).
+- [x] **CMS-03 · Typen, Themen und Beziehungen.** Leistungen, Referenzen, Projekte, Kapitel, Quellen und Themen als ID-verknüpfte Datensätze; Zurückziehen blendet sie sofort aus dynamischen HTML-, API- und Schema.org-Ausgaben aus, ohne Editor-Beziehungen zu löschen. Die statische Demo prüft den Ausschluss beim nächsten Build. Suche und ein allgemeiner Produktions-Export sind noch nicht vorhanden. [Spec & Abnahme](../features/cms-03/cms-03-typen-themen-beziehungen.md), [Nutzungsanleitung](../features/cms-03/cms-03-readme.md).
 - [ ] **CMS-04 · Fassungen vergleichen und wiederherstellen.** Beim Speichern Fassungen mit Datum und Änderung speichern; ältere Fassung vergleichen und als Entwurf wiederherstellen. **Abnahme:** Eine Wiederherstellung ändert weder die aktuelle öffentliche Fassung noch überschreibt sie zwischenzeitliche Bearbeitungen.
 - [ ] **CMS-05 · Alte Adressen behalten.** Slug-Änderungen und übernommene WordPress-Pfade über eine Redirect-Liste verwalten. **Abnahme:** Eine alte Adresse führt mit einem 301 ohne Schleife oder Kette zum veröffentlichten Ziel. Ist das Ziel privat oder zurückgezogen, wird kein Inhalt offengelegt.
 - [ ] **CMS-06 · Sicherung, Wiederherstellung und Speicherwechsel.** Konfiguration und freigegebenen Sicherungsumfang dokumentieren; JSON, SQLite und MariaDB über einen versionierten, getrennten Import/Export verbinden. **Abnahme:** Ein Testbestand lässt sich mit gleicher Datensatzanzahl, Beziehungen und Status in einer neuen Instanz wiederherstellen. Die Prüfung meldet Lücken vor der Umschaltung. Das Original bleibt unangetastet; es gibt keinen stillen Fallback.
@@ -53,7 +53,7 @@ Diese nummerierten Aufgaben sind die **Umsetzungsreihenfolge**. Der Funktionskat
 ## 2. Architektur & Ausspielung
 
 - [x] Hybriden Einstieg umsetzen: serverseitiges HTML, optionale öffentliche REST-Lese-API und statische Lese-Demo aus derselben Anwendung. Die Demo nutzt separate, fiktive Daten.
-- [x] [REST-Lese-API v1](content-api.md): freigegebene Metadaten, Seitenfilter und begrenzte Abfragen; standardmäßig deaktiviert.
+- [x] [REST-Lese-API v1](../api/content-api.md): freigegebene Metadaten, Seitenfilter und begrenzte Abfragen; standardmäßig deaktiviert.
 - [ ] Optional: API-Vertrag dokumentieren (z. B. OpenAPI) und stabile Client-Integration ergänzen; GraphQL erst bei einem konkreten Bedarf. Schreib-API erst nach Rollen, Audit und Freigabe.
 - [ ] Webhooks, SDKs und eine CLI für redaktionelle und Integrationsaufgaben ergänzen. Vorhanden sind nur Installations- und Passwort-CLI-Befehle.
 - [ ] Inhalte für weitere Kanäle wie Apps, Kiosk, E-Commerce, Newsletter und Social Media ausspielbar machen.
@@ -90,7 +90,7 @@ Diese nummerierten Aufgaben sind die **Umsetzungsreihenfolge**. Der Funktionskat
 
 ## 6. SEO, Barrierefreiheit & Performance
 
-- [x] [Schema.org-JSON-LD und Canonical-URLs](structured-data.md) aus veröffentlichten CMS-Inhalten; ohne konfigurierte HTTPS-Basisadresse aus.
+- [x] [Schema.org-JSON-LD und Canonical-URLs](../api/structured-data.md) aus veröffentlichten CMS-Inhalten; ohne konfigurierte HTTPS-Basisadresse aus.
 - [ ] Schema.org je Inhaltstyp erweitern; strukturierte Felder nachvollziehbar pflegen und mit dem HTML abgleichen.
 - [ ] Sitemap, robots.txt und Open Graph ergänzen; kanonische URLs sind auch unter Content-Modellierung & Redaktion erfasst.
 - [ ] WCAG-Unterstützung, Alt-Text-Pflichtfelder und Accessibility-Checker bereitstellen.
@@ -152,5 +152,5 @@ Diese nummerierten Aufgaben sind die **Umsetzungsreihenfolge**. Der Funktionskat
 - [ ] Staging- und Produktionsumgebungen definieren und betreiben.
 - [ ] Container/Kubernetes, horizontale Skalierung und Multi-Region-Betrieb unterstützen.
 - [ ] Monitoring, Logging, APM und Uptime/SLA etablieren.
-- [x] [Dokumentationsverzeichnis](README.md) mit [Hilfe](help/README.md), Website-Vergleich und Roadmap anlegen.
+- [x] [Dokumentationsverzeichnis](../README.md) mit [Hilfe](../help/README.md), Website-Vergleich und Roadmap anlegen.
 - [ ] Redaktionelle Hilfen, bebilderte Bedienwege, Fehlerdiagnose und Support-/Beitragsleitfäden ausbauen.
