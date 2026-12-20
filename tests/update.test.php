@@ -13,9 +13,10 @@ function assertUpdate(bool $condition, string $message): void
     }
 }
 
-function updateCli(string $root, array $arguments): array
+function updateCli(string $root, array $arguments, array $phpOptions = []): array
 {
-    $process = proc_open(array_merge([PHP_BINARY, $root . DIRECTORY_SEPARATOR . 'bin' . DIRECTORY_SEPARATOR . 'update.php'], $arguments),
+    $process = proc_open(array_merge([PHP_BINARY], $phpOptions,
+        [$root . DIRECTORY_SEPARATOR . 'bin' . DIRECTORY_SEPARATOR . 'update.php'], $arguments),
         [0=>['pipe', 'r'], 1=>['pipe', 'w'], 2=>['pipe', 'w']], $pipes, $root);
     if (!is_resource($process)) { throw new RuntimeException('CLI-Fixture konnte nicht gestartet werden.'); }
     fclose($pipes[0]);
@@ -100,6 +101,14 @@ try {
         'Update-Prüfung erkennt den verfügbaren Commit nicht.');
     assertUpdate($calls[1] === [['ls-remote', '--exit-code', REPOSITORY_URL, 'refs/heads/main', 'refs/heads/main^{}'], true],
         'Die Prüfung muss ausschließlich die konfigurierte Quelle und Referenz abfragen.');
+    [$status, , $error] = updateCli($root, ['--check'], ['-d', 'disable_functions=proc_open']);
+    assertUpdate($status === 1 && str_contains($error, 'Git-Prozesse'),
+        'Deaktivierte Prozessfunktionen müssen einen klaren Fehler liefern.');
+    $networkError = new UpdateChecker($root, static function (array $arguments, bool $remote) use ($current): string {
+        if ($remote) { throw new RuntimeException('Die Repository-Abfrage ist fehlgeschlagen.'); }
+        return $current . "\n";
+    });
+    assertUpdate($networkError->check()['status'] === 'failed', 'Netzwerkfehler dürfen nicht verschwiegen werden.');
 
     $calls = [];
     $config['repository_url'] = 'https://name:SECRET@example.invalid/repository.git';

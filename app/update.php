@@ -239,6 +239,10 @@ final class UpdateChecker
     private function runGit(array $arguments, bool $remote): string
     {
         $private = $this->privateDirectory();
+        if (!function_exists('proc_open') || !function_exists('proc_get_status')
+            || !function_exists('proc_terminate') || !function_exists('proc_close')) {
+            throw new \RuntimeException('Git-Prozesse sind in dieser PHP-Installation nicht verfügbar.');
+        }
         if ($remote && (file_exists($private . DIRECTORY_SEPARATOR . '.git') || is_link($private . DIRECTORY_SEPARATOR . '.git'))) {
             throw new \RuntimeException('Der isolierte Git-Aufruf kann nicht sicher gestartet werden.');
         }

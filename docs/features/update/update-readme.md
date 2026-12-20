@@ -35,7 +35,8 @@ Repository zusätzlich auf den referenzierten Commit geprüft.
 ## Prüfung, Anwendung und Wiederherstellung
 
 - Die Prüfung zeigt den lokalen Git-Commit und den verfügbaren Commit an.
-  Sie erfordert Git und einen Git-Checkout; nicht eingecheckte Änderungen
+  Sie erfordert Git, einen Git-Checkout und in PHP aktivierte
+  Prozessfunktionen wie `proc_open`; nicht eingecheckte Änderungen
   werden dabei nicht als eigener Stand berücksichtigt. Eine
   Änderungszusammenfassung ist noch nicht verfügbar. Netzwerkfehler werden
   gemeldet.
