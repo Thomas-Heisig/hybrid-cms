@@ -170,7 +170,7 @@ function validateBackupRedirects(array $redirects, array &$problems): void
     }
 }
 
-function validateBackup(array $backup): array
+function validateBackup(array $backup, bool $externalMediaFiles = false): array
 {
     $problems = [];
     validateBackupHeader($backup, $problems);
@@ -204,13 +204,17 @@ function validateBackup(array $backup): array
     $mediaFiles = $backup['data']['media_files'] ?? null;
     if (($backup['schema_version'] ?? null) === SCHEMA_VERSION) {
         try {
-            if (!is_array($mediaState) || !is_array($mediaFiles) || !array_is_list($mediaFiles)) {
+            if (!is_array($mediaState) || ($externalMediaFiles
+                ? array_key_exists('media_files', $backup['data'] ?? [])
+                : (!is_array($mediaFiles) || !array_is_list($mediaFiles)))) {
                 throw new \InvalidArgumentException();
             }
             \HybridCms\Media\normalizeState($mediaState);
-            \HybridCms\Media\validateFileBundle($mediaState, $mediaFiles);
+            if (!$externalMediaFiles) {
+                \HybridCms\Media\validateFileBundle($mediaState, $mediaFiles);
+            }
         } catch (\Throwable) {
-            addBackupProblem($problems, 'CMS-09-Mediendaten oder eingebettete Dateien sind ungültig.', BACKUP_INVALID_RESTORE);
+            addBackupProblem($problems, 'CMS-09-Mediendaten oder externe Dateien sind ungültig.', BACKUP_INVALID_RESTORE);
         }
     } elseif ($mediaState !== null || $mediaFiles !== null) {
         addBackupProblem($problems, 'CMS-09-Medien in einem älteren Backupformat sind nicht zulässig.', BACKUP_INVALID_RESTORE);
@@ -289,9 +293,9 @@ function exportBackup(\StarterStorage $store, array $options = []): array
     return $backup;
 }
 
-function assertValidBackup(array $backup): array
+function assertValidBackup(array $backup, bool $externalMediaFiles = false): array
 {
-    $validation = validateBackup($backup);
+    $validation = validateBackup($backup, $externalMediaFiles);
     if (!$validation['valid']) {
         throw new BackupValidationException('Backup-Prüfung fehlgeschlagen: ' . implode(' ', array_column($validation['problems'], 'message')));
     }
@@ -300,8 +304,18 @@ function assertValidBackup(array $backup): array
 
 function importBackup(\StarterStorage $store, array $backup, array $options = []): array
 {
-    assertValidBackup($backup);
-    if (($options['target_must_be_empty'] ?? true) !== true) {
+    $replaceExisting = ($options['replace_existing'] ?? false) === true;
+    $externalMediaDirectory = $options['external_media_directory'] ?? null;
+    if ($externalMediaDirectory !== null &&
+        (!is_string($externalMediaDirectory) || $externalMediaDirectory === '')) {
+        throw new BackupFileException('Das externe Medienverzeichnis ist ungültig.');
+    }
+    $externalMediaFiles = is_string($externalMediaDirectory);
+    if ($replaceExisting && (!$externalMediaFiles || ($options['demo_must_be_empty'] ?? false) === true)) {
+        throw new BackupTargetException('Nur eine geprüfte CMS-Vollsicherung darf vorhandene Daten ersetzen.');
+    }
+    assertValidBackup($backup, $externalMediaFiles);
+    if (!$replaceExisting && ($options['target_must_be_empty'] ?? true) !== true) {
         throw new BackupTargetException('Die Wiederherstellung benötigt eine bestätigte neue oder leere Zielinstanz.');
     }
     $backup['data'] = canonicalBackupData(array_intersect_key($backup['data'], array_flip([
@@ -309,15 +323,91 @@ function importBackup(\StarterStorage $store, array $backup, array $options = []
     ])));
     if ($backup['schema_version'] === 1) {
         $backup['data'] = hydrateLegacyStructuredBackup($backup['data']);
+        $backup['schema_version'] = 2;
     }
+    $previousMediaState = $replaceExisting ? $store->mediaState() : null;
+    $sourceMediaKeys = $replaceExisting ? rekeyBackupMedia($backup['data']) : [];
+    assertValidBackup($backup, $externalMediaFiles);
     if (($backup['data']['calculator_state'] ?? []) !== [] && $store->optionalCalculatorState() === null) {
         $store->migrateCalculators();
     }
+    $createdMediaFiles = [];
     if (isset($backup['data']['media_state'])) {
         if ($store->mediaState() === null) { $store->migrateMedia(); }
-        \HybridCms\Media\restoreFiles($store, $backup['data']['media_state'], $backup['data']['media_files']);
+        if ($externalMediaFiles) {
+            $createdMediaFiles = \HybridCms\Media\restoreFilesFromDirectory(
+                $store,
+                $backup['data']['media_state'],
+                $externalMediaDirectory,
+                $sourceMediaKeys,
+            );
+        } else {
+            $createdMediaFiles = \HybridCms\Media\restoreFiles(
+                $store,
+                $backup['data']['media_state'],
+                $backup['data']['media_files'],
+            );
+        }
     }
-    return $store->restoreSnapshot($backup, $options);
+    try {
+        $result = $store->restoreSnapshot($backup, $options);
+    } catch (\Throwable $error) {
+        \HybridCms\Media\removeCreatedFiles($store, $createdMediaFiles);
+        throw $error;
+    }
+    if ($replaceExisting && $previousMediaState !== null) {
+        $cleanupWarnings = \HybridCms\Media\removeStateFiles($store, $previousMediaState);
+        if ($cleanupWarnings !== []) { $result['cleanup_warnings'] = $cleanupWarnings; }
+    }
+    return $result;
+}
+
+function rekeyBackupMedia(array &$data): array
+{
+    if (!isset($data['media_state'])) { return []; }
+    if (($data['media_state']['items'] ?? []) === [] && ($data['media_state']['versions'] ?? []) === []) {
+        return [];
+    }
+    $state = \HybridCms\Media\normalizeState($data['media_state']);
+    $sourceToTarget = [];
+    $targetToSource = [];
+    $itemKeys = [];
+    foreach ($state['items'] as &$item) {
+        $sourceKey = $item['storageKey'];
+        $targetKey = bin2hex(random_bytes(16));
+        while (isset($targetToSource[$targetKey])) { $targetKey = bin2hex(random_bytes(16)); }
+        $sourceToTarget[$sourceKey] = $targetKey;
+        $targetToSource[$targetKey] = $sourceKey;
+        $itemKeys[$item['id']] = $targetKey;
+        $item = rekeyMediaItem($item, $targetKey);
+    }
+    unset($item);
+    foreach ($state['versions'] as &$version) {
+        $targetKey = $itemKeys[$version['media_id']] ?? null;
+        if (is_string($targetKey)) {
+            $version['snapshot'] = rekeyMediaItem($version['snapshot'], $targetKey);
+        }
+    }
+    unset($version);
+    $data['media_state'] = $state;
+    if (isset($data['media_files'])) {
+        foreach ($data['media_files'] as &$entry) {
+            $entry['storage_key'] = $sourceToTarget[$entry['storage_key']] ?? $entry['storage_key'];
+        }
+        unset($entry);
+    }
+    return $targetToSource;
+}
+
+function rekeyMediaItem(array $item, string $storageKey): array
+{
+    $item['storageKey'] = $storageKey;
+    $item['path'] = 'media/' . $storageKey . '/' . basename($item['path']);
+    foreach ($item['variants'] as &$variant) {
+        $variant['path'] = 'media/' . $storageKey . '/' . basename($variant['path']);
+    }
+    unset($variant);
+    return $item;
 }
 
 function switchStorage(string $target): array

@@ -991,28 +991,38 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
 
     public function restoreSnapshot(array $backup, array $options): array
     {
-        return $this->access(true, static function(array &$s) use ($backup, $options): array {
+        $replaceExisting = ($options['replace_existing'] ?? false) === true;
+        if ($replaceExisting && ($options['demo_must_be_empty'] ?? false) === true) {
+            throw new InvalidArgumentException('Beispieldaten dürfen vorhandene Daten nicht ersetzen.');
+        }
+        return $this->access(true, static function(array &$s) use ($backup, $replaceExisting): array {
             $hasContent = count($s['content']) > 0 || count($s['structured_content'] ?? []) > 0 ||
                 count($s['cms_versions'] ?? []) > 0 || count($s['cms_working_drafts'] ?? []) > 0 ||
                 count($s['cms_redirects'] ?? []) > 0 || count($s['structured_relations'] ?? []) > 0 ||
                 count($s['cms_structured_versions'] ?? []) > 0 ||
                 count($s['cms_media']['items'] ?? []) > 0 ||
-                count($s['cms_media']['versions'] ?? []) > 0;
-            if ($hasContent) {
+                count($s['cms_media']['versions'] ?? []) > 0 ||
+                !empty($s['cms_plugins']['plugins']) ||
+                (($s['cms_calculators']['revision'] ?? 0) !== 0 ||
+                    !empty($s['cms_calculators']['definitions']));
+            if ($hasContent && !$replaceExisting) {
                 throw new InvalidArgumentException('Das Ziel ist nicht leer; Wiederherstellung wurde abgebrochen.');
             }
-            if (($options['demo_must_be_empty'] ?? false) === true &&
-                (!empty($s['cms_plugins']['plugins']) || !empty($s['cms_calculators']['definitions']) ||
-                    ($s['cms_calculators']['revision'] ?? 0) !== 0)) {
-                throw new InvalidArgumentException('Das Ziel enthält Erweiterungs- oder Rechnerdaten.');
-            }
             $data = $backup['data'] ?? [];
+            if ($replaceExisting) {
+                $s['cms_plugins'] = ['schema'=>1,'plugins'=>[]];
+                $s['cms_calculators'] = ['revision'=>0,'definitions'=>[]];
+                $s['cms_media'] = ['revision'=>0,'next_id'=>1,'items'=>[],'versions'=>[]];
+                $s['structured_relations'] = [];
+                $s['cms_structured_versions'] = [];
+            }
             if (($data['plugin_state'] ?? []) !== []) {
-                if (!empty($s['cms_plugins']['plugins'])) { throw new InvalidArgumentException('Das Ziel enthält Erweiterungen.'); }
+                if (!$replaceExisting && !empty($s['cms_plugins']['plugins'])) { throw new InvalidArgumentException('Das Ziel enthält Erweiterungen.'); }
                 $s['cms_plugins'] = $data['plugin_state'][0]['state'];
             }
             if (($data['calculator_state'] ?? []) !== []) {
-                if (isset($s['cms_calculators']) && ($s['cms_calculators']['revision'] !== 0 || $s['cms_calculators']['definitions'] !== [])) {
+                if (!$replaceExisting && isset($s['cms_calculators']) &&
+                    ($s['cms_calculators']['revision'] !== 0 || $s['cms_calculators']['definitions'] !== [])) {
                     throw new InvalidArgumentException('Das Ziel enthält Rechnerdaten.');
                 }
                 $s['cms_calculators'] = $data['calculator_state'][0]['state'];
@@ -2204,33 +2214,64 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
 
     public function restoreSnapshot(array $backup, array $options): array
     {
-        return $this->write(function(array $state) use ($backup, $options): array {
+        $replaceExisting = ($options['replace_existing'] ?? false) === true;
+        if ($replaceExisting && ($options['demo_must_be_empty'] ?? false) === true) {
+            throw new InvalidArgumentException('Beispieldaten dürfen vorhandene Daten nicht ersetzen.');
+        }
+        return $this->write(function(array $state) use ($backup, $replaceExisting): array {
             self::requireBackupSchema($state);
             // MariaDB DDL implicitly commits; restore never alters schema.
             if ((int)$state['schema_version'] < 5) { throw new StorageValidationException(STORAGE_STRUCTURED_MIGRATION_REQUIRED); }
-            foreach (['content','cms_structured_content','cms_structured_relations',
-                      'cms_content_versions','cms_working_drafts','cms_redirects',
-                      'cms_structured_versions','cms_structured_public','cms_structured_public_edges'] as $table) {
-                if ($this->pdo->query('SELECT 1 FROM ' . $table . ' LIMIT 1')->fetchColumn() !== false) {
-                    throw new InvalidArgumentException('Das Ziel ist nicht leer; Wiederherstellung wurde abgebrochen.');
-                }
-            }
-            if (($options['demo_must_be_empty'] ?? false) === true) {
-                $media = $this->mediaState();
-                $plugins = $this->pluginState();
-                $calculator = $this->optionalCalculatorState();
-                if (!empty($media['items']) || !empty($media['versions']) || !empty($plugins['plugins']) ||
-                    !empty($calculator['definitions']) || ($calculator['revision'] ?? 0) !== 0) {
-                    throw new InvalidArgumentException('Das Ziel enthält Medien, Erweiterungen oder Rechnerdaten.');
-                }
-            }
             $data = $backup['data'];
+            if ($replaceExisting) {
+                foreach ([
+                    'cms_structured_public_edges','cms_structured_public','cms_structured_relations',
+                    'cms_working_drafts','cms_content_versions','cms_structured_versions',
+                    'cms_structured_content','cms_redirects','content',
+                ] as $table) {
+                    $this->pdo->exec('DELETE FROM ' . $table);
+                }
+                if ($this->tableExists('cms_media_state')) {
+                    $emptyMedia = ['revision'=>0,'next_id'=>1,'items'=>[],'versions'=>[]];
+                    $query = $this->pdo->prepare('UPDATE cms_media_state SET revision=0,payload=? WHERE id=1');
+                    $query->execute([json_encode($emptyMedia, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]);
+                }
+                if ($this->tableExists('cms_plugin_state')) {
+                    $query = $this->pdo->prepare('UPDATE cms_plugin_state SET payload=? WHERE id=1');
+                    $query->execute([json_encode(['schema'=>1,'plugins'=>[]], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]);
+                }
+                if ($this->tableExists('cms_calculators')) {
+                    $query = $this->pdo->prepare('UPDATE cms_calculators SET revision=0,definitions=? WHERE id=1');
+                    $query->execute([starterCalculatorPayload([])]);
+                }
+            } else {
+                foreach (['content','cms_structured_content','cms_structured_relations',
+                          'cms_content_versions','cms_working_drafts','cms_redirects',
+                          'cms_structured_versions','cms_structured_public','cms_structured_public_edges'] as $table) {
+                    if ($this->pdo->query('SELECT 1 FROM ' . $table . ' LIMIT 1')->fetchColumn() !== false) {
+                        throw new InvalidArgumentException('Das Ziel ist nicht leer; Wiederherstellung wurde abgebrochen.');
+                    }
+                }
+                $currentMedia = $this->mediaState();
+                if ($currentMedia !== null && ($currentMedia['items'] !== [] || $currentMedia['versions'] !== [])) {
+                    throw new InvalidArgumentException('Das Ziel enthält bereits Medien.');
+                }
+                $currentPlugins = $this->pluginState();
+                if ($currentPlugins !== null && $currentPlugins['plugins'] !== []) {
+                    throw new InvalidArgumentException('Das Ziel enthält Erweiterungen.');
+                }
+                $currentCalculators = $this->optionalCalculatorState();
+                if ($currentCalculators !== null &&
+                    ($currentCalculators['revision'] !== 0 || $currentCalculators['definitions'] !== [])) {
+                    throw new InvalidArgumentException('Das Ziel enthält Rechnerdaten.');
+                }
+            }
             if (isset($data['media_state'])) {
                 if (!$this->tableExists('cms_media_state')) {
                     throw new StorageException('CMS-09-Medienbibliothek nicht vorbereitet.');
                 }
                 $currentMedia = $this->mediaState();
-                if ($currentMedia !== null && $currentMedia['items'] !== []) {
+                if (!$replaceExisting && $currentMedia !== null && $currentMedia['items'] !== []) {
                     throw new InvalidArgumentException('Das Ziel enthält bereits Medien.');
                 }
                 $mediaState = starterMediaState($data['media_state']);
@@ -2240,14 +2281,16 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
             if (($data['plugin_state'] ?? []) !== []) {
                 $current = $this->pluginState();
                 if ($current === null) { throw new StorageException('Bitte zuerst bin/migrate-plugins.php ausführen.'); }
-                if ($current['plugins'] !== []) { throw new InvalidArgumentException('Das Ziel enthält Erweiterungen.'); }
+                if (!$replaceExisting && $current['plugins'] !== []) { throw new InvalidArgumentException('Das Ziel enthält Erweiterungen.'); }
                 $update = $this->pdo->prepare('UPDATE cms_plugin_state SET payload=? WHERE id=1');
                 $update->execute([json_encode($data['plugin_state'][0]['state'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]);
             }
             if (($data['calculator_state'] ?? []) !== []) {
                 $current = $this->optionalCalculatorState();
                 if ($current === null) { throw new StorageException('Bitte zuerst bin/migrate-cms17.php ausführen.'); }
-                if ($current['revision'] !== 0 || $current['definitions'] !== []) { throw new InvalidArgumentException('Das Ziel enthält Rechnerdaten.'); }
+                if (!$replaceExisting && ($current['revision'] !== 0 || $current['definitions'] !== [])) {
+                    throw new InvalidArgumentException('Das Ziel enthält Rechnerdaten.');
+                }
                 $calculator = $data['calculator_state'][0]['state'];
                 $update = $this->pdo->prepare('UPDATE cms_calculators SET revision=?,definitions=? WHERE id=1');
                 $update->execute([$calculator['revision'], starterCalculatorPayload($calculator['definitions'])]);
