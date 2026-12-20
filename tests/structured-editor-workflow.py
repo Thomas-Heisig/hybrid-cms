@@ -22,7 +22,7 @@ SLUG = "synthetic-structured-reference"
 
 
 def stage(browser, item_id, title, *, slug=SLUG, kind="reference", summary="", text="",
-          topic=None, project=None):
+          topic=None, project=None, image="", target=""):
     page = f"admin.php?strukturiert={item_id}"
     document = browser.request(page)
     check(document[0] == 200 and 'name="structured_title"' in document[1], "Structured editor did not open")
@@ -30,6 +30,7 @@ def stage(browser, item_id, title, *, slug=SLUG, kind="reference", summary="", t
             "structured_version":revision(document) if item_id else 0,
             "structured_title":title, "structured_slug":slug, "structured_type":kind,
             "structured_summary":summary, "structured_body":text,
+            "structured_image":image, "structured_target":target,
             # The legacy dropdown value must not publish the save-draft operation.
             "structured_status":"published"}
     if topic is not None:
@@ -104,7 +105,8 @@ def suite(root, sessions, env, php, backend):
         filtered = admin.request("admin.php?bereich=struktur&struktur_suche=projekt")
         check(filtered[0] == 200 and "Datensätze (1 von 3)" in filtered[1] and "Shared project" in filtered[1],
               "Editor search does not use localized type labels")
-        item_id = stage(admin, 0, PUBLIC_A, summary="First released summary", text="First released body", topic=topic_a)
+        item_id = stage(admin, 0, PUBLIC_A, summary="First released summary", text="First released body", topic=topic_a,
+                        image="assets/images/editor-public.jpg", target="structured-project")
         path = f"admin.php?strukturiert={item_id}"
         verify_public(guest, item_id)
         csrf_denied = admin.request(path, {"action":"publish-structured", "structured_id":item_id,
@@ -117,9 +119,14 @@ def suite(root, sessions, env, php, backend):
         verify_public(guest, item_id)
         post(admin, path, item_id, "publish-structured")
         verify_public(guest, item_id, PUBLIC_A, "a")
+        catalog = guest.request("structured.php?type=reference&topic=structured-topic-a")
+        check('src="assets/images/editor-public.jpg"' in catalog[1]
+              and 'href="structured.php?slug=structured-project"' in catalog[1],
+              "The editor did not publish the image and internal target.")
 
         stage(admin, item_id, WORKING_B, summary="Another working summary", text="Another working body",
-              topic=topic_b, project=project)
+              topic=topic_b, project=project, image="assets/images/editor-draft.jpg",
+              target="https://example.test/editor-draft")
         after_b = admin.request(path)
         versions = {int(number): int(identifier) for number, identifier in HISTORY.findall(after_b[1])}
         b_version = versions[revision(after_b)]
@@ -128,6 +135,10 @@ def suite(root, sessions, env, php, backend):
               and 'name="relations[partOf][]" value="' + str(project) + '" checked' in after_b[1]
               and "öffentliche Fassung" in after_b[1], "Working fields/relationships are not editable")
         verify_public(guest, item_id, PUBLIC_A, "a")
+        catalog = guest.request("structured.php?type=reference")
+        check("editor-public.jpg" in catalog[1] and "editor-draft.jpg" not in catalog[1]
+              and "example.test/editor-draft" not in catalog[1],
+              "Draft card fields leaked before publication.")
 
         stage(admin, item_id, WORKING_C, summary="The newest working summary", text="The newest working body", topic=topic_a)
         after_c = admin.request(path)
@@ -152,12 +163,18 @@ def suite(root, sessions, env, php, backend):
         post(admin, path, item_id, "restore-structured-version", version_id=b_version)
         restored = admin.request(path)
         check(revision(restored) == revision(after_c) + 1 and WORKING_B in restored[1]
+              and 'value="assets/images/editor-draft.jpg"' in restored[1]
+              and 'value="https://example.test/editor-draft"' in restored[1]
               and 'name="relations[belongsTo][]" value="' + str(topic_b) + '" checked' in restored[1]
               and 'name="relations[partOf][]" value="' + str(project) + '" checked' in restored[1],
               "Restore is not a new working revision with the old relations")
         verify_public(guest, item_id, PUBLIC_A, "a")
         post(admin, path, item_id, "publish-structured")
         verify_public(guest, item_id, WORKING_B, "b")
+        catalog = guest.request("structured.php?type=reference&topic=structured-topic-b")
+        check('src="assets/images/editor-draft.jpg"' in catalog[1]
+              and 'href="https://example.test/editor-draft" rel="noopener"' in catalog[1],
+              "Restored card fields were not published.")
         post(admin, path, item_id, "withdraw-structured")
         verify_public(guest, item_id)
         final = admin.request(path)

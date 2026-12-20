@@ -95,7 +95,7 @@ try {
         if (($typeName !== null && ($type === null || !isset(publicContentTypeLabels()[$type->value]))) || !$validTopic) {
             http_response_code(400);
             starterPage('Ungültige Auswahl');
-            echo '<h1>Ungültige Auswahl</h1><p class="public-empty"><strong>Der Inhaltstyp ist nicht verfügbar.</strong><a href="structured.php">Alle Inhalte anzeigen</a></p>';
+            echo '<h1>Ungültige Auswahl</h1><p class="public-empty"><strong>Der Inhaltstyp oder das Thema ist nicht verfügbar.</strong><a href="structured.php">Alle Inhalte anzeigen</a></p>';
         } else {
             $items = array_values(array_filter(
                 $store->structuredItems(true, $type),

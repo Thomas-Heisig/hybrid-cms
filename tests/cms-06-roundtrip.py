@@ -85,6 +85,10 @@ def assert_visible(guest):
     project = guest.request("topics.php?slug=theme-one")
     check(project[0] == 200 and "Shared reference fixture" in project[1] and STRUCTURED_PRIVATE not in project[1],
           "Public relationship or published revision disconnected")
+    catalog = guest.request("structured.php?type=reference")
+    check(catalog[0] == 200 and 'src="assets/images/reference.jpg"' in catalog[1]
+          and "backup-draft.jpg" not in catalog[1] and "example.test/backup-draft" not in catalog[1],
+          "Backup restore changed the public image or exposed the working card.")
 
 
 def admin_export(admin, **options):
@@ -132,7 +136,10 @@ def assert_portable(backup):
     working = next(row for row in data["structured_content"] if row["slug"] == "shared-reference")
     pinned = next(v for v in data["structured_versions"] if v["id"] == working["published_version_id"])
     check(working["status"] == "draft" and STRUCTURED_PRIVATE in working["body"]
+          and working["image"] == "assets/images/backup-draft.jpg"
+          and working["target"] == "https://example.test/backup-draft"
           and pinned["snapshot"]["title"] == "Shared reference fixture"
+          and pinned["snapshot"]["image"] == "assets/images/reference.jpg"
           and len(pinned["snapshot"]["relations"]) == 3,
           "Portable backup lost the structured working draft or published relations")
 

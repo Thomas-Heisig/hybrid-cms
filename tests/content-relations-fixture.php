@@ -45,6 +45,7 @@ if (($argv[1] ?? '') === 'backup-private-edit') {
     $store->saveStructuredItem($id, $version, [
         'slug'=>'shared-reference', 'title'=>'Private reassignment', 'summary'=>'',
         'body'=>'STRUCTURED_WORKING_BACKUP_MARKER', 'type'=>'reference', 'status'=>'draft',
+        'image'=>'assets/images/backup-draft.jpg', 'target'=>'https://example.test/backup-draft',
     ], ['belongsTo'=>[(int)$argv[3]], 'cites'=>[(int)$argv[4]], 'relatedTo'=>[(int)$argv[5]]]);
     exit;
 }

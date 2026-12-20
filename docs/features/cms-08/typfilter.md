@@ -1,9 +1,10 @@
-# CMS-08 · Öffentliche Inhalte nach Typ filtern
+# CMS-08 · Öffentlicher Katalog
 
-Dieser erste Teil verwendet die bereits vorhandenen Karten, Inhaltstypen und veröffentlichten Fassungen. Er benötigt keine Migration und keine Änderung am Inhaltsspeicher.
+Der PHP-Katalog verwendet strukturierte Inhalte, ihre veröffentlichten Fassungen und Themenbeziehungen. Eine Datenbankmigration ist nicht nötig; ältere Fassungen ohne Kartenfelder bleiben verwendbar.
 
-1. Öffentlich **Inhalte** öffnen. In einer PHP-Installation ist das `structured.php`, in der [Lese-Demo](https://thomas-heisig.github.io/hybrid-cms/inhalte.html) eine statische Seite.
-2. **Leistungen**, **Referenzen**, **Projekte**, **Kapitel** oder **Quellen** wählen. Die Trefferzahl bezieht sich nur auf die sichtbaren Karten. Jede Karte führt zur zugehörigen Detailseite.
-3. Ist die Auswahl leer, einen anderen Typ wählen oder mit **Alle anzeigen** zurückkehren. **Themen** bleibt eine eigene Übersicht. Klassische Beiträge und Seiten sind nicht Teil dieses Typfilters.
+1. In der Redaktion einen strukturierten Datensatz bearbeiten und bei Bedarf ein **Kartenbild** und ein **Kartenziel** eintragen. Das Bild ist dekorativ und wird mit leerem Alt-Text ausgegeben. Erlaubt sind lokale Rasterbilder wie `assets/images/beispiel.jpg`; der Titel und Kurztext müssen die Karte ohne Bild verständlich machen.
+2. Als Kartenziel entweder einen internen strukturierten Slug oder eine vollständige HTTP- bzw. HTTPS-Adresse angeben. Ohne Ziel öffnet die Karte ihre eigene Detailseite. Externe Links sind gekennzeichnet.
+3. Den Arbeitsentwurf speichern und ausdrücklich veröffentlichen. Die öffentliche Karte verwendet nur die veröffentlichte Fassung; ein späterer Entwurf bleibt unsichtbar.
+4. Öffentlich `structured.php` öffnen und Typ und/oder veröffentlichtes Thema auswählen. Beide Filter lassen sich kombinieren; Trefferzahl und Leerzustand beziehen sich auf die Schnittmenge. Mit **Alle anzeigen** bzw. **Alle Themen** kann der jeweilige Filter zurückgesetzt werden.
 
-PHP verwendet öffentliche Inhalte aus der aktuellen veröffentlichten Fassung; die Demo baut feste Filterseiten aus fiktiven Daten. Eine geänderte Arbeitsfassung oder ein zurückgezogener Datensatz erscheint nicht im Katalog. Freie Suche, zusätzliche Filter, individuelle Kartenbilder und alternative Zieladressen sind noch nicht Bestandteil dieses Schritts. Siehe [Roadmap](../../roadmap/TODO.md).
+Die Bilddatei muss separat im öffentlichen Ordner bereitgestellt werden. Ihr Pfad wird erst mit der zugehörigen Fassung angezeigt, die Datei selbst ist aber unabhängig davon direkt öffentlich abrufbar. Für vertrauliche Entwurfsdateien ist eine spätere Medienverwaltung erforderlich. Die [statische Lese-Demo](https://thomas-heisig.github.io/hybrid-cms/inhalte.html) bietet weiterhin nur den Typfilter. Klassische Beiträge und Seiten sind nicht Teil des Katalogs.

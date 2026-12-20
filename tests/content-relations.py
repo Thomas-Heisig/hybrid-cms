@@ -153,7 +153,7 @@ $pdo->exec('UPDATE starter_settings SET schema_version=1 WHERE id=1');
                   "Card images or their public visibility are incorrect.")
             check('href="https://example.test/path?one=1&amp;two=2" rel="noopener"' in catalog
                   and "Externe Website besuchen" in catalog
-                  and re.search(r'href="structured\.php\?slug=shared-reference"[^>]*>.*?Internal card',
+                  and re.search(r'<li><a href="structured\.php\?slug=shared-reference"[^>]*>(?:(?!</li>).)*Internal card',
                                 catalog, re.S),
                   "Alternative external or internal card destinations are incorrect.")
             status, combined, _ = client.request("/structured.php?type=project&topic=theme-one")
