@@ -20,7 +20,7 @@ try {
             starter_page($topic->title, schemaContent: $topic->toArray());
             echo '<article><h1>' . h($topic->title) . '</h1>';
             if ($topic->summary !== '') { echo '<p class="lead">' . h($topic->summary) . '</p>'; }
-            if ($topic->body !== '') { echo '<div class="article-body">' . render_body($topic->body, 'plain') . '</div>'; }
+            if ($topic->body !== '') { echo '<div class="article-body">' . renderBody($topic->body, 'plain') . '</div>'; }
             $items = \HybridCms\Content\getItemsForTopic($topic);
             echo '<section aria-labelledby="topic-items-heading"><h2 id="topic-items-heading">Inhalte zu diesem Thema</h2>';
             if (!$items) { echo '<p>Derzeit sind keine veröffentlichten Inhalte zugeordnet.</p>'; }

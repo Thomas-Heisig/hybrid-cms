@@ -350,7 +350,7 @@ function contentReleaseHtml(array $item): string
 {
     $html = '<h1>' . \h($item['title']) . '</h1>';
     if ($item['excerpt'] !== '') { $html .= '<p>' . \h($item['excerpt']) . '</p>'; }
-    return $html . \render_body($item['body'], $item['body_format'] ?? 'plain');
+    return $html . \renderBody($item['body'], $item['body_format'] ?? 'plain');
 }
 
 function analyzeContent(array $item): Report
@@ -359,7 +359,7 @@ function analyzeContent(array $item): Report
     $report = analyzeHtml(contentReleaseHtml($item), 1024 * 1024);
     if (($item['body_format'] ?? 'plain') !== 'structured') { return $report; }
     $extra = [];
-    foreach (\document_blocks($item['body']) as $index => $block) {
+    foreach (\documentBlocks($item['body']) as $index => $block) {
         if ($block['kind'] === 'invalid-image') {
             $extra[] = new Finding(Severity::error, 'Textblock ' . ($index + 1),
                 'Die Bildangabe ist ungültig.',

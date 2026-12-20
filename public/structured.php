@@ -20,7 +20,7 @@ try {
             starter_page($item->title, schemaContent: $item->toArray());
             echo '<article><p class="eyebrow">' . h($item->type->value) . '</p><h1>' . h($item->title) . '</h1>';
             if ($item->summary !== '') { echo '<p class="lead">' . h($item->summary) . '</p>'; }
-            if ($item->body !== '') { echo '<div class="article-body">' . render_body($item->body, 'plain') . '</div>'; }
+            if ($item->body !== '') { echo '<div class="article-body">' . renderBody($item->body, 'plain') . '</div>'; }
             $topics = \HybridCms\Content\getTopicsFor($item);
             if ($topics) {
                 echo '<section aria-labelledby="topics-heading"><h2 id="topics-heading">Themen</h2><ul>';

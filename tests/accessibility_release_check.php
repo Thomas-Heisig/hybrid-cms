@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require __DIR__ . '/../app/accessibility.php';
+require __DIR__ . '/../app/format.php';
 
 use HybridCms\Accessibility\ImageRole;
 use HybridCms\Accessibility\Severity;
@@ -20,6 +21,20 @@ function expect(bool $condition, string $message): void
         throw new RuntimeException($message);
     }
 }
+
+$fence = str_repeat(chr(96), 3);
+$document = "# Zugang\r\n- erster Punkt\r\n- zweiter Punkt\r\n1. Nummeriert\r\n٢. Keine Liste\r\n" .
+    "> Zitat\r\n" . $fence . "\r\n# Nur Quelltext\r\n" . $fence .
+    "\r\n!{decorative}(assets/images/trenner.png)\r\n## Details\r\n[Interner Link](index.php?seite=details)";
+$formatted = renderBody($document, 'structured');
+expect($formatted === '<h2 id="abschnitt-1">Zugang</h2><ul><li>erster Punkt</li><li>zweiter Punkt</li></ul>' .
+    '<ol><li>Nummeriert</li></ol><p>٢. Keine Liste</p><blockquote><p>Zitat</p></blockquote>' .
+    '<pre><code># Nur Quelltext</code></pre><p><img src="assets/images/trenner.png" alt="" ' .
+    'data-a11y-purpose="decorative"></p><h3 id="abschnitt-2">Details</h3>' .
+    '<p><a href="index.php?seite=details">Interner Link</a></p>', 'Structured rendering or ASCII list grammar changed');
+expect(renderBody('<b>Nur Text</b>') === '<p>&lt;b&gt;Nur Text&lt;/b&gt;</p>', 'Plain text rendered markup');
+expect(renderBody("Einleitung\n" . $fence . "\nOffener Quellblock", 'structured') ===
+    '<p>Einleitung</p><pre><code>Offener Quellblock</code></pre>', 'Unclosed code fence changed');
 
 $validHeadings = checkHeadingOrder('<h1>Titel</h1><h2>Kapitel</h2><h3>Abschnitt</h3><h2>Weiteres Kapitel</h2>');
 expect($validHeadings === [], 'Valid heading hierarchy reported a finding');

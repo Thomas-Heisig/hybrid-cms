@@ -149,7 +149,7 @@ function starter_article(array $page): void
 {
     echo '<article><h1>' . h($page['title']) . '</h1>';
     if ($page['excerpt'] !== '') { echo '<p class="lead">' . h($page['excerpt']) . '</p>'; }
-    echo '<div class="article-body">' . render_body($page['body'], $page['body_format'] ?? 'plain') . '</div></article>';
+    echo '<div class="article-body">' . renderBody($page['body'], $page['body_format'] ?? 'plain') . '</div></article>';
 }
 
 function starter_end(): void
