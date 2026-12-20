@@ -11,6 +11,13 @@ use HybridCms\Verification\SiteVerificationConfigurationException;
 starterHeaders(true);
 header('Referrer-Policy: no-referrer');
 
+function starter_action(string $action): void
+{
+    // The shared Admin-Shell uses this entrypoint helper for its logout form.
+    echo '<input type="hidden" name="csrf" value="' . h(csrfToken())
+        . '"><input type="hidden" name="action" value="' . h($action) . '">';
+}
+
 try {
     session_name('STARTERCMS');
     $authenticated = starterAuthenticated();
