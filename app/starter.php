@@ -162,6 +162,9 @@ function starterHeaders(bool $admin = false): void
 function starterPublicBaseUrl(): ?string
 {
     $configured = getenv('CMS_PUBLIC_BASE_URL');
+    if ($configured === false && function_exists('hybridCmsSitePublicBaseUrl')) {
+        $configured = hybridCmsSitePublicBaseUrl();
+    }
     if (!is_string($configured) || $configured === '' || strlen($configured) > 1024 ||
         !filter_var($configured, FILTER_VALIDATE_URL)) {
         return null;
@@ -279,9 +282,17 @@ function starterEncodeMetadata(string $url, array $data): array
 {
     $data += ['@context'=>'https://schema.org', 'inLanguage'=>'de', 'url'=>$url];
     // This is an HTML script raw-text element, so "<" must never be literal.
-    return ['url'=>$url, 'json'=>json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE |
-        JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_HEX_TAG |
-        JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)];
+    $openGraph = [
+        'og:url' => $url,
+        'og:title' => $data['headline'] ?? $data['name'],
+        'og:type' => $data['@type'] === 'Article' ? 'article' : 'website',
+    ];
+    if (isset($data['description'])) {
+        $openGraph['og:description'] = $data['description'];
+    }
+    return ['url'=>$url, 'openGraph'=>$openGraph, 'json'=>json_encode($data,
+        JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES |
+        JSON_INVALID_UTF8_SUBSTITUTE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)];
 }
 
 function starterPublicReleaseId(bool $home, ?array $published, bool $isPreview): ?string
@@ -327,6 +338,9 @@ if ($release !== null) {
 if ($metadata !== null) {
     echo '<link rel="canonical" href="' . h($metadata['url']) . '">' . PHP_EOL .
         '<script type="application/ld+json">' . $metadata['json'] . '</script>' . PHP_EOL;
+    foreach ($metadata['openGraph'] as $property => $value) {
+        echo '<meta property="' . h($property) . '" content="' . h($value) . '">' . PHP_EOL;
+    }
 }
 ?><link rel="stylesheet" href="assets/public.css">
 <?php

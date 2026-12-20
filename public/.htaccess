@@ -4,6 +4,8 @@ DirectoryIndex index.php
 # Send only missing paths through CMS routing. Real files/directories win.
 <IfModule mod_rewrite.c>
     RewriteEngine On
+    RewriteRule ^robots\.txt$ search-metadata.php?document=robots [END]
+    RewriteRule ^sitemap\.xml$ search-metadata.php?document=sitemap [END]
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteRule ^ index.php [END]

@@ -176,6 +176,27 @@ Diese Optionen gelten für eine eigene PHP-Installation, nicht für die statisch
 | `CMS_STICKY_HEADER=0` | Schaltet den standardmäßig haftenden Header aus. `false`, `no` und `off` sind gleichwertig. |
 | `CMS_STICKY_FOOTER=static` | Footer bleibt im Seitenfluss (`0`, `false`, `no` und `off` sind gleichwertig). Auch `sticky` und `fixed` sind gültig; ohne Einstellung gilt der Projektstandard. |
 
+### Sitemap, robots.txt und Open Graph
+
+Mit konfigurierter kanonischer HTTPS-Basis liefert der dynamische PHP-Betrieb
+`/sitemap.xml`, `/robots.txt` und Open-Graph-Metadaten an öffentlichen
+Detailseiten und auf der Startseite. Die Open-Graph-URL ist dieselbe wie der
+Canonical-Link. Sitemap und Metadaten verwenden ausschließlich veröffentlichte
+Fassungen; Entwürfe und zurückgezogene Inhalte werden nicht angekündigt.
+`robots.txt` ersetzt weder Anmeldung noch Zugriffsschutz.
+
+Die Site muss `CMS_PUBLIC_BASE_URL` explizit setzen oder dieselbe feste
+HTTPS-Basis aus einem vertrauenswürdigen `app/site-theme.php` mit
+`hybridCmsSitePublicBaseUrl(): string` liefern. Der Serverwert hat Vorrang;
+wenn er ungültig ist, wird keine Ersatzadresse aus einem Request-Header
+abgeleitet. Ohne gültige Basis liefert die Sitemap 404 und robots.txt bittet
+Crawler, die Installation nicht zu durchsuchen. Apache verwendet die mitgelieferten
+Rewrite-Regeln. Andere Server müssen die beiden öffentlichen Pfade intern auf
+`search-metadata.php?document=sitemap` bzw. `search-metadata.php?document=robots`
+abbilden. Suchmaschinen lesen die robots.txt am Origin-Wurzelpfad; bei
+Unterverzeichnis-Installationen diesen zusätzlich zentral konfigurieren.
+Der statische Lese-Demo-Export ist nicht Teil dieser Funktion.
+
 Diese Ausgaben verwenden dieselbe Veröffentlichungssicht wie die HTML-Website. Änderungen in der Redaktion brauchen keinen zusätzlichen Abgleich. Zurückgezogene Inhalte werden bei neuen Anfragen nicht mehr ausgeliefert; bereits anderweitig kopierte Inhalte lassen sich nicht zurückrufen.
 
 ## Dokumentation

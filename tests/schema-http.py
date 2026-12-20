@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from xml.etree import ElementTree
 from typing import cast
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -21,7 +22,10 @@ ROOT = Path(__file__).resolve().parents[1]
 # The editor and public entrypoints share app/ modules. Copy the full runtime
 # directory so additions (including storage traits) are exercised, not omitted.
 # Keep the fixture webroot limited to the entrypoints under test.
-ENTRYPOINTS = ("public/index.php", "public/admin.php", "public/preview.php", "public/media.php", "bin/setup.php")
+ENTRYPOINTS = (
+    "public/index.php", "public/admin.php", "public/preview.php", "public/media.php",
+    "public/structured.php", "public/topics.php", "public/search-metadata.php", "bin/setup.php",
+)
 BASE = "https://cms.example.test/dokumentation/"
 TITLE = 'Ein Artikel </sCrIpT><span id="metadata-fixture">Test</span>'
 EXCERPT = 'Ein Auszug mit & und "Zitat".'
@@ -40,6 +44,7 @@ class Head(HTMLParser):
         self.in_metadata: bool = False
         self.markers: list[str] = []
         self.releases: list[str | None] = []
+        self.open_graph: dict[str, str | None] = {}
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         values = dict(attrs)
@@ -52,6 +57,10 @@ class Head(HTMLParser):
             self.in_metadata = True
         if tag == "meta" and values.get("name") == "cms-release":
             self.releases.append(values.get("content"))
+        prop = values.get("property")
+        if tag == "meta" and prop is not None and prop.startswith("og:"):
+            assert prop not in self.open_graph
+            self.open_graph[prop] = values.get("content")
         if values.get("id") == "metadata-fixture":
             self.markers.append(tag)
 
@@ -70,14 +79,17 @@ def parsed(html: str) -> dict[str, object] | None:
     head.close()
     assert not head.markers, "A marker escaped from the JSON data block"
     if not head.blocks:
-        assert not head.canonicals, "Canonical appears without a public projection"
+        assert not head.canonicals and not head.open_graph, "Metadata appears without a public projection"
         return None
     assert len(head.blocks) == 1 and len(head.canonicals) == 1
     assert "<" not in head.blocks[0], "HTML raw-text delimiter escaped JSON"
     decoded: object = json.loads(head.blocks[0])
     assert isinstance(decoded, dict)
     data = cast(dict[str, object], decoded)
-    assert data["url"] == head.canonicals[0]
+    assert data["url"] == head.canonicals[0] == head.open_graph["og:url"]
+    assert head.open_graph["og:title"] == data.get("headline", data.get("name"))
+    assert head.open_graph.get("og:description") == data.get("description")
+    assert head.open_graph["og:type"] == ("article" if data["@type"] == "Article" else "website")
     return data
 
 
@@ -100,7 +112,7 @@ def run_server(
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
-    with subprocess.Popen(["php", "-S", f"127.0.0.1:{port}", "-t", "public"], env=env, cwd=site,
+    with subprocess.Popen(["php", "-S", f"127.0.0.1:{port}", "-t", "public", "router.php"], env=env, cwd=site,
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as server:
         try:
             base = f"http://127.0.0.1:{port}"
@@ -133,6 +145,8 @@ def no_metadata(base: str, home: str, headers: Message) -> str:
     status, content, _ = request(base, "/index.php?seite=oeffentlich")
     assert status == 200 and EXCERPT.replace("&", "&amp;").replace('"', "&quot;") in content, content
     assert parsed(content) is None and release_markers(content) == []
+    assert request(base, "/sitemap.xml")[0] == 404
+    assert request(base, "/robots.txt")[:2] == (200, "User-agent: *\nDisallow: /\n")
     return headers["Content-Security-Policy"]
 
 
@@ -174,7 +188,44 @@ def positive(base: str, home: str, headers: Message) -> str:
         f"Unexpected editor response: HTTP {admin_status}, headers={dict(admin_headers.items())}, body={admin[:160]!r}"
     )
     assert release_markers(admin) == [], "The editor login must not emit a release marker"
+    verify_search_metadata(base)
     return headers["Content-Security-Policy"]
+
+
+def verify_search_metadata(base: str) -> None:
+    status, xml, headers = request(base, "/sitemap.xml", {
+        "Host": "untrusted.invalid", "X-Forwarded-Host": "untrusted.invalid",
+    })
+    assert status == 200 and headers.get_content_type() == "application/xml"
+    tree = ElementTree.fromstring(xml)
+    ns = {"map": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+    assert tree.tag == "{http://www.sitemaps.org/schemas/sitemap/0.9}urlset"
+    paths = [node.text for node in tree.findall("map:url/map:loc", ns)]
+    expected = {"", "index.php?seite=oeffentlich", "index.php?seite=beispielprojekt",
+                "topics.php?slug=oeffentliches-thema", "structured.php?slug=oeffentliches-kapitel"}
+    expected.update(f"index.php?seite=seitenfenster-{i}" for i in range(52))
+    assert len(set(paths)) == len(paths) and set(paths) == {BASE + path for path in expected}, paths
+    for target in ("topics.php?slug=oeffentliches-thema", "structured.php?slug=oeffentliches-kapitel"):
+        result, html, _ = request(base, "/" + target)
+        metadata = parsed(html)
+        assert result == 200 and metadata is not None and metadata["url"] == BASE + target
+    for target in ("index.php?seite=entwurf", "index.php?seite=zurueckgezogen",
+                   "structured.php?slug=entwurf-kapitel", "topics.php?slug=zurueckgezogenes-thema"):
+        result, html, _ = request(base, "/" + target)
+        assert result == 404 and parsed(html) is None
+    status, robots, headers = request(base, "/robots.txt")
+    assert status == 200 and headers.get_content_type() == "text/plain"
+    assert robots == ("User-agent: *\nDisallow: /dokumentation/admin.php\n"
+                      f"Disallow: /dokumentation/preview.php\nSitemap: {BASE}sitemap.xml\n")
+    for path in ("/robots.txt", "/sitemap.xml"):
+        with urlopen(Request(base + path, method="HEAD"), timeout=3) as response:
+            assert response.status == 200 and not response.read()
+        try:
+            urlopen(Request(base + path, method="POST", data=b""), timeout=3)
+        except HTTPError as error:
+            assert error.code == 405 and error.headers["Allow"] == "GET, HEAD"
+        else:
+            raise AssertionError(f"Unexpected write route: {path}")
 
 
 def check_site_stylesheet(base: str, home: str, headers: Message, expected: bool) -> str:
@@ -337,6 +388,14 @@ def main() -> None:
             dst = site / file
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / file, dst)
+        # Mirror Apache's two internal aliases in the PHP loopback fixture.
+        (site / "router.php").write_text("""<?php
+        $paths = ['/robots.txt'=>'robots', '/sitemap.xml'=>'sitemap'];
+        $document = $paths[parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH)] ?? null;
+        if ($document === null) { return false; }
+        $_GET = ['document'=>$document];
+        require __DIR__ . '/public/search-metadata.php';
+        """, encoding="utf-8")
         env = dict(os.environ)
         env.pop("CMS_PUBLIC_BASE_URL", None)
         env.pop("CMS_PUBLIC_RELEASE_ID", None)
@@ -358,6 +417,27 @@ def main() -> None:
             'type'=>'project','status'=>'published']));
         $s->save(0, 1, array_replace($example, ['slug'=>'entwurf','title'=>'INTERNER_TESTINHALT',
             'type'=>'post','status'=>'draft']));
+        $withdrawn = array_replace($example, ['slug'=>'zurueckgezogen','title'=>'Nicht indexieren',
+            'type'=>'post','status'=>'published']);
+        $withdrawnId = $s->save(0, 1, $withdrawn);
+        $s->save($withdrawnId, 1, array_replace($withdrawn, ['status'=>'draft', 'withdraw'=>true]));
+        for ($i = 0; $i < 52; $i++) {
+            $s->save(0, 1, array_replace($example, ['slug'=>'seitenfenster-' . $i,
+                'title'=>'Seitenfenster ' . $i,'type'=>'post','status'=>'published']));
+        }
+        foreach ([
+            ['topic','published','oeffentliches-thema'],
+            ['chapter','published','oeffentliches-kapitel'],
+            ['chapter','draft','entwurf-kapitel'],
+            ['topic','withdrawn','zurueckgezogenes-thema'],
+        ] as [$type,$status,$slug]) {
+            $item = ['type'=>$type,'status'=>$status === 'withdrawn' ? 'published' : $status,'slug'=>$slug,
+                'title'=>$slug,'summary'=>'Synthetische Zusammenfassung','body'=>'Synthetischer Inhalt.'];
+            $id = $s->saveStructuredItem(0, 0, $item, []);
+            if ($status === 'withdrawn') {
+                $s->saveStructuredItem($id, 1, array_replace($item, ['status'=>'withdrawn']), []);
+            }
+        }
         """
         subprocess.run(["php", "-r", fixture, TITLE, EXCERPT], cwd=site, env=env, check=True, timeout=20)
         original_csp = run_server(site, env, no_metadata)
@@ -374,6 +454,13 @@ def main() -> None:
             run_server(site, dict(env, CMS_PUBLIC_BASE_URL=bad), no_metadata)
 
         run_server(site, env, lambda base, home, headers: check_site_stylesheet(base, home, headers, False))
+        identity = site / "app" / "site-theme.php"
+        identity.write_text("<?php function hybridCmsSitePublicBaseUrl() { return '" + BASE + "'; }",
+                            encoding="utf-8")
+        run_server(site, dict(env, CMS_PUBLIC_RELEASE_ID="cms7-test-release.01"), positive)
+        run_server(site, dict(env, CMS_PUBLIC_BASE_URL="http://bad.example.test/"), no_metadata)
+        identity.unlink()
+
         asset_dir = site / "public" / "assets"
         asset_dir.mkdir()
         style = asset_dir / "site.css"
