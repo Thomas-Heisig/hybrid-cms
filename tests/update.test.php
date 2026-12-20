@@ -88,6 +88,41 @@ try {
     }
     $current = str_repeat('a', 40);
     $next = str_repeat('b', 40);
+    $pinnedCalls = [];
+    $pinnedGit = static function (array $arguments, bool $remote) use (&$pinnedCalls, $next): string {
+        $pinnedCalls[] = [$arguments, $remote];
+        assertUpdate($remote && $arguments === ['ls-remote', '--exit-code', REPOSITORY_URL, 'refs/heads/main', 'refs/heads/main^{}'],
+            'Ein gepinnter Kernstand darf nur den festgelegten Remote-Branch lesen.');
+        // Unrelated refs must not displace the exact main branch.
+        return $next . "\trefs/heads/main\n" . str_repeat('c', 40) . "\trefs/heads/another\n";
+    };
+    $pinned = new UpdateChecker($root, $pinnedGit);
+    assertUpdate(!file_exists($configPath) && !file_exists($root . DIRECTORY_SEPARATOR . '.git'),
+        'Die gepinnte Prüfung wird ohne Update-Konfiguration und Git-Checkout getestet.');
+    $oldBaseline = $pinned->checkPinnedUpstream($current);
+    assertUpdate($oldBaseline['status'] === 'success' && $oldBaseline['available'] === true
+        && $oldBaseline['current_commit'] === $current && $oldBaseline['commit'] === $next
+        && $oldBaseline['version'] === 'main' && count($pinnedCalls) === 1,
+        'Exakte Remote-Referenz und gepinnter Ausgangsstand wurden nicht verglichen.');
+    $currentBaseline = $pinned->checkPinnedUpstream($next);
+    assertUpdate($currentBaseline['status'] === 'success' && $currentBaseline['available'] === false
+        && $currentBaseline['current_commit'] === $next && count($pinnedCalls) === 2,
+        'Ein tatsächlich gleicher Stand darf kein Update melden.');
+    $longBaseline = str_repeat('a', 64);
+    assertUpdate(($pinned->checkPinnedUpstream($longBaseline)['current_commit'] ?? null) === $longBaseline,
+        'Eine 64-stellige kleingeschriebene Hex-Kennung muss zulässig sein.');
+    $beforeInvalid = count($pinnedCalls);
+    foreach (['', str_repeat('a', 39), str_repeat('a', 65), str_repeat('A', 40), $current . "\n",
+              'invalid-baseline-secret-marker'] as $invalidBaseline) {
+        $failure = $pinned->checkPinnedUpstream($invalidBaseline);
+        assertUpdate($failure['status'] === 'failed' && count($pinnedCalls) === $beforeInvalid,
+            'Ungültige Kennungen dürfen keine Git-Prozesse starten.');
+    }
+    $pinnedLog = implode("\n", $pinned->recentLog());
+    assertUpdate(str_contains($pinnedLog, '"status":"success"') && str_contains($pinnedLog, '"status":"failed"')
+        && !str_contains($pinnedLog, 'invalid-baseline-secret-marker'),
+        'Die gepinnte Prüfung muss Ergebnisse protokollieren, ohne ungültige Eingaben zu speichern.');
+
     $calls = [];
     $git = static function (array $arguments, bool $remote) use (&$calls, $current, $next): string {
         $calls[] = [$arguments, $remote];

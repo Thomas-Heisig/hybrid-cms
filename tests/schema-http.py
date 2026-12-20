@@ -174,6 +174,16 @@ def positive(base: str, home: str, headers: Message) -> str:
     return headers["Content-Security-Policy"]
 
 
+def check_site_stylesheet(base: str, home: str, headers: Message, expected: bool) -> str:
+    link = '<link rel="stylesheet" href="assets/site.css">'
+    assert home.count(link) == int(expected), "The optional site stylesheet is unexpectedly linked or missing."
+    status, article, _ = request(base, "/index.php?seite=oeffentlich")
+    assert status == 200 and article.count(link) == int(expected)
+    if expected:
+        assert home.index('href="assets/public.css"') < home.index(link), "Site styles must follow the base stylesheet."
+    return headers["Content-Security-Policy"]
+
+
 def main() -> None:
     driver = sys.argv[1]
     assert driver in {"json", "sqlite", "mysql"}
@@ -220,6 +230,19 @@ def main() -> None:
         )
         for bad in invalid:
             run_server(site, dict(env, CMS_PUBLIC_BASE_URL=bad), no_metadata)
+
+        run_server(site, env, lambda base, home, headers: check_site_stylesheet(base, home, headers, False))
+        asset_dir = site / "public" / "assets"
+        asset_dir.mkdir()
+        style = asset_dir / "site.css"
+        if os.name != "nt":
+            alternate = asset_dir / "alternate.css"
+            alternate.write_text("body{color:inherit}", encoding="utf-8")
+            style.symlink_to(alternate)
+            run_server(site, env, lambda base, home, headers: check_site_stylesheet(base, home, headers, False))
+            style.unlink()
+        style.write_text("body{color:inherit}", encoding="utf-8")
+        run_server(site, env, lambda base, home, headers: check_site_stylesheet(base, home, headers, True))
     print(f"JSON-LD HTTP checks passed ({driver}).")
 
 

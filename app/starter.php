@@ -207,6 +207,12 @@ if ($metadata !== null) {
         '<script type="application/ld+json">' . $metadata['json'] . '</script>' . PHP_EOL;
 }
 ?><link rel="stylesheet" href="assets/public.css">
+<?php
+$siteStylesheet = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'public' . DIRECTORY_SEPARATOR . 'assets' . DIRECTORY_SEPARATOR . 'site.css';
+if (is_file($siteStylesheet) && !is_link($siteStylesheet) && realpath($siteStylesheet) === $siteStylesheet) {
+    echo '<link rel="stylesheet" href="assets/site.css">' . PHP_EOL;
+}
+?>
 </head>
 <body class="theme-stone starter"<?= $isPreview ? ' data-preview="true"' : '' ?><?= $stickyHeader ? ' data-sticky-header="true"' : '' ?><?= $stickyFooter ? ' data-sticky-footer="true"' : '' ?>>
 <a class="skip" href="#inhalt">Zum Inhalt springen</a>
