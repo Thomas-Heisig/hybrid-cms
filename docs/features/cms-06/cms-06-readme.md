@@ -12,13 +12,22 @@ Exportiert werden Inhalte, Entwürfe, Fassungen, Beziehungen und Redirects entsp
 
 ## Backup wiederherstellen
 
-Eine Wiederherstellung erfolgt nur in eine neue oder ausdrücklich leere Installation:
+Ein JSON-Import erfolgt nur in eine neue oder ausdrücklich leere Installation:
 
 ```sh
 php bin/import-backup.php sicherung.json --confirm-empty-target
 ```
 
 Die Prüfung läuft vor dem Schreiben. Ungültige Status, fehlende Beziehungen, unbekannte Schema-Versionen oder Zugangsdaten im Backup führen zum Abbruch.
+
+### Vollbackup als ZIP (mit Medien)
+
+Unter **Sicherung** ein **Vollbackup als ZIP herunterladen**. Die ZIP-Erweiterung von PHP muss aktiviert sein. Das Archiv enthält den vollständigen CMS-Datenstand samt Originalmedien und Varianten, aber keine Programmdateien, Redaktionsanmeldungen oder Datenbankzugänge. Vollbackups enthalten auch private Entwürfe. Archive deshalb nur geschützt speichern und übertragen.
+
+Unter **Vollbackup aus ZIP wiederherstellen** zunächst das ZIP hochladen und prüfen. Das CMS prüft den vollständigen Umfang, die Datenstruktur, die Medienpfade und die Dateiprüfsummen vor dem Schreiben. Die PHP-Upload- und POST-Grenzen können kleiner sein als das CMS-Archivlimit von 256 MiB.
+
+- **Im leeren Speicher wiederherstellen:** Für Migration und Test bevorzugen. Der Import verweigert bereits befüllte Ziele.
+- **Vorhandene Daten ersetzen:** Nur nach Sicherung des bisherigen Ziels und bei unterbrochenen sonstigen Schreibzugriffen. Die Bestätigung `ERSETZEN` überschreibt die vorhandenen CMS-Inhalte, Medien, Rechner- und Erweiterungsdaten dauerhaft. Konto und Passwort des Ziels bleiben unverändert.
 
 ## Speicher wechseln
 
