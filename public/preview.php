@@ -6,11 +6,29 @@ require __DIR__ . '/../app/preview.php';
 session_name('STARTERCMS');
 
 try {
-    $authorized = isPreviewAuthorized(['method' => $_SERVER['REQUEST_METHOD'] ?? '']);
+    $method = $_SERVER['REQUEST_METHOD'] ?? '';
+    $authorized = isPreviewAuthorized(['method' => $method]);
     starter_headers(true);
+    header('Referrer-Policy: no-referrer');
     if (!$authorized) {
         http_response_code(404);
         exit('Nicht gefunden.');
+    }
+
+    if ($method === 'POST') {
+        if ($_GET !== [] || ($_POST['preview'] ?? null) !== 'inputs') {
+            http_response_code(404);
+            exit('Nicht gefunden.');
+        }
+        check_csrf();
+        try {
+            $article = previewInputs($_POST);
+        } catch (InvalidArgumentException $invalid) {
+            http_response_code(422);
+            exit('Bitte Titel, Kurztext, Text und Format für die Vorschau prüfen.');
+        }
+        renderPreviewArticle($article, true);
+        exit;
     }
 
     $pageId = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
@@ -29,5 +47,6 @@ try {
     renderPreview($pageId, $draft);
 } catch (Throwable $error) {
     starter_headers(true);
+    header('Referrer-Policy: no-referrer');
     starter_error($error);
 }

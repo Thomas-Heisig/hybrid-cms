@@ -18,6 +18,8 @@ try {
     $error = '';
     $releaseHtml = '';
     $releaseReport = null;
+    $submitted = null;
+    $releaseFromEditor = false;
     $manualChecks = ['keyboard' => false, 'focus' => false, 'mobile' => false];
     $structuredForm = null;
     $structuredFormRelations = [];
@@ -69,13 +71,33 @@ try {
                 $status = starter_text($_POST,'status',10);
                 $id = filter_var($_POST['id'] ?? null,FILTER_VALIDATE_INT);
                 $version = filter_var($_POST['version'] ?? null,FILTER_VALIDATE_INT);
+                if (array_key_exists('body_format', $_POST)) {
+                    $body_format = starter_text($_POST,'body_format',10);
+                } else {
+                    $stored = $id !== false && $id > 0 ? $store->editorPage($id) : null;
+                    $body_format = $stored['body_format'] ?? 'plain';
+                }
+                $submitted = compact('id','version','title','slug','excerpt','body','type','status','body_format');
                 if ($title === '' || !preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D',$slug) ||
-                    !in_array($type,['page','post','project'],true) || !in_array($status,['draft','published'],true) ||
+                    !in_array($body_format,['plain','structured'],true) || !in_array($type,['page','post','project'],true) || !in_array($status,['draft','published'],true) ||
                     $id === false || $id < 0 || $version === false || $version < 1) {
                     throw new InvalidArgumentException('Bitte Titel, Adresse und Inhaltsdaten prüfen.');
                 }
-                $id = $store->save($id,$version,compact('title','slug','excerpt','body','type','status'));
-                redirect('admin.php?bearbeiten=' . $id);
+                $checkOnly = ($_POST['editor_check'] ?? null) === '1';
+                if ($status === 'published' || $checkOnly) {
+                    $releaseFromEditor = true;
+                    $releaseHtml = \HybridCms\Accessibility\contentReleaseHtml($submitted);
+                    $releaseReport = \HybridCms\Accessibility\analyzeContent($submitted);
+                    if (!$checkOnly && array_filter($releaseReport->findings,
+                        static fn($finding): bool => $finding->severity === \HybridCms\Accessibility\Severity::error
+                    )) {
+                        throw new InvalidArgumentException('Nicht veröffentlicht: Bitte die Fehler im Freigabecheck korrigieren oder als Entwurf speichern.');
+                    }
+                }
+                if (!$checkOnly) {
+                    $id = $store->save($id,$version,$submitted);
+                    redirect('admin.php?bearbeiten=' . $id);
+                }
             } catch (InvalidArgumentException $problem) {
                 http_response_code(422);
                 $error = $problem->getMessage();
@@ -117,7 +139,13 @@ try {
     }
     starter_page('Redaktion');
     echo '<h1>Redaktion</h1>';
-    if ($error !== '') { echo '<p role="alert">' . h($error) . '</p>'; }
+    if ($error !== '') {
+        echo '<p role="alert">' . h($error);
+        if ($releaseFromEditor && $releaseReport !== null) {
+            echo ' <a href="#freigabecheck" autofocus>Zu den Befunden</a>';
+        }
+        echo '</p>';
+    }
     if (!$authenticated) {
         echo '<form method="post" class="starter-form">';
         starter_action('login');
@@ -128,12 +156,15 @@ try {
         if ($filter && $filter > 0) {
             $item = $store->editorPage($filter);
         }
-        $item = $item ?: ['id'=>0,'title'=>'','excerpt'=>'','body'=>'','type'=>'page','status'=>'draft','slug'=>'','version'=>1]; ?>
+        $savedItem = $item ?: null;
+        $item = $submitted ?? $savedItem ?? [
+            'id'=>0,'title'=>'','excerpt'=>'','body'=>'','type'=>'page','status'=>'draft','slug'=>'','version'=>1,
+            'body_format'=>'plain',
+        ];
+?>
 <?php
         if ($releaseReport === null && $releaseHtml === '') {
-            $releaseHtml = '<h1>' . h($item['title']) . '</h1>';
-            if ($item['excerpt'] !== '') { $releaseHtml .= '<p>' . h($item['excerpt']) . '</p>'; }
-            $releaseHtml .= render_body($item['body'], $item['body_format'] ?? 'plain');
+            $releaseHtml = \HybridCms\Accessibility\contentReleaseHtml($item);
         }
 ?>
 <form method="post" class="starter-form"><?php starter_action('logout'); ?><button>Abmelden</button></form>
@@ -145,28 +176,43 @@ try {
 <?php endforeach; ?>
 </ul>
 <h2><?= $item['id'] ? 'Inhalt ändern' : 'Inhalt anlegen' ?></h2>
-<form method="post" class="starter-form">
+<form method="post" class="starter-form" id="content-editor" rel="noopener">
 <?php starter_action('save'); ?>
 <input type="hidden" name="id" value="<?= (int) $item['id'] ?>">
 <input type="hidden" name="version" value="<?= (int) $item['version'] ?>">
 <label>Titel<input name="title" value="<?= h($item['title']) ?>" maxlength="180" required></label>
 <label>Adresse (Kleinbuchstaben, Zahlen und Bindestriche)<input name="slug" value="<?= h($item['slug']) ?>" maxlength="100" pattern="[a-z0-9]+(-[a-z0-9]+)*" required <?= $item['id'] ? 'readonly' : '' ?>></label>
 <label>Kurztext<textarea name="excerpt" maxlength="1000"><?= h($item['excerpt']) ?></textarea></label>
-<label>Text<textarea name="body" rows="12" maxlength="65536"><?= h($item['body']) ?></textarea></label>
+<label>Textformat<select name="body_format" aria-describedby="editor-text-help">
+<option value="plain" <?= ($item['body_format'] ?? 'plain') === 'plain' ? 'selected' : '' ?>>Klartext</option>
+<option value="structured" <?= ($item['body_format'] ?? 'plain') === 'structured' ? 'selected' : '' ?>>Strukturierter Text</option>
+</select></label>
+<p id="editor-text-help">Strukturierter Text: <code># Abschnitt</code> (H2), <code>## Unterabschnitt</code> (H3),
+<code>[Aussagekräftiger Linktext](https://beispiel.de/themen)</code>.
+Bilder als eigene Zeile: <code>![Beschreibung](assets/images/datei.png)</code> oder
+<code>!{decorative}(assets/images/datei.png)</code> für rein dekorative Bilder. Kein HTML oder Upload.</p>
+<label>Text<textarea id="editor-body" name="body" rows="12" maxlength="65536" aria-describedby="editor-text-help"><?= h($item['body']) ?></textarea></label>
 <label>Inhaltstyp<select name="type">
 <?php foreach (['page'=>'Seite','post'=>'Beitrag','project'=>'Projekt'] as $value=>$label): ?>
 <option value="<?= $value ?>" <?= $item['type']===$value ? 'selected' : '' ?>><?= $label ?></option>
 <?php endforeach; ?>
 </select></label>
 <label>Sichtbarkeit<select name="status"><option value="draft" <?= $item['status']==='draft' ? 'selected' : '' ?>>Entwurf</option><option value="published" <?= $item['status']==='published' ? 'selected' : '' ?>>Veröffentlicht</option></select></label>
-<?php if ((int)$item['id'] > 0 && $item['status'] === 'draft'): ?>
-<p><a class="preview-link" href="preview.php?id=<?= (int)$item['id'] ?>&amp;version=<?= (int)$item['version'] ?>" target="_blank" rel="noopener">Gespeicherten Entwurf in der Vorschau öffnen</a></p>
+<?php if ($savedItem !== null && $savedItem['status'] === 'draft'): ?>
+<p><a class="preview-link" href="preview.php?id=<?= (int)$savedItem['id'] ?>&amp;version=<?= (int)$savedItem['version'] ?>" target="_blank" rel="noopener">Gespeicherten Entwurf in der Vorschau öffnen</a></p>
 <?php endif; ?>
 <button>Speichern</button>
+<button name="editor_check" value="1">Aktuelle Eingaben prüfen, ohne zu speichern</button>
 </form>
+<div class="starter-form">
+  <button type="submit" form="content-editor" formaction="preview.php" formtarget="_blank" formnovalidate name="preview" value="inputs">Aktuelle Eingaben ansehen (neuer Tab)</button>
+</div>
 <section class="release-check" id="freigabecheck" aria-labelledby="freigabecheck-title">
 <h2 id="freigabecheck-title">Freigabecheck: Barrierefreiheit &amp; Vorschau</h2>
-<p>Der HTML-Ausschnitt ist mit der zuletzt gespeicherten Fassung vorbefüllt. Passe ihn bei ungespeicherten Änderungen an. Er wird nur für diese Prüfung verwendet und nicht gespeichert. Die automatische Prüfung gibt konkrete Hinweise, aber keine Konformitätsaussage.</p>
+<p>Beim Veröffentlichen prüft das CMS die aktuellen Eingaben. Fehler müssen korrigiert werden; Warnungen bitte im Kontext beurteilen. Entwürfe können trotzdem gespeichert werden.</p>
+<details <?= !$releaseFromEditor && $releaseReport !== null ? 'open' : '' ?>>
+<summary>Separaten HTML-Ausschnitt und manuelle Prüfliste öffnen</summary>
+<p>Diese zusätzliche Prüfung dient nur zur Orientierung. Der HTML-Ausschnitt und die Häkchen werden nicht gespeichert und beeinflussen die Freigabe nicht.</p>
 <form method="post" class="starter-form">
 <?php starter_action('release-check'); ?>
 <label>HTML-Ausschnitt<textarea name="release_html" rows="12" maxlength="65536"><?= h($releaseHtml) ?></textarea></label>
@@ -176,12 +222,13 @@ try {
 <label><input type="checkbox" name="manual_checks[focus]" value="done" <?= $manualChecks['focus'] ? 'checked' : '' ?>> Fokusreihenfolge und sichtbarer Fokus</label>
 <label><input type="checkbox" name="manual_checks[mobile]" value="done" <?= $manualChecks['mobile'] ? 'checked' : '' ?>> Mobilansicht</label>
 </fieldset>
-<button>Prüfen und Vorschau anzeigen</button>
+<button>HTML-Ausschnitt prüfen</button>
 </form>
+</details>
 <?php if ($releaseReport instanceof \HybridCms\Accessibility\Report): ?>
 <section class="release-results" aria-labelledby="release-results-title" aria-live="polite">
-<h3 id="release-results-title">Automatische Befunde</h3>
-<p>Diese Hinweise ersetzen keine manuelle Prüfung und belegen keine Barrierefreiheit oder WCAG-Konformität.</p>
+<h3 id="release-results-title">Automatische Befunde <?= $releaseFromEditor ? 'für die aktuellen Eingaben' : 'für den separaten HTML-Ausschnitt' ?></h3>
+<p>Diese Hinweise ersetzen keine manuelle Prüfung und sind keine Konformitätsaussage nach WCAG.</p>
 <?php if ($releaseReport->findings === []): ?>
 <p>Für die geprüften Merkmale wurden keine automatischen Auffälligkeiten gefunden.</p>
 <?php else: ?>
@@ -224,7 +271,7 @@ Alt-Text: <?= h(match ($image->altStatus) {
 </ul>
 <?php endif; ?>
 <h3>Sanitisierte Vorschau</h3>
-<div class="release-preview"><?= \HybridCms\Accessibility\renderSafePreview($releaseHtml) ?></div>
+<div class="release-preview"><?= \HybridCms\Accessibility\renderSafePreview($releaseHtml, $releaseFromEditor ? 1024 * 1024 : 65536) ?></div>
 <p>Aktive Inhalte und externe Bildquellen werden in der Vorschau nicht geladen.</p>
 </section>
 <?php endif; ?>

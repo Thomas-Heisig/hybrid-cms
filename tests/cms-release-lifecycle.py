@@ -1,0 +1,292 @@
+#!/usr/bin/env python3
+"""Exercise the same fictional record through preview, publication and withdrawal.
+
+Uses the real neutral starter over loopback HTTP. No existing installation,
+real content, or deployment endpoint is touched.
+"""
+import argparse
+from html.parser import HTMLParser
+import json
+from pathlib import Path
+import secrets
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import zlib
+
+from starter_behavior import Browser, check, cli, fixture_environment, serve, verify_unused_mariadb
+
+
+ROOT = Path(__file__).resolve().parents[1]
+CANONICAL = "https://cms-lifecycle.example.test/neutral/"
+SITE = "Synthetische Freigabe-Redaktion"
+SLUG = "synthetischer-freigabe-test"
+PUBLIC_PATH = "index.php?seite=" + SLUG
+STORED = "LIFECYCLE_STORED_PRIVATE_MARKER"
+UNSAVED = "LIFECYCLE_UNSAVED_PRIVATE_MARKER"
+REJECTED = "LIFECYCLE_REJECTED_PRIVATE_MARKER"
+WITHDRAWN = "LIFECYCLE_WITHDRAWN_PRIVATE_MARKER"
+PUBLIC_TITLE = "Öffentlicher Test & Abschnitt"
+FIXTURE_IMAGE_PATH = "assets/images/release-fixture.png"
+
+PUBLIC_SUMMARY = "Synthetischer Kurztext zur Freigabe: A & B."
+
+
+class Document(HTMLParser):
+    def __init__(self, content):
+        super().__init__()
+        self.canonical = []
+        self.jsonld = []
+        self.in_jsonld = False
+        self.chunk = []
+        self.headings = []
+        self.images = []
+        self.current_heading = None
+        self.heading_chunks = []
+        self.feed(content)
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        values = dict(attrs)
+        if tag == "link" and values.get("rel") == "canonical":
+            self.canonical.append(values.get("href"))
+        if tag == "script" and values.get("type") == "application/ld+json":
+            self.in_jsonld = True
+            self.chunk = []
+        if tag == "img":
+            self.images.append((values.get("src"), values.get("alt"), "alt" in values))
+        if tag in {"h1", "h2"}:
+            self.current_heading = tag
+            self.heading_chunks = []
+
+    def handle_data(self, data):
+        if self.in_jsonld:
+            self.chunk.append(data)
+        if self.current_heading:
+            self.heading_chunks.append(data)
+
+    def handle_endtag(self, tag):
+        if tag == "script" and self.in_jsonld:
+            self.jsonld.append(json.loads("".join(self.chunk)))
+            self.in_jsonld = False
+        if tag == self.current_heading:
+            self.headings.append((tag, "".join(self.heading_chunks).strip()))
+            self.current_heading = None
+
+
+def parsed_api(reply, code):
+    status, raw, headers = reply
+    check(status == code, f"Unexpected content API status {status}, wanted {code}")
+    check(headers.get_content_type() == "application/json" and headers.get("Cache-Control") == "no-store",
+          "API missing JSON or immediate-withdrawal cache headers")
+    check(headers.get("Set-Cookie") is None, "Anonymous API attached a session cookie")
+    data = json.loads(raw)
+    check(data.get("version") == 1, "Unexpected API version")
+    return data
+
+
+def hidden_everywhere(guest, identifier, *markers):
+    home = guest.request("index.php")
+    article = guest.request(PUBLIC_PATH)
+    listing = guest.request("content-api-v1.php")
+    detail = guest.request(f"content-api-v1.php?id={identifier}")
+    check(home[0] == 200 and PUBLIC_PATH not in home[1], "Private record is linked from the public index")
+    check(article[0] == 404, "Private address did not return 404")
+    doc = Document(article[1])
+    check(not doc.canonical and not doc.jsonld, "Private URL acquired public structured data")
+    check(not parsed_api(listing, 200)["items"], "Private record is listed by the public API")
+    check(parsed_api(detail, 404)["error"] == "not_found", "Private record is readable by its API ID")
+    for marker in (SLUG, *markers):
+        check(all(marker not in response[1] for response in (home, article, listing, detail)),
+              f"Unpublished synthetic marker escaped: {marker}")
+
+
+def private_preview(reply, marker):
+    status, html, headers = reply
+    check(status == 200 and marker in html, "Editor preview did not render the requested revision")
+    check('data-preview="true"' in html and 'class="starter-main"' in html, "Preview is not in the real site layout")
+    check(headers.get("Cache-Control") == "no-store" and "noindex" in headers.get("X-Robots-Tag", "")
+          and headers.get("Referrer-Policy") == "no-referrer",
+          "Preview lacks no-store, noindex or referrer privacy")
+    doc = Document(html)
+    check(not doc.canonical and not doc.jsonld, "Preview exposed public structured data")
+
+
+def save_fields(editor, **updates):
+    return {
+        **editor, "title": "Privater synthetischer Titel", "slug": SLUG, "excerpt": "Privater Testauszug",
+        "type": "post", "status": "draft", "body_format": "structured",
+        "body": "# Abschnitt\n\n" + STORED, **updates,
+    }
+
+
+def exercise(root, sessions, env, php, backend):
+    driver = "mysql" if backend == "mariadb" else backend
+    if backend == "mariadb":
+        verify_unused_mariadb(root, env, php)
+    cli(root, env, php, ["bin/setup.php", SITE, driver])
+    password = secrets.token_urlsafe(27)
+    cli(root, env, php, ["bin/set-password.php"], f"{password}\n{password}\n")
+    env = env | {"CMS_PUBLIC_API_ENABLED": "1", "CMS_PUBLIC_BASE_URL": CANONICAL}
+    with serve(root, sessions, env, php, "release-lifecycle") as base:
+        guest, writer = Browser(base), Browser(base)
+        writer.sign_in(password)
+        created = writer.request("admin.php", save_fields(writer.editor()))
+        edit_path = created[2].get("Location", "")
+        check(created[0] == 303 and edit_path.startswith("admin.php?bearbeiten="), "Could not create a draft")
+        draft = writer.editor(edit_path)
+        identifier = draft["id"]
+        stored_path = f"preview.php?id={identifier}&version={draft['version']}"
+
+        hidden_everywhere(guest, identifier, STORED, UNSAVED, REJECTED)
+        denied = guest.request(stored_path)
+        check(denied[0] == 404 and STORED not in denied[1], "Anonymous draft preview revealed stored content")
+        private_preview(writer.request(stored_path), STORED)
+
+        # The unsaved view passes the same form values, but does not publish or
+        # replace the stored revision. Check the original preview again afterwards.
+        unsaved_fields = save_fields(draft, body="# Aktueller Abschnitt\n\n" + UNSAVED)
+        anonymous_post = guest.request("preview.php", {"preview": "inputs", "title": UNSAVED})
+        check(anonymous_post[0] == 404 and UNSAVED not in anonymous_post[1], "Anonymous unsaved preview rendered an editor payload")
+        preview = writer.request("preview.php", {**unsaved_fields, "preview": "inputs"})
+        private_preview(preview, UNSAVED)
+        check(STORED not in preview[1], "The unsaved preview rendered an older body instead")
+        check(writer.editor(edit_path)["version"] == draft["version"], "Unsaved preview changed the stored revision")
+        old = writer.request(stored_path)
+        private_preview(old, STORED)
+        check(UNSAVED not in old[1], "Unsaved preview overwrote the stored draft")
+        hidden_everywhere(guest, identifier, STORED, UNSAVED, REJECTED)
+
+        invalid_fields = save_fields(
+            draft, status="published", title=PUBLIC_TITLE, excerpt=PUBLIC_SUMMARY,
+            body=f"### Übersprungene Ebene\n\n{REJECTED}\n\n![]({FIXTURE_IMAGE_PATH})",
+        )
+        analysis = writer.request(edit_path, {**invalid_fields, "editor_check": "1"})
+        check(analysis[0] == 200 and "überspringt" in analysis[1] and "Alt-Text" in analysis[1],
+              "Editor could not analyze actual unsaved fields")
+        hidden_everywhere(guest, identifier, STORED, UNSAVED, REJECTED)
+        invalid = writer.request(edit_path, invalid_fields)
+        check(invalid[0] == 422 and "Überschrift" in invalid[1] and "überspringt" in invalid[1]
+              and "Alt-Text" in invalid[1], "Publication did not reject skipped heading and invalid informative alt text")
+        same = writer.editor(edit_path)
+        check(same["version"] == draft["version"], "Rejected publication changed the stored revision")
+        private_preview(writer.request(stored_path), STORED)
+        hidden_everywhere(guest, identifier, STORED, UNSAVED, REJECTED, PUBLIC_TITLE, PUBLIC_SUMMARY)
+
+        published_reply = writer.request(edit_path, save_fields(
+            same, status="published", title=PUBLIC_TITLE, excerpt=PUBLIC_SUMMARY,
+            body=("# Öffentlicher Abschnitt\n\nVeröffentlichter Volltext.\n\n"
+                  f"![Nachvollziehbare Testgrafik]({FIXTURE_IMAGE_PATH})\n\n"
+                  f"!{{decorative}}({FIXTURE_IMAGE_PATH})"),
+        ))
+        check(published_reply[0] == 303 and published_reply[2].get("Location") == edit_path, "Fixed draft did not publish")
+        published = writer.editor(edit_path)
+        check(published["version"] == draft["version"] + 1, "Publication skipped or duplicated an editor version")
+
+        home = guest.request("index.php")
+        article = guest.request(PUBLIC_PATH)
+        check(home[0] == 200 and PUBLIC_PATH in home[1] and article[0] == 200, "Published record is missing from public HTML")
+        doc = Document(article[1])
+        check(("h1", PUBLIC_TITLE) in doc.headings and ("h2", "Öffentlicher Abschnitt") in doc.headings,
+              "Public HTML did not render the same title and corrected heading")
+        check((FIXTURE_IMAGE_PATH, "Nachvollziehbare Testgrafik", True) in doc.images
+              and (FIXTURE_IMAGE_PATH, "", True) in doc.images, "Public images lost informative or intentionally empty alt text")
+        check(doc.canonical == [CANONICAL + PUBLIC_PATH] and len(doc.jsonld) == 1,
+              "Published detail does not have exactly one canonical and JSON-LD node")
+        data = doc.jsonld[0]
+        check(data["@type"] == "Article" and data["headline"] == PUBLIC_TITLE and data["description"] == PUBLIC_SUMMARY
+              and data["url"] == CANONICAL + PUBLIC_PATH, "Public structured data disagrees with the saved revision")
+        api = parsed_api(guest.request(f"content-api-v1.php?id={identifier}"), 200)["item"]
+        check(api == {"id": str(identifier), "type": "post", "slug": SLUG, "title": PUBLIC_TITLE,
+                      "summary": PUBLIC_SUMMARY, "path": PUBLIC_PATH}
+              and parsed_api(guest.request("content-api-v1.php"), 200)["items"] == [api],
+              "API item/list disagree with HTML or structured publication")
+        check(all(marker not in article[1] for marker in (STORED, UNSAVED, REJECTED)), "Private revisions mixed into the public body")
+        for version in (draft["version"], published["version"]):
+            check(writer.request(f"preview.php?id={identifier}&version={version}")[0] == 404,
+                  "Published content still enters the stored draft preview route")
+
+        withdrawn = writer.request(edit_path, save_fields(
+            published, title=PUBLIC_TITLE, excerpt=PUBLIC_SUMMARY, body="# Nur privat\n\n" + WITHDRAWN,
+        ))
+        check(withdrawn[0] == 303, "Published record could not be withdrawn")
+        hidden_everywhere(guest, identifier, PUBLIC_SUMMARY, PUBLIC_TITLE, STORED, UNSAVED, REJECTED, WITHDRAWN)
+        final = writer.editor(edit_path)
+        check(final["version"] == published["version"] + 1, "Withdrawal did not advance one revision")
+        private_preview(writer.request(f"preview.php?id={identifier}&version={final['version']}"), WITHDRAWN)
+    print(f"PASS {backend}: private previews, accessibility release gate, HTML/REST/JSON-LD parity and withdrawal")
+
+
+def strict_demo():
+    expected = {"index.html", "erste-inhalte.html", "projekt-notiz.html", "themen.html",
+                "thema-geschichte.html", "thema-recherche.html", "referenz-beispiel.html",
+                ".nojekyll", "LICENSE.txt", "assets/style.css", "assets/cms.css", "assets/starter.css"}
+    # A PHP integration fixture configures the public API/JSON-LD. Static Pages intentionally does neither.
+    env = {name: value for name, value in fixture_environment("json").items()
+           if not name.startswith("CMS_") and name != "SITE_DB_PATH"}
+    with tempfile.TemporaryDirectory(prefix="hybrid-cms-release-demo-") as directory:
+        root = Path(directory)
+        hashes = []
+        for output in (root / "first", root / "second"):
+            result = subprocess.run([sys.executable, str(ROOT / "demo/build.py"), "--output", str(output)],
+                                    env=env, capture_output=True, text=True, timeout=60, check=False)
+            check(result.returncode == 0, f"Static demo build failed:\n{result.stderr}")
+            exported = {path.relative_to(output).as_posix(): path.read_bytes()
+                        for path in output.rglob("*") if path.is_file()}
+            check(set(exported) == expected, "Static output contains files outside the public demo manifest")
+            for name in expected:
+                if not name.endswith(".html"):
+                    continue
+                page = exported[name].decode("utf-8")
+                check(not any(marker in page for marker in (
+                    "DRAFT_FIXTURE", "CMS03_WITHDRAWN_FIXTURE", "interner-testentwurf", SLUG, STORED, UNSAVED,
+                    "application/ld+json", "admin.php", "preview.php", "content-api-v1.php", "structured-content-v1.php",
+                )), f"Static article contains non-demo or server-only references: {name}")
+            check(b"erste-inhalte.html" in exported["index.html"] and b"projekt-notiz.html" in exported["index.html"],
+                  "Strict static output lost its public synthetic links")
+            for name in ("thema-geschichte.html", "thema-recherche.html"):
+                check(b'referenz-beispiel.html' in exported[name],
+                      f"Static topic lost its shared published reference: {name}")
+            hashes.append(exported)
+        check(hashes[0] == hashes[1], "Strict static demo is not reproducible")
+    print("PASS static Pages: exact repeatable synthetic artifact, no draft or server routes")
+
+
+def fixture_image():
+    def chunk(tag, data):
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
+
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">2I5B", 1, 1, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(bytes(5))) + chunk(b"IEND", b""))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--backend", choices=("json", "sqlite", "mariadb", "static-demo"), required=True)
+    parser.add_argument("--php", default="php")
+    options = parser.parse_args()
+    if options.backend == "static-demo":
+        strict_demo()
+        return
+    env = fixture_environment(options.backend)
+    with tempfile.TemporaryDirectory(prefix="hybrid-cms-release-ci-") as directory:
+        sandbox = Path(directory)
+        root, sessions = sandbox / "starter", sandbox / "sessions"
+        root.mkdir(mode=0o700)
+        sessions.mkdir(mode=0o700)
+        for part in ("app", "bin", "public"):
+            source = ROOT / part
+            check(not source.is_symlink() and not any(entry.is_symlink() for entry in source.rglob("*")),
+                  "A source directory contains a symbolic link")
+            shutil.copytree(source, root / part)
+        (root / "var").mkdir(mode=0o700)
+        fixture = root / "public" / FIXTURE_IMAGE_PATH
+        fixture.parent.mkdir(exist_ok=True, parents=True)
+        fixture.write_bytes(fixture_image())
+        exercise(root, sessions, env, options.php, options.backend)
+
+
+if __name__ == "__main__":
+    main()

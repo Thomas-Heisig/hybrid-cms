@@ -1,0 +1,47 @@
+name: Accessibility editor HTTP
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  editor:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        storage: [json, sqlite, mysql]
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_DATABASE: editor_test
+          MARIADB_USER: editor_test
+          MARIADB_PASSWORD: fixture-password
+          MARIADB_ROOT_PASSWORD: fixture-root-password
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=15
+    env:
+      CMS_DB_HOST: 127.0.0.1
+      CMS_DB_NAME: editor_test
+      CMS_DB_USER: editor_test
+      CMS_DB_PASSWORD: fixture-password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: dom, mbstring, pdo_sqlite, pdo_mysql
+          coverage: none
+      - run: python3 tests/accessibility_editor_http.py ${{ matrix.storage }}
+        env:
+          CMS_DB_PORT: ${{ job.services.mariadb.ports[3306] }}
