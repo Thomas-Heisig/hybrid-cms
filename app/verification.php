@@ -293,10 +293,20 @@ function verifySiteWithRequester(array $siteConfig, string $baseUrl, callable $r
     $canonical = $config['canonical'];
     $hosts = array_unique([$config['baseHost'], $canonical]);
     $home = fetchPage($baseUrl, $hosts, $requester);
-    [$findings, $homeText] = verifyHomePage($id, $home, $canonical, $config['title'], $config['marker']);
-    foreach ($config['detailUrls'] as $index => $url) {
-        $page = fetchPage($url, $hosts, $requester);
-        $findings[] = verifyDetailPage($id, $index + 1, $page, $home, $homeText, $canonical);
+    $homeDom = responseOk($home) ? document($home['body']) : null;
+    [$findings, $homeText] = verifyHomePage($id, $home, $canonical, $config['title'], $config['marker'], $homeDom);
+    $expectedRelease = $config['release'];
+    if ($expectedRelease !== null) {
+        $findings[] = verifyRelease($id, 'release_home', 'Startseite', $homeDom, $expectedRelease);
+    }
+    foreach ($config['details'] as $index => $detail) {
+        $page = fetchPage($detail['url'], $hosts, $requester);
+        $dom = responseOk($page) ? document($page['body']) : null;
+        $number = $index + 1;
+        $findings[] = verifyDetailPage($id, $number, $page, $home, $homeText, $canonical, $dom, $detail);
+        if ($expectedRelease !== null) {
+            $findings[] = verifyRelease($id, 'release_detail_' . $number, 'Detailseite ' . $number, $dom, $expectedRelease);
+        }
     }
     return $findings;
 }
@@ -321,7 +331,11 @@ function verificationInput(array $config, string $baseUrl): array
     if (!verificationIdentityValid($title, $marker)) {
         $problems[] = 'expected_title oder content_marker muss nicht leer sein.';
     }
-    [$detailUrls, $detailProblem] = verificationDetailUrls($config['detail_pages'] ?? null, $baseUrl, $base);
+    $release = $config['expected_release'] ?? null;
+    if (array_key_exists('expected_release', $config) && !validReleaseMarker($release)) {
+        $problems[] = 'expected_release muss eine unveränderliche öffentliche Release-ID sein (1 bis 80 Zeichen: A–Z, a–z, 0–9, Punkt, Unterstrich, Bindestrich).';
+    }
+    [$details, $detailProblem] = verificationDetails($config['detail_pages'] ?? null, $baseUrl, $base, $release !== null);
     if ($detailProblem !== null) { $problems[] = $detailProblem; }
     return [
         'id' => $id,
@@ -329,7 +343,8 @@ function verificationInput(array $config, string $baseUrl): array
         'canonical' => $canonical,
         'title' => $title,
         'marker' => $marker,
-        'detailUrls' => $detailUrls,
+        'details' => $details,
+        'release' => $release,
         'problems' => $problems,
     ];
 }
@@ -352,22 +367,35 @@ function verificationIdentityValid(mixed $title, mixed $marker): bool
         !($title === null && $marker === null);
 }
 
-function verificationDetailUrls(mixed $details, string $baseUrl, ?array $base): array
+function validReleaseMarker(mixed $value): bool
+{
+    return is_string($value) && preg_match('/\A[A-Za-z0-9][A-Za-z0-9._-]{0,79}\z/D', $value) === 1;
+}
+
+function verificationDetails(mixed $details, string $baseUrl, ?array $base, bool $releaseProof): array
 {
     if (!is_array($details) || !array_is_list($details) || $details === []) {
         return [[], 'Mindestens eine Detailseite fehlt.'];
     }
-    $urls = [];
-    foreach ($details as $path) {
+    $targets = [];
+    foreach ($details as $detail) {
+        $path = is_array($detail) ? ($detail['path'] ?? null) : $detail;
         if (!is_string($path) || $path === '' || str_starts_with($path, '//') ||
             preg_match('~\A[a-z][a-z0-9+.-]*:~i', $path) ||
             $base === null || ($url = resolveLocation($baseUrl, $path)) === null ||
             httpsUrl($url) === null || $url === $baseUrl) {
             return [[], 'Ein Detailseitenpfad ist ungültig oder bezeichnet die Startseite.'];
         }
-        $urls[] = $url;
+        $title = is_array($detail) ? ($detail['expected_title'] ?? null) : null;
+        $marker = is_array($detail) ? ($detail['content_marker'] ?? null) : null;
+        // Exact titles are mandatory evidence when asserting a version, not for legacy checks.
+        if (($releaseProof && $title === null) ||
+            (is_array($detail) && !verificationIdentityValid($title, $marker))) {
+            return [[], 'Für jede Detailseite einen nicht leeren erwarteten Titel oder Inhaltsmarker eintragen. Der Release-Nachweis benötigt immer den exakten Titel.'];
+        }
+        $targets[] = ['url' => $url, 'title' => $title, 'marker' => $marker];
     }
-    return [$urls, null];
+    return [$targets, null];
 }
 
 function responseOk(array $response): bool
@@ -382,9 +410,10 @@ function failureSuffix(array $response): string
     return '.';
 }
 
-function verifyHomePage(string $id, array $response, string $canonical, ?string $title, ?string $marker): array
-{
-    $ok = responseOk($response);
+function verifyHomePage(
+    string $id, array $response, string $canonical, ?string $title, ?string $marker, ?\DOMDocument $dom
+): array {
+    $ok = $dom !== null;
     $findings = [finding($id, 'home_status', $ok,
         $ok ? 'Startseite liefert HTTP 200.' : 'Startseite nicht erreichbar oder kein HTTP 200' . failureSuffix($response),
         $ok ? '' : 'HTTPS-Erreichbarkeit, Hosting und Redirects prüfen.')];
@@ -393,8 +422,7 @@ function verifyHomePage(string $id, array $response, string $canonical, ?string 
         $findings[] = finding($id, 'canonical_host', false, 'Kanonischer Host konnte nicht geprüft werden.', 'Zuerst die Startseite erreichbar machen.');
         return [$findings, null];
     }
-    $dom = document($response['body']);
-    $actualTitle = trim($dom->getElementsByTagName('title')->item(0)?->textContent ?? '');
+    $actualTitle = pageTitle($dom);
     $text = bodyText($dom);
     $identity = ($title !== null && $actualTitle === $title) || ($marker !== null && str_contains($text, $marker));
     $findings[] = finding($id, 'home_identity', $identity,
@@ -424,15 +452,70 @@ function canonicalHostMatches(\DOMDocument $dom, string $finalUrl, string $canon
     return count($links) === 1 && matchesHttpsHost($links[0], $canonical) && matchesHttpsHost($finalUrl, $canonical);
 }
 
-function verifyDetailPage(string $id, int $number, array $page, array $home, ?string $homeText, string $canonical): array
+function pageTitle(\DOMDocument $dom): string
 {
-    $reachable = responseOk($page);
-    $detailText = $reachable ? bodyText(document($page['body'])) : '';
-    $ok = $reachable && (!isset($home['url']) || $page['url'] !== $home['url']) &&
+    return trim($dom->getElementsByTagName('title')->item(0)?->textContent ?? '');
+}
+
+function verifyDetailPage(
+    string $id, int $number, array $page, array $home, ?string $homeText, string $canonical,
+    ?\DOMDocument $dom, array $expected
+): array {
+    $detailText = $dom !== null ? bodyText($dom) : '';
+    $ok = $dom !== null && (!isset($home['url']) || $page['url'] !== $home['url']) &&
         matchesHttpsHost($page['url'], $canonical) && $detailText !== '' && ($homeText === null || $detailText !== $homeText);
     $label = 'Detailseite ' . $number;
-    $message = $ok ? $label . ' liefert HTTP 200 und Inhalt.' :
-        $label . ' nicht erreichbar, leer, wie die Startseite oder auf ein falsches Ziel umgeleitet' . failureSuffix($page);
-    return finding($id, 'detail_' . $number, $ok, $message,
-        $ok ? '' : 'Veröffentlichten Detailseitenpfad, HTTPS-Ziel und Redirects prüfen.');
+    if (!$ok) {
+        return finding($id, 'detail_' . $number, false,
+            $label . ' nicht erreichbar, leer, wie die Startseite oder auf ein falsches Ziel umgeleitet' . failureSuffix($page),
+            'Veröffentlichten Detailseitenpfad, HTTPS-Ziel und Redirects prüfen.');
+    }
+    if (($expected['title'] !== null && $expected['title'] !== pageTitle($dom)) ||
+        ($expected['marker'] !== null && !str_contains($detailText, $expected['marker']))) {
+        return finding($id, 'detail_' . $number, false, $label . ' liefert HTTP 200, aber nicht die erwartete Identität.',
+            'Exakten Detailseitentitel und gegebenenfalls den sichtbaren Inhaltsmarker prüfen.');
+    }
+    $identified = $expected['title'] !== null || $expected['marker'] !== null;
+    return finding($id, 'detail_' . $number, true,
+        $label . ($identified ? ' liefert HTTP 200 und die erwartete Identität.' : ' liefert HTTP 200 und Inhalt.'));
+}
+
+/** One direct head marker only; no body, scripts, headers or query values can declare the release. */
+function verifyRelease(string $id, string $check, string $label, ?\DOMDocument $dom, string $expected): array
+{
+    $markers = [];
+    foreach ($dom?->getElementsByTagName('head')->item(0)?->childNodes ?? [] as $node) {
+        if ($node instanceof \DOMElement && $node->tagName === 'meta' &&
+            strtolower($node->getAttribute('name')) === 'cms-release') {
+            $markers[] = $node->getAttribute('content');
+        }
+    }
+    $observed = count($markers) === 1 && validReleaseMarker($markers[0]) ? $markers[0] : null;
+    $ok = $expected === $observed;
+    $message = match (true) {
+        $dom === null => 'kein auswertbares HTTP-200-Dokument',
+        count($markers) !== 1 => 'nicht genau ein Release-Marker im HTML-Head',
+        $observed === null => 'ungültiger Release-Marker',
+        !$ok => 'anderer Release-Marker als erwartet',
+        default => 'erwarteter Release-Marker gefunden',
+    };
+    return finding($id, $check, $ok, $label . ': ' . $message . '.',
+        $ok ? '' : 'Deployten Stand und Zwischenspeicher der Seite prüfen; öffentlichen Release-Marker nicht manuell vortäuschen.')
+        + ['expectedRelease' => $expected, 'observedRelease' => $observed];
+}
+
+/** @return array{checkedAt:string, verdict:string, message:string} */
+function verificationSummary(array $findings, ?\DateTimeImmutable $completedAt = null): array
+{
+    $checkedAt = ($completedAt ?? new \DateTimeImmutable())
+        ->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z');
+    if ($findings === [] || in_array('FEHLER', array_column($findings, 'status'), true)) {
+        return ['checkedAt' => $checkedAt, 'verdict' => 'FEHLER', 'message' => 'Öffentlicher Stand nicht bestätigt.'];
+    }
+    if (in_array('release_home', array_column($findings, 'check'), true)) {
+        return ['checkedAt' => $checkedAt, 'verdict' => 'RELEASE BESTÄTIGT',
+            'message' => 'Erwarteter Release-Marker auf der Startseite und allen konfigurierten Detailseiten beobachtet.'];
+    }
+    return ['checkedAt' => $checkedAt, 'verdict' => 'ERREICHBAR',
+        'message' => 'Öffentliche Seiten geprüft; keine konkrete Release-Fassung nachgewiesen.'];
 }

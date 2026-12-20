@@ -159,6 +159,17 @@ function starterEncodeMetadata(string $url, array $data): array
         JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)];
 }
 
+function starterPublicReleaseId(bool $home, ?array $published, bool $isPreview): ?string
+{
+    if ($isPreview || (!$home && !\HybridCms\Content\isPubliclyVisible($published ?? []))) {
+        return null;
+    }
+    $release = getenv('CMS_PUBLIC_RELEASE_ID');
+    // Keep this public marker format aligned with the CMS-07 verifier.
+    return is_string($release) && preg_match('/\A[A-Za-z0-9][A-Za-z0-9._-]{0,79}\z/D', $release) === 1
+        ? $release : null;
+}
+
 function starterPage(
     string $title,
     bool $schemaHome = false,
@@ -167,7 +178,8 @@ function starterPage(
 ): void
 {
     $name = starterStorage()->name();
-    $metadata = $isPreview ? null : starterPageMetadata($name, $schemaHome, $schemaContent); ?>
+    $metadata = $isPreview ? null : starterPageMetadata($name, $schemaHome, $schemaContent);
+    $release = starterPublicReleaseId($schemaHome, $schemaContent, $isPreview); ?>
 <!doctype html>
 <html lang="de">
 <head>
@@ -176,6 +188,9 @@ function starterPage(
 <title><?= h($title . ' · ' . $name) ?></title>
 <?php if ($isPreview) { echo '<meta name="robots" content="noindex,nofollow">' . PHP_EOL; } ?>
 <?php
+if ($release !== null) {
+    echo '<meta name="cms-release" content="' . h($release) . '">' . PHP_EOL;
+}
 if ($metadata !== null) {
     echo '<link rel="canonical" href="' . h($metadata['url']) . '">' . PHP_EOL .
         '<script type="application/ld+json">' . $metadata['json'] . '</script>' . PHP_EOL;

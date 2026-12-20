@@ -8,6 +8,7 @@ use function HybridCms\Verification\publicIp;
 use function HybridCms\Verification\resolveLocation;
 use function HybridCms\Verification\verifySiteWithRequester;
 use function HybridCms\Verification\verificationResponse;
+use function HybridCms\Verification\verificationSummary;
 
 function checkCms07(bool $condition, string $message): void
 {
@@ -120,6 +121,70 @@ $site['github_action'] = 'green';
 $site['neighbor_project'] = 'green';
 checkCms07(!$allOk($verify($site)), 'Grüne CI oder Nachbarprojekt überdecken Site-Fehler nicht.');
 
+// Release checks have fully synthetic responses; no configured host is contacted.
+$legacy = $site;
+$routes[$base]['body'] = $home;
+$firstPath = 'index.php?seite=detail';
+$secondPath = 'zweite-detailseite';
+$release = 'test-release.2026-12-20';
+$meta = '<meta name="cms-release" content="' . $release . '">';
+$homeProof = str_replace('</head>', $meta . '</head>', $home);
+$firstProof = '<html><head><title>Leistungen · Beispiel</title>' . $meta . '</head><body>Stabile Detailkennung</body></html>';
+$secondProof = '<html><head><title>Referenzen · Beispiel</title>' . $meta . '</head><body>Veröffentlichte Referenz</body></html>';
+$routes[$base . $firstPath] = ['status' => 200, 'body' => $firstProof];
+$routes[$base . $secondPath] = ['status' => 200, 'body' => $secondProof];
+$clock = new DateTimeImmutable('2026-12-20T14:00:00+01:00');
+$legacyReport = verificationSummary($verify($legacy), $clock);
+checkCms07($legacyReport['verdict'] === 'ERREICHBAR' && $legacyReport['checkedAt'] === '2026-12-20T13:00:00Z' &&
+    str_contains($legacyReport['message'], 'keine konkrete Release-Fassung'), 'Legacy configuration must not prove a release.');
+$proof = $legacy;
+$proof['expected_release'] = $release;
+$proof['detail_pages'] = [
+    ['path' => $firstPath, 'expected_title' => 'Leistungen · Beispiel', 'content_marker' => 'Stabile Detailkennung'],
+    ['path' => $secondPath, 'expected_title' => 'Referenzen · Beispiel'],
+];
+$routes[$base]['body'] = $homeProof;
+$valid = $verify($proof);
+$byCheck = array_column($valid, null, 'check');
+checkCms07($allOk($valid) && verificationSummary($valid, $clock)['verdict'] === 'RELEASE BESTÄTIGT' &&
+    $byCheck['release_home']['observedRelease'] === $release &&
+    $byCheck['release_detail_1']['observedRelease'] === $release &&
+    $byCheck['release_detail_2']['observedRelease'] === $release, 'All configured pages show the exact release and identity.');
+
+$routes[$base . $firstPath]['body'] = str_replace('Leistungen · Beispiel', 'Unbeteiligte Seite', $firstProof);
+checkCms07($statuses($verify($proof))['detail_1'] === 'FEHLER', 'Wrong detail page cannot prove the expected deployment.');
+$routes[$base . $firstPath]['body'] = str_replace('Stabile Detailkennung', 'Anderer Inhalt', $firstProof);
+checkCms07($statuses($verify($proof))['detail_1'] === 'FEHLER', 'Configured detail marker is additional to its exact title.');
+$routes[$base . $firstPath]['body'] = $firstProof;
+$routes[$base . $secondPath]['body'] = str_replace($release, 'old-synthetic-release', $secondProof);
+$mismatch = $verify($proof);
+$stale = array_column($mismatch, null, 'check')['release_detail_2'];
+checkCms07($stale['status'] === 'FEHLER' && $stale['observedRelease'] === 'old-synthetic-release' &&
+    $stale['expectedRelease'] === $release && verificationSummary($mismatch, $clock)['verdict'] === 'FEHLER',
+    'An older cached detail page cannot prove the new release.');
+
+foreach ([
+    str_replace($meta, '', $secondProof),
+    str_replace($meta, $meta . $meta, $secondProof),
+    str_replace($meta, '', str_replace('<body>', '<body>' . $meta, $secondProof)),
+    str_replace($meta, '<meta name="cms-release" content="ungültiges Beispiel">', $secondProof),
+] as $wrong) {
+    $routes[$base . $secondPath]['body'] = $wrong;
+    $result = array_column($verify($proof), null, 'check')['release_detail_2'];
+    checkCms07($result['status'] === 'FEHLER' && $result['observedRelease'] === null,
+        'Missing, duplicate, non-head and malformed release markers are rejected.');
+}
+$routes[$base . $secondPath]['body'] = $secondProof;
+$routes[$base]['body'] = str_replace($release, strtoupper($release), $homeProof);
+checkCms07($statuses($verify($proof))['release_home'] === 'FEHLER', 'The release marker is matched exactly and is case-sensitive.');
+
+$invalidProof = $proof;
+$invalidProof['detail_pages'] = [$firstPath];
+checkCms07(!$allOk(verifySiteWithRequester($invalidProof, $base, $neverContacted)), 'Legacy detail paths are not release identities.');
+$invalidProof = $proof;
+$invalidProof['expected_release'] = 'release with spaces';
+checkCms07(!$allOk(verifySiteWithRequester($invalidProof, $base, $neverContacted)), 'Malformed release config fails before transport.');
+
 $fixture = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'cms07-' . bin2hex(random_bytes(12));
 if (!mkdir($fixture, 0700) || !mkdir($fixture . '/app') || !mkdir($fixture . '/bin') || !mkdir($fixture . '/config')) {
     throw new RuntimeException('CLI-Testverzeichnis konnte nicht erstellt werden.');
@@ -158,7 +223,9 @@ try {
 }
 checkCms07($emptyCli[0] === 1 && str_contains($emptyCli[2], 'Keine Sites'), 'Leere Konfiguration scheitert in der CLI.');
 checkCms07($allCli[0] === 1 && str_contains($allCli[1], 'a / configuration') &&
-    str_contains($allCli[1], 'b / configuration'), 'CLI meldet Fehler aller ausgewählten Sites.');
+    str_contains($allCli[1], 'b / configuration') &&
+    preg_match('/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z \[FEHLER\]/', $allCli[1]) === 1,
+    'CLI meldet Zeitstempel und Fehler aller ausgewählten Sites.');
 checkCms07($unknownCli[0] === 1 && str_contains($unknownCli[2], 'FEHLER'), 'Unbekannte Site scheitert in der CLI.');
 checkCms07($badJsonCli[0] === 1 && str_contains($badJsonCli[2], 'CMS-07 FEHLER') &&
     str_contains($badJsonCli[2], 'ungültiges JSON') && $badJsonCli[1] === '',

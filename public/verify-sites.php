@@ -28,10 +28,11 @@ try {
                 $error = 'Die ausgewählte Site ist nicht konfiguriert.';
             } else {
                 $site = $sites[$id];
-                $results[$id] = \HybridCms\Verification\verifySite(
+                $findings = \HybridCms\Verification\verifySite(
                     $site,
                     is_string($site['base_url'] ?? null) ? $site['base_url'] : ''
                 );
+                $results[$id] = ['findings' => $findings, 'summary' => \HybridCms\Verification\verificationSummary($findings)];
             }
         }
     } catch (RuntimeException $problem) {
@@ -44,6 +45,13 @@ try {
     <p>Nur die öffentliche Ausgabe der jeweiligen Site wird geprüft. CI oder Nachbarprojekte ersetzen diese Prüfung nicht. Es werden keine Inhalte freigegeben oder geändert.</p>
     <p><a href="admin.php">Zurück zur Redaktion</a></p>
     <?php if ($error !== ''): ?><p role="alert"><?= h($error) ?></p><?php endif; ?>
+    <?php if ($sites === []): ?>
+    <section aria-labelledby="verification-setup">
+        <h2 id="verification-setup">Prüfung vorbereiten</h2>
+        <p>Trage die HTTPS-Adresse, den kanonischen Host, den erwarteten Titel oder Inhaltsmarker der Startseite und die Detailseiten in <code>config/sites.json</code> außerhalb des Webordners ein.</p>
+        <p>Für einen konkreten Release-Nachweis zusätzlich die erwartete Release-ID und die exakten Titel der Detailseiten angeben. Ohne diese Angaben ist noch keine Site geprüft.</p>
+    </section>
+    <?php endif; ?>
     <?php foreach ($sites as $id => $site): ?>
     <section>
         <h2><?= h($id) ?></h2>
@@ -55,10 +63,16 @@ try {
         <?php if (!isset($results[$id])): ?>
         <p>In dieser Anfrage noch nicht geprüft.</p>
         <?php else: ?>
+        <?php $summary = $results[$id]['summary']; ?>
+        <p><strong><?= h($summary['verdict']) ?></strong>: <?= h($summary['message']) ?></p>
+        <p>Prüfung abgeschlossen: <time datetime="<?= h($summary['checkedAt']) ?>"><?= h($summary['checkedAt']) ?></time> (UTC)</p>
         <ul>
-            <?php foreach ($results[$id] as $result): ?>
+            <?php foreach ($results[$id]['findings'] as $result): ?>
             <li><strong><?= h($result['status']) ?> · <?= h($result['check']) ?>:</strong>
                 <?= h($result['message']) ?>
+                <?php if (isset($result['expectedRelease'])): ?>
+                <p>Erwartet: <?= h($result['expectedRelease']) ?>; beobachtet: <?= h($result['observedRelease'] ?? 'kein eindeutiger Marker') ?>.</p>
+                <?php endif; ?>
                 <?php if ($result['fixHint'] !== ''): ?><p>Hinweis: <?= h($result['fixHint']) ?></p><?php endif; ?>
             </li>
             <?php endforeach; ?>

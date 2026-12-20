@@ -168,7 +168,7 @@ def render_demo():
             shutil.copyfile(source, target)
         env = dict(os.environ)
         for key in list(env):
-            if key.startswith("CMS_DB_") or key == "SITE_DB_PATH":
+            if key.startswith("CMS_DB_") or key in {"SITE_DB_PATH", "CMS_PUBLIC_BASE_URL", "CMS_PUBLIC_RELEASE_ID"}:
                 del env[key]
         subprocess.run(["php", str(ROOT / "demo/seed.php"), str(site)],
                        cwd=site, env=env, check=True, timeout=15)

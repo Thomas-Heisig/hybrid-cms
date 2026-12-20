@@ -23,6 +23,7 @@ from starter_behavior import Browser, check, cli, fixture_environment, serve, ve
 
 ROOT = Path(__file__).resolve().parents[1]
 CANONICAL = "https://cms-lifecycle.example.test/neutral/"
+RELEASE_PROOF = "cms7-synthetic-release.01"
 SITE = "Synthetische Freigabe-Redaktion"
 SLUG = "synthetischer-freigabe-test"
 PUBLIC_PATH = "index.php?seite=" + SLUG
@@ -40,6 +41,7 @@ class Document(HTMLParser):
     def __init__(self, content):
         super().__init__()
         self.canonical = []
+        self.releases = []
         self.jsonld = []
         self.in_jsonld = False
         self.chunk = []
@@ -54,6 +56,8 @@ class Document(HTMLParser):
         values = dict(attrs)
         if tag == "link" and values.get("rel") == "canonical":
             self.canonical.append(values.get("href"))
+        if tag == "meta" and values.get("name") == "cms-release":
+            self.releases.append(values.get("content"))
         if tag == "script" and values.get("type") == "application/ld+json":
             self.in_jsonld = True
             self.chunk = []
@@ -97,7 +101,7 @@ def hidden_everywhere(guest, identifier, *markers):
     check(home[0] == 200 and PUBLIC_PATH not in home[1], "Private record is linked from the public index")
     check(article[0] == 404, "Private address did not return 404")
     doc = Document(article[1])
-    check(not doc.canonical and not doc.jsonld, "Private URL acquired public structured data")
+    check(not doc.canonical and not doc.jsonld and not doc.releases, "Unpublished URL acquired public release data")
     check(not parsed_api(listing, 200)["items"], "Private record is listed by the public API")
     check(parsed_api(detail, 404)["error"] == "not_found", "Private record is readable by its API ID")
     for marker in (SLUG, *markers):
@@ -113,7 +117,7 @@ def private_preview(reply, marker):
           and headers.get("Referrer-Policy") == "no-referrer",
           "Preview lacks no-store, noindex or referrer privacy")
     doc = Document(html)
-    check(not doc.canonical and not doc.jsonld, "Preview exposed public structured data")
+    check(not doc.canonical and not doc.jsonld and not doc.releases, "Preview exposed public release data")
 
 
 def save_fields(editor, **updates):
@@ -131,10 +135,17 @@ def exercise(root, sessions, env, php, backend):
     cli(root, env, php, ["bin/setup.php", SITE, driver])
     password = secrets.token_urlsafe(27)
     cli(root, env, php, ["bin/set-password.php"], f"{password}\n{password}\n")
-    env = env | {"CMS_PUBLIC_API_ENABLED": "1", "CMS_PUBLIC_BASE_URL": CANONICAL}
+    env = env | {"CMS_PUBLIC_API_ENABLED": "1", "CMS_PUBLIC_BASE_URL": CANONICAL,
+                 "CMS_PUBLIC_RELEASE_ID": RELEASE_PROOF}
     with serve(root, sessions, env, php, "release-lifecycle") as base:
         guest, writer = Browser(base), Browser(base)
+        write_access = guest.request("verify-sites.php")
+        check(write_access[0] == 403 and not Document(write_access[1]).releases, "Anonymous visitor can read site verification")
         writer.sign_in(password)
+        empty = writer.request("verify-sites.php")
+        check(empty[0] == 200 and "Keine Sites konfiguriert" in empty[1] and "Prüfung vorbereiten" in empty[1]
+              and "config/sites.json" in empty[1] and not Document(empty[1]).releases,
+              "CMS-07 empty state should give setup guidance without claiming proof")
         created = writer.request("admin.php", save_fields(writer.editor()))
         edit_path = created[2].get("Location", "")
         check(created[0] == 303 and edit_path.startswith("admin.php?bearbeiten="), "Could not create a draft")
@@ -191,6 +202,8 @@ def exercise(root, sessions, env, php, backend):
         article = guest.request(PUBLIC_PATH)
         check(home[0] == 200 and PUBLIC_PATH in home[1] and article[0] == 200, "Published record is missing from public HTML")
         doc = Document(article[1])
+        check(doc.releases == [RELEASE_PROOF] and Document(home[1]).releases == [RELEASE_PROOF],
+              "Home and published article lack a unique exact release marker")
         check(("h1", PUBLIC_TITLE) in doc.headings and ("h2", "Öffentlicher Abschnitt") in doc.headings,
               "Public HTML did not render the same title and corrected heading")
         check((FIXTURE_IMAGE_PATH, "Nachvollziehbare Testgrafik", True) in doc.images
@@ -304,9 +317,10 @@ def strict_demo():
     expected = {"index.html", "erste-inhalte.html", "projekt-notiz.html", "themen.html",
                 "thema-geschichte.html", "thema-recherche.html", "referenz-beispiel.html",
                 ".nojekyll", "LICENSE.txt", "assets/style.css", "assets/cms.css", "assets/starter.css"}
-    # A PHP integration fixture configures the public API/JSON-LD. Static Pages intentionally does neither.
+    # Prove the exporter isolates managed public metadata even if the build shell inherits it.
     env = {name: value for name, value in fixture_environment("json").items()
            if not name.startswith("CMS_") and name != "SITE_DB_PATH"}
+    env |= {"CMS_PUBLIC_BASE_URL": CANONICAL, "CMS_PUBLIC_RELEASE_ID": RELEASE_PROOF}
     with tempfile.TemporaryDirectory(prefix="hybrid-cms-release-demo-") as directory:
         root = Path(directory)
         hashes = []
@@ -325,7 +339,8 @@ def strict_demo():
                 page = exported[name].decode("utf-8")
                 check(not any(marker in page for marker in (
                     "DRAFT_FIXTURE", "CMS03_WITHDRAWN_FIXTURE", "interner-testentwurf", SLUG, STORED, UNSAVED,
-                    "application/ld+json", "admin.php", "preview.php", "content-api-v1.php", "structured-content-v1.php",
+                    "application/ld+json", "cms-release", RELEASE_PROOF, "admin.php", "preview.php",
+                    "content-api-v1.php", "structured-content-v1.php",
                 )), f"Static article contains non-demo or server-only references: {name}")
             check(b"erste-inhalte.html" in exported["index.html"] and b"projekt-notiz.html" in exported["index.html"],
                   "Strict static output lost its public synthetic links")
@@ -365,6 +380,8 @@ def main():
                   "A source directory contains a symbolic link")
             shutil.copytree(source, root / part)
         (root / "var").mkdir(mode=0o700)
+        (root / "config").mkdir(mode=0o700)
+        (root / "config" / "sites.json").write_text('{"version":1,"sites":[]}', encoding="utf-8")
         fixture = root / "public" / FIXTURE_IMAGE_PATH
         fixture.parent.mkdir(exist_ok=True, parents=True)
         fixture.write_bytes(fixture_image())
