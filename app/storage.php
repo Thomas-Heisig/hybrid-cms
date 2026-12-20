@@ -7,10 +7,15 @@ require_once __DIR__ . '/bootstrap.php';
 function starter_private(): string
 {
     $root = realpath(dirname(__DIR__));
-    if ($root === false || realpath($root . '/var') !== $root . '/var') {
+    if ($root === false) {
         throw new RuntimeException('Das private Datenverzeichnis fehlt oder ist ein symbolischer Link.');
     }
-    return $root . '/var';
+    $path = $root . DIRECTORY_SEPARATOR . 'var';
+    $realPath = realpath($path);
+    if ($realPath === false || is_link($path) || $realPath !== $path) {
+        throw new RuntimeException('Das private Datenverzeichnis fehlt oder ist ein symbolischer Link.');
+    }
+    return $realPath;
 }
 
 function starter_private_file(string $name): string
