@@ -10,7 +10,7 @@ require_once dirname(__DIR__) . '/app/storage.php';
 require_once dirname(__DIR__) . '/app/backup.php';
 
 try {
-    $backup = \HybridCms\Backup\exportBackup(starter_storage());
+    $backup = \HybridCms\Backup\exportBackup(starterStorage());
     $output = $argv[1] ?? 'php://stdout';
     $json = json_encode($backup, JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR) . "\n";
     if ($output !== 'php://stdout' && file_exists($output)) {

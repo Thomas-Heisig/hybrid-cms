@@ -26,7 +26,7 @@ try {
     if (!is_array($backup)) {
         throw new RuntimeException('Backup ist keine gültige JSON-Struktur.');
     }
-    $result = \HybridCms\Backup\importBackup(starter_storage(), $backup, ['target_must_be_empty'=>true]);
+    $result = \HybridCms\Backup\importBackup(starterStorage(), $backup, ['target_must_be_empty'=>true]);
     fwrite(STDOUT, 'Backup geprüft und wiederhergestellt: ' .
         $result['counts']['content'] . " Inhalte, " .
         $result['counts']['relations'] . " Beziehungen, " .

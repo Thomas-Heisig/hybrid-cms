@@ -204,7 +204,7 @@ function switchStorage(string $target): array
     if (!in_array($target, ['json', 'sqlite', 'mysql'], true)) {
         throw new BackupTargetException('Ungültiges Zielsystem.');
     }
-    $source = \starter_storage();
+    $source = \starterStorage();
     $backup = exportBackup($source);
     $validation = validateBackup($backup);
     if (!$validation['valid']) {
@@ -237,7 +237,7 @@ function switchStorage(string $target): array
         }
         \StarterSqlStorage::initialize($pdo,true,$name,$installation);
         $targetStore = new \StarterSqlStorage($pdo,true,$installation);
-        $targetConfig['target'] = \starter_mysql_id($targetSql);
+        $targetConfig['target'] = \starterMysqlId($targetSql);
     }
     $result = importBackup($targetStore,$backup,['target_must_be_empty'=>true]);
     $configPath = \starterPrivateFile('storage.json');
