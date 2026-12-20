@@ -98,7 +98,7 @@ final readonly class StructuredItem
     }
 
     /**
-     * @return array{id:int,type:string,status:string,created_at:string,updated_at:string,slug:string,title:string,summary:string,body:string,version:int}
+     * @return array{id:int,type:string,status:string,created_at:string,updated_at:string,slug:string,title:string,summary:string,body:string,version:int,image:string,target:string}
      */
     public function toArray(): array
     {
@@ -140,12 +140,6 @@ final readonly class ContentRelation
     }
 }
 
-/**
- * Validate and normalize editor fields. IDs and timestamps are assigned by storage.
- *
- * @param array<string, mixed> $input
- * @return array{type:StructuredType,status:ContentStatus,slug:string,title:string,summary:string,body:string}
- */
 function validStructuredImage(string $image): bool
 {
     return $image === '' || preg_match('~\Aassets/images/[a-zA-Z0-9][a-zA-Z0-9_-]{0,100}\.(?:avif|gif|jpe?g|png|webp)\z~D', $image) === 1;
@@ -153,12 +147,18 @@ function validStructuredImage(string $image): bool
 
 function validStructuredTarget(string $target): bool
 {
-    return $target === '' || preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D', $target) === 1 ||
+    return $target === '' || (strlen($target) <= 100 && preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D', $target) === 1) ||
         (filter_var($target, FILTER_VALIDATE_URL) !== false &&
             in_array(parse_url($target, PHP_URL_SCHEME), ['http', 'https'], true) &&
             parse_url($target, PHP_URL_USER) === null);
 }
 
+/**
+ * Validate and normalize editor fields. IDs and timestamps are assigned by storage.
+ *
+ * @param array<string, mixed> $input
+ * @return array{type:StructuredType,status:ContentStatus,slug:string,title:string,summary:string,body:string,image:string,target:string}
+ */
 function normalizeStructuredInput(array $input): array
 {
     $type = StructuredType::tryFrom(is_string($input['type'] ?? null) ? $input['type'] : '');
@@ -182,8 +182,7 @@ function normalizeStructuredInput(array $input): array
         }
         $fields[$key] = trim($value);
     }
-    if (!validStructuredImage($fields['image']) || !validStructuredTarget($fields['target']) ||
-        (preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D', $fields['target']) === 1 && strlen($fields['target']) > 100)) {
+    if (!validStructuredImage($fields['image']) || !validStructuredTarget($fields['target'])) {
         throw new \InvalidArgumentException('Bitte einen gültigen Bildpfad und ein gültiges Kartenziel angeben.');
     }
     if ($fields['title'] === '' || !preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D', $fields['slug'])) {

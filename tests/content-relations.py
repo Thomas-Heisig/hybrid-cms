@@ -165,6 +165,10 @@ $pdo->exec('UPDATE starter_settings SET schema_version=1 WHERE id=1');
             status, no_match, _ = client.request("/structured.php?type=reference&topic=missing")
             check(status == 200 and "0 Treffer" in no_match and "Keine Treffer für diese Filter" in no_match,
                   "A missing topic must have an understandable empty state.")
+            status, private_topic, _ = client.request("/structured.php?type=project&topic=private-topic")
+            check(status == 200 and "0 Treffer" in private_topic and "PRIVATE_TOPIC_MARKER" not in private_topic
+                  and "Primary relation fixture" not in private_topic,
+                  "A draft topic or its public relations leaked into the catalogue.")
             status, filtered, _ = client.request("/structured.php?type=reference")
             cards = re.findall(r'<li><a href="structured\.php\?slug=[a-z0-9-]+">', filtered)
             check(status == 200 and 'href="structured.php?type=reference" aria-current="true"' in filtered

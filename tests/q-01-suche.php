@@ -55,13 +55,26 @@ if ($mode === 'seed') {
 
 $chapter = $store->structuredItemBySlug('kapitel-natur', false);
 checkSearch($chapter !== null, 'Kapitel fehlt.');
+$classic = $store->publicPage('klassisch-0');
+checkSearch($classic !== null, 'Klassische Seite fehlt vor dem Testschritt.');
+$classicEditor = $store->editorPage((int)$classic['id']);
+checkSearch($classicEditor !== null, 'Klassische Arbeitsfassung fehlt.');
 if ($mode === 'draft') {
     $store->saveStructuredItem($chapter->id, $chapter->version, [
         'type'=>'chapter', 'status'=>'draft', 'slug'=>'kapitel-natur', 'title'=>'NEUER GEHEIMER TITEL',
         'summary'=>'', 'body'=>'NEUER GEHEIMER TEXT',
     ], []);
+    $store->save((int)$classic['id'], (int)$classicEditor['version'], [
+        'type'=>'page', 'status'=>'draft', 'slug'=>'klassisch-0',
+        'title'=>'KLASSISCHER GEHEIMER ENTWURF', 'excerpt'=>'', 'body'=>'KLASSISCHER GEHEIMER TEXT',
+    ]);
 } elseif ($mode === 'withdraw') {
     $store->saveStructuredItem($chapter->id, $chapter->version, ['status'=>'withdrawn'], []);
+    $store->save((int)$classic['id'], (int)$classicEditor['version'], [
+        'type'=>'page', 'status'=>'draft', 'slug'=>'klassisch-0',
+        'title'=>'KLASSISCHER GEHEIMER ENTWURF', 'excerpt'=>'', 'body'=>'KLASSISCHER GEHEIMER TEXT',
+        'withdraw'=>true,
+    ]);
 } elseif ($mode !== 'check') {
     throw new LogicException('Unbekannter Testschritt.');
 }
@@ -70,8 +83,8 @@ $index = buildSearchIndex();
 $serialized = json_encode($index, JSON_THROW_ON_ERROR);
 checkSearch(!str_contains($serialized, 'GEHEIM') && !str_contains($serialized, 'privates-thema'),
     'Private Inhalte oder Beziehungen im Index.');
-checkSearch(count(searchContent('KlassischesSuchwort')['results']) === 1,
-    'Klassische Inhalte jenseits der 50er-Grenze fehlen.');
+checkSearch(count(searchContent('KlassischesSuchwort')['results']) === ($mode === 'withdraw' ? 0 : 1),
+    'Klassische Veröffentlichung oder Rücknahme jenseits der 50er-Grenze ist falsch.');
 checkSearch(searchContent('')['results'] === [] && searchContent('')['message'] !== ''
     && searchContent('x')['results'] === [] && searchContent('x')['message'] !== '',
     'Leere und kurze Anfragen müssen eine Meldung liefern.');

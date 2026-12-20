@@ -176,6 +176,13 @@ if (($argv[1] ?? '') === 'relation-contract') {
     foreach ([$topic, $topicA, ['id' => (string)$topicA]] as $input) {
         requireRelationFixture(array_column(getItemsForTopic($input), 'id') === [$referenceId], 'Expected only the published item.');
     }
+    $privateTopic = $store->saveStructuredItem(0, 0, [
+        'type'=>'topic', 'status'=>'draft', 'slug'=>'private-topic', 'title'=>'PRIVATE_TOPIC_MARKER',
+        'summary'=>'', 'body'=>'',
+    ], []);
+    $store->saveStructuredItem($primaryId, 2, $primary, [
+        'relatedTo'=>[$bothWaysId, $draftId, $sourceId], 'belongsTo'=>[$privateTopic],
+    ]);
     $store->saveStructuredItem(0, 0, [
         'type'=>'project', 'status'=>'published', 'slug'=>'external-card', 'title'=>'External card',
         'summary'=>'', 'body'=>'', 'target'=>'https://example.test/path?one=1&two=2',
@@ -184,7 +191,7 @@ if (($argv[1] ?? '') === 'relation-contract') {
         'type'=>'project', 'status'=>'published', 'slug'=>'internal-card', 'title'=>'Internal card',
         'summary'=>'', 'body'=>'', 'target'=>'shared-reference',
     ], ['belongsTo'=>[$topicB]]);
-    foreach (['javascript:alert(1)', '//example.test', 'https://user@example.test/'] as $badTarget) {
+    foreach (['javascript:alert(1)', '//example.test', 'https://user@example.test/', str_repeat('a', 101)] as $badTarget) {
         try {
             \HybridCms\Content\normalizeStructuredInput([
                 'type'=>'project', 'status'=>'draft', 'slug'=>'invalid-target', 'title'=>'Invalid',
@@ -193,6 +200,13 @@ if (($argv[1] ?? '') === 'relation-contract') {
             throw new LogicException('Invalid target accepted');
         } catch (InvalidArgumentException) {}
     }
+    try {
+        \HybridCms\Content\normalizeStructuredInput([
+            'type'=>'project', 'status'=>'draft', 'slug'=>'invalid-image', 'title'=>'Invalid',
+            'summary'=>'', 'body'=>'', 'image'=>'../private.jpg',
+        ]);
+        throw new LogicException('Invalid image accepted');
+    } catch (InvalidArgumentException) {}
 }
 
 echo json_encode([

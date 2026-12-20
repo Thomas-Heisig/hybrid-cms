@@ -2203,6 +2203,7 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
             if ($public) {
                 $sql .= ' JOIN cms_structured_versions v ON v.id=p.version_id AND v.content_id=c.id';
             } else {
+                // Card fields live in the immutable working revision, avoiding schema changes on existing installations.
                 $sql .= ' LEFT JOIN cms_structured_versions w ON w.content_id=c.id AND w.version_number=c.version';
             }
         } else {

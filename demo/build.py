@@ -72,6 +72,9 @@ def export_html(source):
     require(source.count('<a href="suche">Suche</a>') == 2,
             "Unerwartete Suchlinks in der öffentlichen Ansicht.")
     source = source.replace('<a href="suche">Suche</a>', "")
+    # Topic-filtered catalogue pages are not part of the static demo.
+    source = re.sub(r'<nav class="public-type-filter" aria-label="Inhalte nach Thema filtern">.*?</nav>',
+                    '', source, flags=re.DOTALL)
     source = source.replace('href="index.php"', 'href="index.html"')
     source = source.replace('href="topics.php"', 'href="themen.html"')
     for kind, path in CATALOG.items():
