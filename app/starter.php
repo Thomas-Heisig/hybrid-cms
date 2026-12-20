@@ -19,6 +19,13 @@ function starterAuthenticated(): bool
     return true;
 }
 
+/** Sticky header/footer are on unless explicitly disabled in the PHP environment. */
+function starterStickyEnabled(string $key): bool
+{
+    $value = getenv($key);
+    return !is_string($value) || !in_array(strtolower($value), ['0', 'false', 'no', 'off'], true);
+}
+
 function starterHeaders(bool $admin = false): void
 {
     header("Content-Security-Policy: default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'");
@@ -179,7 +186,9 @@ function starterPage(
 {
     $name = starterStorage()->name();
     $metadata = $isPreview ? null : starterPageMetadata($name, $schemaHome, $schemaContent);
-    $release = starterPublicReleaseId($schemaHome, $schemaContent, $isPreview); ?>
+    $release = starterPublicReleaseId($schemaHome, $schemaContent, $isPreview);
+    $stickyHeader = starterStickyEnabled('CMS_STICKY_HEADER');
+    $stickyFooter = starterStickyEnabled('CMS_STICKY_FOOTER'); ?>
 <!doctype html>
 <html lang="de">
 <head>
@@ -197,9 +206,9 @@ if ($metadata !== null) {
 }
 ?><link rel="stylesheet" href="assets/public.css">
 </head>
-<body class="theme-stone starter"<?= $isPreview ? ' data-preview="true"' : '' ?>>
+<body class="theme-stone starter"<?= $isPreview ? ' data-preview="true"' : '' ?><?= $stickyHeader ? ' data-sticky-header="true"' : '' ?><?= $stickyFooter ? ' data-sticky-footer="true"' : '' ?>>
 <a class="skip" href="#inhalt">Zum Inhalt springen</a>
-<header class="header">
+<header class="header"<?= $stickyHeader ? ' data-sticky="true"' : '' ?>>
 <a class="brand" href="index.php"><?= h($name) ?></a>
 <nav class="public-nav" aria-label="Öffentliche Bereiche">
 <a href="index.php"<?= $schemaHome ? ' aria-current="page"' : '' ?>>Startseite</a>
@@ -223,7 +232,7 @@ function starterArticle(array $page): void
 
 function starterEnd(): void
 {
-    echo '</main><footer class="starter-footer"><span class="starter-footer-brand">Hybrid CMS</span><a href="index.php">Startseite</a><a href="structured.php">Inhalte</a><a href="topics.php">Themen</a><a href="admin.php">Redaktion</a><span class="starter-footer-note">Öffentliche Ansicht · Entwürfe bleiben privat</span></footer></body></html>';
+    echo '</main><footer class="starter-footer"' . (starterStickyEnabled('CMS_STICKY_FOOTER') ? ' data-sticky="true"' : '') . '><span class="starter-footer-brand">Hybrid CMS</span><a href="index.php">Startseite</a><a href="structured.php">Inhalte</a><a href="topics.php">Themen</a><a href="admin.php">Redaktion</a><span class="starter-footer-note">Öffentliche Ansicht · Entwürfe bleiben privat</span></footer></body></html>';
 }
 
 function starterText(array $input, string $key, int $max): string

@@ -86,6 +86,7 @@ Diese Optionen gelten für eine eigene PHP-Installation, nicht für die statisch
 | --- | --- |
 | `CMS_PUBLIC_API_ENABLED=1` | `GET` und `HEAD` auf `content-api-v1.php`. Liefert Titel, Kurztext und relative Seitenlinks öffentlicher Inhalte; filter- und seitenweise abrufbar. Keine Volltexte, Entwürfe, Schreibzugriffe oder Cookies. [API-Details](docs/api/content-api.md) |
 | `CMS_PUBLIC_BASE_URL=https://www.example.org/wissen/` | Optionaler kanonischer Link und Schema.org-JSON-LD für Startseite und veröffentlichte Detailseiten. Die Adresse kommt aus der Konfiguration, nicht aus Browser-Headern. [Schema.org-Details](docs/api/structured-data.md) |
+| `CMS_STICKY_HEADER=0` / `CMS_STICKY_FOOTER=0` | Öffentlicher Header bzw. Footer fest (sticky) halten. Standard ist fest; nur `0`, `false`, `no` oder `off` schalten es ab. |
 
 Diese Ausgaben verwenden dieselbe Veröffentlichungssicht wie die HTML-Website. Änderungen in der Redaktion brauchen keinen zusätzlichen Abgleich. Zurückgezogene Inhalte werden bei neuen Anfragen nicht mehr ausgeliefert; bereits anderweitig kopierte Inhalte lassen sich nicht zurückrufen.
 
