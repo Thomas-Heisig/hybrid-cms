@@ -18,11 +18,11 @@ from urllib.request import Request, urlopen
 
 
 ROOT = Path(__file__).resolve().parents[1]
-# Use the same runtime file boundary as the static demo.
+# Copy only the PHP runtime needed by public-page, preview, and editor entrypoints.
 RUNTIME = (
     "app/bootstrap.php", "app/format.php", "app/accessibility.php", "app/visibility.php",
     "app/content-model.php", "app/storage.php", "app/relations.php",
-    "app/diff.php", "app/versions.php", "app/restore.php", "app/redirects.php",
+    "app/diff.php", "app/versions.php", "app/restore.php", "app/redirects.php", "app/backup.php",
     "app/starter.php", "app/preview.php", "public/index.php", "public/admin.php",
     "public/preview.php", "bin/setup.php",
 )

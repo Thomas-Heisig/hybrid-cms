@@ -228,8 +228,9 @@ def render_demo():
     require(license_path.is_file() and license_path.resolve() == license_path,
             "Die öffentliche MIT-Lizenz fehlt.")
     license_text = license_path.read_bytes()
-    require(license_text.decode("utf-8").splitlines()[0] == "MIT License" and len(license_text) < 16000,
-            "Unerwarteter Lizenztext im Demo-Paket.")
+    require(0 < len(license_text) < 16000, "Unerwartete Größe der Demo-Lizenz.")
+    heading = license_text.decode("utf-8").splitlines()[0]
+    require(heading in {"MIT License", "# MIT License"}, "Unerwarteter Lizenztext im Demo-Paket.")
     files["LICENSE.txt"] = license_text
     check_artifact(files)
     return files

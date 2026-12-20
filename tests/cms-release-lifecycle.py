@@ -317,6 +317,8 @@ def strict_demo():
             exported = {path.relative_to(output).as_posix(): path.read_bytes()
                         for path in output.rglob("*") if path.is_file()}
             check(set(exported) == expected, "Static output contains files outside the public demo manifest")
+            check(exported["LICENSE.txt"] == (ROOT / "LICENSE").read_bytes(),
+                  "Static demo changed the repository license text")
             for name in expected:
                 if not name.endswith(".html"):
                     continue
