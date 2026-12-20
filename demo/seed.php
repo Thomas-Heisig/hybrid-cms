@@ -12,7 +12,7 @@ if ($site === false || !is_file($site . '/.synthetic-demo') ||
     fwrite(STDERR,"Kein frisches Demo-Verzeichnis.\n");
     exit(2);
 }
-require $site . '/app/storage.php';
+require_once $site . '/app/storage.php';
 
 starterSetup('Hybrid CMS · Demo','json');
 $store = starterStorage();

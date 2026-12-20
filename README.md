@@ -36,7 +36,7 @@ php -S 127.0.0.1:8000 -t public
 
 Zuerst einen Entwurf erstellen. Erst die Wahl „Veröffentlicht“ und Speichern macht ihn auf der Startseite und unter seiner Adresse sichtbar. Kein Standardkonto; Passwort nur an einer privaten Konsole festlegen. PHP-Entwicklungsserver nicht öffentlich verwenden.
 
-Das Sitzungs-Cookie erhält das Secure-Flag, wenn PHP die Anfrage über `HTTPS` als verschlüsselt erkennt. Lokales HTTP ist nur für die Entwicklung vorgesehen; im Betrieb muss der Webserver HTTPS erzwingen und PHP die Verbindung als HTTPS melden, auch hinter einem Reverse-Proxy.
+Die Redaktion verweigert Anmeldungen ohne HTTPS. Das Sitzungs-Cookie setzt `Secure`, `HttpOnly` und `SameSite=Strict`. Für die lokale Entwicklung ist HTTP nur beim eingebauten PHP-Server zulässig, wenn Server und Gegenstelle auf Loopback liegen. Betreibe diesen Entwicklungsserver nicht hinter einem öffentlichen Proxy. Bei TLS-Terminierung muss ein vertrauenswürdig konfigurierter Webserver bzw. FastCGI-Proxy PHPs Serverparameter `HTTPS=on` (oder `1`) setzen. Das CMS wertet weder `Forwarded` noch `X-Forwarded-Proto` aus. `session.auto_start` muss deaktiviert bleiben.
 
 Nur `public/` darf der Dokumentenstamm sein. `app/`, `bin/` und `var/` bleiben außerhalb. Datenbank, Medien, Anmeldedaten und Sicherungen nicht in Git einchecken. Vor Veröffentlichung pro Site u. a. TLS, Redaktion/Backups und Rechtstexte prüfen. Dieser Starter liefert noch keine fertige Multisite-, Rollen-, Medien- oder Audit-Verwaltung.
 
