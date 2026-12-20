@@ -80,13 +80,17 @@ Die Arbeitsfassung und die veröffentlichte Fassung werden getrennt behandelt:
 3. Bei Bedarf Beziehungen in derselben Bearbeitungsansicht prüfen.
 4. Eine öffentliche Fassung gezielt über **Öffentliche Fassung zurückziehen** entfernen.
 
-Eine veröffentlichte Ausgabe wird erst durch eine erfolgreiche Speicherung der neuen Arbeitsfassung ersetzt.
+Eine öffentliche Ausgabe wird erst durch **Gespeicherten Arbeitsentwurf veröffentlichen** ersetzt. Das Speichern allein reicht nicht. Für die Katalogkarte optional ein dekoratives öffentliches Kartenbild und ein Kartenziel eintragen. Im öffentlichen [Katalog](../features/cms-08/typfilter.md) Typ und Thema zusammen prüfen und das Ziel öffnen. Die [Suche](../features/querschnitt/q-01-suche-readme.md) prüft zusätzlich die Auffindbarkeit der veröffentlichten Detailseite.
 
 ## 6. Weiterleitungen und Sicherung
 
 - Unter **Weiterleitungen** werden alte Seitenadressen auf veröffentlichte Ziele gebunden.
-- Unter **Sicherung** wird der tatsächliche Speicher und Sicherungsstatus geprüft.
+- Unter **Sicherung** lässt sich ein portables Inhaltsbackup herunterladen. **Speicherwechsel vorbereiten** zeigt nach Auswahl und Bestätigungen nur den Offline-Befehl.
 - Vor einem Speicherwechsel Daten und Konfiguration getrennt sichern und die Wiederherstellung testweise durchführen.
+
+## 7. Rechner und Tabellen pflegen
+
+Wenn CMS-17 aktiviert ist, in der Redaktion **Rechner und Tabellen** öffnen. Rechner über Eingaben, Formel, Ergebniseinheit und Hinweise definieren; bei Tabellen Spalten und Zeilen eintragen. Rechner mit **Vorschau mit Beispieldaten** prüfen. **Definition speichern** übernimmt den gewählten Status sofort. Als Entwurf speichern nimmt einen bisher öffentlichen Rechner aus der Ausgabe. [Feldbeispiele und Sicherung](../features/cms-17/cms-17-readme.md).
 
 Siehe auch:
 
