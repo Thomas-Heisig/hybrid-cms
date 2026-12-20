@@ -168,8 +168,13 @@ final class UpdateChecker
                 $path = $item->getPathname();
                 if ($item->isDir() && !$item->isLink()) {
                     if (!rmdir($path)) { throw new \RuntimeException('Die Update-Zwischenablage konnte nicht entfernt werden.'); }
-                } elseif (!unlink($path)) {
-                    throw new \RuntimeException('Die Update-Zwischenablage konnte nicht entfernt werden.');
+                } else {
+                    if (!$item->isLink() && $item->isFile() && !chmod($path, 0600)) {
+                        throw new \RuntimeException('Die Update-Zwischenablage konnte nicht entfernt werden.');
+                    }
+                    if (!unlink($path)) {
+                        throw new \RuntimeException('Die Update-Zwischenablage konnte nicht entfernt werden.');
+                    }
                 }
             }
             if (!rmdir($directory)) {

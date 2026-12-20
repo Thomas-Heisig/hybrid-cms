@@ -102,8 +102,32 @@ def suite(root, sessions, env, php, backend):
         project = stage(admin, 0, "Shared project", slug="structured-project", kind="project")
         for item in (topic_a, topic_b, project):
             post(admin, f"admin.php?strukturiert={item}", item, "publish-structured")
+        learning_body = (
+            ":::cms10\n# Einführung\nKapiteltext\n:::lernbaustein\n"
+            "Titel: Übung\nLernziel: Kapitelziel\nDauer: 10\nMikroaufgabe: Üben\n"
+            "Quelle: https://example.org/\nWeiterlink: #abschnitt-1\n:::"
+        )
+        editor = admin.request("admin.php?strukturiert=0")
+        check('data-learning-builder' in editor[1] and 'data-insert-learning' in editor[1],
+              "Learning-unit editor is missing")
+        chapter = stage(admin, 0, "Lernkapitel", slug="structured-learning", kind="chapter",
+                        text=learning_body, topic=topic_a)
+        chapter_path = f"admin.php?strukturiert={chapter}"
+        check(guest.request("structured.php?slug=structured-learning")[0] == 404,
+              "A draft learning chapter is public")
+        post(admin, chapter_path, chapter, "publish-structured")
+        public_chapter = guest.request("structured.php?slug=structured-learning")
+        check(public_chapter[0] == 200 and "Kapitelziel" in public_chapter[1]
+              and 'href="#abschnitt-1"' in public_chapter[1] and 'id="abschnitt-1"' in public_chapter[1],
+              "Published learning chapter or its single-heading contents is missing")
+        found = guest.request("suche?q=Kapitelziel&topic=structured-topic-a")
+        check(found[0] == 200 and "Lernkapitel" in found[1], "Published learning chapter is not searchable")
+        post(admin, chapter_path, chapter, "withdraw-structured")
+        check(guest.request("structured.php?slug=structured-learning")[0] == 404
+              and "Lernkapitel" not in guest.request("suche?q=Kapitelziel&topic=structured-topic-a")[1],
+              "Withdrawn learning chapter is still public")
         filtered = admin.request("admin.php?bereich=struktur&struktur_suche=projekt")
-        check(filtered[0] == 200 and "Datensätze (1 von 3)" in filtered[1] and "Shared project" in filtered[1],
+        check(filtered[0] == 200 and "Datensätze (1 von 4)" in filtered[1] and "Shared project" in filtered[1],
               "Editor search does not use localized type labels")
         item_id = stage(admin, 0, PUBLIC_A, summary="First released summary", text="First released body", topic=topic_a,
                         image="assets/images/editor-public.jpg", target="structured-project")

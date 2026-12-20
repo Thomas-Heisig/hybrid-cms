@@ -19,7 +19,8 @@ ROOT = Path(__file__).resolve().parents[1]
 CSS = ("assets/public.css",)
 RUNTIME = (
     "app/bootstrap.php", "app/format.php", "app/visibility.php", "app/content-model.php",
-    "app/storage.php", "app/media.php", "app/relations.php", "app/plugins.php", "app/starter.php", "app/preview.php",
+    "app/storage.php", "app/media-storage.php", "app/media.php", "app/library.php",
+    "app/relations.php", "app/plugins.php", "app/starter.php", "app/preview.php",
     "app/versions.php", "app/diff.php", "app/redirects.php",
     "public/index.php", "public/preview.php", "public/structured.php", "public/topics.php",
     *(f"public/{css}" for css in CSS),
@@ -157,6 +158,7 @@ def check_artifact(files):
                 require(target.fragment in doc.ids, f"Fehlendes Sprungziel: {link}")
         require(set(CSS) <= set(doc.links), f"Styles fehlen in {name}.")
         require("index.html" in doc.links, f"Startseite nicht erreichbar: {name}")
+        require(CATALOG["chapter"] in doc.links, f"Bibliothek nicht erreichbar: {name}")
         if name == "index.html":
             require({page[0] for page in ARTICLES.values()} <= set(doc.links), "Auf der Startseite fehlen Beispielinhalte.")
             require("themen.html" in doc.links and STRUCTURED["beispielreferenz"][0] in doc.links,
@@ -164,7 +166,8 @@ def check_artifact(files):
         else:
             title = next((title for path, title in
                           (("themen.html", "Themen"), *ARTICLES.values(), *TOPICS.values(), *STRUCTURED.values(),
-                           *((page, "Inhalte") for page in CATALOG.values()))
+                           *((page, "Bibliothek" if kind == "chapter" else "Inhalte")
+                             for kind, page in CATALOG.items()))
                           if path == name), None)
             require(f"<h1>{title}</h1>" in html, f"Beispielartikel fehlt: {name}")
 
@@ -242,7 +245,8 @@ def render_demo():
                 for kind, file in CATALOG.items():
                     path = "/structured.php" + ("?type=" + kind if kind else "")
                     status, source = request(base, path)
-                    require(status == 200 and '<h1>Inhalte</h1>' in source, f"Katalogseite fehlt: {file}")
+                    heading = "Bibliothek" if kind == "chapter" else "Inhalte"
+                    require(status == 200 and f"<h1>{heading}</h1>" in source, f"Katalogseite fehlt: {file}")
                     files[file] = export_html(source).encode("utf-8")
                 for path in ("/index.php?seite=interner-testentwurf", "/admin.php",
                              "/preview.php?id=3&version=1", "/var/content.json",

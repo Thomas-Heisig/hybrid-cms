@@ -26,6 +26,47 @@ function updateCli(string $root, array $arguments): array
     return [proc_close($process), $stdout, $stderr];
 }
 
+function fixtureGit(string $root, array $arguments): string
+{
+    $env = [];
+    foreach (['PATH', 'SystemRoot', 'WINDIR', 'TEMP', 'TMP'] as $name) {
+        $value = getenv($name);
+        if (is_string($value)) { $env[$name] = $value; }
+    }
+    $env += ['GIT_CONFIG_NOSYSTEM'=>'1', 'GIT_CONFIG_GLOBAL'=>PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null',
+        'GIT_TERMINAL_PROMPT'=>'0'];
+    $process = proc_open(array_merge(['git', '-c', 'protocol.file.allow=always'], $arguments),
+        [0=>['pipe', 'r'], 1=>['pipe', 'w'], 2=>['pipe', 'w']], $pipes, $root, $env);
+    if (!is_resource($process)) { throw new RuntimeException('Fixture-Git konnte nicht gestartet werden.'); }
+    fclose($pipes[0]);
+    $stdout = stream_get_contents($pipes[1]);
+    $stderr = stream_get_contents($pipes[2]);
+    fclose($pipes[1]);
+    fclose($pipes[2]);
+    if (proc_close($process) !== 0) { throw new RuntimeException('Fixture-Git fehlgeschlagen: ' . $stderr); }
+    return $stdout;
+}
+
+function removeFixtureDirectory(string $path): void
+{
+    if (!is_dir($path)) { return; }
+    $files = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::CHILD_FIRST,
+    );
+    foreach ($files as $file) {
+        if ($file->isDir() && !$file->isLink()) {
+            if (!rmdir($file->getPathname())) { throw new RuntimeException('Fixture-Verzeichnis nicht entfernbar.'); }
+        } else {
+            if (!$file->isLink() && $file->isFile() && !chmod($file->getPathname(), 0600)) {
+                throw new RuntimeException('Fixture-Datei nicht entfernbar.');
+            }
+            if (!unlink($file->getPathname())) { throw new RuntimeException('Fixture-Datei nicht entfernbar.'); }
+        }
+    }
+    if (!rmdir($path)) { throw new RuntimeException('Fixture-Verzeichnis nicht entfernbar.'); }
+}
+
 $root = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'hybrid-update-test-' . bin2hex(random_bytes(12));
 if (!mkdir($root, 0700) || !mkdir($root . DIRECTORY_SEPARATOR . 'var', 0700)) {
     throw new RuntimeException('Die isolierte Testinstallation konnte nicht angelegt werden.');
@@ -36,6 +77,7 @@ $configPath = $private . DIRECTORY_SEPARATOR . 'update.json';
 $logPath = $private . DIRECTORY_SEPARATOR . 'log' . DIRECTORY_SEPARATOR . 'update.log';
 $app = $root . DIRECTORY_SEPARATOR . 'app';
 $bin = $root . DIRECTORY_SEPARATOR . 'bin';
+$source = $root . DIRECTORY_SEPARATOR . 'fixture-source';
 
 try {
     if (!mkdir($app, 0700) || !mkdir($bin, 0700)
@@ -111,6 +153,33 @@ try {
             ? str_repeat('d', 40) . "\n" : $tagGit($arguments, $remote);
     });
     assertUpdate($mismatch->check()['status'] === 'failed', 'Ein während der Prüfung geänderter Tag muss abgelehnt werden.');
+
+    fixtureGit($root, ['init', '-q', $root]);
+    fixtureGit($root, ['-C', $root, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+        'commit', '-q', '--allow-empty', '-m', 'local']);
+    fixtureGit($root, ['init', '-q', $source]);
+    fixtureGit($root, ['-C', $source, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+        'commit', '-q', '--allow-empty', '-m', 'remote']);
+    fixtureGit($root, ['-C', $source, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+        'tag', '-a', 'v1', '-m', 'fixture']);
+    $fixtureTransport = static function (array $arguments, bool $remote) use ($root, $source): string {
+        foreach ($arguments as &$argument) {
+            if ($argument === REPOSITORY_URL) { $argument = $source; }
+        }
+        unset($argument);
+        return fixtureGit($root, $arguments);
+    };
+    $realGitChecker = new UpdateChecker($root, $fixtureTransport);
+    $expectedCommit = trim(fixtureGit($root, ['-C', $source, 'rev-parse', 'HEAD']));
+    $result = $realGitChecker->check();
+    assertUpdate($result['status'] === 'success' && $result['commit'] === $expectedCommit,
+        'Annotierter Tag konnte mit echtem Git nicht aufgelöst werden.');
+    $tree = trim(fixtureGit($root, ['-C', $source, 'rev-parse', 'HEAD^{tree}']));
+    fixtureGit($root, ['-C', $source, 'tag', 'not-a-commit', $tree]);
+    $config['ref_name'] = 'not-a-commit';
+    file_put_contents($configPath, json_encode($config, JSON_THROW_ON_ERROR));
+    assertUpdate($realGitChecker->check()['status'] === 'failed', 'Ein Tag auf ein Nicht-Commit muss abgelehnt werden.');
+
     assertUpdate($checker->unavailable('apply')['status'] === 'failed', 'Nicht implementiertes Update darf keinen Erfolg melden.');
     assertUpdate($checker->unavailable('rollback')['status'] === 'failed', 'Nicht implementierter Rollback darf keinen Erfolg melden.');
 
@@ -123,6 +192,8 @@ try {
         'Die Redaktion muss die letzten Log-Einträge begrenzt anzeigen können.');
     echo "Update-Prüfung passed\n";
 } finally {
+    removeFixtureDirectory($source);
+    removeFixtureDirectory($root . DIRECTORY_SEPARATOR . '.git');
     if (is_file($logPath)) { unlink($logPath); }
     if (is_dir(dirname($logPath))) { rmdir(dirname($logPath)); }
     if (is_file($configPath)) { unlink($configPath); }
