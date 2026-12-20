@@ -200,6 +200,13 @@ def exercise(base, env, php, backend):
         malformed["data"]["working_drafts"][0]["base_version_id"] = 999
         rejected = writer.request("admin.php", {**action, "backup_json":json.dumps(malformed)})
         check(rejected[0] == 422 and "falschen Fassungsbezug" in rejected[1], "Invalid reference was not flagged")
+        malformed_edge = copy.deepcopy(switched)
+        pinned = next(v for v in malformed_edge["data"]["structured_versions"]
+                      if v["snapshot"]["slug"] == "shared-reference" and v["snapshot"]["status"] == "published")
+        pinned["snapshot"]["relations"][0]["target_id"] = 9999
+        rejected_edge = writer.request("admin.php", {**action, "backup_json":json.dumps(malformed_edge)})
+        check(rejected_edge[0] == 422 and "fehlenden Datensatz" in rejected_edge[1],
+              "An unresolved structured snapshot relationship was not refused")
         restore = {"action":"restore-backup", "csrf":action["csrf"]}
         check(writer.request("admin.php", {**restore, "confirm_empty":"1"})[0] == 422,
               "Rejected validation kept a previous candidate eligible for restore")
@@ -228,6 +235,29 @@ def exercise(base, env, php, backend):
     restored_cli = json.loads(cli(target_cli, env, php, ["bin/export-backup.php"]))
     check(restored_cli["data"] == original["data"] and restored_cli["settings"] == original["settings"],
           "Actual CLI import did not produce the same site")
+
+
+    # Import the old portable format as it actually represented one mutable
+    # CMS03 record per identity; no separate public draft can be inferred.
+    old_backup = copy.deepcopy(switched)
+    old_backup["schema_version"] = 1
+    old_backup["data"].pop("structured_versions")
+    for row in old_backup["data"]["structured_content"]:
+        row.pop("published_version_id")
+    old_file = base / "portable-v1.json"
+    old_file.write_text(json.dumps(old_backup), encoding="utf-8")
+    old_target, _ = install(base / "legacy-receiver", php, env, "json", "Legacy receiver")
+    cli(old_target, env, php, ["bin/import-backup.php", str(old_file), "--confirm-empty-target"])
+    upgraded = json.loads(cli(old_target, env, php, ["bin/export-backup.php"]))
+    old_rows = old_backup["data"]["structured_content"]
+    upgraded_rows = upgraded["data"]["structured_content"]
+    actual_rows = [{key: value for key, value in row.items() if key != "published_version_id"}
+                   for row in upgraded_rows]
+    check(upgraded["schema_version"] == 2 and actual_rows == old_rows
+          and len(upgraded["data"]["structured_versions"]) == len(old_rows)
+          and all((row["published_version_id"] is not None) == (row["status"] == "published")
+                  for row in upgraded_rows),
+          "Legacy restore guessed publication or lost data instead of creating one baseline revision")
 
 
 if __name__ == "__main__":
