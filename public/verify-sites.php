@@ -23,26 +23,24 @@ try {
         if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             checkCsrf();
             $id = $_POST['site'] ?? null;
-            if (!is_string($id) || !isset($sites[$id])) {
+            $mode = $_POST['mode'] ?? 'now';
+            if (!is_string($id) || !isset($sites[$id]) || !in_array($mode, ['now', 'after-deploy'], true)) {
                 http_response_code(422);
-                $error = 'Die ausgewählte Site ist nicht konfiguriert.';
+                $error = 'Die ausgewählte Site oder der Prüfmodus ist ungültig.';
             } else {
                 $site = $sites[$id];
-                $findings = \HybridCms\Verification\verifySite(
-                    $site,
-                    is_string($site['base_url'] ?? null) ? $site['base_url'] : ''
-                );
-                $results[$id] = ['findings' => $findings, 'summary' => \HybridCms\Verification\verificationSummary($findings)];
+                $findings = \HybridCms\Verification\verifySite($site);
+                $results[$id] = ['findings' => $findings, 'summary' => \HybridCms\Verification\verificationSummary($findings), 'mode' => $mode];
             }
         }
-    } catch (RuntimeException $problem) {
+    } catch (\HybridCms\Verification\SiteVerificationConfigurationException $problem) {
         $error = $problem->getMessage();
         http_response_code(503);
     }
     starterPage('Veröffentlichten Stand prüfen');
     ?>
     <h1>CMS-07 · Veröffentlichten Stand prüfen</h1>
-    <p>Nur die öffentliche Ausgabe der jeweiligen Site wird geprüft. CI oder Nachbarprojekte ersetzen diese Prüfung nicht. Es werden keine Inhalte freigegeben oder geändert.</p>
+    <p>Nur die öffentliche Ausgabe der jeweiligen Site wird geprüft. CI, die neutrale Demo oder Nachbarprojekte ersetzen diese Prüfung nicht. Es werden keine Inhalte freigegeben oder geändert.</p>
     <p><a href="admin.php">Zurück zur Redaktion</a></p>
     <?php if ($error !== ''): ?><p role="alert"><?= h($error) ?></p><?php endif; ?>
     <?php if ($sites === []): ?>
@@ -58,12 +56,16 @@ try {
         <form method="post">
             <input type="hidden" name="csrf" value="<?= h(csrfToken()) ?>">
             <input type="hidden" name="site" value="<?= h($id) ?>">
-            <button type="submit">Jetzt prüfen</button>
+            <button type="submit" name="mode" value="now">Jetzt prüfen</button>
+            <button type="submit" name="mode" value="after-deploy">Nach Deployment prüfen</button>
         </form>
         <?php if (!isset($results[$id])): ?>
         <p>In dieser Anfrage noch nicht geprüft.</p>
         <?php else: ?>
         <?php $summary = $results[$id]['summary']; ?>
+        <?php if ($results[$id]['mode'] === 'after-deploy'): ?>
+        <p>Prüfmodus: Nach Deployment (manuell ausgelöst).</p>
+        <?php endif; ?>
         <p><strong><?= h($summary['verdict']) ?></strong>: <?= h($summary['message']) ?></p>
         <p>Prüfung abgeschlossen: <time datetime="<?= h($summary['checkedAt']) ?>"><?= h($summary['checkedAt']) ?></time> (UTC)</p>
         <ul>

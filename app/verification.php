@@ -27,12 +27,20 @@ function loadSites(): array
         throw new SiteVerificationConfigurationException('Site-Konfiguration benötigt Version 1 und eine Sites-Liste.');
     }
     $sites = [];
+    $problems = [];
     foreach ($data['sites'] as $site) {
         if (!is_array($site) || !is_string($site['id'] ?? null) ||
             !preg_match('/\A[a-z0-9][a-z0-9-]{0,63}\z/D', $site['id']) || isset($sites[$site['id']])) {
             throw new SiteVerificationConfigurationException('Site-ID fehlt, ist ungültig oder doppelt.');
         }
         $sites[$site['id']] = $site;
+        $baseUrl = is_string($site['base_url'] ?? null) ? $site['base_url'] : '';
+        foreach (verificationInput($site, $baseUrl)['problems'] as $problem) {
+            $problems[] = $site['id'] . ': ' . $problem;
+        }
+    }
+    if ($problems !== []) {
+        throw new SiteVerificationConfigurationException(implode("\n", $problems));
     }
     return $sites;
 }
@@ -273,8 +281,9 @@ function finding(string $site, string $check, bool $ok, string $message, string 
         'message' => $message, 'fixHint' => $fixHint];
 }
 
-function verifySite(array $siteConfig, string $baseUrl): array
+function verifySite(array $siteConfig, ?string $baseUrl = null): array
 {
+    $baseUrl ??= is_string($siteConfig['base_url'] ?? null) ? $siteConfig['base_url'] : '';
     return verifySiteWithRequester($siteConfig, $baseUrl, __NAMESPACE__ . '\\request');
 }
 

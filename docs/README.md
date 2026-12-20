@@ -25,6 +25,8 @@ Die zentrale Dokumentation liegt in thematischen Unterordnern. Die [Repository-R
 - [CMS-06 verwenden](features/cms-06/cms-06-readme.md)
 - [CMS-07 · Veröffentlichten Stand prüfen](features/cms-07/cms-07-veroeffentlichten-stand-pruefen.md)
 - [CMS-07 verwenden](features/cms-07/cms-07-readme.md)
+- [CMS-07 · Betrieb je Zielsite](features/cms-07/cms-07-betrieb.md)
+- [CMS-07 im Betrieb verwenden](features/cms-07/cms-07-betrieb-readme.md)
 
 ## Schnittstellen
 

@@ -13,8 +13,11 @@ use function HybridCms\Verification\loadSites;
 use function HybridCms\Verification\verifySite;
 use function HybridCms\Verification\verificationSummary;
 
-if ($argc !== 2 || $argv[1] === '') {
-    fwrite(STDERR, "Aufruf: php bin/verify-site.php <site-id|--all>\n");
+$afterDeploy = $argc === 3 && $argv[1] === '--after-deploy';
+$selection = $afterDeploy ? $argv[2] : ($argc === 2 ? $argv[1] : '');
+if (($afterDeploy && $selection === '--all') ||
+    ($selection !== '--all' && !preg_match('/\A[a-z0-9][a-z0-9-]{0,63}\z/D', $selection))) {
+    fwrite(STDERR, "Aufruf: php bin/verify-site.php <site-id|--all> | --after-deploy <site-id>\n");
     exit(1);
 }
 try {
@@ -24,17 +27,19 @@ try {
             'Keine Sites konfiguriert. HTTPS-Ziel, kanonischen Host und Testseiten in config/sites.json eintragen.'
         );
     }
-    if ($argv[1] !== '--all') {
-        if (!isset($sites[$argv[1]])) {
+    if ($selection !== '--all') {
+        if (!isset($sites[$selection])) {
             throw new SiteVerificationConfigurationException('Site-ID nicht konfiguriert.');
         }
-        $sites = [$argv[1] => $sites[$argv[1]]];
+        $sites = [$selection => $sites[$selection]];
     }
     $failed = false;
     foreach ($sites as $site) {
-        $baseUrl = is_string($site['base_url'] ?? null) ? $site['base_url'] : '';
-        $findings = verifySite($site, $baseUrl);
+        $findings = verifySite($site);
         $summary = verificationSummary($findings);
+        if ($afterDeploy) {
+            fwrite(STDOUT, "Prüfmodus: Nach Deployment (manuell ausgelöst).\n");
+        }
         fwrite(STDOUT, sprintf("%s [%s] %s: %s\n", $summary['checkedAt'], $summary['verdict'], $site['id'], $summary['message']));
         foreach ($findings as $result) {
             fwrite(STDOUT, sprintf("[%s] %s / %s: %s\n", $result['status'], $result['site'], $result['check'], $result['message']));

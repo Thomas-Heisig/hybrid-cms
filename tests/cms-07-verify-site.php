@@ -119,6 +119,7 @@ checkCms07($statuses($transport) === [
 $routes[$base]['body'] = '<html><head><title>Default</title></head><body>Default</body></html>';
 $site['github_action'] = 'green';
 $site['neighbor_project'] = 'green';
+$site['demo'] = 'green';
 checkCms07(!$allOk($verify($site)), 'Grüne CI oder Nachbarprojekt überdecken Site-Fehler nicht.');
 
 // Release checks have fully synthetic responses; no configured host is contacted.
@@ -194,8 +195,8 @@ try {
         !copy(dirname(__DIR__) . '/bin/verify-site.php', $fixture . '/bin/verify-site.php')) {
         throw new RuntimeException('CLI-Testdateien konnten nicht kopiert werden.');
     }
-    $runCli = static function (string $argument) use ($fixture): array {
-        $process = proc_open([PHP_BINARY, $fixture . '/bin/verify-site.php', $argument],
+    $runCli = static function (string ...$arguments) use ($fixture): array {
+        $process = proc_open([PHP_BINARY, $fixture . '/bin/verify-site.php', ...$arguments],
             [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         if (!is_resource($process)) { throw new RuntimeException('CLI-Testprozess konnte nicht starten.'); }
         fclose($pipes[0]);
@@ -209,7 +210,43 @@ try {
     $emptyCli = $runCli('--all');
     file_put_contents($fixture . '/config/sites.json', '{"version":1,"sites":[{"id":"a"},{"id":"b"}]}');
     $allCli = $runCli('--all');
+    $afterInvalidCli = $runCli('--after-deploy', 'a');
+    $badOptionCli = $runCli('--after-deploy', '--all');
+    $config = [
+        'version' => 1,
+        'sites' => [
+            ['id' => 'good', 'base_url' => 'https://good.example.test/', 'canonical_host' => 'good.example.test',
+                'expected_title' => 'Beispiel', 'detail_pages' => ['detail']],
+            ['id' => 'bad', 'base_url' => 'https://bad.example.test/', 'canonical_host' => 'bad.example.test',
+                'expected_title' => 'Beispiel', 'detail_pages' => ['detail'],
+                'github_action' => 'green', 'demo' => 'green'],
+        ],
+    ];
+    file_put_contents($fixture . '/config/sites.json', json_encode($config, JSON_THROW_ON_ERROR));
     $unknownCli = $runCli('unknown');
+    $source = file_get_contents($fixture . '/app/verification.php');
+    if ($source === false) { throw new RuntimeException('CLI-Testdatei konnte nicht gelesen werden.'); }
+    $stub = <<<'PHP'
+function request(string $url): array
+{
+    $parts = parse_url($url);
+    if (($parts['path'] ?? '') === '/detail') {
+        return ['status' => 200, 'body' => '<html><body>Detailseite</body></html>'];
+    }
+    $host = $parts['host'];
+    $title = $host === 'good.example.test' ? 'Beispiel' : 'Hosting Default';
+    return ['status' => 200, 'body' => '<html><head><title>' . $title . '</title><link rel="canonical" href="https://' . $host . '/"></head><body>Startseite</body></html>'];
+}
+function fixtureUnusedRequest(string $url): array
+PHP;
+    $source = str_replace('function request(string $url): array', $stub, $source, $replacements);
+    if ($replacements !== 1 || file_put_contents($fixture . '/app/verification.php', $source) === false) {
+        throw new RuntimeException('CLI-Testtransport konnte nicht eingerichtet werden.');
+    }
+    $normalCli = $runCli('good');
+    $afterCli = $runCli('--after-deploy', 'good');
+    $allCheckedCli = $runCli('--all');
+    $badAfterCli = $runCli('--after-deploy', 'bad');
     file_put_contents($fixture . '/config/sites.json', '{');
     $badJsonCli = $runCli('--all');
 } finally {
@@ -222,11 +259,24 @@ try {
     rmdir($fixture);
 }
 checkCms07($emptyCli[0] === 1 && str_contains($emptyCli[2], 'Keine Sites'), 'Leere Konfiguration scheitert in der CLI.');
-checkCms07($allCli[0] === 1 && str_contains($allCli[1], 'a / configuration') &&
-    str_contains($allCli[1], 'b / configuration') &&
-    preg_match('/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z \[FEHLER\]/', $allCli[1]) === 1,
-    'CLI meldet Zeitstempel und Fehler aller ausgewählten Sites.');
+checkCms07($allCli[0] === 1 && str_contains($allCli[2], 'a:') &&
+    str_contains($allCli[2], 'b:') && str_contains($allCli[2], 'canonical_host') && $allCli[1] === '',
+    'Ungültige Sites werden beim Laden einzeln gemeldet und vor Netzwerkzugriff abgewiesen.');
+checkCms07($afterInvalidCli[0] === 1 && str_contains($afterInvalidCli[2], 'base_url') &&
+    $badOptionCli[0] === 1 && str_contains($badOptionCli[2], 'Aufruf'),
+    'Ungültige Konfiguration und after-deploy ohne konkrete Site scheitern.');
 checkCms07($unknownCli[0] === 1 && str_contains($unknownCli[2], 'FEHLER'), 'Unbekannte Site scheitert in der CLI.');
+checkCms07($normalCli[0] === 0 && $afterCli[0] === 0 &&
+    str_contains($afterCli[1], 'Prüfmodus: Nach Deployment') &&
+    preg_match('/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z \[ERREICHBAR\] good/', $afterCli[1]) === 1 &&
+    preg_match_all('/\[OK\] good \/ ([a-z0-9_]+)/', $normalCli[1], $normalChecks) === 4 &&
+    preg_match_all('/\[OK\] good \/ ([a-z0-9_]+)/', $afterCli[1], $afterChecks) === 4 &&
+    $normalChecks[1] === $afterChecks[1] && str_contains($afterCli[1], 'keine konkrete Release-Fassung'),
+    'After-deploy prüft dieselben Kriterien und nennt den UTC-Prüfzeitpunkt ohne falschen Release-Nachweis.');
+checkCms07($allCheckedCli[0] === 1 && str_contains($allCheckedCli[1], '[ERREICHBAR] good') &&
+    str_contains($allCheckedCli[1], '[FEHLER] bad') && str_contains($allCheckedCli[1], 'Hosting-Standardseite') &&
+    $badAfterCli[0] === 1 && str_contains($badAfterCli[1], 'home_identity'),
+    'Fehler einer Site bleiben trotz erfolgreicher anderer Site, grüner CI und Demo sichtbar.');
 checkCms07($badJsonCli[0] === 1 && str_contains($badJsonCli[2], 'CMS-07 FEHLER') &&
     str_contains($badJsonCli[2], 'ungültiges JSON') && $badJsonCli[1] === '',
     'Die CLI meldet fehlerhafte Konfiguration ohne PHP-Stacktrace.');

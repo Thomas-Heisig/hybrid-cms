@@ -44,9 +44,12 @@ Beim Hybrid-CMS die öffentliche Kennung des deployten Builds als `CMS_PUBLIC_RE
 ```sh
 php bin/verify-site.php beispiel
 php bin/verify-site.php --all
+php bin/verify-site.php --after-deploy beispiel
 ```
 
 Exitcode **0** bedeutet: alle Prüfungen aller ausgewählten Sites erfolgreich. **1** bedeutet: mindestens ein Fehler, keine konfigurierte Site oder ungültiger Aufruf. In der angemeldeten Redaktion öffnet **CMS-07 · Veröffentlichten Stand prüfen** die Site-Liste; **Jetzt prüfen** startet die jeweilige Prüfung. CLI und Redaktion zeigen den Prüfzeitpunkt in UTC, den Befund und die erwartete bzw. beobachtete öffentliche Release-ID. Das Ergebnis gilt nur für die aktuelle Anfrage und wird nicht gespeichert.
+
+Für die manuell ausgelöste Prüfung nach einem Deployment und deren Grenzen siehe [CMS-07 im Betrieb](cms-07-betrieb-readme.md).
 
 HTTP 200 allein genügt nicht: Eine Hosting-Standardseite ohne passenden Titel/Marker oder Canonical-Host wird als Fehler und mögliche Hosting-Standardseite angezeigt. Ebenso scheitern fehlende Detailseiten, falsche Zielhosts oder TLS-/Redirect-Fehler. Bis zu fünf Redirects zwischen Basis- und kanonischem Host werden geprüft; andere Hosts und unsicheres HTTP werden nicht aufgerufen. Die Prüfung sendet keine Cookies oder Zugangsdaten und gibt keine Seiteninhalte aus.
 
