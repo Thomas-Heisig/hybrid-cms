@@ -20,6 +20,7 @@ function adminNavItems(): array
         'erweiterungen' => ['Erweiterungen', 'admin.php?bereich=erweiterungen', 'plugins'],
         'updates' => ['Updates', 'admin.php?bereich=updates', 'verify'],
         'pruefung' => ['Website prüfen', 'verify-sites.php', 'verify'],
+        'portfolio' => ['Website-Portfolio', 'site-portfolio.php', 'verify'],
     ];
     if (\HybridCms\Calculator\enabled()) {
         $items['rechner'] = ['Rechner und Tabellen', 'admin.php?bereich=rechner', 'structure'];
