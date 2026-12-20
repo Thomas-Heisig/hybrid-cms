@@ -48,7 +48,7 @@ function buildSearchIndex(): array
         }
         $index[] = [
             'id' => $item->id, 'type' => $item->type->value, 'title' => $item->title,
-            'body_text' => $item->body, 'topics' => $topics, 'slug' => $item->slug,
+            'body_text' => \HybridCms\Chronology\searchText($item->body), 'topics' => $topics, 'slug' => $item->slug,
             'url' => ($item->type === StructuredType::topic ? 'topics.php?slug=' : 'structured.php?slug=') . rawurlencode($item->slug),
         ];
     }

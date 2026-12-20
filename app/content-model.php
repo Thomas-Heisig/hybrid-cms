@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace HybridCms\Content;
 
+require_once __DIR__ . '/chronology.php';
+
 enum StructuredType: string
 {
     case service = 'service';
@@ -190,10 +192,14 @@ function normalizeStructuredInput(array $input): array
     if ($fields['title'] === '' || !preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D', $fields['slug'])) {
         throw new \InvalidArgumentException('Bitte Titel und eine gültige Adresse angeben.');
     }
+    $chronology = \HybridCms\Chronology\parse($fields['body']);
+    if ($type === StructuredType::topic && $chronology['meta'] !== []) {
+        throw new \InvalidArgumentException('Themen sind Filter, keine Chronologieeinträge.');
+    }
     if ($type === StructuredType::chapter) {
         require_once __DIR__ . '/library.php';
-        if (\HybridCms\Library\isLearningChapter($fields['body'])) {
-            \HybridCms\Library\parseLearningChapter($fields['body']);
+        if (\HybridCms\Library\isLearningChapter($chronology['content'])) {
+            \HybridCms\Library\parseLearningChapter($chronology['content']);
         }
     }
     return ['type' => $type, 'status' => $status] + $fields;

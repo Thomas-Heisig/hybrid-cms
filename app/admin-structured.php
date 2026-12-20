@@ -48,6 +48,30 @@ function submittedDraft(array $post): array
     ];
 }
 
+function submittedChronology(array $post): array
+{
+    $values = [];
+    foreach (\HybridCms\Chronology\FIELDS as $key => $limit) {
+        $name = 'chronology_' . $key;
+        $values[$key] = \starterText($post + [$name=>''], $name, $limit);
+    }
+    return $values;
+}
+
+function chronologyEditorValues(array $values): array
+{
+    if (isset($values['chronology_form'])) { return $values; }
+    try {
+        $chronology = \HybridCms\Chronology\parse($values['body']);
+        $values['body'] = $chronology['content'];
+        $values['chronology_form'] = $chronology['meta'];
+    } catch (InvalidArgumentException) {
+        // Keep conflicting legacy source text visible to the editor for manual recovery.
+        $values['chronology_form'] = [];
+    }
+    return $values;
+}
+
 /** @return array<string,list<int>> */
 function workingRelationIds(StarterStorage $store, int $id): array
 {
@@ -72,6 +96,7 @@ function mutate(StarterStorage $store, string $action, array $post, array &$atte
 
     if ($action === 'save-structured') {
         $draft = submittedDraft($post);
+        $draft['chronology_form'] = submittedChronology($post);
         $relations = $post['relations'] ?? [];
         if (!is_array($relations)) {
             throw new InvalidArgumentException('Bitte die ausgewählten Beziehungen prüfen.');
@@ -80,6 +105,8 @@ function mutate(StarterStorage $store, string $action, array $post, array &$atte
         // never be re-rendered with a newly fetched expected revision.
         $attempt['values'] = $draft;
         $attempt['relations'] = submittedRelationIds($relations);
+        $draft['body'] = \HybridCms\Chronology\encode($draft['body'], $draft['chronology_form']);
+        unset($draft['chronology_form']);
         $saved = $store->saveStructuredItem($id, $expected, $draft, $relations);
         \redirect(editorPath($saved) . '#cms03');
     }
@@ -214,9 +241,9 @@ function viewState(StarterStorage $store, array $query, array $result): array
         'compare_a'=>$a, 'compare_b'=>$b, 'conflict'=>$result['conflict'] ?? false,
         'version'=>$attempt['version'] ?? $item?->version ?? 0,
         'relation_ids'=>$attempt['relations'] ?? $working,
-        'values'=>$attempt['values'] ?? $item?->toArray() ?? [
+        'values'=>chronologyEditorValues($attempt['values'] ?? $item?->toArray() ?? [
             'type'=>StructuredType::service->value, 'slug'=>'', 'title'=>'', 'summary'=>'', 'body'=>'', 'image'=>'', 'target'=>'',
-        ],
+        ]),
     ];
 }
 
@@ -240,6 +267,19 @@ function compareFields(array $a, array $b): array
         'image'=>'Kartenbild', 'target'=>'Kartenziel',
     ];
     $changes = [];
+    $oldChronology = \HybridCms\Chronology\readable($a['body'] ?? '');
+    $newChronology = \HybridCms\Chronology\readable($b['body'] ?? '');
+    $a['body'] = $oldChronology['content'];
+    $b['body'] = $newChronology['content'];
+    foreach (\HybridCms\Chronology\LABELS as $field => $label) {
+        $before = $oldChronology['meta'][$field] ?? '';
+        $after = $newChronology['meta'][$field] ?? '';
+        if ($field === 'kind') {
+            $before = \HybridCms\Chronology\KINDS[$before] ?? '';
+            $after = \HybridCms\Chronology\KINDS[$after] ?? '';
+        }
+        if ($before !== $after) { $changes[$label] = [$before, $after]; }
+    }
     foreach ($labels as $key => $label) {
         $before = $a[$key] ?? '';
         $after = $b[$key] ?? '';
