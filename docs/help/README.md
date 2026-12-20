@@ -8,7 +8,7 @@
 
 1. [Eigene Instanz einrichten](../../README.md#lokaler-start). Bei der **Ersteinrichtung** [JSON, SQLite oder MySQL/MariaDB](../../README.md#speicherwahl-bei-einer-neuen-installation) wählen. Der Start mit SQLite benötigt keinen Datenbankserver.
 2. In der eigenen Installation `admin.php` öffnen und das bei der Einrichtung gesetzte Passwort verwenden. Ein Standardpasswort gibt es nicht.
-3. In der Übersicht **Seiten und Beiträge** wählen, dann **Neuer Entwurf**. Dort Titel, Seitenadresse und Inhalt eintragen und zunächst als **Entwurf** speichern. Entwürfe erscheinen nicht öffentlich.
+3. In der Übersicht **Seiten & Beiträge** wählen, dann **Neuer Entwurf**. Dort Titel, Seitenadresse und Inhalt eintragen und zunächst als **Entwurf** speichern. Entwürfe erscheinen nicht öffentlich. Die Redaktion ist als eigenes Backend mit Seitenleiste, Übersicht mit Kennzahlen und getrennten Arbeitsbereichen aufgebaut; die öffentliche Website nutzt weiterhin ihr eigenes Layout.
 4. Zum Veröffentlichen den Eintrag öffnen, **Veröffentlicht** wählen und speichern. Danach die öffentliche Seite in einem privaten Browserfenster prüfen. Zum Zurückziehen eines **klassischen** Inhalts die eigene Aktion **Veröffentlichung zurücknehmen und als Entwurf speichern** wählen. Nur den Arbeitsentwurf zu speichern, lässt die bisherige Fassung online. Für **strukturierte Inhalte** gibt es die getrennten Schritte **Als Arbeitsentwurf speichern**, **Gespeicherten Arbeitsentwurf veröffentlichen** und **Öffentliche Fassung zurückziehen**. Die öffentliche Fassung einschließlich ihrer Beziehungen bleibt bis zur Freigabe unverändert.
 
 ## Demo oder eigenes CMS?

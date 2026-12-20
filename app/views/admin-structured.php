@@ -199,8 +199,8 @@ Fassung <?= (int)$historyItem['version_number'] ?> · <?= h($historyItem['create
 <ol class="admin-version-list">
 <?php foreach ($structuredHistory as $historyItem): ?>
 <li>
-<div class="admin-version-meta">
 <strong>Fassung <?= (int)$historyItem['version_number'] ?></strong>
+<div class="admin-version-meta">
 · <?= h($historyItem['created_at']) ?> · <?= h($historyItem['updated_by']) ?>
 <?php if ($historyItem['published']): ?> · <span class="admin-version-current">Derzeit öffentlich</span><?php endif; ?>
 <p><?= h($historyItem['change_summary']) ?></p>
