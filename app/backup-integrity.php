@@ -119,6 +119,9 @@ function canonicalBackupData(array $data): array
             if ($name === 'versions' || $name === 'working_drafts') {
                 $row['snapshot'] = backupSnapshot($row['snapshot']);
             }
+            if ($name === 'structured_versions') {
+                $row['snapshot'] = backupStructuredSnapshot($row['snapshot']);
+            }
             ksort($row);
         }
         unset($row);
@@ -148,7 +151,9 @@ function selectBackupData(array $data, array $scope): array
         );
         $data['versions'] = array_values(array_filter($data['versions'], static fn(array $v): bool => isset($keep[$v['id']])));
     }
-    if (!$scope['relations']) {
+    if (isset($data['structured_versions'])) {
+        selectVersionedStructuredData($data, $scope);
+    } elseif (!$scope['relations']) {
         $data['structured_content'] = $data['structured_relations'] = [];
     } elseif (!$scope['drafts']) {
         $data['structured_content'] = array_values(array_filter($data['structured_content'], static fn(array $r): bool => $r['status'] === 'published'));
@@ -187,4 +192,143 @@ function selectPublicClassicBackup(array &$data): void
     $data['content'] = $content;
     $data['versions'] = $keep;
     $data['working_drafts'] = [];
+}
+
+/** Parse an actual snapshot without coercing types or carrying opaque properties. */
+function backupStructuredSnapshot(mixed $value): ?array
+{
+    if (is_string($value)) {
+        try { $value = json_decode($value, true, 32, JSON_THROW_ON_ERROR); }
+        catch (\JsonException) { return null; }
+    }
+    if (!is_array($value) || !is_array($value['relations'] ?? null) || !array_is_list($value['relations']) ||
+        !is_int($value['id'] ?? null) || !is_int($value['version'] ?? null) ||
+        !backupFieldsAreStrings($value, ['type','status','created_at','updated_at','slug','title','summary','body']) ||
+        !in_array($value['type'], ['service','reference','project','chapter','source','topic'], true) ||
+        !in_array($value['status'], ['draft','published','withdrawn'], true)) {
+        return null;
+    }
+    $relations = [];
+    foreach ($value['relations'] as $edge) {
+        if (!is_array($edge)) { return null; }
+        $source = backupId($edge['source_id'] ?? null);
+        $target = backupId($edge['target_id'] ?? null);
+        $type = $edge['relation_type'] ?? null;
+        if ($source !== $value['id'] || $target === null || $target === $source || !is_string($type) ||
+            \HybridCms\Content\RelationType::tryFrom($type) === null || isset($relations[$type][$target])) {
+            return null;
+        }
+        $relations[$type][$target] = ['source_id' => $source, 'relation_type' => $type, 'target_id' => $target];
+    }
+    $edges = [];
+    ksort($relations);
+    foreach ($relations as $group) {
+        ksort($group, SORT_NUMERIC);
+        array_push($edges, ...array_values($group));
+    }
+    return \HybridCms\Content\structuredSnapshot($value, $edges);
+}
+
+function validateStructuredRevisions(array $working, array $relations, array $versions, array &$problems): void
+{
+    $records = array_column($working, null, 'id');
+    $byId = $byNumber = $edgeGroups = [];
+    foreach ($relations as $edge) {
+        if (is_array($edge) && ($key = backupId($edge['source_id'] ?? null)) !== null) { $edgeGroups[$key][] = $edge; }
+    }
+    foreach ($versions as $v) {
+        $id = is_array($v) ? backupId($v['id'] ?? null) : null;
+        $record = is_array($v) ? backupId($v['content_id'] ?? null) : null;
+        $number = is_array($v) ? backupId($v['version_number'] ?? null) : null;
+        $snapshot = is_array($v) ? backupStructuredSnapshot($v['snapshot'] ?? null) : null;
+        if ($id === null || $number === null || !isset($records[$record]) || $snapshot === null ||
+            !backupFieldsAreStrings($v, ['created_at','updated_by','change_summary']) ||
+            trim($v['created_at']) === '' || strlen($v['created_at']) > 40 ||
+            !in_array($v['updated_by'], ['admin','migration'], true) ||
+            mb_strlen($v['change_summary']) > 255 ||
+            $snapshot['id'] !== $record || $snapshot['version'] !== $number ||
+            $snapshot['slug'] !== $records[$record]['slug'] || $number > (int)$records[$record]['version'] ||
+            isset($byId[$id]) || isset($byNumber[$record][$number])) {
+            addBackupProblem($problems, 'Strukturierte Fassung ist ungültig oder doppelt.', BACKUP_INVALID_RESTORE);
+            continue;
+        }
+        foreach ($snapshot['relations'] as $edge) {
+            if (!isset($records[$edge['target_id']])) {
+                addBackupProblem($problems, 'Strukturierte Fassung verweist auf einen fehlenden Datensatz.', BACKUP_INVALID_RESTORE);
+            }
+        }
+        $byId[$id] = $byNumber[$record][$number] = $snapshot;
+    }
+    foreach ($records as $id => $row) {
+        $version = (int)($row['version'] ?? 0);
+        $expected = $row;
+        $expected['id'] = (int)$id;
+        $expected['version'] = $version;
+        $expected['relations'] = $edgeGroups[$id] ?? [];
+        $pointer = $row['published_version_id'] ?? null;
+        if (!array_key_exists('published_version_id', $row) ||
+            ($pointer !== null && backupId($pointer) === null) ||
+            !isset($byNumber[$id][$version]) ||
+            $byNumber[$id][$version] !== backupStructuredSnapshot($expected)) {
+            addBackupProblem($problems, 'Strukturierte Arbeitsfassung fehlt oder stimmt nicht mit ihrem Verlauf überein.', BACKUP_INVALID_RESTORE);
+        }
+        $public = $pointer !== null && backupId($pointer) !== null ? ($byId[(int)$pointer] ?? null) : null;
+        if (($pointer !== null && ($public === null || $public['id'] !== (int)$id || $public['status'] !== 'published')) ||
+            ($row['status'] === 'published' && ($public === null || $public['version'] !== $version)) ||
+            ($row['status'] === 'withdrawn' && $pointer !== null)) {
+            addBackupProblem($problems, 'Öffentliche strukturierte Fassung fehlt oder ist falsch verknüpft.', BACKUP_INVALID_RESTORE);
+        }
+    }
+}
+
+function selectVersionedStructuredData(array &$data, array $scope): void
+{
+    if (!$scope['relations']) {
+        $data['structured_content'] = $data['structured_relations'] = $data['structured_versions'] = [];
+        return;
+    }
+    if (!$scope['drafts']) {
+        $byId = array_column($data['structured_versions'], null, 'id');
+        $publicRows = $publicVersions = $publicEdges = $visible = [];
+        foreach ($data['structured_content'] as $row) {
+            $pointer = $row['published_version_id'];
+            if ($pointer !== null) { $visible[$row['id']] = $pointer; }
+        }
+        foreach ($visible as $id => $pointer) {
+            $version = $byId[$pointer];
+            $row = $version['snapshot'];
+            $row['relations'] = array_values(array_filter($row['relations'], static fn(array $edge): bool =>
+                isset($visible[$edge['target_id']])));
+            array_push($publicEdges, ...$row['relations']);
+            $version['snapshot'] = $row;
+            unset($row['relations']);
+            $publicRows[] = $row + ['published_version_id' => $pointer];
+            $publicVersions[] = $version;
+        }
+        $data['structured_content'] = $publicRows;
+        $data['structured_relations'] = $publicEdges;
+        $data['structured_versions'] = $publicVersions;
+        return;
+    }
+    if (!$scope['versions']) {
+        $public = array_fill_keys(array_filter(array_column($data['structured_content'], 'published_version_id')), true);
+        $working = array_column($data['structured_content'], 'version', 'id');
+        $data['structured_versions'] = array_values(array_filter($data['structured_versions'], static fn(array $version): bool =>
+            isset($public[$version['id']]) || $version['version_number'] === $working[$version['content_id']]));
+    }
+}
+
+function hydrateLegacyStructuredBackup(array $data): array
+{
+    $data['structured_versions'] = [];
+    $bySource = [];
+    foreach ($data['structured_relations'] as $edge) { $bySource[$edge['source_id']][] = $edge; }
+    foreach ($data['structured_content'] as $index => $row) {
+        $id = count($data['structured_versions']) + 1;
+        $snapshot = \HybridCms\Content\structuredSnapshot($row, $bySource[$row['id']] ?? []);
+        $data['structured_versions'][] = \HybridCms\Content\structuredRevision(
+            $id, $snapshot, 'migration', 'Vorhandenen Datenstand aus älterem Backup übernommen');
+        $data['structured_content'][$index]['published_version_id'] = $row['status'] === 'published' ? $id : null;
+    }
+    return $data;
 }

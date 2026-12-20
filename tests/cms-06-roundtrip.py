@@ -20,7 +20,8 @@ PUBLIC = "Visible after backup roundtrip"
 PRIVATE = "PRIVATE_EDITOR_BACKUP_MARKER"
 SLUG = "backup-roundtrip"
 CHILD_ONLY = "PRIVATE_STANDALONE_BACKUP_MARKER"
-MARKERS = (PRIVATE, CHILD_ONLY, "DRAFT_CMS03_MARKER", "WITHDRAWN_CMS03_MARKER")
+STRUCTURED_PRIVATE = "STRUCTURED_WORKING_BACKUP_MARKER"
+MARKERS = (PRIVATE, CHILD_ONLY, STRUCTURED_PRIVATE, "DRAFT_CMS03_MARKER", "WITHDRAWN_CMS03_MARKER")
 
 
 def install(parent, php, env, driver, name=SITE, password=None):
@@ -46,7 +47,9 @@ def save(editor, title, slug, body, status):
 
 
 def fixture(root, sessions, env, php, password):
-    cli(root, env, php, ["tests/content-relations-fixture.php"])
+    fixture_ids = json.loads(cli(root, env, php, ["tests/content-relations-fixture.php"]))
+    cli(root, env, php, ["tests/content-relations-fixture.php", "backup-private-edit",
+                        *(str(fixture_ids[k]) for k in ("reference", "topic_a", "source", "draft"))])
     with serve(root, sessions, env, php, "backup-source") as base:
         admin = Browser(base)
         admin.sign_in(password)
@@ -80,7 +83,8 @@ def assert_visible(guest):
     check(redirects[0] == 301 and (redirects[2].get("Location") or "").endswith("index.php?seite=" + SLUG),
           "An active public redirect was lost")
     project = guest.request("topics.php?slug=theme-one")
-    check(project[0] == 200 and "Shared reference fixture" in project[1], "Public relationship disconnected")
+    check(project[0] == 200 and "Shared reference fixture" in project[1] and STRUCTURED_PRIVATE not in project[1],
+          "Public relationship or published revision disconnected")
 
 
 def admin_export(admin, **options):
@@ -110,7 +114,7 @@ def assert_scope_exports(admin, guest):
           "Export without history added irrelevant history or created an orphaned reference")
     structured = json.loads(admin_export(admin, backup_relations="1", backup_drafts="1", backup_versions="1")[1])["data"]
     check(not structured["content"] and not structured["versions"] and not structured["working_drafts"]
-          and len(structured["structured_relations"]) == 3, "Structured-only backup has orphaned classic data")
+          and len(structured["structured_relations"]) == 3 and len(structured["structured_versions"]) == 7, "Structured-only backup has orphaned classic data")
 
 
 def assert_portable(backup):
@@ -118,12 +122,19 @@ def assert_portable(backup):
           and set(backup) == {"schema_version","exported_at","source_storage","scope","settings","data","counts"},
           "Portable backup exported unexpected data or lost site settings")
     data = backup["data"]
-    check(set(data) == {"content","versions","redirects","structured_content","structured_relations","working_drafts"}
-          and [len(data[k]) for k in ("content","versions","redirects","structured_content","structured_relations","working_drafts")]
-          == [2,4,1,5,3,2], "Portable backup lost data, included access credentials or has the wrong scope")
+    check(backup["schema_version"] == 2, "Structured backup was exported under the legacy schema")
+    check(set(data) == {"content","versions","redirects","structured_content","structured_relations","working_drafts","structured_versions"}
+          and [len(data[k]) for k in ("content","versions","redirects","structured_content","structured_relations","working_drafts","structured_versions")]
+          == [2,4,1,5,3,2,7], "Portable backup lost data, included access credentials or has the wrong scope")
     check({row["content_id"] for row in data["working_drafts"]} == {row["id"] for row in data["content"]}
           and all(isinstance(row["snapshot"], dict) for row in data["working_drafts"]),
           "Working drafts are not in the portable format")
+    working = next(row for row in data["structured_content"] if row["slug"] == "shared-reference")
+    pinned = next(v for v in data["structured_versions"] if v["id"] == working["published_version_id"])
+    check(working["status"] == "draft" and STRUCTURED_PRIVATE in working["body"]
+          and pinned["snapshot"]["title"] == "Shared reference fixture"
+          and len(pinned["snapshot"]["relations"]) == 3,
+          "Portable backup lost the structured working draft or published relations")
 
 
 def verify_restore_version(admin, item_id, backup):

@@ -5,7 +5,7 @@ namespace HybridCms\Backup;
 
 require_once __DIR__ . '/backup-integrity.php';
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 class BackupValidationException extends \RuntimeException {}
 class BackupTargetException extends \InvalidArgumentException {}
@@ -33,7 +33,7 @@ function normalizeBackupList(array $backup, string $key, string $missingMessage,
 
 function validateBackupHeader(array $backup, array &$problems): void
 {
-    if (($backup['schema_version'] ?? null) !== SCHEMA_VERSION) {
+    if (!in_array($backup['schema_version'] ?? null, [1, SCHEMA_VERSION], true)) {
         addBackupProblem($problems, 'Die Backup-Schema-Version wird nicht unterstützt.', 'Eine kompatible CMS-06-Version oder das unveränderte Originalformat verwenden.');
     }
     if (!is_string($backup['exported_at'] ?? null) || $backup['exported_at'] === '') {
@@ -154,6 +154,15 @@ function validateBackup(array $backup): array
     validateBackupHistory($content, $contentIds, $versions, $drafts, $problems);
     $structuredIds = validateBackupStructured($structured, $problems, $statusCounts);
     validateBackupRelations($relations, $structuredIds, $problems);
+    $structuredVersions = [];
+    if (($backup['schema_version'] ?? null) === SCHEMA_VERSION) {
+        $structuredVersions = normalizeBackupList($backup, 'structured_versions',
+            'Liste der strukturierten Fassungen fehlt.', BACKUP_INVALID_RESTORE, $problems);
+        // Skip dependent validation if an earlier primitive already failed.
+        if ($problems === []) { validateStructuredRevisions($structured, $relations, $structuredVersions, $problems); }
+    } elseif (array_key_exists('structured_versions', is_array($backup['data'] ?? null) ? $backup['data'] : [])) {
+        addBackupProblem($problems, 'Versionsliste in einem alten Backup ist nicht zulässig.', BACKUP_INVALID_RESTORE);
+    }
     validateBackupRedirects($redirects, $problems);
     $counts = [
         'content' => count($content),
@@ -161,6 +170,7 @@ function validateBackup(array $backup): array
         'relations' => count($relations),
         'versions' => count($versions),
         'working_drafts' => count($drafts),
+        'structured_versions' => count($structuredVersions),
         'redirects' => count($redirects),
         'status' => $statusCounts,
     ];
@@ -180,7 +190,7 @@ function exportBackup(\StarterStorage $store, array $options = []): array
     ];
     $snapshot = $store->exportSnapshot();
     $backup = [
-        'schema_version' => SCHEMA_VERSION,
+        'schema_version' => isset($snapshot['structured_versions']) ? SCHEMA_VERSION : 1,
         'exported_at' => gmdate('c'),
         'source_storage' => $store->backupStorageName(),
         'scope' => $normalized,
@@ -209,8 +219,11 @@ function importBackup(\StarterStorage $store, array $backup, array $options = []
         throw new BackupTargetException('Die Wiederherstellung benötigt eine bestätigte neue oder leere Zielinstanz.');
     }
     $backup['data'] = canonicalBackupData(array_intersect_key($backup['data'], array_flip([
-        'content','structured_content','structured_relations','versions','working_drafts','redirects',
+        'content','structured_content','structured_relations','versions','working_drafts','redirects','structured_versions',
     ])));
+    if ($backup['schema_version'] === 1) {
+        $backup['data'] = hydrateLegacyStructuredBackup($backup['data']);
+    }
     return $store->restoreSnapshot($backup, $options);
 }
 
@@ -230,6 +243,9 @@ function switchLockedStorage(string $target): array
     }
     if ($source->passwordVersion() === '') {
         throw new BackupSwitchException('Zuerst die Administrator-Anmeldung der Quellinstallation einrichten.');
+    }
+    if (!$source->structuredVersioningReady()) {
+        throw new BackupSwitchException(\STORAGE_STRUCTURED_MIGRATION_REQUIRED);
     }
     $backup = exportBackup($source);
     $installation = bin2hex(random_bytes(16));
