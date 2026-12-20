@@ -35,6 +35,7 @@ Die zentrale Dokumentation liegt in thematischen Unterordnern. Die [Repository-R
 - [CMS-09 · Medienbibliothek und Downloads](features/cms-09/cms-09-readme.md)
 - [CMS-10 · Bibliothek und Lernkapitel](features/cms-10/cms-10-readme.md)
 - [CMS-17 · Konfigurierbare Rechner und Tabellen](features/cms-17/cms-17-readme.md), optionale Erweiterung
+- [CMS-20 · Website-Portfolio und getrennte Installationen](features/cms-20/website-portfolio.md)
 - [Q-01 · Volltext- und Facettensuche](features/querschnitt/q-01-suche.md) und [Nutzung](features/querschnitt/q-01-suche-readme.md)
 
 - [Automatische Git-Updates](features/update/update-readme.md), geplant; bis dahin [manuelle Aktualisierung](deployment.md#eine-eigene-php-installation-aktualisieren)

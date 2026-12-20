@@ -150,7 +150,8 @@ Diese Aufgaben ergänzen die CMS-Nummern. Die zugehörigen Einträge im Funktion
 
 ## 11. Multisite & Mandantenfähigkeit
 
-- [ ] Mehrere Websites, Marken und Länder zentral verwalten. Multisite ist derzeit nicht enthalten.
+- [x] [Website-Portfolio als Betriebsübersicht](../features/cms-20/website-portfolio.md): Ziele nach Marke, Land und Sprache filtern und getrennte Redaktionen öffnen.
+- [ ] Mehrere Websites, Marken und Länder zentral bearbeiten oder veröffentlichen. Das Portfolio verlinkt auf getrennte Installationen; keine gemeinsame Multisite-Redaktion.
 - [ ] Mandanten mit getrennten Rechten und Datenräumen unterstützen.
 - [ ] White-Label und Theme-Verwaltung ermöglichen.
 - [ ] Ein Design-System mit wiederverwendbaren Komponenten etablieren; wiederverwendbare Content-Bausteine sind auch unter Content-Modellierung & Redaktion erfasst.

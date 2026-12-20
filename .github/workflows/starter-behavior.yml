@@ -37,6 +37,7 @@ jobs:
           php tests/cms-10-library.php
           python3 tests/q-01-suche.py --backend "$BACKEND"
           python3 tests/cms-17-calculator.py --backend "$BACKEND"
+          python3 tests/cms-20-portfolio.py --backend "$BACKEND"
 
   mariadb:
     name: Starter / MariaDB / ${{ matrix.suite }}
