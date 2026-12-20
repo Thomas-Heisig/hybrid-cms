@@ -316,6 +316,8 @@ def exercise(root, sessions, env, php, backend):
 def strict_demo():
     expected = {"index.html", "erste-inhalte.html", "projekt-notiz.html", "themen.html",
                 "thema-geschichte.html", "thema-recherche.html", "referenz-beispiel.html",
+                "inhalte.html", "inhalte-leistungen.html", "inhalte-referenzen.html",
+                "inhalte-projekte.html", "inhalte-kapitel.html", "inhalte-quellen.html", "katalog-projekt-beispiel.html",
                 ".nojekyll", "LICENSE.txt", "assets/public.css"}
     # Prove the exporter isolates managed public metadata even if the build shell inherits it.
     env = {name: value for name, value in fixture_environment("json").items()
@@ -347,6 +349,19 @@ def strict_demo():
             for name in ("thema-geschichte.html", "thema-recherche.html"):
                 check(b'referenz-beispiel.html' in exported[name],
                       f"Static topic lost its shared published reference: {name}")
+            overview = exported["inhalte.html"].decode()
+            projects = exported["inhalte-projekte.html"].decode()
+            references = exported["inhalte-referenzen.html"].decode()
+            empty = exported["inhalte-quellen.html"].decode()
+            check("2 Treffer" in overview and "Fiktives Werkstattprojekt" in overview
+                  and "Gemeinsame Beispielreferenz" in overview, "Unfiltered catalogue fixtures incomplete")
+            check("1 Treffer" in projects and "Fiktives Werkstattprojekt" in projects
+                  and "Gemeinsame Beispielreferenz" not in projects, "Project filter count or listing is wrong")
+            check('href="inhalte-referenzen.html" aria-current="true"' in references
+                  and "1 Treffer" in references and "Fiktives Werkstattprojekt" not in references,
+                  "Reference filter lost its selected state or filtered results")
+            check("0 Treffer" in empty and "Keine Treffer für diesen Inhaltstyp" in empty
+                  and 'href="inhalte.html"' in empty, "Empty filter does not provide a reset")
             hashes.append(exported)
         check(hashes[0] == hashes[1], "Strict static demo is not reproducible")
     print("PASS static Pages: exact repeatable synthetic artifact, no draft or server routes")

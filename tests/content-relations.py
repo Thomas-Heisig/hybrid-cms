@@ -142,6 +142,26 @@ $pdo->exec('UPDATE starter_settings SET schema_version=1 WHERE id=1');
                   and "DRAFT_CMS03_MARKER" not in related and "WITHDRAWN_CMS03_MARKER" not in related,
                   "Structured HTML must deduplicate symmetric edges and omit non-public targets.")
 
+            status, catalog, _ = client.request("/structured.php")
+            check(status == 200 and 'href="structured.php" aria-current="true"' in catalog
+                  and 'href="structured.php?slug=shared-reference"' in catalog
+                  and "DRAFT_CMS03_MARKER" not in catalog and "WITHDRAWN_CMS03_MARKER" not in catalog,
+                  "The public catalogue lost its reset state, lost a published reference, or leaked private items.")
+            status, filtered, _ = client.request("/structured.php?type=reference")
+            cards = re.findall(r'<li><a href="structured\.php\?slug=[a-z0-9-]+">', filtered)
+            check(status == 200 and 'href="structured.php?type=reference" aria-current="true"' in filtered
+                  and 'href="structured.php?slug=shared-reference"' in filtered
+                  and cards and f'<p class="public-filter-count">{len(cards)} Treffer</p>' in filtered
+                  and filtered.count('<p class="eyebrow">Referenz</p>') == len(cards),
+                  "The reference filter does not match the visible cards or their count.")
+            status, empty, _ = client.request("/structured.php?type=source")
+            check(status == 200 and "0 Treffer" in empty and "Keine Treffer für diesen Inhaltstyp" in empty
+                  and "WITHDRAWN_CMS03_MARKER" not in empty, "A withdrawn source leaked into the empty filter.")
+            for query in ("type=topic", "type=invalid", "type%5B%5D=reference"):
+                status, invalid, _ = client.request("/structured.php?" + query)
+                check(status == 400 and 'href="structured.php">Alle Inhalte anzeigen</a>' in invalid,
+                      "Invalid catalogue filter did not offer a safe return.")
+
             status, withdrawn, _ = client.request("/structured.php?slug=withdrawn-source")
             check(status == 404 and "WITHDRAWN_CMS03_MARKER" not in withdrawn,
                   "A withdrawn structured record is publicly accessible.")

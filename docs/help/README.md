@@ -30,6 +30,10 @@
 
 [Deployment und bestätigter Live-Stand](../deployment.md)
 
+## Öffentliche Inhalte filtern
+
+In der öffentlichen Navigation **Inhalte** öffnen und beispielsweise **Projekte** oder **Referenzen** wählen. Die Trefferzahl gilt nur für die gewählte Liste; **Alle anzeigen** setzt den Filter zurück. Entwürfe und zurückgezogene Inhalte werden nicht angezeigt. **Themen** bleibt eine eigene Übersicht. In der GitHub-Pages-Demo funktioniert der Filter über vorbereitete Seiten mit Beispieldaten.
+
 ## Häufige Fragen
 
 **Eine gespeicherte Seite fehlt öffentlich:** Status und Seitenadresse kontrollieren, dann den direkten Link ohne Anmeldung öffnen.

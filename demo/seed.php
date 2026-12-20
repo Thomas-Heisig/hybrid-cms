@@ -58,6 +58,11 @@ $reference = $store->saveStructuredItem(0, 0, [
     'title' => 'Gemeinsame Beispielreferenz', 'summary' => 'Ein Datensatz, der zwei Themen zugeordnet ist.',
     'body' => 'Die Themen verweisen auf denselben Datensatz, ohne den Inhalt zu kopieren.',
 ], ['belongsTo' => [$history, $research]]);
+$store->saveStructuredItem(0, 0, [
+    'type' => 'project', 'status' => 'published', 'slug' => 'beispielprojekt',
+    'title' => 'Fiktives Werkstattprojekt', 'summary' => 'Ein Beispiel für den öffentlichen Projektfilter.',
+    'body' => 'Dieses Projekt gehört zum fiktiven Katalog der Lese-Demo.',
+], []);
 $withdrawn = $store->saveStructuredItem(0, 0, [
     'type' => 'source', 'status' => 'withdrawn', 'slug' => 'zurueckgezogene-quelle',
     'title' => 'CMS03_WITHDRAWN_FIXTURE', 'summary' => 'Darf nicht öffentlich erscheinen.', 'body' => '',

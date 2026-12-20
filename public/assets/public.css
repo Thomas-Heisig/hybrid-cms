@@ -406,3 +406,9 @@ body.starter :focus-visible{outline:3px solid #b47716;outline-offset:3px}
   body.starter{background:#fff}
   .public-hero,.public-card-grid>li,.public-section{box-shadow:none}
 }
+
+/* Public catalogue: ordinary links also work in the static demo. */
+.public-type-filter ul{display:flex;flex-wrap:wrap;gap:.5rem;list-style:none;margin:0;padding:0}
+.public-type-filter a{display:inline-flex;align-items:center;min-height:44px;padding:.35rem .8rem;border:1px solid currentColor;border-radius:.5rem}
+.public-type-filter a[aria-current="true"]{font-weight:750;background:var(--pub-primary);color:#fff;border-color:var(--pub-primary)}
+.public-filter-count{margin:.75rem 0 1rem}

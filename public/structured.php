@@ -5,6 +5,28 @@ require __DIR__ . '/../app/starter.php';
 require_once __DIR__ . '/../app/relations.php';
 starterHeaders();
 
+function publicContentTypeLabels(): array
+{
+    return [
+        'service' => 'Leistungen',
+        'reference' => 'Referenzen',
+        'project' => 'Projekte',
+        'chapter' => 'Kapitel',
+        'source' => 'Quellen',
+    ];
+}
+
+function renderContentTypeFilter(?\HybridCms\Content\StructuredType $active): void
+{
+    echo '<nav class="public-type-filter" aria-label="Inhalte nach Typ filtern"><ul>';
+    foreach (['' => 'Alle anzeigen'] + publicContentTypeLabels() as $value => $label) {
+        $url = 'structured.php' . ($value === '' ? '' : '?type=' . rawurlencode($value));
+        $current = $value === ($active?->value ?? '') ? ' aria-current="true"' : '';
+        echo '<li><a href="' . h($url) . '"' . $current . '>' . h($label) . '</a></li>';
+    }
+    echo '</ul></nav>';
+}
+
 try {
     $store = starterStorage();
     $slug = $_GET['slug'] ?? null;
@@ -48,10 +70,10 @@ try {
     } else {
         $typeName = $_GET['type'] ?? null;
         $type = $typeName === null ? null : (is_string($typeName) ? \HybridCms\Content\StructuredType::tryFrom($typeName) : null);
-        if ($typeName !== null && $type === null) {
+        if ($typeName !== null && ($type === null || !isset(publicContentTypeLabels()[$type->value]))) {
             http_response_code(400);
             starterPage('Ungültige Auswahl');
-            echo '<h1>Ungültige Auswahl</h1><p class="public-empty"><strong>Der Inhaltstyp ist nicht verfügbar.</strong>Bitte eine gültige Auswahl treffen.</p>';
+            echo '<h1>Ungültige Auswahl</h1><p class="public-empty"><strong>Der Inhaltstyp ist nicht verfügbar.</strong><a href="structured.php">Alle Inhalte anzeigen</a></p>';
         } else {
             $items = array_values(array_filter(
                 $store->structuredItems(true, $type),
@@ -59,8 +81,17 @@ try {
             ));
             starterPage('Inhalte');
             echo '<h1>Inhalte</h1>';
-            if (!$items) { echo '<p class="public-empty"><strong>Keine Inhalte veröffentlicht</strong>Hier erscheinen veröffentlichte strukturierte Inhalte.</p>'; }
-            else {
+            renderContentTypeFilter($type);
+            $count = count($items);
+            echo '<p class="public-filter-count">' . $count . ' Treffer' . '</p>';
+            if ($items === []) {
+                $empty = $type === null ? 'Keine Inhalte veröffentlicht' : 'Keine Treffer für diesen Inhaltstyp';
+                echo '<p class="public-empty"><strong>' . h($empty) . '</strong>';
+                if ($type !== null) {
+                    echo 'Wähle einen anderen Typ oder <a href="structured.php">zeige alle Inhalte an</a>.';
+                }
+                echo '</p>';
+            } else {
                 echo '<ul class="public-card-grid">';
                 foreach ($items as $item) {
                     echo '<li><a href="structured.php?slug=' . rawurlencode($item->slug) . '"><p class="eyebrow">' . h($item->type->label()) . '</p><span class="public-card-title">' . h($item->title) . '</span>';

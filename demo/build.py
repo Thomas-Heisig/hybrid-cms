@@ -34,12 +34,22 @@ TOPICS = {
 }
 STRUCTURED = {
     "beispielreferenz": ("referenz-beispiel.html", "Gemeinsame Beispielreferenz"),
+    "beispielprojekt": ("katalog-projekt-beispiel.html", "Fiktives Werkstattprojekt"),
+}
+CATALOG = {
+    "": "inhalte.html",
+    "service": "inhalte-leistungen.html",
+    "reference": "inhalte-referenzen.html",
+    "project": "inhalte-projekte.html",
+    "chapter": "inhalte-kapitel.html",
+    "source": "inhalte-quellen.html",
 }
 ARTIFACT = {
     "index.html", "themen.html", ".nojekyll", "LICENSE.txt", *CSS,
     *(value[0] for value in ARTICLES.values()),
     *(value[0] for value in TOPICS.values()),
     *(value[0] for value in STRUCTURED.values()),
+    *CATALOG.values(),
 }
 DEMO_SENTENCE = "Öffentliche Lese-Demo mit fiktiven Inhalten. Diese Version hat keine Redaktion und speichert keine Eingaben."
 FORBIDDEN_FIXTURE = re.compile(r"(?:PRIVATE|DRAFT)_FIXTURE|interner-testentwurf|CMS03_WITHDRAWN_FIXTURE", re.I)
@@ -61,7 +71,9 @@ def export_html(source):
     source = source.replace('<a href="admin.php">Redaktion</a>', "")
     source = source.replace('href="index.php"', 'href="index.html"')
     source = source.replace('href="topics.php"', 'href="themen.html"')
-    source = source.replace('href="structured.php"', 'href="themen.html"')
+    for kind, path in CATALOG.items():
+        route = "structured.php" + ("?type=" + kind if kind else "")
+        source = source.replace(f'href="{route}"', f'href="{path}"')
 
     def convert_article(match):
         slug = match[1]
@@ -144,7 +156,8 @@ def check_artifact(files):
                     "Strukturierte Inhalte fehlen auf der Startseite.")
         else:
             title = next((title for path, title in
-                          (("themen.html", "Themen"), *ARTICLES.values(), *TOPICS.values(), *STRUCTURED.values())
+                          (("themen.html", "Themen"), *ARTICLES.values(), *TOPICS.values(), *STRUCTURED.values(),
+                           *((page, "Inhalte") for page in CATALOG.values()))
                           if path == name), None)
             require(f"<h1>{title}</h1>" in html, f"Beispielartikel fehlt: {name}")
 
@@ -219,6 +232,11 @@ def render_demo():
                 status, source = request(base, "/topics.php")
                 require(status == 200, "Themenübersicht ist nicht erreichbar.")
                 files["themen.html"] = export_html(source).encode("utf-8")
+                for kind, file in CATALOG.items():
+                    path = "/structured.php" + ("?type=" + kind if kind else "")
+                    status, source = request(base, path)
+                    require(status == 200 and '<h1>Inhalte</h1>' in source, f"Katalogseite fehlt: {file}")
+                    files[file] = export_html(source).encode("utf-8")
                 for path in ("/index.php?seite=interner-testentwurf", "/admin.php",
                              "/preview.php?id=3&version=1", "/var/content.json",
                              "/structured.php?slug=zurueckgezogene-quelle"):
