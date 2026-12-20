@@ -25,9 +25,10 @@ Nicht als fertigen Beitrag ankündigen:
 2. Einen kleinen, abgegrenzten Zweck festlegen.
 3. Bestehende Dateien und vergleichbare Implementierungen prüfen.
 4. Änderung lokal vornehmen.
-5. Den kleinsten passenden PHP- oder Dokumentationscheck ausführen.
-6. `git diff --check` und `git diff --stat` prüfen.
-7. Änderungen mit einer nachvollziehbaren Zusammenfassung und Testnachweis einreichen.
+5. Bei Änderungen an Funktionen, Bedienung oder Konfiguration im selben Pull Request README-Kurzübersicht, Hilfe, betroffenen Fachleitfaden und Roadmap auf veraltete Aussagen prüfen. Bei Änderungen am Betrieb zusätzlich Migration, Sicherungsumfang und Deployment dokumentieren.
+6. Den kleinsten passenden PHP- oder Dokumentationscheck ausführen.
+7. `git diff --check` und `git diff --stat` prüfen.
+8. Änderungen mit einer nachvollziehbaren Zusammenfassung und Testnachweis einreichen.
 
 Für PHP- oder Dokumentationsänderungen keine privaten Daten, Passwortwerte oder lokalen Pfade in den Patch aufnehmen.
 
@@ -47,7 +48,7 @@ PHP-Version prüfen:
 ```sh
 php --version
 php -m
-php -l app/admin.php
+php -l public/admin.php
 ```
 
 Weitere Hinweise stehen in [PHP- und Sonar-Meldungen abgleichen](quality-tooling.md).

@@ -28,7 +28,7 @@ Bei einer abgelaufenen Sitzung:
 2. Keine Weiterleitungsseite oder Mehrfachanmeldung als Ersatz für eine fehlende Konfiguration nutzen.
 3. Bei wiederholtem Scheitern PHP-Konfiguration, Zeit auf Server und Client sowie Session-Speicher prüfen.
 
-Zugangsrechte oder Dateiberechtigungen nicht per Entschuldigung umgehen. Ein neues Passwort kann über
+Zugangsrechte und Dateiberechtigungen nicht lockern, um den Fehler zu umgehen. Ein neues Passwort kann über
 `php bin/set-password.php` gesetzt werden.
 
 ## 3. Speicherproblem eingrenzen
@@ -84,7 +84,16 @@ Prüfe getrennt:
 Die GitHub-Pages-Demo enthält keine Datenbank oder Redaktion. Eine erfolgreiche Demo- oder HTTP-200-Prüfung beweist
 nicht, dass eine eigene PHP-Installation aktualisiert wurde.
 
-## 7. Reproduzierbaren Supportfall melden
+## 7. Suche, Karten und Rechner prüfen
+
+| Beobachtung | Nächster Schritt |
+| --- | --- |
+| Suche findet einen Inhalt nicht | Ohne Themenfilter mit mindestens zwei Zeichen suchen; veröffentlichte Fassung und Link prüfen. Themenbeziehungen gibt es nur bei strukturierten Inhalten. Kein manueller Indexlauf nötig. |
+| Karte fehlt oder Bild lädt nicht | Typ- und Themenfilter zurücksetzen; veröffentlichte Fassung, lokalen Bildpfad und öffentliche Datei kontrollieren. |
+| Rechner fehlt oder zeigt 404 | PHP-Instanz, `CMS_CALCULATOR_ENABLED`, CMS-17-Migration und Veröffentlichungsstatus prüfen. Keine Migration in GitHub Pages ausführen. |
+| Rechner lehnt eine Eingabe ab | Feldgrenzen, Auswahlwerte und Dezimalpunkt prüfen. Bei Formel- oder Einheitenfragen zuerst die gespeicherte Definition und ein bekanntes Beispiel vergleichen. |
+
+## 8. Reproduzierbaren Supportfall melden
 
 Eine hilfreiche Meldung enthält:
 

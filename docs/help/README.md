@@ -20,10 +20,11 @@
 | --- | --- |
 | **Übersicht** | Inhalt, Status und Einstieg in die Arbeitsbereiche. |
 | **Seiten & Beiträge** | Klassische Inhalte bearbeiten, Vorschau öffnen, Fassungen vergleichen und veröffentlichen. |
-| **Strukturierte Inhalte** | Leistungen, Referenzen, Projekte, Kapitel, Quellen und Themen sowie deren Beziehungen pflegen. |
+| **Strukturierte Inhalte** | Leistungen, Referenzen, Projekte, Kapitel, Quellen und Themen einschließlich Beziehungen, Kartenbild und Kartenziel pflegen. |
 | **Weiterleitungen** | Alte Adressen mit veröffentlichten Zielen verbinden. |
-| **Sicherung** | Speicher und Sicherungsstatus prüfen. Einen Speicherwechsel erst nach einem getesteten Export und Import durchführen. |
+| **Sicherung** | Backup herunterladen oder unter **Speicherwechsel vorbereiten** den Offline-Befehl anzeigen. Die Oberfläche führt den Wechsel nicht aus. |
 | **Erweiterungen** | Lokale Katalogeinträge installieren, aktivieren, deaktivieren oder entfernen. [Anleitung](../features/extensions/erweiterungen.md) |
+| **Rechner und Tabellen** | Bei aktiviertem CMS-17 Definitionen anlegen und mit Beispieldaten prüfen. [Anleitung](../features/cms-17/cms-17-readme.md) |
 | **Website prüfen** | Eine konfigurierte Website nach Veröffentlichung prüfen. Der Knopf löst kein Deployment aus. |
 
 ## Demo oder eigenes CMS?
@@ -34,11 +35,11 @@
 
 [Deployment und bestätigter Live-Stand](../deployment.md)
 
-## Öffentliche Inhalte filtern
+## Öffentliche Inhalte finden
 
-In der öffentlichen Navigation **Inhalte** öffnen und beispielsweise **Projekte** oder **Referenzen** wählen. Die Trefferzahl gilt nur für die gewählte Liste; **Alle anzeigen** setzt den Filter zurück. Entwürfe und zurückgezogene Inhalte werden nicht angezeigt. **Themen** bleibt eine eigene Übersicht. In der GitHub-Pages-Demo funktioniert der Filter über vorbereitete Seiten mit Beispieldaten.
-
-[Typfilter in PHP und in der Demo prüfen](../features/cms-08/typfilter.md).
+- **Inhalte** öffnet den [Katalog](../features/cms-08/typfilter.md) für strukturierte Inhalte. Typ und Thema kombinieren; die Trefferzahl gilt für die Schnittmenge. **Alle anzeigen** bzw. **Alle Themen** setzt den jeweiligen Filter zurück. Die Pages-Demo bietet nur den Typfilter.
+- **Suche** findet veröffentlichte Seiten, Beiträge und strukturierte Inhalte über Titel und Text. Ab zwei Zeichen suchen oder nur ein Thema wählen. Der Themenfilter erfasst strukturierte Zuordnungen; klassische Seiten haben diese nicht. [Suchhilfe](../features/querschnitt/q-01-suche-readme.md)
+- **Rechner und Tabellen** erscheinen öffentlich nur bei aktivem CMS-17 und veröffentlichten Definitionen. Anders als bei Seiten und strukturierten Inhalten gilt der gewählte Status beim Speichern sofort.
 
 ## Häufige Fragen
 
@@ -50,6 +51,10 @@ In der öffentlichen Navigation **Inhalte** öffnen und beispielsweise **Projekt
 
 **Kopf- oder Fußzeile soll mitscrollen:** In der PHP-Serverumgebung `CMS_STICKY_HEADER=0` bzw. `CMS_STICKY_FOOTER=0` setzen. Das betrifft die öffentliche Website, nicht die Redaktion oder die bereits gebaute Demo.
 
-**Eine Erweiterung fehlt oder erscheint falsch:** Unter **Erweiterungen → Status** nach einer Meldung sehen. Die [Erweiterungshilfe](../features/extensions/erweiterungen.md#wenn-etwas-fehlt) erklärt Katalog, Prüfsummen und Wiederherstellung.
+**Eine Erweiterung fehlt oder erscheint falsch:** Unter **Erweiterungen → Status** nach einer Meldung sehen. Die [Erweiterungshilfe](../features/extensions/erweiterungen.md#sicherung-und-fehlersuche) erklärt Katalog, Prüfsummen und Wiederherstellung.
 
-Weitere Hilfe zu Medien, Suche und Rollen hier ergänzen, sobald diese Funktionen tatsächlich verfügbar sind. Geplantes steht in der [Roadmap](../roadmap/TODO.md).
+**Kartenbild ist nicht sichtbar:** Bildpfad, tatsächlich bereitgestellte Datei und veröffentlichte Fassung prüfen. Kartenbilder sind öffentliche Dateien. Für unveröffentlichte oder vertrauliche Uploads gibt es noch keine [Medienbibliothek](../features/cms-09/cms-09-readme.md).
+
+**Rechner-Arbeitsbereich fehlt:** Installation und Aktivierung laut [CMS-17-Leitfaden](../features/cms-17/cms-17-readme.md) prüfen. Die statische Demo hat keinen Rechner.
+
+Geplantes steht in der [Roadmap](../roadmap/TODO.md).

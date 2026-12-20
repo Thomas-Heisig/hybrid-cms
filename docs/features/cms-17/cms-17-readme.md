@@ -13,6 +13,13 @@ Die bestehende `StarterStorage`-Abstraktion speichert Definitionen unabhängig v
 
 CMS-17 ist ein separater Konfigurationsbestand, **nicht Teil des portablen CMS-06-Backups oder Speicherwechsels**. Definitionen deshalb zusätzlich als Projektkonfiguration außerhalb von `public/` aufbewahren bzw. vor einem Wechsel aus den Editorfeldern sichern und im vorbereiteten Zielspeicher neu anlegen. Eine vollständige JSON-Datei bzw. SQL-Datenbanksicherung enthält auch CMS-17. Das Aktivieren importiert keine fachlichen Formeln.
 
+## Schnellstart in der Redaktion
+
+1. Unter **Rechner und Tabellen** eine Kennung und einen Titel eingeben, den Typ wählen und die Sichtbarkeit zunächst auf **Entwurf** lassen.
+2. Für einen Rechner **Eingaben und Einheiten (JSON)**, Formel, Ergebniseinheit und Hinweise eintragen. Im Feld **Beispieldaten für Vorschau (JSON-Objekt)** Zahlen einsetzen und **Vorschau mit Beispieldaten** wählen.
+3. Für eine Tabelle stattdessen **Spalten (JSON)** und **Zeilen (JSON)** ausfüllen. Die Beispiele unten zeigen die erwartete Form.
+4. **Definition speichern**. Erst wenn der Stand stimmen soll, **Veröffentlicht** wählen und erneut speichern. Danach die Detailseite ohne Anmeldung prüfen.
+
 ## Getrennte Rechnerdefinition
 
 `HybridCms\Calculator\CalculatorDefinition` enthält `id`, `title`, `inputs[]`, `formula`, `hints[]` und die Ergebniseinheit `unit`. Der Speicher ergänzt `kind` und `status`. Jede Eingabe hat eine eigene Kennung, Bezeichnung, Einheit, Typ, Pflichtfeldangabe und optionale Grenzen. `min`/`max` können `null` sein.
