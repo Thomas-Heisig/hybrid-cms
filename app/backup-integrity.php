@@ -242,6 +242,10 @@ function selectPublicClassicBackup(array &$data): void
             // Use the actually published revision, not the current private editor row.
             $publicFields = array_intersect_key($version['snapshot'], $row);
             $content[] = array_replace($row, $publicFields, ['version'=>$version['version_number']]);
+            // A published-only export has no need for the private editorial identity.
+            if (!in_array($version['updated_by'] ?? '', ['admin', 'migration'], true)) {
+                $version['updated_by'] = 'admin';
+            }
             $keep[] = $version;
         }
     }

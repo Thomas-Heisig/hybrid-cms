@@ -266,6 +266,64 @@ def exercise_demo(root, sessions, env, php, backend):
     print(f"PASS {backend}: operator opt-in, explicit editor consent, synthetic visibility and empty-target guard")
 
 
+def exercise_revision_actor(root, env, php, guest, ordinary_id):
+    """Projects pass a verified actor separately; browser form fields are not that actor."""
+    cli(root, env, php, ["-r", r"""
+require 'app/starter.php';
+require 'app/backup.php';
+$store = starterStorage();
+$ordinaryId = (int)$argv[1];
+$check = static function (bool $ok, string $step): void {
+    if (!$ok) { throw new RuntimeException($step); }
+};
+$ordinary = $store->listVersions($ordinaryId);
+$check($ordinary !== [], 'The ordinary HTML editor did not write a revision.');
+foreach ($ordinary as $version) {
+    $check($version['updated_by'] === 'admin', 'The ordinary HTML editor accepted an actor override.');
+}
+$row = [
+    'title'=>'Synthetic revision attribution', 'slug'=>'revision-attribution-fixture', 'excerpt'=>'Summary',
+    'body'=>'A synthetic article.', 'type'=>'post', 'status'=>'draft',
+    'actor'=>'Synthetic forged identity', 'updated_by'=>'Synthetic forged identity',
+];
+$actor = 'Redaktion · Prüfung';
+$id = $store->save(0, 1, $row, $actor);
+$public = $row;
+$public['status'] = 'published';
+$store->save($id, 1, $public);
+$store->save($id, 2, $public, $actor);
+foreach (["", "Invalid\nactor", str_repeat('ä', 91), "\xFF"] as $invalid) {
+    try {
+        $store->save($id, 3, $public, $invalid);
+        throw new RuntimeException('An invalid actor was accepted.');
+    } catch (StorageValidationException) {
+        $check((int)$store->editorPage($id)['version'] === 3, 'Invalid actor altered the record.');
+    }
+}
+$versions = $store->listVersions($id);
+$check(array_column($versions, 'updated_by') === [$actor,'admin',$actor],
+       'Draft, earlier revision or publication attribution was wrong.');
+$full = \HybridCms\Backup\exportBackup($store)['data'];
+$drafts = array_column($full['working_drafts'], null, 'content_id');
+$check($drafts[$id]['updated_by'] === $actor,
+    'Current working draft author was not included in the private backup.');
+$privateAuthors = [];
+foreach ($full['versions'] as $version) {
+    if ((int)$version['content_id'] === $id) { $privateAuthors[] = $version['updated_by']; }
+}
+$check($privateAuthors === [$actor,'admin',$actor], 'Private backup lost a historical actor.');
+$publicOnly = \HybridCms\Backup\exportBackup($store, ['drafts'=>false])['data'];
+$publicVersions = array_values(array_filter($publicOnly['versions'],
+    static fn (array $version): bool => (int)$version['content_id'] === $id));
+$check(array_column($publicVersions, 'updated_by') === ['admin'],
+    'Public-only backup omitted the revision or exposed a named editorial actor.');
+""".lstrip(), str(ordinary_id)])
+    for path in ("index.php?seite=revision-attribution-fixture", "content-api-v1.php"):
+        status, page, _ = guest.request(path)
+        check(status == 200 and "Redaktion · Prüfung" not in page and "Synthetic forged identity" not in page,
+              "Public article or API exposed the recording metadata")
+
+
 def exercise(root, sessions, env, php, backend):
     driver = "mysql" if backend == "mariadb" else backend
     password = secrets.token_urlsafe(27)
@@ -368,7 +426,8 @@ def exercise(root, sessions, env, php, backend):
               "An empty preview URL was accessible or unsaved new inputs were stored")
         rejected_csrf = writer.request("admin.php", save_form(initial_editor, csrf=""))
         check(rejected_csrf[0] == 403, "Editor accepted a write without a CSRF token")
-        created = writer.request("admin.php", save_form(initial_editor))
+        created = writer.request("admin.php", save_form(initial_editor, actor="Synthetic forged identity",
+                                                       updated_by="Synthetic forged identity", author="Synthetic forged identity"))
         current = editor_snapshot(root, env, php, 0)
         guarded = writer.request("admin.php")
         check("Optionale Demo-Daten" not in guarded[1], "A normal site with a stored draft offered demo seeding")
@@ -501,6 +560,7 @@ def exercise(root, sessions, env, php, backend):
             logged_out = second.request("admin.php", {"action": "logout", "csrf": get_csrf(second.request("admin.php"))})
             check(logged_out[0] == 303 and 'name="password"' in second.request(location)[1],
                   "Explicit logout did not terminate the editor session")
+        exercise_revision_actor(root, env, php, guest, draft["id"])
     print(f"PASS {backend}: setup, private stored/unsaved previews and public parity, concurrent publish, withdrawal, session revocation")
 
 

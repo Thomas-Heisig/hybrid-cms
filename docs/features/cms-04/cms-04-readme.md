@@ -4,7 +4,7 @@
 
 Jedes erfolgreiche Speichern in der Redaktion legt eine neue Fassung an. Datum, Autor:in und Änderungskurztext werden dabei gespeichert. Die bisherige Fassung bleibt unverändert.
 
-Unter **CMS-04 · Fassungshistorie** werden alle Fassungen aufgelistet. Die aktuell öffentliche Fassung ist gekennzeichnet.
+Unter **CMS-04 · Fassungshistorie** werden alle Fassungen aufgelistet. Die aktuell öffentliche Fassung ist gekennzeichnet. Bei klassischen Inhalten verwendet die normale Redaktion die Kennung `admin`. Eine Projektintegration kann beim Speichern eine zuvor serverseitig geprüfte Redaktionskennung übergeben; ein Formularfeld kann diese nicht setzen. Die Kennung steht in der Fassung und im Arbeitsentwurf, nicht im öffentlichen Artikel. Ein vollständiges privates Backup erhält sie; ein Export ohne Entwürfe ersetzt sie durch `admin`. Passwörter, Tokens und andere Zugangsdaten gehören nie in eine Redaktionskennung.
 
 ## Vergleichen
 
