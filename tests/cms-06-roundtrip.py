@@ -32,6 +32,7 @@ def install(parent, php, env, driver, name=SITE, password=None):
     (target / "var").mkdir()
     (target / "tests").mkdir()
     shutil.copyfile(ROOT / "tests/content-relations-fixture.php", target / "tests/content-relations-fixture.php")
+    shutil.copyfile(ROOT / "tests/storage-extra-fixture.php", target / "tests/storage-extra-fixture.php")
     sessions = parent / "sessions"
     sessions.mkdir()
     if driver:
@@ -101,7 +102,7 @@ def assert_scope_exports(admin, guest):
           "Anonymous export was not denied")
     response = admin_export(admin, backup_contents="1", backup_versions="1", backup_relations="1", backup_redirects="1")
     check(response[0] == 200 and response[2].get("Cache-Control") == "no-store"
-          and "attachment" in response[2].get("Content-Disposition", "") and all(m not in response[1] for m in MARKERS),
+          and "attachment" in response[2].get("Content-Disposition", "") and all(m not in response[1] for m in (*MARKERS, "PRIVATE_PLUGIN_BACKUP_MARKER", "PRIVATE_CALCULATOR_BACKUP_MARKER")),
           "The public-only admin download includes private data or does not behave as a download")
     data = json.loads(response[1])["data"]
     check(len(data["content"]) == len(data["versions"]) == 1 and not data["working_drafts"]
@@ -126,8 +127,12 @@ def assert_portable(backup):
           and set(backup) == {"schema_version","exported_at","source_storage","scope","settings","data","counts"},
           "Portable backup exported unexpected data or lost site settings")
     data = backup["data"]
+    check(data["plugin_state"][0]["state"]["plugins"][0]["enabled"] is True
+          and data["calculator_state"][0]["state"]["revision"] == 2
+          and data["calculator_state"][0]["state"]["definitions"][0]["label"] == "PRIVATE_CALCULATOR_BACKUP_MARKER",
+          "Full backup lost extension state or calculator revisions")
     check(backup["schema_version"] == 2, "Structured backup was exported under the legacy schema")
-    check(set(data) == {"content","versions","redirects","structured_content","structured_relations","working_drafts","structured_versions"}
+    check(set(data) == {"content","versions","redirects","structured_content","structured_relations","working_drafts","structured_versions","plugin_state","calculator_state"}
           and [len(data[k]) for k in ("content","versions","redirects","structured_content","structured_relations","working_drafts","structured_versions")]
           == [2,4,1,5,3,2,7], "Portable backup lost data, included access credentials or has the wrong scope")
     check({row["content_id"] for row in data["working_drafts"]} == {row["id"] for row in data["content"]}
@@ -162,6 +167,7 @@ def exercise(base, env, php, backend):
     root, sessions = install(base / "source", php, env, source_driver, password=original_password)
     if backend == "mariadb":
         verify_unused_mariadb(root, env, php)
+    cli(root, env | {"HYBRID_CMS_BACKUP_EXTRA_FIXTURE": "1"}, php, ["tests/storage-extra-fixture.php"])
     item_id = fixture(root, sessions, env, php, original_password)
     dump = base / "portable.json"
     cli(root, env, php, ["bin/export-backup.php", str(dump)])

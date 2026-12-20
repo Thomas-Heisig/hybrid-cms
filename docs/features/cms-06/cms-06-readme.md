@@ -8,7 +8,7 @@ In der Redaktion unter **CMS-06 · Sicherung, Wiederherstellung und Speicherwech
 php bin/export-backup.php sicherung.json
 ```
 
-Exportiert werden Inhalte, Entwürfe, Fassungen, Beziehungen und Redirects entsprechend den gewählten Optionen. Nicht exportiert werden Anmeldung, Passwort-Hash und Datenbankzugang.
+Exportiert werden Inhalte, Entwürfe, Fassungen, Beziehungen und Redirects entsprechend den gewählten Optionen. Vollständige Backups enthalten außerdem Erweiterungszustand und CMS-17-Rechnerdaten, sofern diese Speicherbereiche eingerichtet sind. Nicht exportiert werden Anmeldung, Passwort-Hash, Datenbankzugang, Erweiterungskatalog, Mediendateien oder Sitekonfiguration; diese Dateien separat sichern.
 
 ## Backup wiederherstellen
 
@@ -32,6 +32,9 @@ php bin/switch-storage.php mysql --confirm-switch --confirm-empty-target --confi
 
 Das Ziel muss leer sein. Bei einem Fehler bleibt die Quelle unangetastet und die aktive Konfiguration wird nicht still auf die Quelle zurückgesetzt.
 
+Bei älteren Installationen vor dem Wechsel den Erweiterungszustand mit `php bin/migrate-plugins.php` übernehmen. Der bisherige Zustand bleibt dabei als Datei erhalten. Die Redaktion bietet unter Sicherung eine Führung zur Zielwahl und zeigt nach Bestätigung den Offline-Befehl; sie führt den Wechsel nicht selbst aus.
+
 Der Speicherwechsel ist eine **Offline-Wartung**: Vorher Webzugriffe und Hintergrundprozesse dieser Installation stoppen; erst nach Erfolg wieder starten. Die Bestätigung ersetzt keine Wartungssperre. Der CLI-Wechsel prüft die vollständigen Nutzdaten im Ziel und liest die Quelle vor der Aktivierung erneut ein. Die bestehende Redaktionsanmeldung wird bei einem Wechsel derselben Installation direkt übertragen; sie steht nie im Export. Ein eigenständiger Import übernimmt keine Anmeldung und lässt die Anmeldung der Zielinstallation unverändert. Im Fehlerfall bleibt die Quelle aktiv; ein bereits angelegtes Prüfziel wird aus Sicherheitsgründen nicht automatisch gelöscht.
 
 Ein Export ohne private Inhalte enthält nur aktuell öffentliche Texte, strukturierte Inhalte und deren Beziehungen sowie passende Redirects. Für die Funktionsfähigkeit nötige öffentliche Fassungen bleiben enthalten. Bei vollständigen Exporten ohne Fassungsverlauf bleiben zusätzlich die Bezugsfassungen vorhandener Arbeitsentwürfe erhalten.
+Erweiterungs- und Rechnerzustand werden nur bei einem vollständig ausgewählten Backup exportiert, nicht bei Teilsicherungen.

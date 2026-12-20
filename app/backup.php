@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace HybridCms\Backup;
 
 require_once __DIR__ . '/backup-integrity.php';
+require_once __DIR__ . '/plugins.php';
 
 const SCHEMA_VERSION = 2;
 
@@ -164,6 +165,33 @@ function validateBackup(array $backup): array
         addBackupProblem($problems, 'Versionsliste in einem alten Backup ist nicht zulässig.', BACKUP_INVALID_RESTORE);
     }
     validateBackupRedirects($redirects, $problems);
+    foreach (['plugin_state', 'calculator_state'] as $key) {
+        if (!array_key_exists($key, $backup['data'] ?? [])) { continue; }
+        $rows = $backup['data'][$key];
+        if (!is_array($rows) || !array_is_list($rows) || count($rows) > 1) {
+            addBackupProblem($problems, 'Zusätzlicher Zustand ist ungültig.', BACKUP_INVALID_RESTORE);
+            continue;
+        }
+        foreach ($rows as $row) {
+            try {
+                if (!is_array($row) || ($row['id'] ?? null) !== 1 || !is_array($row['state'] ?? null)
+                    || array_diff(array_keys($row), ['id','state']) !== []) {
+                    throw new \InvalidArgumentException();
+                }
+                if ($key === 'plugin_state') {
+                    $checked = \HybridCms\Plugins\validateState($row['state']);
+                    $problemsFound = $checked['problems'];
+                    unset($checked['problems']);
+                    if ($problemsFound !== [] || $checked != $row['state']) { throw new \InvalidArgumentException(); }
+                } else {
+                    if (array_diff(array_keys($row['state']), ['revision','definitions']) !== []) { throw new \InvalidArgumentException(); }
+                    \starterCalculatorState($row['state']);
+                }
+            } catch (\InvalidArgumentException|\StorageException|\JsonException) {
+                addBackupProblem($problems, 'Zusätzlicher Zustand ist ungültig.', BACKUP_INVALID_RESTORE);
+            }
+        }
+    }
     $counts = [
         'content' => count($content),
         'structured_content' => count($structured),
@@ -189,6 +217,10 @@ function exportBackup(\StarterStorage $store, array $options = []): array
         'settings' => (bool)($options['settings'] ?? true),
     ];
     $snapshot = $store->exportSnapshot();
+    if (!in_array(false, $normalized, true) && ($snapshot['plugin_state'] ?? []) === []
+        && is_file(\HybridCms\Plugins\stateFile())) {
+        throw new BackupValidationException('Bitte vor der vollständigen Sicherung bin/migrate-plugins.php ausführen.');
+    }
     $backup = [
         'schema_version' => isset($snapshot['structured_versions']) ? SCHEMA_VERSION : 1,
         'exported_at' => gmdate('c'),
@@ -219,10 +251,13 @@ function importBackup(\StarterStorage $store, array $backup, array $options = []
         throw new BackupTargetException('Die Wiederherstellung benötigt eine bestätigte neue oder leere Zielinstanz.');
     }
     $backup['data'] = canonicalBackupData(array_intersect_key($backup['data'], array_flip([
-        'content','structured_content','structured_relations','versions','working_drafts','redirects','structured_versions',
+        'content','structured_content','structured_relations','versions','working_drafts','redirects','structured_versions','plugin_state','calculator_state',
     ])));
     if ($backup['schema_version'] === 1) {
         $backup['data'] = hydrateLegacyStructuredBackup($backup['data']);
+    }
+    if (($backup['data']['calculator_state'] ?? []) !== [] && $store->optionalCalculatorState() === null) {
+        $store->migrateCalculators();
     }
     return $store->restoreSnapshot($backup, $options);
 }
@@ -246,6 +281,9 @@ function switchLockedStorage(string $target): array
     }
     if (!$source->structuredVersioningReady()) {
         throw new BackupSwitchException(\STORAGE_STRUCTURED_MIGRATION_REQUIRED);
+    }
+    if ($source->pluginState() === null) {
+        throw new BackupSwitchException('Bitte vor dem Speicherwechsel bin/migrate-plugins.php ausführen.');
     }
     $backup = exportBackup($source);
     $installation = bin2hex(random_bytes(16));

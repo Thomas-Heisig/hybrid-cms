@@ -14,6 +14,7 @@ use function HybridCms\Plugins\install;
 use function HybridCms\Plugins\installedPlugins;
 use function HybridCms\Plugins\loadCatalog;
 use function HybridCms\Plugins\manifestDigest;
+use function HybridCms\Plugins\migrateState;
 use function HybridCms\Plugins\readState;
 use function HybridCms\Plugins\remove;
 use function HybridCms\Plugins\renderSlot;
@@ -156,5 +157,23 @@ try {
     }
 }
 checkPlugins(loadCatalog()['problems'] === [], 'Restoring the original manifest bytes did not restore the catalog.');
+
+checkPlugins(install('beispiel-hinweis', true)['ok'], 'Could not prepare legacy state.');
+$stored = starterStorage()->pluginState();
+checkPlugins($stored !== null && count($stored['plugins']) === 1 && !is_file(starterPrivateFile('plugins.json')),
+    'Extension state was not saved in SQLite.');
+starterAtomicJson(starterPrivateFile('plugins.json'), $stored);
+starterSqliteConnect()->exec('DROP TABLE cms_plugin_state');
+checkPlugins(readState()['plugins'] === $stored['plugins'], 'Legacy state is no longer readable before migration.');
+checkPlugins(migrateState() && starterStorage()->pluginState() === $stored && is_file(starterPrivateFile('plugins.json')),
+    'Legacy state was not migrated losslessly or its original was removed.');
+checkPlugins(!migrateState(), 'Repeated migration should not change an identical state.');
+checkPlugins(setEnabled('beispiel-hinweis', false)['ok'], 'Migrated extension could not be disabled.');
+try {
+    migrateState();
+    throw new LogicException('Conflicting legacy state was silently accepted.');
+} catch (RuntimeException $error) {
+    checkPlugins(str_contains($error->getMessage(), 'unterschiedliche'), 'Unexpected conflict error.');
+}
 
 fwrite(STDOUT, "PASS plugins: manifest validation, catalog integrity, install/enable/remove and escaped slots\n");

@@ -139,6 +139,9 @@ function canonicalBackupData(array $data): array
 
 function selectBackupData(array $data, array $scope): array
 {
+    if (in_array(false, $scope, true)) {
+        unset($data['plugin_state'], $data['calculator_state']);
+    }
     if (!$scope['contents']) {
         $data['content'] = $data['versions'] = $data['working_drafts'] = [];
     } elseif (!$scope['drafts']) {

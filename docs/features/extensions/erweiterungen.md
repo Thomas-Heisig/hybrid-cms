@@ -68,7 +68,7 @@ Stimmt die Prüfsumme nicht, wird der Eintrag nicht geladen. Pfade verlassen den
 
 In einer eigenen PHP-Installation die **Redaktion → Erweiterungen** öffnen. Diese Verwaltung ist nicht Bestandteil der GitHub-Pages-Demo:
 
-- **Installieren** übernimmt das geprüfte Manifest in den privaten Zustand `var/plugins.json` und aktiviert es.
+- **Installieren** übernimmt das geprüfte Manifest in den gewählten privaten Inhaltsspeicher und aktiviert es.
 - **Neu einlesen** übernimmt die aktuell im Katalog hinterlegte Fassung und aktiviert sie wieder. Um eine bereits installierte Fassung nicht mehr auszugeben, zuerst deaktivieren oder entfernen; nur den Katalogeintrag zu löschen genügt dafür nicht.
 - **Aktivieren/Deaktivieren** schaltet die Ausgabe um, ohne die Erweiterung zu löschen.
 - **Entfernen** löscht den Eintrag; die öffentliche Ausgabe ändert sich sofort.
@@ -77,7 +77,8 @@ Es gibt kein automatisches Nachladen aus dem Netz und keinen Bezug aus einer fre
 
 ## Sicherung und Fehlersuche
 
-- Die installierten Fassungen und der aktive Zustand stehen im privaten Datenverzeichnis in `plugins.json`, unabhängig vom gewählten Inhaltsspeicher. Den Zustand samt passenden Katalogdateien separat sichern; der portable CMS-06-Inhaltsexport übernimmt ihn nicht.
+- Installierte Fassungen und Aktivierungszustand liegen bei neuen Installationen im gewählten Inhaltsspeicher. Ein vollständiges CMS-06-Backup enthält sie; der Katalog und seine Manifestdateien bleiben Dateien und müssen separat gesichert werden.
+- Bei bestehenden Installationen zuerst vollständig sichern und Schreibzugriffe stoppen. `php bin/migrate-plugins.php` übernimmt den bisherigen Zustand aus `var/plugins.json` in den aktiven Speicher; die Datei bleibt unverändert erhalten. Solange die Migration aussteht, wird der alte Zustand weiter genutzt. Beschädigte oder widersprüchliche Zustände werden nicht überschrieben. Vor einem Speicherwechsel ist die Migration erforderlich.
 - Bei einer Fehlermeldung unter **Erweiterungen → Status** zuerst Kennung, Version und Prüfsumme abgleichen. Die Prüfsumme gilt für die exakten Dateibytes einschließlich der Zeilenenden. Bei beschädigtem Zustand die passende Sicherung erst in einer getrennten Installation prüfen.
 - Die mitgelieferten Manifeste verwenden LF-Zeilenenden. `.gitattributes` legt LF für neue Checkouts fest, korrigiert aber keine bereits vorhandenen Dateien. Wurden sie nachträglich nach CRLF umgewandelt, die unveränderten Originaldateien mit LF aus einer vertrauenswürdigen Kopie wiederherstellen und die Prüfsumme erneut prüfen; den Katalogwert nicht ungeprüft anpassen.
 - Der mitgelieferte Redaktionslink ist ein Platzhalter. Für eigene Links wird das lokale Manifest bearbeitet und anschließend neu eingelesen. WordPress- und Elementor-Plugins können nicht importiert werden.

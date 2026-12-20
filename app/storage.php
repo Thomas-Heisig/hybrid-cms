@@ -1377,12 +1377,20 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
     public function initializePluginState(array $state): bool
     {
         $state = starterPluginState($state);
-        if ($this->tableExists('cms_plugin_state')) { $this->pluginState(); return false; }
-        $this->pdo->exec('CREATE TABLE cms_plugin_state (id INTEGER PRIMARY KEY, payload MEDIUMTEXT NOT NULL)' .
-            ($this->mysql ? STORAGE_TABLE_OPTIONS : ''));
-        $query = $this->pdo->prepare('INSERT INTO cms_plugin_state (id,payload) VALUES (1,?)');
-        $query->execute([json_encode($state, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]);
-        return true;
+        if ($this->mysql) {
+            if ($this->tableExists('cms_plugin_state')) { $this->pluginState(); return false; }
+            // MySQL DDL implicitly commits; a failed migration retains the legacy file.
+            $this->pdo->exec('CREATE TABLE cms_plugin_state (id INTEGER PRIMARY KEY, payload MEDIUMTEXT NOT NULL)' . STORAGE_TABLE_OPTIONS);
+        }
+        return $this->write(function() use ($state): bool {
+            if (!$this->mysql) {
+                if ($this->tableExists('cms_plugin_state')) { $this->pluginState(); return false; }
+                $this->pdo->exec('CREATE TABLE cms_plugin_state (id INTEGER PRIMARY KEY, payload MEDIUMTEXT NOT NULL)');
+            }
+            $query = $this->pdo->prepare('INSERT INTO cms_plugin_state (id,payload) VALUES (1,?)');
+            $query->execute([json_encode($state, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]);
+            return true;
+        });
     }
 
     public function savePluginState(array $state): void
