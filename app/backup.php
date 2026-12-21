@@ -302,6 +302,19 @@ function assertValidBackup(array $backup, bool $externalMediaFiles = false): arr
     return $validation;
 }
 
+function restoreTargetFingerprint(string $siteName, array $metadata): string
+{
+    return hash('sha256', json_encode([$siteName, canonicalBackupData($metadata)],
+        JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+}
+
+function assertMatchingRestoreTarget(string $expected, string $siteName, array $metadata): void
+{
+    if (!hash_equals($expected, restoreTargetFingerprint($siteName, $metadata))) {
+        throw new \StorageValidationException('Der vorhandene Datenstand wurde seit der Vorher-Sicherung geändert. Bitte erneut prüfen.');
+    }
+}
+
 function importBackup(\StarterStorage $store, array $backup, array $options = []): array
 {
     $replaceExisting = ($options['replace_existing'] ?? false) === true;
@@ -326,6 +339,11 @@ function importBackup(\StarterStorage $store, array $backup, array $options = []
         $backup['schema_version'] = 2;
     }
     $previousMediaState = $replaceExisting ? $store->mediaState() : null;
+    if (isset($options['expected_target']) &&
+        ((isset($backup['data']['media_state']) && $previousMediaState === null) ||
+            (($backup['data']['calculator_state'] ?? []) !== [] && $store->optionalCalculatorState() === null))) {
+        throw new BackupTargetException('Bitte die notwendigen Speicher-Migrationen vor dem Ersetzen ausführen.');
+    }
     $sourceMediaKeys = $replaceExisting ? rekeyBackupMedia($backup['data']) : [];
     assertValidBackup($backup, $externalMediaFiles);
     if (($backup['data']['calculator_state'] ?? []) !== [] && $store->optionalCalculatorState() === null) {

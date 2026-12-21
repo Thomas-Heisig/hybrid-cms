@@ -138,7 +138,7 @@ function createZipBackup(\StarterStorage $store): string
     }
 }
 
-function importZipBackup(\StarterStorage $store, string $archivePath, bool $replaceExisting = false): array
+function importZipBackup(\StarterStorage $store, string $archivePath, bool $replaceExisting = false, ?string $expectedTarget = null): array
 {
     $staged = stageZipBackup($archivePath);
     $result = null;
@@ -147,6 +147,7 @@ function importZipBackup(\StarterStorage $store, string $archivePath, bool $repl
         $result = importBackup($store, $staged['backup'], [
             'replace_existing'=>$replaceExisting,
             'external_media_directory'=>$staged['media_directory'],
+            'expected_target'=>$expectedTarget,
         ]);
     } catch (\Throwable $error) {
         $failure = $error;
@@ -484,9 +485,9 @@ function validateStoredZipBackup(array $reference): array
     }
 }
 
-function importStoredZipBackup(\StarterStorage $store, array $reference, bool $replaceExisting = false): array
+function importStoredZipBackup(\StarterStorage $store, array $reference, bool $replaceExisting = false, ?string $expectedTarget = null): array
 {
-    return importZipBackup($store, resolveStoredZipBackup($reference, true), $replaceExisting);
+    return importZipBackup($store, resolveStoredZipBackup($reference, true), $replaceExisting, $expectedTarget);
 }
 
 function removeStoredZipBackup(array $reference): void
@@ -556,7 +557,10 @@ function importZipWithRollback(\StarterStorage $store, array $reference): array
         try {
             // Never begin replacement without a retained snapshot that also passes the native verifier.
             $proof = stageZipBackup($snapshot);
-            removeZipStageDirectory($proof['stage_directory']);
+            try {
+                $expectedTarget = restoreTargetFingerprint($proof['backup']['settings']['site_name'], $proof['backup']['data']);
+            } finally { removeZipStageDirectory($proof['stage_directory']); }
+            unset($proof);
             if (!rename($snapshot, rollbackZipPath())) {
                 throw new BackupFileException('Die Sicherung des bisherigen Datenstands konnte nicht aufbewahrt werden.');
             }
@@ -565,6 +569,6 @@ function importZipWithRollback(\StarterStorage $store, array $reference): array
                 error_log('CMS-06: nicht verwendete private Sicherungsdatei konnte nicht entfernt werden.');
             }
         }
-        return importStoredZipBackup($store, $reference, true);
+        return importStoredZipBackup($store, $reference, true, $expectedTarget);
     } finally { fclose($handle); }
 }
