@@ -8,7 +8,7 @@ require_once __DIR__ . '/../app/diff.php';
 require_once __DIR__ . '/../app/versions.php';
 require_once __DIR__ . '/../app/restore.php';
 require_once __DIR__ . '/../app/backup.php';
-require_once __DIR__ . '/../app/backup-zip.php';
+require_once __DIR__ . '/../app/backup-resumable.php';
 require_once __DIR__ . '/../app/admin-layout.php';
 require_once __DIR__ . '/../app/admin-workspace.php';
 require_once __DIR__ . '/../app/admin-structured.php';
@@ -186,7 +186,22 @@ try {
                 }
             }
             exit;
-        } elseif ($action === 'validate-zip-backup' && $authenticated) {
+        } elseif ($action === 'download-restore-rollback' && $authenticated) {
+            $rollback = \HybridCms\Backup\rollbackZipPath();
+            $stream = is_file($rollback) ? fopen($rollback, 'rb') : false;
+            if ($stream === false) {
+                http_response_code(404);
+                $error = 'Es gibt noch keine Vorher-Sicherung einer ZIP-Wiederherstellung.';
+            } else {
+                $facts = fstat($stream);
+                header('Content-Type: application/zip');
+                header('Content-Disposition: attachment; filename="hybrid-cms-vor-ersetzung.zip"');
+                if (is_array($facts)) { header('Content-Length: ' . (string)$facts['size']); }
+                fpassthru($stream);
+                fclose($stream);
+                exit;
+            }
+        } elseif (in_array($action, ['validate-zip-backup','validate-received-archive'], true) && $authenticated) {
             $previous = $_SESSION['cms06_zip_backup'] ?? null;
             unset($_SESSION['cms06_zip_backup']);
             if (is_array($previous)) {
@@ -198,12 +213,18 @@ try {
             }
             $storedZip = null;
             try {
-                $upload = $_FILES['backup_zip_file'] ?? null;
-                if (!is_array($upload) || ($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK ||
-                    !is_string($upload['tmp_name'] ?? null)) {
-                    throw new InvalidArgumentException('Bitte eine ZIP-Datei auswählen und die PHP-Uploadgrenze beachten.');
+                if ($action === 'validate-received-archive') {
+                    // A client disconnect must not leave the upload promoted but unrecorded.
+                    ignore_user_abort(true);
+                    $storedZip = \HybridCms\Backup\sealResumable(\HybridCms\Backup\resumableSessionOwner());
+                } else {
+                    $upload = $_FILES['backup_zip_file'] ?? null;
+                    if (!is_array($upload) || ($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK ||
+                        !is_string($upload['tmp_name'] ?? null)) {
+                        throw new InvalidArgumentException('Bitte eine ZIP-Datei auswählen und die PHP-Uploadgrenze beachten.');
+                    }
+                    $storedZip = \HybridCms\Backup\saveUploadedZip($upload['tmp_name']);
                 }
-                $storedZip = \HybridCms\Backup\saveUploadedZip($upload['tmp_name']);
                 $inspection = \HybridCms\Backup\validateStoredZipBackup($storedZip);
                 $storedZip['counts'] = $inspection['counts'];
                 $_SESSION['cms06_zip_backup'] = $storedZip;
@@ -287,6 +308,10 @@ try {
             if (!is_array($storedZip) || !($zipBackupValidation['valid'] ?? false)) {
                 http_response_code(422);
                 $error = 'Zuerst ein vollständiges ZIP-Backup hochladen und prüfen.';
+            } elseif (!is_string($_POST['restore_zip_digest'] ?? null) ||
+                !is_string($storedZip['sha256'] ?? null) || !hash_equals($storedZip['sha256'], $_POST['restore_zip_digest'])) {
+                http_response_code(409);
+                $error = 'Die geprüfte ZIP-Sicherung hat sich geändert. Bitte die aktuelle Prüfansicht verwenden.';
             } elseif (!$confirmed) {
                 http_response_code(422);
                 $error = $replaceExisting
@@ -294,7 +319,9 @@ try {
                     : 'Die Wiederherstellung benötigt eine ausdrückliche Bestätigung des leeren Zielspeichers.';
             } else {
                 try {
-                    $zipBackupImportResult = \HybridCms\Backup\importStoredZipBackup($store, $storedZip, $replaceExisting);
+                    $zipBackupImportResult = $replaceExisting
+                        ? \HybridCms\Backup\importZipWithRollback($store, $storedZip)
+                        : \HybridCms\Backup\importStoredZipBackup($store, $storedZip);
                     try { \HybridCms\Backup\removeStoredZipBackup($storedZip); }
                     catch (Throwable $cleanupError) {
                         error_log('CMS-06-Backupdatei konnte nach Wiederherstellung nicht entfernt werden: ' .
@@ -931,11 +958,38 @@ renderStorageSwitchGuide($store->backupStorageName(), $_GET);
 <header class="admin-card-header"><h2>Vollbackup aus ZIP wiederherstellen</h2></header>
 <div class="admin-card-body">
 <p>Die ZIP-Datei wird vor der Wiederherstellung vollständig auf Format, Inhalte, Medienpfade und Prüfsummen geprüft. Unterstützt werden nur CMS-Vollbackups, keine Programmdateien.</p>
+<section class="admin-mt-1" data-backup-upload data-csrf="<?= h(csrfToken()) ?>">
+<h3>ZIP hochladen und unterbrochenen Upload fortsetzen</h3>
+<p>Der Upload läuft in kleinen Abschnitten. Wähle nach einer Unterbrechung dieselbe Datei in derselben Anmeldung. Der Upload allein ändert keine Inhalte.</p>
+<label class="admin-field"><span>Lokales Vollbackup-ZIP</span><input type="file" accept=".zip,application/zip" data-backup-file></label>
+<div class="admin-form-actions">
+<button type="button" class="admin-button" data-backup-start>Hochladen / fortsetzen</button>
+<button type="button" class="admin-button" data-backup-cancel hidden>Upload verwerfen</button>
+</div>
+<progress max="100" value="0" data-backup-progress aria-label="ZIP-Uploadfortschritt"></progress>
+<p role="status" aria-live="polite" data-backup-message></p>
+<form method="post" class="admin-form" data-backup-verify hidden>
+<?php starter_action('validate-received-archive'); ?>
+<div class="admin-form-actions"><button class="admin-button">Fertiges ZIP prüfen</button></div>
+</form>
+<noscript><p>Für das Fortsetzen in kleinen Abschnitten muss JavaScript aktiviert sein. Kleine ZIPs kannst du unten direkt hochladen.</p></noscript>
+</section>
+<script defer src="assets/backup-upload.js"></script>
+<details class="admin-mt-1">
+<summary>Kleine ZIP-Datei direkt hochladen</summary>
+
 <form method="post" class="admin-form" enctype="multipart/form-data">
 <?php starter_action('validate-zip-backup'); ?>
 <label class="admin-field"><span>Vollbackup-ZIP auswählen</span><input type="file" name="backup_zip_file" accept=".zip,application/zip" required></label>
 <div class="admin-form-actions"><button class="admin-button">ZIP hochladen und prüfen</button></div>
 </form>
+</details>
+<?php if (is_file(\HybridCms\Backup\rollbackZipPath())): ?>
+<form method="post" class="admin-form admin-mt-1">
+<?php starter_action('download-restore-rollback'); ?>
+<div class="admin-form-actions"><button class="admin-button">Letzte Vorher-Sicherung herunterladen</button></div>
+</form>
+<?php endif; ?>
 <?php if (($zipBackupValidation['valid'] ?? false) && isset($_SESSION['cms06_zip_backup'])): ?>
 <section class="admin-mt-1" aria-live="polite">
 <h3>ZIP-Prüfung erfolgreich</h3>
@@ -948,15 +1002,17 @@ renderStorageSwitchGuide($store->backupStorageName(), $_GET);
 </span></div>
 <form method="post" class="admin-form admin-mt-1" data-confirm="Dieses vollständige ZIP-Backup in den ausdrücklich bestätigten leeren Zielspeicher wiederherstellen?">
 <?php starter_action('restore-zip-backup'); ?>
+<input type="hidden" name="restore_zip_digest" value="<?= h($_SESSION['cms06_zip_backup']['sha256']) ?>">
 <input type="hidden" name="restore_mode" value="empty">
 <label class="admin-checkbox"><input type="checkbox" name="confirm_empty_zip" value="1" required> Ich bestätige, dass dieser Speicher neu oder leer ist.</label>
 <div class="admin-form-actions"><button class="admin-button admin-button--danger">Im leeren Speicher wiederherstellen</button></div>
 </form>
 <form method="post" class="admin-form admin-mt-1" data-confirm="Achtung: Der vorhandene CMS-Datenstand wird vollständig ersetzt. Die Administrator-Anmeldung bleibt erhalten. Fortfahren?">
 <?php starter_action('restore-zip-backup'); ?>
+<input type="hidden" name="restore_zip_digest" value="<?= h($_SESSION['cms06_zip_backup']['sha256']) ?>">
 <input type="hidden" name="restore_mode" value="replace">
 <label class="admin-field"><span>Vorhandene CMS-Daten vollständig ersetzen</span><input name="confirm_replace" value="" placeholder="ERSETZEN" pattern="ERSETZEN" maxlength="8" autocomplete="off" required></label>
-<p class="admin-field-help"><strong>Nur als Wartungsschritt:</strong> Zuerst eine getrennte Sicherung des Ziels anlegen und weitere Schreibzugriffe unterbrechen. Inhalte, Medien, Erweiterungszustand und Rechnerdaten werden ersetzt. Die Administrator-Anmeldung und Passwortdaten des Zielsystems bleiben erhalten.</p>
+<p class="admin-field-help"><strong>Nur als Wartungsschritt:</strong> Weitere Schreibzugriffe vorher unterbrechen. Das CMS legt vor dem Ersetzen eine geprüfte private Vorher-Sicherung an. Inhalte, Medien, Erweiterungszustand und Rechnerdaten werden ersetzt. Die Administrator-Anmeldung und Passwortdaten des Zielsystems bleiben erhalten.</p>
 <div class="admin-form-actions"><button class="admin-button admin-button--danger">Vorhandene Daten ersetzen</button></div>
 </form>
 </section>
