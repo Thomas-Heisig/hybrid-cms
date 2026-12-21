@@ -228,3 +228,48 @@ document.querySelectorAll('[data-hours-block-builder]').forEach((builder) => {
         target.focus();
     });
 });
+
+document.querySelectorAll('[data-tool-link-builder]').forEach((builder) => {
+    const form = builder.closest('form');
+    const target = form?.querySelector('#editor-body');
+    const format = form?.querySelector('[name="body_format"]');
+    const tool = builder.querySelector('[data-tool-link-id]');
+    const button = builder.querySelector('[data-tool-link-insert]');
+    const feedback = builder.querySelector('[data-tool-link-feedback]');
+    if (!(target instanceof HTMLTextAreaElement) || !(format instanceof HTMLSelectElement)
+        || !(tool instanceof HTMLSelectElement) || !(button instanceof HTMLButtonElement)
+        || !(feedback instanceof HTMLElement)) {
+        return;
+    }
+    button.disabled = false;
+    button.addEventListener('click', () => {
+        if (format.value !== 'structured') {
+            feedback.textContent = 'Bitte zuerst strukturierten Text wählen.';
+            format.focus();
+            return;
+        }
+        if (!/^[a-z][a-z0-9-]{0,31}$/.test(tool.value)) {
+            feedback.textContent = 'Bitte zuerst ein Werkzeug wählen.';
+            tool.focus();
+            return;
+        }
+        const inCodeFence = target.value.split(/\r\n|\r|\n/).reduce(
+            (open, line) => line.trim().startsWith('```') ? !open : open, false
+        );
+        if (inCodeFence) {
+            feedback.textContent = 'Bitte zuerst den offenen Codeblock im Text schließen.';
+            target.focus();
+            return;
+        }
+        const join = target.value.trim() ? '\n\n' : '';
+        const value = target.value + join + `:::block tool-link ${JSON.stringify({ id: tool.value })}\n`;
+        if (target.maxLength > 0 && value.length > target.maxLength) {
+            feedback.textContent = 'Der Text ist zu lang für einen weiteren Baustein.';
+            return;
+        }
+        target.value = value;
+        target.setSelectionRange(value.length, value.length);
+        feedback.textContent = 'Werkzeuglink eingefügt, noch nicht gespeichert.';
+        target.focus();
+    });
+});

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Prove the page block builder in the actual neutral PHP editor."""
 from pathlib import Path
+import json
 import shutil
 import tempfile
 
@@ -16,6 +17,24 @@ def main():
         for folder in ("app", "bin", "config", "public"):
             shutil.copytree(ROOT / folder, root / folder)
         (root / "var").mkdir()
+        (root / "config" / "tool-links.json").write_text(json.dumps({
+            "beispiel-werkzeug": {"label": "Beispielwerkzeug öffnen", "href": "methodik.html#anleitung"},
+            "ungueltig": {"label": "Nicht anbieten", "href": "//example.org/nicht-zugelassen"},
+        }), encoding="utf-8")
+        (root / "public" / "methodik.html").write_text(
+            '<!doctype html><html lang="de"><title>Methodik</title><h1 id="anleitung">Musteranleitung</h1>',
+            encoding="utf-8",
+        )
+        cli(root, fixture_environment("sqlite"), "php", ["-r", r"""
+            require 'app/page-blocks.php';
+            use function HybridCms\PageBlocks\values;
+            if (values('tool-link', ['id' => 'beispiel-werkzeug']) === null ||
+                values('tool-link', ['id' => 'unbekannt']) !== null ||
+                values('tool-link', ['id' => 'ungueltig']) !== null ||
+                values('tool-link', ['id' => 'beispiel-werkzeug', 'href' => 'private']) !== null) {
+                exit(1);
+            }
+        """])
         sessions = Path(work) / "sessions"
         sessions.mkdir(mode=0o700)
         env = fixture_environment("sqlite")
@@ -54,6 +73,13 @@ def main():
                 hours.get_by_role("button", name="Öffnungszeiten einsetzen").click()
                 expect(hours.get_by_role("status")).to_have_text("Öffnungszeiten eingefügt, noch nicht gespeichert.")
                 assert ":::block opening-hours " in editor.locator("#editor-body").input_value()
+                tools = editor.locator("[data-tool-link-builder]")
+                expect(tools.get_by_role("option")).to_have_count(2)
+                tools.get_by_label("Geprüftes Werkzeug").select_option("beispiel-werkzeug")
+                tools.get_by_role("button", name="Werkzeuglink einsetzen").click()
+                expect(tools.get_by_role("status")).to_have_text("Werkzeuglink eingefügt, noch nicht gespeichert.")
+                assert ':::block tool-link {"id":"beispiel-werkzeug"}' in editor.locator("#editor-body").input_value()
+                assert browser.new_page().goto(base + "index.php?seite=synthetische-faq").status == 404
                 editor.locator('input[name=title]').fill("Synthetische FAQ")
                 editor.locator('input[name=slug]').fill("synthetische-faq")
                 editor.locator('textarea[name=excerpt]').fill("Frage und Antwort zur Testquelle.")
@@ -68,9 +94,16 @@ def main():
                 detail.locator("summary").press("Enter")
                 expect(detail.get_by_text("Im öffentlichen Register.")).to_be_visible()
                 expect(reader.get_by_role("region", name="Öffnungszeiten")).to_contain_text("09:00–12:00 Uhr, 14:00–17:00 Uhr")
+                static_reader = browser.new_page(java_script_enabled=False)
+                assert static_reader.goto(base + "index.php?seite=synthetische-faq").status == 200
+                tool_link = static_reader.get_by_role("link", name="Beispielwerkzeug öffnen")
+                expect(tool_link).to_have_attribute("href", "methodik.html#anleitung")
+                tool_link.focus()
+                tool_link.press("Enter")
+                expect(static_reader.get_by_role("heading", name="Musteranleitung")).to_be_visible()
             finally:
                 browser.close()
-    print("PASS FAQ editor: explicit format, safe insert, public keyboard-native disclosure")
+    print("PASS page-block editor: FAQ, hours and registered no-JavaScript tool link")
 
 
 if __name__ == "__main__":
