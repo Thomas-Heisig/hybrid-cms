@@ -75,6 +75,9 @@ def exercise(base):
         start = page.get_by_role('button', name='Hochladen / fortsetzen', exact=True)
         verification = page.get_by_role('button', name='Fertiges ZIP prüfen', exact=True)
         progress = page.locator('[data-backup-progress]')
+        cancel = page.get_by_role('button', name='Upload verwerfen', exact=True)
+        expect(verification).to_be_hidden()
+        expect(cancel).to_be_hidden()
         append = re.compile(r"/backup-upload\.php\?op=append$")
         interruptions = []
 
@@ -92,6 +95,7 @@ def exercise(base):
         expect(status).to_contain_text("Mit derselben Datei", timeout=10000)
         expect(progress).to_have_js_property("value", (100 * CHUNK_BYTES) // archive_size)
         expect(verification).to_be_hidden()
+        expect(cancel).to_be_visible()
         check(interruptions and set(interruptions) == {CHUNK_BYTES},
               "Interruption was not after the first actual received part.")
         public_markers(guest, url, restored=False)
