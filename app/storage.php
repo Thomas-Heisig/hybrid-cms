@@ -987,7 +987,12 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function exportSnapshot(): array
     {
-        return $this->access(false, static fn(array $state): array => [
+        return $this->access(false, static fn(array $state): array => self::backupSnapshotState($state));
+    }
+
+    private static function backupSnapshotState(array $state): array
+    {
+        return [
             'content' => $state['content'],
             'structured_content' => $state['structured_content'] ?? [],
             'structured_relations' => $state['structured_relations'] ?? [],
@@ -997,7 +1002,7 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
             'plugin_state' => isset($state['cms_plugins']) ? [['id'=>1, 'state'=>starterPluginState($state['cms_plugins'])]] : [],
             'calculator_state' => isset($state['cms_calculators']) ? [['id'=>1, 'state'=>starterCalculatorState($state['cms_calculators'])]] : [],
         ] + (isset($state['cms_structured_versions']) ? ['structured_versions' => $state['cms_structured_versions']] : [])
-          + (isset($state['cms_media']) ? ['media_state'=>starterMediaState($state['cms_media'])] : []));
+          + (isset($state['cms_media']) ? ['media_state'=>starterMediaState($state['cms_media'])] : []);
     }
 
     public function restoreSnapshot(array $backup, array $options): array
@@ -1006,7 +1011,11 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
         if ($replaceExisting && ($options['demo_must_be_empty'] ?? false) === true) {
             throw new InvalidArgumentException('Beispieldaten dürfen vorhandene Daten nicht ersetzen.');
         }
-        return $this->access(true, static function(array &$s) use ($backup, $replaceExisting): array {
+        $expected = $options['expected_target'] ?? null;
+        return $this->access(true, static function(array &$s) use ($backup, $replaceExisting, $expected): array {
+            if ($expected !== null) {
+                \HybridCms\Backup\assertMatchingRestoreTarget($expected, $s['name'], self::backupSnapshotState($s));
+            }
             $hasContent = count($s['content']) > 0 || count($s['structured_content'] ?? []) > 0 ||
                 count($s['cms_versions'] ?? []) > 0 || count($s['cms_working_drafts'] ?? []) > 0 ||
                 count($s['cms_redirects'] ?? []) > 0 || count($s['structured_relations'] ?? []) > 0 ||
@@ -2196,24 +2205,27 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
     {
         // Use the ordinary transaction/lock for an internally consistent export;
         // schema upgrades remain explicit CLI operations.
-        return $this->write(function(array $state): array {
-            self::requireBackupSchema($state);
-            $ready = (int)$state['schema_version'] >= 5;
-            $structured = $this->sqlStructuredRow('', [], false);
-            usort($structured, static fn(array $a, array $b): int => (int)$a['id'] <=> (int)$b['id']);
-            $mediaState = $this->mediaState();
-            return [
-                'content' => $this->pdo->query('SELECT * FROM content ORDER BY id')->fetchAll(),
-                'structured_content' => $structured,
-                'structured_relations' => $this->pdo->query('SELECT * FROM cms_structured_relations ORDER BY source_id,relation_type,target_id')->fetchAll(),
-                'versions' => $this->pdo->query('SELECT * FROM cms_content_versions ORDER BY id')->fetchAll(),
-                'working_drafts' => $this->pdo->query('SELECT * FROM cms_working_drafts ORDER BY content_id')->fetchAll(),
-                'redirects' => $this->pdo->query('SELECT * FROM cms_redirects ORDER BY id')->fetchAll(),
-                'plugin_state' => ($plugins = $this->pluginState()) === null ? [] : [['id'=>1, 'state'=>$plugins]],
-                'calculator_state' => ($calculators = $this->optionalCalculatorState()) === null ? [] : [['id'=>1, 'state'=>$calculators]],
-            ] + ($ready ? ['structured_versions' => $this->pdo->query('SELECT * FROM cms_structured_versions ORDER BY id')->fetchAll()] : [])
-              + ($mediaState !== null ? ['media_state'=>$mediaState] : []);
-        });
+        return $this->write(fn(array $state): array => $this->backupTransactionSnapshot($state));
+    }
+
+    private function backupTransactionSnapshot(array $state): array
+    {
+        self::requireBackupSchema($state);
+        $ready = (int)$state['schema_version'] >= 5;
+        $structured = $this->sqlStructuredRow('', [], false);
+        usort($structured, static fn(array $a, array $b): int => (int)$a['id'] <=> (int)$b['id']);
+        $mediaState = $this->mediaState();
+        return [
+            'content' => $this->pdo->query('SELECT * FROM content ORDER BY id')->fetchAll(),
+            'structured_content' => $structured,
+            'structured_relations' => $this->pdo->query('SELECT * FROM cms_structured_relations ORDER BY source_id,relation_type,target_id')->fetchAll(),
+            'versions' => $this->pdo->query('SELECT * FROM cms_content_versions ORDER BY id')->fetchAll(),
+            'working_drafts' => $this->pdo->query('SELECT * FROM cms_working_drafts ORDER BY content_id')->fetchAll(),
+            'redirects' => $this->pdo->query('SELECT * FROM cms_redirects ORDER BY id')->fetchAll(),
+            'plugin_state' => ($plugins = $this->pluginState()) === null ? [] : [['id'=>1, 'state'=>$plugins]],
+            'calculator_state' => ($calculators = $this->optionalCalculatorState()) === null ? [] : [['id'=>1, 'state'=>$calculators]],
+        ] + ($ready ? ['structured_versions' => $this->pdo->query('SELECT * FROM cms_structured_versions ORDER BY id')->fetchAll()] : [])
+          + ($mediaState !== null ? ['media_state'=>$mediaState] : []);
     }
 
     private static function requireBackupSchema(array $state): void
@@ -2229,8 +2241,12 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
         if ($replaceExisting && ($options['demo_must_be_empty'] ?? false) === true) {
             throw new InvalidArgumentException('Beispieldaten dürfen vorhandene Daten nicht ersetzen.');
         }
-        return $this->write(function(array $state) use ($backup, $replaceExisting): array {
+        $expected = $options['expected_target'] ?? null;
+        return $this->write(function(array $state) use ($backup, $replaceExisting, $expected): array {
             self::requireBackupSchema($state);
+            if ($expected !== null) {
+                \HybridCms\Backup\assertMatchingRestoreTarget($expected, $state['site_name'], $this->backupTransactionSnapshot($state));
+            }
             // MariaDB DDL implicitly commits; restore never alters schema.
             if ((int)$state['schema_version'] < 5) { throw new StorageValidationException(STORAGE_STRUCTURED_MIGRATION_REQUIRED); }
             $data = $backup['data'];

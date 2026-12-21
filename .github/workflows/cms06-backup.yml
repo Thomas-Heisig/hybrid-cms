@@ -74,3 +74,24 @@ jobs:
           export CMS_DB_HOST=127.0.0.1 CMS_DB_PORT="${host_port##*:}"
           export CMS_DB_NAME="$MARIADB_DATABASE" CMS_DB_USER="$MARIADB_USER" CMS_DB_PASSWORD="$MARIADB_PASSWORD"
           python3 tests/cms-06-roundtrip.py --backend mariadb
+
+
+  large-upload:
+    name: CMS-06 / Real ZIP larger than 1 GiB
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, dom, pdo_sqlite, zip
+          ini-values: memory_limit=96M
+          coverage: none
+      - run: |
+          php -l app/backup-resumable.php
+          php -l public/backup-upload.php
+          node --check public/assets/backup-upload.js
+          python3 tests/cms-06-large-upload.py

@@ -11,6 +11,7 @@ use StorageValidationException;
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 const MAX_LIBRARY_BYTES = 16 * 1024 * 1024;
 const MAX_ARCHIVE_LIBRARY_BYTES = 128 * 1024 * 1024;
+const MAX_LARGE_ARCHIVE_LIBRARY_BYTES = 2_000_000_000;
 const ARCHIVE_BACKUP_MEMORY = 1024 * 1024 * 1024;
 const ARCHIVE_REVIEW_REQUIRED = 'Unbekannt – bitte prüfen';
 const MEDIA_CATEGORIES = [
@@ -29,7 +30,11 @@ const VARIANT_LIMITS = [
 
 function libraryLimit(): int
 {
-    return getenv('CMS_MEDIA_LIBRARY_PROFILE') === 'archive' ? MAX_ARCHIVE_LIBRARY_BYTES : MAX_LIBRARY_BYTES;
+    return match (getenv('CMS_MEDIA_LIBRARY_PROFILE')) {
+        'archive' => MAX_ARCHIVE_LIBRARY_BYTES,
+        'large-archive' => PHP_INT_SIZE >= 8 ? MAX_LARGE_ARCHIVE_LIBRARY_BYTES : MAX_ARCHIVE_LIBRARY_BYTES,
+        default => MAX_LIBRARY_BYTES,
+    };
 }
 
 function configuredMemoryLimit(): ?int

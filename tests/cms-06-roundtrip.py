@@ -5,6 +5,7 @@ import argparse
 import copy
 import json
 import os
+import re
 from pathlib import Path
 import secrets
 import shutil
@@ -52,6 +53,20 @@ def raw_post(browser, path, fields, file=None):
     with response:
         return response.status, response.read(), response.headers
 
+
+def upload_request(browser, op, csrf, body=b"", offset=None, key=None):
+    headers = {"X-CMS-CSRF": csrf}
+    if offset is not None:
+        headers.update({"X-Backup-Offset": str(offset), "X-Backup-Key": key, "Content-Type": "application/octet-stream"})
+    else:
+        headers["Content-Type"] = "application/x-www-form-urlencoded"
+    request = Request(browser.base + "backup-upload.php?op=" + op, data=body, headers=headers)
+    try:
+        response = browser.opener.open(request, timeout=30)
+    except HTTPError as error:
+        response = error
+    with response:
+        return response.status, json.loads(response.read())
 
 def install(parent, php, env, driver, name=SITE, password=None):
     target = parent / "install"
@@ -217,6 +232,19 @@ use HybridCms\Media as Media;
 $store = starterStorage();
 $id = (int)$argv[2];
 $old = Media\item($store, $id);
+$expected = Backup\restoreTargetFingerprint($store->name(), $store->exportSnapshot());
+$intervening = $store->save(0, 1, ['title'=>'Edit during restore','slug'=>'edit-during-restore','excerpt'=>'',
+    'body'=>'Protected intervening change','body_format'=>'plain','type'=>'post','status'=>'draft']);
+try {
+    Backup\importZipBackup($store, $argv[1], true, $expected);
+    throw new LogicException('A concurrent edit was overwritten.');
+} catch (StorageValidationException $error) {
+    if (!str_contains($error->getMessage(), 'seit der Vorher-Sicherung') ||
+        ($store->editorPage($intervening)['slug'] ?? null) !== 'edit-during-restore' ||
+        Media\item($store, $id)['path'] !== $old['path']) {
+        throw new LogicException('The concurrent edit or original media was not preserved.');
+    }
+}
 $result = Backup\importZipBackup($store, $argv[1], true);
 $new = Media\item($store, $id);
 if ($result["counts"]["media"] !== 1 || $new["path"] === $old["path"] ||
@@ -341,8 +369,20 @@ def exercise(base, env, php, backend):
         diverged = writer.editor()
         changed_target = writer.request("admin.php?bereich=inhalte",
                                         save(diverged, "Target-only content", "target-only-content",
-                                             "This should be replaced", "draft"))
+                                             "This should be replaced", "published"))
         check(changed_target[0] == 303, "Could not create divergent target content for replace test.")
+        previous_marker = "index.php?seite=target-only-content"
+        check(Browser(url).request(previous_marker)[0] == 200, "The rollback marker was not published.")
+        prior_media = b"%PDF-1.4" + bytes([10]) + b"% Previous target-only media fixture"
+        prior_file = base / "previous-target.pdf"
+        prior_file.write_bytes(prior_media)
+        prior_id = int(cli(target, env, php, ["-r", r'''
+require "app/starter.php";
+$store = starterStorage();
+echo \HybridCms\Media\storeBytes($store, file_get_contents($argv[1]), "previous-target.pdf",
+    ["revision"=>\HybridCms\Media\state($store)["revision"]]);
+''', str(prior_file)]))
+
         with zipfile.ZipFile(BytesIO(zip_bytes)) as full_zip:
             altered_backup = json.loads(full_zip.read("backup.json"))
             altered_backup["scope"]["drafts"] = False
@@ -356,33 +396,59 @@ def exercise(base, env, php, backend):
         }, ("backup_zip_file", "incomplete-example.zip", partial_zip.getvalue()))
         check(invalid_zip[0] == 422 and "ZIP-Wiederherstellung benötigt eine vollständige CMS-Sicherung.".encode() in invalid_zip[1],
               "ZIP validation accepted a partial-scope archive.")
+        upload_csrf = get_csrf(writer.request("admin.php?bereich=sicherung"))
+        check(upload_request(Browser(url), "status", upload_csrf)[0] == 401, "Anonymous ZIP upload status was accessible")
+        check(upload_request(writer, "status", "invalid")[0] == 403, "ZIP upload ignored CSRF")
+        upload_key = secrets.token_hex(32)
+        start_body = urlencode({"key": upload_key, "size": len(zip_bytes)}).encode()
+        check(upload_request(writer, "start", upload_csrf, start_body)[1]["offset"] == 0,
+              "Resumable ZIP upload did not start")
+        half = len(zip_bytes) // 2
+        check(upload_request(writer, "append", upload_csrf, zip_bytes[:half], 0, upload_key)[1]["offset"] == half,
+              "First ZIP section did not reach disk")
+        check(upload_request(writer, "append", upload_csrf, zip_bytes[:half], 0, upload_key)[1]["offset"] == half,
+              "Retry of a received section duplicated bytes")
+        check(upload_request(writer, "start", upload_csrf, start_body)[1]["offset"] == half,
+              "Reopening an interrupted upload lost the accepted offset")
+        check(upload_request(writer, "append", upload_csrf, zip_bytes[half:], half, upload_key)[1]["complete"],
+              "The resumed ZIP file did not complete")
         upload = raw_post(writer, "admin.php", {
-            "action":"validate-zip-backup",
-            "csrf":get_csrf(writer.request("admin.php?bereich=sicherung")),
-        }, ("backup_zip_file", "hybrid-cms-vollbackup.zip", zip_bytes))
+            "action":"validate-received-archive",
+            "csrf":upload_csrf,
+        })
         error_at = upload[1].find(b"ZIP-Pr")
         upload_detail = upload[1][error_at:error_at + 800] if error_at >= 0 else upload[1][-1200:]
         check(upload[0] == 200 and b"ZIP" in upload[1] and b"Vorhandene Daten ersetzen" in upload[1],
               f"ZIP upload validation or the replace choice is missing (HTTP {upload[0]}): " +
               upload_detail.decode("utf-8", "replace"))
+        digest = re.search(rb'name="restore_zip_digest" value="([a-f0-9]{64})"', upload[1]).group(1).decode()
         refused = writer.request("admin.php", {
-            "action":"restore-zip-backup", "csrf":get_csrf(writer.request("admin.php")),
+            "action":"restore-zip-backup", "csrf":get_csrf(writer.request("admin.php")), "restore_zip_digest":digest,
             "restore_mode":"empty", "confirm_empty_zip":"1",
         })
         check(refused[0] == 422, "ZIP restore accepted an existing target in empty-only mode.")
         unconfirmed = writer.request("admin.php", {
-            "action":"restore-zip-backup", "csrf":get_csrf(writer.request("admin.php")),
+            "action":"restore-zip-backup", "csrf":get_csrf(writer.request("admin.php")), "restore_zip_digest":digest,
             "restore_mode":"replace", "confirm_replace":"",
         })
         check(unconfirmed[0] == 422, "ZIP replacement accepted a missing explicit confirmation.")
         replaced = writer.request("admin.php", {
-            "action":"restore-zip-backup", "csrf":get_csrf(writer.request("admin.php")),
+            "action":"restore-zip-backup", "csrf":get_csrf(writer.request("admin.php")), "restore_zip_digest":digest,
             "restore_mode":"replace", "confirm_replace":"ERSETZEN",
         })
         replace_error = replaced[1].find("ZIP-Wiederherstellung abgebrochen")
         replace_detail = replaced[1][replace_error:replace_error + 800] if replace_error >= 0 else replaced[1][-1800:]
         check(replaced[0] == 200 and "ZIP-Wiederherstellung abgeschlossen" in replaced[1],
               f"Explicit ZIP replacement did not complete (HTTP {replaced[0]}): " + replace_detail)
+        rollback = raw_post(writer, "admin.php", {
+            "action":"download-restore-rollback", "csrf": upload_csrf,
+        })
+        check(rollback[0] == 200 and rollback[2].get_content_type() == "application/zip",
+              "Automatic pre-replacement rollback ZIP is unavailable")
+        with zipfile.ZipFile(BytesIO(rollback[1])) as previous_zip:
+            previous_data = previous_zip.read("backup.json")
+            check(b"target-only-content" in previous_data and b"password_hash" not in previous_data,
+                  "Rollback ZIP did not preserve the old contents or contained a password hash")
         assert_visible(Browser(url))
         still_logged_in = writer.request("admin.php?bereich=sicherung")
         check(still_logged_in[0] == 200 and "Sicherung &amp; Wiederherstellung" in still_logged_in[1],
@@ -393,6 +459,35 @@ def exercise(base, env, php, backend):
         check(replaced_dump["data"] == original["data"] and replaced_dump["settings"] == original["settings"],
               f"ZIP replacement changed data keys {changed_zip_data} or settings "
               f"{replaced_dump['settings']!r} != {original['settings']!r}.")
+
+        check(Browser(url).request(previous_marker)[0] == 404, "Old target-only content was not replaced.")
+        # Keep the previous ZIP separately; another replacement rotates the server's copy.
+        prior_validation = raw_post(writer, "admin.php", {
+            "action":"validate-zip-backup", "csrf":upload_csrf,
+        }, ("backup_zip_file", "prior-state.zip", rollback[1]))
+        check(prior_validation[0] == 200, "The previous archive could not be uploaded again.")
+        prior_digest = re.search(rb'name="restore_zip_digest" value="([a-f0-9]{64})"', prior_validation[1]).group(1).decode()
+        wrong_archive = writer.request("admin.php", {
+            "action":"restore-zip-backup", "csrf":upload_csrf, "restore_zip_digest":digest,
+            "restore_mode":"replace", "confirm_replace":"ERSETZEN",
+        })
+        check(wrong_archive[0] == 409, "A confirmation for a previous ZIP could replace the live data.")
+        undone = writer.request("admin.php", {
+            "action":"restore-zip-backup", "csrf":upload_csrf, "restore_zip_digest":prior_digest,
+            "restore_mode":"replace", "confirm_replace":"ERSETZEN",
+        })
+        check(undone[0] == 200 and "ZIP-Wiederherstellung abgeschlossen" in undone[1],
+              "Restoring from the saved prior archive did not complete.")
+        check(Browser(url).request(previous_marker)[0] == 200, "The previous public marker did not return after rollback.")
+        reopened = Browser(url)
+        reopened.sign_in(restore_password)
+        previous_bytes = cli(target, env, php, ["-r", r'''
+require "app/starter.php";
+$store = starterStorage();
+$media = \HybridCms\Media\item($store, (int)$argv[1]);
+echo bin2hex($store->readMediaFile($media["path"]));
+''', str(prior_id)])
+        check(bytes.fromhex(previous_bytes) == prior_media, "Previous private media bytes did not return after rollback.")
 
     target_cli, _ = install(base / "cli-restore", php, env, "sqlite", "Synthetic CLI receiver", restore_password)
     empty_dump = base / "empty-backup.json"

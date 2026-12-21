@@ -13,9 +13,25 @@ const ZIP_BACKUP_MAX_BACKUP_JSON_BYTES = 67108864;
 const ZIP_BACKUP_MAX_MANIFEST_BYTES = 8388608;
 const ZIP_BACKUP_MAX_ENTRY_BYTES = 33554432;
 const ZIP_BACKUP_MAX_ENTRIES = 10002;
+const ZIP_BACKUP_LARGE_MAX_ARCHIVE_BYTES = 2_100_000_000;
+const ZIP_BACKUP_DISK_RESERVE_BYTES = 16_777_216;
 const ZIP_BACKUP_FULL_SCOPE = [
     'contents'=>true,'drafts'=>true,'versions'=>true,'relations'=>true,'redirects'=>true,'settings'=>true,
 ];
+
+function zipBackupTotalLimit(): int
+{
+    return \HybridCms\Media\libraryLimit() === \HybridCms\Media\MAX_LARGE_ARCHIVE_LIBRARY_BYTES
+        ? ZIP_BACKUP_LARGE_MAX_ARCHIVE_BYTES : ZIP_BACKUP_MAX_ARCHIVE_BYTES;
+}
+
+function ensureZipDiskSpace(int $bytes): void
+{
+    $available = disk_free_space(\starterPrivate());
+    if (!is_float($available) || $available < $bytes + ZIP_BACKUP_DISK_RESERVE_BYTES) {
+        throw new BackupFileException('Nicht genügend freier privater Speicherplatz für die ZIP-Sicherung.');
+    }
+}
 
 function createZipBackup(\StarterStorage $store): string
 {
@@ -47,6 +63,7 @@ function createZipBackup(\StarterStorage $store): string
     }
     $zip = new \ZipArchive();
     $opened = false;
+    $stage = null;
     try {
         $status = $zip->open($temporary, \ZipArchive::OVERWRITE|\ZipArchive::CREATE);
         if ($status !== true) { throw new BackupFileException('Die ZIP-Sicherung konnte nicht geöffnet werden.'); }
@@ -58,7 +75,9 @@ function createZipBackup(\StarterStorage $store): string
         $totalBytes = 0;
         if (isset($snapshot['media_state'])) {
             $mediaState = \HybridCms\Media\normalizeState($snapshot['media_state']);
-            \HybridCms\Media\currentLibraryBytes($store, $mediaState);
+            $libraryBytes = \HybridCms\Media\currentLibraryBytes($store, $mediaState);
+            ensureZipDiskSpace($libraryBytes * 2 + strlen($backupJson) * 2);
+            $stage = createZipStageDirectory();
             foreach ($mediaState['items'] as $item) {
                 if ($item['deleted']) { continue; }
                 foreach ([$item['path'], ...array_column($item['variants'], 'path')] as $path) {
@@ -69,10 +88,12 @@ function createZipBackup(\StarterStorage $store): string
                     $size = strlen($bytes);
                     if ($size < 1 || $size > ZIP_BACKUP_MAX_ENTRY_BYTES ||
                         $totalBytes > \HybridCms\Media\libraryLimit() - $size ||
-                        $totalBytes + $size > ZIP_BACKUP_MAX_UNCOMPRESSED_BYTES) {
+                        $totalBytes + $size + strlen($backupJson) > zipBackupTotalLimit()) {
                         throw new BackupFileException('CMS-09-Dateien überschreiten das ZIP-Backup-Limit.');
                     }
-                    if (!$zip->addFromString($path, $bytes)) {
+                    // ZipArchive holds addFromString payloads until close; spool each bounded file to disk instead.
+                    $spool = $stage . DIRECTORY_SEPARATOR . 'entry-' . count($files);
+                    if (file_put_contents($spool, $bytes, LOCK_EX) !== $size || !$zip->addFile($spool, $path)) {
                         throw new BackupFileException('Eine CMS-09-Datei konnte nicht in das ZIP geschrieben werden.');
                     }
                     $files[] = ['path'=>$path,'size'=>$size,'sha256'=>hash('sha256', $bytes)];
@@ -99,12 +120,17 @@ function createZipBackup(\StarterStorage $store): string
         }
         $opened = false;
         if (!is_file($temporary) || filesize($temporary) === false ||
-            filesize($temporary) > ZIP_BACKUP_MAX_ARCHIVE_BYTES) {
+            filesize($temporary) > zipBackupTotalLimit()) {
             throw new BackupFileException('Die fertige ZIP-Sicherung überschreitet das Dateilimit.');
         }
+        if ($stage !== null) { removeZipStageDirectory($stage); }
         return $temporary;
     } catch (\Throwable $error) {
         if ($opened) { $zip->close(); }
+        if ($stage !== null) {
+            try { removeZipStageDirectory($stage); }
+            catch (\Throwable) { error_log('CMS-06 ZIP-Sicherung: private Zwischendateien noch vorhanden.'); }
+        }
         if (is_file($temporary) && !unlink($temporary)) {
             error_log('Unvollständige CMS-06-ZIP-Sicherung konnte nicht entfernt werden.');
         }
@@ -112,7 +138,7 @@ function createZipBackup(\StarterStorage $store): string
     }
 }
 
-function importZipBackup(\StarterStorage $store, string $archivePath, bool $replaceExisting = false): array
+function importZipBackup(\StarterStorage $store, string $archivePath, bool $replaceExisting = false, ?string $expectedTarget = null): array
 {
     $staged = stageZipBackup($archivePath);
     $result = null;
@@ -121,6 +147,7 @@ function importZipBackup(\StarterStorage $store, string $archivePath, bool $repl
         $result = importBackup($store, $staged['backup'], [
             'replace_existing'=>$replaceExisting,
             'external_media_directory'=>$staged['media_directory'],
+            'expected_target'=>$expectedTarget,
         ]);
     } catch (\Throwable $error) {
         $failure = $error;
@@ -145,7 +172,7 @@ function stageZipBackup(string $archivePath): array
         throw new BackupFileException('Die PHP-Erweiterung ZIP ist nicht aktiviert.');
     }
     $archiveSize = is_file($archivePath) ? filesize($archivePath) : false;
-    if (!is_int($archiveSize) || $archiveSize < 1 || $archiveSize > ZIP_BACKUP_MAX_ARCHIVE_BYTES) {
+    if (!is_int($archiveSize) || $archiveSize < 1 || $archiveSize > zipBackupTotalLimit()) {
         throw new BackupFileException('Die ZIP-Datei fehlt, ist leer oder überschreitet das Dateilimit.');
     }
     $zip = new \ZipArchive();
@@ -181,7 +208,7 @@ function stageZipBackup(string $archivePath): array
                 throw new BackupFileException('Eine CMS-09-Datei im ZIP ist leer oder zu groß.');
             }
             $totalUncompressed += $size;
-            if ($totalUncompressed > ZIP_BACKUP_MAX_UNCOMPRESSED_BYTES) {
+            if ($totalUncompressed > zipBackupTotalLimit()) {
                 throw new BackupFileException('Das entpackte ZIP überschreitet das Größenlimit.');
             }
             if (method_exists($zip, 'getExternalAttributesIndex')) {
@@ -252,8 +279,7 @@ function stageZipBackup(string $archivePath): array
                 throw new BackupFileException('Eine CMS-09-Datei fehlt oder hat eine unerwartete Größe.');
             }
             $mediaBytes += $file['size'];
-            if ($mediaBytes > \HybridCms\Media\libraryLimit() ||
-                $mediaBytes > \HybridCms\Media\MAX_ARCHIVE_LIBRARY_BYTES) {
+            if ($mediaBytes > \HybridCms\Media\libraryLimit()) {
                 throw new BackupFileException('Das ZIP überschreitet das konfigurierte CMS-09-Medienlimit.');
             }
             $fileMetadata[$file['path']] = $file;
@@ -265,6 +291,8 @@ function stageZipBackup(string $archivePath): array
             throw new BackupFileException('Das ZIP-Dateiverzeichnis passt nicht zum Sicherungsbestand.');
         }
 
+        // Staging plus native restore's new private media files may coexist until commit.
+        ensureZipDiskSpace($mediaBytes * 2);
         $stageDirectory = createZipStageDirectory();
         $stageMediaDirectory = $stageDirectory . DIRECTORY_SEPARATOR . 'media';
         if (!mkdir($stageMediaDirectory, 0700) || is_link($stageMediaDirectory)) {
@@ -435,7 +463,7 @@ function saveUploadedZip(string $uploadedPath): array
     }
     $size = filesize($path);
     $hash = hash_file('sha256', $path);
-    if (!is_int($size) || $size < 1 || $size > ZIP_BACKUP_MAX_ARCHIVE_BYTES ||
+    if (!is_int($size) || $size < 1 || $size > zipBackupTotalLimit() ||
         !is_string($hash) || !chmod($path, 0600)) {
         if (!unlink($path)) { error_log('Ungültiger CMS-06-ZIP-Upload konnte nicht entfernt werden.'); }
         throw new BackupFileException('Die ZIP-Datei ist leer, zu groß oder konnte nicht sicher gespeichert werden.');
@@ -457,9 +485,9 @@ function validateStoredZipBackup(array $reference): array
     }
 }
 
-function importStoredZipBackup(\StarterStorage $store, array $reference, bool $replaceExisting = false): array
+function importStoredZipBackup(\StarterStorage $store, array $reference, bool $replaceExisting = false, ?string $expectedTarget = null): array
 {
-    return importZipBackup($store, resolveStoredZipBackup($reference, true), $replaceExisting);
+    return importZipBackup($store, resolveStoredZipBackup($reference, true), $replaceExisting, $expectedTarget);
 }
 
 function removeStoredZipBackup(array $reference): void
@@ -505,4 +533,42 @@ function zipPathMatches(string|false $actual, string $expected): bool
         return strcasecmp(str_replace('/', '\\', $actual), str_replace('/', '\\', $expected)) === 0;
     }
     return $actual === $expected;
+}
+
+
+function rollbackZipPath(): string
+{
+    return \starterPrivateFile('backup-vor-ersetzung.zip');
+}
+
+/** Keep the latest recoverable pre-replacement ZIP outside the web root. */
+function importZipWithRollback(\StarterStorage $store, array $reference): array
+{
+    resolveStoredZipBackup($reference, true);
+    $lock = \starterPrivateFile('backup-replacement.lock');
+    $mask = umask(0077);
+    try { $handle = fopen($lock, 'c+b'); } finally { umask($mask); }
+    if ($handle === false) { throw new BackupFileException('Private Wiederherstellungssperre nicht verfügbar.'); }
+    try {
+        if (!flock($handle, LOCK_EX | LOCK_NB)) {
+            throw new BackupFileException('Eine andere Wiederherstellung läuft bereits.');
+        }
+        $snapshot = createZipBackup($store);
+        try {
+            // Never begin replacement without a retained snapshot that also passes the native verifier.
+            $proof = stageZipBackup($snapshot);
+            try {
+                $expectedTarget = restoreTargetFingerprint($proof['backup']['settings']['site_name'], $proof['backup']['data']);
+            } finally { removeZipStageDirectory($proof['stage_directory']); }
+            unset($proof);
+            if (!rename($snapshot, rollbackZipPath())) {
+                throw new BackupFileException('Die Sicherung des bisherigen Datenstands konnte nicht aufbewahrt werden.');
+            }
+        } finally {
+            if (is_file($snapshot) && !unlink($snapshot)) {
+                error_log('CMS-06: nicht verwendete private Sicherungsdatei konnte nicht entfernt werden.');
+            }
+        }
+        return importStoredZipBackup($store, $reference, true, $expectedTarget);
+    } finally { fclose($handle); }
 }
