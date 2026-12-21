@@ -393,6 +393,34 @@ function starterBreadcrumb(array $items): void
     echo '</ol></nav>';
 }
 
+/** The installation selects existing public pages; no texts are supplied by the CMS. */
+function starterLegalPages(StarterStorage $store): array
+{
+    $file = dirname(__DIR__) . '/config/legal-pages.json';
+    if (!starterRegularLocalFile($file) || !is_readable($file)) {
+        return [];
+    }
+    $json = file_get_contents($file, false, null, 0, 4097);
+    if ($json === false || strlen($json) > 4096) {
+        return [];
+    }
+    $slugs = json_decode($json, true, 4);
+    if (!is_array($slugs) || !array_is_list($slugs) || count($slugs) > 20) {
+        return [];
+    }
+    $pages = [];
+    foreach ($slugs as $slug) {
+        if (!is_string($slug) || strlen($slug) > 100 || !preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D', $slug)) {
+            continue;
+        }
+        $page = $store->publicPage($slug);
+        if ($page !== null && $page['type'] === 'page') {
+            $pages[$slug] = $page;
+        }
+    }
+    return $pages;
+}
+
 function starterArticle(array $page): void
 {
     echo '<article><h1>' . h($page['title']) . '</h1>';
@@ -406,7 +434,8 @@ function starterEnd(): void
 {
     $footerMode = starterFooterMode();
     $legacySticky = $footerMode === 'sticky' ? ' data-sticky="true"' : '';
-    echo '</main><footer class="starter-footer" data-footer-mode="' . h($footerMode) . '"' . $legacySticky . '><span class="starter-footer-brand">' . h(starterStorage()->name()) . '</span><a href="index.php">Startseite</a><a href="structured.php">Inhalte</a><a href="topics.php">Themen</a><a href="suche">Suche</a><a href="admin.php">Redaktion</a>' . \HybridCms\Plugins\renderSlot('public.footer.note') . '<span class="starter-footer-note">Öffentliche Ansicht · Entwürfe bleiben privat</span></footer></body></html>';
+    $legalLink = starterLegalPages(starterStorage()) === [] ? '' : '<a href="rechtliches.php">Rechtliches</a>';
+    echo '</main><footer class="starter-footer" data-footer-mode="' . h($footerMode) . '"' . $legacySticky . '><span class="starter-footer-brand">' . h(starterStorage()->name()) . '</span><a href="index.php">Startseite</a><a href="structured.php">Inhalte</a><a href="topics.php">Themen</a><a href="suche">Suche</a>' . $legalLink . '<a href="admin.php">Redaktion</a>' . \HybridCms\Plugins\renderSlot('public.footer.note') . '<span class="starter-footer-note">Öffentliche Ansicht · Entwürfe bleiben privat</span></footer></body></html>';
 }
 
 function starterText(array $input, string $key, int $max): string

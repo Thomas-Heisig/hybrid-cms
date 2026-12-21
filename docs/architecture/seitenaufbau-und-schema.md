@@ -19,3 +19,14 @@ nur tatsächlich exportierte Seiten auf.
 - **Projektabhängig:** Historische Ortskategorien, reale Bildrechte,
   WordPress-Zuordnungen, Rechtstexte und vorhandene Zugangsdaten bleiben im
   Projekt. Ein Layout stellt keine rechtliche Prüfung dar.
+
+## Rechtliche Dokumente getrennt halten
+
+Veröffentlichte klassische Seiten lassen sich in der installationsspezifischen
+Datei `config/legal-pages.json` in gewünschter Reihenfolge referenzieren,
+beispielsweise als `["impressum", "datenschutz"]`. Die Übersicht und der
+Fußzeilenlink erscheinen nur, wenn mindestens eine dieser Seiten veröffentlicht
+ist. Die Dokumente bleiben an ihren vorhandenen Adressen und nutzen den
+normalen Freigabeablauf. Entwürfe, zurückgezogene Seiten und fremde Texte werden
+nicht übernommen. Ohne Konfiguration bleibt `rechtliches.php` nicht verfügbar.
+Die Datei ist Teil der Projektkonfiguration, nicht der Datenbank.

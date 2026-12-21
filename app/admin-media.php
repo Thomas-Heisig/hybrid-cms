@@ -89,9 +89,35 @@ function editor(StarterStorage $store, array $query, array $result): void
     $search = is_string($query['media_search'] ?? null) ? trim(mb_substr($query['media_search'], 0, 120)) : '';
     $filtered = array_values(array_filter($all, static fn(array $item): bool =>
         matchesMediaFilter($item, $typeFilter, $statusFilter, $categoryFilter, $rightsFilter, $search)));
+    $sort = is_string($query['media_sort'] ?? null) ? $query['media_sort'] : 'updated';
+    $sortLabels = ['updated'=>'Zuletzt geändert', 'newest'=>'Neueste zuerst', 'oldest'=>'Älteste zuerst', 'title'=>'Titel A–Z'];
+    $sort = isset($sortLabels[$sort]) ? $sort : 'updated';
+    $view = ($query['media_view'] ?? null) === 'list' ? 'list' : 'grid';
+    usort($filtered, static function (array $a, array $b) use ($sort): int {
+        $difference = match ($sort) {
+            'title' => strcmp(
+                mb_strtolower(($a['title'] ?? '') ?: $a['originalName'], 'UTF-8'),
+                mb_strtolower(($b['title'] ?? '') ?: $b['originalName'], 'UTF-8'),
+            ),
+            'oldest' => strcmp($a['createdAt'], $b['createdAt']),
+            'newest' => strcmp($b['createdAt'], $a['createdAt']),
+            default => strcmp($b['updatedAt'], $a['updatedAt']),
+        };
+        return $difference ?: ($a['id'] <=> $b['id']);
+    });
+    $counts = ['Gesamt' => count($all), 'Veröffentlicht' => 0, 'Entwürfe' => 0, 'Rechte prüfen' => 0];
+    foreach ($all as $item) {
+        $counts[$item['status'] === 'published' ? 'Veröffentlicht' : 'Entwürfe']++;
+        $counts['Rechte prüfen'] += (int)rightsNeedReview($item);
+    }
     ?>
-<section class="admin-card">
-<header class="admin-card-header"><h2>Medium hochladen</h2></header>
+<dl class="admin-media-summary" aria-label="Medienübersicht">
+<?php foreach ($counts as $label => $count): ?>
+<div><dt><?= \h($label) ?></dt><dd><?= $count ?></dd></div>
+<?php endforeach; ?>
+</dl>
+<details class="admin-details admin-media-disclosure"<?= ($result['error'] ?? null) !== null ? ' open' : '' ?>>
+<summary>Medium hochladen</summary>
 <div class="admin-card-body">
 <p class="admin-field-help">JPEG, PNG, GIF, WebP und PDF bis 8 MiB. Bilder benötigen Alt-Text, Urheber und Nutzungsrecht. Originale und Varianten liegen außerhalb des öffentlichen Dokumentenstamms. Bibliothekslimit: <?= intdiv(\HybridCms\Media\libraryLimit(), 1024 * 1024) ?> MiB einschließlich Varianten.</p>
 <form method="post" class="admin-form" enctype="multipart/form-data">
@@ -109,7 +135,7 @@ function editor(StarterStorage $store, array $query, array $result): void
 <div class="admin-form-actions"><button class="admin-button admin-button--primary">Als Entwurf hochladen</button></div>
 </form>
 </div>
-</section>
+</details>
 <section class="admin-card">
 <header class="admin-card-header"><h2>Medien (<?= count($filtered) ?> von <?= count($all) ?>)</h2></header>
 <div class="admin-card-body">
@@ -121,6 +147,15 @@ function editor(StarterStorage $store, array $query, array $result): void
 <label class="admin-field"><span>Kategorie</span><select name="media_category"><option value="">Alle</option><?php renderCategoryOptions($categoryFilter); ?></select></label>
 <label class="admin-field"><span>Rechte</span><select name="media_rights"><option value="">Alle</option><option value="unknown"<?= $rightsFilter === 'unknown' ? ' selected' : '' ?>>Unbekannt / prüfen</option><option value="known"<?= $rightsFilter === 'known' ? ' selected' : '' ?>>Angaben vorhanden</option></select></label>
 <label class="admin-field"><span>Medien durchsuchen</span><input type="search" name="media_search" value="<?= \h($search) ?>" maxlength="120"></label>
+<label class="admin-field"><span>Sortierung</span><select name="media_sort">
+<?php foreach ($sortLabels as $key => $label): ?>
+<option value="<?= \h($key) ?>"<?= $key === $sort ? ' selected' : '' ?>><?= \h($label) ?></option>
+<?php endforeach; ?>
+</select></label>
+<label class="admin-field"><span>Darstellung</span><select name="media_view">
+<option value="grid"<?= $view === 'grid' ? ' selected' : '' ?>>Raster</option>
+<option value="list"<?= $view === 'list' ? ' selected' : '' ?>>Liste</option>
+</select></label>
 </div>
 <div class="admin-form-actions"><button class="admin-button">Filtern</button></div>
 </form>
@@ -138,7 +173,7 @@ function editor(StarterStorage $store, array $query, array $result): void
 </div>
 <button class="admin-button" data-confirm="Metadaten der Auswahl ändern? Bereits veröffentlichte Urheber- und Rechteangaben können dadurch öffentlich aktualisiert werden.">Ausgewählte Medien aktualisieren</button>
 </form>
-<div class="admin-media-grid">
+<div class="admin-media-grid" data-view="<?= \h($view) ?>">
 <?php foreach ($filtered as $item):
     $displayTitle = ($item['title'] ?? '') !== '' ? $item['title'] : $item['originalName'];
     $category = $item['category'] ?? 'uncategorized';
