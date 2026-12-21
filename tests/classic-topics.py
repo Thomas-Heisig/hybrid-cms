@@ -4,13 +4,15 @@ import argparse
 import json
 import secrets
 import re
+import runpy
 import shutil
 import tempfile
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from starter_behavior import Browser, ROOT, check, cli, fixture_environment, serve, verify_unused_mariadb
-from structured_editor_workflow import post, stage
+structured_fixture = runpy.run_path(str(ROOT / "tests" / "structured-editor-workflow.py"))
+post, stage = structured_fixture["post"], structured_fixture["stage"]
 
 
 def suite(root, sessions, env, php, backend):
