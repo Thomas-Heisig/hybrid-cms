@@ -1,0 +1,26 @@
+name: Inhaltsupdate-Prüfung
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  inhaltsupdate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: curl, dom, mbstring, pdo_sqlite
+          coverage: none
+      - run: |
+          php -l app/content-update.php
+          php -l public/admin-content-update.php
+          php tests/content-update.php
+          python3 tests/content-update-http.py
