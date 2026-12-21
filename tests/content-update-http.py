@@ -202,7 +202,10 @@ def run(site, driver):
         assert "Bestehender Artikel." in request("/index.php?seite=bestand")[1]
         assert "Alter privater Text." in request("/admin.php?bearbeiten=2")[1]
         assert "War veröffentlicht." in request("/admin.php?bearbeiten=3")[1]
-        assert CANDIDATE in request("/admin.php?bearbeiten=4")[1]
+        editor = request("/admin.php?bereich=inhalte")[1]
+        edit = re.search(r'href="(admin\.php\?bearbeiten=\d+)"><span class="admin-content-title">Nur ein Vorschlag</span>', editor)
+        assert edit is not None, "New draft absent in editor list"
+        assert CANDIDATE in request("/" + edit.group(1))[1]
         repeated = apply(generation, token(applied[1]))
         assert repeated[0] == 200 and "0 Entwürfe angelegt. 6 bestehende" in repeated[1], repeated
         assert config_before == (site / "var/storage.json").read_bytes()
@@ -226,4 +229,4 @@ if __name__ == "__main__":
                 shutil.copytree(ROOT / "config", copy / "config")
             (copy / "var").mkdir()
             run(copy, storage)
-            print(f"PASS {storage}: authenticated staging without a content mutation")
+            print(f"PASS {storage}: authenticated staging and atomic create-only draft import")

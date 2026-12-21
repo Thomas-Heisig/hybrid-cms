@@ -8,7 +8,6 @@ use JsonException;
 use RuntimeException;
 use StarterStorage;
 use Throwable;
-use Throwable;
 
 const MAX_BYTES = 1_048_576;
 const MAX_ENTRIES = 250;
