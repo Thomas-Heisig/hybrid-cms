@@ -1,6 +1,11 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/bootstrap.php';
+// A file-only core patch may arrive before the full release adds this module.
+$pageBlocksModule = __DIR__ . '/page-blocks.php';
+if (is_file($pageBlocksModule)) {
+    require_once $pageBlocksModule;
+}
 
 /** Deliberately small document syntax. Raw HTML is always escaped. */
 function inlineText(string $text): string
@@ -66,9 +71,18 @@ function documentListItem(string $line): ?array
         : null;
 }
 
+function functionalDocumentBlock(string $line): ?array
+{
+    if (function_exists('HybridCms\\PageBlocks\\parseLine')) {
+        return \HybridCms\PageBlocks\parseLine($line);
+    }
+    return preg_match('/\A:::block(?:[ \t]|\z)/D', trim($line))
+        ? ['kind' => 'invalid-functional-block'] : null;
+}
+
 function documentLineBlock(string $line): array
 {
-    $block = documentImageBlock($line);
+    $block = functionalDocumentBlock($line) ?? documentImageBlock($line);
     if ($block !== null) { return $block; }
     if (preg_match('/^(#{1,3})[ \t]+(.+)$/u', $line, $match)) {
         $block = ['kind'=>'heading','level'=>strlen($match[1])+1,'text'=>$match[2]];
@@ -182,6 +196,9 @@ function renderDocumentBlock(array $block): string
         'image' => '<p><img src="' . h($block['src']) . '" alt="' . h($block['alt']) .
             '" data-a11y-purpose="' . h($block['purpose']) . '"></p>',
         'invalid-image' => '<p>' . h($block['text']) . '</p>',
+        'functional-block' => function_exists('HybridCms\\PageBlocks\\render')
+            ? \HybridCms\PageBlocks\render($block['name'], $block['fields']) : '',
+        'invalid-functional-block' => '',
         'heading' => renderDocumentHeading($block),
         'code' => '<pre><code>' . h($block['text']) . '</code></pre>',
         'ul', 'ol' => renderDocumentList($block['kind'], $block['items']),

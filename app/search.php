@@ -31,7 +31,7 @@ function buildSearchIndex(): array
             $body = \renderBody($page['body'], $page['body_format'] ?? 'plain');
             $index[] = [
                 'id' => $after, 'type' => $page['type'], 'title' => $page['title'],
-                'body_text' => html_entity_decode(strip_tags(str_replace(['</p>', '</li>', '</h2>', '</h3>', '</h4>', '<br>'], ' ', $body)), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+                'body_text' => html_entity_decode(strip_tags(str_replace(['</p>', '</li>', '</h2>', '</h3>', '</h4>', '</summary>', '<br>'], ' ', $body)), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
                 'topics' => [], 'slug' => $page['slug'],
                 'url' => 'index.php?seite=' . rawurlencode($page['slug']),
             ];
