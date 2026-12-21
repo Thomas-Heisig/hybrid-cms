@@ -231,11 +231,13 @@ function request(string $url): array
 {
     $parts = parse_url($url);
     if (($parts['path'] ?? '') === '/detail') {
-        return ['status' => 200, 'body' => '<html><body>Detailseite</body></html>'];
+        $release = getenv('CMS07_TEST_DETAIL_RELEASE') ?: 'new-package';
+        return ['status' => 200, 'body' => '<html><head><title>Detailtitel</title>'
+            . '<meta name="cms-release" content="' . $release . '"></head><body>Detailseite</body></html>'];
     }
     $host = $parts['host'];
     $title = $host === 'good.example.test' ? 'Beispiel' : 'Hosting Default';
-    return ['status' => 200, 'body' => '<html><head><title>' . $title . '</title><link rel="canonical" href="https://' . $host . '/"></head><body>Startseite</body></html>'];
+    return ['status' => 200, 'body' => '<html><head><title>' . $title . '</title><meta name="cms-release" content="' . (getenv('CMS07_TEST_HOME_RELEASE') ?: 'new-package') . '"><link rel="canonical" href="https://' . $host . '/"></head><body>Startseite</body></html>'];
 }
 function fixtureUnusedRequest(string $url): array
 PHP;
@@ -247,6 +249,18 @@ PHP;
     $afterCli = $runCli('--after-deploy', 'good');
     $allCheckedCli = $runCli('--all');
     $badAfterCli = $runCli('--after-deploy', 'bad');
+    $missingStrictId = $runCli('--require-release', 'good');
+    $badStrictId = $runCli('--require-release', 'good', 'bad id');
+    $missingDetailTitle = $runCli('--require-release', 'good', 'new-package');
+    $config['sites'][0]['detail_pages'] = [['path' => 'detail', 'expected_title' => 'Detailtitel']];
+    file_put_contents($fixture . '/config/sites.json', json_encode($config, JSON_THROW_ON_ERROR));
+    $strictOk = $runCli('--require-release', 'good', 'new-package');
+    putenv('CMS07_TEST_HOME_RELEASE=old-package');
+    putenv('CMS07_TEST_DETAIL_RELEASE=old-package');
+    $staleBoth = $runCli('--require-release', 'good', 'new-package');
+    putenv('CMS07_TEST_HOME_RELEASE');
+    $staleDetail = $runCli('--require-release', 'good', 'new-package');
+    putenv('CMS07_TEST_DETAIL_RELEASE');
     file_put_contents($fixture . '/config/sites.json', '{');
     $badJsonCli = $runCli('--all');
 } finally {
@@ -280,5 +294,18 @@ checkCms07($allCheckedCli[0] === 1 && str_contains($allCheckedCli[1], '[ERREICHB
 checkCms07($badJsonCli[0] === 1 && str_contains($badJsonCli[2], 'CMS-07 FEHLER') &&
     str_contains($badJsonCli[2], 'ungültiges JSON') && $badJsonCli[1] === '',
     'Die CLI meldet fehlerhafte Konfiguration ohne PHP-Stacktrace.');
+
+checkCms07($missingStrictId[0] === 1 && str_contains($missingStrictId[2], 'Aufruf') &&
+    $badStrictId[0] === 1 && str_contains($badStrictId[2], 'Paket-Release-ID') &&
+    $missingDetailTitle[0] === 1 && str_contains($missingDetailTitle[1], 'exakten Titel'),
+    'Strict verification requires an explicit valid package ID and exact detail identity.');
+checkCms07($strictOk[0] === 0 && str_contains($strictOk[1], '[OK] good / release_home') &&
+    str_contains($strictOk[1], '[OK] good / release_detail_1'),
+    'Strict verification confirms the exact package on both pages.');
+checkCms07($staleBoth[0] === 1 && str_contains($staleBoth[1], '[FEHLER] good / release_home') &&
+    str_contains($staleBoth[1], '[FEHLER] good / release_detail_1') &&
+    $staleDetail[0] === 1 && str_contains($staleDetail[1], '[OK] good / release_home') &&
+    str_contains($staleDetail[1], '[FEHLER] good / release_detail_1'),
+    'An older healthy deployment or one stale detail never passes strict verification.');
 
 fwrite(STDOUT, "PASS CMS-07: site verification\n");
