@@ -36,3 +36,32 @@ zeigt den gleichen Block ohne eine Redaktion oder ausführbaren Inhalt.
 ## Einfügen im Editor
 
 Im strukturierten Text stehen **Frage und Antwort** sowie **Öffnungszeiten** zur Auswahl. Die Eingabe fügt einen Baustein in den noch nicht gespeicherten Text ein. Danach weiter über Vorschau, Freigabe und Veröffentlichen. [Öffnungszeiten und befristete Hinweise](../cms-13/oeffnungszeiten.md) beschreiben die zulässigen Angaben. Der Wochenplan ist über das Formular pflegbar; Termine für Schließtage und Hinweise lassen sich im strukturierten Baustein ergänzen. Status und befristete Hinweise werden im öffentlichen PHP-Aufruf anhand der Zeitzone berechnet. Eine statische Ausgabe mit tagesaktuellem Status erfordert später einen dynamischen Dienst oder zeitgesteuerten Neubau.
+
+## Geprüften Rechner oder anderes Werkzeug verlinken
+
+Ein Werkzeuglink bettet keinen fremden Code ein. Redaktion und Vorschau verwenden
+eine stabile Kennung; Ziel und Name werden beim Deployment in der
+nicht öffentlichen Projektdatei `config/tool-links.json` festgelegt. Beispiel:
+
+```json
+{
+  "mein-rechner": {
+    "label": "Zum Rechner",
+    "href": "rechner.html#eingaben"
+  }
+}
+```
+
+Danach unter **Redaktion → Inhalte → Strukturierter Text → Werkzeuglink**
+das Werkzeug auswählen. Der Baustein kann auch als eigene Zeile eingetragen werden:
+`:::block tool-link {"id":"mein-rechner"}`. Er enthält weder eine URL noch eine Formel.
+Ohne registrierte Ziele erscheint die Auswahl nicht. Unbekannte Kennungen oder
+Zusatzfelder blockieren die Freigabe und werden öffentlich nicht dargestellt.
+
+Das Ziel ist ein normaler Link, der auch ohne JavaScript funktioniert. Bei einem
+Export muss die relative Zieldatei mit ausgeliefert werden; andernfalls ist ein
+festes öffentliches HTTPS-Ziel der Anwendung einzutragen. Abfragen, Zugangsdaten,
+eingebettete Skripte und freie Zieleingabe im Editor werden nicht unterstützt.
+Die Konfiguration getrennt vom Inhaltspaket sichern und beim Deployment
+übernehmen. Kennungen nicht auf andere Werkzeuge umbiegen, damit ältere
+Inhaltsfassungen ihre Bedeutung behalten.

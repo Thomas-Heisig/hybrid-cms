@@ -828,6 +828,24 @@ Bilder als eigene Zeile: <code>![Beschreibung](assets/images/datei.png)</code> f
 <p class="admin-field-help" data-hours-feedback role="status"></p>
 </details>
 </fieldset>
+<?php $toolOptions = \HybridCms\PageBlocks\toolOptions(); ?>
+<?php if ($toolOptions !== []): ?>
+<fieldset class="admin-field admin-field--full" data-tool-link-builder>
+<legend>Funktionsbaustein: Werkzeuglink</legend>
+<label class="admin-field"><span>Geprüftes Werkzeug</span><select data-tool-link-id>
+<option value="">Werkzeug wählen</option>
+<?php foreach ($toolOptions as $toolId => $toolLabel): ?>
+<option value="<?= h($toolId) ?>"><?= h($toolLabel) ?></option>
+<?php endforeach; ?>
+</select></label>
+<button class="admin-button" type="button" data-tool-link-insert disabled>Werkzeuglink einsetzen</button>
+<p class="admin-field-help" data-tool-link-feedback role="status"></p>
+<noscript><p class="admin-field-help">Ohne JavaScript im strukturierten Text eine dieser Kennungen verwenden:</p>
+<ul><?php foreach ($toolOptions as $toolId => $toolLabel): ?>
+<li><?= h($toolLabel) ?>: <code>:::block tool-link {&quot;id&quot;:&quot;<?= h($toolId) ?>&quot;}</code></li>
+<?php endforeach; ?></ul></noscript>
+</fieldset>
+<?php endif; ?>
 <?php if ($mediaState !== null): ?>
 <div class="admin-field admin-field--full">
 <label for="editor-media-select">Medium in den Text einsetzen</label>
