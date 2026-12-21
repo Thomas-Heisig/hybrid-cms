@@ -591,6 +591,11 @@ def exercise_presentation(root, sessions, env, php):
             status_library, library, _ = reader.request("structured.php?type=chapter")
             check(status_library == 200 and "<h1>Bibliothek</h1>" in library,
                   "Public library link does not open the chapter catalogue")
+            header_brand = re.search(r'<a class="brand" href="index.php">([^<]+)</a>', home)
+            for document in (home, library):
+                footer_brand = re.search(r'<span class="starter-footer-brand">([^<]+)</span>', document)
+                check(header_brand is not None and footer_brand is not None
+                      and header_brand[1] == footer_brand[1], "Footer should use the housed site's name")
             for tag in ("body", "footer"):
                 attributes = re.search(fr"<{tag} ([^>]+)>", home)
                 check(attributes is not None and f'data-footer-mode="{expected}"' in attributes[1],
