@@ -1,0 +1,47 @@
+name: CMS-06 browser restore
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/cms06-browser-restore.yml'
+      - 'app/admin-*.php'
+      - 'app/backup*.php'
+      - 'app/bootstrap.php'
+      - 'app/starter.php'
+      - 'app/storage.php'
+      - 'public/admin.php'
+      - 'public/backup-upload.php'
+      - 'public/assets/backup-upload.js'
+      - 'public/assets/admin*.js'
+      - 'public/assets/admin*.css'
+      - 'tests/cms-06-browser-resume.py'
+      - 'tests/cms-06-roundtrip.py'
+      - 'tests/starter_behavior.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  chromium:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: dom, mbstring, pdo_sqlite, zip
+          coverage: none
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install playwright==1.51.0
+          if ! command -v google-chrome && ! command -v chromium; then
+            python -m playwright install --with-deps chromium
+          fi
+      - run: python tests/cms-06-browser-resume.py

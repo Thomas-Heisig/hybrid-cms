@@ -156,6 +156,8 @@ body.admin-body{margin:0;background:var(--admin-bg);color:var(--admin-ink);font-
 
 /* Forms */
 .admin-form{display:grid;gap:1.1rem;margin:0}
+/* Backup progress controls remain hidden until the upload supplies their next action. */
+[data-backup-upload] [hidden]{display:none}
 .admin-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
 .admin-form-grid--sidebar{grid-template-columns:minmax(0,1fr) 300px;align-items:start}
 .admin-field{display:grid;gap:.35rem;min-width:0}
