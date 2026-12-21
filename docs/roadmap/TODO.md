@@ -29,6 +29,10 @@ Diese nummerierten Aufgaben sind die **Umsetzungsreihenfolge**. Der Funktionskat
 - [ ] **CMS-15 · Rollen, Freigaben und eigenes Änderungsprotokoll.** Redaktion, Freigabe und Administration trennen; Veröffentlichung und Rücknahme protokollieren. **Abnahme:** Redakteure können Entwürfe schreiben, aber weder ohne entsprechende Rolle veröffentlichen noch fremde Instanzen sehen. Die Protokollansicht zeigt wer, was und wann, ohne Zugangsdaten zu speichern.
 - [ ] **CMS-16 · Statischer Export einer freigegebenen Website.** Den Demo-Build zu einem bewusst ausgelösten Export verallgemeinern. **Abnahme:** Unterpfade funktionieren; nur freigegebene Seiten und zugehörige öffentliche Dateien werden exportiert. Keine PHP-Verwaltung, DB, Entwürfe oder Passwörter im Paket. Zwei Builds desselben bekannten Standes ergeben dieselben Ausgabedateien.
 
+**Aus dem Gandrikesarde-Pilot übernommen:** [öffentliche Einstiege und
+Datenaufbau](../architecture/seitenaufbau-und-schema.md). Fachspezifische
+Sammlungen und Darstellungen bleiben davon getrennt.
+
 ### P2 · Optionale Erweiterungen
 
 - [x] **CMS-17 · Konfigurierbare Rechner und Tabellen.** Eingaben, Einheiten, Formel und Hinweise getrennt definieren. **Abnahme:** Beispieldatensätze liefern erwartete Ergebnisse; fehlende oder ungültige Zahlen führen zu einer verständlichen Meldung. Projektspezifische Steuerformeln gehören nicht in den CMS-Kern. [Nutzung und Abnahme](../features/cms-17/cms-17-readme.md).

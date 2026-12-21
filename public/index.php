@@ -49,6 +49,10 @@ try {
             echo '<h1>Nicht gefunden</h1><p class="public-empty"><strong>Diese Seite ist nicht verfügbar.</strong>Der Inhalt wurde zurückgezogen oder die Adresse ist falsch.</p>';
         } else {
             starterPage($page['title'], schemaContent: $page);
+            starterBreadcrumb([
+            ['label' => 'Startseite', 'href' => 'index.php'],
+            ['label' => $page['title']],
+        ]);
             starterArticle($page);
             \HybridCms\ClassicTopics\renderPublishedTopics($store, $page);
         }

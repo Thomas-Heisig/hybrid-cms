@@ -201,7 +201,8 @@ def verify_search_metadata(base: str) -> None:
     ns = {"map": "http://www.sitemaps.org/schemas/sitemap/0.9"}
     assert tree.tag == "{http://www.sitemaps.org/schemas/sitemap/0.9}urlset"
     paths = [node.text for node in tree.findall("map:url/map:loc", ns)]
-    expected = {"", "index.php?seite=oeffentlich", "index.php?seite=beispielprojekt",
+    expected = {"", "suche", "topics.php", "structured.php", "structured.php?type=chapter", "chronologie.php",
+                "index.php?seite=oeffentlich", "index.php?seite=beispielprojekt",
                 "topics.php?slug=oeffentliches-thema", "structured.php?slug=oeffentliches-kapitel"}
     expected.update(f"index.php?seite=seitenfenster-{i}" for i in range(52))
     assert len(set(paths)) == len(paths) and set(paths) == {BASE + path for path in expected}, paths
@@ -209,6 +210,7 @@ def verify_search_metadata(base: str) -> None:
         result, html, _ = request(base, "/" + target)
         metadata = parsed(html)
         assert result == 200 and metadata is not None and metadata["url"] == BASE + target
+        assert 'aria-label="Brotkrumen"' in html and 'aria-current="page"' in html
     for target in ("index.php?seite=entwurf", "index.php?seite=zurueckgezogen",
                    "structured.php?slug=entwurf-kapitel", "topics.php?slug=zurueckgezogenes-thema"):
         result, html, _ = request(base, "/" + target)

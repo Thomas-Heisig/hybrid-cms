@@ -60,6 +60,11 @@ try {
             echo '<h1>Nicht gefunden</h1><p class="public-empty"><strong>Dieser Inhalt ist nicht verfügbar.</strong>Der Datensatz wurde zurückgezogen oder die Adresse ist falsch.</p>';
         } else {
             starterPage($item->title, schemaContent: $item->toArray());
+            starterBreadcrumb([
+            ['label' => 'Startseite', 'href' => 'index.php'],
+            ['label' => 'Sammlungen', 'href' => 'structured.php'],
+            ['label' => $item->title],
+        ]);
             echo '<article><p class="eyebrow">' . h($item->type->label()) . '</p><h1>' . h($item->title) . '</h1>';
             if ($item->summary !== '') { echo '<p class="lead">' . h($item->summary) . '</p>'; }
             if (preg_match('/\Amedia:([1-9][0-9]{0,8})\z/D', $item->image, $mediaId) === 1) {
@@ -126,8 +131,13 @@ try {
                     ? array_fill_keys(array_column(\HybridCms\Content\getItemsForTopic($topic), 'id'), true) : [];
                 $items = array_values(array_filter($items, static fn($item): bool => isset($ids[$item->id])));
             }
-            $heading = $type === \HybridCms\Content\StructuredType::chapter ? 'Bibliothek' : 'Inhalte';
+            $heading = $type === \HybridCms\Content\StructuredType::chapter ? 'Bibliothek' : 'Sammlungen';
             starterPage($heading);
+            starterBreadcrumb([
+            ['label' => 'Startseite', 'href' => 'index.php'],
+            ['label' => $heading],
+        ]);
+            echo '<nav class="public-collection-links" aria-label="Direkte Nachschlagewege"><a href="topics.php">Themen</a><a href="structured.php?type=chapter">Bibliothek</a></nav>';
             echo '<h1>' . h($heading) . '</h1>';
             foreach ($items as $item) {
                 if (\HybridCms\Chronology\readable($item->body)['meta'] !== []) {

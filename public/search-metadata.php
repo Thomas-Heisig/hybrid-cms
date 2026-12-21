@@ -17,6 +17,9 @@ function publicSitemapAdd(array &$locations, string $url): void
 function publicSitemapLocations(StarterStorage $store, string $base): array
 {
     $locations = [$base => true];
+    foreach (['suche', 'topics.php', 'structured.php', 'structured.php?type=chapter', 'chronologie.php'] as $route) {
+        publicSitemapAdd($locations, $base . $route);
+    }
     $cursor = 0;
     do {
         $batch = $store->publicContentWindow($cursor, CMS_SITEMAP_BATCH_SIZE, null);

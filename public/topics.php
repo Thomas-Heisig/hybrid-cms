@@ -18,6 +18,11 @@ try {
             echo '<h1>Thema nicht gefunden</h1><p class="public-empty"><strong>Dieses Thema ist nicht verfügbar.</strong>Das Thema wurde zurückgezogen oder die Adresse ist falsch.</p>';
         } else {
             starterPage($topic->title, schemaContent: $topic->toArray());
+            starterBreadcrumb([
+            ['label' => 'Startseite', 'href' => 'index.php'],
+            ['label' => 'Themen', 'href' => 'topics.php'],
+            ['label' => $topic->title],
+        ]);
             echo '<article><h1>' . h($topic->title) . '</h1>';
             if ($topic->summary !== '') { echo '<p class="lead">' . h($topic->summary) . '</p>'; }
             if ($topic->body !== '') { echo '<div class="article-body">' . renderBody($topic->body, 'plain') . '</div>'; }
@@ -46,6 +51,10 @@ try {
     } else {
         $topics = $store->structuredItems(true, \HybridCms\Content\StructuredType::topic);
         starterPage('Themen');
+        starterBreadcrumb([
+            ['label' => 'Startseite', 'href' => 'index.php'],
+            ['label' => 'Themen'],
+        ]);
         echo '<h1>Themen</h1>';
         if (!$topics) { echo '<p class="public-empty"><strong>Keine Themen veröffentlicht</strong>Hier erscheinen veröffentlichte Themen.</p>'; }
         else {

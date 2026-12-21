@@ -371,6 +371,28 @@ foreach ($theme['styles'] as $style) {
 }
 
 /** The same article presentation is used for public and private views. */
+/** Internal navigation only; the final list item is the current view. */
+function starterBreadcrumb(array $items): void
+{
+    if ($items === []) {
+        return;
+    }
+    echo '<nav class="public-breadcrumb" aria-label="Brotkrumen"><ol>';
+    foreach ($items as $index => $item) {
+        $label = h($item['label']);
+        echo '<li>';
+        if ($index === array_key_last($items)) {
+            echo '<span aria-current="page">' . $label . '</span>';
+        } elseif (isset($item['href'])) {
+            echo '<a href="' . h($item['href']) . '">' . $label . '</a>';
+        } else {
+            echo '<span>' . $label . '</span>';
+        }
+        echo '</li>';
+    }
+    echo '</ol></nav>';
+}
+
 function starterArticle(array $page): void
 {
     echo '<article><h1>' . h($page['title']) . '</h1>';
