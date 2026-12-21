@@ -245,9 +245,6 @@ function starterStructuredMetadata(string $base, string $slug, string $title, st
         $data['description'] = $summary;
     }
     $data['isPartOf'] = ['@id'=>$base . STARTER_WEBSITE_FRAGMENT];
-    if (function_exists('hybridCmsSiteClassicMetadata')) {
-        $data = hybridCmsSiteClassicMetadata($published, $data);
-    }
     return [$url,$data];
 }
 
@@ -268,6 +265,9 @@ function starterClassicMetadata(string $base, string $slug, string $title, strin
         $data['description'] = $excerpt;
     }
     $data['isPartOf'] = ['@id'=>$base . STARTER_WEBSITE_FRAGMENT];
+    if (function_exists('hybridCmsSiteClassicMetadata')) {
+        $data = hybridCmsSiteClassicMetadata($published, $data);
+    }
     return [$url,$data];
 }
 

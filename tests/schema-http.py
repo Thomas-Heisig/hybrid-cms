@@ -286,6 +286,20 @@ def check_project_theme_adapter(site: Path, env: dict[str, str], assets: Path) -
     run_server(site, env, lambda base, home, headers: check_project_theme(
         base, home, headers, "theme-fantasy", ("theme-fantasy.css", "theme-detail.css")
     ))
+    adapter.write_text(valid + """
+    function hybridCmsSiteClassicMetadata(array $published, array $metadata): array {
+        $metadata['description'] = 'Nur klassische Metadaten';
+        return $metadata;
+    }
+    """, encoding="utf-8")
+    probe = """
+    require 'app/starter.php';
+    $classic = starterClassicMetadata('https://demo.example.test/', 'artikel', 'Artikel', 'post', []);
+    $structured = starterStructuredMetadata('https://demo.example.test/', 'kapitel', 'Kapitel', 'chapter', 'Kapiteltext');
+    exit(($classic[1]['description'] ?? null) === 'Nur klassische Metadaten'
+        && ($structured[1]['description'] ?? null) === 'Kapiteltext' ? 0 : 1);
+    """
+    subprocess.run(["php", "-r", probe], cwd=site, env=env, check=True, timeout=20)
     subprocess.run(
         ["php", "-r", "require 'app/starter.php'; exit(function_exists('hybridCmsSiteTheme') ? 0 : 1);"],
         cwd=site, env=env, check=True, timeout=20,
