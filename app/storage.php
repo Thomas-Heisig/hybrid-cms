@@ -594,7 +594,7 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
                 $public = self::publicProjection($row, $versions);
                 if (($public['slug'] ?? null) !== $slug) { continue; }
                 return array_intersect_key($public,array_flip([
-                    'id','type','title','excerpt','body','body_format','published_at','slug','status',
+                    'id','type','title','excerpt','body','body_format','published_at','slug','status','classic_topics',
                 ]));
             }
             return null;
@@ -609,7 +609,7 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
             // The JSON document is capped. Retain at most $limit summaries.
             $versions = array_column($s['cms_versions'], null, 'id');
             $window = [];
-            $keys = array_flip(['id', 'slug', 'type', 'title', 'excerpt']);
+            $keys = array_flip(['id', 'slug', 'type', 'title', 'excerpt', 'classic_topics']);
             foreach ($s['content'] as $row) {
                 $id = $row['id'];
                 if ($id <= $after) { continue; }
@@ -639,7 +639,7 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
             foreach ($s['content'] as $row) {
                 if ($row['id'] !== $id) { continue; }
                 $public = self::publicProjection($row, array_column($s['cms_versions'], null, 'id'));
-                return $public === null ? null : array_intersect_key($public, array_flip(['id', 'slug', 'type', 'title', 'excerpt']));
+                return $public === null ? null : array_intersect_key($public, array_flip(['id', 'slug', 'type', 'title', 'excerpt', 'classic_topics']));
             }
             return null;
         });
@@ -649,9 +649,23 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
     public function editorPage(int $id): ?array
     {
         return $this->access(false,static function(array $s) use ($id): ?array {
-            foreach ($s['content'] as $row) { if ($row['id'] === $id) { return $row; } }
+            foreach ($s['content'] as $row) {
+                if ($row['id'] === $id) { return self::jsonEditorProjection($s, $row); }
+            }
             return null;
         });
+    }
+
+    private static function jsonEditorProjection(array $state, array $row): array
+    {
+        $draft = $state['cms_working_drafts'][$row['id']] ?? null;
+        if ($draft !== null) {
+            return \HybridCms\ClassicTopics\withAssignment($row, \HybridCms\Versions\decodeSnapshot($draft));
+        }
+        // Public-only backups retain the pinned revision without a working draft.
+        $public = $row['status'] === 'published'
+            ? self::publicProjection($row, array_column($state['cms_versions'], null, 'id')) : null;
+        return \HybridCms\ClassicTopics\withAssignment($row, $public ?? []);
     }
 
     private static function createJsonContent(array &$state, array $input, string $actor): int
@@ -741,7 +755,10 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
     private static function saveJsonRevision(array &$s, array &$row, int $id, int $version, array $input, string $actor): void
     {
         self::assertClassicSlugAvailable($s,$id,(string)$input['slug']);
-        $before = $row;
+        $before = self::jsonEditorProjection($s, $row);
+        if (!array_key_exists('classic_topics', $input) && isset($before['classic_topics'])) {
+            $input['classic_topics'] = $before['classic_topics'];
+        }
         $oldSlug = self::publicProjection($row,array_column($s['cms_versions'],null,'id'))['slug'] ?? null;
         $summary = \HybridCms\Diff\changeSummary($before,$input);
         $record = starterRecord($input,$id,$version+1,$row['published_at']);
@@ -837,7 +854,7 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
             if ((int)$row['id'] !== $contentId) { continue; }
             self::assertClassicSlugAvailable($state,$contentId,(string)$snapshot['slug']);
             $snapshot['status'] = 'draft';
-            $row = array_merge($row,$snapshot,['status'=>'draft','version'=>(int)$row['version']+1]);
+            $row = array_merge($row,array_diff_key($snapshot,['classic_topics'=>true]),['status'=>'draft','version'=>(int)$row['version']+1]);
             break;
         }
     }
@@ -1889,7 +1906,7 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
     public function publicPage(string $slug): ?array
     {
         $page = $this->publicRows('WHERE ' . $this->publicSlugExpression() . '=? ORDER BY c.id LIMIT 1', [$slug], [
-            'id','type','title','excerpt','body','body_format','published_at','slug','status',
+            'id','type','title','excerpt','body','body_format','published_at','slug','status','classic_topics',
         ])[0] ?? null;
         return ($page['slug'] ?? null) === $slug ? $page : null;
     }
@@ -1908,22 +1925,31 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
             $parameters[] = $type;
         }
         $parameters[] = $limit;
-        return $this->publicRows($where . ' ORDER BY c.id LIMIT ?', $parameters, ['id','slug','type','title','excerpt']);
+        return $this->publicRows($where . ' ORDER BY c.id LIMIT ?', $parameters, ['id','slug','type','title','excerpt','classic_topics']);
     }
 
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function publicContentSummary(int $id): ?array
     {
-        return $this->publicRows('WHERE c.id=? LIMIT 1', [$id], ['id','slug','type','title','excerpt'])[0] ?? null;
+        return $this->publicRows('WHERE c.id=? LIMIT 1', [$id], ['id','slug','type','title','excerpt','classic_topics'])[0] ?? null;
     }
 
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function editorPage(int $id): ?array
     {
-        $q = $this->pdo->prepare('SELECT id,title,excerpt,body,type,status,slug,version,published_at,body_format,published_version_id FROM content WHERE id=?');
+        $q = $this->pdo->prepare(
+            'SELECT c.id,c.title,c.excerpt,c.body,c.type,c.status,c.slug,c.version,c.published_at,c.body_format,'
+            . ' c.published_version_id,COALESCE(d.snapshot,v.snapshot) AS snapshot FROM content c'
+            . ' LEFT JOIN cms_working_drafts d ON d.content_id=c.id'
+            . ' LEFT JOIN cms_content_versions v ON v.content_id=c.id AND v.id=c.published_version_id'
+            . " AND c.status='published' AND v.published=1 WHERE c.id=?"
+        );
         $q->execute([$id]);
         $row = $q->fetch();
-        return $row !== false ? $row : null;
+        if ($row === false) { return null; }
+        $snapshot = \HybridCms\Versions\decodeSnapshot($row);
+        unset($row['snapshot']);
+        return \HybridCms\ClassicTopics\withAssignment($row, $snapshot);
     }
 
     private function createSqlContent(array $input, string $actor): int
@@ -1972,6 +1998,9 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
             $existing = $this->editorPage($id);
             if ($existing === null || (int)$existing['version'] !== $version) {
                 throw new StorageValidationException(STORAGE_REVISION_CONFLICT);
+            }
+            if (!array_key_exists('classic_topics', $input) && isset($existing['classic_topics'])) {
+                $input['classic_topics'] = $existing['classic_topics'];
             }
             $this->assertClassicSlugAvailable($id,(string)$input['slug']);
             $oldSlug = $this->publicContentSummary($id)['slug'] ?? null;

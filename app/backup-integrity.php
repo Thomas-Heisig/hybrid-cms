@@ -31,7 +31,8 @@ function backupSnapshot(mixed $input): ?array
 {
     $raw = is_string($input) ? json_decode($input, true, 32) : $input;
     if (!is_array($raw) || !backupFieldsAreStrings($raw, ['title','slug','excerpt','body','type','status','body_format'])
-        || !validClassicBackupFields($raw)) {
+        || !validClassicBackupFields($raw)
+        || (array_key_exists('classic_topics', $raw) && \HybridCms\ClassicTopics\assignment($raw) === null)) {
         return null;
     }
     return \HybridCms\Versions\normalizeSnapshot($raw);

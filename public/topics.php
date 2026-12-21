@@ -23,12 +23,20 @@ try {
             if ($topic->body !== '') { echo '<div class="article-body">' . renderBody($topic->body, 'plain') . '</div>'; }
             $items = \HybridCms\Content\getItemsForTopic($topic);
             echo '<section class="public-section" aria-labelledby="topic-items-heading"><h2 id="topic-items-heading">Inhalte zu diesem Thema</h2>';
-            if (!$items) { echo '<p>Derzeit sind keine veröffentlichten Inhalte zugeordnet.</p>'; }
+            $members = \HybridCms\ClassicTopics\publicMembers($store, \HybridCms\ClassicTopics\topicKey($topic));
+            if (!$items && !$members->valid()) { echo '<p>Derzeit sind keine veröffentlichten Inhalte zugeordnet.</p>'; }
             else {
                 echo '<ul class="public-card-grid">';
                 foreach ($items as $item) {
                     echo '<li><a href="structured.php?slug=' . rawurlencode($item->slug) . '"><p class="eyebrow">' . h($item->type->label()) . '</p><span class="public-card-title">' . h($item->title) . '</span>';
                     if ($item->summary !== '') { echo '<p class="public-card-excerpt">' . h($item->summary) . '</p>'; }
+                    echo '<span class="public-card-link">Inhalt ansehen →</span></a></li>';
+                }
+                foreach ($members as $page) {
+                    echo '<li><a href="index.php?seite=' . rawurlencode($page['slug']) . '"><p class="eyebrow">'
+                        . ($page['is_primary_topic'] ? 'Hauptthema' : 'Weiteres Thema')
+                        . '</p><span class="public-card-title">' . h($page['title']) . '</span>';
+                    if ($page['excerpt'] !== '') { echo '<p class="public-card-excerpt">' . h($page['excerpt']) . '</p>'; }
                     echo '<span class="public-card-link">Inhalt ansehen →</span></a></li>';
                 }
                 echo '</ul>';

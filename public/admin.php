@@ -451,18 +451,22 @@ try {
                 $status = $withdraw ? 'draft' : starterText($_POST,'status',10);
                 $id = filter_var($_POST['id'] ?? null,FILTER_VALIDATE_INT);
                 $version = filter_var($_POST['version'] ?? null,FILTER_VALIDATE_INT);
+                $stored = $id !== false && $id > 0 ? $store->editorPage($id) : null;
                 if (array_key_exists('body_format', $_POST)) {
                     $body_format = starterText($_POST,'body_format',10);
                 } else {
-                    $stored = $id !== false && $id > 0 ? $store->editorPage($id) : null;
                     $body_format = $stored['body_format'] ?? 'plain';
                 }
                 $submitted = compact('id','version','title','slug','excerpt','body','type','status','body_format','withdraw');
+                $submitted['classic_topics'] = $stored['classic_topics'] ?? null;
                 if ($title === '' || !preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D',$slug) ||
                     !in_array($body_format,['plain','structured'],true) || !in_array($type,['page','post','project'],true) || !in_array($status,['draft','published'],true) ||
                     $id === false || $id < 0 || $version === false || $version < 1) {
                     throw new InvalidArgumentException('Bitte Titel, Adresse und Inhaltsdaten prüfen.');
                 }
+                $submitted['classic_topics'] = \HybridCms\ClassicTopics\submittedAssignment(
+                    $_POST, \HybridCms\ClassicTopics\editorOptions($store), $stored ?? [],
+                );
                 $checkOnly = ($_POST['editor_check'] ?? null) === '1';
                 if ($status === 'published' || $checkOnly) {
                     $releaseFromEditor = true;
@@ -750,9 +754,12 @@ if ($diffA !== false && $diffB !== false) {
             echo '<p>Keine Unterschiede.</p>';
         }
         echo '<div class="admin-diff">';
+        $formatValue = static fn(mixed $value): string => is_array($value)
+            ? json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)
+            : (string)$value;
         foreach ($diff['changes'] as $field=>$change) {
-            echo '<div class="admin-diff-pane"><h4>' . h($field) . ' · vorher</h4><pre class="admin-diff-removed">' . h((string)$change['before']) . '</pre></div>';
-            echo '<div class="admin-diff-pane"><h4>' . h($field) . ' · nachher</h4><pre class="admin-diff-added">' . h((string)$change['after']) . '</pre></div>';
+            echo '<div class="admin-diff-pane"><h4>' . h($field === 'classic_topics' ? 'Themenzuordnung' : $field) . ' ·' vorher</h4><pre class="admin-diff-removed">' . h($formatValue($change['before'])) . '</pre></div>';
+            echo '<div class="admin-diff-pane"><h4>' . h($field === 'classic_topics' ? 'Themenzuordnung' : $field) . ' ·' nachher</h4><pre class="admin-diff-added">' . h($formatValue($change['after'])) . '</pre></div>';
         }
         echo '</div>';
     }
@@ -782,6 +789,7 @@ if ($diffA !== false && $diffB !== false) {
 <option value="<?= $value ?>" <?= $item['type']===$value ? 'selected' : '' ?>><?= $label ?></option>
 <?php endforeach; ?>
 </select></label>
+<?php \HybridCms\ClassicTopics\renderEditor($item, \HybridCms\ClassicTopics\editorOptions($store)); ?>
 <div class="admin-field admin-field--full">
 <p class="admin-field-help" id="editor-text-help">Strukturierter Text: <code># Abschnitt</code> (H2), <code>## Unterabschnitt</code> (H3),
 <code>[Aussagekräftiger Linktext](https://beispiel.de/themen)</code>.
