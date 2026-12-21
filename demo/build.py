@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build a read-only static demo from the real PHP starter, never from site data."""
 import argparse
+from html import escape, unescape
 from html.parser import HTMLParser
 import os
 from pathlib import Path
@@ -13,6 +14,7 @@ import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin, urlsplit
 from urllib.request import urlopen
+from xml.etree import ElementTree as ET
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -59,6 +61,54 @@ FORBIDDEN_FIXTURE = re.compile(r"(?:PRIVATE|DRAFT)_FIXTURE|interner-testentwurf|
 def require(condition, message):
     if not condition:
         raise RuntimeError(message)
+
+
+SITEMAP_NAMESPACE = "http://www.sitemaps.org/schemas/sitemap/0.9"
+SEARCH_ARTIFACTS = {"robots.txt", "sitemap.xml"}
+
+
+def validate_public_base(value):
+    """Accept an explicit canonical HTTPS DNS host and optional path ending in a slash."""
+    require(isinstance(value, str) and len(value) <= 512,
+            "Die öffentliche Demo-Basis ist zu lang oder fehlt.")
+    require(re.fullmatch(r"https://[a-z0-9.-]+/(?:[A-Za-z0-9_-]+/)*", value) is not None,
+            "Öffentliche Demo-Basis muss HTTPS mit kanonischem Host und abschließendem / sein.")
+    host = urlsplit(value).hostname
+    labels = host.split(".")
+    require(len(host) <= 253 and len(labels) >= 2 and labels[-1][0:1].isalpha()
+            and all(re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label)
+                    for label in labels),
+            "Ungültiger Host in der öffentlichen Demo-Basis.")
+    return value
+
+
+def canonical_url(base, name):
+    return base if name == "index.html" else base + name
+
+
+def add_demo_metadata(source, url):
+    title = re.search(r"<title>([^<>]+)</title>", source)
+    require(title is not None and source.count("</head>") == 1, "Titel oder Kopfbereich fehlt.")
+    title_text = escape(unescape(title[1]), quote=True)
+    public_url = escape(url, quote=True)
+    og_type = "article" if url.rsplit("/", 1)[-1] in {v[0] for v in ARTICLES.values()} else "website"
+    tags = (
+        f'<link rel="canonical" href="{public_url}">\n'
+        f'<meta property="og:url" content="{public_url}">\n'
+        f'<meta property="og:title" content="{title_text}">\n'
+        f'<meta property="og:type" content="{og_type}">\n'
+    )
+    return source.replace("</head>", tags + "</head>", 1)
+
+
+def search_files(base, page_names):
+    sitemap = ET.Element("urlset", xmlns=SITEMAP_NAMESPACE)
+    for name in sorted(page_names):
+        ET.SubElement(ET.SubElement(sitemap, "url"), "loc").text = canonical_url(base, name)
+    return {
+        "sitemap.xml": ET.tostring(sitemap, encoding="utf-8", xml_declaration=True) + b"\n",
+        "robots.txt": f"User-agent: *\nDisallow:\nSitemap: {base}sitemap.xml\n".encode("utf-8"),
+    }
 
 
 def export_html(source):
@@ -111,7 +161,7 @@ class DemoDocument(HTMLParser):
         "aside", "p", "h1", "h2", "h3", "ul", "ol", "li", "article", "section", "div", "br", "footer", "nav", "span", "strong",
     }
     ATTRIBUTES = {
-        "lang", "charset", "name", "content", "rel", "href", "class", "id",
+        "lang", "charset", "name", "content", "property", "rel", "href", "class", "id",
         "tabindex", "aria-label", "aria-labelledby", "aria-current", "aria-hidden", "data-preview", "data-sticky",
         "data-sticky-header", "data-sticky-footer", "data-footer-mode",
     }
@@ -120,9 +170,20 @@ class DemoDocument(HTMLParser):
         super().__init__()
         self.links = []
         self.ids = set()
+        self.canonicals = []
+        self.open_graph = {}
 
     def handle_starttag(self, tag, attrs):
         require(tag in self.TAGS, f"Nicht erlaubtes HTML-Element: {tag}")
+        values = dict(attrs)
+        canonical = tag == "link" and values.get("rel") == "canonical"
+        if canonical:
+            self.canonicals.append(values.get("href"))
+        if "property" in values:
+            prop = values["property"]
+            require(tag == "meta" and prop in {"og:url", "og:title", "og:type"}
+                    and prop not in self.open_graph, f"Unerwartete Open-Graph-Angabe: {prop}")
+            self.open_graph[prop] = values.get("content")
         for key, value in attrs:
             require(key in self.ATTRIBUTES, f"Nicht erlaubtes HTML-Attribut: {key}")
             if key == "data-footer-mode":
@@ -130,13 +191,16 @@ class DemoDocument(HTMLParser):
                         "Ungültiger Footer-Modus im Demo-Layout.")
             if key == "id":
                 self.ids.add(value)
-            if key == "href":
+            if key == "href" and not canonical:
                 require(value is not None, "Leerer Link in der Demo.")
                 self.links.append(value)
 
 
-def check_artifact(files):
-    require(set(files) == ARTIFACT, "Der dem Artefakt erlaubte Dateibestand stimmt nicht.")
+def check_artifact(files, public_base=None):
+    allowed = ARTIFACT | SEARCH_ARTIFACTS if public_base is not None else ARTIFACT
+    require(set(files) == allowed, "Der dem Artefakt erlaubte Dateibestand stimmt nicht.")
+    if public_base is not None:
+        check_search_files(files, public_base)
     for name in CSS:
         css = files[name].decode("utf-8")
         require(not re.search(r"url\s*\(|@import\b|@font-face\b", css, re.I), "CSS bindet fremde Ressourcen ein.")
@@ -148,6 +212,14 @@ def check_artifact(files):
         doc = DemoDocument()
         doc.feed(html)
         doc.close()
+        if public_base is not None:
+            expected_url = canonical_url(public_base, name)
+            require(doc.canonicals == [expected_url] and doc.open_graph.get("og:url") == expected_url
+                    and bool(doc.open_graph.get("og:title"))
+                    and doc.open_graph.get("og:type") in {"website", "article"},
+                    f"Öffentliche Metadaten stimmen nicht: {name}")
+        else:
+            require(not (doc.canonicals or doc.open_graph), f"Unerwartete öffentliche Metadaten: {name}")
         for link in doc.links:
             target = urlsplit(link)
             require(not (target.scheme or target.netloc or target.query or target.path.startswith("/")), f"Nicht relativer Link: {link}")
@@ -175,6 +247,20 @@ def check_artifact(files):
             require(f"<h1>{title}</h1>" in html, f"Beispielartikel fehlt: {name}")
 
 
+def check_search_files(files, base):
+    sitemap = ET.fromstring(files["sitemap.xml"])
+    loc = f"{{{SITEMAP_NAMESPACE}}}url/{{{SITEMAP_NAMESPACE}}}loc"
+    urls = [element.text for element in sitemap.findall(loc)]
+    expected = [canonical_url(base, name) for name in sorted(ARTIFACT) if name.endswith(".html")]
+    require(sitemap.tag == f"{{{SITEMAP_NAMESPACE}}}urlset" and urls == expected,
+            "Sitemap enthält nicht genau die freigegebenen Seiten.")
+    require(not FORBIDDEN_FIXTURE.search(files["sitemap.xml"].decode("utf-8")),
+            "Sitemap enthält einen Entwurf.")
+    require(files["robots.txt"].decode("utf-8").splitlines()
+            == ["User-agent: *", "Disallow:", f"Sitemap: {base}sitemap.xml"],
+            "robots.txt verweist nicht auf die öffentliche Sitemap.")
+
+
 def request(base, path):
     try:
         with urlopen(base + path, timeout=3) as response:
@@ -185,7 +271,9 @@ def request(base, path):
         return error.code, error.read(1000001).decode("utf-8")
 
 
-def render_demo():
+def render_demo(public_base=None):
+    if public_base is not None:
+        public_base = validate_public_base(public_base)
     # Keep application data and configuration strictly outside the published output.
     with tempfile.TemporaryDirectory(prefix="cms-demo-php-") as directory:
         site = Path(directory)
@@ -269,27 +357,34 @@ def render_demo():
     heading = license_text.decode("utf-8").splitlines()[0]
     require(heading in {"MIT License", "# MIT License"}, "Unerwarteter Lizenztext im Demo-Paket.")
     files["LICENSE.txt"] = license_text
-    check_artifact(files)
+    if public_base is not None:
+        page_names = [name for name in files if name.endswith(".html")]
+        for name in page_names:
+            url = canonical_url(public_base, name)
+            files[name] = add_demo_metadata(files[name].decode("utf-8"), url).encode("utf-8")
+        files.update(search_files(public_base, page_names))
+    check_artifact(files, public_base)
     return files
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "_site")
+    parser.add_argument("--public-base-url", help="Kanonische HTTPS-Zieladresse für Sitemap und Open Graph.")
     args = parser.parse_args()
     output = args.output.resolve()
     require(not any(output == ROOT / name or ROOT / name in output.parents
                     for name in ("app", "bin", "public", "var", ".git")),
             "Demo nicht im Anwendungs- oder Datenverzeichnis ablegen.")
     require(not output.exists(), "Das Demo-Ziel muss neu sein; nichts wird überschrieben.")
-    files = render_demo()
+    files = render_demo(args.public_base_url)
     output.mkdir()
     for name, data in files.items():
         dest = output / name
         dest.parent.mkdir(parents=True, exist_ok=True)
         with dest.open("xb") as handle:
             handle.write(data)
-    require({path.relative_to(output).as_posix() for path in output.rglob("*") if path.is_file()} == ARTIFACT,
+    require({path.relative_to(output).as_posix() for path in output.rglob("*") if path.is_file()} == set(files),
             "Export enthält unerwartete Dateien.")
     print("Geprüft: öffentliche PHP-Ausgabe, Entwurf 404, kein Backend im Export, relative Seiten- und CSS-Links.")
 
