@@ -8,6 +8,7 @@ use JsonException;
 use RuntimeException;
 use StarterStorage;
 use Throwable;
+use Throwable;
 
 const MAX_BYTES = 1_048_576;
 const MAX_ENTRIES = 250;
@@ -121,20 +122,36 @@ function decode(string $bytes): array
         throw new ContentUpdateException('Das Inhaltspaket enthält kein Objekt.');
     }
     requireKeys($package, ['format','entries'], 'Inhaltspaket');
-    if ($package['format'] !== FORMAT || !is_array($package['entries']) || !array_is_list($package['entries'])
-        || count($package['entries']) === 0 || count($package['entries']) > MAX_ENTRIES) {
-        throw new ContentUpdateException('Format oder Anzahl der Beiträge im Inhaltspaket ist nicht zugelassen.');
+    if ($package['format'] !== FORMAT || !is_array($package['entries'])) {
+        throw new ContentUpdateException('Format des Inhaltspakets ist nicht zugelassen.');
+    }
+    return validatedEntries($package['entries']);
+}
+
+/** Both storage implementations validate the entire batch before touching any row. */
+function validatedEntries(array $proposals): array
+{
+    if (!array_is_list($proposals) || count($proposals) === 0 || count($proposals) > MAX_ENTRIES) {
+        throw new ContentUpdateException('Anzahl der Beiträge im Inhaltspaket ist nicht zugelassen.');
     }
     $entries = [];
-    foreach ($package['entries'] as $entry) {
-        $item = entry($entry);
+    foreach ($proposals as $proposal) {
+        $item = entry($proposal);
         if (isset($entries[$item['slug']])) {
             throw new ContentUpdateException('Eine Adresse kommt im Inhaltspaket mehrfach vor.');
         }
         $entries[$item['slug']] = $item;
     }
     ksort($entries, SORT_STRING);
+    if (strlen(canonicalEntries(array_values($entries))) > MAX_BYTES) {
+        throw new ContentUpdateException('Die Beiträge überschreiten zusammen 1 MiB.');
+    }
     return array_values($entries);
+}
+
+function canonicalEntries(array $entries): string
+{
+    return json_encode($entries, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 }
 
 function entry(mixed $entry): array
@@ -146,7 +163,7 @@ function entry(mixed $entry): array
     $result = [];
     foreach (FIELD_LIMITS as $field => $limit) {
         $value = $entry[$field];
-        if (!is_string($value) || mb_strlen($value) > $limit || preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', $value) === 1
+        if (!is_string($value) || !mb_check_encoding($value, 'UTF-8') || strlen($value) > $limit || preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', $value) === 1
             || (in_array($field, ['title','slug'], true) && preg_match('/[\r\n\t]/', $value) === 1)) {
             throw new ContentUpdateException('Ein Beitragsfeld ist ungültig oder zu lang.');
         }
@@ -234,8 +251,108 @@ function stage(StarterStorage $store, string $kind, ?string $upload = null): arr
         $entries = decode($bytes);
         $result = compare($entries, $store->exportSnapshot()) + [
             'kind'=>$kind, 'commit'=>$config['commit'] ?? null, 'sha256'=>hash('sha256', $bytes), 'checked_at'=>gmdate('c'),
+            'generation'=>bin2hex(random_bytes(16)), 'entries_sha256'=>hash('sha256', canonicalEntries($entries)),
         ];
         \starterAtomicJson(\starterPrivateFile('content-update-plan.json'), $result);
         return $result;
     });
+}
+
+/** Addresses below belong to this installation but are never updated or reused by the importer. */
+function occupiedSlugs(array $rowGroups, array $working, array $redirects): array
+{
+    $reserved = [];
+    foreach ($rowGroups as $rows) {
+        foreach ($rows as $row) {
+            if (is_string($row['slug'] ?? null)) {
+                $reserved[$row['slug']] = true;
+            }
+        }
+    }
+    foreach ($working as $row) {
+        $snapshot = $row['snapshot'] ?? null;
+        if (is_string($snapshot)) {
+            $snapshot = json_decode($snapshot, true, 12, JSON_THROW_ON_ERROR);
+        }
+        if (is_array($snapshot) && is_string($snapshot['slug'] ?? null)) {
+            $reserved[$snapshot['slug']] = true;
+        }
+    }
+    foreach ($redirects as $row) {
+        $old = $row['old_path'] ?? '';
+        if (!is_string($old)) {
+            continue;
+        }
+        $slug = \HybridCms\Redirects\targetSlug($old);
+        if ($slug === null && preg_match('~\A/\?seite=([a-z0-9]+(?:-[a-z0-9]+)*)\z~D', $old, $m)) {
+            $slug = $m[1];
+        }
+        if ($slug !== null) {
+            $reserved[$slug] = true;
+        }
+    }
+    return $reserved;
+}
+
+/** Only the filesystem/database adapter provides this callback, inside its native transaction. */
+function createOnly(array $drafts, array $occupied, Closure $insert): array
+{
+    $result = ['created'=>[], 'skipped'=>[]];
+    foreach ($drafts as $proposal) {
+        $slug = $proposal['slug'];
+        if (isset($occupied[$slug])) {
+            $result['skipped'][] = $slug;
+        } else {
+            // Status is not a package field, even when supplied via a direct backend call.
+            $insert($proposal + ['status'=>'draft']);
+            $result['created'][] = $slug;
+        }
+    }
+    return $result;
+}
+
+function applyGitHub(StarterStorage $store, string $expectedSha, ?Closure $transport = null): array
+{
+    return \starterLocked('content-update.lock', LOCK_EX | LOCK_NB, static function () use ($store, $expectedSha, $transport): array {
+        $config = configuredSource();
+        if (!hash_equals($config['sha256'], $expectedSha)) {
+            throw new ContentUpdateException('Die freigegebene Quelle wurde geändert. Bitte die Seite neu laden.');
+        }
+        $bytes = pull($config, $transport);
+        if (configuredSource() !== $config) {
+            throw new ContentUpdateException('Die Quellenkonfiguration änderte sich beim Abruf. Nichts wurde übernommen.');
+        }
+        return applyAndRecord($store, decode($bytes), $config['sha256'], 'github');
+    });
+}
+
+function applyStaged(StarterStorage $store, string $generation): array
+{
+    return \starterLocked('content-update.lock', LOCK_EX | LOCK_NB, static function () use ($store, $generation): array {
+        $plan = \starterReadJson(\starterPrivateFile('content-update-plan.json'), 2 * MAX_BYTES);
+        if (($plan['kind'] ?? '') !== 'manual' || !is_string($plan['generation'] ?? null)
+            || !hash_equals($plan['generation'], $generation) || !is_string($plan['sha256'] ?? null)
+            || !is_array($plan['plan'] ?? null) || !is_string($plan['entries_sha256'] ?? null)) {
+            throw new ContentUpdateException('Der manuelle Prüfbericht ist veraltet. Datei erneut prüfen.');
+        }
+        $entries = validatedEntries(array_column($plan['plan'], 'entry'));
+        if (count($entries) !== count($plan['plan'])
+            || !hash_equals($plan['entries_sha256'], hash('sha256', canonicalEntries($entries)))) {
+            throw new ContentUpdateException('Der vorbereitete Inhalt stimmt nicht mit dem Prüfbericht überein.');
+        }
+        return applyAndRecord($store, $entries, $plan['sha256'], 'manual');
+    });
+}
+
+function applyAndRecord(StarterStorage $store, array $entries, string $sha256, string $kind): array
+{
+    $result = $store->createNewContentDrafts($entries) + ['sha256'=>$sha256, 'kind'=>$kind, 'applied_at'=>gmdate('c')];
+    try {
+        \starterAtomicJson(\starterPrivateFile('content-update-last-apply.json'), $result);
+    } catch (Throwable $error) {
+        // The database commit has already succeeded. Never claim that it did not occur.
+        $result['log_failed'] = true;
+        error_log('CMS content update draft import log unavailable: ' . get_class($error));
+    }
+    return $result;
 }

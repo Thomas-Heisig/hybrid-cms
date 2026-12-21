@@ -1,8 +1,10 @@
-# Inhaltsupdates prüfen und vorbereiten
+# Inhaltsupdates prüfen und als Entwürfe übernehmen
 
-In der angemeldeten Redaktion **Inhaltsupdates** unter `admin-content-update.php` öffnen. **Inhaltsupdate prüfen** lädt genau die freigegebene JSON-Datei von GitHub und zeigt neue, abweichende, identische und konfliktbehaftete Adressen. Auch ohne Netzwerk kann dieselbe Datei über **JSON-Paket manuell prüfen** geladen werden, etwa nachdem sie aus einem eigenen Intranet oder privaten Repository separat heruntergeladen wurde.
+In der angemeldeten Redaktion **Inhaltsupdates** unter `admin-content-update.php` öffnen. **Neue Beiträge als Entwürfe anlegen** lädt mit einem Klick genau das freigegebene GitHub-Paket und übernimmt nur freie Adressen. **Nur prüfen** zeigt eine unverbindliche Vorschau. Sehr wichtig: Bestehende Beiträge, auch zurückgezogene oder nur intern gespeicherte, sowie geschützte Adressen (strukturierte Beiträge und bekannte Weiterleitungen) werden übersprungen. Nichts wird veröffentlicht, überschrieben, zurückgezogen oder gelöscht.
 
-**Dies ist eine private Vorschau, noch keine Übernahme.** Das vorhandene Programm, Beiträge, Anmeldungen, Website-Dateien und die Veröffentlichung ändern sich nicht. Bei einer fehlerhaften Datei bleibt der letzte erfolgreiche Prüfbericht erhalten. Der Bericht ist eine Momentaufnahme. Die CLI und der Browserweg für vollständige Website-Sicherungen sind getrennt und nehmen dieses Format nicht an.
+Dateien aus einer anderen Quelle über **JSON-Paket manuell prüfen** laden und den geprüften Stand ausdrücklich mit **Neue Beiträge aus dieser Datei als Entwürfe anlegen** übernehmen. Bei einer fehlerhaften Datei bleibt der letzte erfolgreiche Prüfbericht erhalten. Prüfung und Übernahme sind getrennt: Vor jeder Übernahme wird unter der Schreibsperre der aktuelle Stand geprüft. Der private Übernahmebericht unterscheidet angelegte und übersprungene Adressen. Er nennt Zeit und Paketprüfsumme; im Fehlerfall findet keine teilweise Übernahme statt. Ein wiederholter Klick legt keine Dubletten oder zusätzlichen Fassungen an.
+
+Der Backup-Import ist getrennt und verwendet dieses Format nicht.
 
 ## GitHub-Quelle einmal freigeben, je Paketversion festlegen
 
@@ -17,7 +19,7 @@ Auf dem Host außerhalb von `public/` in `var/content-update-source.json` hinter
 }
 ```
 
-Die Beispielwerte sind Platzhalter. Für jede neue freigegebene Fassung den vollständigen Git-Commit und den SHA-256 **der konkreten Datei im Commit** von einem eigenen, vertrauenswürdigen Rechner eintragen. Branch-Namen, frei eingebbare Netzadressen, Redirects und Tokens sind nicht erlaubt. GitHub muss die Datei öffentlich unter seinem festen Raw-Host bereitstellen; echte private Inhalte dürfen nicht dafür in ein öffentliches Repository kopiert werden. Serverseitig ist PHP-cURL nötig. Kann die Installation die Verbindung nicht selbst sicher öffnen, bleibt das manuelle Einlesen möglich. Es gibt keinen unbeaufsichtigten Download.
+Die Beispielwerte sind Platzhalter. Für jede neue freigegebene Fassung den vollständigen Git-Commit und den SHA-256 **der konkreten Datei im Commit** von einem eigenen, vertrauenswürdigen Rechner eintragen. Branch-Namen, frei eingebbare Netzadressen, Redirects und Tokens sind nicht erlaubt. GitHub muss die Datei öffentlich unter seinem festen Raw-Host bereitstellen; echte private Inhalte dürfen nicht dafür in ein öffentliches Repository kopiert werden. Serverseitig ist PHP-cURL nötig. Kann die Installation die Verbindung nicht selbst sicher öffnen, bleibt das manuelle Einlesen möglich. Es gibt keinen unbeaufsichtigten Download oder automatischen Wechsel auf eine neue Paketversion.
 
 ## Dateiformat
 
@@ -37,8 +39,11 @@ Die Beispielwerte sind Platzhalter. Für jede neue freigegebene Fassung den voll
 }
 ```
 
-Die Datei ist maximal 1 MiB groß und enthält maximal 250 klassische Einträge (Typ `page`, `post` oder `project`; Format `plain` oder `structured`). Das Paket enthält keine Passwörter, Installationsdaten, Medien-Dateien, Theme-Konfiguration, Löschanweisungen, Publikationsflags oder ausführbare Erweiterungen. Der Renderer wird bei der Vorschau nicht aufgerufen. Er akzeptiert auch kein Paket-Markup als Roh-HTML. Daten liegen nur in `var/content-update-plan.json`; nach dem nächsten erfolgreichen Lauf wird der vorherige Plan atomar ersetzt. Nur Administrationsanmeldungen können den Prüfbericht lesen.
+Die Datei ist maximal 1 MiB groß und enthält maximal 250 klassische Einträge (Typ `page`, `post` oder `project`; Format `plain` oder `structured`). Das Paket enthält keine Passwörter, Installationsdaten, Medien-Dateien, Theme-Konfiguration, Löschanweisungen, Publikationsflags oder ausführbare Erweiterungen. Die Vorschau führt den Renderer nicht aus und verarbeitet kein Paket-Markup als Roh-HTML. Daten liegen nur außerhalb des Webroots. Nach der Vorschau darf die Redaktion die vorbereitete Generation auswählen; eine veraltete Prüfgeneration wird nicht geladen. Der letzte Prüfbericht und der Übernahmebericht sind nur für Administrationsanmeldungen erreichbar.
 
-## Nächster Schritt: Daten tatsächlich übernehmen
+## Transaktion und Grenzen
 
-Die Übernahme muss eine einzelne Speichertransaktion je Installation sein, nicht mehrere separate Speichervorgänge und keine Backup-Ersetzung. Die spätere Oberfläche muss den bestätigten Paket-Hash und den bei der Prüfung gelesenen Redaktionsstand vor der Übernahme erneut vergleichen. Neue Beiträge werden nur als Entwurf angelegt; bestehende Inhalte nur als überprüfbare Arbeitsfassung und nur ohne Konflikt. Fremd geänderte Entwürfe, strukturierte Inhalte, reservierte Routen und Weiterleitungen werden nicht überschrieben; Konflikte brauchen eine ausdrückliche Zuordnung. Wiederholungen derselben Paketgeneration dürfen keine Dubletten oder Extrafassungen anlegen. Ein Zwischenfehler führt zur vollständigen Rücknahme der ganzen Transaktion. Veröffentlichung bleibt eine getrennte Aktion. Eine abgebrochene Vorschau hat heute keine Folgen für die Website.
+- JSON verwendet den exklusiven Content-Lock und eine einmalige atomare Ersetzung des normalen JSON-Speichers; ohne neue Einträge bleibt der Dateistand unverändert.
+- SQLite und MariaDB verwenden die native redaktionelle Speichertransaktion und dieselbe SQL-Sperre wie andere Bearbeitungen. Ein Schreibfehler an einem späteren Eintrag rollt alle zuvor eingefügten Einträge derselben Aktion zurück.
+- Die angelegten Entwürfe und ihre ersten Fassungen sehen in der Redaktion aus wie andere Entwürfe und bleiben aus der öffentlichen Website, API, Suche und Export ausgeschlossen. Veröffentlichung bleibt eine getrennte Aktion.
+- Vorhandene lokale Daten, Einstellungen, Medien und Zugangsdaten sind nicht Teil des Pakets. Abweichende Inhalte an bestehenden Adressen bleiben zur manuellen Redaktion. Gleiches gilt für eine kontrollierte Aktualisierung vorhandener Entwürfe mit Versionsabgleich; die automatische Übernahme bietet sie bewusst nicht an.

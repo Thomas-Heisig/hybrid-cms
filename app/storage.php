@@ -198,6 +198,8 @@ interface StarterStorage // NOSONAR - CMS storage contract intentionally exposes
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
     /** Supply $actor only from a trusted server-side identity, never from content or request data. */
     public function save(int $id, int $version, array $input, string $actor = 'admin'): int;
+    /** Create unoccupied classic addresses as drafts in one storage transaction. No existing row is changed. */
+    public function createNewContentDrafts(array $proposals): array;
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function migrateStructured(): void;
     /** @return list<\HybridCms\Content\StructuredItem> */
@@ -705,6 +707,34 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
                 return $id;
             }
             throw new StorageValidationException(STORAGE_REVISION_CONFLICT);
+        });
+    }
+
+
+    public function createNewContentDrafts(array $proposals): array
+    {
+        require_once __DIR__ . '/content-update.php';
+        $drafts = \HybridCms\ContentUpdate\validatedEntries($proposals);
+        return $this->access(true, static function(array &$state) use ($drafts): array {
+            $versions = array_column($state['cms_versions'], null, 'id');
+            $addresses = \HybridCms\ContentUpdate\occupiedSlugs(
+                [$state['content'], $state['structured_content'] ?? [], self::structuredPublishedRows($state)],
+                $state['cms_working_drafts'],
+                $state['cms_redirects'],
+            );
+            foreach ($state['content'] as $row) {
+                $active = self::publicProjection($row, $versions);
+                if (is_string($active['slug'] ?? null)) {
+                    $addresses[$active['slug']] = true;
+                }
+            }
+            return \HybridCms\ContentUpdate\createOnly(
+                $drafts,
+                $addresses,
+                static function(array $input) use (&$state): int {
+                    return self::createJsonContent($state, $input, 'content-update');
+                },
+            );
         });
     }
 
@@ -1956,6 +1986,36 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
             $this->saveSqlWorkingDraft($id,$versionId,$raw,$actor);
             $this->addSqlSlugRedirect($oldSlug, $input);
             return $id;
+        });
+    }
+
+
+    public function createNewContentDrafts(array $proposals): array
+    {
+        require_once __DIR__ . '/content-update.php';
+        $drafts = \HybridCms\ContentUpdate\validatedEntries($proposals);
+        return $this->write(function(array $state) use ($drafts): array {
+            self::requireBackupSchema($state);
+            if ((int)$state['schema_version'] < 5) {
+                throw new StorageValidationException(STORAGE_STRUCTURED_MIGRATION_REQUIRED);
+            }
+            $publishedClassic = $this->pdo->query(
+                'SELECT ' . $this->publicSlugExpression() . ' AS slug FROM content c'
+                . ' JOIN cms_content_versions v ON v.id=c.published_version_id AND v.content_id=c.id AND v.published=1'
+            )->fetchAll();
+            $addresses = \HybridCms\ContentUpdate\occupiedSlugs(
+                [
+                    $this->pdo->query('SELECT slug FROM content')->fetchAll(),
+                    $publishedClassic,
+                    $this->pdo->query('SELECT slug FROM cms_structured_content')->fetchAll(),
+                    $this->sqlStructuredRow('', [], true),
+                ],
+                $this->pdo->query('SELECT snapshot FROM cms_working_drafts')->fetchAll(),
+                $this->listRedirects(),
+            );
+            return \HybridCms\ContentUpdate\createOnly(
+                $drafts, $addresses, fn(array $input): int => $this->createSqlContent($input, 'content-update')
+            );
         });
     }
 

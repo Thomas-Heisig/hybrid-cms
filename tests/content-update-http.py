@@ -1,4 +1,5 @@
 """Synthetic real-HTTP test for manual staging on local JSON and SQLite stores."""
+import argparse
 import http.cookiejar
 import json
 import os
@@ -27,6 +28,79 @@ $store->save(0, 1, ['slug'=>'bestand','title'=>'Bestand','excerpt'=>'','type'=>'
     'body'=>'Bestehender Artikel.','status'=>'published','body_format'=>'plain']);
 $store->save(0, 1, ['slug'=>'altentwurf','title'=>'Alter Entwurf','excerpt'=>'','type'=>'post',
     'body'=>'Alter privater Text.','status'=>'draft','body_format'=>'plain']);
+$revoked = ['slug'=>'zurueckgezogen','title'=>'Zurückgezogen','excerpt'=>'','type'=>'post',
+    'body'=>'War veröffentlicht.','status'=>'published','body_format'=>'plain'];
+$revokedId = $store->save(0, 1, $revoked);
+$store->save($revokedId, 1, array_replace($revoked, ['status'=>'draft','withdraw'=>true]));
+$store->saveStructuredItem(0, 1, ['slug'=>'struktur','title'=>'Struktur','summary'=>'','body'=>'',
+    'type'=>'project','status'=>'draft'], []);
+$store->saveRedirect(0, ['old_path'=>'/vorher','new_path'=>'/index.php?seite=bestand','source'=>'manual']);
+"""
+
+
+ASSERT_ATOMIC = """
+require 'app/starter.php';
+require 'app/content-update.php';
+$store = starterStorage();
+$valid = ['slug'=>'yyy-should-rollback','title'=>'Never saved','excerpt'=>'','body'=>'test',
+    'type'=>'post','body_format'=>'plain'];
+$before = $store->exportSnapshot();
+$auth = $store->passwordVersion();
+try {
+    $store->createNewContentDrafts([$valid, array_replace($valid,['slug'=>'zzz-not-valid','status'=>'published'])]);
+    throw new RuntimeException('Invalid second proposal accepted');
+} catch (\\HybridCms\\ContentUpdate\\ContentUpdateException $error) {}
+if ($before !== $store->exportSnapshot() || $auth !== $store->passwordVersion()) {
+    throw new RuntimeException('Invalid second proposal altered the site');
+}
+if ($argv[1] === 'sqlite') {
+    $pdo = starterSqliteConnect();
+    $pdo->exec("CREATE TRIGGER test_insert_fails BEFORE INSERT ON content WHEN NEW.slug = 'zzz-test-failure' BEGIN SELECT RAISE(ABORT, 'test'); END");
+} elseif ($argv[1] === 'mysql') {
+    $pdo = starterMysqlConnect(starterMysqlTarget());
+    $pdo->exec("CREATE TRIGGER test_insert_fails BEFORE INSERT ON content FOR EACH ROW BEGIN IF NEW.slug = 'zzz-test-failure' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'test'; END IF; END");
+}
+if (isset($pdo)) {
+    try {
+        $store->createNewContentDrafts([$valid, array_replace($valid,['slug'=>'zzz-test-failure'])]);
+        throw new RuntimeException('Trigger was not enforced');
+    } catch (PDOException $error) {
+        if ($before !== $store->exportSnapshot() || $auth !== $store->passwordVersion()) {
+            throw new RuntimeException('Second insertion failed but first did not roll back');
+        }
+    } finally {
+        $pdo->exec('DROP TRIGGER test_insert_fails');
+    }
+}
+"""
+
+
+ASSERT_PULL = """
+require 'app/starter.php';
+require 'app/content-update.php';
+$store = starterStorage();
+$entry = ['slug'=>'aus-github','title'=>'Aus der Quelle','excerpt'=>'','body'=>'Nur Entwurf',
+    'type'=>'post','body_format'=>'plain'];
+$bytes = json_encode(['format'=>\\HybridCms\\ContentUpdate\\FORMAT,'entries'=>[$entry]], JSON_THROW_ON_ERROR);
+$config = ['repository'=>'example/content-fixture','commit'=>str_repeat('a',40),
+    'path'=>'content/inhalte.json','sha256'=>hash('sha256',$bytes)];
+starterAtomicJson(starterPrivateFile('content-update-source.json'),$config);
+$transport = static function(string $url, int $limit) use ($bytes): string {
+    if ($url !== 'https://raw.githubusercontent.com/example/content-fixture/' . str_repeat('a',40) . '/content/inhalte.json') {
+        throw new RuntimeException('Unexpected fetch address');
+    }
+    return $bytes;
+};
+try {
+    \\HybridCms\\ContentUpdate\\applyGitHub($store,str_repeat('0',64),$transport);
+    throw new RuntimeException('Stale source accepted');
+} catch (\\HybridCms\\ContentUpdate\\ContentUpdateException $error) {}
+$first = \\HybridCms\\ContentUpdate\\applyGitHub($store,$config['sha256'],$transport);
+$repeat = \\HybridCms\\ContentUpdate\\applyGitHub($store,$config['sha256'],$transport);
+if ($first['created'] !== ['aus-github'] || $repeat['created'] !== [] || $repeat['skipped'] !== ['aus-github']
+    || $store->publicPage('aus-github') !== null) {
+    throw new RuntimeException('GitHub draft import was not private or idempotent');
+}
 """
 
 
@@ -51,6 +125,7 @@ def multipart(csrf, package):
 
 def run(site, driver):
     subprocess.run(["php", "-r", BOOT, driver], cwd=site, input=PASSPHRASE+"\n", text=True, check=True, timeout=30)
+    subprocess.run(["php", "-r", ASSERT_ATOMIC, driver], cwd=site, check=True, timeout=30)
     config_before = (site / "var/storage.json").read_bytes()
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -89,12 +164,15 @@ def run(site, driver):
             article("bestand", "Bestand", "Ein geänderter Text."),
             article("altentwurf", "Alter Entwurf", "Nicht überschreiben."),
             article("vorschlag", "Nur ein Vorschlag", CANDIDATE),
+            article("struktur", "Geschützte strukturierte Adresse", "Nicht schreiben"),
+            article("zurueckgezogen", "Nicht erneut", "Nicht schreiben"),
+            article("vorher", "Nicht neben Redirect", "Nicht schreiben"),
         ]}).encode()
         assert request(ROUTE, *multipart("bad", bundle))[0] == 403
         assert not (site / "var/content-update-plan.json").exists()
         staged = request(ROUTE, *multipart(token(admin[1]), bundle))
         assert staged[0] == 200 and "Nichts übernommen oder veröffentlicht" in staged[1], staged
-        assert "Neu: 1" in staged[1] and "Abweichend: 1" in staged[1] and "Konflikt: 1" in staged[1], staged
+        assert "Neu: 1" in staged[1] and "Abweichend: 1" in staged[1] and "Konflikt: 4" in staged[1], staged
         result = (site / "var/content-update-plan.json").read_bytes()
         assert CANDIDATE.encode() in result
         assert CANDIDATE not in staged[1]
@@ -104,13 +182,42 @@ def run(site, driver):
         assert request("/index.php?seite=vorschlag")[0] == 404
         assert "Bestehender Artikel." in request("/index.php?seite=bestand")[1]
         assert request("/var/content-update-plan.json")[0] == 404
+        assert request("/var/content-update-last-apply.json")[0] == 404
+        generation = re.search(r'name="expected" value="([a-f0-9]{32})"', staged[1]).group(1)
+
+        def apply(expected, csrf):
+            fields = {"action": "apply-staged", "csrf": csrf, "expected": expected}
+            return request(ROUTE, urllib.parse.urlencode(fields).encode())
+
+        assert apply(generation, "invalid")[0] == 403
+        assert apply("0" * 32, token(staged[1]))[0] == 422
+        assert not (site / "var/content-update-last-apply.json").exists()
+        applied = apply(generation, token(staged[1]))
+        assert applied[0] == 200 and "1 Entwürfe angelegt. 5 bestehende" in applied[1], applied
+        assert "Angelegt: vorschlag" in applied[1] and "Übersprungen: struktur" in applied[1], applied
+        assert "Übersprungen: altentwurf" in applied[1] and "Übersprungen: zurueckgezogen" in applied[1]
+        assert "Übersprungen: vorher" in applied[1] and "Übersprungen: bestand" in applied[1]
+        assert request("/index.php?seite=vorschlag")[0] == 404
+        assert request("/index.php?seite=zurueckgezogen")[0] == 404
+        assert "Bestehender Artikel." in request("/index.php?seite=bestand")[1]
+        assert "Alter privater Text." in request("/admin.php?bearbeiten=2")[1]
+        assert "War veröffentlicht." in request("/admin.php?bearbeiten=3")[1]
+        assert CANDIDATE in request("/admin.php?bearbeiten=4")[1]
+        repeated = apply(generation, token(applied[1]))
+        assert repeated[0] == 200 and "0 Entwürfe angelegt. 6 bestehende" in repeated[1], repeated
+        assert config_before == (site / "var/storage.json").read_bytes()
+        subprocess.run(["php", "-r", ASSERT_PULL], cwd=site, check=True, timeout=30)
+        assert request("/index.php?seite=aus-github")[0] == 404
     finally:
         server.terminate()
         server.wait(timeout=10)
 
 
 if __name__ == "__main__":
-    for storage in ("json", "sqlite"):
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--backend", choices=("json", "sqlite", "mysql"), action="append")
+    args = parser.parse_args()
+    for storage in args.backend or ("json", "sqlite"):
         with tempfile.TemporaryDirectory(prefix="cms-content-update-") as directory:
             copy = Path(directory)
             shutil.copytree(ROOT / "app", copy / "app")
