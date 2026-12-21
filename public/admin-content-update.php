@@ -48,9 +48,21 @@ function contentUpdateKind(mixed $kind, mixed $file): array
 if ($method === 'POST') {
     checkCsrf();
     try {
-        [$kind, $upload] = contentUpdateKind($_POST['action'] ?? null, $_FILES['package'] ?? null);
-        \HybridCms\ContentUpdate\stage(starterStorage(), $kind, $upload);
-        $_SESSION['content_update_staged'] = true;
+        $action = $_POST['action'] ?? null;
+        if ($action === 'apply-github' || $action === 'apply-staged') {
+            $expected = $_POST['expected'] ?? null;
+            if (!is_string($expected) || preg_match('/\A[a-f0-9]{32}(?:[a-f0-9]{32})?\z/D', $expected) !== 1) {
+                throw new ContentUpdateException('Die Paketkennung fehlt. Bitte die Seite neu laden.');
+            }
+            $result = $action === 'apply-github'
+                ? \HybridCms\ContentUpdate\applyGitHub(starterStorage(), $expected)
+                : \HybridCms\ContentUpdate\applyStaged(starterStorage(), $expected);
+            $_SESSION['content_update_applied'] = $result;
+        } else {
+            [$kind, $upload] = contentUpdateKind($action, $_FILES['package'] ?? null);
+            \HybridCms\ContentUpdate\stage(starterStorage(), $kind, $upload);
+            $_SESSION['content_update_staged'] = true;
+        }
         redirect('admin-content-update.php');
     } catch (ContentUpdateException $error) {
         http_response_code(422);
@@ -64,6 +76,8 @@ if ($method === 'POST') {
 }
 $completed = ($_SESSION['content_update_staged'] ?? false) === true;
 unset($_SESSION['content_update_staged']);
+$applied = is_array($_SESSION['content_update_applied'] ?? null) ? $_SESSION['content_update_applied'] : null;
+unset($_SESSION['content_update_applied']);
 $csrf = csrfToken();
 $plan = null;
 try {
@@ -74,11 +88,20 @@ try {
 } catch (Throwable $error) {
     $problem = $problem ?: 'Der letzte Prüfbericht ist nicht lesbar.';
 }
-$sourceReady = false;
+$source = null;
 try {
-    $sourceReady = \HybridCms\ContentUpdate\configuredSource() !== [];
+    $source = \HybridCms\ContentUpdate\configuredSource();
 } catch (Throwable $error) {
     // Invalid configuration must not enable an outbound request.
+}
+$recent = $applied;
+try {
+    $appliedFile = starterPrivateFile('content-update-last-apply.json');
+    if ($recent === null && is_file($appliedFile)) {
+        $recent = starterReadJson($appliedFile, 2 * MAX_BYTES);
+    }
+} catch (Throwable $error) {
+    $problem = $problem ?: 'Der letzte Übernahmebericht ist nicht lesbar.';
 }
 
 ?><!doctype html>
@@ -87,14 +110,18 @@ try {
 <title>Inhaltsupdates · Redaktion</title><link rel="stylesheet" href="assets/admin.css"></head>
 <body><main id="inhalt"><h1>Inhaltsupdates</h1>
 <p><a href="admin.php">Zur Redaktion</a></p>
-<p>Ein Klick prüft das freigegebene Paket und bereitet es privat vor. Bestehende Beiträge, Zugangsdaten und Website-Dateien bleiben unverändert.</p>
+<p>Freigegebene neue Beiträge lassen sich direkt als Entwürfe anlegen. Bestehende oder reservierte Adressen werden übersprungen; nie wird etwas veröffentlicht oder überschrieben.</p>
 <?php if ($problem !== ''): ?><p role="alert"><?= h($problem) ?> Ein früherer Prüfbericht wurde nicht ersetzt.</p><?php endif; ?>
 <?php if ($completed): ?><p role="status">Inhaltspaket geprüft und privat vorbereitet. Nichts übernommen oder veröffentlicht.</p><?php endif; ?>
 <section aria-labelledby="github-quelle"><h2 id="github-quelle">Freigegebene GitHub-Quelle</h2>
-<?php if (!$sourceReady): ?><p>Es ist noch keine gültige Quelle eingerichtet.</p><?php endif; ?>
+<?php if ($source === null): ?><p>Es ist noch keine gültige Quelle eingerichtet.</p><?php endif; ?>
 <form method="post">
 <input type="hidden" name="csrf" value="<?= h($csrf) ?>">
-<button type="submit" name="action" value="github"<?= !$sourceReady ? ' disabled' : '' ?>>Inhaltsupdate prüfen</button>
+<button type="submit" name="action" value="github"<?= $source === null ? ' disabled' : '' ?>>Nur prüfen</button>
+<?php if ($source !== null): ?>
+<input type="hidden" name="expected" value="<?= h($source['sha256']) ?>">
+<button type="submit" name="action" value="apply-github">Neue Beiträge als Entwürfe anlegen</button>
+<?php endif; ?>
 </form></section>
 <section aria-labelledby="manuelle-quelle"><h2 id="manuelle-quelle">JSON-Paket manuell prüfen</h2>
 <form method="post" enctype="multipart/form-data">
@@ -115,7 +142,26 @@ try {
 <?php foreach ($plan['plan'] as $candidate): ?>
 <li><?= h($candidate['entry']['slug']) ?>: <?= h($labels[$candidate['state']] ?? '') ?></li>
 <?php endforeach; ?></ul></details>
-<p>Der Bericht ist eine Momentaufnahme. Er übernimmt keine Änderungen; Konflikte bleiben unangetastet.</p>
+<p>Der Bericht ist eine Momentaufnahme. Die Übernahme prüft den aktuellen Stand erneut.</p>
+<?php if (($plan['kind'] ?? '') === 'manual' && is_string($plan['generation'] ?? null)): ?>
+<form method="post">
+<input type="hidden" name="csrf" value="<?= h($csrf) ?>">
+<input type="hidden" name="expected" value="<?= h($plan['generation']) ?>">
+<button type="submit" name="action" value="apply-staged">Neue Beiträge aus dieser Datei als Entwürfe anlegen</button>
+</form>
+<?php endif; ?>
 </section>
+<?php endif; ?>
+<?php if ($recent !== null): ?>
+<section aria-labelledby="uebernahme"><h2 id="uebernahme">Letzte Übernahme</h2>
+<p<?= $applied !== null ? ' role="status"' : '' ?>><?= count($recent['created']) ?> Entwürfe angelegt. <?= count($recent['skipped']) ?> bestehende oder reservierte Adressen übersprungen. Nichts veröffentlicht.</p>
+<?php if (($recent['log_failed'] ?? false) === true): ?>
+<p role="alert">Die Übernahme war erfolgreich, der Bericht konnte aber nicht dauerhaft gespeichert werden.</p>
+<?php endif; ?>
+<p><?= h($recent['applied_at']) ?> · SHA-256: <code><?= h($recent['sha256']) ?></code></p>
+<details><summary>Adressen einsehen</summary><ul>
+<?php foreach ($recent['created'] as $slug): ?><li>Angelegt: <?= h($slug) ?></li><?php endforeach; ?>
+<?php foreach ($recent['skipped'] as $slug): ?><li>Übersprungen: <?= h($slug) ?></li><?php endforeach; ?>
+</ul></details></section>
 <?php endif; ?>
 </main></body></html>
