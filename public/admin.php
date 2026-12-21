@@ -758,8 +758,8 @@ if ($diffA !== false && $diffB !== false) {
             ? json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)
             : (string)$value;
         foreach ($diff['changes'] as $field=>$change) {
-            echo '<div class="admin-diff-pane"><h4>' . h($field === 'classic_topics' ? 'Themenzuordnung' : $field) . ' ·' vorher</h4><pre class="admin-diff-removed">' . h($formatValue($change['before'])) . '</pre></div>';
-            echo '<div class="admin-diff-pane"><h4>' . h($field === 'classic_topics' ? 'Themenzuordnung' : $field) . ' ·' nachher</h4><pre class="admin-diff-added">' . h($formatValue($change['after'])) . '</pre></div>';
+            echo '<div class="admin-diff-pane"><h4>' . h($field === 'classic_topics' ? 'Themenzuordnung' : $field) . ' · vorher</h4><pre class="admin-diff-removed">' . h($formatValue($change['before'])) . '</pre></div>';
+            echo '<div class="admin-diff-pane"><h4>' . h($field === 'classic_topics' ? 'Themenzuordnung' : $field) . ' · nachher</h4><pre class="admin-diff-added">' . h($formatValue($change['after'])) . '</pre></div>';
         }
         echo '</div>';
     }
