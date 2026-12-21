@@ -23,6 +23,21 @@ Statt `expected_title` kann `content_marker` verwendet werden. Alle Einträge we
 
 Für den Nachweis einer konkreten Release-Fassung `expected_release` und pro Detailseite den exakten erwarteten Titel konfigurieren. Die Website muss die passende öffentliche Release-ID auf Start- und Detailseiten ausliefern. Details und weitere Voraussetzungen stehen in der [CMS-07-Anleitung](cms-07-readme.md).
 
+## Paket-Version verbindlich nachweisen
+
+```sh
+php bin/verify-site.php --require-release beispiel "$RELEASE_ID"
+```
+
+Die erwartete ID aus dem vor der Installation geprüften Paket übernehmen;
+bei einer Rücknahme aus dem geprüften Vorgängerpaket. Niemals die ID von der
+laufenden Seite ablesen und als Sollwert einsetzen. Der Prüfer übernimmt diese
+ID nur für den aktuellen Aufruf, schreibt keine Konfiguration und installiert
+nichts. Fehlt der exakte Detailseitentitel, schlägt die Konfigurationsprüfung
+vor dem Netzabruf fehl. HTTP 200 mit altem Stand, ein alter Detailseiten-Cache
+oder fehlende bzw. abweichende Release-Marker führen zu Exitcode 1.
+Die normale Erreichbarkeitsprüfung bleibt separat.
+
 ## Nach Deployment prüfen
 
 ```sh

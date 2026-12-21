@@ -10,17 +10,23 @@ require_once dirname(__DIR__) . '/app/verification.php';
 
 use HybridCms\Verification\SiteVerificationConfigurationException;
 use function HybridCms\Verification\loadSites;
+use function HybridCms\Verification\validReleaseMarker;
 use function HybridCms\Verification\verifySite;
 use function HybridCms\Verification\verificationSummary;
 
-$afterDeploy = $argc === 3 && $argv[1] === '--after-deploy';
+$strict = $argc === 4 && $argv[1] === '--require-release';
+$afterDeploy = $strict || ($argc === 3 && $argv[1] === '--after-deploy');
 $selection = $afterDeploy ? $argv[2] : ($argc === 2 ? $argv[1] : '');
+$expectedRelease = $strict ? $argv[3] : null;
 if (($afterDeploy && $selection === '--all') ||
     ($selection !== '--all' && !preg_match('/\A[a-z0-9][a-z0-9-]{0,63}\z/D', $selection))) {
-    fwrite(STDERR, "Aufruf: php bin/verify-site.php <site-id|--all> | --after-deploy <site-id>\n");
+    fwrite(STDERR, "Aufruf: php bin/verify-site.php <site-id|--all> | --after-deploy <site-id> | --require-release <site-id> <paket-release-id>\n");
     exit(1);
 }
 try {
+    if ($strict && !validReleaseMarker($expectedRelease)) {
+        throw new SiteVerificationConfigurationException('Eine gültige erwartete Paket-Release-ID ist erforderlich.');
+    }
     $sites = loadSites();
     if ($sites === []) {
         throw new SiteVerificationConfigurationException(
@@ -35,9 +41,15 @@ try {
     }
     $failed = false;
     foreach ($sites as $site) {
+        if ($strict) {
+            // Use the independently supplied package identity, never an observed page marker.
+            $site['expected_release'] = $expectedRelease;
+        }
         $findings = verifySite($site);
         $summary = verificationSummary($findings);
-        if ($afterDeploy) {
+        if ($strict) {
+            fwrite(STDOUT, "Prüfmodus: Verbindlicher Nachweis der angegebenen Paket-Release-ID.\n");
+        } elseif ($afterDeploy) {
             fwrite(STDOUT, "Prüfmodus: Nach Deployment (manuell ausgelöst).\n");
         }
         fwrite(STDOUT, sprintf("%s [%s] %s: %s\n", $summary['checkedAt'], $summary['verdict'], $site['id'], $summary['message']));
