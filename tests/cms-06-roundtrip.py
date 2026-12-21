@@ -233,14 +233,14 @@ $store = starterStorage();
 $id = (int)$argv[2];
 $old = Media\item($store, $id);
 $expected = Backup\restoreTargetFingerprint($store->name(), $store->exportSnapshot());
-$store->save(0, 1, ['title'=>'Edit during restore','slug'=>'edit-during-restore','excerpt'=>'',
+$intervening = $store->save(0, 1, ['title'=>'Edit during restore','slug'=>'edit-during-restore','excerpt'=>'',
     'body'=>'Protected intervening change','body_format'=>'plain','type'=>'post','status'=>'draft']);
 try {
     Backup\importZipBackup($store, $argv[1], true, $expected);
     throw new LogicException('A concurrent edit was overwritten.');
 } catch (StorageValidationException $error) {
     if (!str_contains($error->getMessage(), 'seit der Vorher-Sicherung') ||
-        !in_array('edit-during-restore', array_column($store->contents(false), 'slug'), true) ||
+        ($store->editorPage($intervening)['slug'] ?? null) !== 'edit-during-restore' ||
         Media\item($store, $id)['path'] !== $old['path']) {
         throw new LogicException('The concurrent edit or original media was not preserved.');
     }
