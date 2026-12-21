@@ -131,6 +131,50 @@ def case(driver):
             # The generated HTML exceeds 64 KiB after escaping, though the editor input does not.
             long_body = "&" * 14000
             assert request(editor, path, {**edit, "version": "3", "body_format": "plain", "body": long_body})[0] == 303
+
+            # A newly registered page block uses the normal release/preview boundary.
+            block = (':::block faq {"frage":"Einzelne Frage <b>mit Text</b>?",'
+                     '"antwort":"<script>Nur Text</script> & Antwort"}')
+            entry = {**item, "slug": "frage-antwort", "title": "Frage und Antwort", "excerpt": "",
+                     "body": block, "status": "draft"}
+            assert request(editor, "admin.php", entry)[0] == 303
+            code, headers, _ = request(editor, "admin.php", {**entry, "slug": "frage-antwort-vorschau"})
+            assert code == 303
+            draft_id = headers["Location"].split("=")[-1]
+            preview_path = f"preview.php?id={draft_id}&version=1"
+            markup = '<details class="cms-functional-block cms-functional-block--faq">'
+            assert request(anonymous, preview_path)[0] == 404
+            assert request(anonymous, "index.php?seite=frage-antwort-vorschau")[0] == 404
+            code, _, preview = request(editor, preview_path)
+            assert code == 200 and markup in preview and "&lt;script&gt;Nur Text&lt;/script&gt;" in preview
+
+            for bad_block in (
+                ':::block passt-nicht {"frage":"Text","antwort":"Darf nicht erscheinen"}',
+                ':::block faq {"frage":"Text","antwort":"Antwort","script":"x"}',
+                ':::block faq {"frage":["kein Text"],"antwort":"Antwort"}',
+                ':::block faq {"frage":"Text","antwort":',
+            ):
+                candidate = {**entry, "slug": "ungueltiger-block", "body": bad_block, "status": "published"}
+                code, _, denied = request(editor, "admin.php", candidate)
+                assert code == 422 and "Der Funktionsblock ist unbekannt oder ungültig." in denied
+                assert request(anonymous, "index.php?seite=ungueltiger-block")[0] == 404
+
+            public_entry = {**entry, "slug": "frage-antwort-freigegeben", "status": "published",
+                            "body": block + "\n\n```\n" + block + "\n```"}
+            assert request(editor, "admin.php", public_entry)[0] == 303
+            code, _, block_page = request(anonymous, "index.php?seite=frage-antwort-freigegeben")
+            assert code == 200 and block_page.count(markup) == 1
+            assert "<summary>Einzelne Frage &lt;b&gt;mit Text&lt;/b&gt;?</summary>" in block_page
+            assert "&lt;script&gt;Nur Text&lt;/script&gt; &amp; Antwort" in block_page
+            assert "<script>Nur Text</script>" not in block_page and "<pre><code>:::block faq" in block_page
+            code, _, search = request(anonymous, "suche.php?q=Einzelne+Frage")
+            assert code == 200 and 'href="index.php?seite=frage-antwort-freigegeben"' in search
+            assert 'href="index.php?seite=frage-antwort-vorschau"' not in search
+
+            plain_entry = {**public_entry, "slug": "frage-antwort-klartext", "body_format": "plain", "body": block}
+            assert request(editor, "admin.php", plain_entry)[0] == 303
+            code, _, inert = request(anonymous, "index.php?seite=frage-antwort-klartext")
+            assert code == 200 and markup not in inert and ":::block faq" in inert
             print(f"PASS editor publish/accessibility and rendering ({driver})")
         finally:
             process.terminate()

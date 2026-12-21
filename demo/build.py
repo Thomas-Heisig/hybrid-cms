@@ -20,7 +20,7 @@ from xml.etree import ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 CSS = ("assets/public.css",)
 RUNTIME = (
-    "app/bootstrap.php", "app/format.php", "app/visibility.php", "app/content-model.php", "app/chronology.php", "app/research.php",
+    "app/bootstrap.php", "app/format.php", "app/page-blocks.php", "app/opening-hours.php", "app/visibility.php", "app/content-model.php", "app/chronology.php", "app/research.php",
     "app/storage.php", "app/media-storage.php", "app/media.php", "app/library.php",
     "app/relations.php", "app/plugins.php", "app/starter.php", "app/preview.php",
     "app/versions.php", "app/classic-topics.php", "app/diff.php", "app/redirects.php",
@@ -158,7 +158,7 @@ def export_html(source):
 class DemoDocument(HTMLParser):
     TAGS = {
         "html", "head", "meta", "title", "link", "body", "a", "header", "main",
-        "aside", "p", "h1", "h2", "h3", "ul", "ol", "li", "article", "section", "div", "br", "footer", "nav", "span", "strong",
+        "aside", "details", "summary", "p", "h1", "h2", "h3", "ul", "ol", "li", "article", "section", "div", "br", "footer", "nav", "span", "strong",
     }
     ATTRIBUTES = {
         "lang", "charset", "name", "content", "property", "rel", "href", "class", "id",
@@ -245,6 +245,10 @@ def check_artifact(files, public_base=None):
                              for kind, page in CATALOG.items()))
                           if path == name), None)
             require(f"<h1>{title}</h1>" in html, f"Beispielartikel fehlt: {name}")
+        if name == ARTICLES["erste-inhalte"][0]:
+            require('<details class="cms-functional-block cms-functional-block--faq">' in html
+                    and '<summary>Wo wird dieser Inhalt bearbeitet?</summary>' in html,
+                    "Der freigegebene FAQ-Block fehlt in der statischen Demo.")
 
 
 def check_search_files(files, base):

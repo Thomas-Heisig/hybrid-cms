@@ -104,3 +104,127 @@ document.querySelectorAll('[data-insert-media]').forEach((button) => {
         target.focus();
     });
 });
+
+
+document.querySelectorAll('[data-page-block-builder]').forEach((builder) => {
+    const form = builder.closest('form');
+    const target = form?.querySelector('#editor-body');
+    const format = form?.querySelector('[name="body_format"]');
+    const question = builder.querySelector('[data-page-block-question]');
+    const answer = builder.querySelector('[data-page-block-answer]');
+    const button = builder.querySelector('[data-page-block-insert]');
+    const feedback = builder.querySelector('[data-page-block-feedback]');
+    if (!(target instanceof HTMLTextAreaElement) || !(format instanceof HTMLSelectElement)
+        || !(question instanceof HTMLInputElement) || !(answer instanceof HTMLInputElement)
+        || !(button instanceof HTMLButtonElement) || !(feedback instanceof HTMLElement)) {
+        return;
+    }
+    button.disabled = false;
+    button.addEventListener('click', () => {
+        if (format.value !== 'structured') {
+            feedback.textContent = 'Bitte zuerst strukturierten Text wählen.';
+            format.focus();
+            return;
+        }
+        const frage = question.value.trim();
+        const antwort = answer.value.trim();
+        if (!frage || !antwort) {
+            feedback.textContent = 'Bitte Frage und Antwort eingeben.';
+            (!frage ? question : answer).focus();
+            return;
+        }
+        const inCodeFence = target.value.split(/\r\n|\r|\n/).reduce(
+            (open, line) => line.trim().startsWith('```') ? !open : open, false
+        );
+        if (inCodeFence) {
+            feedback.textContent = 'Bitte zuerst den offenen Codeblock im Text schließen.';
+            target.focus();
+            return;
+        }
+        const block = `:::block faq ${JSON.stringify({ frage, antwort })}`;
+        const join = target.value.trim() ? '\n\n' : '';
+        const value = target.value + join + block + '\n';
+        if (target.maxLength > 0 && value.length > target.maxLength) {
+            feedback.textContent = 'Der Text ist zu lang für einen weiteren Baustein.';
+            return;
+        }
+        target.value = value;
+        target.setSelectionRange(value.length, value.length);
+        question.value = '';
+        answer.value = '';
+        feedback.textContent = 'Baustein eingefügt, noch nicht gespeichert.';
+        target.focus();
+    });
+});
+
+
+document.querySelectorAll('[data-hours-block-builder]').forEach((builder) => {
+    const form = builder.closest('form');
+    const target = form?.querySelector('#editor-body');
+    const format = form?.querySelector('[name="body_format"]');
+    const timezone = builder.querySelector('[data-hours-timezone]');
+    const button = builder.querySelector('[data-hours-insert]');
+    const feedback = builder.querySelector('[data-hours-feedback]');
+    if (!(target instanceof HTMLTextAreaElement) || !(format instanceof HTMLSelectElement)
+        || !(timezone instanceof HTMLInputElement) || !(button instanceof HTMLButtonElement)
+        || !(feedback instanceof HTMLElement)) {
+        return;
+    }
+    button.disabled = false;
+    button.addEventListener('click', () => {
+        if (format.value !== 'structured') {
+            feedback.textContent = 'Bitte zuerst strukturierten Text wählen.';
+            format.focus();
+            return;
+        }
+        const zone = timezone.value.trim();
+        if (!zone) {
+            feedback.textContent = 'Bitte die Zeitzone eintragen.';
+            timezone.focus();
+            return;
+        }
+        const week = {};
+        for (const day of builder.querySelectorAll('[data-hours-day]')) {
+            const intervals = [];
+            for (const pair of day.querySelectorAll('[data-hours-range]')) {
+                const start = pair.querySelector('[data-hours-start]');
+                const end = pair.querySelector('[data-hours-end]');
+                if (!(start instanceof HTMLInputElement) || !(end instanceof HTMLInputElement)
+                    || (!start.value && !end.value)) {
+                    continue;
+                }
+                if (!start.value || !end.value || start.value >= end.value
+                    || (intervals.length && start.value < intervals[intervals.length - 1][1])) {
+                    feedback.textContent = 'Bitte Beginn und späteres Ende ohne Überschneidung angeben.';
+                    (!start.value ? start : end).focus();
+                    return;
+                }
+                intervals.push([start.value, end.value]);
+            }
+            if (intervals.length) {
+                week[day.dataset.hoursDay] = intervals;
+            }
+        }
+        if (!Object.keys(week).length) {
+            feedback.textContent = 'Bitte mindestens eine Öffnungszeit eintragen.';
+            return;
+        }
+        if (target.value.split(/\r\n|\r|\n/).reduce(
+            (open, line) => line.trim().startsWith('```') ? !open : open, false
+        )) {
+            feedback.textContent = 'Bitte zuerst den offenen Codeblock im Text schließen.';
+            target.focus();
+            return;
+        }
+        const join = target.value.trim() ? '\n\n' : '';
+        const value = target.value + join + `:::block opening-hours ${JSON.stringify({ timezone: zone, week })}\n`;
+        if (target.maxLength > 0 && value.length > target.maxLength) {
+            feedback.textContent = 'Der Text ist zu lang für einen weiteren Baustein.';
+            return;
+        }
+        target.value = value;
+        target.setSelectionRange(value.length, value.length);
+        feedback.textContent = 'Öffnungszeiten eingefügt, noch nicht gespeichert.';
+        target.focus();
+    });
+});

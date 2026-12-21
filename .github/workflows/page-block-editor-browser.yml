@@ -1,0 +1,38 @@
+name: Public page block editor browser
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/page-block-editor-browser.yml'
+      - 'app/format.php'
+      - 'app/accessibility.php'
+      - 'app/opening-hours.php'
+      - 'app/page-blocks.php'
+      - 'public/admin.php'
+      - 'public/assets/admin.js'
+      - 'tests/page-block-editor-browser.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: fileinfo, dom, mbstring, pdo_sqlite, gd, zip
+          coverage: none
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install playwright==1.51.0
+          if ! command -v google-chrome && ! command -v chromium; then
+            python -m playwright install --with-deps chromium
+          fi
+      - run: python3 tests/page-block-editor-browser.py
