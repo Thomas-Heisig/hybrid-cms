@@ -40,6 +40,11 @@ try {
         }
     }
     starterPage('Suche');
+    starterBreadcrumb([
+            ['label' => 'Startseite', 'href' => 'index.php'],
+            ['label' => 'Suche'],
+        ]);
+    echo '<nav class="public-collection-links" aria-label="Direkte Nachschlagewege"><a href="topics.php">Themen</a><a href="structured.php">Sammlungen</a><a href="structured.php?type=chapter">Bibliothek</a><a href="chronologie.php">Chronologie</a></nav>';
     echo '<h1>Suche</h1><form action="suche" method="get" class="public-search">';
     echo '<label for="search-query">Suchbegriff</label><input id="search-query" type="search" name="q" maxlength="500" value="' . h($query) . '">';
     echo '<label for="search-topic">Thema</label><select id="search-topic" name="topic"><option value="">Alle Themen</option>';

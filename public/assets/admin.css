@@ -364,3 +364,14 @@ body.admin-body{margin:0;background:var(--admin-bg);color:var(--admin-ink);font-
   .admin-main{max-width:none;padding:0}
   .admin-card,.admin-table-wrap{box-shadow:none;break-inside:avoid}
 }
+/* Media overview and display modes from the pilot, without script-only controls. */
+.admin-media-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));gap:.75rem;margin:0 0 1rem}
+.admin-media-summary div{border:1px solid var(--admin-line);border-radius:var(--admin-radius);padding:.75rem;background:var(--admin-surface)}
+.admin-media-summary dt{font-size:.875rem}
+.admin-media-summary dd{margin:.25rem 0 0;font-weight:750;font-size:1.25rem}
+.admin-media-disclosure{margin-bottom:1rem}
+.admin-media-grid[data-view="list"]{grid-template-columns:minmax(0,1fr)}
+@media(min-width:700px){
+  .admin-media-grid[data-view="list"] .admin-media-card{display:grid;grid-template-columns:minmax(0,10rem) minmax(0,1fr)}
+  .admin-media-grid[data-view="list"] .admin-media-card>label{grid-column:1/-1}
+}

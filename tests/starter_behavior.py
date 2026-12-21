@@ -589,6 +589,8 @@ def exercise_presentation(root, sessions, env, php):
             check(status == 200 and '<a href="structured.php?type=chapter">Bibliothek</a>' in home,
                   "Library missing from the actual public header")
             status_library, library, _ = reader.request("structured.php?type=chapter")
+            check('aria-label="Brotkrumen"' in library and 'aria-current="page">Bibliothek</span>' in library,
+                  "Library breadcrumb did not identify the current page")
             check(status_library == 200 and "<h1>Bibliothek</h1>" in library,
                   "Public library link does not open the chapter catalogue")
             header_brand = re.search(r'<a class="brand" href="index.php">([^<]+)</a>', home)

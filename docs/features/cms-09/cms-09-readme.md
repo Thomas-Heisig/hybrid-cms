@@ -136,3 +136,7 @@ veröffentlichten Medien können aktualisierte Urheber- und Rechteangaben
 sichtbar werden. Fehler, fehlende
 Medien oder eine veraltete Ansicht brechen die gesamte Änderung ab. Alle
 optionalen Angaben bleiben im Fassungsverlauf und in CMS-06-Backups erhalten.
+
+## Übersicht, Sortierung und Darstellung
+
+Die Medienübersicht zählt veröffentlichte Medien, Entwürfe und Einträge mit zu prüfenden Rechten. Filter, Suche, Sortierung und die Auswahl zwischen Raster und Liste werden gemeinsam angewandt und funktionieren ohne JavaScript. Diese Ansichten ändern weder Metadaten noch Sichtbarkeit eines Bildes. Die Anzeige ersetzt keine Freigabe und importiert kein Projektbildarchiv.

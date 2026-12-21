@@ -236,6 +236,13 @@ def metadata_editor_test(php, directory, env):
         second = controls("upload-media", alt_text="Another fixture", creator="Initial Author", license="Test rights")
         check(multipart(client, second, "second.png", "image/png", PNG)[0] == 303, "Legacy-style upload failed.")
 
+        sorted_list = editor(route + "&media_sort=title&media_view=list")
+        check('data-view="list"' in sorted_list and '"grid" selected' not in sorted_list,
+              "Media list was not selected using the query.")
+        check(sorted_list.index("First metadata fixture") < sorted_list.index("second.png"),
+              "Alphabetical order is incorrect.")
+        check('aria-label="Medienübersicht"' in sorted_list and "<dt>Rechte prüfen</dt><dd>1</dd>" in sorted_list,
+              "Rights overview did not count the unresolved fixture.")
         html = editor(route + "&media_rights=unknown&media_category=photo&media_search=amber")
         check("First metadata fixture" in html and "second.png" not in html, "Combined rights/category/description query failed.")
         check('name="publish" value="1"' in html and "confirm_rights" not in html, "Unsafe or missing combined publish UI.")

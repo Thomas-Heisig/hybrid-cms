@@ -241,7 +241,7 @@ def check_artifact(files, public_base=None):
         else:
             title = next((title for path, title in
                           (("themen.html", "Themen"), *ARTICLES.values(), *TOPICS.values(), *STRUCTURED.values(),
-                           *((page, "Bibliothek" if kind == "chapter" else "Inhalte")
+                           *((page, "Bibliothek" if kind == "chapter" else "Sammlungen")
                              for kind, page in CATALOG.items()))
                           if path == name), None)
             require(f"<h1>{title}</h1>" in html, f"Beispielartikel fehlt: {name}")
@@ -340,7 +340,7 @@ def render_demo(public_base=None):
                 for kind, file in CATALOG.items():
                     path = "/structured.php" + ("?type=" + kind if kind else "")
                     status, source = request(base, path)
-                    heading = "Bibliothek" if kind == "chapter" else "Inhalte"
+                    heading = "Bibliothek" if kind == "chapter" else "Sammlungen"
                     require(status == 200 and f"<h1>{heading}</h1>" in source, f"Katalogseite fehlt: {file}")
                     files[file] = export_html(source).encode("utf-8")
                 for path in ("/index.php?seite=interner-testentwurf", "/admin.php",

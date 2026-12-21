@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # directory so additions (including storage traits) are exercised, not omitted.
 # Keep the fixture webroot limited to the entrypoints under test.
 ENTRYPOINTS = (
-    "public/index.php", "public/admin.php", "public/preview.php", "public/media.php",
+    "public/index.php", "public/rechtliches.php", "public/admin.php", "public/preview.php", "public/media.php",
     "public/structured.php", "public/topics.php", "public/search-metadata.php", "bin/setup.php",
 )
 BASE = "https://cms.example.test/dokumentation/"
@@ -201,7 +201,8 @@ def verify_search_metadata(base: str) -> None:
     ns = {"map": "http://www.sitemaps.org/schemas/sitemap/0.9"}
     assert tree.tag == "{http://www.sitemaps.org/schemas/sitemap/0.9}urlset"
     paths = [node.text for node in tree.findall("map:url/map:loc", ns)]
-    expected = {"", "index.php?seite=oeffentlich", "index.php?seite=beispielprojekt",
+    expected = {"", "suche", "topics.php", "structured.php", "structured.php?type=chapter", "chronologie.php",
+                "index.php?seite=oeffentlich", "index.php?seite=beispielprojekt",
                 "topics.php?slug=oeffentliches-thema", "structured.php?slug=oeffentliches-kapitel"}
     expected.update(f"index.php?seite=seitenfenster-{i}" for i in range(52))
     assert len(set(paths)) == len(paths) and set(paths) == {BASE + path for path in expected}, paths
@@ -209,6 +210,7 @@ def verify_search_metadata(base: str) -> None:
         result, html, _ = request(base, "/" + target)
         metadata = parsed(html)
         assert result == 200 and metadata is not None and metadata["url"] == BASE + target
+        assert 'aria-label="Brotkrumen"' in html and 'aria-current="page"' in html
     for target in ("index.php?seite=entwurf", "index.php?seite=zurueckgezogen",
                    "structured.php?slug=entwurf-kapitel", "topics.php?slug=zurueckgezogenes-thema"):
         result, html, _ = request(base, "/" + target)
@@ -423,7 +425,7 @@ def main() -> None:
         $s->save($withdrawnId, 1, array_replace($withdrawn, ['status'=>'draft', 'withdraw'=>true]));
         for ($i = 0; $i < 52; $i++) {
             $s->save(0, 1, array_replace($example, ['slug'=>'seitenfenster-' . $i,
-                'title'=>'Seitenfenster ' . $i,'type'=>'post','status'=>'published']));
+                'title'=>'Seitenfenster ' . $i,'type'=>$i === 0 ? 'page' : 'post','status'=>'published']));
         }
         foreach ([
             ['topic','published','oeffentliches-thema'],
@@ -443,6 +445,20 @@ def main() -> None:
         original_csp = run_server(site, env, no_metadata)
         assert run_server(site, dict(env, CMS_PUBLIC_BASE_URL=BASE, CMS_PUBLIC_RELEASE_ID="cms7-test-release.01"),
                           positive) == original_csp
+        (site / "config").mkdir(exist_ok=True)
+        config = site / "config" / "legal-pages.json"
+        config.write_text('["entwurf","zurueckgezogen","beispielprojekt"]', encoding="utf-8")
+        def legal_probe(base, _home, _headers):
+            assert request(base, "/rechtliches.php")[0] == 404
+        run_server(site, env, legal_probe)
+        config.write_text('["seitenfenster-0","entwurf","zurueckgezogen","seitenfenster-0"]', encoding="utf-8")
+        def legal_visible(base, home, _headers):
+            status, html, _ = request(base, "/rechtliches.php")
+            assert status == 200 and html.count('href="index.php?seite=seitenfenster-0"') == 1
+            assert 'INTERNER_TESTINHALT' not in html and '?seite=entwurf' not in html and '?seite=zurueckgezogen' not in html
+            assert 'href="rechtliches.php">Rechtliches</a>' in home
+        run_server(site, env, legal_visible)
+        config.unlink()
         run_server(site, dict(env, CMS_PUBLIC_RELEASE_ID='invalid "<release>'), no_metadata)
         invalid = (
             "https://127.0.0.1:8000", "https://localhost", "https://dev.site.localhost",

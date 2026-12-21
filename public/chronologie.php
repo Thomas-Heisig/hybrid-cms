@@ -88,6 +88,11 @@ try {
     [$q, $kind, $sort, $page] = chronologyQuery();
     $entries = publicEntries(starterStorage()->structuredItems(true), $q, $kind, $sort);
     starterPage('Chronologie und Quellen');
+    starterBreadcrumb([
+            ['label' => 'Startseite', 'href' => 'index.php'],
+            ['label' => 'Sammlungen', 'href' => 'structured.php'],
+            ['label' => 'Chronologie und Quellen'],
+        ]);
     echo '<h1>Chronologie und Quellen</h1><p>Veröffentlichte Ereignisse, Orte und Beiträge. Bei historischen Angaben werden Quelle, Überlieferung und redaktionelle Einordnung getrennt ausgewiesen.</p>';
     renderChronologyForm($q, $kind, $sort);
     renderChronologyResults($entries, $page, $q, $kind, $sort);
