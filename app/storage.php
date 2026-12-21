@@ -548,7 +548,7 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
             || !($version['published'] ?? false)) { return null; }
         $snapshot = \HybridCms\Versions\decodeSnapshot($version);
         return \HybridCms\Content\isPubliclyVisible($snapshot)
-            ? array_merge($row, $snapshot)
+            ? \HybridCms\ClassicTopics\withAssignment(array_merge($row, $snapshot), $snapshot)
             : null;
     }
 
