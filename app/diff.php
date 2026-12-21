@@ -41,6 +41,11 @@ function diffVersions(array $a, array $b): array
             ];
         }
     }
+    $beforeTopics = $a['classic_topics'] ?? null;
+    $afterTopics = $b['classic_topics'] ?? null;
+    if ($beforeTopics !== $afterTopics) {
+        $changes['classic_topics'] = ['before' => $beforeTopics, 'after' => $afterTopics];
+    }
     $beforeRelations = json_encode($a['relations'] ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     $afterRelations = json_encode($b['relations'] ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     if ($beforeRelations !== $afterRelations) {
@@ -59,7 +64,7 @@ function changeSummary(array $before, array $after): string
     $labels = [
         'title' => 'Titel', 'slug' => 'Adresse', 'excerpt' => 'Kurztext', 'body' => 'Text',
         'type' => 'Inhaltstyp', 'status' => 'Sichtbarkeit', 'body_format' => 'Textformat',
-        'relations' => 'Beziehungen',
+        'relations' => 'Beziehungen', 'classic_topics' => 'Themenzuordnung',
     ];
     $diff = diffVersions($before, $after);
     $names = [];

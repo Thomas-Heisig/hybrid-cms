@@ -3,9 +3,11 @@ declare(strict_types=1);
 
 namespace HybridCms\Versions;
 
+require_once __DIR__ . '/classic-topics.php';
+
 function normalizeSnapshot(array $snapshot): array
 {
-    return [
+    return \HybridCms\ClassicTopics\withAssignment([
         'title' => (string)($snapshot['title'] ?? ''),
         'slug' => (string)($snapshot['slug'] ?? ''),
         'excerpt' => (string)($snapshot['excerpt'] ?? ''),
@@ -14,7 +16,7 @@ function normalizeSnapshot(array $snapshot): array
         'status' => (string)($snapshot['status'] ?? 'draft'),
         'body_format' => (string)($snapshot['body_format'] ?? 'plain'),
         'relations' => is_array($snapshot['relations'] ?? null) ? $snapshot['relations'] : [],
-    ];
+    ], $snapshot);
 }
 
 function decodeSnapshot(array $version): array

@@ -50,6 +50,7 @@ try {
         } else {
             starterPage($page['title'], schemaContent: $page);
             starterArticle($page);
+            \HybridCms\ClassicTopics\renderPublishedTopics($store, $page);
         }
     } else {
         $pages = $store->contents(true);

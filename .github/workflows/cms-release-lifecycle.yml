@@ -35,6 +35,7 @@ jobs:
           python3 tests/content-relations.py --backend "$BACKEND"
           python3 tests/starter_behavior.py --backend "$BACKEND"
           python3 tests/structured-editor-workflow.py --backend "$BACKEND"
+          python3 tests/classic-topics.py --backend "$BACKEND"
           php tests/cms-04-versionen.php
           python3 tests/run-cms-04-migration.py "$BACKEND"
 
@@ -62,7 +63,7 @@ jobs:
           container=""
           trap 'if [[ -n "${container:-}" ]]; then docker rm --force "$container" >/dev/null 2>&1 || true; fi' EXIT
           # Each suite initializes a fresh installation. Its database must start empty.
-          for suite in lifecycle relations starter migration structured-editor; do
+          for suite in lifecycle relations starter migration structured-editor classic-topics; do
             container="$(docker run --rm --detach -p 127.0.0.1::3306 \
               -e MARIADB_RANDOM_ROOT_PASSWORD=1 -e MARIADB_DATABASE -e MARIADB_USER -e MARIADB_PASSWORD \
               --health-cmd 'healthcheck.sh --connect --innodb_initialized' \
@@ -85,6 +86,7 @@ jobs:
               starter) python3 tests/starter_behavior.py --backend mariadb ;;
               migration) python3 tests/run-cms-04-migration.py mysql ;;
               structured-editor) python3 tests/structured-editor-workflow.py --backend mariadb ;;
+              classic-topics) python3 tests/classic-topics.py --backend mariadb ;;
             esac
             docker rm --force "$container" >/dev/null
             container=""
