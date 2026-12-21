@@ -245,6 +245,9 @@ function starterStructuredMetadata(string $base, string $slug, string $title, st
         $data['description'] = $summary;
     }
     $data['isPartOf'] = ['@id'=>$base . STARTER_WEBSITE_FRAGMENT];
+    if (function_exists('hybridCmsSiteClassicMetadata')) {
+        $data = hybridCmsSiteClassicMetadata($published, $data);
+    }
     return [$url,$data];
 }
 
@@ -338,6 +341,9 @@ if ($release !== null) {
 if ($metadata !== null) {
     echo '<link rel="canonical" href="' . h($metadata['url']) . '">' . PHP_EOL .
         '<script type="application/ld+json">' . $metadata['json'] . '</script>' . PHP_EOL;
+    if (isset($metadata['openGraph']['og:description'])) {
+        echo '<meta name="description" content="' . h($metadata['openGraph']['og:description']) . '">' . PHP_EOL;
+    }
     foreach ($metadata['openGraph'] as $property => $value) {
         echo '<meta property="' . h($property) . '" content="' . h($value) . '">' . PHP_EOL;
     }
@@ -347,20 +353,24 @@ if ($metadata !== null) {
 foreach ($theme['styles'] as $style) {
     echo '<link rel="stylesheet" href="assets/' . h($style) . '">' . PHP_EOL;
 }
+if (function_exists('hybridCmsSiteHead')) { echo hybridCmsSiteHead(); }
 ?>
 </head>
-<body class="theme-stone starter<?= $theme['class'] === '' ? '' : ' ' . h($theme['class']) ?>" data-footer-mode="<?= h($footerMode) ?>"<?= $isPreview ? ' data-preview="true"' : '' ?><?= $stickyHeader ? ' data-sticky-header="true"' : '' ?><?= $footerMode === 'sticky' ? ' data-sticky-footer="true"' : '' ?>>
+<body class="theme-stone starter<?= $theme['class'] === '' ? '' : ' ' . h($theme['class']) ?>" data-footer-mode="<?= h($footerMode) ?>"<?= $isPreview ? ' data-preview="true"' : '' ?><?= $stickyHeader ? ' data-sticky-header="true"' : '' ?><?= $footerMode === 'sticky' ? ' data-sticky-footer="true"' : '' ?><?= function_exists('hybridCmsSiteBodyAttributes') ? hybridCmsSiteBodyAttributes() : '' ?>>
 <a class="skip" href="#inhalt">Zum Inhalt springen</a>
 <header class="header"<?= $stickyHeader ? ' data-sticky="true"' : '' ?>>
 <a class="brand" href="index.php"><?= h($name) ?></a>
 <nav class="public-nav" aria-label="Öffentliche Bereiche">
 <a href="index.php"<?= $schemaHome ? ' aria-current="page"' : '' ?>>Startseite</a>
+<?php if (function_exists('hybridCmsSitePrimaryCollectionLinks')) { echo hybridCmsSitePrimaryCollectionLinks(); } else { ?>
 <a href="structured.php">Inhalte</a>
 <a href="structured.php?type=chapter">Bibliothek</a>
+<?php } ?>
 <a href="topics.php">Themen</a>
 <a href="suche">Suche</a>
 <a class="public-nav-admin" href="admin.php">Redaktion</a>
 </nav>
+<?php if (function_exists('hybridCmsSiteMobileMenu')) { echo hybridCmsSiteMobileMenu($schemaHome); } ?>
 </header>
 <main id="inhalt" class="starter-main" tabindex="-1">
 <?php if ($isPreview) { echo '<aside class="preview-banner" role="status">Entwurfsvorschau · nicht veröffentlicht · diese Ansicht ändert den Status nicht</aside>' . PHP_EOL; } ?>
@@ -435,7 +445,10 @@ function starterEnd(): void
     $footerMode = starterFooterMode();
     $legacySticky = $footerMode === 'sticky' ? ' data-sticky="true"' : '';
     $legalLink = starterLegalPages(starterStorage()) === [] ? '' : '<a href="rechtliches.php">Rechtliches</a>';
-    echo '</main><footer class="starter-footer" data-footer-mode="' . h($footerMode) . '"' . $legacySticky . '><span class="starter-footer-brand">' . h(starterStorage()->name()) . '</span><a href="index.php">Startseite</a><a href="structured.php">Inhalte</a><a href="topics.php">Themen</a><a href="suche">Suche</a>' . $legalLink . '<a href="admin.php">Redaktion</a>' . \HybridCms\Plugins\renderSlot('public.footer.note') . '<span class="starter-footer-note">Öffentliche Ansicht · Entwürfe bleiben privat</span></footer></body></html>';
+    $navigation = function_exists('hybridCmsSiteFooterLinks')
+        ? hybridCmsSiteFooterLinks()
+        : '<a href="index.php">Startseite</a><a href="structured.php">Inhalte</a><a href="topics.php">Themen</a><a href="suche">Suche</a>' . $legalLink . '<a href="admin.php">Redaktion</a>';
+    echo '</main><footer class="starter-footer" data-footer-mode="' . h($footerMode) . '"' . $legacySticky . '><span class="starter-footer-brand">' . h(starterStorage()->name()) . '</span>' . $navigation . \HybridCms\Plugins\renderSlot('public.footer.note') . '<span class="starter-footer-note">Öffentliche Ansicht · Entwürfe bleiben privat</span></footer></body></html>';
 }
 
 function starterText(array $input, string $key, int $max): string

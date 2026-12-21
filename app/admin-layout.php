@@ -22,6 +22,9 @@ function adminNavItems(): array
         'pruefung' => ['Website prüfen', 'verify-sites.php', 'verify'],
         'portfolio' => ['Website-Portfolio', 'site-portfolio.php', 'verify'],
     ];
+    if (function_exists('hybridCmsSiteAdminNavItems')) {
+        $items = hybridCmsSiteAdminNavItems($items);
+    }
     if (\HybridCms\Calculator\enabled()) {
         $items['rechner'] = ['Rechner und Tabellen', 'admin.php?bereich=rechner', 'structure'];
     }
@@ -39,6 +42,7 @@ function adminNavIcon(string $icon): string
         'backup' => '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',
         'verify' => '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11l2.5 2.5L15 9"/>',
         'plugins' => '<path d="M9 3h6v4h4v6h-4v4H9v-4H5V7h4z"/>',
+        'design' => '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/>',
     ];
     return '<svg class="admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' .
         ($paths[$icon] ?? $paths['pages']) . '</svg>';
@@ -131,6 +135,7 @@ function adminShellEnd(): void
 </div>
 </div>
 <script defer src="assets/admin.js"></script>
+<?php if (function_exists('hybridCmsSiteAdminHead')) { echo hybridCmsSiteAdminHead(); } ?>
 </body>
 </html>
 <?php

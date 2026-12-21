@@ -6,6 +6,13 @@ require_once __DIR__ . '/../app/verification.php';
 require_once __DIR__ . '/../app/admin-layout.php';
 require_once __DIR__ . '/../app/admin-workspace.php';
 starterHeaders(true);
+if (function_exists('hybridCmsSiteVerificationPath')) {
+    $target = hybridCmsSiteVerificationPath();
+    if (is_string($target) && preg_match('/\Aadmin\.php\?bereich=[a-z-]+(?:\#[a-z-]+)?\z/D', $target)) {
+        header('Location: ' . $target, true, 302);
+        exit;
+    }
+}
 
 function starter_action(string $action): void
 {

@@ -20,6 +20,12 @@ function publicSitemapLocations(StarterStorage $store, string $base): array
     foreach (['suche', 'topics.php', 'structured.php', 'structured.php?type=chapter', 'chronologie.php'] as $route) {
         publicSitemapAdd($locations, $base . $route);
     }
+    $siteRoutes = function_exists('hybridCmsSiteSitemapRoutes') ? hybridCmsSiteSitemapRoutes() : [];
+    foreach (array_slice($siteRoutes, 0, 20) as $route) {
+        if (is_string($route) && preg_match('/\A[a-z0-9][a-z0-9-]{0,80}\.php\z/D', $route)) {
+            publicSitemapAdd($locations, $base . $route);
+        }
+    }
     if (starterLegalPages($store) !== []) {
         publicSitemapAdd($locations, $base . 'rechtliches.php');
     }
