@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""Prove the page block builder in the actual neutral PHP editor."""
+from pathlib import Path
+import shutil
+import tempfile
+
+from playwright.sync_api import expect, sync_playwright
+from starter_behavior import ROOT, cli, fixture_environment, serve
+
+PASSWORD = "synthetic-faq-profile-only"
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix="cms-page-block-editor-") as work:
+        root = Path(work) / "site"
+        for folder in ("app", "bin", "config", "public"):
+            shutil.copytree(ROOT / folder, root / folder)
+        (root / "var").mkdir()
+        sessions = Path(work) / "sessions"
+        sessions.mkdir(mode=0o700)
+        env = fixture_environment("sqlite")
+        cli(root, env, "php", ["bin/setup.php", "Bausteinprobe", "sqlite"])
+        cli(root, env, "php", ["bin/set-password.php"], f"{PASSWORD}\n{PASSWORD}\n")
+        with serve(root, sessions, env, "php", "page-block-editor") as base, sync_playwright() as pw:
+            chrome = shutil.which("google-chrome") or shutil.which("chromium")
+            browser = pw.chromium.launch(headless=True, **({"executable_path": chrome} if chrome else {}))
+            try:
+                editor = browser.new_page(viewport={"width": 390, "height": 900})
+                editor.goto(base + "admin.php")
+                editor.locator('input[name=password]').fill(PASSWORD)
+                editor.get_by_role("button", name="Anmelden", exact=True).click()
+                editor.goto(base + "admin.php?bereich=inhalte&neu=1")
+                builder = editor.locator("[data-page-block-builder]")
+                expect(builder).to_be_visible()
+                button = builder.get_by_role("button", name="Frage und Antwort einsetzen")
+                expect(button).to_be_enabled()
+                button.click()
+                expect(builder.get_by_role("status")).to_have_text("Bitte zuerst strukturierten Text wählen.")
+                editor.locator('select[name=body_format]').select_option("structured")
+                builder.get_by_label("Frage").fill('Wo ist die „Quelle“?')
+                builder.get_by_label("Antwort").fill("Im öffentlichen Register.")
+                editor.locator("#editor-body").fill("Vorhandener Text bleibt.")
+                button.click()
+                expect(builder.get_by_role("status")).to_have_text("Baustein eingefügt, noch nicht gespeichert.")
+                value = editor.locator("#editor-body").input_value()
+                assert value.startswith("Vorhandener Text bleibt.\n\n:::block faq ") and "Im öffentlichen Register." in value
+                hours = editor.locator("[data-hours-block-builder]")
+                hours.locator("summary").click()
+                monday = hours.locator('[data-hours-day=mon]')
+                monday.locator('[data-hours-start]').nth(0).fill("09:00")
+                monday.locator('[data-hours-end]').nth(0).fill("12:00")
+                monday.locator('[data-hours-start]').nth(1).fill("14:00")
+                monday.locator('[data-hours-end]').nth(1).fill("17:00")
+                hours.get_by_role("button", name="Öffnungszeiten einsetzen").click()
+                expect(hours.get_by_role("status")).to_have_text("Öffnungszeiten eingefügt, noch nicht gespeichert.")
+                assert ":::block opening-hours " in editor.locator("#editor-body").input_value()
+                editor.locator('input[name=title]').fill("Synthetische FAQ")
+                editor.locator('input[name=slug]').fill("synthetische-faq")
+                editor.locator('textarea[name=excerpt]').fill("Frage und Antwort zur Testquelle.")
+                editor.locator('select[name=status]').select_option("published")
+                editor.get_by_role("button", name="Speichern", exact=True).first.click()
+                reader = browser.new_page()
+                assert reader.goto(base + "index.php?seite=synthetische-faq").status == 200
+                detail = reader.locator("main details").filter(has_text="Im öffentlichen Register.")
+                expect(detail.locator("summary")).to_have_text('Wo ist die „Quelle“?')
+                expect(detail.get_by_text("Im öffentlichen Register.")).not_to_be_visible()
+                detail.locator("summary").focus()
+                detail.locator("summary").press("Enter")
+                expect(detail.get_by_text("Im öffentlichen Register.")).to_be_visible()
+                expect(reader.get_by_role("region", name="Öffnungszeiten")).to_contain_text("09:00–12:00 Uhr, 14:00–17:00 Uhr")
+            finally:
+                browser.close()
+    print("PASS FAQ editor: explicit format, safe insert, public keyboard-native disclosure")
+
+
+if __name__ == "__main__":
+    main()

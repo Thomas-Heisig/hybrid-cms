@@ -23,7 +23,9 @@ $fixtures = [
         'type'=>'page',
         'status'=>'published',
         'excerpt'=>'Eine fiktive Redaktion stellt ihren ersten öffentlichen Inhalt ein.',
-        'body'=>"Die Startseite und die Detailseiten werden vom selben PHP-CMS erzeugt. Diese Vorschau zeigt nur den öffentlich freigegebenen Stand.\n\nDie Beispielinhalte sind frei erfunden. Hier gibt es keine Redaktion und keine Eingabe persönlicher Daten.",
+        'body_format'=>'structured',
+        'body'=>"Die Startseite und die Detailseiten werden vom selben PHP-CMS erzeugt. Diese Vorschau zeigt nur den öffentlich freigegebenen Stand.\n\nDie Beispielinhalte sind frei erfunden. Hier gibt es keine Redaktion und keine Eingabe persönlicher Daten.\n\n"
+            . ':::block faq {"frage":"Wo wird dieser Inhalt bearbeitet?","antwort":"Die Veröffentlichung erfolgt in der PHP-Redaktion. Das statische Beispiel enthält ausschließlich freigegebene Inhalte."}',
     ],
     [
         'slug'=>'projekt-notiz',

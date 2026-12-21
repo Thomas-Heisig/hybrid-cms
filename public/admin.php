@@ -798,6 +798,36 @@ Bilder als eigene Zeile: <code>![Beschreibung](assets/images/datei.png)</code> f
 <code>!{decorative}(assets/images/datei.png)</code> kennzeichnet ein dekoratives Alt-Text-freies Legacy-Bild. Kein HTML.</p>
 </div>
 <label class="admin-field admin-field--full"><span>Text</span><textarea class="admin-editor-body" id="editor-body" name="body" rows="16" maxlength="65536" aria-describedby="editor-text-help"><?= h($item['body']) ?></textarea></label>
+<fieldset class="admin-field admin-field--full" data-page-block-builder>
+<legend>Funktionsbaustein: Frage und Antwort</legend>
+<p class="admin-field-help">Den Baustein im strukturierten Text einsetzen und danach wie gewohnt prüfen oder als Entwurf speichern.</p>
+<label class="admin-field"><span>Frage</span><input type="text" data-page-block-question maxlength="180"></label>
+<label class="admin-field"><span>Antwort</span><input type="text" data-page-block-answer maxlength="700"></label>
+<button class="admin-button" type="button" data-page-block-insert disabled>Frage und Antwort einsetzen</button>
+<p class="admin-field-help" data-page-block-feedback role="status"></p>
+<noscript><p class="admin-field-help">Ohne JavaScript im strukturierten Text eintragen:
+<code>:::block faq {&quot;frage&quot;:&quot;Meine Frage&quot;,&quot;antwort&quot;:&quot;Meine Antwort&quot;}</code>.</p></noscript>
+</fieldset>
+<fieldset class="admin-field admin-field--full" data-hours-block-builder>
+<legend>Funktionsbaustein: Öffnungszeiten</legend>
+<details><summary>Wochenplan eintragen</summary>
+<label class="admin-field"><span>Zeitzone</span><input type="text" data-hours-timezone value="Europe/Berlin" maxlength="64"></label>
+<p class="admin-field-help">Leere Tage gelten als geschlossen. Bei einer Mittagspause beide Zeitspannen eintragen. An Blocktext allein wird nichts veröffentlicht.</p>
+<?php foreach (['mon'=>'Montag','tue'=>'Dienstag','wed'=>'Mittwoch','thu'=>'Donnerstag','fri'=>'Freitag','sat'=>'Samstag','sun'=>'Sonntag'] as $day => $dayLabel): ?>
+<fieldset class="admin-field" data-hours-day="<?= h($day) ?>">
+<legend><?= h($dayLabel) ?></legend>
+<?php for ($slot = 1; $slot <= 2; $slot++): ?>
+<div class="admin-inline-media" data-hours-range>
+<label>Beginn <?= $slot ?> <input type="time" data-hours-start></label>
+<label>Ende <?= $slot ?> <input type="time" data-hours-end></label>
+</div>
+<?php endfor; ?>
+</fieldset>
+<?php endforeach; ?>
+<button class="admin-button" type="button" data-hours-insert disabled>Öffnungszeiten einsetzen</button>
+<p class="admin-field-help" data-hours-feedback role="status"></p>
+</details>
+</fieldset>
 <?php if ($mediaState !== null): ?>
 <div class="admin-field admin-field--full">
 <label for="editor-media-select">Medium in den Text einsetzen</label>

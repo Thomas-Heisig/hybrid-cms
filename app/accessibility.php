@@ -361,7 +361,11 @@ function analyzeContent(array $item): Report
     if (($item['body_format'] ?? 'plain') !== 'structured') { return $report; }
     $extra = [];
     foreach (\documentBlocks($item['body']) as $index => $block) {
-        if ($block['kind'] === 'invalid-image') {
+        if ($block['kind'] === 'invalid-functional-block') {
+            $extra[] = new Finding(Severity::error, 'Textblock ' . ($index + 1),
+                'Der Funktionsblock ist unbekannt oder ungültig.',
+                'Einen freigegebenen Block und dessen genau vorgesehene Textfelder verwenden.');
+        } elseif ($block['kind'] === 'invalid-image') {
             $extra[] = new Finding(Severity::error, 'Textblock ' . ($index + 1),
                 'Die Bildangabe ist ungültig.',
                 'Bilder stehen allein in einer Zeile und verwenden ausschließlich lokale Rasterbilder unter assets/images/.');
@@ -466,9 +470,9 @@ function renderPreviewNodes(array $nodes, int &$imageIndex): string
 {
     $output = '';
     $allowed = [
-        'a', 'article', 'blockquote', 'br', 'dd', 'div', 'dl', 'dt', 'em', 'figcaption', 'figure',
+        'a', 'article', 'blockquote', 'br', 'dd', 'details', 'div', 'dl', 'dt', 'em', 'figcaption', 'figure',
         'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'img', 'li', 'ol', 'p', 'section', 'small',
-        'span', 'strong', 'sub', 'sup', 'table', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr', 'ul',
+        'span', 'strong', 'sub', 'summary', 'sup', 'table', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr', 'ul',
     ];
     $blocked = ['base', 'embed', 'form', 'iframe', 'link', 'meta', 'object', 'script', 'style', 'svg', 'template'];
 
