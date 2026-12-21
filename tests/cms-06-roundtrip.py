@@ -369,8 +369,20 @@ def exercise(base, env, php, backend):
         diverged = writer.editor()
         changed_target = writer.request("admin.php?bereich=inhalte",
                                         save(diverged, "Target-only content", "target-only-content",
-                                             "This should be replaced", "draft"))
+                                             "This should be replaced", "published"))
         check(changed_target[0] == 303, "Could not create divergent target content for replace test.")
+        previous_marker = "index.php?seite=target-only-content"
+        check(Browser(url).request(previous_marker)[0] == 200, "The rollback marker was not published.")
+        prior_media = b"%PDF-1.4" + bytes([10]) + b"% Previous target-only media fixture"
+        prior_file = base / "previous-target.pdf"
+        prior_file.write_bytes(prior_media)
+        prior_id = int(cli(target, env, php, ["-r", r'''
+require "app/starter.php";
+$store = starterStorage();
+echo \HybridCms\Media\storeBytes($store, file_get_contents($argv[1]), "previous-target.pdf",
+    ["revision"=>\HybridCms\Media\state($store)["revision"]]);
+''', str(prior_file)]))
+
         with zipfile.ZipFile(BytesIO(zip_bytes)) as full_zip:
             altered_backup = json.loads(full_zip.read("backup.json"))
             altered_backup["scope"]["drafts"] = False
@@ -447,6 +459,35 @@ def exercise(base, env, php, backend):
         check(replaced_dump["data"] == original["data"] and replaced_dump["settings"] == original["settings"],
               f"ZIP replacement changed data keys {changed_zip_data} or settings "
               f"{replaced_dump['settings']!r} != {original['settings']!r}.")
+
+        check(Browser(url).request(previous_marker)[0] == 404, "Old target-only content was not replaced.")
+        # Keep the previous ZIP separately; another replacement rotates the server's copy.
+        prior_validation = raw_post(writer, "admin.php", {
+            "action":"validate-zip-backup", "csrf":upload_csrf,
+        }, ("backup_zip_file", "prior-state.zip", rollback[1]))
+        check(prior_validation[0] == 200, "The previous archive could not be uploaded again.")
+        prior_digest = re.search(rb'name="restore_zip_digest" value="([a-f0-9]{64})"', prior_validation[1]).group(1).decode()
+        wrong_archive = writer.request("admin.php", {
+            "action":"restore-zip-backup", "csrf":upload_csrf, "restore_zip_digest":digest,
+            "restore_mode":"replace", "confirm_replace":"ERSETZEN",
+        })
+        check(wrong_archive[0] == 409, "A confirmation for a previous ZIP could replace the live data.")
+        undone = writer.request("admin.php", {
+            "action":"restore-zip-backup", "csrf":upload_csrf, "restore_zip_digest":prior_digest,
+            "restore_mode":"replace", "confirm_replace":"ERSETZEN",
+        })
+        check(undone[0] == 200 and "ZIP-Wiederherstellung abgeschlossen" in undone[1],
+              "Restoring from the saved prior archive did not complete.")
+        check(Browser(url).request(previous_marker)[0] == 200, "The previous public marker did not return after rollback.")
+        reopened = Browser(url)
+        reopened.sign_in(restore_password)
+        previous_bytes = cli(target, env, php, ["-r", r'''
+require "app/starter.php";
+$store = starterStorage();
+$media = \HybridCms\Media\item($store, (int)$argv[1]);
+echo bin2hex($store->readMediaFile($media["path"]));
+''', str(prior_id)])
+        check(bytes.fromhex(previous_bytes) == prior_media, "Previous private media bytes did not return after rollback.")
 
     target_cli, _ = install(base / "cli-restore", php, env, "sqlite", "Synthetic CLI receiver", restore_password)
     empty_dump = base / "empty-backup.json"
