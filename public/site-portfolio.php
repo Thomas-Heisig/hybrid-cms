@@ -99,7 +99,7 @@ try {
       </article>
       <?php endforeach; ?>
     </div>
-    <p><a href="verify-sites.php">Veröffentlichte Zielsites prüfen (CMS-07)</a></p>
+    <p><a href="<?= h(function_exists('hybridCmsSiteVerificationPath') ? hybridCmsSiteVerificationPath() : 'verify-sites.php') ?>">Veröffentlichte Zielsites prüfen (CMS-07)</a></p>
     <?php endif;
     adminShellEnd();
 } catch (Throwable $problem) {

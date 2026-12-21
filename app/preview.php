@@ -48,7 +48,7 @@ function renderPreview(int $pageId, array $draft): void
     renderPreviewArticle($draft);
 }
 
-/** Extract only display fields; ID, version, slug and publish status do not participate. */
+/** Only display fields participate; an optional slug can select site rendering, not publication state. */
 function previewInputs(array $input): array
 {
     $title = starterText($input, 'title', 180);
@@ -56,12 +56,19 @@ function previewInputs(array $input): array
     if (!in_array($format, ['plain','structured'], true)) {
         throw new InvalidArgumentException('Ungültiges Textformat für die Vorschau.');
     }
-    return [
+    $article = [
         'title' => $title === '' ? 'Ohne Titel' : $title,
         'excerpt' => starterText($input, 'excerpt', 1000),
         'body' => starterText($input, 'body', 65536),
         'body_format' => $format,
     ];
+    if (function_exists('hybridCmsSiteRenderPreviewArticle')) {
+        $slug = $input['slug'] ?? '';
+        if (is_string($slug) && strlen($slug) <= 100 && preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D', $slug)) {
+            $article['slug'] = $slug;
+        }
+    }
+    return $article;
 }
 
 function renderPreviewArticle(array $article, bool $unsaved = false): void
@@ -70,6 +77,8 @@ function renderPreviewArticle(array $article, bool $unsaved = false): void
     if ($unsaved) {
         echo '<p class="lead">Ungespeicherte Eingaben. Die gespeicherte Fassung bleibt unverändert.</p>';
     }
-    starterArticle($article);
+    if (!function_exists('hybridCmsSiteRenderPreviewArticle') || !hybridCmsSiteRenderPreviewArticle($article)) {
+        starterArticle($article);
+    }
     starterEnd();
 }

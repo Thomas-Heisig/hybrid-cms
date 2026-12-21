@@ -5,6 +5,28 @@ require_once __DIR__ . '/../app/starter.php';
 require_once __DIR__ . '/../app/search.php';
 starterHeaders();
 
+/** Public links are built-in routes or checked, site-selected public classic pages. */
+function starterSearchLinks(bool $featured): array
+{
+    $links = $featured ? ['Themen'=>'topics.php', 'Bibliothek'=>'structured.php?type=chapter',
+        'Chronologie'=>'chronologie.php'] : ['Themen'=>'topics.php', 'Sammlungen'=>'structured.php',
+        'Bibliothek'=>'structured.php?type=chapter', 'Chronologie'=>'chronologie.php'];
+    if (!function_exists('hybridCmsSiteSearchLinks')) {
+        return $links;
+    }
+    foreach (array_slice(hybridCmsSiteSearchLinks($featured), 0, 12, true) as $label => $url) {
+        if (!is_string($label) || !is_string($url) || strlen($url) > 160) { continue; }
+        if (preg_match('/\Aindex\.php\?seite=([a-z0-9]+(?:-[a-z0-9]+)*)\z/D', $url, $parts)) {
+            if (starterStorage()->publicPage($parts[1]) !== null) { $links[$label] = $url; }
+        } elseif (preg_match('/\A[a-z0-9][a-z0-9-]{0,80}\.php\z/D', $url)
+                  && function_exists('hybridCmsSiteSitemapRoutes')
+                  && in_array($url, hybridCmsSiteSitemapRoutes(), true)) {
+            $links[$label] = $url;
+        }
+    }
+    return $links;
+}
+
 try {
     if (!in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)) {
         header('Allow: GET, HEAD');
@@ -41,31 +63,77 @@ try {
     }
     starterPage('Suche');
     starterBreadcrumb([
-            ['label' => 'Startseite', 'href' => 'index.php'],
-            ['label' => 'Suche'],
-        ]);
-    echo '<nav class="public-collection-links" aria-label="Direkte Nachschlagewege"><a href="topics.php">Themen</a><a href="structured.php">Sammlungen</a><a href="structured.php?type=chapter">Bibliothek</a><a href="chronologie.php">Chronologie</a></nav>';
-    echo '<h1>Suche</h1><form action="suche" method="get" class="public-search">';
-    echo '<label for="search-query">Suchbegriff</label><input id="search-query" type="search" name="q" maxlength="500" value="' . h($query) . '">';
-    echo '<label for="search-topic">Thema</label><select id="search-topic" name="topic"><option value="">Alle Themen</option>';
+        ['label' => 'Startseite', 'href' => 'index.php'],
+        ['label' => 'Suche'],
+    ]);
+    echo '<article class="public-site-search-page">';
+    echo '<header class="public-site-search-header">';
+    echo '<p class="eyebrow">Volltextsuche</p><h1>Suche</h1>';
+    echo '<p class="lead">Finde Seiten, Beiträge, Themen, Kapitel und Quellen.</p>';
+    echo '</header>';
+    echo '<form action="suche" method="get" class="public-site-search-form public-search">';
+    echo '<label for="search-query">Suchbegriff</label>';
+    echo '<div class="public-site-search-field"><input id="search-query" type="search" name="q" maxlength="500" value="' . h($query) . '" placeholder="Name, Ort, Thema oder Stichwort"><button type="submit">Suchen</button></div>';
+    echo '<label for="search-topic">Thema eingrenzen</label><select id="search-topic" name="topic"><option value="">Alle Themen</option>';
     foreach ($search['facets'] as $facet) {
         $selected = $facet['slug'] === $topic ? ' selected' : '';
         echo '<option value="' . h($facet['slug']) . '"' . $selected . '>' . h($facet['title']) . ' (' . $facet['count'] . ')</option>';
     }
-    echo '</select><button type="submit">Suchen</button></form>';
+    echo '</select></form>';
+    echo '<nav class="public-collection-links" aria-label="Direkte Nachschlagewege">';
+    foreach (starterSearchLinks(false) as $label => $url) {
+        echo '<a href="' . h($url) . '">' . h($label) . '</a>';
+    }
+    echo '</nav>';
     if ($search['message'] !== '') {
         echo '<p class="public-empty" role="status"><strong>' . h($search['message']) . '</strong></p>';
-    } else {
-        echo '<p class="public-filter-count">' . count($search['results']) . ' Treffer</p><ul class="public-card-grid">';
-        foreach ($search['results'] as $item) {
-            echo '<li><a href="' . h($item['url']) . '"><span class="public-card-title">' . h($item['title']) . '</span>';
-            if ($item['topics']) {
-                echo '<p class="public-card-excerpt">' . h(implode(', ', array_column($item['topics'], 'title'))) . '</p>';
+        if (trim($query) === '' && $topic === '') {
+            echo '<section class="public-site-search-start" aria-labelledby="search-start-heading">';
+            echo '<header><p class="eyebrow">Beliebte Einstiegspunkte</p><h2 id="search-start-heading">Wohin möchtest du?</h2></header>';
+            echo '<div class="public-site-search-start-grid">';
+            foreach (starterSearchLinks(true) as $label => $url) {
+                echo '<a href="' . h($url) . '"><strong>' . h($label) . '</strong><span>Direkt öffnen →</span></a>';
             }
-            echo '<span class="public-card-link">Inhalt ansehen →</span></a></li>';
+            echo '</div></section>';
         }
-        echo '</ul>';
+    } else {
+        $groups = [
+            'post' => ['Beiträge', []],
+            'page' => ['Seiten', []],
+            'chapter' => ['Kapitel & Bibliothek', []],
+            'source' => ['Quellen', []],
+            'reference' => ['Referenzen', []],
+            'project' => ['Projekte', []],
+            'service' => ['Leistungen', []],
+            'topic' => ['Themen', []],
+        ];
+        foreach ($search['results'] as $item) {
+            $type = $item['type'];
+            if (!isset($groups[$type])) { $groups[$type] = ['Weitere Inhalte', []]; }
+            $groups[$type][1][] = $item;
+        }
+        echo '<section class="public-site-search-results" aria-labelledby="search-results-heading">';
+        echo '<header><h2 id="search-results-heading">' . count($search['results']) . ' Treffer</h2>';
+        if (trim($query) !== '') echo '<p>Ergebnisse für „' . h($query) . '“</p>';
+        echo '</header>';
+        foreach ($groups as $group) {
+            [$label, $items] = $group;
+            if ($items === []) continue;
+            echo '<section class="public-site-search-group" aria-label="' . h($label) . '">';
+            echo '<h3>' . h($label) . ' <span>' . count($items) . '</span></h3><ul class="public-site-search-grid">';
+            foreach ($items as $item) {
+                echo '<li><a href="' . h($item['url']) . '"><span class="eyebrow">' . h($groups[$item['type']][0] ?? 'Inhalt') . '</span>';
+                echo '<strong class="public-site-search-title">' . h($item['title']) . '</strong>';
+            if ($item['topics']) {
+                    echo '<span class="public-site-search-topic">' . h(implode(' · ', array_column($item['topics'], 'title'))) . '</span>';
+            }
+                echo '<span class="public-site-search-action">Inhalt öffnen →</span></a></li>';
+            }
+            echo '</ul></section>';
+        }
+        echo '</section>';
     }
+    echo '</article>';
     starterEnd();
 } catch (Throwable $error) {
     starterError($error);

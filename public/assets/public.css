@@ -472,4 +472,9 @@ body.starter :focus-visible{outline:3px solid #b47716;outline-offset:3px}
 .public-collection-links{display:flex;flex-wrap:wrap;gap:.5rem;margin:.75rem 0 1.25rem}
 .public-collection-links a{display:inline-flex;align-items:center;min-height:44px;padding:.45rem .75rem;border:1px solid var(--pub-line);border-radius:var(--pub-radius-sm);background:var(--pub-surface);text-decoration:none;font-size:13px;font-weight:650}
 .public-collection-links a:hover{border-color:var(--pub-primary);color:var(--pub-primary-dark)}
-
+/* Category cards in public search: same data and links with or without scripts. */
+.public-site-search-field{display:flex;flex-wrap:wrap;gap:.5rem}
+.public-site-search-field input{flex:1 1 12rem;min-width:0}
+.public-site-search-grid,.public-site-search-start-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.75rem;padding:0;list-style:none}
+.public-site-search-grid a,.public-site-search-start-grid a{display:grid;gap:.35rem;padding:1rem;border:1px solid var(--pub-line);border-radius:var(--pub-radius-sm);background:var(--pub-surface)}
+.public-site-search-group h3 span{color:var(--pub-muted);font-size:.875em}
