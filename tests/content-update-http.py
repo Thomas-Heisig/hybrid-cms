@@ -32,7 +32,7 @@ $revoked = ['slug'=>'zurueckgezogen','title'=>'Zurückgezogen','excerpt'=>'','ty
     'body'=>'War veröffentlicht.','status'=>'published','body_format'=>'plain'];
 $revokedId = $store->save(0, 1, $revoked);
 $store->save($revokedId, 1, array_replace($revoked, ['status'=>'draft','withdraw'=>true]));
-$store->saveStructuredItem(0, 1, ['slug'=>'struktur','title'=>'Struktur','summary'=>'','body'=>'',
+$store->saveStructuredItem(0, 0, ['slug'=>'struktur','title'=>'Struktur','summary'=>'','body'=>'',
     'type'=>'project','status'=>'draft'], []);
 $store->saveRedirect(0, ['old_path'=>'/vorher','new_path'=>'/index.php?seite=bestand','source'=>'manual']);
 """
