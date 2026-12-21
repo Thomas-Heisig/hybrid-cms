@@ -4,8 +4,8 @@ declare(strict_types=1);
 // Router fixtures run only inside the disposable loopback test server below.
 if (PHP_SAPI === 'cli-server') {
     $case = $_GET['case'] ?? '';
-    if (in_array($case, ['https','numeric-https'], true)) {
-        $_SERVER['HTTPS'] = $case === 'https' ? 'on' : '1';
+    if (in_array($case, ['https','numeric-https','logout-https'], true)) {
+        $_SERVER['HTTPS'] = $case === 'numeric-https' ? '1' : 'on';
     } else {
         $_SERVER['HTTPS'] = '';
     }
@@ -20,6 +20,11 @@ if (PHP_SAPI === 'cli-server') {
     require_once __DIR__ . '/../app/bootstrap.php';
     startSession();
     startSession(); // Re-entering bootstrap must leave the existing session unchanged.
+    if ($case === 'logout-https') {
+        endSession();
+        echo 'abgemeldet';
+        return;
+    }
     header('Content-Type: application/json');
     echo json_encode(session_get_cookie_params(), JSON_THROW_ON_ERROR);
     return;
@@ -93,6 +98,15 @@ try {
             && preg_match('/;\s*samesite=strict(?:;|$)/i', $cookie) === 1,
             'Native HTTPS did not set the expected Secure, HttpOnly, SameSite and path policy.');
     }
+    $logout = sessionTestRequest($base, 'logout-https');
+    $expired = $logout['cookies'][count($logout['cookies']) - 1] ?? '';
+    expectSessionTest($logout['response'] === 'abgemeldet'
+        && str_contains(strtolower($expired), 'max-age=0')
+        && preg_match('/;\s*secure(?:;|$)/i', $expired) === 1
+        && preg_match('/;\s*httponly(?:;|$)/i', $expired) === 1
+        && str_contains(strtolower($expired), 'samesite=strict')
+        && str_contains(strtolower($expired), 'path=/'),
+        'HTTPS logout did not expire the matching secure session cookie.');
     foreach (['remote','public-bind','forwarded-only','invalid-tls-flag'] as $case) {
         $response = sessionTestRequest($base, $case);
         expectSessionTest(str_contains($response['status'], '403') && $response['cookies'] === []

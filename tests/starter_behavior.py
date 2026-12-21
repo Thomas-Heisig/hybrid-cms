@@ -41,7 +41,8 @@ class NoRedirect(HTTPRedirectHandler):
 class Browser:
     def __init__(self, base):
         self.base = base
-        self.opener = build_opener(ProxyHandler({}), HTTPCookieProcessor(CookieJar()), NoRedirect())
+        self.cookies = CookieJar()
+        self.opener = build_opener(ProxyHandler({}), HTTPCookieProcessor(self.cookies), NoRedirect())
 
     def request(self, path, form=None):
         target = urljoin(self.base, path)
@@ -557,9 +558,20 @@ def exercise(root, sessions, env, php, backend):
                   and 'name="action" value="save"' not in ended[1],
                   "Rotating the password did not terminate an old editor session")
             second.sign_in(new_password)
+            cookies = [c for c in second.cookies if c.name == "STARTERCMS"]
+            check(len(cookies) == 1, "Expected exactly one editor session cookie")
+            stale_cookie = cookies[0]
+            denied_logout = second.request("admin.php", {"action": "logout", "csrf": "invalid"})
+            check(denied_logout[0] == 403 and second.editor(location)["id"] == fresh_draft["id"],
+                  "Invalid CSRF unexpectedly ended the active editor session")
             logged_out = second.request("admin.php", {"action": "logout", "csrf": get_csrf(second.request("admin.php"))})
-            check(logged_out[0] == 303 and 'name="password"' in second.request(location)[1],
-                  "Explicit logout did not terminate the editor session")
+            check(logged_out[0] == 303 and not any(c.name == "STARTERCMS" for c in second.cookies),
+                  "Explicit logout did not expire the editor cookie")
+            old_browser = Browser(second_base)
+            old_browser.cookies.set_cookie(stale_cookie)
+            check(old_browser.request(fresh_preview)[0] == 404,
+                  "A session from before logout could still preview")
+            check('name="password"' in second.request(location)[1], "Logged-out editor did not return to login")
         exercise_revision_actor(root, env, php, guest, draft["id"])
     print(f"PASS {backend}: setup, private stored/unsaved previews and public parity, concurrent publish, withdrawal, session revocation")
 
