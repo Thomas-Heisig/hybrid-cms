@@ -26,5 +26,7 @@ jobs:
       - name: Test the extension registry
         run: python3 tests/run-plugins.py
 
-      - name: Test the read-only update checks
+      - name: Test verified core update and rollback
         run: php tests/update.test.php
+      - name: Test one-click core update through the editor
+        run: python3 tests/update-http.py

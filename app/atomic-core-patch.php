@@ -267,7 +267,13 @@ final class AtomicCorePatch
 
     private function atomic(string $path, string $bytes, int $mode, ?callable $verify = null): void
     {
-        $temp = dirname($path) . '/.core-patch-' . bin2hex(random_bytes(12));
+        $parent = dirname($path);
+        $directory = @fopen($parent, 'r');
+        if ($directory === false || !@fsync($directory)) {
+            if (is_resource($directory)) { fclose($directory); }
+            throw new RuntimeException('Dieses Dateisystem kann Update-Verzeichniseinträge nicht zuverlässig sichern.');
+        }
+        $temp = $parent . '/.core-patch-' . bin2hex(random_bytes(12));
         $old = umask(0077);
         try {
             $handle = @fopen($temp, 'xb');
@@ -275,6 +281,7 @@ final class AtomicCorePatch
             umask($old);
         }
         if ($handle === false) {
+            fclose($directory);
             throw new RuntimeException('Die sichere Update-Zwischenablage konnte nicht erstellt werden.');
         }
         try {
@@ -292,7 +299,11 @@ final class AtomicCorePatch
             if (!@rename($temp, $path)) {
                 throw new RuntimeException('Der atomare Dateiaustausch ist nicht möglich.');
             }
+            if (!@fsync($directory)) {
+                throw new RuntimeException('Der atomare Dateiaustausch konnte nicht dauerhaft bestätigt werden.');
+            }
         } finally {
+            fclose($directory);
             if (is_file($temp)) {
                 @unlink($temp);
             }
