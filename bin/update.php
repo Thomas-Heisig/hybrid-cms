@@ -11,17 +11,31 @@ require_once __DIR__ . '/../app/update.php';
 if ($argc === 2 && $argv[1] === '--check') {
     $result = \HybridCms\Update\checkForUpdate();
 } elseif ($argc === 2 && $argv[1] === '--apply') {
-    $result = \HybridCms\Update\applyUpdate([]);
+    $result = \HybridCms\Update\applyUpdate();
 } elseif ($argc === 3 && $argv[1] === '--rollback') {
     $result = \HybridCms\Update\rollbackUpdate($argv[2]);
+} elseif ($argc === 2 && $argv[1] === '--status') {
+    try {
+        $state = (new \HybridCms\Update\UpdateChecker(dirname(__DIR__)))->patchStatus();
+        fwrite(STDOUT, $state === null ? "Keine Programmkorrektur ausgewählt.\n" :
+            sprintf("Programmkorrektur: %s (%s), Rücknahme-ID: %s\n", $state['commit'], $state['state'], $state['id']));
+        exit(0);
+    } catch (RuntimeException $problem) {
+        fwrite(STDERR, "Update-Fehler: " . $problem->getMessage() . "\n");
+        exit(1);
+    }
 } else {
-    fwrite(STDERR, "Aufruf: php bin/update.php --check | --apply | --rollback <backup-id>\n");
+    fwrite(STDERR, "Aufruf: php bin/update.php --check | --apply | --status | --rollback <backup-id>\n");
     exit(1);
 }
 
 if ($result['status'] !== 'success') {
     fwrite(STDERR, 'Update-Fehler: ' . $result['error'] . "\n");
     exit(1);
+}
+if (isset($result['backup_id'])) {
+    fwrite(STDOUT, sprintf("%s\nRücknahme-ID: %s\n", $result['summary'], $result['backup_id']));
+    exit(0);
 }
 fwrite(STDOUT, sprintf("Aktuell: %s\nReferenz: %s\nVerfügbar: %s\n%s\n",
     $result['current_commit'], $result['version'], $result['commit'], $result['summary']));
