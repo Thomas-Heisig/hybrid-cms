@@ -45,6 +45,8 @@ Zuerst einen Entwurf erstellen. Erst die Wahl „Veröffentlicht“ und Speicher
 
 Die Redaktion verweigert Anmeldungen ohne HTTPS. Das Sitzungs-Cookie setzt `Secure`, `HttpOnly` und `SameSite=Strict`. Für die lokale Entwicklung ist HTTP nur beim eingebauten PHP-Server zulässig, wenn Server und Gegenstelle auf Loopback liegen. Betreibe diesen Entwicklungsserver nicht hinter einem öffentlichen Proxy. Bei TLS-Terminierung muss ein vertrauenswürdig konfigurierter Webserver bzw. FastCGI-Proxy PHPs Serverparameter `HTTPS=on` (oder `1`) setzen. Das CMS wertet weder `Forwarded` noch `X-Forwarded-Proto` aus. `session.auto_start` muss deaktiviert bleiben.
 
+**Abmelden** beendet die aktuelle Redaktionssitzung auf dem Server und entfernt ihr Cookie im Browser. Falls andere Browser oder Geräte ebenfalls ausgeschlossen werden sollen, an einer geschützten Konsole `php bin/set-password.php` ausführen. Die Passwortänderung entwertet alle bisherigen Redaktionssitzungen; das Passwort und die Datenbank gehören nicht ins Git-Repository. Der Starter hat einen Installationszugang, keine getrennten Benutzerkonten. Eine rein statische Veröffentlichung kann weder diesen Zugang noch Benutzer verwalten; die Redaktion braucht eine eigene PHP-Installation auf HTTPS.
+
 Nur `public/` darf der Dokumentenstamm sein. `app/`, `bin/` und `var/` bleiben außerhalb. Datenbank, Medien, Anmeldedaten und Sicherungen nicht in Git einchecken. Vor Veröffentlichung pro Site u. a. TLS, Redaktion/Backups und Rechtstexte prüfen. Dieser Starter liefert noch keine fertige Multisite-, Rollen- oder Audit-Verwaltung.
 
 ## Eigene Gestaltung der öffentlichen Website

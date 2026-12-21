@@ -129,8 +129,7 @@ try {
                 $error = 'Anmeldung fehlgeschlagen.';
             }
         } elseif ($action === 'logout' && $authenticated) {
-            $_SESSION = [];
-            session_destroy();
+            endSession();
             redirect('admin.php');
         } elseif ($action === 'load-demo-data' && $authenticated) {
             if (!starterDemoDataEnabled()) {

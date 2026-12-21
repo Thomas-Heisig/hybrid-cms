@@ -59,6 +59,33 @@ function startSession(): void
     }
 }
 
+/**
+ * End the server-side session and expire its matching browser cookie.
+ * Invoke only after an authenticated POST and CSRF validation.
+ */
+function endSession(): void
+{
+    if (session_status() !== PHP_SESSION_ACTIVE) {
+        throw new RuntimeException('Es ist keine aktive Redaktionssitzung vorhanden.');
+    }
+    $name = session_name();
+    $params = session_get_cookie_params();
+    $_SESSION = [];
+    if (!session_destroy()) {
+        throw new RuntimeException('Die Redaktionssitzung konnte nicht beendet werden.');
+    }
+    if (!setcookie($name, '', [
+        'expires' => time() - 3600,
+        'path' => $params['path'],
+        'domain' => $params['domain'],
+        'secure' => $params['secure'],
+        'httponly' => $params['httponly'],
+        'samesite' => $params['samesite'],
+    ])) {
+        throw new RuntimeException('Das Redaktionscookie konnte nicht entfernt werden.');
+    }
+}
+
 function csrfToken(): string
 {
     startSession();
