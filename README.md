@@ -195,7 +195,19 @@ Rewrite-Regeln. Andere Server müssen die beiden öffentlichen Pfade intern auf
 `search-metadata.php?document=sitemap` bzw. `search-metadata.php?document=robots`
 abbilden. Suchmaschinen lesen die robots.txt am Origin-Wurzelpfad; bei
 Unterverzeichnis-Installationen diesen zusätzlich zentral konfigurieren.
-Der statische Lese-Demo-Export ist nicht Teil dieser Funktion.
+Der statische Lese-Demo-Export kann seine eigene Sitemap, robots.txt und
+passende Canonical- und Open-Graph-Tags erzeugen. Dazu die endgültige
+HTTPS-Zieladresse mit abschließendem Schrägstrich angeben, zum Beispiel:
+
+```sh
+python3 demo/build.py --output _site --public-base-url https://example.org/cms-demo/
+```
+
+Ohne diese Option bleibt der lokale Demo-Build ohne öffentliche Metadaten.
+Die Demo verwendet nur Beispieldaten, keine Live-Inhalte. Bei einem
+Projektpfad wie `/cms-demo/` liegt die erzeugte robots.txt als Vorlage im
+Artefakt; für Crawler ist die zentral verwaltete Datei an `/robots.txt`
+maßgeblich. Dort kann die Projekt-Sitemap eingetragen werden.
 
 Diese Ausgaben verwenden dieselbe Veröffentlichungssicht wie die HTML-Website. Änderungen in der Redaktion brauchen keinen zusätzlichen Abgleich. Zurückgezogene Inhalte werden bei neuen Anfragen nicht mehr ausgeliefert; bereits anderweitig kopierte Inhalte lassen sich nicht zurückrufen.
 

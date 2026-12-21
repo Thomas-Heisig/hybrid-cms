@@ -33,9 +33,16 @@ jobs:
       - name: Render and verify the repeatable static PHP demo
         run: |
           php -l demo/seed.php
-          python3 demo/build.py --output _site
-          python3 demo/build.py --output "$RUNNER_TEMP/reference-demo"
+          python3 demo/build.py --output _site --public-base-url https://thomas-heisig.github.io/hybrid-cms/
+          python3 demo/build.py --output "$RUNNER_TEMP/reference-demo" --public-base-url https://thomas-heisig.github.io/hybrid-cms/
           diff -qr _site "$RUNNER_TEMP/reference-demo"
+          python3 demo/build.py --output "$RUNNER_TEMP/local-demo"
+          test ! -e "$RUNNER_TEMP/local-demo/sitemap.xml"
+          if python3 demo/build.py --output "$RUNNER_TEMP/bad-demo" --public-base-url http://example.invalid/; then
+            echo "Insecure canonical address unexpectedly allowed"
+            exit 1
+          fi
+          test ! -e "$RUNNER_TEMP/bad-demo"
       - name: Configure GitHub Pages
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/configure-pages@v5
