@@ -154,6 +154,13 @@ try {
                 http_response_code(422);
                 $error = $updateResult['error'];
             }
+        } elseif ($authenticated && in_array($action, ['apply-core-patch','rollback-core-patch'], true)) {
+            $updateResult = $action === 'apply-core-patch' ? \HybridCms\Update\applyUpdate() :
+                \HybridCms\Update\rollbackUpdate(is_string($_POST['backup_id'] ?? null) ? $_POST['backup_id'] : '');
+            if ($updateResult['status'] !== 'success') {
+                http_response_code(422);
+                $error = $updateResult['error'];
+            }
         } elseif ($action === 'export-backup' && $authenticated) {
             $options = [
                 'contents' => ($_POST['backup_contents'] ?? null) === '1',
@@ -537,6 +544,7 @@ try {
         $updateConfig = null;
         $updateCommit = null;
         $updateLog = null;
+        $patchStatus = null;
         $updateStatusErrors = [];
         try {
             $updateConfig = $checker->configuration();
@@ -553,7 +561,12 @@ try {
         } catch (RuntimeException $problem) {
             $updateStatusErrors[] = $problem->getMessage();
         }
-        adminPageHeader('Updates', 'Update-Prüfung und Update-Anwendung sind getrennt.');
+        try {
+            $patchStatus = $checker->patchStatus();
+        } catch (RuntimeException $problem) {
+            $updateStatusErrors[] = $problem->getMessage();
+        }
+        adminPageHeader('Updates', 'Programmstand prüfen, freigegebene Einzelkorrektur anwenden oder zurücknehmen.');
         ?>
 <section class="admin-card">
 <header class="admin-card-header"><h2>Update-Status</h2></header>
@@ -566,17 +579,36 @@ try {
 <div><dt>Referenz</dt><dd><?= h($updateConfig['ref_type'] . ': ' . $updateConfig['ref_name']) ?></dd></div>
 </dl>
 <?php endif; ?>
-<?php if ($updateCommit !== null): ?><p>Aktueller Commit: <code><?= h($updateCommit) ?></code></p><?php endif; ?>
+<?php if ($updateCommit !== null): ?><p>Ausgangscommit (Git): <code><?= h($updateCommit) ?></code></p><?php endif; ?>
 <form method="post" class="admin-form" action="admin.php?bereich=updates">
 <?php starter_action('check-update'); ?>
 <button type="submit" class="admin-button">Nach Update prüfen</button>
 </form>
-<?php if ($updateResult !== null && $updateResult['status'] === 'success'): ?>
+<?php if ($updateResult !== null && $updateResult['status'] === 'success' && isset($updateResult['available'])): ?>
 <p role="status"><?= $updateResult['available'] ? 'Neuer Stand verfügbar:' : 'Kein neuer Stand:' ?> <?= h($updateResult['commit']) ?></p>
 <p><?= h($updateResult['summary']) ?></p>
 <?php endif; ?>
-<p class="admin-field-help">Die Anwendung und Wiederherstellung sind noch nicht verfügbar; es werden keine Programmdateien verändert.</p>
-<button type="button" class="admin-button" disabled>Update anwenden</button>
+<?php if ($updateResult !== null && $updateResult['status'] === 'success' && isset($updateResult['backup_id'])): ?>
+<p role="status"><?= h($updateResult['summary']) ?> Rücknahme-ID: <code><?= h($updateResult['backup_id']) ?></code></p>
+<?php endif; ?>
+<?php if (($patchStatus['state'] ?? null) === 'patched'): ?>
+<p role="status">Programmkorrektur aktiv: <code><?= h($patchStatus['path']) ?></code> · <code><?= h($patchStatus['commit']) ?></code>.</p>
+<form method="post" class="admin-form" action="admin.php?bereich=updates">
+<?php starter_action('rollback-core-patch'); ?>
+<input type="hidden" name="backup_id" value="<?= h($patchStatus['id']) ?>">
+<button type="submit" class="admin-button">Programmkorrektur zurücknehmen</button>
+</form>
+<?php elseif (($patchStatus['state'] ?? null) === 'abweichend'): ?>
+<p role="status">Die Programmdatei weicht von der gesicherten und der aktualisierten Fassung ab. Manuelle Prüfung erforderlich.</p>
+<?php elseif (isset($updateConfig['approved_commit']) && DIRECTORY_SEPARATOR === '/'): ?>
+<form method="post" class="admin-form" action="admin.php?bereich=updates">
+<?php starter_action('apply-core-patch'); ?>
+<button type="submit" class="admin-button">Freigegebene Programmkorrektur installieren</button>
+<p class="admin-field-help">Installiert ausschließlich einen kompatiblen, lokal festgelegten Zielcommit. Mehrdatei-Updates werden nicht angewendet.</p>
+</form>
+<?php else: ?>
+<p class="admin-field-help">Keine automatische Einzelkorrektur freigegeben oder diese Installation unterstützt den atomaren Dateiaustausch nicht.</p>
+<?php endif; ?>
 <h3>Letzte Log-Einträge</h3>
 <?php if ($updateLog === []): ?><p>Keine Einträge vorhanden.</p><?php elseif ($updateLog !== null): ?>
 <ul><?php foreach ($updateLog as $line): ?><li><code><?= h($line) ?></code></li><?php endforeach; ?></ul>

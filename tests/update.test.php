@@ -83,6 +83,7 @@ $source = $root . DIRECTORY_SEPARATOR . 'fixture-source';
 try {
     if (!mkdir($app, 0700) || !mkdir($bin, 0700)
         || !copy(__DIR__ . '/../app/update.php', $app . DIRECTORY_SEPARATOR . 'update.php')
+        || !copy(__DIR__ . '/../app/atomic-core-patch.php', $app . DIRECTORY_SEPARATOR . 'atomic-core-patch.php')
         || !copy(__DIR__ . '/../bin/update.php', $bin . DIRECTORY_SEPARATOR . 'update.php')) {
         throw new RuntimeException('CLI-Fixture konnte nicht vorbereitet werden.');
     }
@@ -154,9 +155,9 @@ try {
     assertUpdate($status === 1 && str_contains($error, 'nicht erlaubt') && !str_contains($error, 'SECRET'),
         'CLI muss fremde Quelle ohne Offenlegung ablehnen.');
     [$status, , $error] = updateCli($root, ['--apply']);
-    assertUpdate($status === 1 && str_contains($error, 'nicht implementiert'), 'CLI darf Update nicht als Erfolg melden.');
+    assertUpdate($status === 1 && !str_contains($error, 'SECRET'), 'CLI darf Update nicht als Erfolg melden.');
     [$status, , $error] = updateCli($root, ['--rollback', 'test']);
-    assertUpdate($status === 1 && str_contains($error, 'nicht implementiert'), 'CLI darf Rollback nicht als Erfolg melden.');
+    assertUpdate($status === 1 && !str_contains($error, 'SECRET'), 'CLI darf Rollback nicht als Erfolg melden.');
 
     $config['repository_url'] = REPOSITORY_URL;
     $config['ref_name'] = '../other';
@@ -224,8 +225,6 @@ try {
     file_put_contents($configPath, json_encode($config, JSON_THROW_ON_ERROR));
     assertUpdate($realGitChecker->check()['status'] === 'failed', 'Ein Tag auf ein Nicht-Commit muss abgelehnt werden.');
 
-    assertUpdate($checker->unavailable('apply')['status'] === 'failed', 'Nicht implementiertes Update darf keinen Erfolg melden.');
-    assertUpdate($checker->unavailable('rollback')['status'] === 'failed', 'Nicht implementierter Rollback darf keinen Erfolg melden.');
 
     $log = file_get_contents($logPath);
     assertUpdate(is_string($log) && str_contains($log, '"operation":"check"')
@@ -234,13 +233,98 @@ try {
         'Update-Log muss Ergebnisse ohne Zugangsdaten enthalten.');
     assertUpdate(count($checker->recentLog()) > 0 && count($checker->recentLog()) <= 10,
         'Die Redaktion muss die letzten Log-Einträge begrenzt anzeigen können.');
+
+    if (DIRECTORY_SEPARATOR === '/') {
+        $patchRoot = $root . '/verified-installation';
+        mkdir($patchRoot . '/var', 0700, true);
+        mkdir($source . '/app');
+        mkdir($source . '/config');
+        $original = "<?php\nfunction fixtureVersion(): int { return 1; }\n";
+        $updated = "<?php\nfunction fixtureVersion(): int { return 2; }\n";
+        file_put_contents($source . '/app/format.php', $original);
+        file_put_contents($source . '/config/test.txt', 'local-config-baseline');
+        $commit = static function (string $message) use ($root, $source): string {
+            fixtureGit($root, ['-C', $source, 'add', '.']);
+            fixtureGit($root, ['-C', $source, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+                'commit', '-q', '-m', $message]);
+            return trim(fixtureGit($root, ['-C', $source, 'rev-parse', 'HEAD']));
+        };
+        $base = $commit('compatible baseline');
+        fixtureGit($root, ['-C', $patchRoot, 'init', '-q']);
+        fixtureGit($root, ['-C', $patchRoot, 'fetch', '-q', $source, $base]);
+        fixtureGit($root, ['-C', $patchRoot, 'reset', '-q', '--hard', 'FETCH_HEAD']);
+        chmod($patchRoot . '/app/format.php', 0640);
+        $storage = $patchRoot . '/var/storage.json';
+        $privateData = $patchRoot . '/var/content.json';
+        $credentials = $patchRoot . '/var/credentials.private';
+        file_put_contents($storage, '{"schema":1,"installation":"aaaaaaaabbbbbbbbccccccccdddddddd","driver":"json"}');
+        file_put_contents($privateData, 'untouched-site-content');
+        file_put_contents($credentials, 'private-untouched-credential');
+        file_put_contents($source . '/core-update.json', json_encode([
+            'format'=>'hybrid-cms-core-file-v1', 'base'=>$base, 'path'=>'app/format.php',
+            'backends'=>['json'], 'data_migration'=>false, 'config_change'=>false,
+        ], JSON_THROW_ON_ERROR));
+        file_put_contents($source . '/app/format.php', $updated);
+        $candidate = $commit('approved isolated program patch');
+        $branch = trim(fixtureGit($root, ['-C', $source, 'branch', '--show-current']));
+        $programConfig = [
+            'repository_url'=>REPOSITORY_URL, 'ref_type'=>'branch', 'ref_name'=>$branch,
+            'approved_commit'=>$candidate,
+        ];
+        $updateJson = $patchRoot . '/var/update.json';
+        file_put_contents($updateJson, json_encode($programConfig, JSON_THROW_ON_ERROR));
+        $patchTransport = static function (array $arguments, bool $remote) use ($patchRoot, $source): string {
+            foreach ($arguments as &$argument) {
+                if ($argument === REPOSITORY_URL) { $argument = $source; }
+            }
+            unset($argument);
+            return fixtureGit($patchRoot, $arguments);
+        };
+        $runner = new UpdateChecker($patchRoot, $patchTransport);
+        assertUpdate($runner->check()['commit'] === $candidate, 'Ausgewählte offizielle Referenz muss gefunden werden.');
+        $oldConfig = file_get_contents($updateJson);
+        $applied = $runner->apply();
+        assertUpdate($applied['status'] === 'success' && file_get_contents($patchRoot . '/app/format.php') === $updated,
+            'Freigegebener echter Git-Patch muss installiert werden: ' . ($applied['error'] ?? ''));
+        assertUpdate($runner->patchStatus()['state'] === 'patched' && (fileperms($patchRoot . '/app/format.php') & 0777) === 0640,
+            'Programmstand und Modus müssen erhalten beziehungsweise genau gemeldet werden.');
+        assertUpdate($runner->apply()['status'] === 'failed', 'Eine aktive Korrektur darf nicht erneut installiert werden.');
+        assertUpdate($runner->rollback(str_repeat('1', 32))['status'] === 'failed', 'Falsche Rücknahme-ID muss abgelehnt werden.');
+        $localProgram = $patchRoot . '/app/format.php';
+        file_put_contents($localProgram, '<?php // Eigenänderung');
+        assertUpdate($runner->rollback($applied['backup_id'])['status'] === 'failed'
+            && file_get_contents($localProgram) === '<?php // Eigenänderung', 'Neue Eigenänderung muss unverändert bleiben.');
+        file_put_contents($localProgram, $updated);
+        assertUpdate($runner->rollback($applied['backup_id'])['status'] === 'success'
+            && file_get_contents($localProgram) === $original
+            && $runner->patchStatus()['state'] === 'original', 'Rücknahme muss die exakten Ausgangsbytes wiederherstellen.');
+        assertUpdate(file_get_contents($privateData) === 'untouched-site-content'
+            && file_get_contents($storage) === '{"schema":1,"installation":"aaaaaaaabbbbbbbbccccccccdddddddd","driver":"json"}'
+            && file_get_contents($credentials) === 'private-untouched-credential'
+            && file_get_contents($updateJson) === $oldConfig
+            && file_get_contents($patchRoot . '/config/test.txt') === 'local-config-baseline',
+            'Inhalte, Zugangsdaten und Konfiguration dürfen nicht verändert werden.');
+
+        file_put_contents($source . '/config/test.txt', 'would modify config');
+        $multi = $commit('must reject extra config changes');
+        assertUpdate($runner->apply()['status'] === 'failed', 'Abgewanderte Referenz darf nicht installiert werden.');
+        $programConfig['approved_commit'] = $multi;
+        file_put_contents($updateJson, json_encode($programConfig, JSON_THROW_ON_ERROR));
+        assertUpdate($runner->apply()['status'] === 'failed' && file_get_contents($localProgram) === $original
+            && file_get_contents($patchRoot . '/config/test.txt') === 'local-config-baseline',
+            'Zusätzliche Konfigurationsdateien müssen auch beim freigegebenen SHA zum Abbruch führen.');
+        removeFixtureDirectory($patchRoot);
+    }
+
     echo "Update-Prüfung passed\n";
 } finally {
+    removeFixtureDirectory($root . '/verified-installation');
     removeFixtureDirectory($source);
     removeFixtureDirectory($root . DIRECTORY_SEPARATOR . '.git');
     if (is_file($logPath)) { unlink($logPath); }
     if (is_dir(dirname($logPath))) { rmdir(dirname($logPath)); }
     if (is_file($configPath)) { unlink($configPath); }
+    if (is_file($app . DIRECTORY_SEPARATOR . 'atomic-core-patch.php')) { unlink($app . DIRECTORY_SEPARATOR . 'atomic-core-patch.php'); }
     if (is_file($app . DIRECTORY_SEPARATOR . 'update.php')) { unlink($app . DIRECTORY_SEPARATOR . 'update.php'); }
     if (is_file($bin . DIRECTORY_SEPARATOR . 'update.php')) { unlink($bin . DIRECTORY_SEPARATOR . 'update.php'); }
     if (is_dir($app)) { rmdir($app); }

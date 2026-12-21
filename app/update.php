@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace HybridCms\Update;
 
+require_once __DIR__ . '/atomic-core-patch.php';
+
 const REPOSITORY_URL = 'https://github.com/Thomas-Heisig/hybrid-cms.git';
 
 /**
@@ -49,7 +51,7 @@ final class UpdateChecker
         if (!is_array($config) || array_is_list($config)) {
             throw new \RuntimeException('Die Update-Konfiguration muss ein JSON-Objekt sein.');
         }
-        if (array_diff(array_keys($config), ['repository_url', 'ref_type', 'ref_name', 'auto_check', 'check_interval', 'rollback_dir'])) {
+        if (array_diff(array_keys($config), ['repository_url', 'ref_type', 'ref_name', 'auto_check', 'check_interval', 'rollback_dir', 'approved_commit'])) {
             throw new \RuntimeException('Die Update-Konfiguration enthält unbekannte Felder.');
         }
         if (($config['repository_url'] ?? null) !== REPOSITORY_URL) {
@@ -76,6 +78,11 @@ final class UpdateChecker
         }
         if (array_key_exists('rollback_dir', $config) && (!is_string($config['rollback_dir']) || $config['rollback_dir'] === '')) {
             throw new \RuntimeException('rollback_dir muss ein nicht leerer Text sein.');
+        }
+        $approval = $config['approved_commit'] ?? null;
+        if (array_key_exists('approved_commit', $config)
+            && (!is_string($approval) || !preg_match('/\A[0-9a-f]{40}\z/D', $approval))) {
+            throw new \RuntimeException('Der freigegebene Zielcommit ist ungültig.');
         }
         return $config;
     }
@@ -251,17 +258,139 @@ final class UpdateChecker
         }
     }
 
-    public function unavailable(string $operation): array
+    public function patchStatus(): ?array
     {
-        $message = $operation === 'apply'
-            ? 'Die Update-Anwendung ist noch nicht implementiert; es wurden keine Programmdateien verändert.'
-            : 'Die Update-Wiederherstellung ist noch nicht implementiert; es wurden keine Programmdateien verändert.';
-        try {
-            $this->log($operation, 'failed', $message);
-        } catch (\RuntimeException $error) {
-            $message .= ' ' . $error->getMessage();
+        if (DIRECTORY_SEPARATOR !== '/') {
+            return null;
         }
-        return ['status' => 'failed', 'steps' => [], 'error' => $message];
+        return $this->patcher()->status();
+    }
+
+    private function patcher(): AtomicCorePatch
+    {
+        return new AtomicCorePatch((string)realpath($this->root), $this->privateDirectory());
+    }
+
+    public function apply(): array
+    {
+        return $this->performPatch('apply', function (): array {
+            $config = $this->configuration();
+            return $this->patcher()->apply(fn(): array => $this->approvedCandidate($config));
+        });
+    }
+
+    public function rollback(string $id): array
+    {
+        return $this->performPatch('rollback', fn(): array => $this->patcher()->rollback($id));
+    }
+
+    private function performPatch(string $operation, callable $work): array
+    {
+        try {
+            // Refuse to start when the operation cannot be logged.
+            $this->log($operation, 'started', 'Programmdatei-Vorgang begonnen.');
+            $record = $work();
+        } catch (\Throwable $error) {
+            $message = $error instanceof \RuntimeException
+                ? $error->getMessage() : 'Der Vorgang konnte nicht sicher abgeschlossen werden.';
+            try {
+                $this->log($operation, 'failed', $message);
+            } catch (\Throwable) {
+                $message .= ' Das private Update-Protokoll ist nicht verfügbar.';
+            }
+            return ['status' => 'failed', 'error' => $message];
+        }
+        $summary = $operation === 'apply' ? 'Freigegebene Programmdatei aktualisiert.' : 'Vorherige Programmdatei wiederhergestellt.';
+        try {
+            $this->log($operation, 'success', $summary, $record['target_commit']);
+        } catch (\Throwable) {
+            $summary .= ' Abschlussprotokoll nicht verfügbar; Dateiprüfung und Rücknahmesicherung liegen vor.';
+        }
+        return ['status' => 'success', 'summary' => $summary, 'backup_id' => $record['id'],
+            'commit' => $record['target_commit'], 'path' => $record['path']];
+    }
+
+    private function approvedCandidate(array $config): array
+    {
+        $pin = $config['approved_commit'] ?? null;
+        if ($pin === null) {
+            throw new \RuntimeException('Kein Zielcommit ist lokal ausdrücklich freigegeben.');
+        }
+        $base = $this->localCommit();
+        // Runtime overrides in the source checkout are not eligible for the neutral core release.
+        $dirty = ($this->git)(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--',
+            'app', 'bin', 'config', 'public'], false);
+        if ($dirty !== '') {
+            throw new \RuntimeException('Lokale Programm- oder Konfigurationsabweichungen: kein automatisches Überschreiben.');
+        }
+        $backendPath = $this->privateDirectory() . '/storage.json';
+        $raw = !is_link($backendPath) && is_file($backendPath) ? @file_get_contents($backendPath, false, null, 0, 4097) : false;
+        $backend = is_string($raw) && strlen($raw) <= 4096 ? json_decode($raw, true, 6) : null;
+        if (!is_array($backend) || ($backend['schema'] ?? null) !== 1
+            || !is_string($backend['installation'] ?? null)
+            || !preg_match('/\A[0-9a-f]{32}\z/D', $backend['installation'])
+            || !in_array($backend['driver'] ?? null, ['json','sqlite','mysql'], true)) {
+            throw new \RuntimeException('Der aktive Datenspeicher ist nicht eindeutig festgestellt.');
+        }
+
+        $resolved = $this->checkReference($base, $config['ref_type'], $config['ref_name']);
+        if (!$resolved['available'] || !hash_equals($pin, $resolved['commit'])) {
+            throw new \RuntimeException('Die konfigurierte Repository-Referenz zeigt nicht auf den freigegebenen Zielcommit.');
+        }
+        $ref = ($config['ref_type'] === 'branch' ? 'refs/heads/' : 'refs/tags/') . $config['ref_name'];
+        $directory = $this->privateDirectory() . '/.core-check-' . bin2hex(random_bytes(12));
+        if (!mkdir($directory, 0700)) {
+            throw new \RuntimeException('Die private Update-Zwischenablage konnte nicht erstellt werden.');
+        }
+        try {
+            ($this->git)(['init', '--bare', '--template=', $directory], false);
+            $fetch = ['-C', $directory, 'fetch', '--no-tags', '--no-recurse-submodules', '--depth=1', REPOSITORY_URL];
+            $verified = ['-C', $directory, 'rev-parse', '--verify', 'FETCH_HEAD^{commit}'];
+            ($this->git)([...$fetch, $base], true);
+            if (trim(($this->git)($verified, false)) !== $base) {
+                throw new \RuntimeException('Der Ausgangsstand stammt nicht aus der erlaubten offiziellen Quelle.');
+            }
+            ($this->git)([...$fetch, $ref], true);
+            if (trim(($this->git)($verified, false)) !== $pin) {
+                throw new \RuntimeException('Der freigegebene Zielcommit hat sich während des Abrufs geändert.');
+            }
+            $diff = ($this->git)(['-C',$directory,'diff-tree','--no-commit-id','--name-status',
+                '-r','-z','--no-renames',$base,$pin], false);
+            $manifest = ($this->git)(['-C',$directory,'show',$pin . ':core-update.json'], false);
+            if (strlen($manifest) > 16384) {
+                throw new \RuntimeException('Die Kompatibilitätsfreigabe überschreitet das Limit.');
+            }
+            $path = AtomicCorePatch::compatiblePath($manifest, $diff, $base, $backend['driver']);
+            foreach ([$base, $pin] as $revision) {
+                $tree = ($this->git)(['-C',$directory,'ls-tree',$revision,'--',$path], false);
+                if (!preg_match('/\A100644 blob [0-9a-f]{40,64}\t' . preg_quote($path, '/') . '\n\z/D', $tree)) {
+                    throw new \RuntimeException('Die Programmdatei ist kein erlaubter regulärer Git-Dateieintrag.');
+                }
+            }
+            return [
+                'base'=>$base, 'target'=>$pin, 'path'=>$path,
+                'old'=>($this->git)(['-C',$directory,'show',$base . ':' . $path], false),
+                'new'=>($this->git)(['-C',$directory,'show',$pin . ':' . $path], false),
+            ];
+        } finally {
+            $this->removePrivateTemporaryRepository($directory);
+        }
+    }
+
+    private function removePrivateTemporaryRepository(string $directory): void
+    {
+        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(
+            $directory, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST);
+        foreach ($files as $item) {
+            $path = $item->getPathname();
+            $ok = $item->isDir() && !$item->isLink() ? @rmdir($path) : @unlink($path);
+            if (!$ok) {
+                throw new \RuntimeException('Eine private Update-Zwischenablage konnte nicht entfernt werden.');
+            }
+        }
+        if (!@rmdir($directory)) {
+            throw new \RuntimeException('Die private Update-Zwischenablage konnte nicht entfernt werden.');
+        }
     }
 
     private function runGit(array $arguments, bool $remote): string
@@ -294,7 +423,7 @@ final class UpdateChecker
         ];
         if ($remote) { $env['GIT_CEILING_DIRECTORIES'] = $this->root; }
         $command = array_merge([
-            'git', '-c', 'credential.helper=', '-c', 'http.followRedirects=false',
+            'git', '-c', 'core.fsmonitor=false', '-c', 'credential.helper=', '-c', 'http.followRedirects=false',
             '-c', 'http.lowSpeedLimit=100', '-c', 'http.lowSpeedTime=15',
             '-c', 'protocol.allow=never', '-c', 'protocol.https.allow=always',
         ], $arguments);
@@ -339,12 +468,12 @@ function checkForUpdate(): array
     return (new UpdateChecker(dirname(__DIR__)))->check();
 }
 
-function applyUpdate(array $options): array
+function applyUpdate(): array
 {
-    return (new UpdateChecker(dirname(__DIR__)))->unavailable('apply');
+    return (new UpdateChecker(dirname(__DIR__)))->apply();
 }
 
 function rollbackUpdate(string $backupId): array
 {
-    return (new UpdateChecker(dirname(__DIR__)))->unavailable('rollback');
+    return (new UpdateChecker(dirname(__DIR__)))->rollback($backupId);
 }

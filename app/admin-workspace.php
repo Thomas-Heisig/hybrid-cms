@@ -31,7 +31,7 @@ function adminWorkspaceSection(array $query, mixed $action): string
         'export-backup', 'validate-backup', 'restore-backup',
         'export-zip-backup', 'validate-zip-backup', 'restore-zip-backup' => 'sicherung',
         'install-plugin', 'enable-plugin', 'disable-plugin', 'remove-plugin' => 'erweiterungen',
-        'check-update' => 'updates',
+        'check-update', 'apply-core-patch', 'rollback-core-patch' => 'updates',
         default => null,
     };
     if ($fromAction !== null) {
