@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace HybridCms\ClassicTopics;
 
+require_once __DIR__ . '/classic-pages.php';
+
 use HybridCms\Content\StructuredItem;
 use HybridCms\Content\StructuredType;
 
@@ -40,7 +42,7 @@ function withAssignment(array $row, array $snapshot): array
     unset($row[FIELD]);
     $assignment = assignment($snapshot);
     if ($assignment !== null) { $row[FIELD] = $assignment; }
-    return $row;
+    return \HybridCms\ClassicPages\withSelection($row, $snapshot);
 }
 
 /** @return array<string,string> */

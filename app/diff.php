@@ -46,6 +46,11 @@ function diffVersions(array $a, array $b): array
     if ($beforeTopics !== $afterTopics) {
         $changes['classic_topics'] = ['before' => $beforeTopics, 'after' => $afterTopics];
     }
+    $beforePages = $a['classic_parent_pages'] ?? null;
+    $afterPages = $b['classic_parent_pages'] ?? null;
+    if ($beforePages !== $afterPages) {
+        $changes['classic_parent_pages'] = ['before' => $beforePages, 'after' => $afterPages];
+    }
     $beforeRelations = json_encode($a['relations'] ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     $afterRelations = json_encode($b['relations'] ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     if ($beforeRelations !== $afterRelations) {
@@ -64,7 +69,7 @@ function changeSummary(array $before, array $after): string
     $labels = [
         'title' => 'Titel', 'slug' => 'Adresse', 'excerpt' => 'Kurztext', 'body' => 'Text',
         'type' => 'Inhaltstyp', 'status' => 'Sichtbarkeit', 'body_format' => 'Textformat',
-        'relations' => 'Beziehungen', 'classic_topics' => 'Themenzuordnung',
+        'relations' => 'Beziehungen', 'classic_topics' => 'Themenzuordnung', 'classic_parent_pages' => 'Seitenzuordnung',
     ];
     $diff = diffVersions($before, $after);
     $names = [];

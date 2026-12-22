@@ -20,6 +20,12 @@ Der Befehl ist für JSON ebenfalls sicher wiederholbar. Bestehende Legacy-Seiten
 
 `belongsTo` verknüpft Inhalte mit Themen, `references` mit Referenzen, `partOf` mit Projekten oder Kapiteln, `cites` mit Quellen und `relatedTo` mit beliebigen strukturierten Datensätzen. Der Editor zeigt auch Beziehungen zu zurückgezogenen Zielen samt Hinweis an.
 
+## Klassische Beiträge auf Seiten anzeigen
+
+Unter **Seiten & Beiträge → Beitrag auf Seiten anzeigen** lassen sich einem Beitrag mehrere vorhandene Seiten per ID zuordnen. Das ist unabhängig von der Themenzuordnung. Unter **Projektvorgabe verwenden** ist die Standardzuordnung des jeweiligen Projekts aktiv (im neutralen CMS ohne Vorgabe). **Seiten manuell auswählen** ohne Eintrag entfernt alle Zuordnungen. Eine gespeicherte Arbeitsfassung ändert die öffentliche Zuordnung noch nicht.
+
+Veröffentlichte Seiten listen ihre zugeordneten veröffentlichten Beiträge; Beiträge verlinken nur auf veröffentlichte Seiten. Zieht die Redaktion einen Beitrag oder eine Seite zurück, verschwindet deren Verlinkung, bis der Inhalt erneut veröffentlicht wird. Zuordnungen bleiben in Fassungen und portablen Sicherungen erhalten. Eine ältere Fassung wiederherzustellen ändert zunächst nur den Entwurf.
+
 ## Öffentliche Ausgaben
 
 - `/topics.php` und `/topics.php?slug=mein-thema` zeigen veröffentlichte Themen und Inhalte.
