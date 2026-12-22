@@ -53,6 +53,31 @@ Diese Aufgaben ergänzen die CMS-Nummern. Die zugehörigen Einträge im Funktion
 
 **Umgesetzt:** CMS-01 und CMS-02 bilden den redaktionellen Freigabe-Workflow. CMS-03 ergänzt darauf aufbauend strukturierte Typen, Themen und ID-Beziehungen.
 
+## Gestaltung: Profile, Seitentypen und Bedienung
+
+Ein Theme steuert das Aussehen. Ein Seitenprofil entscheidet zusätzlich, welche
+Bausteine und Verhaltensweisen eine Seite braucht. Inhalte und Installationsdaten
+sind davon getrennt. Die erste Abnahme erfolgt mit fiktiven Daten und vergleicht
+sichtbare Geometrie, Typografie und Bedienabläufe, nicht nur Farbcodes.
+
+### P0 · Referenzprofile und Redaktion
+
+- [ ] **Klartext · Analysen und Zahlen.** Kühle Papierpalette; Arial/System-Sans für Navigation und Überschriften, Georgia für längere Abschnitte und Akzente. Getrennte Vorlagen für Start, Langtext mit Seiten-Inhaltsverzeichnis, Chronologie, Wiki und Rechner. **Abnahme:** am Desktop klare zweispaltige Lesefläche und konstante Menüpositionen, auf 320/390 px keine Überlagerung mit Fußleiste; Rechner hat eine eigene URL, bedienbare Formularfelder sowie klar benannte Annahmen, Quellen und Ergebnisse.
+- [ ] **Werkbuch · Portfolio und Wissen.** Systemschrift und Georgia, ruhiges Hellgrau/Petrol, geteiltes Hero, Themenkarten und Portfolio, Bibliotheksfenster mit Kapitelnavigation. **Abnahme:** echte Kapiteladressen, aktuelles Kapitel markiert, Inhaltsübersicht auf Mobilgeräten einklappbar; Kapitelwechsel verändert weder Seitengliederung noch ungewollt den Scrollstand. Tastatur und einfache Links funktionieren ohne JavaScript. Keine Projekte oder Inhalte werden vom Theme mitgeliefert.
+- [ ] **Expert-Werkzeuge im gewählten Theme.** Einstellungen für Farben, Schrift, Größen/Abstände, Fenster/Raster, Navigation/Fußzeile, Medien/Bewegung nach Rubriken gruppieren und zunächst schließen. Auswahl oder Vorschau allein speichert nichts; Theme-Vorgaben und eigene Werte bleiben je Theme getrennt. **Abnahme:** A anpassen, B wählen, zu A zurück; eigene Werte bleiben, bis explizit gespeichert bzw. bewusst zurückgesetzt wird. Prüfung mit Tastatur, Touch und ohne JavaScript.
+- [ ] **Dauerhafte Design-Tokens.** Bausteine für Schriftgrößen/Zeilenhöhe, Absatzbreite, Farbe/Kontrast, Abstände, Fokus, Radien, Medien und Layout für Desktop und Mobil. Schriften nur lokal mit dokumentierter Lizenz oder aus dem System; bei Nichtverfügbarkeit stabile Ersatzschrift. Druckdarstellung, 200 % Zoom und Hochkontrast ohne abgeschnittene Inhalte prüfen.
+
+### P1 · 2027‑NG und optionale Varianten
+
+- [ ] **2027‑NG · Modernes Editorial.** Bestehenden Stil erhalten und um wiederverwendbare Lesefenster, asymmetrische Einstiege, Magazinraster und Rahmen ergänzen. Expressive Überschriften/Antiqua als Akzent; Fließtext bleibt ruhig. Keine eingebackenen Schriftbilder statt echter Überschriften. **Abnahme:** visuell gewichtete Desktop-Raster kollabieren auf Mobil in tatsächlicher Lesereihenfolge. Alle Links bleiben erreichbar.
+- [ ] **Pixelgarten** (sanfte Retrofarben), **Analogspur** (ruhige analoge Textur) und **Rahmenmagazin** (gerahmtes Editorial-Raster) als klar benannte, optionale Varianten. Keine Blinkeffekte, Unschärfe nur außerhalb von Text und keine bewegten Inhalte als Pflicht. **Abnahme:** ausreichender Kontrast, klarer Tastaturfokus, reduzierte Bewegung, Touch-Ziele und verlässlicher Rückweg zum Standard.
+- [ ] **Konsistente Navigation, hilfreiche Bewegung und Geschwindigkeit.** Stabile Kopf-/Fußnavigation mit Mobilmenü, Sprungmarken und konsistenter Hilfe. Lesefenster und Menüs bleiben bei kurzen Viewports/Zoom benutzbar. Nur zweckgebundene Animationen; ausgeschaltete Bewegung und sparsame statische Darstellung als echte Alternativen, keine Layout-Sprünge oder ungefragt geladenen Grafikruntimes. Mit repräsentativen Seiten auf kleinem Gerät und langsamer Verbindung prüfen.
+
+### P2 · Optionale dialogorientierte Funktionen
+
+- [ ] **Anliegen-Suche mit Quellen und Rückweg.** Zuerst lokale Suche in veröffentlichten Inhalten und direkte Links zu echten Zielen. Optionale KI nur nach ausdrücklicher Aktivierung: Herkunft und Grenzen der Antwort, klarer Datenfluss, keine privaten Entwürfe oder personenbezogenen Daten; keine automatisch ausgeführten Änderungen. Normale Navigation und Suche bleiben verfügbar.
+- [ ] **Kontextbezogene Module statt unvorhersehbarer Oberfläche.** KI oder Regeln dürfen geprüfte Inhalte/Module vorschlagen, aber keine Menüpunkte verschieben, verschwinden lassen oder redaktionelle Freigabe umgehen. Experimentelle Grafikfunktionen nur optional und mit einer gleichwertigen Darstellung ohne Spezialhardware. Keine Nutzerverfolgung für die Aktivierung.
+
 ## Vollständiger Funktionskatalog
 
 ## 1. Content-Modellierung & Redaktion
