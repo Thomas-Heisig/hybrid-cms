@@ -50,6 +50,36 @@ Die Redaktion verweigert Anmeldungen ohne HTTPS. Das Sitzungs-Cookie setzt `Secu
 
 Nur `public/` darf der Dokumentenstamm sein. `app/`, `bin/` und `var/` bleiben außerhalb. Datenbank, Medien, Anmeldedaten und Sicherungen nicht in Git einchecken. Vor Veröffentlichung pro Site u. a. TLS, Redaktion/Backups und Rechtstexte prüfen. Dieser Starter liefert noch keine fertige Multisite-, Rollen- oder Audit-Verwaltung.
 
+## Gemeinsamer CMS-Kern und getrennte Website-Daten
+
+Lokal und online soll derselbe freigegebene PHP-Programmstand laufen. Pro
+Installation bleiben Website-Konfiguration, echte Inhalte, Medien,
+Datenbank und Zugangsdaten separat. In den öffentlichen Core gehören
+nur wiederverwendbare Funktionen und fiktive Beispiele. Die statische
+Demo ist kein Ersatz für die PHP-Redaktion oder deren Abnahme.
+
+Ein Programmupdate ersetzt keine Inhalte. Inhalte werden bewusst und
+getrennt importiert; eine Wiederherstellung ist ein eigener Vorgang.
+Vor einem Release dieselbe PHP-Anwendung auf einem neutralen Testbestand
+und zusätzlich mit einer Kopie der betroffenen Installation prüfen, ohne
+deren laufenden Datenbestand oder Zugangsdaten zu veröffentlichen.
+
+Die Prüfung im Git-Checkout meldet Site-Namen in versionierten Core-Pfaden
+und Textdateien, ohne Dateiinhalte auszugeben oder Dateien zu verändern.
+Im abgeleiteten Repository begrenzt `--lock` sie auf das `blobs`-Register
+der gemeinsamen Dateien. Ohne Lock werden `app/`, `bin/`, `config/`,
+`docs/features/` und `public/` geprüft. Es zählt der Commit, nicht die
+unversionierte Arbeitskopie.
+
+```sh
+python tools/check-core-boundary.py --forbid beispielprojekt
+python tools/check-core-boundary.py --forbid beispielprojekt --lock config/hybrid-core.lock.json
+```
+
+Exit-Status: `0` ohne Treffer, `1` bei Projektbezügen, `2` bei einem
+Prüffehler. Die Prüfung ergänzt den Paket- und Funktionsabgleich; sie ist
+kein Nachweis für das Verhalten auf dem Host.
+
 ## Eigene Gestaltung der öffentlichen Website
 
 Optional kann eine PHP-Installation ihre eigenen Regeln als echte Datei
