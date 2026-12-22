@@ -276,8 +276,7 @@ function validateItem(array $item): void
          trim($item['creator']) === '' || trim($item['license']) === '')) {
         throw new StorageException('CMS-09-Bildmetadaten sind unvollständig.');
     }
-    if ($item['status'] === 'published' && unresolvedArchiveRights($item['creator'], $item['license']) &&
-        !adoptedArchiveItem($item)) {
+    if ($item['status'] === 'published' && unresolvedArchiveRights($item['creator'], $item['license'])) {
         throw new StorageException('Ein Archivmedium mit ungeprüften Rechten darf nicht veröffentlicht sein.');
     }
     safeRelativePath($item['path']);
