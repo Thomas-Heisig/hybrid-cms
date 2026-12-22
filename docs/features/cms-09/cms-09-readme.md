@@ -25,18 +25,24 @@ Urheberschaft bleibt sichtbar.
 ## Dateigrenzen und Varianten
 
 - Upload: höchstens 8 MiB je Datei.
-- Gesamtbestand: standardmäßig höchstens 16 MiB für Originale und Varianten.
-  Betreiber können in der PHP-Prozessumgebung ausdrücklich `CMS_MEDIA_LIBRARY_PROFILE=archive`
-  setzen. Nur der genaue Wert `archive` aktiviert 128 MiB. Leere oder andere Werte
-  belassen 16 MiB. Das 8-MiB-Limit pro Datei und die Bildgrößenprüfung bleiben bestehen.
-- Browser-Sicherungen bleiben bei höchstens 16 MiB Mediendaten und 32 MiB
-  eingelesenem JSON. Größere Sicherungen nur lokal per CLI mit Archivprofil
-  und endlichem PHP-`memory_limit` von mindestens 1024 MiB exportieren und
-  in eine bestätigte leere Zielinstanz einlesen. CLI-Beispiele:
-  `php -d memory_limit=1024M bin/export-backup.php backup.json` und
-  `php -d memory_limit=1024M bin/import-backup.php backup.json --confirm-empty-target`.
-  Das Archivprofil in Webserver, CLI und geplanten Jobs konsistent setzen.
-  Ein großes Archiv-Backup ist nicht für die Wiederherstellung per Browser gedacht.
+- Gesamtbestand für Originale und Varianten: standardmäßig höchstens 16 MiB.
+  Unter 64-Bit-PHP aktiviert `CMS_MEDIA_LIBRARY_PROFILE=archive` bis zu 1 GiB
+  (1024 MiB), `large-archive` bis zu 2.000.000.000 Byte. Unter 32-Bit-PHP
+  bleiben beide Archivprofile bei 128 MiB. Leere oder andere Werte wählen
+  das Standardprofil. Einzeldatei- und Bildgrößenprüfungen bleiben unverändert.
+- ZIP-Vollsicherung: höchstens 256 MiB im Standardprofil (und auf 32-Bit-PHP),
+  1.200.000.000 Byte mit `archive` bzw. 2.100.000.000 Byte mit
+  `large-archive` (64-Bit-PHP). Medien werden dateiweise verarbeitet;
+  der separate Grenzwert für den Bestand gilt zusätzlich. Den
+  [fortsetzbaren ZIP-Upload](../cms-06/wiederherstellung-grosse-archive.md)
+  und die Wiederherstellung vor dem ersten Einsatz mit einer getrennten
+  Kopie prüfen. Ausreichend privaten Speicher für Sicherung und Zwischendateien vorsehen.
+- JSON-Sicherungen behalten ihre separaten Grenzen (16 MiB Binärmedien im
+  Browser, auch mit Archivprofil). Die CLI erlaubt mit `archive` und einem
+  ausreichend großen, endlichen PHP-`memory_limit` von mindestens 1024 MiB
+  weiterhin höchstens 128 MiB Binärmedien. Für einen darüber liegenden
+  Bestand ZIP statt JSON wählen. Das gewählte Profil in Webserver,
+  CLI und geplanten Jobs konsistent setzen.
 - Bildvarianten: `thumbnail` bis 320×320, `medium` bis 1280×1280 und `large`
   bis 1920×1920 Pixel. Bilder werden nicht vergrößert.
 - Unterstützt werden JPEG, PNG, GIF, WebP und PDF. Bilder dürfen höchstens
