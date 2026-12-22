@@ -82,6 +82,8 @@ kein Nachweis für das Verhalten auf dem Host.
 
 ## Eigene Gestaltung der öffentlichen Website
 
+[Gestaltungsvorlagen](docs/features/design/gestaltungsvorlagen.md) bieten zwei optionale visuelle Einstiege, **Klartext** und **Werkbuch**, sowie den unveränderten Standard. Die Auswahl bleibt in der lokalen PHP-Installation; die Handbuchseite dokumentiert die getrennten Funktionsprofile und deren Ausbaustufen.
+
 Optional kann eine PHP-Installation ihre eigenen Regeln als echte Datei
 `public/assets/site.css` ablegen. Das CMS bindet sie nach
 `public/assets/public.css` ein, ohne den gemeinsamen Programmcode zu ändern.
