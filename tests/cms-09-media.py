@@ -451,6 +451,11 @@ def run_test(backend, php):
                   and headers.get("Content-Disposition", "").startswith("attachment;")
                   and "filename*=UTF-8''fixture.pdf" in headers.get("Content-Disposition", ""),
                   "Published PDF download headers or bytes are incorrect.")
+            (home / "app" / "site-theme.php").write_text(
+                "<?php function hybridCmsSiteImageDetailsUrl(array $block): ?string {"
+                "return 'bilddetails.php?medium=' . (int)$block['media_id']; }",
+                encoding="utf-8",
+            )
             rendered = run(
                 php,
                 home,
@@ -460,7 +465,9 @@ def run_test(backend, php):
                 str(pdf_id),
                 env=env,
             )
+            detail_link = f'href="bilddetails.php?medium={image_id}"'
             check('alt="Fixture image"' in rendered and "CMS test" in rendered
+                  and detail_link in rendered
                   and f'href="media.php?id={pdf_id}&amp;variant=original"' in rendered,
                   "Classic content did not render media metadata or the PDF download link.")
             decorative = run(
@@ -469,8 +476,8 @@ def run_test(backend, php):
                 str(image_id), env=env,
             )
             check('alt=""' in decorative and "CMS test" in decorative and "srcset=" in decorative
-                  and f"media.php?id={image_id}" in decorative,
-                  "Decorative media did not use controlled variants or retain its credit.")
+                  and f"media.php?id={image_id}" in decorative and detail_link not in decorative,
+                  "Decorative media did not use controlled variants, retain its credit, or stay unlinked.")
 
             perform_action(client, "withdraw-media", image_id, 2)
             status, body, _ = request_bytes(client, f"/media.php?id={image_id}&variant=medium")
@@ -482,6 +489,12 @@ def run_test(backend, php):
             )
             check("media:" not in decorative and "media.php" not in decorative and "CMS test" not in decorative,
                   "Decorative output exposed withdrawn media.")
+            withdrawn = run(
+                php, home, "-r",
+                'require "app/starter.php"; echo renderBody("![Inline](media:" . $argv[1] . ")", "structured");',
+                str(image_id), env=env,
+            )
+            check(not withdrawn.strip(), "The site adapter exposed withdrawn media.")
 
         backup = Path(directory) / "media-backup.json"
         run(php, home, "bin/export-backup.php", str(backup), env=env)

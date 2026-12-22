@@ -17,6 +17,8 @@ from urllib.request import build_opener, HTTPCookieProcessor, HTTPRedirectHandle
 ROOT = Path(__file__).resolve().parents[1]
 PIXEL = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGOQCEn+DwADJgHPt+ClDQAAAABJRU5ErkJggg==")
 IMAGE = "assets/images/beispiel.png"
+ARCHIVE_IMAGE = "assets/beispiel-archiv/alt.png"
+UNREGISTERED_IMAGE = "assets/fremdarchiv/anders.png"
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -34,6 +36,10 @@ def case(driver):
         image_file.parent.mkdir(parents=True, exist_ok=True)
         image_file.write_bytes(PIXEL)
         (image_file.parent / "kein-bild.png").write_text("Kein Bild", encoding="utf-8")
+        for source in (ARCHIVE_IMAGE, UNREGISTERED_IMAGE):
+            target = root / "public" / source
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(PIXEL)
         subprocess.run(["php", "bin/setup.php", "Fiktive Redaktion", driver], cwd=root, check=True)
         password = "Synthetic-fixture-only!"
         subprocess.run(["php", "bin/set-password.php"], cwd=root, check=True,
@@ -123,6 +129,44 @@ def case(driver):
             code, _, blocked_live_edit = request(editor, path, {**edit, "version": "2", "title": "Nicht freigeben"})
             assert code == 422 and "Nicht freigeben" in blocked_live_edit
             assert request(anonymous, "index.php?seite=zugang")[2] == page
+
+            # Existing raster files are not enough: only the fixed deployment adapter
+            # can extend the ordinary public path allowlist in editor and data validation.
+            archive_item = {**item, "slug": "bildarchiv-neutral", "title": "Archivbild",
+                            "body": "![Historische Aufnahme](" + ARCHIVE_IMAGE + ")"}
+            code, _, denied = request(editor, "admin.php", archive_item)
+            assert code == 422 and "Die Bildangabe ist ungültig." in denied
+            assert request(anonymous, "index.php?seite=bildarchiv-neutral")[0] == 404
+
+            (root / "app" / "site").mkdir(exist_ok=True)
+            (root / "app" / "site" / "image-roots.php").write_text(
+                "<?php return ['beispiel-archiv', '../fremdarchiv', 'beispiel-archiv/unterordner'];",
+                encoding="utf-8",
+            )
+            (root / "app" / "site-theme.php").write_text(
+                "<?php function hybridCmsSiteImageDetailsUrl(array $block): ?string {"
+                "return ($block['src'] ?? '') === 'assets/beispiel-archiv/alt.png'"
+                " ? 'bilddetails.php?bild=1&seite=2' : 'https://example.test/'; }",
+                encoding="utf-8",
+            )
+            wrong = {**archive_item, "body": "![Anderes Bild](" + UNREGISTERED_IMAGE + ")"}
+            code, _, denied = request(editor, "admin.php", wrong)
+            assert code == 422 and "Die Bildangabe ist ungültig." in denied
+            subprocess.run(
+                ["php", "-r", r"""require 'app/content-model.php';
+                exit(HybridCms\Content\validStructuredImage($argv[1])
+                    && !HybridCms\Content\validStructuredImage($argv[2])
+                    && !HybridCms\Content\validStructuredImage('assets/beispiel-archiv/../anders.png')
+                    ? 0 : 1);""", ARCHIVE_IMAGE, UNREGISTERED_IMAGE],
+                cwd=root, check=True,
+            )
+            archive_item["body"] += "\n\n!{decorative}(" + ARCHIVE_IMAGE + ")\n\n![Weiteres Bild](" + IMAGE + ")"
+            assert request(editor, "admin.php", archive_item)[0] == 303
+            code, _, archive = request(anonymous, "index.php?seite=bildarchiv-neutral")
+            detail = 'href="bilddetails.php?bild=1&amp;seite=2"'
+            assert code == 200 and archive.count(detail) == 1 and 'href="https://example.test/"' not in archive
+            assert f'src="{ARCHIVE_IMAGE}" alt="Historische Aufnahme"' in archive
+            assert f'src="{ARCHIVE_IMAGE}" alt="" data-a11y-purpose="decorative"' in archive
 
             clear = "Unformatierter Text · äüß 😀\n# Kein H2\n![](" + IMAGE + ")"
             assert request(editor, path, {**edit, "version": "2", "body_format": "plain", "body": clear})[0] == 303

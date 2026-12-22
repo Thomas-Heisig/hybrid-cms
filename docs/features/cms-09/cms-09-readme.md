@@ -140,3 +140,22 @@ optionalen Angaben bleiben im Fassungsverlauf und in CMS-06-Backups erhalten.
 ## Übersicht, Sortierung und Darstellung
 
 Die Medienübersicht zählt veröffentlichte Medien, Entwürfe und Einträge mit zu prüfenden Rechten. Filter, Suche, Sortierung und die Auswahl zwischen Raster und Liste werden gemeinsam angewandt und funktionieren ohne JavaScript. Diese Ansichten ändern weder Metadaten noch Sichtbarkeit eines Bildes. Die Anzeige ersetzt keine Freigabe und importiert kein Projektbildarchiv.
+
+
+## Bestehende öffentliche Bildordner
+
+Ohne Website-Adapter bleibt `public/assets/images/` der einzige Ordner für
+direkte lokale Rasterbilder; verwaltete Medien behalten ihre separate
+Veröffentlichungsprüfung. Ein fest installierter Adapter
+`app/site/image-roots.php` kann eine Liste von höchstens acht zusätzlichen
+Ordnernamen unmittelbar unter `public/assets/` liefern, etwa
+`<?php return ['altbestand'];`. Nur Namen, keine Pfade, Unterordner, URLs
+oder Muster. Die Freigabe prüft weiterhin, ob die Bilddatei vorhanden ist und
+zum angegebenen Rasterformat passt. Import, Redaktionsoberfläche und
+Datenpakete können diesen Adapter nicht konfigurieren.
+
+Für informative Bilder kann der installierte Website-Adapter
+`hybridCmsSiteImageDetailsUrl(array $block): ?string` aufrufen lassen. Er liefert
+nur eine relative Detailadresse mit Query-String oder `null`. Der gemeinsame
+Renderer erzeugt Link und Bild; dekorative und unveröffentlichte verwaltete
+Bilder werden nicht verlinkt.

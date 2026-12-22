@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CSS = ("assets/public.css",)
 RUNTIME = (
     "app/bootstrap.php", "app/format.php", "app/page-blocks.php", "app/opening-hours.php", "app/visibility.php", "app/content-model.php", "app/chronology.php", "app/research.php",
+    "app/local-image-paths.php",
     "app/storage.php", "app/media-storage.php", "app/media.php", "app/library.php",
     "app/relations.php", "app/plugins.php", "app/starter.php", "app/preview.php",
     "app/versions.php", "app/classic-topics.php", "app/classic-pages.php", "app/diff.php", "app/redirects.php",
