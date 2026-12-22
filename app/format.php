@@ -211,7 +211,7 @@ function renderDocumentLocalImage(array $block): string
         $id = hybridCmsSiteManagedLocalImageId($block['src']);
         if ($id !== null) {
             return is_int($id) && $id > 0 && $id <= 999999999
-                ? renderDocumentManagedImage(['media_id'=>$id, 'decorative'=>$block['purpose'] === 'decorative'])
+                ? renderDocumentManagedImage(['kind'=>'media-image', 'media_id'=>$id, 'decorative'=>$block['purpose'] === 'decorative'])
                 : '';
         }
     }
