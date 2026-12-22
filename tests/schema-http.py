@@ -306,6 +306,56 @@ def check_project_theme_adapter(site: Path, env: dict[str, str], assets: Path) -
     )
 
 
+def check_design_presets(site: Path, env: dict[str, str], assets: Path, expected_csp: str) -> None:
+    for key in ("klartext", "werkbuch"):
+        filename = f"design-{key}.css"
+        shutil.copyfile(ROOT / "public" / "assets" / filename, assets / filename)
+    config = site / "var" / "design-preset.json"
+
+    def probe(key: str | None):
+        def check(base: str, home: str, headers: Message) -> str:
+            detail, article, _ = request(base, "/index.php?seite=oeffentlich&theme=../fremd")
+            assert detail == 200 and request(base, "/var/design-preset.json")[0] == 404
+            for html in (home, article):
+                body = re.search(r'<body class="([^"]+)"', html)
+                assert body is not None
+                expected = "theme-stone starter theme-fantasy" + (f" design-{key}" if key else "")
+                assert body.group(1) == expected, body.group(1)
+                expected_styles = ["public.css", "site.css", "theme-fantasy.css", "theme-detail.css"]
+                if key:
+                    expected_styles.insert(1, f"design-{key}.css")
+                assert re.findall(r'<link rel="stylesheet" href="assets/([^"]+)"', html) == expected_styles
+            if key:
+                css_status, css, css_headers = request(base, "/assets/design-" + key + ".css")
+                assert css_status == 200 and css_headers.get_content_type() == "text/css"
+                assert f"body.starter.design-{key}" in css
+            assert headers["Content-Security-Policy"] == expected_csp
+            return expected_csp
+        return check
+
+    run_server(site, env, probe(None))
+    config.write_text(json.dumps({"schema": 1, "preset": "klartext"}), encoding="utf-8")
+    run_server(site, env, probe("klartext"))
+    run_server(site, dict(env, CMS_DESIGN_PRESET="werkbuch"), probe("werkbuch"))
+    run_server(site, dict(env, CMS_DESIGN_PRESET="standard"), probe(None))
+    run_server(site, dict(env, CMS_DESIGN_PRESET="../werkbuch"), probe("klartext"))
+    config.write_text(json.dumps({"schema": 1, "preset": "werkbuch", "css": "https://example.test/"}), encoding="utf-8")
+    run_server(site, env, probe(None))
+    config.write_text(json.dumps({"schema": 2, "preset": "werkbuch"}), encoding="utf-8")
+    run_server(site, env, probe(None))
+    config.write_text("x" * 513, encoding="utf-8")
+    run_server(site, env, probe(None))
+    if os.name != "nt":
+        config.unlink()
+        source = site / "var" / "linked-preset.json"
+        source.write_text(json.dumps({"schema": 1, "preset": "werkbuch"}), encoding="utf-8")
+        config.symlink_to(source)
+        run_server(site, env, probe(None))
+        config.unlink()
+    (assets / "design-werkbuch.css").unlink()
+    run_server(site, dict(env, CMS_DESIGN_PRESET="werkbuch"), probe(None))
+
+
 def check_favicon(base: str, home: str, headers: Message, expected: tuple[str, str] | None) -> str:
     status, article, _ = request(base, "/index.php?seite=oeffentlich")
     assert status == 200
@@ -415,6 +465,7 @@ def main() -> None:
         env = dict(os.environ)
         env.pop("CMS_PUBLIC_BASE_URL", None)
         env.pop("CMS_PUBLIC_RELEASE_ID", None)
+        env.pop("CMS_DESIGN_PRESET", None)
         subprocess.run(["php", "bin/setup.php", "Beispielredaktion", driver], cwd=site, env=env,
                        check=True, timeout=20)
         fixture = """
@@ -503,6 +554,7 @@ def main() -> None:
         style.write_text("body{color:inherit}", encoding="utf-8")
         run_server(site, env, lambda base, home, headers: check_site_stylesheet(base, home, headers, True))
         check_project_theme_adapter(site, env, asset_dir)
+        check_design_presets(site, env, asset_dir, original_csp)
         check_site_favicon_adapter(site, env, original_csp)
     print(f"JSON-LD HTTP checks passed ({driver}).")
 
