@@ -207,6 +207,14 @@ function documentImageDetailsLink(string $url, string $alt, string $image): stri
 
 function renderDocumentLocalImage(array $block): string
 {
+    if (function_exists('hybridCmsSiteManagedLocalImageId')) {
+        $id = hybridCmsSiteManagedLocalImageId($block['src']);
+        if ($id !== null) {
+            return is_int($id) && $id > 0 && $id <= 999999999
+                ? renderDocumentManagedImage(['media_id'=>$id, 'decorative'=>$block['purpose'] === 'decorative'])
+                : '';
+        }
+    }
     $image = '<img src="' . h($block['src']) . '" alt="' . h($block['alt']) .
         '" data-a11y-purpose="' . h($block['purpose']) . '">';
     $link = $block['purpose'] === 'decorative' ? null : documentImageDetailsUrl($block);

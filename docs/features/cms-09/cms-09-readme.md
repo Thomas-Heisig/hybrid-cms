@@ -192,3 +192,16 @@ bestätigen. Der Adapter muss das Redaktionsrecht selbst prüfen, nicht
 lediglich das Vorhandensein einer Sitzung. Ohne Adapter bleibt die normale
 CMS-Authentifizierung unverändert; die öffentliche Route liefert nur
 veröffentlichte Medien aus.
+
+Bei einer bestehenden öffentlichen Bildsammlung darf ein fest installierter
+Adapter `hybridCmsSiteManagedLocalImageId($pfad)` einen bereits übernommenen
+Bildpfad in die Medienbibliothek auflösen. Sobald ein Pfad übernommen ist,
+gilt nur deren Freigabe. Bei einem Entwurf oder zurückgezogenen Eintrag wird
+nicht auf die frühere öffentliche Datei ausgewichen. Der Adapter ist keine
+Datei-Migration und ersetzt nicht das Entfernen alter öffentlicher Kopien.
+
+Optionale Archivzuordnungen und Bildnachweise bleiben in Sicherungen erhalten.
+Sie weisen keine Nutzungsrechte nach: Ungeprüfte Rechte erlauben weder die
+Veröffentlichung noch die Wiederherstellung eines entsprechend als
+veröffentlicht markierten Mediums. Vor einer tatsächlichen Übernahme müssen
+Urheberschaft und Nutzungsrechte am Original geprüft sein.

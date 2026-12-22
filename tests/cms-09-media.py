@@ -163,6 +163,25 @@ try { Media\update($store,$publish,"publish-media"); throw new LogicException("U
 catch (InvalidArgumentException) {}
 try { Media\validateItem(array_replace($item,["status"=>"published"])); throw new LogicException("Unreviewed backup accepted."); }
 catch (StorageException) {}
+$legacy = array_replace($item, [
+    "legacyArchiveId"=>7, "legacyArchiveFile"=>"assets/images/legacy.png",
+    "legacyArchiveCollection"=>"2024/01", "legacyArchiveCaption"=>"Example", "legacyArchiveCredit"=>"",
+]);
+Media\validateItem($legacy);
+try { Media\validateItem(array_replace($legacy, ["status"=>"published"])); throw new LogicException("Metadata alone bypassed archive rights."); }
+catch (StorageException) {}
+try { Media\assertMediaPublishable($legacy); throw new LogicException("Normal release bypassed archive rights."); }
+catch (InvalidArgumentException) {}
+
+$reviewedLegacy = array_replace($legacy, ["creator"=>"Reviewed author", "license"=>"Verified permission",
+    "status"=>"published"]);
+Media\validateItem($reviewedLegacy);
+Media\assertMediaPublishable($reviewedLegacy);
+try { Media\validateItem(array_replace($reviewedLegacy, ["legacyArchiveFile"=>"not-public.png"])); throw new LogicException("Invalid legacy path accepted."); }
+catch (StorageException) {}
+try { Media\validateItem(array_replace($reviewedLegacy, ["legacyArchiveId"=>null])); throw new LogicException("Partial archive metadata accepted."); }
+catch (StorageException) {}
+
 if (Media\publicItem($store,$id) !== null || Media\state($store)["revision"] !== $publish["revision"]) {
     throw new LogicException("Rejected update changed the library.");
 }
@@ -635,7 +654,8 @@ def run_test(backend, php):
                   "Published PDF download headers or bytes are incorrect.")
             (home / "app" / "site-theme.php").write_text(
                 "<?php function hybridCmsSiteImageDetailsUrl(array $block): ?string {"
-                "return 'bilddetails.php?medium=' . (int)$block['media_id']; }",
+                "return 'bilddetails.php?medium=' . (int)$block['media_id']; }"
+                f"function hybridCmsSiteManagedLocalImageId(string $source): ?int {{ return $source === 'assets/images/legacy.png' ? {image_id} : null; }}",
                 encoding="utf-8",
             )
             rendered = run(
@@ -661,7 +681,13 @@ def run_test(backend, php):
                   and f"media.php?id={image_id}" in decorative and detail_link not in decorative,
                   "Decorative media did not use controlled variants, retain its credit, or stay unlinked.")
 
+            linked_local = 'require "app/starter.php"; echo renderBody("![Original](assets/images/legacy.png)", "structured");'
+            adopted = run(php, home, "-r", linked_local, env=env)
+            check(f"media.php?id={image_id}" in adopted and "assets/images/legacy.png" not in adopted,
+                  "A deployed legacy image mapping did not use controlled image rendering.")
             perform_action(client, "withdraw-media", image_id, 2)
+            check(not run(php, home, "-r", linked_local, env=env).strip(),
+                  "A withdrawn historic image fell back to unmanaged public markup.")
             status, body, _ = request_bytes(client, f"/media.php?id={image_id}&variant=medium")
             check(status == 404 and not body, "Withdrawn image variant is still publicly accessible.")
             decorative = run(

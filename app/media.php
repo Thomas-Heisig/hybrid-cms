@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace HybridCms\Media;
 
+require_once __DIR__ . '/local-image-paths.php';
+
 use InvalidArgumentException;
 use StarterStorage;
 use StorageException;
@@ -78,6 +80,31 @@ function unresolvedArchiveRights(string $creator, string $license): bool
         $marker === mb_strtolower(trim($license), 'UTF-8');
 }
 
+const LEGACY_ARCHIVE_FIELDS = [
+    'legacyArchiveId', 'legacyArchiveFile', 'legacyArchiveCollection',
+    'legacyArchiveCaption', 'legacyArchiveCredit',
+];
+
+function validateLegacyArchive(array $item): void
+{
+    if (array_intersect(LEGACY_ARCHIVE_FIELDS, array_keys($item)) === []) { return; }
+    $id = $item['legacyArchiveId'] ?? null;
+    $legacy = $item['legacyArchiveFile'] ?? null;
+    $collection = $item['legacyArchiveCollection'] ?? null;
+    if (!is_int($id) || $id < 1 || $id > 999999999 || !str_starts_with($item['mimeType'], 'image/') ||
+        !is_string($legacy) || !\HybridCms\LocalImages\accepts($legacy) ||
+        !is_string($collection) || preg_match('~\A[0-9]{4}/(0[1-9]|1[0-2])\z~D', $collection) !== 1) {
+        throw new StorageException('CMS-09-Archivzuordnung ist ungültig.');
+    }
+    foreach (['legacyArchiveCaption', 'legacyArchiveCredit'] as $field) {
+        $text = $item[$field] ?? null;
+        if (!is_string($text) || strlen($text) > 8000 || !mb_check_encoding($text, 'UTF-8') ||
+            mb_strlen($text, 'UTF-8') > 2000) {
+            throw new StorageException('CMS-09-Archivmetadaten sind ungültig.');
+        }
+    }
+}
+
 function state(StarterStorage $store): array
 {
     $state = $store->mediaState();
@@ -126,13 +153,20 @@ function normalizeState(array $state): array
     } else {
         $state['next_version_id'] = 1;
     }
-    $itemIds = $storageKeys = [];
+    $itemIds = $storageKeys = $archiveIds = [];
     foreach ($state['items'] as $entry) {
         validateItem($entry);
         if (isset($itemIds[$entry['id']]) || isset($storageKeys[$entry['storageKey']])) {
             throw new StorageException('CMS-09-Medien-IDs oder Speicherschlüssel kommen mehrfach vor.');
         }
         $itemIds[$entry['id']] = $storageKeys[$entry['storageKey']] = true;
+        $archiveId = $entry['legacyArchiveId'] ?? null;
+        if ($archiveId !== null) {
+            if (isset($archiveIds[$archiveId])) {
+                throw new StorageException('CMS-09-Archivkennungen kommen mehrfach vor.');
+            }
+            $archiveIds[$archiveId] = true;
+        }
     }
     $versionIds = $versionNumbers = [];
     foreach ($state['versions'] as $entry) {
@@ -194,6 +228,7 @@ function validateItem(array $item): void
     if (array_key_exists('category', $item) && (!is_string($item['category']) || !isset(MEDIA_CATEGORIES[$item['category']]))) {
         throw new StorageException('CMS-09-Medienkategorie ist ungültig.');
     }
+    validateLegacyArchive($item);
     $extension = MEDIA_FILE_TYPES[$item['mimeType']];
     $image = str_starts_with($item['mimeType'], 'image/');
     if ($item['filename'] !== 'original.' . $extension ||
