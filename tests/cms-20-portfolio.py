@@ -50,6 +50,8 @@ def exercise(root, backend):
     sb, eb = setup(b, backend, "Test-Installation B", pass_b)
     site_a = entry("site-a", "www.alpha.example.test", "Alpha Werkstatt", "Alpha", "DE", "de-DE", "Werkstatt")
     site_b = entry("site-b", "www.beta.example.test", "Beta Redaktion", "Beta", "NL", "nl-NL", "Redaktion")
+    site_a["expected_release"] = "synthetic-release-a"
+    site_a["detail_pages"] = [{"path": "index.php?seite=synthetic-article", "expected_title": "Synthetic article"}]
     configure(a, [site_b, site_a])
 
     with serve(a, sa, ea, "php", "portfolio-a") as base_a, serve(b, sb, eb, "php", "portfolio-b") as base_b:
@@ -68,6 +70,13 @@ def exercise(root, backend):
         check('href="verify-sites.php"' in page and "Theme (Soll)" in page, "Operating links or theme metadata missing")
         status, filtered, _ = owner.request("site-portfolio.php?brand=Beta&market=NL&locale=nl-NL")
         check(status == 200 and "Beta Redaktion" in filtered and "Alpha Werkstatt" not in filtered, "Wrong site filter")
+        status, searched, _ = owner.request("site-portfolio.php?q=ALPHA.EXAMPLE.TEST&market=DE")
+        check(status == 200 and "Alpha Werkstatt" in searched and "Beta Redaktion" not in searched
+              and "synthetic-release-a" in searched and "1 von 2 Websites" in searched,
+              "Hostname search, market filter or release metadata incorrect")
+        status, empty, _ = owner.request("site-portfolio.php?q=Alpha&market=NL")
+        check(status == 200 and "Keine passenden Websites" in empty, "Empty query combination lost feedback")
+        check(owner.request("site-portfolio.php?q%5B%5D=anything")[0] == 200, "Malformed search broke portfolio")
         check(owner.request("site-portfolio.php", {"site": "site-b"})[0] == 405, "Write request accepted")
 
         guest_b = Browser(base_b)

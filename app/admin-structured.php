@@ -112,6 +112,7 @@ function mutate(StarterStorage $store, string $action, array $post, array &$atte
         $draft['body'] = \HybridCms\Chronology\encode($draft['body'], $draft['chronology_form']);
         unset($draft['chronology_form'], $draft['research_form']);
         $saved = $store->saveStructuredItem($id, $expected, $draft, $relations);
+        recordSiteEvent('draft-saved', $saved);
         \redirect(editorPath($saved) . '#cms03');
     }
 
@@ -132,6 +133,14 @@ function mutate(StarterStorage $store, string $action, array $post, array &$atte
     \redirect(editorPath($id) . '#cms03');
 }
 
+/** Inform trusted site code after a successful structured write. */
+function recordSiteEvent(string $event, int $id, ?string $title = null): void
+{
+    if (\function_exists('hybridCmsSiteStructuredEvent')) {
+        \hybridCmsSiteStructuredEvent($event, $id, $title);
+    }
+}
+
 function changePublication(StarterStorage $store, StructuredItem $item, int $expected, ContentStatus $status): int
 {
     if ($status === ContentStatus::published && $item->publishedVersionId !== null && $item->status === ContentStatus::published) {
@@ -140,12 +149,14 @@ function changePublication(StarterStorage $store, StructuredItem $item, int $exp
     if ($status === ContentStatus::withdrawn && $item->publishedVersionId === null) {
         throw new InvalidArgumentException('Es ist keine öffentliche Fassung vorhanden.');
     }
-    return $store->saveStructuredItem(
+    $saved = $store->saveStructuredItem(
         $item->id,
         $expected,
         array_replace($item->toArray(), ['status'=>$status->value]),
         workingRelationIds($store, $item->id),
     );
+    recordSiteEvent($status->value, $saved, $item->title);
+    return $saved;
 }
 
 function restoreVersion(StarterStorage $store, int $id, int $expected, array $post): bool
@@ -161,6 +172,7 @@ function restoreVersion(StarterStorage $store, int $id, int $expected, array $po
     if (!($result['draft_created'] ?? false)) {
         throw new InvalidArgumentException('Aus dieser Fassung konnte kein neuer Arbeitsentwurf angelegt werden.');
     }
+    recordSiteEvent('restored', $id);
     return true;
 }
 
@@ -237,11 +249,15 @@ function viewState(StarterStorage $store, array $query, array $result): array
     $bId = number($query['struktur_fassung_b'] ?? null);
     $a = $aId === null ? null : ($byId[$aId] ?? null);
     $b = $bId === null ? null : ($byId[$bId] ?? null);
-    [$listing, $search] = filteredItems($items, $query['struktur_suche'] ?? null);
+    $rawType = $query['struktur_typ'] ?? null;
+    $rawStatus = $query['struktur_status'] ?? null;
+    $listingType = is_string($rawType) ? StructuredType::tryFrom($rawType) : null;
+    $listingStatus = is_string($rawStatus) ? ContentStatus::tryFrom($rawStatus) : null;
+    [$listing, $search] = filteredItems($items, $query['struktur_suche'] ?? null, $listingType, $listingStatus);
     $working = $item === null ? [] : workingRelationIds($store, $item->id);
     return [
         'id'=>$id, 'items'=>$items, 'item'=>$item, 'history'=>$history, 'public'=>$public, 'ready'=>$ready,
-        'listing'=>$listing, 'search'=>$search,
+        'listing'=>$listing, 'search'=>$search, 'listing_type'=>$listingType, 'listing_status'=>$listingStatus,
         'compare_a'=>$a, 'compare_b'=>$b, 'conflict'=>$result['conflict'] ?? false,
         'version'=>$attempt['version'] ?? $item?->version ?? 0,
         'relation_ids'=>$attempt['relations'] ?? $working,
@@ -251,15 +267,18 @@ function viewState(StarterStorage $store, array $query, array $result): array
     ];
 }
 
-function filteredItems(array $items, mixed $rawSearch): array
-{
+function filteredItems(
+    array $items,
+    mixed $rawSearch,
+    ?StructuredType $type = null,
+    ?ContentStatus $status = null,
+): array {
     $search = is_string($rawSearch) && strlen($rawSearch) <= 120 && mb_check_encoding($rawSearch, 'UTF-8')
         ? trim($rawSearch) : '';
-    if ($search === '') {
-        return [$items, ''];
-    }
     $matching = array_filter($items, static fn(StructuredItem $item): bool =>
-        mb_stripos($item->title . ' ' . $item->slug . ' ' . typeLabel($item->type), $search) !== false);
+        ($type === null || $item->type === $type)
+        && ($status === null || $item->status === $status)
+        && ($search === '' || mb_stripos($item->title . ' ' . $item->slug . ' ' . typeLabel($item->type), $search) !== false));
     return [$matching, $search];
 }
 

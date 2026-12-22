@@ -17,6 +17,8 @@ $structuredHistory = $structuredView['history'];
 $structuredPublic = $structuredView['public'];
 $structuredConflict = $structuredView['conflict'];
 $mediaState = $store->mediaState();
+$showPublication = !function_exists('hybridCmsSiteShowStructuredPublicationActions')
+    || hybridCmsSiteShowStructuredPublicationActions($store);
 $selectableMedia = $mediaState === null ? [] : array_values(array_filter(
     \HybridCms\Media\items($store),
     static fn(array $media): bool => str_starts_with($media['mimeType'], 'image/')
@@ -26,32 +28,46 @@ $selectableMedia = $mediaState === null ? [] : array_values(array_filter(
 adminPageHeader(
     'Strukturierte Inhalte',
     'Leistungen, Referenzen, Projekte, Kapitel, Quellen und Themen mit stabilen ID-Beziehungen.',
-    $structuredView['ready'] ? '<a class="admin-button admin-button--primary" href="' . h(editorPath(0)) . '#cms03">Neuer Datensatz</a>' : ''
+    '<a class="admin-button" href="admin.php?bereich=inhalte">Seiten &amp; Beiträge</a>'
+        . ($structuredView['ready'] ? ' <a class="admin-button admin-button--primary" href="' . h(editorPath(0)) . '#structured-edit">Neuer Datensatz</a>' : '')
 );
 ?>
 <div class="admin-stack">
 <section class="admin-card" id="cms03" aria-labelledby="cms03-title">
-<header class="admin-card-header"><h2 id="cms03-title">Strukturierte Inhalte</h2></header>
+<header class="admin-card-header"><h2 id="cms03-title">Datensätze finden</h2></header>
 <div class="admin-card-body">
 <p class="admin-field-help">Bearbeite Leistungen, Referenzen, Projekte, Kapitel, Quellen und Themen. Arbeitsentwürfe und Beziehungen werden erst nach ausdrücklicher Veröffentlichung öffentlich.</p>
 <?php if (!$structuredView['ready']): ?>
 <output class="admin-alert admin-alert--info"><span><?= h(\HybridCms\AdminStructured\MIGRATION_NOTICE) ?> Die bisher veröffentlichten Inhalte bleiben sichtbar.</span></output>
 <?php endif; ?>
-<details class="admin-details" <?= $structuredId === null || $structuredView['search'] !== '' ? 'open' : '' ?>>
+<details class="admin-details" <?= $structuredId === null || $structuredView['search'] !== '' || $structuredView['listing_type'] !== null || $structuredView['listing_status'] !== null ? 'open' : '' ?>>
 <summary>Datensätze (<?= count($structuredView['listing']) ?> von <?= count($structuredItems) ?>)</summary>
 <div class="admin-details-body">
 <?php if ($structuredItems !== []): ?>
 <form method="get" class="admin-form" action="admin.php#cms03">
 <input type="hidden" name="bereich" value="struktur">
 <?php if ($structuredId !== null): ?><input type="hidden" name="strukturiert" value="<?= $structuredId ?>"><?php endif; ?>
-<label class="admin-field"><span>Titel, Adresse oder Typ suchen</span><input type="search" name="struktur_suche" value="<?= h($structuredView['search']) ?>" maxlength="120"></label>
-<div class="admin-form-actions"><button type="submit" class="admin-button">Datensätze filtern</button></div>
+<div class="admin-form-grid">
+<label class="admin-field admin-field--full"><span>Titel, Adresse oder Typ suchen</span><input type="search" name="struktur_suche" value="<?= h($structuredView['search']) ?>" maxlength="120"></label>
+<label class="admin-field"><span>Datensatztyp</span><select name="struktur_typ"><option value="">Alle Typen</option>
+<?php foreach (StructuredType::cases() as $option): ?>
+<option value="<?= h($option->value) ?>"<?= $structuredView['listing_type'] === $option ? ' selected' : '' ?>><?= h(typeLabel($option)) ?></option>
+<?php endforeach; ?>
+</select></label>
+<label class="admin-field"><span>Redaktioneller Status</span><select name="struktur_status"><option value="">Alle Status</option>
+<?php foreach (['draft'=>'Arbeitsentwurf', 'published'=>'Veröffentlicht', 'withdrawn'=>'Zurückgezogen'] as $value => $label): ?>
+<option value="<?= $value ?>"<?= $structuredView['listing_status']?->value === $value ? ' selected' : '' ?>><?= h($label) ?></option>
+<?php endforeach; ?>
+</select></label>
+</div>
+<div class="admin-form-actions"><button type="submit" class="admin-button">Datensätze filtern</button>
+<a class="admin-button" href="<?= h($structuredId === null ? 'admin.php?bereich=struktur' : editorPath($structuredId)) ?>#cms03">Filter zurücksetzen</a></div>
 </form>
 <?php endif; ?>
 <?php if ($structuredItems === []): ?>
 <?php adminEmptyState('Noch keine strukturierten Datensätze', 'Lege den ersten Datensatz an, um Beziehungen aufzubauen.'); ?>
 <?php elseif ($structuredView['listing'] === []): ?>
-<p>Keine Datensätze zur Suche gefunden.</p>
+<p>Keine Datensätze passen zu den gewählten Filtern.</p>
 <?php else: ?>
 <ul class="admin-content-list">
 <?php foreach ($structuredView['listing'] as $candidate): ?>
@@ -83,6 +99,8 @@ Derzeit ist keine Fassung öffentlich.
 </dl>
 <?php if (!$structuredConflict): ?>
 <div class="admin-side-actions admin-mt-1">
+<?php if (!$showPublication): ?><p class="admin-field-help">Deine Rolle kann Entwürfe bearbeiten, aber nicht veröffentlichen oder zurückziehen.</p><?php endif; ?>
+<?php if ($showPublication): ?>
 <?php if ($structuredItem->status !== ContentStatus::published || $structuredPublic === null): ?>
 <form method="post" class="admin-form" action="<?= h(editorPath($structuredId)) ?>#cms03">
 <?php starter_action('publish-structured'); ?>
@@ -100,13 +118,14 @@ Derzeit ist keine Fassung öffentlich.
 <button type="submit" class="admin-button admin-button--danger">Öffentliche Fassung zurückziehen</button>
 </form>
 <?php endif; ?>
+<?php endif; ?>
 </div>
 <?php endif; ?>
 </div>
 </section>
 <?php endif; ?>
 
-<section class="admin-card" aria-labelledby="structured-edit-title">
+<section class="admin-card" id="structured-edit" aria-labelledby="structured-edit-title">
 <header class="admin-card-header"><h2 id="structured-edit-title"><?= $structuredId > 0 ? 'Arbeitsentwurf bearbeiten' : 'Arbeitsentwurf anlegen' ?></h2></header>
 <div class="admin-card-body">
 <?php if ($structuredConflict): ?>
@@ -138,8 +157,9 @@ Derzeit ist keine Fassung öffentlich.
 <?php endif; ?>
 <label class="admin-field admin-field--full"><span>Kartenziel (optional)</span><input name="structured_target" value="<?= h($structuredValues['target'] ?? '') ?>" maxlength="2048"><span class="admin-field-help">Interner Datensatz-Slug oder vollständige http(s)-Adresse. Leer führt zur eigenen Detailseite.</span></label>
 <label class="admin-field admin-field--full"><span>Text</span><textarea class="admin-editor-body" name="structured_body" rows="12" maxlength="65536"><?= h($structuredValues['body']) ?></textarea></label>
-<fieldset class="admin-field admin-field--full">
-<legend>Chronologie und Quellen (optional)</legend>
+<details class="admin-details admin-field admin-field--full"<?= array_filter($structuredValues['chronology_form'] ?? []) !== [] ? ' open' : '' ?>>
+<summary>Chronologie und Quellen (optional)</summary>
+<fieldset class="admin-details-body"><legend class="admin-sr-only">Felder für Chronologie und Quellen</legend>
 <p class="admin-field-help">Nur für Datensätze, die in der Chronologie erscheinen sollen. Ein Datum ist keine Aussage darüber, dass ein überliefertes Ereignis bewiesen ist.</p>
 <?php $chronology = ($structuredValues['chronology_form'] ?? []) + \HybridCms\Chronology\defaultFields(); ?>
 <label class="admin-field"><span>Art des Chronologieeintrags</span><select name="chronology_kind">
@@ -159,8 +179,10 @@ Derzeit ist keine Fassung öffentlich.
 <?php endforeach; ?>
 <p class="admin-field-help">„Verknüpfte Inhalte“ und „Zitiert Quelle“ unten für Orte, Ereignisse und strukturierte Beiträge nutzen. Optional auch einen klassischen Beitrag über seinen Slug verknüpfen; die Verknüpfung wird erst sichtbar, wenn dieser Beitrag veröffentlicht ist.</p>
 </fieldset>
-<fieldset class="admin-field admin-field--full">
-<legend>Forschung und Kennzahlen (optional)</legend>
+</details>
+<details class="admin-details admin-field admin-field--full"<?= array_filter($structuredValues['research_form'] ?? []) !== [] ? ' open' : '' ?>>
+<summary>Forschung und Kennzahlen (optional)</summary>
+<fieldset class="admin-details-body"><legend class="admin-sr-only">Felder für Forschung und Kennzahlen</legend>
 <p class="admin-field-help">Ist-Wert mit Stichtag und Modellprojektion mit Zieldatum getrennt erfassen. Beide Werte verwenden die gleiche Einheit. Ohne Beleg keine Zahl erfinden. Quellen und Kennungen können ohne Kennzahl gepflegt werden.</p>
 <?php $research = ($structuredValues['research_form'] ?? []) + \HybridCms\Research\defaultFields(); ?>
 <?php foreach (\HybridCms\Research\FIELDS as $name => $limit): ?>
@@ -174,9 +196,10 @@ Derzeit ist keine Fassung öffentlich.
 <?php endforeach; ?>
 <p class="admin-field-help">Zahl ohne Tausendertrennzeichen. Datum im Format JJJJ-MM-TT. Modellannahmen sind bei Projektionen Pflicht. DOI, ORCID iD und OSF bitte als Kennungen ohne URL; Links zur Quelle und Datei müssen öffentlich und mit HTTPS erreichbar sein.</p>
 </fieldset>
+</details>
 
-
-<details class="admin-field admin-field--full"><summary>Lernkapitel mit Inhaltsverzeichnis und Lernbausteinen</summary>
+<details class="admin-details admin-field admin-field--full"><summary>Lernkapitel mit Inhaltsverzeichnis und Lernbausteinen</summary>
+<div class="admin-details-body">
 <p class="admin-field-help">Für den Typ Kapitel einen Lernbaustein einfügen oder das folgende Beispiel in das Textfeld kopieren und ausfüllen. Überschriften beginnen mit # oder ##. Die Dauer ist eine positive Minutenzahl; Quelle und Weiterlink sind HTTPS-Adressen oder interne Kapitel-Links. Weiterlinks können auch auf eine Abschnittsmarke zeigen. Weitere Lernbausteine können angehängt werden. Bestehender Klartext bleibt ohne Formatkennung unverändert.</p>
 <div data-learning-builder hidden>
 <p class="admin-field-help">Die Felder werden erst nach „Lernbaustein einfügen“ in den Text übernommen. Danach das Kapitel speichern.</p>
@@ -192,6 +215,7 @@ Derzeit ist keine Fassung öffentlich.
 <p role="status" data-learning-feedback></p>
 </div>
 <pre><?= h(":::cms10\n# Einführung\nKapiteltext\n## Vertiefung\nWeiterer Text\n:::lernbaustein\nTitel: Übung\nLernziel: Das Thema erklären\nDauer: 10\nMikroaufgabe: Ein Beispiel nennen\nQuelle: https://example.org/\nWeiterlink: #abschnitt-2\n:::") ?></pre>
+</div>
 </details>
 </div>
 <fieldset>

@@ -4,6 +4,7 @@
 - [HTML-Freigabecheck verwenden](freigabecheck-readme.md)
 - [Manuelle Freigabecheckliste](freigabecheck.md)
 - [Redaktioneller Leitfaden mit bebilderten Bedienwegen](redaktion.md)
+- [Inhalte finden und Websites überblicken](redaktionsbereiche-und-portfolio.md)
 - [Fehlerdiagnose und Support](fehlerdiagnose.md)
 - [Beitragsleitfaden](beitragen.md)
 
