@@ -373,7 +373,7 @@ def extended_download_test(php, directory, home, backend, env, password):
             check(status == 303, f"Upload {name} failed ({status}): {body.decode('utf-8', 'replace')}")
             status, editor, _ = client.request(route + "&media_type=" + kind)
             card = re.search(
-                rf'<article class="admin-media-card">(?:(?!</article>).)*'
+                rf'<article class="admin-media-card"[^>]*>(?:(?!</article>).)*'
                 rf'<h3>{re.escape(name)}</h3>(?:(?!</article>).)*</article>', editor, re.S,
             )
             check(status == 200 and card, f"{name} is absent from {kind} filter.")
@@ -406,10 +406,35 @@ def extended_download_test(php, directory, home, backend, env, password):
         )
         markup = run(php, home, "-r", render_code, str(ident), env=env)
         check(f'href="media.php?id={ident}&amp;variant=original"' in markup, "Download link is missing.")
+        _, structured, _ = client.request("/admin.php?strukturiert=0")
+        status, _, headers = client.request("/admin.php?strukturiert=0", {
+            "action": "save-structured", "csrf": csrf(structured),
+            "structured_id": "0", "structured_version": "0",
+            "structured_type": "reference", "structured_slug": "download-reference",
+            "structured_title": "Download reference", "structured_summary": "",
+            "structured_body": f"[Laden](media:{ident})", "structured_image": "",
+            "structured_target": "",
+        })
+        check(status == 303, "Could not save an article with a download link.")
+        structured_id = parse_qs(urlsplit(headers["Location"]).query)["strukturiert"][0]
+        _, structured, _ = client.request(f"/admin.php?strukturiert={structured_id}")
+        version = re.search(r'name="structured_version" value="(\d+)"', structured)
+        check(version is not None, "Structured version missing.")
+        status, _, _ = client.request("/admin.php", {
+            "action": "publish-structured", "csrf": csrf(structured),
+            "structured_id": structured_id, "structured_version": version.group(1),
+        })
+        check(status == 303, "Could not publish the article with the download link.")
+        href = f'href="media.php?id={ident}&amp;variant=original"'
+        status, html, _ = guest.request("/structured.php?slug=download-reference")
+        check(status == 200 and href in html, "Public article does not provide the new download.")
         perform_action(client, "withdraw-media", ident, 2)
         markup = run(php, home, "-r", render_code, str(ident), env=env)
         check("Laden" in markup and "href=" not in markup and request_bytes(guest, f"/media.php?id={ident}")[0] == 404,
               "Withdrawing a file did not hide both the link and direct download.")
+        status, html, _ = guest.request("/structured.php?slug=download-reference")
+        check(status == 200 and "Laden" in html and href not in html,
+              "Public article kept a withdrawn download link.")
         delete_id = ids.pop("sample.txt")
         perform_action(client, "delete-media", delete_id, 2)
         check(not list((home / "var" / "media").glob("*/original.txt")),
@@ -578,7 +603,7 @@ def run_test(backend, php):
             status, body, _ = multipart(client, fields, "fixture.pdf", "application/pdf", PDF)
             check(status == 303, f"PDF upload failed ({status}): {body.decode('utf-8', 'replace')}")
             status, editor, _ = client.request("/admin.php?bereich=medien&media_type=pdf")
-            pdf_match = re.search(r"Metadaten und Verlauf.*?name=\"media_id\" value=\"(\d+)\"",
+            pdf_match = re.search(r"Informationen und Metadaten.*?name=\"media_id\" value=\"(\d+)\"",
                                   editor, re.S)
             check(status == 200 and "fixture.pdf" in editor and pdf_match,
                   "PDF is missing from the filtered media list.")

@@ -100,6 +100,14 @@ function editor(StarterStorage $store, array $query, array $result): void
         return;
     }
     $all = \HybridCms\Media\items($store);
+    $historyById = [];
+    foreach ($state['versions'] as $entry) {
+        $historyById[$entry['media_id']][] = $entry;
+    }
+    foreach ($historyById as &$history) {
+        usort($history, static fn(array $a, array $b): int => $b['version_number'] <=> $a['version_number']);
+    }
+    unset($history);
     $typeFilter = is_string($query['media_type'] ?? null) ? $query['media_type'] : '';
     $statusFilter = is_string($query['media_status'] ?? null) ? $query['media_status'] : '';
     $categoryFilter = is_string($query['media_category'] ?? null) ? $query['media_category'] : '';
@@ -199,8 +207,12 @@ function editor(StarterStorage $store, array $query, array $result): void
 <?php foreach ($filtered as $item):
     $displayTitle = ($item['title'] ?? '') !== '' ? $item['title'] : $item['originalName'];
     $category = $item['category'] ?? 'uncategorized';
+    $history = $historyById[$item['id']] ?? [];
 ?>
-<article class="admin-media-card">
+<article class="admin-media-card" data-media-search="<?= \h(mb_strtolower(implode(' ', [
+    $displayTitle, $item['originalName'], $item['description'] ?? '', $item['altText'],
+    $item['creator'], $item['license'],
+]), 'UTF-8')) ?>">
 <label class="admin-field"><span><input form="media-bulk" type="checkbox" name="media_ids[]" value="<?= (int)$item['id'] ?>"> Auswählen: <?= \h($displayTitle) ?></span></label>
 <?php if (str_starts_with($item['mimeType'], 'image/')): ?>
 <img src="media.php?id=<?= (int)$item['id'] ?>&amp;variant=thumbnail&amp;preview=1" alt="<?= \h($item['altText']) ?>" loading="lazy">
@@ -229,7 +241,7 @@ function editor(StarterStorage $store, array $query, array $result): void
 </form>
 </div>
 <details class="admin-details">
-<summary>Metadaten und Verlauf</summary>
+<summary>Informationen und Metadaten</summary>
 <div class="admin-details-body">
 <form method="post" class="admin-form">
 <?php \starter_action('save-media'); ?>
@@ -247,12 +259,14 @@ function editor(StarterStorage $store, array $query, array $result): void
 <button class="admin-button admin-button--primary" name="publish" value="1" data-confirm="Dieses Medium einschließlich der erforderlichen Angaben veröffentlichen?">Speichern und veröffentlichen</button>
 <?php endif; ?>
 </form>
-<h4>Fassungsverlauf</h4>
+<details class="admin-details">
+<summary>Fassungsverlauf (<?= count($history) ?>)</summary>
 <ol class="admin-version-list">
-<?php foreach (\HybridCms\Media\history($store, $item['id']) as $version): ?>
+<?php foreach ($history as $version): ?>
 <li><strong>Fassung <?= (int)$version['version_number'] ?></strong> · <?= \h($version['created_at']) ?><br><?= \h($version['change_summary']) ?></li>
 <?php endforeach; ?>
 </ol>
+</details>
 <form method="post" class="admin-form" data-confirm="Medium und Dateien endgültig löschen? Die Versionsmetadaten bleiben nachvollziehbar.">
 <?php \starter_action('delete-media'); ?>
 <input type="hidden" name="revision" value="<?= (int)$state['revision'] ?>"><input type="hidden" name="media_id" value="<?= (int)$item['id'] ?>"><input type="hidden" name="media_version" value="<?= (int)$item['version'] ?>">
