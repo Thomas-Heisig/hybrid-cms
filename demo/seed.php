@@ -61,11 +61,36 @@ $reference = $store->saveStructuredItem(0, 0, [
     'title' => 'Gemeinsame Beispielreferenz', 'summary' => 'Ein Datensatz, der zwei Themen zugeordnet ist.',
     'body' => 'Die Themen verweisen auf denselben Datensatz, ohne den Inhalt zu kopieren.',
 ], ['belongsTo' => [$history, $research]]);
-$store->saveStructuredItem(0, 0, [
+$project = $store->saveStructuredItem(0, 0, [
     'type' => 'project', 'status' => 'published', 'slug' => 'beispielprojekt',
     'title' => 'Fiktives Werkstattprojekt', 'summary' => 'Ein Beispiel für den öffentlichen Projektfilter.',
     'body' => 'Dieses Projekt gehört zum fiktiven Katalog der Lese-Demo.',
 ], []);
+$store->saveStructuredItem(0, 0, [
+    'type' => 'chapter', 'status' => 'published', 'slug' => 'beispielkapitel',
+    'title' => 'Fiktives Lesekapitel', 'summary' => 'Ein Beispiel für die Leseführung.',
+    'body' => <<<'DOC'
+:::cms10
+# Einstieg
+Dieser Text ist frei erfunden.
+
+## Arbeitsnotiz
+Hier steht eine kleine Übung zum Lesen von Themenseiten.
+
+:::lernbaustein
+Titel: Eine Kapitelübersicht nutzen
+Lernziel: Verwandte Inhalte finden
+Dauer: 2
+Mikroaufgabe: Öffne aus der Navigation den zweiten Abschnitt.
+Quelle: structured.php?slug=beispielprojekt
+Weiterlink: #abschnitt-2
+:::
+DOC,
+], ['partOf' => [$project], 'belongsTo' => [$history]]);
+$store->saveStructuredItem(0, 0, [
+    'type' => 'chapter', 'status' => 'draft', 'slug' => 'entwurf-beispielkapitel',
+    'title' => 'DRAFT_FIXTURE_LESEN', 'summary' => '', 'body' => '',
+], ['partOf' => [$project]]);
 $withdrawn = $store->saveStructuredItem(0, 0, [
     'type' => 'source', 'status' => 'withdrawn', 'slug' => 'zurueckgezogene-quelle',
     'title' => 'CMS03_WITHDRAWN_FIXTURE', 'summary' => 'Darf nicht öffentlich erscheinen.', 'body' => '',

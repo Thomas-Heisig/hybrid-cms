@@ -3,6 +3,11 @@ declare(strict_types=1);
 
 namespace HybridCms\Library;
 
+use HybridCms\Content\RelationType;
+use HybridCms\Content\StructuredItem;
+use HybridCms\Content\StructuredType;
+use function HybridCms\Content\publishedRelationItems;
+
 require_once __DIR__ . '/format.php';
 
 const MARKER = ':::cms10';
@@ -106,8 +111,13 @@ function parseLearningChapter(string $body): array
 
 function renderLearningChapter(string $body): string
 {
-    $chapter = parseLearningChapter($body);
-    $html = \tableOfContents($chapter['body'], 'structured', 'In diesem Kapitel', 1);
+    return renderLearningChapterDocument(parseLearningChapter($body));
+}
+
+/** @param array{body:string,units:list<array<string,string>>} $chapter */
+function renderLearningChapterDocument(array $chapter, bool $inlineContents = true): string
+{
+    $html = $inlineContents ? \tableOfContents($chapter['body'], 'structured', 'In diesem Kapitel', 1) : '';
     $html .= '<div class="article-body">' . \renderBody($chapter['body'], 'structured') . '</div>';
     foreach ($chapter['units'] as $unit) {
         $html .= '<section class="public-section"><h2>' . \h($unit['Titel']) . '</h2><dl>';
@@ -122,4 +132,78 @@ function renderLearningChapter(string $body): string
         $html .= '</dl></section>';
     }
     return $html;
+}
+
+/** @param array<int, StructuredItem> $items @return list<StructuredItem> */
+function readingOrder(array $items): array
+{
+    $items = array_values($items);
+    usort($items, static fn(StructuredItem $a, StructuredItem $b): int =>
+        strnatcasecmp($a->title, $b->title) ?: strcmp($a->slug, $b->slug));
+    return $items;
+}
+
+/**
+ * Use the published snapshot's existing one-step partOf relations. No inferred
+ * parent, no recursive traversal and no reader-specific content store.
+ *
+ * @return array{parents:list<StructuredItem>,siblings:list<StructuredItem>,children:list<StructuredItem>,topics:list<StructuredItem>}
+ */
+function chapterReadingContext(\StarterStorage $store, StructuredItem $item): array
+{
+    require_once __DIR__ . '/relations.php';
+    $parents = publishedRelationItems($store, $item->id, RelationType::partOf);
+    $children = publishedRelationItems($store, $item->id, RelationType::partOf, incoming: true);
+    $onlyChapters = static fn(StructuredItem $candidate): bool => $candidate->type === StructuredType::chapter;
+    $children = array_filter(array_diff_key($children, $parents), $onlyChapters);
+    $siblings = [];
+    // The full library remains available even when a project has many parents or chapters.
+    foreach (array_slice(readingOrder($parents), 0, 8) as $parent) {
+        $siblings += publishedRelationItems($store, $parent->id, RelationType::partOf, incoming: true);
+    }
+    $siblings = array_filter(array_diff_key($siblings, $parents, $children, [$item->id => true]), $onlyChapters);
+    return [
+        'parents' => readingOrder($parents),
+        'siblings' => readingOrder($siblings),
+        'children' => readingOrder($children),
+        'topics' => readingOrder(publishedRelationItems($store, $item->id, RelationType::belongsTo)),
+    ];
+}
+
+/** @param list<StructuredItem> $items */
+function readingLinks(string $label, array $items, bool $topicLinks = false): string
+{
+    if ($items === []) { return ''; }
+    $html = '<p class="reading-navigation-label">' . \h($label) . '</p><ul>';
+    foreach (array_slice($items, 0, 24) as $item) {
+        $route = $topicLinks ? 'topics.php?slug=' : 'structured.php?slug=';
+        $html .= '<li><a href="' . \h($route . rawurlencode($item->slug)) . '">' . \h($item->title) . '</a></li>';
+    }
+    return $html . '</ul>';
+}
+
+function renderChapterReadingNavigation(\StarterStorage $store, StructuredItem $chapter, string $structuredText = ''): string
+{
+    // Do not display editorial titles or relationship data even if a caller hands us an editor item.
+    $item = $store->structuredItem($chapter->id, true);
+    if ($item === null || $item->type !== StructuredType::chapter) { return ''; }
+
+    $context = chapterReadingContext($store, $item);
+    $contents = '<nav aria-label="Kapitelnavigation"><ul>'
+        . '<li><a href="#kapiteltext">Zum Kapiteltext</a></li>'
+        . '<li><a href="structured.php?type=chapter">Alle Kapitel</a></li>'
+        . '<li><a href="structured.php?slug=' . \h(rawurlencode($item->slug)) . '" aria-current="page">'
+        . \h($item->title) . '</a></li></ul>'
+        . readingLinks('Gehört zu', $context['parents'])
+        . readingLinks('Kapitel im selben Bereich', $context['siblings'])
+        . readingLinks('Unterkapitel', $context['children'])
+        . readingLinks('Themen', $context['topics'], true) . '</nav>'
+        . \tableOfContents($structuredText, 'structured', 'In diesem Kapitel', 1);
+
+    // Exactly one copy is exposed to reading/keyboard navigation at each viewport.
+    // Native details keeps the mobile control functional with JavaScript disabled.
+    return '<aside class="reading-navigation" aria-label="Lese-Navigation">'
+        . '<div class="reading-navigation-desktop"><p class="reading-navigation-title">Kapitel und Abschnitte</p>'
+        . $contents . '</div><details class="reading-navigation-mobile"><summary>Kapitel und Abschnitte</summary>'
+        . $contents . '</details></aside>';
 }
