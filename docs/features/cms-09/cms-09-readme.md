@@ -228,3 +228,5 @@ EXIF-Ausrichtung wird korrigiert, wenn die EXIF-Erweiterung verfügbar ist.
 Private Originale bleiben unverändert. Ein begrenzter privater Cache hält
 kleinere abgeleitete Ansichten bereit, die nicht Teil der Sicherung sind.
 Direkt vom Webserver ausgelieferte Altdateien sind hiervon nicht erfasst.
+
+Private Bildquelldateien bleiben zusammen mit ihren Medien in JSON- und ZIP-Sicherungen erhalten. Die öffentlichen Medienrouten geben keine zusätzlichen Quelldateien aus. Bezeichnungen und Bewertungen vorhandener Medien bleiben bei der Wiederherstellung erhalten.

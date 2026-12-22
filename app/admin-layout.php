@@ -45,6 +45,10 @@ function adminNavIcon(string $icon): string
         'verify' => '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11l2.5 2.5L15 9"/>',
         'plugins' => '<path d="M9 3h6v4h4v6h-4v4H9v-4H5V7h4z"/>',
         'design' => '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/>',
+        'copy' => '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+        'publish' => '<path d="M12 16V4m-4 4 4-4 4 4"/><path d="M4 16v4h16v-4"/>',
+        'withdraw' => '<path d="M12 4v12m-4-4 4 4 4-4"/><path d="M4 20h16"/>',
+        'details' => '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
     ];
     return '<svg class="admin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' .
         ($paths[$icon] ?? $paths['pages']) . '</svg>';

@@ -71,7 +71,10 @@ function renderChronologyResults(array $entries, int $page, string $q, string $k
         echo '<li><p class="eyebrow">' . h(KINDS[$meta['kind']]) . '</p><a href="structured.php?slug=' .
             h(rawurlencode($item->slug)) . '">' . h($item->title) . '</a>';
         $date = $meta['event_date'] === '' ? 'nicht dokumentiert' : $meta['event_date'];
-        echo '<p>Ereignisdatum: ' . h($date) . ($meta['place'] !== '' ? ' · ' . h($meta['place']) : '') . '</p>';
+        $datetime = $meta['event_date'] !== '' && \HybridCms\Chronology\validDate($meta['event_date'])
+            ? ' datetime="' . h($meta['event_date']) . '"' : '';
+        echo '<p>Ereignisdatum: <time' . $datetime . '>' . h($date) . '</time>' .
+            ($meta['place'] !== '' ? ' · ' . h($meta['place']) : '') . '</p>';
         if ($item->summary !== '') { echo '<p>' . h($item->summary) . '</p>'; }
         echo '</li>';
     }

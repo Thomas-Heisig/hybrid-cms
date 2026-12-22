@@ -40,14 +40,17 @@ def fixture_env(backend):
 
 
 @contextmanager
-def serve(php, home, env):
+def serve(php, home, env, router=None):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     host = f"http://127.0.0.1:{port}"
     env = env | {"CMS_STRUCTURED_API_ENABLED": "1", "CMS_PUBLIC_BASE_URL": "https://www.example.test/"}
     with (home / "php-server.log").open("w") as log:
-        with subprocess.Popen([php, "-S", f"127.0.0.1:{port}", "-t", "public"], cwd=home,
+        command = [php, "-S", f"127.0.0.1:{port}", "-t", "public"]
+        if router is not None:
+            command.append(router)
+        with subprocess.Popen(command, cwd=home,
                               env=env, stdout=log, stderr=subprocess.STDOUT) as server:
             try:
                 for _ in range(60):

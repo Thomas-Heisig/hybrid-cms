@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace HybridCms\Media;
 
 require_once __DIR__ . '/local-image-paths.php';
+require_once __DIR__ . '/subject.php';
 
 use InvalidArgumentException;
 use StarterStorage;
@@ -109,6 +110,13 @@ function validateLegacyArchive(array $item): void
             throw new StorageException('CMS-09-Archivmetadaten sind ungültig.');
         }
     }
+}
+
+function adoptedArchiveItem(array $item): bool
+{
+    $id = $item['legacyArchiveId'] ?? null;
+    return is_int($id) && $id > 0 && $id <= 999999999 &&
+        is_string($item['mimeType'] ?? null) && str_starts_with($item['mimeType'], 'image/');
 }
 
 function state(StarterStorage $store): array
@@ -245,6 +253,14 @@ function validateItem(array $item): void
     if (array_key_exists('category', $item) && (!is_string($item['category']) || !isset(MEDIA_CATEGORIES[$item['category']]))) {
         throw new StorageException('CMS-09-Medienkategorie ist ungültig.');
     }
+    if (array_key_exists('subject', $item) &&
+        (!is_string($item['subject']) || !isset(\HybridCms\Subject\KINDS[$item['subject']]))) {
+        throw new StorageException('CMS-09-Inhaltsart ist ungültig.');
+    }
+    if (array_key_exists('rating', $item) &&
+        (!is_int($item['rating']) || $item['rating'] < 0 || $item['rating'] > 5)) {
+        throw new StorageException('CMS-09-Bewertung ist ungültig.');
+    }
     validateLegacyArchive($item);
     $extension = MEDIA_FILE_TYPES[$item['mimeType']];
     $image = str_starts_with($item['mimeType'], 'image/');
@@ -255,12 +271,13 @@ function validateItem(array $item): void
     if (!$image && $item['variants'] !== []) {
         throw new StorageException('CMS-09-Dateimetadaten enthalten unerlaubte Varianten.');
     }
-    if ($image &&
+    if ($image && $item['status'] === 'published' &&
         (!is_string($item['altText']) || trim($item['altText']) === '' ||
          trim($item['creator']) === '' || trim($item['license']) === '')) {
         throw new StorageException('CMS-09-Bildmetadaten sind unvollständig.');
     }
-    if ($item['status'] === 'published' && unresolvedArchiveRights($item['creator'], $item['license'])) {
+    if ($item['status'] === 'published' && unresolvedArchiveRights($item['creator'], $item['license']) &&
+        !adoptedArchiveItem($item)) {
         throw new StorageException('Ein Archivmedium mit ungeprüften Rechten darf nicht veröffentlicht sein.');
     }
     safeRelativePath($item['path']);
@@ -704,6 +721,19 @@ function postedPresentationFields(array $post): array
         }
         $fields['category'] = $category;
     }
+    if (array_key_exists('subject', $post)) {
+        $subject = $post['subject'];
+        if (!is_string($subject) || !isset(\HybridCms\Subject\KINDS[$subject])) {
+            throw new InvalidArgumentException('Bitte eine gültige inhaltliche Art auswählen.');
+        }
+        $fields['subject'] = $subject;
+    }
+    if (array_key_exists('rating', $post)) {
+        if (!is_string($post['rating']) || preg_match('/\A[0-5]\z/D', $post['rating']) !== 1) {
+            throw new InvalidArgumentException('Bitte eine gültige Bewertung auswählen.');
+        }
+        $fields['rating'] = (int)$post['rating'];
+    }
     return $fields;
 }
 
@@ -957,6 +987,9 @@ function bulkMediaFields(array $post): array
     if (array_key_exists('category', $post) && $post['category'] !== '') {
         $fields += postedPresentationFields(['category' => $post['category']]);
     }
+    if (array_key_exists('subject', $post) && $post['subject'] !== '') {
+        $fields += postedPresentationFields(['subject' => $post['subject']]);
+    }
     if ($fields === []) {
         throw new InvalidArgumentException('Bitte mindestens eine zu ändernde Angabe ausfüllen.');
     }
@@ -1054,10 +1087,21 @@ function history(StarterStorage $store, int $id): array
 function fileFor(StarterStorage $store, array $item, string $variant, bool $allowDraft = false): ?array
 {
     if (($item['deleted'] ?? false) || (!$allowDraft && !\HybridCms\Content\isPubliclyVisible($item))) { return null; }
+    $mime = $item['mimeType'];
     if ($variant === 'original') {
         $path = $item['path'];
     } elseif (isset(VARIANT_LIMITS[$variant], $item['variants'][$variant])) {
         $path = $item['variants'][$variant]['path'];
+    } elseif ($allowDraft) {
+        $path = null;
+        foreach ($item['sourceFiles'] ?? [] as $source) {
+            if (basename($source['path']) === $variant) {
+                $path = $source['path'];
+                $mime = $source['mimeType'];
+                break;
+            }
+        }
+        if ($path === null) { return null; }
     } else {
         return null;
     }
@@ -1065,7 +1109,7 @@ function fileFor(StarterStorage $store, array $item, string $variant, bool $allo
     if (!$allowDraft && str_starts_with($item['mimeType'], 'image/')) {
         $bytes = sanitizedPublicImage($path, $bytes, $item['mimeType']);
     }
-    return ['bytes'=>$bytes,'mimeType'=>$item['mimeType'],'item'=>$item];
+    return ['bytes'=>$bytes,'mimeType'=>$mime,'item'=>$item];
 }
 
 function url(int $id, string $variant = 'original'): string

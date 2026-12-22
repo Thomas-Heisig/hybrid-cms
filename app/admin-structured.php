@@ -99,6 +99,13 @@ function mutate(StarterStorage $store, string $action, array $post, array &$atte
     if ($action === 'save-structured') {
         $draft = submittedDraft($post);
         $draft['chronology_form'] = submittedStructuredBlock($post, 'chronology_', \HybridCms\Chronology\FIELDS);
+        if ($id > 0 && !array_key_exists('chronology_subject', $post)) {
+            $current = $store->structuredItem($id, false);
+            if ($current !== null && $current->version === $expected) {
+                $currentMeta = \HybridCms\Chronology\readable($current->body)['meta'];
+                $draft['chronology_form']['subject'] = $currentMeta['subject'] ?? '';
+            }
+        }
         $draft['research_form'] = submittedStructuredBlock($post, 'research_', \HybridCms\Research\FIELDS);
         $relations = $post['relations'] ?? [];
         if (!is_array($relations)) {

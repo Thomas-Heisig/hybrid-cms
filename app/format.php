@@ -215,6 +215,9 @@ function renderDocumentLocalImage(array $block): string
                 : '';
         }
     }
+    if (function_exists('hybridCmsSiteLocalImageAvailable') && !hybridCmsSiteLocalImageAvailable($block['src'])) {
+        return '';
+    }
     $image = '<img src="' . h($block['src']) . '" alt="' . h($block['alt']) .
         '" data-a11y-purpose="' . h($block['purpose']) . '">';
     $link = $block['purpose'] === 'decorative' ? null : documentImageDetailsUrl($block);

@@ -3,21 +3,25 @@ declare(strict_types=1);
 
 namespace HybridCms\Chronology;
 
+require_once __DIR__ . '/subject.php';
+
 const PREFIX = ':::cms11-chronology-v1';
 const KINDS = [
     'event' => 'Ereignis',
     'place' => 'Ort',
+    'club_life' => 'Vereinsleben',
     'legend' => 'Sage / mündliche Überlieferung',
     'archive_copy' => 'Archivierte Abschrift',
     'editorial' => 'Redaktionelle Einordnung',
 ];
 const FIELDS = [
-    'kind' => 20, 'event_date' => 10, 'recorded_date' => 10, 'verified_date' => 10,
+    'kind' => 20, 'subject' => 24, 'event_date' => 10, 'recorded_date' => 10, 'verified_date' => 10,
     'place' => 180, 'source' => 1000, 'source_url' => 2048, 'transmission' => 1500,
     'editorial' => 1500, 'article_slug' => 100,
 ];
 const LABELS = [
     'kind' => 'Art des Chronologieeintrags',
+    'subject' => 'Inhaltliche Art',
     'event_date' => 'Ereignisdatum',
     'recorded_date' => 'Veröffentlicht oder erfasst am',
     'verified_date' => 'Redaktionell geprüft am',
@@ -53,6 +57,18 @@ function validDate(string $value, bool $mustHaveDay = false): bool
         checkdate((int)($parts[2] ?? 1), (int)($parts[3] ?? 1), (int)$parts[1]);
 }
 
+function validEventDate(string $value): bool
+{
+    if (validDate($value)) { return true; }
+    if (preg_match('/\A(?:um|ab) ([0-9]{4})\z/D', $value, $parts)) {
+        return validDate($parts[1]);
+    }
+    if (preg_match('/\A([0-9]{4})\/([0-9]{4})\z/D', $value, $parts)) {
+        return validDate($parts[1]) && validDate($parts[2]) && $parts[1] <= $parts[2];
+    }
+    return false;
+}
+
 function validSourceUrl(string $value): bool
 {
     if ($value === '') { return true; }
@@ -80,7 +96,13 @@ function normalize(array $data): array
     if (!isset(KINDS[$values['kind']])) {
         throw new \InvalidArgumentException('Bitte die Art des Chronologieeintrags wählen.');
     }
-    foreach (['event_date','recorded_date','verified_date'] as $date) {
+    if ($values['subject'] !== '' && !isset(\HybridCms\Subject\KINDS[$values['subject']])) {
+        throw new \InvalidArgumentException('Bitte eine gültige inhaltliche Art wählen.');
+    }
+    if (!validEventDate($values['event_date'])) {
+        throw new \InvalidArgumentException('Ungültiges Datum: ' . LABELS['event_date']);
+    }
+    foreach (['recorded_date','verified_date'] as $date) {
         if (!validDate($values[$date], $date === 'verified_date')) {
             throw new \InvalidArgumentException('Ungültiges Datum: ' . LABELS[$date]);
         }
@@ -137,7 +159,8 @@ function fieldText(array $meta): string
     $values = array_intersect_key($meta, array_flip([
         'event_date','recorded_date','verified_date','place','source','transmission','editorial',
     ]));
-    return (KINDS[$meta['kind'] ?? ''] ?? '') . ' ' . implode(' ', $values);
+    return (KINDS[$meta['kind'] ?? ''] ?? '') . ' '
+        . (\HybridCms\Subject\KINDS[$meta['subject'] ?? ''] ?? '') . ' ' . implode(' ', $values);
 }
 
 function searchText(string $body): string
@@ -153,14 +176,19 @@ function compareEntries(array $a, array $b, string $key, int $direction): int
     $valueA = $a['meta'][$key];
     $valueB = $b['meta'][$key];
     if (($valueA === '') !== ($valueB === '')) { return $valueA === '' ? 1 : -1; }
-    $asDate = static fn(string $value): string => match (strlen($value)) {
-        4 => $value . '-01-01', 7 => $value . '-01', default => $value,
+    $asDate = static function (string $value) use ($key): string {
+        if ($key === 'event_date' && preg_match('/\A(?:um |ab )?([0-9]{4})(?:\/[0-9]{4})?\z/D', $value, $parts)) {
+            return $parts[1] . '-01-01';
+        }
+        return match (strlen($value)) {
+            4 => $value . '-01-01', 7 => $value . '-01', default => $value,
+        };
     };
     $order = strcmp($asDate($valueA), $asDate($valueB)) * $direction;
     return $order ?: ($a['item']->id <=> $b['item']->id);
 }
 
-function publicEntries(iterable $records, string $query, string $kind, string $sort): array
+function publicEntries(iterable $records, string $query, string $kind, string $sort, string $subject = '', bool $includeLegends = true): array
 {
     [$key, $direction] = SORT_KEYS[$sort] ?? SORT_KEYS['event_desc'];
     $entries = [];
@@ -169,7 +197,8 @@ function publicEntries(iterable $records, string $query, string $kind, string $s
             $item->type === \HybridCms\Content\StructuredType::topic) { continue; }
         $entry = readable($item->body);
         $meta = $entry['meta'];
-        if ($meta === [] || ($kind !== '' && $meta['kind'] !== $kind)) { continue; }
+        if ($meta === [] || (!$includeLegends && $meta['kind'] === 'legend') || ($kind !== '' && $meta['kind'] !== $kind)) { continue; }
+        if ($subject !== '' && ($meta['subject'] ?: 'unassigned') !== $subject) { continue; }
         $haystack = $item->title . ' ' . $item->summary . ' ' . \HybridCms\Research\searchText($entry['content']) . ' ' . fieldText($meta);
         if ($query !== '' && mb_stripos($haystack, $query, 0, 'UTF-8') === false) { continue; }
         $entries[] = ['item'=>$item, 'meta'=>$meta];
@@ -182,8 +211,12 @@ function renderProvenance(array $meta): string
 {
     if ($meta === []) { return ''; }
     $html = '<section class="public-section" aria-labelledby="chronology-provenance"><h2 id="chronology-provenance">Chronologie und Quellen</h2><dl>';
-    foreach (['kind','event_date','recorded_date','verified_date','place','source','transmission','editorial'] as $name) {
-        $value = $name === 'kind' ? KINDS[$meta['kind']] : $meta[$name];
+    foreach (['kind','subject','event_date','recorded_date','verified_date','place','source','transmission','editorial'] as $name) {
+        $value = match ($name) {
+            'kind' => KINDS[$meta['kind']],
+            'subject' => \HybridCms\Subject\KINDS[$meta['subject'] ?: 'unassigned'],
+            default => $meta[$name],
+        };
         if ($value === '' && $name === 'place') { continue; }
         $value = $value === '' ? 'Nicht dokumentiert' : $value;
         $html .= '<dt>' . \h(LABELS[$name]) . '</dt><dd>' . nl2br(\h($value), false) . '</dd>';
