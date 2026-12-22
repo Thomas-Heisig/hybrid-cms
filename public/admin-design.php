@@ -21,7 +21,9 @@ if (!in_array($method, ['GET','POST'], true)) {
     exit;
 }
 session_name('STARTERCMS');
-if (!starterAuthenticated()) {
+$authenticated = starterAuthenticated();
+header('Cache-Control: no-store');
+if (!$authenticated) {
     http_response_code(403);
     exit('Bitte zuerst in der CMS-Redaktion anmelden.');
 }
