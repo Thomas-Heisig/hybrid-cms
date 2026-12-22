@@ -9,6 +9,9 @@ Keine Vorlage braucht JavaScript, externe Fonts oder ein externes Stylesheet.
 | `standard` | Standard · Ruhige Redaktion | Unveränderter Standard ohne zusätzliche CSS-Datei |
 | `klartext` | Klartext · Analysen und Zahlen | Blau auf hellem Papier, Arial/Helvetica und Georgia, breiter geteilter Einstieg, deutliche Tabellenflächen und Ziffern mit gleicher Breite |
 | `werkbuch` | Werkbuch · Portfolio und Wissen | Blaugraue Flächen und dunkles Petrol, Systemschrift und Georgia, asymmetrischer Einstieg auf breiten Bildschirmen, Karten in drei, zwei bzw. einer Spalte |
+| `pixelgarten` | Pixelgarten · Spielerisch und pastell | Warme Pastellflächen, stärkere Farbkanten und runde Karten; kräftige, gut lesbare Schriftfarben |
+| `analogspur` | Analogspur · Ruhig und körnig | Warme Papierflächen, statische Streifenkante am Einstieg und Monospace-Details; keine Effekte auf Text oder Bilder |
+| `rahmenmagazin` | Rahmenmagazin · Redaktionell und gerahmt | Markante Rahmen und ausgezeichnete Einstiegskarte, die am Desktop zwei Spalten belegt; Leserichtung und Fokus folgen dem Dokument |
 
 ## Lokal und auf einem PHP-Host verwenden
 
@@ -57,12 +60,13 @@ Wissensbibliothek nachgebaut werden, bleiben folgende Bausteine separat:
    Auswahl merken, direkte Links und Zurück funktionieren ohne JavaScript.
 4. **Designregister und Typografie:** 2027‑NG im jeweiligen Projekt
    erhalten; verträgliche Module und Auswahlregeln vor einer Übernahme
-   gemeinsam testen. Weitere Richtungen optional als eigene Vorlagen:
-   **Pixelgarten** (spielerische frühe Webästhetik), **Analogspur**
-   (dosierte fotografische Verzerrung, keine Effekte auf Fließtext) und
-   **Rahmenmagazin** (klare Rahmen und redaktionelles Raster). Gewünschte
-   exakte Schriften nur mit geklärter Lizenz lokal bereitstellen; belastbare
-   System-Fallbacks und keine erzwungenen Drittanbieterabrufe.
+   gemeinsam testen. Die drei optionalen Varianten sind unabhängig von
+   Seitentypen und ändern keine Navigation. Kein Flackern, kein Blur und
+   keine Animation werden von ihnen hinzugefügt. Das Magazinraster ist
+   mobil einspaltig; bei schmalen oder niedrigen Fenstern bleiben
+   Fußleisten im Dokumentfluss. Gewünschte exakte Schriften nur mit
+   geklärter Lizenz lokal bereitstellen; belastbare System-Fallbacks und
+   keine erzwungenen Drittanbieterabrufe.
 5. **Kontextsuche und optionale generative Hilfe:** Zuerst strukturierte
    Filter, kontextbezogene Empfehlungen aus veröffentlichten Inhalten und
    verlinkte Originale. Generative Antworten oder Varianten nur opt-in,

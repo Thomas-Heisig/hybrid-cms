@@ -1,0 +1,89 @@
+/* Editorial frames; normal grid placement preserves source and focus order. */
+body.starter.design-rahmenmagazin {
+  --pub-bg: #f8f2e7;
+  --pub-surface: #fffbf2;
+  --pub-surface-soft: #eee5d9;
+  --pub-ink: #2e2529;
+  --pub-muted: #614c49;
+  --pub-line: #e1cfc1;
+  --pub-line-strong: #896f64;
+  --pub-primary: #833a41;
+  --pub-primary-dark: #682a32;
+  --pub-primary-soft: #eee5d9;
+  --pub-sidebar: #522c37;
+  --pub-sidebar-ink: #fff1eb;
+  --pub-sidebar-muted: #edcfc7;
+  --pub-accent: #f0c3ae;
+  --pub-shadow: 0 2px 0 #e7d8c8;
+  --pub-radius: 4px;
+  --pub-radius-sm: 4px;
+  font-size: 1rem;
+}
+.design-rahmenmagazin .header .public-nav a,
+.design-rahmenmagazin :is(.public-button, .public-search button, .calculator-form button) {
+  min-block-size: 44px;
+}
+.design-rahmenmagazin .public-hero .public-hero-meta span {
+  color: var(--pub-ink);
+  background: var(--pub-accent);
+  border-color: var(--pub-accent);
+}
+body.starter.design-rahmenmagazin :focus-visible {
+  outline: 3px solid var(--pub-primary);
+  outline-offset: 3px;
+}
+body.starter.design-rahmenmagazin :is(.starter-footer, .public-hero) :focus-visible {
+  outline-color: currentColor;
+}
+.design-rahmenmagazin .public-card-grid > li:focus-within {
+  outline: 3px solid var(--pub-primary);
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  body.starter.design-rahmenmagazin :focus-visible,
+  body.starter.design-rahmenmagazin :is(.starter-footer, .public-hero) :focus-visible,
+  body.starter.design-rahmenmagazin .public-card-grid > li:focus-within {
+    outline-color: Highlight;
+  }
+}
+
+.design-rahmenmagazin .starter-main {
+  width: min(calc(100% - 2rem), 76rem);
+}
+.design-rahmenmagazin .public-hero {
+  border: 4px double var(--pub-accent);
+}
+.design-rahmenmagazin :is(.public-section, .public-card-grid > li) {
+  border: 1px solid var(--pub-line-strong);
+}
+.design-rahmenmagazin .public-card-grid > li:first-child {
+  border: 3px double var(--pub-line-strong);
+  background: var(--pub-surface-soft);
+}
+.design-rahmenmagazin .public-card-grid > li:first-child .public-card-title {
+  font-size: clamp(1.35rem, 2.4vw, 1.9rem);
+}
+@media (min-width: 48rem) {
+  .design-rahmenmagazin .public-card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 64rem) {
+  .design-rahmenmagazin .public-card-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-flow: row;
+  }
+
+  .design-rahmenmagazin .public-card-grid > li:first-child {
+    grid-column: span 2;
+  }
+}
+
+/* Keep reading and keyboard targets clear when window height is limited. */
+@media (max-width: 700px), (max-height: 43.75rem) {
+  .design-rahmenmagazin .starter-footer {
+    position: static;
+    max-block-size: none;
+    overflow: visible;
+  }
+}

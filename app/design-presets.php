@@ -10,6 +10,9 @@ function presets(): array
         'standard' => ['label' => 'Standard · Ruhige Redaktion', 'class' => '', 'stylesheet' => null],
         'klartext' => ['label' => 'Klartext · Analysen und Zahlen', 'class' => 'design-klartext', 'stylesheet' => 'design-klartext.css'],
         'werkbuch' => ['label' => 'Werkbuch · Portfolio und Wissen', 'class' => 'design-werkbuch', 'stylesheet' => 'design-werkbuch.css'],
+        'pixelgarten' => ['label' => 'Pixelgarten · Spielerisch und pastell', 'class' => 'design-pixelgarten', 'stylesheet' => 'design-pixelgarten.css'],
+        'analogspur' => ['label' => 'Analogspur · Ruhig und körnig', 'class' => 'design-analogspur', 'stylesheet' => 'design-analogspur.css'],
+        'rahmenmagazin' => ['label' => 'Rahmenmagazin · Redaktionell und gerahmt', 'class' => 'design-rahmenmagazin', 'stylesheet' => 'design-rahmenmagazin.css'],
     ];
 }
 
