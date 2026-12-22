@@ -8,7 +8,7 @@ Keine Vorlage braucht JavaScript, externe Fonts oder ein externes Stylesheet.
 |---|---|---|
 | `standard` | Standard · Ruhige Redaktion | Unveränderter Standard ohne zusätzliche CSS-Datei |
 | `klartext` | Klartext · Analysen und Zahlen | Blau auf hellem Papier, Arial/Helvetica und Georgia, breiter geteilter Einstieg, deutliche Tabellenflächen und Ziffern mit gleicher Breite |
-| `werkbuch` | Werkbuch · Portfolio und Wissen | Creme und Dunkelgrün, Systemschrift und Georgia, asymmetrischer Einstieg auf breiten Bildschirmen, Karten in drei, zwei bzw. einer Spalte |
+| `werkbuch` | Werkbuch · Portfolio und Wissen | Blaugraue Flächen und dunkles Petrol, Systemschrift und Georgia, asymmetrischer Einstieg auf breiten Bildschirmen, Karten in drei, zwei bzw. einer Spalte |
 
 ## Lokal und auf einem PHP-Host verwenden
 
