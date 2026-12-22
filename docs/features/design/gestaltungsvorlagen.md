@@ -15,7 +15,7 @@ Keine Vorlage braucht JavaScript, externe Fonts oder ein externes Stylesheet.
 
 ## In der Redaktion auswählen und vergleichen
 
-Unter **Gestaltungsvorlagen** zeigt die Redaktion zuerst den aktiven Stand.
+Unter **Gestaltung** zeigt die Redaktion zuerst den aktiven Stand.
 Bei jeder verfügbaren Vorlage führt **Vorschau öffnen** zur geschützten
 Musteransicht in derselben Gestaltung wie die öffentliche Seite. Nur die
 Vorschau ändert sich. Nach der Rückkehr stellt **Öffentlich aktivieren**
@@ -97,3 +97,11 @@ Tastatur/Fokus, sichtbare Kontraste, reduzierte Bewegung, Druck und
 langsame Verbindung. No-JS-Nutzung muss die wesentlichen Inhalte und
 Ziele erhalten. Vergleichslinks und Profil-Auswahl auf denselben Inhalt
 anwenden; keine statische Demo als Nachweis eines laufenden Hosts.
+
+## Installation mit eigenem Gestaltungseditor
+
+Ein Website-Adapter kann die gemeinsame Vorschau mit seinem eigenen Editor verbinden.
+Dann führt der bisherige Einstieg zur einzigen Einstellungsseite; er nimmt keine
+separaten Schreibvorgänge mehr an. Der Adapter entscheidet über das aktive Design
+und lädt das gemeinsame Stylesheet, ohne eine zweite Auswahl zu speichern.
+Die Vorschau bleibt angemeldet, schreibfrei und von der öffentlichen Ansicht getrennt.

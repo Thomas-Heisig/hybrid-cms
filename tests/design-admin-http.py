@@ -92,7 +92,7 @@ def page(client, base):
     status, html, headers = request(client, base, "/admin-design.php")
     assert status == 200 and headers["X-Robots-Tag"] == "noindex, nofollow"
     assert headers["Cache-Control"] == "no-store"
-    assert 'href="admin-design.php"' in html and 'Gestaltungsvorlagen' in html
+    assert 'href="admin-design.php"' in html and 'Gestaltung' in html
     return html
 
 
@@ -106,6 +106,83 @@ def post(client, base, token, preset, expected):
     return request(client, base, "/admin-design.php", {
         "action": "save", "csrf": token, "preset": preset, "expected": expected,
     })
+
+
+def unified_site(site, var, env, config, initial, snapshot):
+    """Use the actual site editor, never a second write route."""
+    state_name = subprocess.check_output(
+        ["php", "-r", "require 'app/starter.php'; echo hybridCmsSiteDesignStateName();"],
+        cwd=site, env=env, timeout=20, text=True,
+    )
+    state = var / state_name
+    baseline = {"schema": 1, "theme": "business", "footer_mode": "static",
+                "home_search": True, "favicon_media_id": None,
+                "design_presets": {"business": {"enabled": True, "font": "serif",
+                                                "background": "#ede3ca", "line_height": 175}}}
+    state.write_text(json.dumps(baseline), encoding="utf-8")
+    initial_site = state.read_bytes()
+    path = "/admin.php?bereich=design"
+    with serve(site, env) as base:
+        guest, client = build_opener(Stay()), login(base)
+        content_before = snapshot()
+        status, _, headers = request(client, base, "/admin-design.php")
+        assert status == 303 and headers["Location"] == path.lstrip("/")
+        assert post(client, base, "ignored", "klartext", "werkbuch")[0] == 405
+        public_design(guest, base, "werkbuch")
+        for key in (*DESIGNS, "fantasy", "business", "expert", "modern", "2027-ng"):
+            status, panel, _ = request(client, base, path + "&design_theme=" + key)
+            assert status == 200 and '<details class="admin-design-expert" data-design-expert>' in panel
+            assert 'href="admin-design.php"' not in panel
+            assert f'admin-design.php?vorschau={key}' in panel
+            status, html, headers = request(client, base, "/admin-design.php?vorschau=" + key)
+            assert status == 200 and headers["X-Robots-Tag"] == "noindex, nofollow"
+            assert 'href="admin.php?bereich=design">Zurück zur Auswahl' in html
+        assert state.read_bytes() == initial_site
+        assert config.read_bytes() == initial
+        _, form, _ = request(client, base, path + "&design_theme=klartext")
+        expert = form.split('class="admin-design-expert"', 1)[1]
+        colors = re.findall(r'type="color" name="([^"]+)"', expert)
+        numbers = re.findall(r'type="number" name="([^"]+)"[^>]* min="([0-9]+)" max="([0-9]+)"', expert)
+        choices = re.findall(r'<select name="([^"]+)">(.*?)</select>', expert, re.S)
+        values = {name: "#234567" for name in colors}
+        values.update({name: maximum for name, _, maximum in numbers})
+        values.update({name: re.findall(r'<option value="([^"]+)"', options)[-1]
+                       for name, options in choices if name not in ("design_mode", "template_source")})
+        assert len(values) >= 40, sorted(values)
+        token = csrf(form)
+        saved = {"csrf": token, "action": "save-theme", "theme": "klartext",
+                 "design_mode": "custom", "home_search": "0", "enabled": "1", **values}
+        assert request(client, base, path, saved)[0] == 303
+        current = json.loads(state.read_text())
+        preset = current["design_presets"]["klartext"]
+        for name, value in values.items():
+            assert str(preset[name]) == value, name
+        assert current["home_search"] is False
+        assert current["footer_mode"] == baseline["footer_mode"]
+        assert current["design_unified"] is True
+        assert (var / "design-before-unification.json").is_file()
+        assert config.read_bytes() == initial
+        public_design(guest, base, "klartext")
+        assert 'design-werkbuch' not in request(guest, base, "/index.php")[1]
+        css = request(guest, base, "/design-preset.css.php")
+        css_preview = "/design-preset.css.php?vorschau=klartext"
+        assert css[0] == 200 and "#234567" in css[1]
+        assert request(guest, base, css_preview)[0] == 403
+        assert request(client, base, css_preview)[1] == css[1]
+        for key in ("business", "klartext"):
+            assert request(client, base, path, {"csrf": token, "action": "save-theme",
+                                               "theme": key, "design_mode": "keep"})[0] == 303
+        switched = json.loads(state.read_text())
+        assert switched["design_presets"] == current["design_presets"]
+        assert request(guest, base, "/design-preset.css.php")[1] == css[1]
+        assert snapshot() == content_before
+    with serve(site, env, {"CMS_DESIGN_PRESET": "pixelgarten"}) as base:
+        client = login(base)
+        _, html, _ = request(client, base, path)
+        assert "Server gibt Pixelgarten" in html
+        final = state.read_bytes()
+        assert request(client, base, path, dict(saved, csrf=csrf(html)))[0] == 422
+        assert state.read_bytes() == final
 
 
 def main():
@@ -127,6 +204,10 @@ def main():
             ["php", "-r", "require 'app/starter.php'; echo json_encode(starterStorage()->exportSnapshot(), JSON_THROW_ON_ERROR);"],
             cwd=site, env=env, timeout=20,
         )
+        if (site / "app/site/themes.php").is_file():
+            unified_site(site, var, env, config, initial, snapshot)
+            print("Unified design: legacy preservation, every design, all expert fields and CSS round trip verified.")
+            return
         with serve(site, env) as base:
             guest = build_opener(Stay())
             for path in ("/admin-design.php", "/admin-design.php?vorschau=klartext"):
