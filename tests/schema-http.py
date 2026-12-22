@@ -321,7 +321,7 @@ def check_design_presets(site: Path, env: dict[str, str], assets: Path, expected
                 assert body is not None
                 expected = "theme-stone starter theme-fantasy" + (f" design-{key}" if key else "")
                 assert body.group(1) == expected, body.group(1)
-                expected_styles = ["public.css", "site.css", "theme-fantasy.css", "theme-detail.css"]
+                expected_styles = ["public.css", "site.css", "theme-fantasy.css", "theme-detail.css", "site-design-navigation.css"]
                 if key:
                     expected_styles.insert(1, f"design-{key}.css")
                 assert re.findall(r'<link rel="stylesheet" href="assets/([^"]+)"', html) == expected_styles
@@ -337,7 +337,7 @@ def check_design_presets(site: Path, env: dict[str, str], assets: Path, expected
     config.write_text(json.dumps({"schema": 1, "preset": "klartext"}), encoding="utf-8")
     run_server(site, env, probe("klartext"))
     run_server(site, dict(env, CMS_DESIGN_PRESET="werkbuch"), probe("werkbuch"))
-    run_server(site, dict(env, CMS_DESIGN_PRESET="standard"), probe(None))
+    run_server(site, dict(env, CMS_DESIGN_PRESET="standard"), probe("standard"))
     run_server(site, dict(env, CMS_DESIGN_PRESET="../werkbuch"), probe("klartext"))
     config.write_text(json.dumps({"schema": 1, "preset": "werkbuch", "css": "https://example.test/"}), encoding="utf-8")
     run_server(site, env, probe(None))
