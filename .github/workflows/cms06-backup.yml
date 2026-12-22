@@ -95,3 +95,19 @@ jobs:
           php -l public/backup-upload.php
           node --check public/assets/backup-upload.js
           python3 tests/cms-06-large-upload.py
+
+  archive-profile:
+    name: CMS-06 / Explicit archive ZIP above 256 MiB
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: fileinfo, mbstring, dom, pdo_sqlite, zip
+          ini-values: memory_limit=96M
+          coverage: none
+      - run: python3 tests/cms-06-archive-profile.py

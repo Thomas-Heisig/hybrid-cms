@@ -10,7 +10,9 @@ use StorageValidationException;
 
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 const MAX_LIBRARY_BYTES = 16 * 1024 * 1024;
-const MAX_ARCHIVE_LIBRARY_BYTES = 128 * 1024 * 1024;
+const MAX_ARCHIVE_LIBRARY_BYTES = 1024 * 1024 * 1024;
+// JSON carries Base64 copies in memory; this ceiling is independent of the streamed ZIP profile.
+const MAX_ARCHIVE_JSON_MEDIA_BYTES = 128 * 1024 * 1024;
 const MAX_LARGE_ARCHIVE_LIBRARY_BYTES = 2_000_000_000;
 const ARCHIVE_BACKUP_MEMORY = 1024 * 1024 * 1024;
 const ARCHIVE_REVIEW_REQUIRED = 'Unbekannt – bitte prüfen';
@@ -31,8 +33,8 @@ const VARIANT_LIMITS = [
 function libraryLimit(): int
 {
     return match (getenv('CMS_MEDIA_LIBRARY_PROFILE')) {
-        'archive' => MAX_ARCHIVE_LIBRARY_BYTES,
-        'large-archive' => PHP_INT_SIZE >= 8 ? MAX_LARGE_ARCHIVE_LIBRARY_BYTES : MAX_ARCHIVE_LIBRARY_BYTES,
+        'archive' => PHP_INT_SIZE >= 8 ? MAX_ARCHIVE_LIBRARY_BYTES : MAX_ARCHIVE_JSON_MEDIA_BYTES,
+        'large-archive' => PHP_INT_SIZE >= 8 ? MAX_LARGE_ARCHIVE_LIBRARY_BYTES : MAX_ARCHIVE_JSON_MEDIA_BYTES,
         default => MAX_LIBRARY_BYTES,
     };
 }
@@ -43,15 +45,19 @@ function configuredMemoryLimit(): ?int
     if (!preg_match('/\A([0-9]{1,10})\s*([KMG]?)\z/iD', $value, $match)) {
         return null;
     }
-    return (int)$match[1] * match (strtoupper($match[2])) {
+    $multiplier = match (strtoupper($match[2])) {
         'K' => 1024, 'M' => 1024 * 1024, 'G' => 1024 * 1024 * 1024, default => 1,
     };
+    $amount = filter_var(ltrim($match[1], '0') ?: '0', FILTER_VALIDATE_INT);
+    return is_int($amount) && $amount <= intdiv(PHP_INT_MAX, $multiplier) ? $amount * $multiplier : null;
 }
 
 function archiveBackupAllowed(): bool
 {
     $limit = configuredMemoryLimit();
-    return PHP_SAPI === 'cli' && libraryLimit() === MAX_ARCHIVE_LIBRARY_BYTES
+    $library = libraryLimit();
+    return PHP_SAPI === 'cli' &&
+        in_array($library, [MAX_ARCHIVE_JSON_MEDIA_BYTES, MAX_ARCHIVE_LIBRARY_BYTES], true)
         && $limit !== null && $limit >= ARCHIVE_BACKUP_MEMORY
         && $limit - memory_get_usage(true) >= 768 * 1024 * 1024;
 }
@@ -700,7 +706,7 @@ function pdfLinkMarkup(int $id, string $label): string
 
 function backupLibraryLimit(): int
 {
-    return archiveBackupAllowed() ? MAX_ARCHIVE_LIBRARY_BYTES : MAX_LIBRARY_BYTES;
+    return archiveBackupAllowed() ? MAX_ARCHIVE_JSON_MEDIA_BYTES : MAX_LIBRARY_BYTES;
 }
 
 function exportFiles(StarterStorage $store, array $rawState): array
@@ -708,7 +714,7 @@ function exportFiles(StarterStorage $store, array $rawState): array
     $state = normalizeState($rawState);
     $limit = backupLibraryLimit();
     if (currentLibraryBytes($store, $state) > $limit) {
-        throw new StorageException('Große Mediensicherungen benötigen die CLI mit Archivprofil und PHP memory_limit=1024M.');
+        throw new StorageException('Die JSON-Mediensicherung überschreitet ihr Speicherlimit. Verwende eine ZIP-Vollsicherung.');
     }
     $bundle = [];
     $total = 0;
