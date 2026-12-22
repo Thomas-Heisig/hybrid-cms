@@ -448,7 +448,7 @@ try {
                 $body = starterText($_POST,'body',65536);
                 $type = starterText($_POST,'type',10);
                 $withdraw = ($_POST['withdraw'] ?? null) === '1';
-                $status = $withdraw ? 'draft' : starterText($_POST,'status',10);
+                $status = $withdraw || !array_key_exists('status', $_POST) ? 'draft' : starterText($_POST,'status',10);
                 $id = filter_var($_POST['id'] ?? null,FILTER_VALIDATE_INT);
                 $version = filter_var($_POST['version'] ?? null,FILTER_VALIDATE_INT);
                 $stored = $id !== false && $id > 0 ? $store->editorPage($id) : null;
@@ -678,22 +678,6 @@ adminPageHeader(
 ?>
 <div class="admin-editor-layout">
 <div class="admin-editor-main">
-<section class="admin-card" aria-labelledby="content-list-title">
-<header class="admin-card-header"><h2 id="content-list-title">Alle Inhalte</h2><span class="admin-badge admin-badge--neutral"><?= count($store->contents(false)) ?></span></header>
-<div class="admin-card-body admin-card-body--flush">
-<?php $contentRows = $store->contents(false); ?>
-<?php if ($contentRows === []): ?>
-<div class="admin-card-body"><?php adminEmptyState('Noch keine Inhalte', 'Lege jetzt den ersten Entwurf an.'); ?></div>
-<?php else: ?>
-<ul class="admin-content-list">
-<?php foreach ($contentRows as $row): ?>
-<?php $rowStatus = (string)$row['status']; ?>
-<li class="admin-content-row admin-content-row--<?= h($rowStatus) ?>"><a href="admin.php?bearbeiten=<?= (int) $row['id'] ?>"><span class="admin-content-title"><?= h($row['title'] !== '' ? $row['title'] : 'Ohne Titel') ?></span></a> (<?= $rowStatus === 'published' ? 'Veröffentlicht' : ($rowStatus === 'withdrawn' ? 'Zurückgezogen' : 'Entwurf') ?>)</li>
-<?php endforeach; ?>
-</ul>
-<?php endif; ?>
-</div>
-</section>
 <?php if ($savedItem !== null): ?>
 <?php $versionHistory = $store->listVersions((int)$savedItem['id']); ?>
 <details class="admin-details" <?= $restoreResult !== null || isset($_GET['version_a'], $_GET['version_b']) ? 'open' : '' ?>>
@@ -775,12 +759,19 @@ if ($diffA !== false && $diffB !== false) {
 <section class="admin-card" aria-labelledby="inhalt-bearbeiten">
 <header class="admin-card-header"><h2 id="inhalt-bearbeiten"><?= $item['id'] ? 'Inhalt ändern' : 'Inhalt anlegen' ?></h2></header>
 <div class="admin-card-body">
+<nav class="admin-form-actions" aria-label="Im Editor springen">
+    <a class="admin-button" href="#editor-stammdaten">Titel und Adresse</a>
+    <a class="admin-button" href="#editor-body">Text</a>
+    <a class="admin-button" href="#editor-bausteine">Bausteine und Medien</a>
+    <a class="admin-button" href="#editor-veroeffentlichung">Veröffentlichung</a>
+    <a class="admin-button" href="#content-list-title">Alle Inhalte</a>
+</nav>
 <form method="post" class="admin-form" id="content-editor" rel="noopener">
 <?php starter_action('save'); ?>
 <input type="hidden" name="id" value="<?= (int) $item['id'] ?>">
 <input type="hidden" name="version" value="<?= (int) $item['version'] ?>">
 <div class="admin-form-grid">
-<label class="admin-field admin-field--full"><span>Titel</span><input name="title" value="<?= h($item['title']) ?>" maxlength="180" required></label>
+<label class="admin-field admin-field--full"><span id="editor-stammdaten">Titel</span><input name="title" value="<?= h($item['title']) ?>" maxlength="180" required></label>
 <label class="admin-field admin-field--full"><span>Adresse (Kleinbuchstaben, Zahlen und Bindestriche)</span><input name="slug" value="<?= h($item['slug']) ?>" maxlength="100" pattern="[a-z0-9]+(-[a-z0-9]+)*" required></label>
 <label class="admin-field admin-field--full"><span>Kurztext</span><textarea name="excerpt" rows="3" maxlength="1000"><?= h($item['excerpt']) ?></textarea></label>
 <label class="admin-field"><span>Textformat</span><select name="body_format" aria-describedby="editor-text-help">
@@ -795,14 +786,16 @@ if ($diffA !== false && $diffB !== false) {
 <?php \HybridCms\ClassicTopics\renderEditor($item, \HybridCms\ClassicTopics\editorOptions($store)); ?>
 <?php \HybridCms\ClassicPages\renderEditor($item, \HybridCms\ClassicPages\editorOptions($store, (int)$item['id'])); ?>
 <div class="admin-field admin-field--full">
-<p class="admin-field-help" id="editor-text-help">Strukturierter Text: <code># Abschnitt</code> (H2), <code>## Unterabschnitt</code> (H3),
+<details class="admin-details" id="editor-text-help"><summary>Formatierung, Bilder und Links</summary>
+<p class="admin-field-help">Strukturierter Text: <code># Abschnitt</code> (H2), <code>## Unterabschnitt</code> (H3),
 <code>[Aussagekräftiger Linktext](https://beispiel.de/themen)</code>.
 Bilder als eigene Zeile: <code>![Beschreibung](assets/images/datei.png)</code> für vorhandene Dateien oder
 <code>![Bild](media:123)</code> für ein Bibliotheksbild; Dateilinks verwenden <code>[Datei herunterladen](media:123)</code>.
 <code>!{decorative}(assets/images/datei.png)</code> kennzeichnet ein dekoratives Alt-Text-freies Legacy-Bild. Kein HTML.</p>
+</details>
 </div>
 <label class="admin-field admin-field--full"><span>Text</span><textarea class="admin-editor-body" id="editor-body" name="body" rows="16" maxlength="65536" aria-describedby="editor-text-help"><?= h($item['body']) ?></textarea></label>
-<fieldset class="admin-field admin-field--full" data-page-block-builder>
+<fieldset id="editor-bausteine" class="admin-field admin-field--full" data-page-block-builder>
 <legend>Funktionsbaustein: Frage und Antwort</legend>
 <p class="admin-field-help">Den Baustein im strukturierten Text einsetzen und danach wie gewohnt prüfen oder als Entwurf speichern.</p>
 <label class="admin-field"><span>Frage</span><input type="text" data-page-block-question maxlength="180"></label>
@@ -850,20 +843,16 @@ Bilder als eigene Zeile: <code>![Beschreibung](assets/images/datei.png)</code> f
 <p class="admin-field-help admin-field--full">Für die Medienauswahl zuerst <code>php bin/migrate-cms09.php</code> ausführen.</p>
 <?php endif; ?>
 </div>
-<div class="admin-form-actions">
-<button class="admin-button admin-button--primary">Speichern</button>
-<button class="admin-button" name="editor_check" value="1">Aktuelle Eingaben prüfen, ohne zu speichern</button>
-<button class="admin-button" type="submit" form="content-editor" formaction="preview.php" formtarget="_blank" formnovalidate name="preview" value="inputs">Aktuelle Eingaben ansehen (neuer Tab)</button>
-</div>
+<?php $canPublishClassic = true; ?>
+<?php require dirname(__DIR__) . '/app/views/admin-classic-actions.php'; ?>
 </form>
 </div>
 </section>
 </div>
 <aside class="admin-editor-side">
 <section class="admin-card admin-side-card">
-<header class="admin-card-header"><h2>Veröffentlichung</h2></header>
+<header class="admin-card-header"><h2 id="editor-veroeffentlichung">Veröffentlichung</h2></header>
 <div class="admin-card-body">
-<label class="admin-field"><span>Sichtbarkeit</span><select name="status" form="content-editor"><option value="draft" <?= $item['status']==='draft' ? 'selected' : '' ?>>Entwurf</option><option value="published" <?= $item['status']==='published' ? 'selected' : '' ?>>Veröffentlicht</option></select></label>
 <?php if ($savedItem !== null): ?>
 <div><?= adminStatusBadge((string)$savedItem['status']) ?></div>
 <?php endif; ?>
@@ -875,7 +864,7 @@ Bilder als eigene Zeile: <code>![Beschreibung](assets/images/datei.png)</code> f
 <button class="admin-button admin-button--danger" form="content-editor" name="withdraw" value="1" data-confirm="Öffentliche Fassung zurücknehmen? Der Arbeitsentwurf bleibt erhalten.">Veröffentlichung zurücknehmen und als Entwurf speichern</button>
 <?php endif; ?>
 </div>
-<p class="admin-field-help">Entwürfe bleiben privat. Erst „Veröffentlicht“ macht die Fassung öffentlich sichtbar.</p>
+<p class="admin-field-help">Entwürfe bleiben privat. Erst „Veröffentlichen“ ersetzt die öffentliche Fassung.</p>
 </div>
 </section>
 <section class="admin-card admin-side-card">
@@ -960,6 +949,7 @@ Alt-Text: <?= h(match ($image->altStatus) {
 <?php endif; ?>
 </div>
 </section>
+<?php require dirname(__DIR__) . '/app/views/admin-content-list.php'; ?>
 <?php } elseif ($adminSection === 'sicherung') { ?>
 <?php
 adminPageHeader(

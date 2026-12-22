@@ -11,6 +11,25 @@ from starter_behavior import ROOT, cli, fixture_environment, serve
 PASSWORD = "synthetic-faq-profile-only"
 
 
+SEED_CONTENT = """
+require 'app/starter.php';
+$store = starterStorage();
+for ($i = 0; $i < 53; $i++) {
+    $store->save(0, 1, [
+        'title' => 'Listenprobe ' . $i, 'slug' => 'listenprobe-' . $i,
+        'excerpt' => '', 'body' => 'Testinhalt',
+        'type' => $i === 0 ? 'page' : ($i === 52 ? 'project' : 'post'),
+        'status' => $i === 52 ? 'published' : 'draft',
+    ]);
+}
+$rows = $store->editorContents();
+if (count($rows) !== 53 || $rows[0]['type'] !== 'project' ||
+    $rows[52]['title'] !== 'Listenprobe 0' || $rows[52]['type'] !== 'page') {
+    throw new RuntimeException('Editor list is incomplete or incorrectly ordered.');
+}
+"""
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="cms-page-block-editor-") as work:
         root = Path(work) / "site"
@@ -40,6 +59,7 @@ def main():
         env = fixture_environment("sqlite")
         cli(root, env, "php", ["bin/setup.php", "Bausteinprobe", "sqlite"])
         cli(root, env, "php", ["bin/set-password.php"], f"{PASSWORD}\n{PASSWORD}\n")
+        cli(root, env, "php", ["-r", SEED_CONTENT])
         with serve(root, sessions, env, "php", "page-block-editor") as base, sync_playwright() as pw:
             chrome = shutil.which("google-chrome") or shutil.which("chromium")
             browser = pw.chromium.launch(headless=True, **({"executable_path": chrome} if chrome else {}))
@@ -48,6 +68,25 @@ def main():
                 editor.goto(base + "admin.php")
                 editor.locator('input[name=password]').fill(PASSWORD)
                 editor.get_by_role("button", name="Anmelden", exact=True).click()
+                editor.goto(base + "admin.php?bereich=inhalte&neu=1")
+                nav = editor.get_by_role("navigation", name="Im Editor springen")
+                nav.get_by_role("link", name="Text", exact=True).focus()
+                editor.keyboard.press("Enter")
+                expect(editor).to_have_url(base + "admin.php?bereich=inhalte&neu=1#editor-body")
+                listing = editor.get_by_role("region", name="Alle Inhalte")
+                expect(listing.locator(".admin-badge")).to_have_text("53 / 53")
+                expect(listing.locator("li")).to_have_count(25)
+                listing.get_by_role("link", name="Weitere Treffer").click()
+                expect(listing.get_by_text("Seite 2 von 3", exact=True)).to_be_visible()
+                listing.get_by_label("Im Titel suchen").fill("listenprobe 0")
+                listing.get_by_label("Inhaltstyp filtern").select_option("page")
+                listing.get_by_label("Status filtern").select_option("draft")
+                listing.get_by_role("button", name="Inhalte finden").click()
+                expect(listing.locator("li")).to_have_count(1)
+                expect(listing.get_by_role("link", name="Listenprobe 0", exact=True)).to_be_visible()
+                listing.get_by_label("Im Titel suchen").fill(".*")
+                listing.get_by_role("button", name="Inhalte finden").click()
+                expect(listing.get_by_text("Keine Treffer.", exact=False)).to_be_visible()
                 editor.goto(base + "admin.php?bereich=inhalte&neu=1")
                 builder = editor.locator("[data-page-block-builder]")
                 expect(builder).to_be_visible()
@@ -128,8 +167,8 @@ def main():
                 editor.locator('input[name=title]').fill("Synthetische FAQ")
                 editor.locator('input[name=slug]').fill("synthetische-faq")
                 editor.locator('textarea[name=excerpt]').fill("Frage und Antwort zur Testquelle.")
-                editor.locator('select[name=status]').select_option("published")
-                editor.get_by_role("button", name="Speichern", exact=True).first.click()
+
+                editor.get_by_role("button", name="Veröffentlichen", exact=True).click()
                 reader = browser.new_page()
                 assert reader.goto(base + "index.php?seite=synthetische-faq").status == 200
                 detail = reader.locator("main details").filter(has_text="Im öffentlichen Register.")
@@ -150,6 +189,21 @@ def main():
                 tool_link.focus()
                 tool_link.press("Enter")
                 expect(static_reader.get_by_role("heading", name="Musteranleitung")).to_be_visible()
+                editor.locator("#editor-body").fill("Neuer privater Arbeitsstand.")
+                editor.get_by_role("button", name="Entwurf speichern", exact=True).click()
+                expect(editor.locator("#editor-body")).to_have_value("Neuer privater Arbeitsstand.")
+                assert reader.goto(base + "index.php?seite=synthetische-faq").status == 200
+                expect(reader.locator("main")).to_contain_text("Vorhandener Text bleibt.")
+                expect(reader.locator("main")).not_to_contain_text("Neuer privater Arbeitsstand.")
+                editor.goto(base + "admin.php?bereich=inhalte&liste_status=published#content-list-title")
+                online_list = editor.get_by_role("region", name="Alle Inhalte")
+                online_row = online_list.locator("li").filter(has_text="Synthetische FAQ")
+                expect(online_row).to_contain_text("Online und Arbeitsentwurf")
+                online_row.get_by_role("link", name="Synthetische FAQ").click()
+                expect(editor.locator("#editor-body")).to_have_value("Neuer privater Arbeitsstand.")
+                editor.get_by_role("button", name="Veröffentlichen", exact=True).click()
+                assert reader.goto(base + "index.php?seite=synthetische-faq").status == 200
+                expect(reader.locator("main")).to_contain_text("Neuer privater Arbeitsstand.")
             finally:
                 browser.close()
     print("PASS page-block editor: FAQ, hours and registered no-JavaScript tool link")
