@@ -23,7 +23,7 @@ Ein schlankes PHP-CMS für eigenständige Websites. Redaktion und öffentliche H
 - Optionale [Rechner und Tabellen (CMS-17)](docs/features/cms-17/cms-17-readme.md) mit getrennten Eingaben, Einheiten, Formeln und Hinweisen, sicherer Mathematik-Auswertung und eigenem Redaktionsbereich. Projektspezifische Steuerformeln bleiben außerhalb des Kerns.
 - [CMS-07](docs/features/cms-07/cms-07-readme.md) prüft konfigurierte veröffentlichte Sites über HTTPS; CI und Nachbarprojekte ersetzen diesen Nachweis nicht.
 - Optionale [öffentliche Lese-API](docs/api/content-api.md) und [Schema.org-JSON-LD mit kanonischen URLs](docs/api/structured-data.md). Beide greifen nur auf veröffentlichte Inhalte zu und sind standardmäßig aus.
-- [CMS-09-Medienbibliothek](docs/features/cms-09/cms-09-readme.md) für private Bild- und PDF-Uploads, responsive Bildvarianten und kontrollierte Downloads. Entwürfe bleiben auch über direkte Datei-Adressen geschützt.
+- [CMS-09-Medienbibliothek](docs/features/cms-09/cms-09-readme.md) für private Uploads von Bildern, Dokumenten, Audio und Video, responsive Bildvarianten und kontrollierte Downloads. Entwürfe bleiben auch über direkte Datei-Adressen geschützt.
 - [Erweiterungen](docs/features/extensions/erweiterungen.md) sind geprüfte Konfiguration, kein fremder Code: Ein Manifest darf nur feste Fähigkeiten füllen, ein Katalog prüft die Prüfsumme. Aktivieren und Entfernen wirken sofort auf die öffentliche Ausgabe.
 
 ## Lokaler Start
@@ -259,7 +259,7 @@ Diese Ausgaben verwenden dieselbe Veröffentlichungssicht wie die HTML-Website. 
 - GitHub Actions prüft PHP-Syntax sowie das Verhalten mit JSON, SQLite und MariaDB 11.4: Anmeldung, Entwürfe, konkurrierende Bearbeitung, Veröffentlichung und Rücknahme. CMS-09 prüft Medien-Upload, private Vorschau, öffentliche Auslieferung sowie Backup-Wiederherstellung. Separate HTTP-Tests prüfen die Leseschnittstelle und strukturierte Daten. Oracle MySQL und einzelne Hosting-Tarife wurden nicht separat getestet. Der [Pages-Workflow](.github/workflows/pages-demo.yml) rendert die Demo zweimal und vergleicht die Ausgaben. Er prüft veröffentlichte Links sowie den Ausschluss von Entwürfen und internen Dateien.
 - Suche und Rechner sind dynamisch und stehen nicht in der statischen Demo bereit. CMS-07 prüft unabhängig davon weiterhin ausdrücklich konfigurierte Detailseiten.
 - Für den Betrieb einen PHP-fähigen Webserver mit HTTPS, private Datenverzeichnisse und eigene Backups nutzen. GitHub Pages ist nur für den statischen Export vorgesehen. Eine Aktualisierung der Pages-Demo ändert keine installierte Website.
-- Ein Konto pro Installation. Rollen, getrennte redaktionelle Freigaben, Mandantenverwaltung und Audit-Protokoll sind noch nicht Bestandteil dieses Standes. CMS-09 verwaltet Bilder und PDFs, nicht Videos.
+- Ein Konto pro Installation. Rollen, getrennte redaktionelle Freigaben, Mandantenverwaltung und Audit-Protokoll sind noch nicht Bestandteil dieses Standes. Audio und Video gibt CMS-09 nur als Download aus, nicht als Streaming-Dienst.
 - Erweiterungen führen keinen fremden Code aus. Ein Marktplatz, signierte Fremdpakete und Sandboxing sind noch nicht vorhanden.
 - Die automatische Prüfung ist kein Nachweis vollständiger Barrierefreiheit. Rollen und Vier-Augen-Freigaben sowie eine öffentliche Schreib-API sind noch nicht vorhanden.
 

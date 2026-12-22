@@ -82,6 +82,40 @@ document.querySelectorAll('[data-media-select]').forEach((select) => {
     });
 });
 
+document.querySelectorAll('[data-core-media-copy]').forEach((button) => {
+    if (!(button instanceof HTMLButtonElement)) {
+        return;
+    }
+    const group = button.closest('[data-core-media-reference]');
+    const code = group?.querySelector('code');
+    const status = group?.querySelector('[role="status"]');
+    if (!code || !status) {
+        return;
+    }
+    button.hidden = false;
+    button.addEventListener('click', async () => {
+        const reference = code.textContent ?? '';
+        if (!/^media:[1-9][0-9]*$/.test(reference)) {
+            return;
+        }
+        try {
+            await navigator.clipboard.writeText(reference);
+            status.textContent = 'Kopiert.';
+        } catch {
+            const selection = window.getSelection();
+            if (!selection) {
+                status.textContent = 'Bitte Referenz manuell kopieren.';
+                return;
+            }
+            const range = document.createRange();
+            range.selectNodeContents(code);
+            selection.removeAllRanges();
+            selection.addRange(range);
+            status.textContent = 'Markiert. Bitte manuell kopieren.';
+        }
+    });
+});
+
 document.querySelectorAll('[data-insert-media]').forEach((button) => {
     if (!(button instanceof HTMLButtonElement)) {
         return;
@@ -98,7 +132,7 @@ document.querySelectorAll('[data-insert-media]').forEach((button) => {
         }
         const syntax = option.dataset.kind === 'image'
             ? `![Bild](media:${option.value})`
-            : `[PDF herunterladen](media:${option.value})`;
+            : `[Datei herunterladen](media:${option.value})`;
         const separator = target.value.length > 0 && !target.value.endsWith('\n') ? '\n' : '';
         target.setRangeText(`${separator}${syntax}\n`, target.selectionStart, target.selectionEnd, 'end');
         target.focus();

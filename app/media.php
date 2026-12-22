@@ -23,6 +23,15 @@ const MEDIA_CATEGORIES = [
     'document' => 'Dokument',
 ];
 const MAX_BULK_MEDIA = 200;
+const MEDIA_FILE_TYPES = [
+    'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'webp',
+    'application/pdf' => 'pdf', 'audio/mpeg' => 'mp3', 'audio/wav' => 'wav',
+    'audio/ogg' => 'ogg', 'video/mp4' => 'mp4', 'video/webm' => 'webm',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'xlsx',
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation' => 'pptx',
+    'text/plain' => 'txt', 'text/csv' => 'csv',
+];
 const MEDIA_PRESENTATION_TEXT = ['title' => ['Titel', 180], 'description' => ['Beschreibung', 1000]];
 const VARIANT_LIMITS = [
     'thumbnail' => [320, 320],
@@ -164,7 +173,7 @@ function validateItem(array $item): void
     }
     if (!is_int($item['id'] ?? null) || $item['id'] < 1 ||
         !preg_match('/\A[a-f0-9]{32}\z/D', $item['storageKey']) ||
-        !in_array($item['mimeType'], ['image/jpeg','image/png','image/gif','image/webp','application/pdf'], true) ||
+        !isset(MEDIA_FILE_TYPES[$item['mimeType']]) ||
         !is_int($item['size'] ?? null) || $item['size'] < 1 || $item['size'] > MAX_UPLOAD_BYTES ||
         !in_array($item['status'] ?? null, ['draft','published'], true) ||
         !is_int($item['version'] ?? null) || $item['version'] < 1 ||
@@ -185,18 +194,16 @@ function validateItem(array $item): void
     if (array_key_exists('category', $item) && (!is_string($item['category']) || !isset(MEDIA_CATEGORIES[$item['category']]))) {
         throw new StorageException('CMS-09-Medienkategorie ist ungültig.');
     }
-    $extension = match ($item['mimeType']) {
-        'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif',
-        'image/webp' => 'webp', 'application/pdf' => 'pdf',
-    };
+    $extension = MEDIA_FILE_TYPES[$item['mimeType']];
+    $image = str_starts_with($item['mimeType'], 'image/');
     if ($item['filename'] !== 'original.' . $extension ||
         $item['path'] !== 'media/' . $item['storageKey'] . '/original.' . $extension) {
         throw new StorageException('CMS-09-Originalpfad stimmt nicht mit dem Medientyp überein.');
     }
-    if ($item['mimeType'] === 'application/pdf' && $item['variants'] !== []) {
-        throw new StorageException('CMS-09-PDF-Metadaten enthalten unerlaubte Varianten.');
+    if (!$image && $item['variants'] !== []) {
+        throw new StorageException('CMS-09-Dateimetadaten enthalten unerlaubte Varianten.');
     }
-    if ($item['mimeType'] !== 'application/pdf' &&
+    if ($image &&
         (!is_string($item['altText']) || trim($item['altText']) === '' ||
          trim($item['creator']) === '' || trim($item['license']) === '')) {
         throw new StorageException('CMS-09-Bildmetadaten sind unvollständig.');
@@ -205,7 +212,7 @@ function validateItem(array $item): void
         throw new StorageException('Ein Archivmedium mit ungeprüften Rechten darf nicht veröffentlicht sein.');
     }
     safeRelativePath($item['path']);
-    if ($item['mimeType'] !== 'application/pdf' && array_diff(array_keys(VARIANT_LIMITS), array_keys($item['variants'])) !== []) {
+    if ($image && array_diff(array_keys(VARIANT_LIMITS), array_keys($item['variants'])) !== []) {
         throw new StorageException('CMS-09-Bildvarianten fehlen.');
     }
     foreach ($item['variants'] as $name => $variant) {
@@ -224,12 +231,39 @@ function validateItem(array $item): void
     }
 }
 
+/** Single grammar for live media, private storage and streamed ZIP restores. */
+function mediaFilePathParts(string $path): ?array
+{
+    if (!preg_match('~\Amedia/([a-f0-9]{32})/((original|thumbnail|medium|large)\.([a-z0-9]{2,4}))\z~D', $path, $parts)) {
+        return null;
+    }
+    $mime = array_search($parts[4], MEDIA_FILE_TYPES, true);
+    if ($mime === false || ($parts[3] !== 'original' && !str_starts_with($mime, 'image/'))) {
+        return null;
+    }
+    return [$parts[1], $parts[2]];
+}
+
 function safeRelativePath(string $path): string
 {
-    if (!preg_match('~\Amedia/[a-f0-9]{32}/(?:original|thumbnail|medium|large)\.(?:jpg|png|gif|webp|pdf)\z~D', $path)) {
+    if (mediaFilePathParts($path) === null) {
         throw new StorageException('CMS-09-Dateipfad ist ungültig.');
     }
     return $path;
+}
+
+function allowedMediaFileNames(): array
+{
+    $names = [];
+    foreach (MEDIA_FILE_TYPES as $mime => $extension) {
+        $names[] = 'original.' . $extension;
+        if (str_starts_with($mime, 'image/')) {
+            foreach (array_keys(VARIANT_LIMITS) as $variant) {
+                $names[] = $variant . '.' . $extension;
+            }
+        }
+    }
+    return $names;
 }
 
 function safeOriginalName(string $name): string
@@ -432,6 +466,96 @@ function upload(StarterStorage $store, array $file, array $post): int
     return storeBytes($store, $bytes, (string)($file['name'] ?? ''), $post);
 }
 
+function detectedFileType(string $bytes, string $name): string
+{
+    $detected = (new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
+    if (!is_string($detected)) { throw new InvalidArgumentException('Der Dateityp konnte nicht geprüft werden.'); }
+    if (isset(MEDIA_FILE_TYPES[$detected]) && str_starts_with($detected, 'image/')) {
+        return $detected;
+    }
+    $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+    $allowed = [
+        'pdf' => ['application/pdf', ['application/pdf']],
+        'mp3' => ['audio/mpeg', ['audio/mpeg']],
+        'wav' => ['audio/wav', ['audio/wav', 'audio/x-wav', 'audio/vnd.wave']],
+        'ogg' => ['audio/ogg', ['audio/ogg', 'application/ogg']],
+        'mp4' => ['video/mp4', ['video/mp4']],
+        'webm' => ['video/webm', ['video/webm']],
+        'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', ['application/zip', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']],
+        'xlsx' => ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', ['application/zip', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']],
+        'pptx' => ['application/vnd.openxmlformats-officedocument.presentationml.presentation', ['application/zip', 'application/vnd.openxmlformats-officedocument.presentationml.presentation']],
+        'txt' => ['text/plain', ['text/plain']],
+        'csv' => ['text/csv', ['text/plain', 'text/csv']],
+    ];
+    if (!isset($allowed[$extension]) || !in_array($detected, $allowed[$extension][1], true) ||
+        ($extension === 'pdf' && !str_starts_with($bytes, '%PDF-')) ||
+        (in_array($extension, ['txt', 'csv'], true) && (!mb_check_encoding($bytes, 'UTF-8') || str_contains($bytes, "\0")))) {
+        throw new InvalidArgumentException('Der Dateityp ist nicht zulässig oder passt nicht zur Dateiendung.');
+    }
+    if (in_array($extension, ['docx', 'xlsx', 'pptx'], true)) {
+        validateOfficeFile($bytes, $extension);
+    }
+    return $allowed[$extension][0];
+}
+
+/** Office packages are inspected without extracting their contents or parsing XML. */
+function validateOfficeFile(string $bytes, string $extension): void
+{
+    if (!class_exists(\ZipArchive::class)) {
+        throw new InvalidArgumentException('Für Office-Dateien wird die PHP-ZIP-Erweiterung benötigt.');
+    }
+    $private = \starterPrivate();
+    $temporary = tempnam($private, 'cms-media-');
+    if ($temporary === false) {
+        throw new StorageException('Die Office-Datei konnte nicht geprüft werden.');
+    }
+    try {
+        if (dirname($temporary) !== $private || file_put_contents($temporary, $bytes, LOCK_EX) !== strlen($bytes)) {
+            throw new StorageException('Die Office-Datei konnte nicht geprüft werden.');
+        }
+        $zip = new \ZipArchive();
+        if ($zip->open($temporary, \ZipArchive::RDONLY) !== true) {
+            throw new InvalidArgumentException('Die Office-Datei ist ungültig.');
+        }
+        try {
+            validateOfficeDirectory($zip, $extension);
+        } finally {
+            $zip->close();
+        }
+    } finally {
+        if (!unlink($temporary)) { error_log('Temporäre Office-Datei konnte nicht entfernt werden.'); }
+    }
+}
+
+function validateOfficeDirectory(\ZipArchive $zip, string $extension): void
+{
+    $required = match ($extension) {
+        'docx' => 'word/document.xml',
+        'xlsx' => 'xl/workbook.xml',
+        'pptx' => 'ppt/presentation.xml',
+    };
+    if ($zip->numFiles > 2048 || !$zip->statName('[Content_Types].xml') || !$zip->statName($required)) {
+        throw new InvalidArgumentException('Die Office-Datei ist unvollständig oder passt nicht zur Dateiendung.');
+    }
+    $inflatedBytes = 0;
+    $seen = [];
+    for ($index = 0; $index < $zip->numFiles; $index++) {
+        $entry = $zip->statIndex($index);
+        if (!is_array($entry)) {
+            throw new InvalidArgumentException('Die Office-Datei enthält ungültige Einträge.');
+        }
+        $name = strtolower($entry['name']);
+        $size = $entry['size'];
+        if (!is_int($size) || $size < 0 || $size > 64 * 1024 * 1024 - $inflatedBytes ||
+            ($entry['encryption_method'] ?? 0) !== 0 || isset($seen[$name]) ||
+            str_ends_with($name, '/vbaproject.bin')) {
+            throw new InvalidArgumentException('Office-Dateien mit Makros, Verschlüsselung, doppelten Einträgen oder über 64 MiB entpackter Größe sind nicht zulässig.');
+        }
+        $inflatedBytes += $size;
+        $seen[$name] = true;
+    }
+}
+
 function storeBytes(StarterStorage $store, string $bytes, string $name, array $post, ?string $storageKey = null): int
 {
     $state = state($store);
@@ -442,9 +566,7 @@ function storeBytes(StarterStorage $store, string $bytes, string $name, array $p
     if ($bytes === '' || strlen($bytes) > MAX_UPLOAD_BYTES) {
         throw new InvalidArgumentException('Die Datei überschreitet das zulässige Größenlimit.');
     }
-    $finfo = new \finfo(FILEINFO_MIME_TYPE);
-    $mime = $finfo->buffer($bytes);
-    if (!is_string($mime)) { throw new InvalidArgumentException('Der Dateityp konnte nicht geprüft werden.'); }
+    $mime = detectedFileType($bytes, $name);
     $originalName = safeOriginalName($name);
     $metadata = [
         'altText'=>validateText($post['alt_text'] ?? '', 'Alt-Text', 500, str_starts_with($mime, 'image/')),
@@ -466,9 +588,8 @@ function storeBytes(StarterStorage $store, string $bytes, string $name, array $p
     if ($existingBytes > $libraryLimit - strlen($bytes)) {
         throw new InvalidArgumentException('Die Medienbibliothek hat nicht genug freien Speicher.');
     }
-    if ($mime === 'application/pdf') {
-        if (!str_starts_with($bytes, '%PDF-')) { throw new InvalidArgumentException('Die PDF-Datei ist ungültig.'); }
-        $filename = 'original.pdf';
+    if (!str_starts_with($mime, 'image/')) {
+        $filename = 'original.' . MEDIA_FILE_TYPES[$mime];
         $path = 'media/' . $key . '/' . $filename;
         $store->writeMediaFile($path, $bytes);
         $prepared = ['path'=>$path,'variants'=>[],'files'=>[$path]];
@@ -696,12 +817,18 @@ function imageBlockMarkup(int $id, bool $decorative = false): string
         ($credit === '' ? '' : '<figcaption>' . $credit . '</figcaption>') . '</figure>';
 }
 
-function pdfLinkMarkup(int $id, string $label): string
+function fileLinkMarkup(int $id, string $label, bool $pdfOnly = false): string
 {
     $item = publicItem(\starterStorage(), $id);
-    if ($item === null || $item['mimeType'] !== 'application/pdf') { return \h($label); }
+    if ($item === null || str_starts_with($item['mimeType'], 'image/') ||
+        ($pdfOnly && $item['mimeType'] !== 'application/pdf')) { return \h($label); }
     $title = implode(' · ', array_filter([$item['originalName'], $item['creator'], $item['license']]));
     return '<a href="' . \h(url($id)) . '" title="' . \h($title) . '">' . \h($label) . '</a>';
+}
+
+function pdfLinkMarkup(int $id, string $label): string
+{
+    return fileLinkMarkup($id, $label, true);
 }
 
 function backupLibraryLimit(): int
