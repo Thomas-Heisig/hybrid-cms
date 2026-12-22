@@ -42,3 +42,8 @@ body.starter.design-werkbuch{
     border:1px solid var(--pub-sidebar-muted);border-radius:var(--pub-radius-sm);
   }
 }
+
+/* On narrow or short screens a sticky footer can cover tap targets. */
+@media(max-width:700px), (max-height:36rem){
+  .starter.design-werkbuch .starter-footer[data-footer-mode]{position:static}
+}
