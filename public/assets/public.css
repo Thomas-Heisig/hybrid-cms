@@ -503,3 +503,8 @@ body.starter :focus-visible{outline:3px solid #b47716;outline-offset:3px}
   .starter .reading-navigation-mobile{display:none}
   .starter .reading-navigation-desktop{display:block}
 }
+
+/* Do not let an overlay footer obstruct the mobile disclosure or its keyboard focus. */
+@media(max-width:53.99rem){
+  .starter:has(.reading-navigation-mobile[open]) .starter-footer[data-footer-mode]{position:static}
+}
