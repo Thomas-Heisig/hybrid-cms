@@ -15,7 +15,7 @@ function adminNavItems(): array
         'inhalte' => ['Seiten & Beiträge', 'admin.php?bereich=inhalte', 'pages'],
         'struktur' => ['Strukturierte Inhalte', 'admin.php?bereich=struktur', 'structure'],
         'medien' => ['Medienbibliothek', 'admin.php?bereich=medien', 'media'],
-        'design-presets' => ['Gestaltungsvorlagen', 'admin-design.php', 'design'],
+        'design-presets' => ['Gestaltung', 'admin-design.php', 'design'],
         'weiterleitungen' => ['Weiterleitungen', 'admin.php?bereich=weiterleitungen', 'redirects'],
         'sicherung' => ['Sicherung', 'admin.php?bereich=sicherung', 'backup'],
         'erweiterungen' => ['Erweiterungen', 'admin.php?bereich=erweiterungen', 'plugins'],

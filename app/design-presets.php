@@ -24,10 +24,9 @@ final class DesignPresetException extends \RuntimeException
 function selected(?string $preview = null): array
 {
     $catalogue = presets();
-    $key = validKey($preview, $catalogue)
-        ?? environmentKey($catalogue)
-        ?? installedKey($catalogue)
-        ?? 'standard';
+    $key = function_exists('hybridCmsSiteDesignChoice')
+        ? validKey(\hybridCmsSiteDesignChoice($preview), $catalogue) ?? 'standard'
+        : validKey($preview, $catalogue) ?? environmentKey($catalogue) ?? installedKey($catalogue) ?? 'standard';
     return $catalogue[$key];
 }
 
@@ -75,7 +74,7 @@ function hasStylesheet(array $preset): bool
     $stylesheet = $preset['stylesheet'];
     return $stylesheet === null || \starterRegularLocalFile(
         dirname(__DIR__) . DIRECTORY_SEPARATOR . 'public' . DIRECTORY_SEPARATOR . 'assets'
-        . DIRECTORY_SEPARATOR . $stylesheet,
+        . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $stylesheet),
     );
 }
 

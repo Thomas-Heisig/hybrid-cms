@@ -28,6 +28,19 @@ if (!$authenticated) {
     exit('Bitte zuerst in der CMS-Redaktion anmelden.');
 }
 $catalogue = presets();
+$editor = 'admin-design.php';
+if (function_exists('hybridCmsSiteDesignEditor')) {
+    $editor = hybridCmsSiteDesignEditor();
+    if (!array_key_exists('vorschau', $_GET)) {
+        if ($method !== 'GET') {
+            header('Allow: GET');
+            http_response_code(405);
+            exit;
+        }
+        redirect($editor);
+    }
+    $catalogue = hybridCmsSiteDesignPreviewCatalogue();
+}
 if (array_key_exists('vorschau', $_GET)) {
     if ($method !== 'GET') {
         header('Allow: GET');
@@ -39,9 +52,12 @@ if (array_key_exists('vorschau', $_GET)) {
         http_response_code(404);
         exit('Diese Gestaltungsvorlage ist nicht verfügbar.');
     }
+    if (function_exists('hybridCmsSiteDesignEditor')) {
+        $GLOBALS['siteDesignPreview'] = $key;
+    }
     starterPage('Gestaltungsvorschau · ' . $catalogue[$key]['label'], isPreview: true, designPreviewKey: $key);
     ?>
-    <p><a class="public-button" href="admin-design.php">Zurück zur Auswahl</a></p>
+    <p><a class="public-button" href="<?= h($editor) ?>">Zurück zur Auswahl</a></p>
     <section class="public-hero" aria-labelledby="beispiel">
     <p class="eyebrow">Muster für die Redaktion</p>
     <h1 id="beispiel"><?= h($catalogue[$key]['label']) ?></h1>
@@ -92,8 +108,8 @@ try {
 $configured = $serverKey ?? $installed ?? 'standard';
 $active = hasStylesheet($catalogue[$configured]) ? $configured : 'standard';
 
-adminShellStart('Gestaltungsvorlagen', 'design-presets', starterStorage()->name());
-adminPageHeader('Gestaltungsvorlagen',
+adminShellStart('Gestaltung', 'design-presets', starterStorage()->name());
+adminPageHeader('Gestaltung',
     'Eine Vorlage ausprobieren und erst danach bewusst öffentlich aktivieren. Inhalte und Freigaben ändern sich dabei nicht.',
     '<a class="admin-button" href="index.php">Aktuelle Website öffnen</a>');
 if ($problem !== '') { adminAlert($problem); }
