@@ -57,9 +57,24 @@ function renderCategoryOptions(string $selected): void
     }
 }
 
+const MEDIA_TYPE_OPTIONS = [
+    'image'=>'Bilder', 'pdf'=>'PDFs', 'audio'=>'Audio', 'video'=>'Video', 'document'=>'Dokumente',
+];
+
+function mediaFilterType(string $mime): string
+{
+    return match (true) {
+        str_starts_with($mime, 'image/') => 'image',
+        $mime === 'application/pdf' => 'pdf',
+        str_starts_with($mime, 'audio/') => 'audio',
+        str_starts_with($mime, 'video/') => 'video',
+        default => 'document',
+    };
+}
+
 function matchesMediaFilter(array $item, string $type, string $status, string $category, string $rights, string $search): bool
 {
-    $itemType = $item['mimeType'] === 'application/pdf' ? 'pdf' : 'image';
+    $itemType = mediaFilterType($item['mimeType']);
     if (($type !== '' && $type !== $itemType) || ($status !== '' && $status !== $item['status']) ||
         ($category !== '' && $category !== ($item['category'] ?? 'uncategorized'))) {
         return false;
@@ -75,8 +90,11 @@ function matchesMediaFilter(array $item, string $type, string $status, string $c
 
 function editor(StarterStorage $store, array $query, array $result): void
 {
-    \adminPageHeader('Medienbibliothek', 'Bilder und PDFs verwalten; unveröffentlichte Dateien bleiben privat.');
+    \adminPageHeader('Medienbibliothek', 'Medien verwalten; unveröffentlichte Bibliotheksdateien bleiben privat.');
     $state = $store->mediaState();
+    if (function_exists('hybridCmsSiteRenderMediaTools')) {
+        \hybridCmsSiteRenderMediaTools($store, $query);
+    }
     if ($state === null) {
         echo '<div class="admin-alert admin-alert--info" role="status"><span>Die Medienbibliothek ist noch nicht eingerichtet. Bitte zuerst <code>php bin/migrate-cms09.php</code> ausführen.</span></div>';
         return;
@@ -119,11 +137,11 @@ function editor(StarterStorage $store, array $query, array $result): void
 <details class="admin-details admin-media-disclosure"<?= ($result['error'] ?? null) !== null ? ' open' : '' ?>>
 <summary>Medium hochladen</summary>
 <div class="admin-card-body">
-<p class="admin-field-help">JPEG, PNG, GIF, WebP und PDF bis 8 MiB. Bilder benötigen Alt-Text, Urheber und Nutzungsrecht. Originale und Varianten liegen außerhalb des öffentlichen Dokumentenstamms. Bibliothekslimit: <?= intdiv(\HybridCms\Media\libraryLimit(), 1024 * 1024) ?> MiB einschließlich Varianten.</p>
+<p class="admin-field-help">JPEG, PNG, GIF, WebP, PDF, MP3, WAV, OGG, MP4, WebM, DOCX, XLSX, PPTX, TXT und CSV bis 8 MiB. Bilder benötigen Alt-Text, Urheber und Nutzungsrecht. Originale und Varianten liegen außerhalb des öffentlichen Dokumentenstamms. Bibliothekslimit: <?= intdiv(\HybridCms\Media\libraryLimit(), 1024 * 1024) ?> MiB einschließlich Varianten.</p>
 <form method="post" class="admin-form" enctype="multipart/form-data">
 <?php \starter_action('upload-media'); ?>
 <input type="hidden" name="revision" value="<?= (int)$state['revision'] ?>">
-<label class="admin-field"><span>Datei</span><input type="file" name="media_file" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf" required></label>
+<label class="admin-field"><span>Datei</span><input type="file" name="media_file" accept=".jpeg,<?= \h(implode(',', array_map(static fn(string $extension): string => '.' . $extension, \HybridCms\Media\MEDIA_FILE_TYPES))) ?>" required></label>
 <div class="admin-form-grid">
 <label class="admin-field"><span>Titel</span><input name="title" maxlength="180"></label>
 <label class="admin-field"><span>Kategorie</span><select name="category"><?php renderCategoryOptions('uncategorized'); ?></select></label>
@@ -142,7 +160,11 @@ function editor(StarterStorage $store, array $query, array $result): void
 <form method="get" class="admin-form" action="admin.php">
 <input type="hidden" name="bereich" value="medien">
 <div class="admin-form-grid">
-<label class="admin-field"><span>Typ</span><select name="media_type"><option value="">Alle</option><option value="image"<?= $typeFilter === 'image' ? ' selected' : '' ?>>Bilder</option><option value="pdf"<?= $typeFilter === 'pdf' ? ' selected' : '' ?>>PDFs</option></select></label>
+<label class="admin-field"><span>Typ</span><select name="media_type"><option value="">Alle</option>
+<?php foreach (MEDIA_TYPE_OPTIONS as $value => $label): ?>
+<option value="<?= \h($value) ?>"<?= $typeFilter === $value ? ' selected' : '' ?>><?= \h($label) ?></option>
+<?php endforeach; ?>
+</select></label>
 <label class="admin-field"><span>Status</span><select name="media_status"><option value="">Alle</option><option value="draft"<?= $statusFilter === 'draft' ? ' selected' : '' ?>>Entwurf</option><option value="published"<?= $statusFilter === 'published' ? ' selected' : '' ?>>Veröffentlicht</option></select></label>
 <label class="admin-field"><span>Kategorie</span><select name="media_category"><option value="">Alle</option><?php renderCategoryOptions($categoryFilter); ?></select></label>
 <label class="admin-field"><span>Rechte</span><select name="media_rights"><option value="">Alle</option><option value="unknown"<?= $rightsFilter === 'unknown' ? ' selected' : '' ?>>Unbekannt / prüfen</option><option value="known"<?= $rightsFilter === 'known' ? ' selected' : '' ?>>Angaben vorhanden</option></select></label>
@@ -160,7 +182,7 @@ function editor(StarterStorage $store, array $query, array $result): void
 <div class="admin-form-actions"><button class="admin-button">Filtern</button></div>
 </form>
 <?php if ($filtered === []): ?>
-<?php \adminEmptyState($all === [] ? 'Noch keine Medien' : 'Keine Treffer', $all === [] ? 'Lade ein Bild oder PDF hoch, um es hier zu verwalten.' : 'Passe die Filter an.'); ?>
+<?php \adminEmptyState($all === [] ? 'Noch keine Medien' : 'Keine Treffer', $all === [] ? 'Lade ein Medium hoch, um es hier zu verwalten.' : 'Passe die Filter an.'); ?>
 <?php else: ?>
 <form method="post" class="admin-form" id="media-bulk">
 <?php \starter_action('bulk-update-media'); ?>
@@ -183,7 +205,7 @@ function editor(StarterStorage $store, array $query, array $result): void
 <?php if (str_starts_with($item['mimeType'], 'image/')): ?>
 <img src="media.php?id=<?= (int)$item['id'] ?>&amp;variant=thumbnail&amp;preview=1" alt="<?= \h($item['altText']) ?>" loading="lazy">
 <?php else: ?>
-<div class="admin-media-pdf" aria-hidden="true">PDF</div>
+<div class="admin-media-pdf" aria-hidden="true"><?= \h(strtoupper(pathinfo($item['filename'], PATHINFO_EXTENSION))) ?></div>
 <?php endif; ?>
 <div class="admin-media-copy">
 <h3><?= \h($displayTitle) ?></h3>
@@ -194,6 +216,13 @@ function editor(StarterStorage $store, array $query, array $result): void
 <?php if ($item['variants'] !== []): ?>
 <p class="admin-field-help">Vorschau: <?php foreach ($item['variants'] as $variant): ?><a href="media.php?id=<?= (int)$item['id'] ?>&amp;variant=<?= \h($variant['name']) ?>&amp;preview=1" target="_blank" rel="noopener"><?= \h($variant['name']) ?> <?= (int)$variant['width'] ?>×<?= (int)$variant['height'] ?></a><?= $variant === end($item['variants']) ? '' : ' · ' ?><?php endforeach; ?></p>
 <?php endif; ?>
+<div class="admin-table-actions">
+<form method="post" class="admin-form" data-confirm="<?= $item['status'] === 'published' ? 'Das Medium sofort öffentlich unzugänglich machen?' : 'Dieses Medium veröffentlichen?' ?>">
+<?php \starter_action($item['status'] === 'published' ? 'withdraw-media' : 'publish-media'); ?>
+<input type="hidden" name="revision" value="<?= (int)$state['revision'] ?>"><input type="hidden" name="media_id" value="<?= (int)$item['id'] ?>"><input type="hidden" name="media_version" value="<?= (int)$item['version'] ?>">
+<button class="admin-button"><?= $item['status'] === 'published' ? 'Zurückziehen' : 'Veröffentlichen' ?></button>
+</form>
+</div>
 <details class="admin-details">
 <summary>Metadaten und Verlauf</summary>
 <div class="admin-details-body">
@@ -219,22 +248,13 @@ function editor(StarterStorage $store, array $query, array $result): void
 <li><strong>Fassung <?= (int)$version['version_number'] ?></strong> · <?= \h($version['created_at']) ?><br><?= \h($version['change_summary']) ?></li>
 <?php endforeach; ?>
 </ol>
-</div>
-</details>
-<div class="admin-table-actions">
-<?php if ($item['status'] === 'published'): ?>
-<form method="post" class="admin-form" data-confirm="Das Medium sofort öffentlich unzugänglich machen?">
-<?php \starter_action('withdraw-media'); ?>
-<input type="hidden" name="revision" value="<?= (int)$state['revision'] ?>"><input type="hidden" name="media_id" value="<?= (int)$item['id'] ?>"><input type="hidden" name="media_version" value="<?= (int)$item['version'] ?>">
-<button class="admin-button">Zurückziehen</button>
-</form>
-<?php endif; ?>
 <form method="post" class="admin-form" data-confirm="Medium und Dateien endgültig löschen? Die Versionsmetadaten bleiben nachvollziehbar.">
 <?php \starter_action('delete-media'); ?>
 <input type="hidden" name="revision" value="<?= (int)$state['revision'] ?>"><input type="hidden" name="media_id" value="<?= (int)$item['id'] ?>"><input type="hidden" name="media_version" value="<?= (int)$item['version'] ?>">
 <button class="admin-button admin-button--danger">Löschen</button>
 </form>
 </div>
+</details>
 </div>
 </article>
 <?php endforeach; ?>

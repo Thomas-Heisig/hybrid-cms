@@ -199,7 +199,7 @@ function stageZipBackup(string $archivePath): array
                 throw new BackupFileException('Das ZIP enthält einen ungültigen oder doppelten Pfad.');
             }
             if (!in_array($name, ['backup.json','manifest.json'], true) &&
-                !preg_match('~\Amedia/[a-f0-9]{32}/(?:original|thumbnail|medium|large)\.(?:jpg|png|gif|webp|pdf)\z~D', $name)) {
+                \HybridCms\Media\mediaFilePathParts($name) === null) {
                 throw new BackupFileException('Das ZIP enthält einen nicht zugelassenen Dateipfad.');
             }
             if ($name === 'backup.json' && $size > ZIP_BACKUP_MAX_BACKUP_JSON_BYTES) {
