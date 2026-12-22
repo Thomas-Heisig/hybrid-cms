@@ -318,6 +318,7 @@ def strict_demo():
                 "thema-geschichte.html", "thema-recherche.html", "referenz-beispiel.html",
                 "inhalte.html", "inhalte-leistungen.html", "inhalte-referenzen.html",
                 "inhalte-projekte.html", "inhalte-kapitel.html", "inhalte-quellen.html", "katalog-projekt-beispiel.html",
+                "lesekapitel-beispiel.html",
                 ".nojekyll", "LICENSE.txt", "assets/public.css"}
     # Prove the exporter isolates managed public metadata even if the build shell inherits it.
     env = {name: value for name, value in fixture_environment("json").items()
@@ -353,8 +354,14 @@ def strict_demo():
             projects = exported["inhalte-projekte.html"].decode()
             references = exported["inhalte-referenzen.html"].decode()
             empty = exported["inhalte-quellen.html"].decode()
-            check("2 Treffer" in overview and "Fiktives Werkstattprojekt" in overview
-                  and "Gemeinsame Beispielreferenz" in overview, "Unfiltered catalogue fixtures incomplete")
+            check("3 Treffer" in overview and "Fiktives Werkstattprojekt" in overview
+                  and "Gemeinsame Beispielreferenz" in overview and "Fiktives Lesekapitel" in overview,
+                  "Unfiltered catalogue fixtures incomplete")
+            library = exported["inhalte-kapitel.html"].decode()
+            chapter = exported["lesekapitel-beispiel.html"].decode()
+            check("1 Treffer" in library and 'href="lesekapitel-beispiel.html"' in library
+                  and 'href="#abschnitt-2"' in chapter and 'id="abschnitt-2"' in chapter,
+                  "Static library lost the released chapter, navigation, or its anchor")
             check(overview.index("Fiktives Werkstattprojekt") < overview.index("Gemeinsame Beispielreferenz"),
                   "Synthetic catalogue is not using the fixed timestamp and ID tie-breaker")
             check("1 Treffer" in projects and "Fiktives Werkstattprojekt" in projects

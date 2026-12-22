@@ -205,5 +205,5 @@ function renderChapterReadingNavigation(\StarterStorage $store, StructuredItem $
     return '<aside class="reading-navigation" aria-label="Lese-Navigation">'
         . '<div class="reading-navigation-desktop"><p class="reading-navigation-title">Kapitel und Abschnitte</p>'
         . $contents . '</div><details class="reading-navigation-mobile"><summary>Kapitel und Abschnitte</summary>'
-        . $contents . '</details></aside>';
+        . '<div class="reading-navigation-mobile-content">' . $contents . '</div></details></aside>';
 }
