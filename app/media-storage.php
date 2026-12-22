@@ -122,7 +122,16 @@ trait StarterMediaFileStorage
         if (!preg_match('/\A[a-f0-9]{32}\z/D', $key)) { throw new StorageException('CMS-09-Speicherschlüssel ist ungültig.'); }
         $probe = $this->mediaFilePath('media/' . $key . '/original.pdf');
         $directory = dirname($probe);
-        foreach (\HybridCms\Media\allowedMediaFileNames() as $name) {
+        $entries = scandir($directory);
+        if ($entries === false) { throw new StorageException('Medienordner konnte nicht gelesen werden.'); }
+        $names = \HybridCms\Media\allowedMediaFileNames();
+        foreach ($entries as $entry) {
+            if (str_starts_with($entry, 'source-') &&
+                \HybridCms\Media\mediaFilePathParts('media/' . $key . '/' . $entry) !== null) {
+                $names[] = $entry;
+            }
+        }
+        foreach ($names as $name) {
             $path = $directory . DIRECTORY_SEPARATOR . $name;
             if (is_link($path)) { throw new StorageException('Ein Medienpfad ist ein symbolischer Link.'); }
             if (is_file($path) && !unlink($path)) { throw new StorageException('Mediendatei konnte nicht gelöscht werden.'); }

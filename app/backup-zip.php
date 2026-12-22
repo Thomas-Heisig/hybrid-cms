@@ -84,7 +84,7 @@ function createZipBackup(\StarterStorage $store): string
             $stage = createZipStageDirectory();
             foreach ($mediaState['items'] as $item) {
                 if ($item['deleted']) { continue; }
-                foreach ([$item['path'], ...array_column($item['variants'], 'path')] as $path) {
+                foreach (\HybridCms\Media\itemFilePaths($item) as $path) {
                     if (count($files) >= ZIP_BACKUP_MAX_ENTRIES - 2) {
                         throw new BackupFileException('Die Medienbibliothek enthält zu viele einzelne ZIP-Dateien.');
                     }
@@ -258,7 +258,7 @@ function stageZipBackup(string $archivePath): array
         if (is_array($mediaState)) {
             foreach (\HybridCms\Media\normalizeState($mediaState)['items'] as $item) {
                 if ($item['deleted']) { continue; }
-                foreach ([$item['path'], ...array_column($item['variants'], 'path')] as $path) {
+                foreach (\HybridCms\Media\itemFilePaths($item) as $path) {
                     $expectedPaths[$path] = true;
                 }
             }

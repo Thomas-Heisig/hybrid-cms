@@ -257,6 +257,77 @@ if ($result["counts"]["media"] !== 1 || $new["path"] === $old["path"] ||
         archive_path.unlink()
 
 
+def assert_private_source_zip_roundtrip(root, env, php):
+    fixture = json.loads(cli(root, env, php, ["-r", r'''
+require "app/starter.php";
+require "app/backup-zip.php";
+use HybridCms\Backup as Backup;
+use HybridCms\Media as Media;
+$store = starterStorage();
+$legacyZip = Backup\createZipBackup($store);
+$bytes = base64_decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII=", true);
+$state = Media\state($store);
+$key = str_repeat("e", 32);
+$prefix = "media/" . $key . "/";
+$sourcePath = $prefix . "source-" . hash("sha256", $bytes) . ".png";
+$now = gmdate("c");
+$item = ["id"=>$state["next_id"]++, "storageKey"=>$key, "filename"=>"original.png",
+    "originalName"=>"image.png", "mimeType"=>"image/png", "size"=>strlen($bytes),
+    "altText"=>"Synthetic pixel", "creator"=>"Test fixture", "license"=>"Test fixture",
+    "path"=>$prefix . "original.png", "variants"=>[], "status"=>"published", "deleted"=>false,
+    "version"=>1, "createdAt"=>$now, "updatedAt"=>$now];
+foreach (["thumbnail", "medium", "large"] as $name) {
+    $item["variants"][$name] = ["name"=>$name, "width"=>1, "height"=>1, "path"=>$prefix . $name . ".png"];
+}
+$item["sourceFiles"] = [
+    ["name"=>"source-copy.png", "mimeType"=>"image/png", "width"=>1, "height"=>1, "path"=>$sourcePath],
+    ["name"=>"source-alias.png", "mimeType"=>"image/png", "width"=>1, "height"=>1, "path"=>$item["path"]],
+];
+foreach (Media\itemFilePaths($item) as $path) { $store->writeMediaFile($path, $bytes); }
+$state["items"][] = $item;
+Media\snapshot($state, $item, "Synthetic private source");
+$store->saveMediaState($state["revision"], $state);
+if (Media\fileFor($store, $item, basename($sourcePath), false) !== null) {
+    throw new LogicException("A private source was exposed by the public media resolver.");
+}
+echo json_encode(["archive"=>Backup\createZipBackup($store), "legacy"=>$legacyZip,
+    "id"=>$item["id"], "source"=>$sourcePath, "bytes"=>bin2hex($bytes)], JSON_THROW_ON_ERROR);
+''']))
+    archive_path, legacy_path = Path(fixture["archive"]), Path(fixture["legacy"])
+    try:
+        with zipfile.ZipFile(archive_path) as archive:
+            check(archive.namelist().count(fixture["source"]) == 1, "ZIP must include each source only once.")
+            check(archive.read(fixture["source"]) == bytes.fromhex(fixture["bytes"]), "ZIP altered private source bytes.")
+        cli(root, env, php, ["-r", r'''
+require "app/starter.php";
+require "app/backup-zip.php";
+use HybridCms\Backup as Backup;
+use HybridCms\Media as Media;
+$store = starterStorage();
+Backup\importZipBackup($store, $argv[1], true);
+$id = (int)$argv[3];
+$item = Media\item($store, $id);
+$source = $item["sourceFiles"][0];
+$history = Media\history($store, $id);
+if ($source["path"] === $argv[4] || basename($source["path"]) !== basename($argv[4]) ||
+    bin2hex($store->readMediaFile($source["path"])) !== $argv[5] ||
+    ($history[0]["snapshot"]["sourceFiles"] ?? null) !== $item["sourceFiles"] ||
+    $item["sourceFiles"][1]["path"] !== $item["path"] ||
+    is_file(starterPrivate() . DIRECTORY_SEPARATOR . $argv[4]) ||
+    Media\fileFor($store, $item, basename($source["path"]), false) !== null) {
+    throw new LogicException("Source bytes, history, aliases or privacy changed during ZIP restore.");
+}
+Backup\importZipBackup($store, $argv[2], true);
+if (Media\item($store, $id) !== null ||
+    is_file(starterPrivate() . DIRECTORY_SEPARATOR . $source["path"])) {
+    throw new LogicException("Legacy ZIP restore did not remove the replaced private source.");
+}
+''', str(archive_path), str(legacy_path), str(fixture["id"]), fixture["source"], fixture["bytes"]])
+    finally:
+        archive_path.unlink()
+        legacy_path.unlink()
+
+
 def exercise(base, env, php, backend):
     source_driver = "sqlite" if backend == "sqlite" else "json"
     switch_driver = {"json": "sqlite", "sqlite": "json", "mariadb": "mysql"}[backend]
@@ -318,6 +389,7 @@ def exercise(base, env, php, backend):
 
     # With HTTP stopped, test binary media replacement on the real switched backend.
     assert_binary_zip_roundtrip(root, env, php)
+    assert_private_source_zip_roundtrip(root, env, php)
 
     # Restore a SQL-produced export into JSON and exercise the real admin flow.
     # The target login is intentionally different and must not be changed by import.
