@@ -158,12 +158,12 @@ def export_html(source):
 class DemoDocument(HTMLParser):
     TAGS = {
         "html", "head", "meta", "title", "link", "body", "a", "header", "main",
-        "aside", "details", "summary", "p", "h1", "h2", "h3", "ul", "ol", "li", "article", "section", "div", "br", "footer", "nav", "span", "strong",
+        "aside", "details", "summary", "dl", "dt", "dd", "time", "p", "h1", "h2", "h3", "ul", "ol", "li", "article", "section", "div", "br", "footer", "nav", "span", "strong",
     }
     ATTRIBUTES = {
         "lang", "charset", "name", "content", "property", "rel", "href", "class", "id",
         "tabindex", "aria-label", "aria-labelledby", "aria-current", "aria-hidden", "data-preview", "data-sticky",
-        "data-sticky-header", "data-sticky-footer", "data-footer-mode",
+        "data-sticky-header", "data-sticky-footer", "data-footer-mode", "datetime",
     }
 
     def __init__(self):
@@ -186,6 +186,9 @@ class DemoDocument(HTMLParser):
             self.open_graph[prop] = values.get("content")
         for key, value in attrs:
             require(key in self.ATTRIBUTES, f"Nicht erlaubtes HTML-Attribut: {key}")
+            if key == "datetime":
+                require(tag == "time" and isinstance(value, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value),
+                        "Ungültiges Prüfdatum in der Demo.")
             if key == "data-footer-mode":
                 require(tag in {"body", "footer"} and value in {"fixed", "static", "sticky"},
                         "Ungültiger Footer-Modus im Demo-Layout.")
