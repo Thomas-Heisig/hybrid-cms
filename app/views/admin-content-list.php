@@ -58,9 +58,7 @@ $listUrl = static function (int $page) use ($listQuery, $listType, $listState): 
 <ul class="admin-content-list">
 <?php foreach (array_slice($listMatches, ($listPage - 1) * $listSize, $listSize) as $row): ?>
 <li class="admin-content-row">
-<a href="admin.php?bereich=inhalte&amp;bearbeiten=<?= (int) $row['id'] ?>#inhalt-bearbeiten"><span class="admin-content-title"><?= h($row['title'] !== '' ? $row['title'] : 'Ohne Titel') ?></span></a>
-<span><?= h($contentTypes[$row['type']] ?? 'Inhalt') ?> · <?= h($contentStates[$row['status']] ?? (string) $row['status']) ?></span>
-</li>
+<a href="admin.php?bearbeiten=<?= (int) $row['id'] ?>"><span class="admin-content-title"><?= h($row['title'] !== '' ? $row['title'] : 'Ohne Titel') ?></span></a> <span class="admin-field-help"><?= h($contentTypes[$row['type']] ?? 'Inhalt') ?></span> (<?= h($contentStates[$row['status']] ?? (string) $row['status']) ?>)</li>
 <?php endforeach; ?>
 </ul>
 <?php if ($listPages > 1): ?>
