@@ -82,6 +82,84 @@ document.querySelectorAll('[data-media-select]').forEach((select) => {
     });
 });
 
+const mediaLibrary = document.querySelector('[data-core-media-library]');
+if (mediaLibrary instanceof HTMLElement) {
+    const grid = mediaLibrary.querySelector('[data-media-grid]');
+    const filters = mediaLibrary.querySelector('[data-core-media-filters]');
+    const viewField = filters?.querySelector('[name="media_view"]');
+    const viewLinks = Array.from(mediaLibrary.querySelectorAll('a[data-media-view]'));
+    const search = filters?.querySelector('[name="media_search"]');
+    const cards = Array.from(grid?.querySelectorAll('[data-media-search]') ?? []);
+    const bulkForm = mediaLibrary.querySelector('#media-bulk');
+    const selection = bulkForm?.querySelector('[data-core-media-selection]');
+    const toggle = selection?.querySelector('[data-select-visible-media]');
+    const readout = selection?.querySelector('[data-media-selection-count]');
+    const options = cards.flatMap((card) => Array.from(
+        card.querySelectorAll('input[form="media-bulk"][name="media_ids[]"]'),
+    ));
+    const cap = Number(bulkForm?.dataset.mediaCap ?? 0);
+
+    const setView = (view) => {
+        if (!grid || !['grid', 'list'].includes(view)) return;
+        grid.dataset.view = view;
+        if (viewField instanceof HTMLSelectElement) viewField.value = view;
+        viewLinks.forEach((link) => {
+            if (link.dataset.mediaView === view) link.setAttribute('aria-current', 'true');
+            else link.removeAttribute('aria-current');
+        });
+    };
+    if (grid && !new URL(window.location.href).searchParams.has('media_view')) {
+        try { setView(localStorage.getItem('hybrid-cms-media-view')); } catch {}
+    }
+    viewLinks.forEach((link) => {
+        link.addEventListener('click', (event) => {
+            if (!grid || event.button > 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            const view = link.dataset.mediaView;
+            setView(view);
+            window.history.replaceState(window.history.state, '', link.href);
+            try { localStorage.setItem('hybrid-cms-media-view', view); } catch {}
+        });
+    });
+
+    const visible = () => options.filter((option) => !option.closest('[data-media-search]')?.hidden);
+    const refreshSelection = () => {
+        if (!(toggle instanceof HTMLInputElement) || !readout) return;
+        const shown = visible();
+        const checked = shown.filter((option) => option.checked).length;
+        const total = options.filter((option) => option.checked).length;
+        const hidden = total - checked;
+        toggle.checked = shown.length > 0 && checked === shown.length;
+        toggle.indeterminate = checked > 0 && checked < shown.length;
+        toggle.disabled = shown.length === 0 || (!toggle.checked && shown.length + hidden > cap);
+        const info = hidden > 0 ? ` (${hidden} außerhalb der aktuellen Ansicht)` : '';
+        const limit = toggle.disabled && shown.length > 0 ? ` · höchstens ${cap} je Aktion` : '';
+        readout.textContent = `${total} ausgewählt${info}${limit}`;
+    };
+    if (toggle instanceof HTMLInputElement && selection && options.length > 0) {
+        selection.hidden = false;
+        toggle.addEventListener('change', () => {
+            const shown = visible();
+            const hidden = options.filter((option) => option.checked && !shown.includes(option)).length;
+            if (!toggle.checked || shown.length + hidden <= cap) {
+                shown.forEach((option) => { option.checked = toggle.checked; });
+            }
+            refreshSelection();
+        });
+        options.forEach((option) => option.addEventListener('change', refreshSelection));
+        refreshSelection();
+    }
+    if (search instanceof HTMLInputElement) {
+        search.addEventListener('input', () => {
+            const query = search.value.trim().toLocaleLowerCase('de');
+            cards.forEach((card) => {
+                card.hidden = query !== '' && !card.dataset.mediaSearch.includes(query);
+            });
+            refreshSelection();
+        });
+    }
+}
+
 document.querySelectorAll('[data-core-media-copy]').forEach((button) => {
     if (!(button instanceof HTMLButtonElement)) {
         return;
@@ -94,7 +172,7 @@ document.querySelectorAll('[data-core-media-copy]').forEach((button) => {
     }
     button.hidden = false;
     button.addEventListener('click', async () => {
-        const reference = code.textContent ?? '';
+        const reference = group.dataset.copyReference ?? '';
         if (!/^media:[1-9][0-9]*$/.test(reference)) {
             return;
         }

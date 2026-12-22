@@ -375,3 +375,11 @@ body.admin-body{margin:0;background:var(--admin-bg);color:var(--admin-ink);font-
   .admin-media-grid[data-view="list"] .admin-media-card{display:grid;grid-template-columns:minmax(0,10rem) minmax(0,1fr)}
   .admin-media-grid[data-view="list"] .admin-media-card>label{grid-column:1/-1}
 }
+
+/* Media controls enhance the existing server-side filtering and list view. */
+.admin-media-view-switch{display:flex;flex-wrap:wrap;gap:.35rem}
+.admin-media-view-button[aria-current="true"]{font-weight:700;text-decoration:underline;text-underline-offset:.2em}
+.admin-media-bulk{margin-block:1rem}
+.admin-media-selection{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem;margin-block:.5rem}
+.admin-media-selection p{margin:0}
+.admin-media-selection[hidden],.admin-media-grid[data-view] .admin-media-card[hidden],[data-core-media-copy][hidden]{display:none}

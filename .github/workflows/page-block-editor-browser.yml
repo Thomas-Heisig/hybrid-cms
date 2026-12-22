@@ -5,12 +5,15 @@ on:
     paths:
       - '.github/workflows/page-block-editor-browser.yml'
       - 'app/format.php'
+      - 'app/admin-media.php'
       - 'app/accessibility.php'
       - 'app/opening-hours.php'
       - 'app/views/admin-opening-hours.php'
       - 'app/page-blocks.php'
       - 'public/admin.php'
       - 'public/assets/admin.js'
+      - 'public/assets/admin.css'
+      - 'tests/media-view-browser.py'
       - 'tests/page-block-editor-browser.py'
   workflow_dispatch:
 permissions:
@@ -37,3 +40,4 @@ jobs:
             python -m playwright install --with-deps chromium
           fi
       - run: python3 tests/page-block-editor-browser.py
+      - run: python3 tests/media-view-browser.py

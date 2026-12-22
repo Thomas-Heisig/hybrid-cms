@@ -131,6 +131,11 @@ function editor(StarterStorage $store, array $query, array $result): void
         };
         return $difference ?: ($a['id'] <=> $b['id']);
     });
+    $viewQuery = array_filter([
+        'bereich'=>'medien', 'media_type'=>$typeFilter, 'media_status'=>$statusFilter,
+        'media_category'=>$categoryFilter, 'media_rights'=>$rightsFilter,
+        'media_search'=>$search, 'media_sort'=>$sort,
+    ], static fn(string $value): bool => $value !== '');
     $counts = ['Gesamt' => count($all), 'Veröffentlicht' => 0, 'Entwürfe' => 0, 'Rechte prüfen' => 0];
     foreach ($all as $item) {
         $counts[$item['status'] === 'published' ? 'Veröffentlicht' : 'Entwürfe']++;
@@ -162,10 +167,17 @@ function editor(StarterStorage $store, array $query, array $result): void
 </form>
 </div>
 </details>
-<section class="admin-card">
-<header class="admin-card-header"><h2>Medien (<?= count($filtered) ?> von <?= count($all) ?>)</h2></header>
+<section class="admin-card" data-core-media-library>
+<header class="admin-card-header">
+<h2>Medien (<?= count($filtered) ?> von <?= count($all) ?>)</h2>
+<div class="admin-media-view-switch" role="group" aria-label="Mediendarstellung">
+<?php foreach (['grid'=>'Raster', 'list'=>'Liste'] as $mode => $label): ?>
+<a href="<?= \h('admin.php?' . http_build_query($viewQuery + ['media_view'=>$mode], '', '&', PHP_QUERY_RFC3986)) ?>" class="admin-button admin-media-view-button" data-media-view="<?= $mode ?>"<?= $view === $mode ? ' aria-current="true"' : '' ?>><?= $label ?></a>
+<?php endforeach; ?>
+</div>
+</header>
 <div class="admin-card-body">
-<form method="get" class="admin-form" action="admin.php">
+<form method="get" class="admin-form" action="admin.php" data-core-media-filters>
 <input type="hidden" name="bereich" value="medien">
 <div class="admin-form-grid">
 <label class="admin-field"><span>Typ</span><select name="media_type"><option value="">Alle</option>
@@ -192,10 +204,16 @@ function editor(StarterStorage $store, array $query, array $result): void
 <?php if ($filtered === []): ?>
 <?php \adminEmptyState($all === [] ? 'Noch keine Medien' : 'Keine Treffer', $all === [] ? 'Lade ein Medium hoch, um es hier zu verwalten.' : 'Passe die Filter an.'); ?>
 <?php else: ?>
-<form method="post" class="admin-form" id="media-bulk">
+<details class="admin-details admin-media-bulk">
+<summary>Mehrfachbearbeitung</summary>
+<form method="post" class="admin-form admin-details-body" id="media-bulk" data-media-cap="<?= \HybridCms\Media\MAX_BULK_MEDIA ?>">
 <?php \starter_action('bulk-update-media'); ?>
 <input type="hidden" name="revision" value="<?= (int)$state['revision'] ?>">
 <p class="admin-field-help">Bis zu <?= \HybridCms\Media\MAX_BULK_MEDIA ?> Medien gemeinsam bearbeiten. Leere Felder und die Sichtbarkeit bleiben unverändert.</p>
+<div class="admin-media-selection" data-core-media-selection hidden>
+<label><input type="checkbox" data-select-visible-media> Sichtbare Medien auswählen</label>
+<p role="status" data-media-selection-count></p>
+</div>
 <div class="admin-form-grid">
 <label class="admin-field"><span>Urheber</span><input name="creator" maxlength="180"></label>
 <label class="admin-field"><span>Nutzungsrecht</span><input name="license" maxlength="240"></label>
@@ -203,7 +221,8 @@ function editor(StarterStorage $store, array $query, array $result): void
 </div>
 <button class="admin-button" data-confirm="Metadaten der Auswahl ändern? Bereits veröffentlichte Urheber- und Rechteangaben können dadurch öffentlich aktualisiert werden.">Ausgewählte Medien aktualisieren</button>
 </form>
-<div class="admin-media-grid" data-view="<?= \h($view) ?>">
+</details>
+<div class="admin-media-grid" data-media-grid data-view="<?= \h($view) ?>">
 <?php foreach ($filtered as $item):
     $displayTitle = ($item['title'] ?? '') !== '' ? $item['title'] : $item['originalName'];
     $category = $item['category'] ?? 'uncategorized';
@@ -227,7 +246,7 @@ function editor(StarterStorage $store, array $query, array $result): void
 <p class="admin-field-help"><?= \h(\HybridCms\Media\MEDIA_CATEGORIES[$category]) ?><?= $displayTitle !== $item['originalName'] ? ' · ' . \h($item['originalName']) : '' ?></p>
 <?php if (rightsNeedReview($item)): ?><p class="admin-field-help">Rechte: Angaben prüfen</p><?php endif; ?>
 <p><?= \h($item['mimeType']) ?> · <?= number_format($item['size'] / 1024, 1, ',', '.') ?> KiB · <?= \adminStatusBadge($item['status']) ?></p>
-<p class="admin-field-help" data-core-media-reference>Referenz: <code>media:<?= (int)$item['id'] ?></code>
+<p class="admin-field-help" data-core-media-reference data-copy-reference="media:<?= (int)$item['id'] ?>">Referenz: <code>media:<?= (int)$item['id'] ?></code>
 <button type="button" class="admin-button admin-button--small" data-core-media-copy hidden>Referenz kopieren</button>
 <span role="status"></span></p>
 <?php if ($item['variants'] !== []): ?>
