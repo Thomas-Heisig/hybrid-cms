@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise CMS-09 uploads, visibility, private previews and media backup roundtrips."""
 import argparse
+import html as html_markup
 import io
 import json
 from pathlib import Path
@@ -253,6 +254,18 @@ def metadata_editor_test(php, directory, env):
         check('aria-label="Medienübersicht"' in sorted_list and "<dt>Rechte prüfen</dt><dd>1</dd>" in sorted_list,
               "Rights overview did not count the unresolved fixture.")
         html = editor(route + "&media_rights=unknown&media_category=photo&media_search=amber")
+        choice = re.search(r'<a href="([^"]*)"[^>]*data-media-view="list"', html)
+        check(choice is not None, "A navigation target for the media list is missing.")
+        url = html_markup.unescape(choice.group(1))
+        params = parse_qs(urlsplit(url).query)
+        check(params["media_view"] == ["list"] and params["media_rights"] == ["unknown"]
+              and params["media_category"] == ["photo"] and params["media_search"] == ["amber"],
+              "The list navigation target dropped active filters.")
+        navigated = editor("/" + url)
+        check('data-view="list"' in navigated and 'data-copy-reference="media:1"' in navigated
+              and '<summary>Mehrfachbearbeitung</summary>' in navigated
+              and "second.png" not in navigated,
+              "Media editor lost layout, copy reference, bulk operation or filtered results.")
         check("First metadata fixture" in html and "second.png" not in html, "Combined rights/category/description query failed.")
         check('name="publish" value="1"' in html and "confirm_rights" not in html, "Unsafe or missing combined publish UI.")
         check("Ausgewählte Medien aktualisieren" in html, "Bulk form not available.")
