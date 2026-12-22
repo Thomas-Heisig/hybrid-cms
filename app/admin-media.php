@@ -88,6 +88,46 @@ function matchesMediaFilter(array $item, string $type, string $status, string $c
     return $search === '' || mb_stripos($searchable, $search) !== false;
 }
 
+function historicalMediaOptions(array $state, string $field): array
+{
+    $values = [];
+    foreach ($state['items'] as $entry) {
+        $value = $entry[$field] ?? '';
+        if ($value !== '' && !\HybridCms\Media\unresolvedArchiveRights($value, $value)) {
+            $values[$value] = true;
+        }
+    }
+    foreach ($state['versions'] as $entry) {
+        $value = $entry['snapshot'][$field] ?? '';
+        if ($value !== '' && !\HybridCms\Media\unresolvedArchiveRights($value, $value)) {
+            $values[$value] = true;
+        }
+    }
+    $options = array_map('strval', array_keys($values));
+    natcasesort($options);
+    return $options;
+}
+
+function renderMediaInspector(int $id, string $alt): void
+{
+    $metadataUrl = 'admin-media-metadata.php?id=' . $id;
+    $original = \HybridCms\Media\url($id) . '&preview=1';
+    $thumbnail = \HybridCms\Media\url($id, 'thumbnail') . '&preview=1';
+    ?>
+<section aria-label="Technische Bilddaten" data-media-inspector="<?= \h($metadataUrl) ?>">
+<a href="<?= \h($original) ?>" target="_blank" rel="noopener" data-media-zoom aria-label="Bildvorschau vergrößern">
+<img src="<?= \h($thumbnail) ?>" class="admin-media-modal-image" alt="<?= \h($alt) ?>" width="160" height="120" loading="lazy">
+</a>
+<h4>Technische Bilddaten</h4>
+<button type="button" class="admin-button" data-media-inspect-load hidden>Bilddaten lesen</button>
+<noscript><a href="<?= \h($metadataUrl) ?>" target="_blank" rel="noopener">Private Bilddaten öffnen</a></noscript>
+<p data-media-inspect-status role="status"></p>
+<dl data-media-inspect-list></dl>
+<button type="button" class="admin-button" data-media-inspect-apply hidden>Aufnahmedaten übernehmen</button>
+</section>
+<?php
+}
+
 function editor(StarterStorage $store, array $query, array $result): void
 {
     \adminPageHeader('Medienbibliothek', 'Medien verwalten; unveröffentlichte Bibliotheksdateien bleiben privat.');
@@ -142,6 +182,13 @@ function editor(StarterStorage $store, array $query, array $result): void
         $counts['Rechte prüfen'] += (int)rightsNeedReview($item);
     }
     ?>
+<?php foreach (['creator'=>'media-creators','license'=>'media-licenses'] as $field => $listId): ?>
+<datalist id="<?= $listId ?>">
+<?php foreach (historicalMediaOptions($state, $field) as $value): ?>
+<option value="<?= \h($value) ?>"><?= \h($value) ?></option>
+<?php endforeach; ?>
+</datalist>
+<?php endforeach; ?>
 <dl class="admin-media-summary" aria-label="Medienübersicht">
 <?php foreach ($counts as $label => $count): ?>
 <div><dt><?= \h($label) ?></dt><dd><?= $count ?></dd></div>
@@ -262,6 +309,9 @@ function editor(StarterStorage $store, array $query, array $result): void
 <details class="admin-details">
 <summary>Informationen und Metadaten</summary>
 <div class="admin-details-body">
+<?php if (str_starts_with($item['mimeType'], 'image/')) {
+    renderMediaInspector((int)$item['id'], $item['altText']);
+} ?>
 <form method="post" class="admin-form">
 <?php \starter_action('save-media'); ?>
 <input type="hidden" name="revision" value="<?= (int)$state['revision'] ?>">
@@ -271,8 +321,15 @@ function editor(StarterStorage $store, array $query, array $result): void
 <label class="admin-field"><span>Kategorie</span><select name="category"><?php renderCategoryOptions($category); ?></select></label>
 <label class="admin-field"><span>Beschreibung</span><textarea name="description" maxlength="1000"><?= \h($item['description'] ?? '') ?></textarea></label>
 <label class="admin-field"><span>Alt-Text</span><input name="alt_text" value="<?= \h($item['altText']) ?>" maxlength="500"<?= str_starts_with($item['mimeType'], 'image/') ? ' required' : '' ?>></label>
-<label class="admin-field"><span>Urheber</span><input name="creator" value="<?= \h($item['creator']) ?>" maxlength="180"<?= str_starts_with($item['mimeType'], 'image/') ? ' required' : '' ?>></label>
-<label class="admin-field"><span>Nutzungsrecht</span><input name="license" value="<?= \h($item['license']) ?>" maxlength="240"<?= str_starts_with($item['mimeType'], 'image/') ? ' required' : '' ?>></label>
+<label class="admin-field"><span>Urheber</span><input name="creator" list="media-creators" value="<?= \h($item['creator']) ?>" maxlength="180"<?= str_starts_with($item['mimeType'], 'image/') ? ' required' : '' ?>></label>
+<label class="admin-field"><span>Nutzungsrecht</span><input name="license" list="media-licenses" value="<?= \h($item['license']) ?>" maxlength="240"<?= str_starts_with($item['mimeType'], 'image/') ? ' required' : '' ?>></label>
+<label class="admin-field"><span>Aufnahmeort</span><input name="location" value="<?= \h($item['location'] ?? '') ?>" maxlength="180"></label>
+<label class="admin-field"><span>Breitengrad</span><input name="latitude" inputmode="decimal" value="<?= \h($item['latitude'] ?? '') ?>" maxlength="16"></label>
+<label class="admin-field"><span>Längengrad</span><input name="longitude" inputmode="decimal" value="<?= \h($item['longitude'] ?? '') ?>" maxlength="16"></label>
+<label class="admin-field"><span>Aufnahmedatum</span><input name="captured_at" value="<?= \h($item['captured_at'] ?? '') ?>" maxlength="40"></label>
+<label class="admin-field"><span>Herkunftswebseite</span><input type="url" name="source_url" value="<?= \h($item['source_url'] ?? '') ?>" maxlength="2048"></label>
+<label class="admin-field"><span>Zieladresse</span><input type="url" name="target_url" value="<?= \h($item['target_url'] ?? '') ?>" maxlength="2048"></label>
+<p class="admin-field-help">Aufnahmeort und Adressen bleiben privat. Bilddaten werden nur auf Wunsch übernommen und erst beim Speichern hinterlegt.</p>
 <button class="admin-button">Metadaten speichern</button>
 <?php if ($item['status'] === 'draft'): ?>
 <button class="admin-button admin-button--primary" name="publish" value="1" data-confirm="Dieses Medium einschließlich der erforderlichen Angaben veröffentlichen?">Speichern und veröffentlichen</button>

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise CMS-09 uploads, visibility, private previews and media backup roundtrips."""
 import argparse
+import base64
 import html as html_markup
 import io
 import json
@@ -385,6 +386,121 @@ def check_download(client, ident, expected, mime, *, method="GET"):
           f"Incorrect controlled download for {mime} ({method}, {status}).")
 
 
+def image_metadata_test(php, directory, backend, env):
+    home = directory / "image-metadata"
+    home.mkdir()
+    make_fixture(php, home, backend, env)
+    password = secrets.token_urlsafe(24)
+    run(php, home, "bin/set-password.php", input_text=f"{password}\n{password}\n", env=env)
+    jpeg = base64.b64decode(run(php, home, "-r", r'''
+$image = imagecreatetruecolor(2, 1);
+imagesetpixel($image, 0, 0, imagecolorallocate($image, 255, 0, 0));
+ob_start(); imagejpeg($image); echo base64_encode(ob_get_clean());
+''', env=env))
+    entry = lambda tag, kind, count, value: struct.pack("<HHI", tag, kind, count) + value
+    header = struct.pack("<2sHI", b"II", 42, 8)
+    ifd = (struct.pack("<H", 2)
+           + entry(0x0112, 3, 1, struct.pack("<HH", 6, 0))
+           + entry(0x8825, 4, 1, struct.pack("<I", 38)) + bytes(4))
+    gps = (struct.pack("<H", 4)
+           + entry(1, 2, 2, b"S\0\0\0")
+           + entry(2, 5, 3, struct.pack("<I", 92))
+           + entry(3, 2, 2, b"W\0\0\0")
+           + entry(4, 5, 3, struct.pack("<I", 116)) + bytes(4)
+           + struct.pack("<IIIIII", 53, 1, 1, 1, 30, 1)
+           + struct.pack("<IIIIII", 8, 1, 30, 1, 0, 1))
+    exif = b"Exif\0\0" + header + ifd + gps
+    marker = b"private geographic synthetic note"
+    original = (jpeg[:2] + b"\xff\xe1" + struct.pack(">H", len(exif) + 2) + exif
+                + b"\xff\xfe" + struct.pack(">H", len(marker) + 2) + marker + jpeg[2:])
+    with serve(php, home, env) as host:
+        editor = Client(host)
+        guest = Client(host)
+        _, login, _ = editor.request("/admin.php")
+        status, _, _ = editor.request("/admin.php", {"action": "login", "csrf": csrf(login), "password": password})
+        check(status == 303, "Metadata fixture login failed.")
+        _, page, _ = editor.request("/admin.php?bereich=medien")
+        status, _, _ = multipart(editor, {
+            "action": "upload-media", "csrf": csrf(page), "revision": revision(page),
+            "alt_text": "GPS test", "creator": "GPS author", "license": "Test license",
+        }, "gps.jpg", "image/jpeg", original)
+        check(status == 303, "JPEG with GPS metadata could not be uploaded.")
+        status, _, _ = request_bytes(guest, "/admin-media-metadata.php?id=1")
+        check(status == 404, "Private EXIF endpoint was accessible without authentication.")
+        status, raw, headers = request_bytes(editor, "/admin-media-metadata.php?id=1")
+        metadata = json.loads(raw)
+        check(status == 200 and "no-store" in headers.get("Cache-Control", "") and metadata["latitude"] == "-53.025" and metadata["longitude"] == "-8.5"
+              and metadata["technical"]["Ausrichtung"] == "6", "GPS or image orientation was not read correctly.")
+        _, page, _ = editor.request("/admin.php?bereich=medien")
+        check('name="latitude" inputmode="decimal" value=""' in page and "-53.025" not in page
+              and "data-media-inspect-apply" in page and "data-media-zoom" in page,
+              "Opening an EXIF inspector must not prefill or persist GPS.")
+        check(request_bytes(editor, "/admin-media-metadata.php?id=1", method="POST")[0] == 405,
+              "Metadata endpoint accepts writes.")
+        fields = {"action": "save-media", "csrf": csrf(page), "revision": revision(page),
+                  "media_id": "1", "media_version": "1", "location": "Private location",
+                  "source_url": "https://example.test/source", "target_url": "https://example.test/target",
+                  "latitude": "-91", "longitude": "-8.5"}
+        check(editor.request("/admin.php", fields)[0] == 422, "Invalid GPS latitude was accepted.")
+        fields["latitude"] = "-53,025"
+        fields["source_url"] = "javascript:alert(1)"
+        check(editor.request("/admin.php", fields)[0] == 422, "Invalid source URL was accepted.")
+        fields["source_url"] = "https://example.test/source"
+        check(editor.request("/admin.php", fields)[0] == 303, "Private image metadata could not be saved.")
+        perform_action(editor, "publish-media", 1, 2)
+        status, public_bytes, _ = request_bytes(guest, "/media.php?id=1")
+        check(status == 200 and b"Exif\0\0" not in public_bytes and marker not in public_bytes and public_bytes != original,
+              "Public image exposed original EXIF data.")
+        dimensions = run(php, home, "-r",
+                         '$i=getimagesizefromstring(base64_decode($argv[1])); echo $i[0],"x",$i[1];',
+                         base64.b64encode(public_bytes).decode(), env=env)
+        check(dimensions == "1x2", "Public JPEG lost its EXIF orientation.")
+        cached_status, cached_bytes, _ = request_bytes(guest, "/media.php?id=1")
+        cache = list((home / "var" / "public-image-cache").glob("*.cache"))
+        check(cached_status == 200 and cached_bytes == public_bytes and len(cache) > 0
+              and len(cache) <= 256, "The bounded public image cache did not retain the sanitized copy.")
+        for variant in ("thumbnail", "medium", "large"):
+            status, public_bytes, _ = request_bytes(guest, f"/media.php?id=1&variant={variant}")
+            check(status == 200 and b"Exif\0\0" not in public_bytes,
+                  f"Public {variant} exposed original EXIF data.")
+        check(request_bytes(editor, "/media.php?id=1&preview=1")[1] == original,
+              "Authenticated preview did not preserve the private original.")
+        status, raw, _ = request_bytes(guest, "/admin-media-metadata.php?id=1")
+        check(status == 404 and not raw, "Publication changed inspector permissions.")
+        no_exif = run(php, home, "-d", "disable_functions=exif_read_data", "-r", r'''
+require "app/starter.php";
+$store = starterStorage();
+$a = HybridCms\Media\item($store, 1, true);
+$raw = $store->readMediaFile($a["path"]);
+$tech = HybridCms\Media\imageMetadata($raw, "image/jpeg");
+$clean = HybridCms\Media\fileFor($store, $a, "original")["bytes"];
+if (isset($tech["latitude"]) || !isset($tech["technical"]["Abmessungen"]) ||
+    strpos($clean, "Exif\0\0") !== false || getimagesizefromstring($clean) === false) {
+    throw new LogicException("Optional EXIF absence broke private analysis or sanitized public output.");
+}
+''', env=env)
+        check(not no_exif, "No-EXIF PHP fixture did not complete.")
+        # JPEGs without EXIF remain uploadable, inspectable and publishable.
+        _, page, _ = editor.request("/admin.php?bereich=medien")
+        status, _, _ = multipart(editor, {
+            "action": "upload-media", "csrf": csrf(page), "revision": revision(page),
+            "alt_text": "Plain JPEG", "creator": "Fixture", "license": "Fixture permissions",
+        }, "plain.jpg", "image/jpeg", jpeg)
+        check(status == 303, "Plain JPEG upload needs optional EXIF.")
+        perform_action(editor, "publish-media", 2, 1)
+        status, raw, _ = request_bytes(editor, "/admin-media-metadata.php?id=2")
+        check(status == 200 and "latitude" not in json.loads(raw) and
+              request_bytes(guest, "/media.php?id=2")[0] == 200,
+              "Plain JPEG without EXIF failed inspection or public delivery.")
+    backup = directory / "image-metadata.json"
+    run(php, home, "bin/export-backup.php", str(backup), env=env)
+    item = json.loads(backup.read_text(encoding="utf-8"))["data"]["media_state"]["items"][0]
+    check(item["latitude"] == "-53.025" and item["longitude"] == "-8.5"
+          and item["location"] == "Private location" and item["source_url"] == "https://example.test/source"
+          and item["target_url"] == "https://example.test/target", "Backup omitted private metadata.")
+
+
+
 def extended_download_test(php, directory, home, backend, env, password):
     target_backend = "sqlite" if backend == "mariadb" else backend
     route = "/admin.php?bereich=medien"
@@ -731,6 +847,7 @@ def run_test(backend, php):
         if backend == "json":
             archive_profile_test(php, Path(directory), home, env)
             metadata_editor_test(php, Path(directory), env)
+            image_metadata_test(php, Path(directory), backend, env)
 
     print(f"{backend}: CMS-09 upload, draft privacy, publication, withdrawal and backup restore passed.")
 
