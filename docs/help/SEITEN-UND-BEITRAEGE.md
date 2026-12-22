@@ -1,0 +1,7 @@
+# Seiten und Beiträge finden und bearbeiten
+
+Unter **Redaktion → Seiten, Beiträge und Projekte** springt die Leiste direkt zu Titel und Adresse, Text, Bausteinen und Medien, Veröffentlichung oder zur Inhaltsliste. Diese Sprünge funktionieren auch ohne JavaScript.
+
+Die Liste durchsucht Titel ohne Beachtung der Groß- und Kleinschreibung. Inhaltstyp und Status lassen sich unabhängig voneinander filtern. Pro Seite erscheinen bis zu 25 Treffer; auch ältere Beiträge bleiben über die Suche und die weiteren Treffer erreichbar. Die Suche lädt keine Beitragstexte und ändert keinen Inhalt.
+
+Vorschau, Prüfung, Speichern und Zurückziehen behalten ihre bisherigen Berechtigungen. Der Editor und die serverseitige Inhaltsliste werden aus demselben PHP-Code lokal und auf dem PHP-Host ausgeliefert. Eine statisch exportierte Lese-Website enthält absichtlich keinen Editor.
