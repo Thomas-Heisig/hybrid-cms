@@ -167,8 +167,8 @@ def main():
                 editor.locator('input[name=title]').fill("Synthetische FAQ")
                 editor.locator('input[name=slug]').fill("synthetische-faq")
                 editor.locator('textarea[name=excerpt]').fill("Frage und Antwort zur Testquelle.")
-                editor.locator('select[name=status]').select_option("published")
-                editor.get_by_role("button", name="Speichern", exact=True).first.click()
+
+                editor.get_by_role("button", name="Veröffentlichen", exact=True).click()
                 reader = browser.new_page()
                 assert reader.goto(base + "index.php?seite=synthetische-faq").status == 200
                 detail = reader.locator("main details").filter(has_text="Im öffentlichen Register.")
@@ -189,6 +189,15 @@ def main():
                 tool_link.focus()
                 tool_link.press("Enter")
                 expect(static_reader.get_by_role("heading", name="Musteranleitung")).to_be_visible()
+                editor.locator("#editor-body").fill("Neuer privater Arbeitsstand.")
+                editor.get_by_role("button", name="Entwurf speichern", exact=True).click()
+                expect(editor.locator("#editor-body")).to_have_value("Neuer privater Arbeitsstand.")
+                assert reader.goto(base + "index.php?seite=synthetische-faq").status == 200
+                expect(reader.locator("main")).to_contain_text("Vorhandener Text bleibt.")
+                expect(reader.locator("main")).not_to_contain_text("Neuer privater Arbeitsstand.")
+                editor.get_by_role("button", name="Veröffentlichen", exact=True).click()
+                assert reader.goto(base + "index.php?seite=synthetische-faq").status == 200
+                expect(reader.locator("main")).to_contain_text("Neuer privater Arbeitsstand.")
             finally:
                 browser.close()
     print("PASS page-block editor: FAQ, hours and registered no-JavaScript tool link")

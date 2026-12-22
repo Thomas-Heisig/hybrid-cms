@@ -448,7 +448,7 @@ try {
                 $body = starterText($_POST,'body',65536);
                 $type = starterText($_POST,'type',10);
                 $withdraw = ($_POST['withdraw'] ?? null) === '1';
-                $status = $withdraw ? 'draft' : starterText($_POST,'status',10);
+                $status = $withdraw || !array_key_exists('status', $_POST) ? 'draft' : starterText($_POST,'status',10);
                 $id = filter_var($_POST['id'] ?? null,FILTER_VALIDATE_INT);
                 $version = filter_var($_POST['version'] ?? null,FILTER_VALIDATE_INT);
                 $stored = $id !== false && $id > 0 ? $store->editorPage($id) : null;
@@ -786,11 +786,13 @@ if ($diffA !== false && $diffB !== false) {
 <?php \HybridCms\ClassicTopics\renderEditor($item, \HybridCms\ClassicTopics\editorOptions($store)); ?>
 <?php \HybridCms\ClassicPages\renderEditor($item, \HybridCms\ClassicPages\editorOptions($store, (int)$item['id'])); ?>
 <div class="admin-field admin-field--full">
-<p class="admin-field-help" id="editor-text-help">Strukturierter Text: <code># Abschnitt</code> (H2), <code>## Unterabschnitt</code> (H3),
+<details class="admin-details" id="editor-text-help"><summary>Formatierung, Bilder und Links</summary>
+<p class="admin-field-help">Strukturierter Text: <code># Abschnitt</code> (H2), <code>## Unterabschnitt</code> (H3),
 <code>[Aussagekräftiger Linktext](https://beispiel.de/themen)</code>.
 Bilder als eigene Zeile: <code>![Beschreibung](assets/images/datei.png)</code> für vorhandene Dateien oder
 <code>![Bild](media:123)</code> für ein Bibliotheksbild; Dateilinks verwenden <code>[Datei herunterladen](media:123)</code>.
 <code>!{decorative}(assets/images/datei.png)</code> kennzeichnet ein dekoratives Alt-Text-freies Legacy-Bild. Kein HTML.</p>
+</details>
 </div>
 <label class="admin-field admin-field--full"><span>Text</span><textarea class="admin-editor-body" id="editor-body" name="body" rows="16" maxlength="65536" aria-describedby="editor-text-help"><?= h($item['body']) ?></textarea></label>
 <fieldset id="editor-bausteine" class="admin-field admin-field--full" data-page-block-builder>
@@ -841,11 +843,8 @@ Bilder als eigene Zeile: <code>![Beschreibung](assets/images/datei.png)</code> f
 <p class="admin-field-help admin-field--full">Für die Medienauswahl zuerst <code>php bin/migrate-cms09.php</code> ausführen.</p>
 <?php endif; ?>
 </div>
-<div class="admin-form-actions">
-<button class="admin-button admin-button--primary">Speichern</button>
-<button class="admin-button" name="editor_check" value="1">Aktuelle Eingaben prüfen, ohne zu speichern</button>
-<button class="admin-button" type="submit" form="content-editor" formaction="preview.php" formtarget="_blank" formnovalidate name="preview" value="inputs">Aktuelle Eingaben ansehen (neuer Tab)</button>
-</div>
+<?php $canPublishClassic = true; ?>
+<?php require dirname(__DIR__) . '/app/views/admin-classic-actions.php'; ?>
 </form>
 </div>
 </section>
@@ -854,7 +853,6 @@ Bilder als eigene Zeile: <code>![Beschreibung](assets/images/datei.png)</code> f
 <section class="admin-card admin-side-card">
 <header class="admin-card-header"><h2 id="editor-veroeffentlichung">Veröffentlichung</h2></header>
 <div class="admin-card-body">
-<label class="admin-field"><span>Sichtbarkeit</span><select name="status" form="content-editor"><option value="draft" <?= $item['status']==='draft' ? 'selected' : '' ?>>Entwurf</option><option value="published" <?= $item['status']==='published' ? 'selected' : '' ?>>Veröffentlicht</option></select></label>
 <?php if ($savedItem !== null): ?>
 <div><?= adminStatusBadge((string)$savedItem['status']) ?></div>
 <?php endif; ?>
@@ -866,7 +864,7 @@ Bilder als eigene Zeile: <code>![Beschreibung](assets/images/datei.png)</code> f
 <button class="admin-button admin-button--danger" form="content-editor" name="withdraw" value="1" data-confirm="Öffentliche Fassung zurücknehmen? Der Arbeitsentwurf bleibt erhalten.">Veröffentlichung zurücknehmen und als Entwurf speichern</button>
 <?php endif; ?>
 </div>
-<p class="admin-field-help">Entwürfe bleiben privat. Erst „Veröffentlicht“ macht die Fassung öffentlich sichtbar.</p>
+<p class="admin-field-help">Entwürfe bleiben privat. Erst „Veröffentlichen“ ersetzt die öffentliche Fassung.</p>
 </div>
 </section>
 <section class="admin-card admin-side-card">

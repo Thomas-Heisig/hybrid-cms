@@ -141,7 +141,6 @@ def run_interactions(browser, base):
     editor.locator("[name=slug]").fill("browser-pruefung")
     editor.locator("[name=body_format]").select_option("structured")
     editor.locator("textarea[name=body]").fill("### Fiktiver Sprung")
-    editor.locator("[name=status]").select_option("published")
 
     def c01():
         with page.expect_popup() as popup:
@@ -156,7 +155,7 @@ def run_interactions(browser, base):
     def c02():
         page.bring_to_front()
         with page.expect_navigation() as response:
-            editor.get_by_role("button", name="Speichern", exact=True).click()
+            editor.get_by_role("button", name="Veröffentlichen", exact=True).click()
         assert response.value.status == 422
         expect(page.get_by_role("alert")).to_contain_text("Nicht veröffentlicht")
         expect(editor.locator("textarea[name=body]")).to_have_value("### Fiktiver Sprung")
@@ -174,21 +173,18 @@ def run_interactions(browser, base):
         page.keyboard.press("Enter")
         assert page.evaluate("location.hash") == "#freigabecheck"
         page.screenshot(path=OUT / "release-blocked.png")
-        editor.locator("[name=status]").select_option("draft")
-        editor.get_by_role("button", name="Speichern", exact=True).click()
+        editor.get_by_role("button", name="Entwurf speichern", exact=True).click()
         expect(page.get_by_role("link", name="Gespeicherten Entwurf in der Vorschau öffnen")).to_be_visible()
         assert guest.goto(base + "index.php?seite=browser-pruefung").status == 404
     audit("CMS02 422 retains input and keyboard focus; draft can save",c02)
 
     def c04():
         editor.locator("textarea[name=body]").fill("# Öffentliche Fassung A")
-        editor.locator("[name=status]").select_option("published")
-        editor.get_by_role("button", name="Speichern", exact=True).click()
+        editor.get_by_role("button", name="Veröffentlichen", exact=True).click()
         assert guest.goto(base + "index.php?seite=browser-pruefung").status == 200
         expect(guest.locator("main")).to_contain_text("Öffentliche Fassung A")
         editor.locator("textarea[name=body]").fill("# Private Fassung B")
-        editor.locator("[name=status]").select_option("draft")
-        editor.get_by_role("button", name="Speichern", exact=True).click()
+        editor.get_by_role("button", name="Entwurf speichern", exact=True).click()
         assert guest.reload().status == 200
         expect(guest.locator("main")).to_contain_text("Öffentliche Fassung A")
         expect(guest.locator("main")).not_to_contain_text("Private Fassung B")
