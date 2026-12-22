@@ -140,7 +140,9 @@ function render(string $name, array $raw): string
     return match ($name) {
         'faq' => '<details class="cms-functional-block cms-functional-block--faq"><summary>' .
             \h($fields['frage']) . '</summary><p>' . \h($fields['antwort']) . '</p></details>',
-        'opening-hours' => \HybridCms\OpeningHours\render($fields),
+        'opening-hours' => getenv('CMS_STATIC_EXPORT') === '1'
+            ? \HybridCms\OpeningHours\renderArchive($fields)
+            : \HybridCms\OpeningHours\render($fields),
         'tool-link' => renderToolLink($fields),
         default => '',
     };

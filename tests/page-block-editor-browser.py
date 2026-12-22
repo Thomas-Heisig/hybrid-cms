@@ -71,8 +71,53 @@ def main():
                 monday.locator('[data-hours-start]').nth(1).fill("14:00")
                 monday.locator('[data-hours-end]').nth(1).fill("17:00")
                 hours.get_by_role("button", name="Öffnungszeiten einsetzen").click()
+                expect(hours.get_by_role("status")).to_have_text("Bitte den Stand der letzten Prüfung angeben.")
+                assert ":::block opening-hours " not in editor.locator("#editor-body").input_value()
+                monday = hours.locator('[data-hours-day=mon]')
+                monday.locator('[data-hours-start]').nth(0).fill("09:00")
+                monday.locator('[data-hours-end]').nth(0).fill("12:00")
+                monday.locator('[data-hours-start]').nth(1).fill("14:00")
+                monday.locator('[data-hours-end]').nth(1).fill("17:00")
+                hours.locator('[data-hours-checked-at]').fill("2026-12-20")
+                hours.locator('[data-hours-directions]').fill("Musterstraße 1\nHaltestelle Beispielplatz")
+                hours.locator('[data-hours-representation]').fill("Vertretungsinformation")
+                closure = hours.locator('[data-hours-closure-row]').first
+                closure.locator('[data-hours-closure-date]').fill("2099-12-25")
+                closure.locator('[data-hours-closure-reason]').fill("Feiertag")
+                hours.get_by_role("button", name="Schließtag ergänzen").click()
+                expect(hours.locator('[data-hours-closure-row]')).to_have_count(2)
+                notice = hours.locator('[data-hours-notice-row]').first
+                # datetime-local normalizes zero seconds away, even with step="1".
+                notice.locator('[data-hours-notice-from]').fill("2099-06-01T09:00")
+                notice.locator('[data-hours-notice-from-offset]').fill("+02:00")
+                notice.locator('[data-hours-notice-until]').fill("2099-06-02T12:00")
+                notice.locator('[data-hours-notice-until-offset]').fill("+02:00")
+                notice.locator('[data-hours-notice-text]').fill("Synthetischer befristeter Hinweis")
+                notice.locator('[data-hours-notice-from-offset]').fill("+01:00")
+                hours.get_by_role("button", name="Öffnungszeiten einsetzen").click()
+                expect(hours.get_by_role("status")).to_contain_text("gültige Ortszeit")
+                assert ":::block opening-hours " not in editor.locator("#editor-body").input_value()
+                notice.locator('[data-hours-notice-from-offset]').fill("+02:00")
+                hours.get_by_role("button", name="Öffnungszeiten einsetzen").click()
                 expect(hours.get_by_role("status")).to_have_text("Öffnungszeiten eingefügt, noch nicht gespeichert.")
-                assert ":::block opening-hours " in editor.locator("#editor-body").input_value()
+                opening_block = next(
+                    line.removeprefix(":::block opening-hours ")
+                    for line in editor.locator("#editor-body").input_value().splitlines()
+                    if line.startswith(":::block opening-hours ")
+                )
+                opening_data = json.loads(opening_block)
+                assert opening_data["week"]["mon"] == [["09:00", "12:00"], ["14:00", "17:00"]]
+                assert opening_data["closures"] == [
+                    {"date": "2099-12-25", "reason": "Feiertag"}
+                ]
+                assert opening_data["notices"] == [{
+                    "from": "2099-06-01T09:00:00+02:00",
+                    "until": "2099-06-02T12:00:00+02:00",
+                    "text": "Synthetischer befristeter Hinweis",
+                }]
+                assert opening_data["checked_at"] == "2026-12-20"
+                assert opening_data["directions"] == "Musterstraße 1\nHaltestelle Beispielplatz"
+                assert opening_data["representation"] == "Vertretungsinformation"
                 tools = editor.locator("[data-tool-link-builder]")
                 expect(tools.get_by_role("option")).to_have_count(2)
                 tools.get_by_label("Geprüftes Werkzeug").select_option("beispiel-werkzeug")
@@ -94,6 +139,10 @@ def main():
                 detail.locator("summary").press("Enter")
                 expect(detail.get_by_text("Im öffentlichen Register.")).to_be_visible()
                 expect(reader.get_by_role("region", name="Öffnungszeiten")).to_contain_text("09:00–12:00 Uhr, 14:00–17:00 Uhr")
+                expect(reader.get_by_role("region", name="Öffnungszeiten")).to_contain_text("20.12.2026")
+                expect(reader.get_by_role("region", name="Öffnungszeiten")).to_contain_text("Haltestelle Beispielplatz")
+                expect(reader.get_by_role("region", name="Öffnungszeiten")).to_contain_text("25.12.2099")
+                expect(reader.get_by_role("region", name="Öffnungszeiten")).not_to_contain_text("Synthetischer befristeter Hinweis")
                 static_reader = browser.new_page(java_script_enabled=False)
                 assert static_reader.goto(base + "index.php?seite=synthetische-faq").status == 200
                 tool_link = static_reader.get_by_role("link", name="Beispielwerkzeug öffnen")

@@ -25,7 +25,8 @@ $fixtures = [
         'excerpt'=>'Eine fiktive Redaktion stellt ihren ersten öffentlichen Inhalt ein.',
         'body_format'=>'structured',
         'body'=>"Die Startseite und die Detailseiten werden vom selben PHP-CMS erzeugt. Diese Vorschau zeigt nur den öffentlich freigegebenen Stand.\n\nDie Beispielinhalte sind frei erfunden. Hier gibt es keine Redaktion und keine Eingabe persönlicher Daten.\n\n"
-            . ':::block faq {"frage":"Wo wird dieser Inhalt bearbeitet?","antwort":"Die Veröffentlichung erfolgt in der PHP-Redaktion. Das statische Beispiel enthält ausschließlich freigegebene Inhalte."}',
+            . ':::block faq {"frage":"Wo wird dieser Inhalt bearbeitet?","antwort":"Die Veröffentlichung erfolgt in der PHP-Redaktion. Das statische Beispiel enthält ausschließlich freigegebene Inhalte."}'
+            . "\n\n" . ':::block opening-hours {"timezone":"Europe/Berlin","week":{"mon":[["09:00","12:00"]]},"checked_at":"2026-01-01","directions":"Synthetischer Wegweiser","closures":[{"date":"2099-12-25","reason":"TMP_CLOSURE_NOT_FOR_STATIC_DEMO"}]}',
     ],
     [
         'slug'=>'projekt-notiz',

@@ -5,6 +5,7 @@ require_once __DIR__ . '/../app/opening-hours.php';
 
 use function HybridCms\OpeningHours\normalize;
 use function HybridCms\OpeningHours\render;
+use function HybridCms\OpeningHours\renderArchive;
 use function HybridCms\OpeningHours\state;
 
 function insist(bool $condition, string $label): void
@@ -101,4 +102,25 @@ $dst = array_replace($settings, [
 insist(state($dst, new DateTimeImmutable('2026-10-25T00:10:00Z'))['notices'] === ['Zeitumstellung'] &&
     state($dst, new DateTimeImmutable('2026-10-25T01:10:00Z'))['notices'] === [],
     'Repeated local clock labels must still use distinct instants for notice windows.');
+$editorial = array_replace($settings, [
+    'checked_at' => '2026-12-20',
+    'directions' => "Beispielstraße\nMusterhaltestelle & <info>",
+    'representation' => 'Öffentliche Vertretung',
+]);
+$editorialLive = render($editorial, new DateTimeImmutable('2026-12-21T10:00:00Z'));
+insist(str_contains($editorialLive, '20.12.2026')
+    && str_contains($editorialLive, 'Musterhaltestelle &amp; &lt;info&gt;')
+    && str_contains($editorialLive, 'Öffentliche Vertretung')
+    && str_contains($editorialLive, '28.12.2026'), 'Show escaped editorial details and planned closure.');
+$editorialArchive = renderArchive($editorial);
+insist(str_contains($editorialArchive, '20.12.2026') && str_contains($editorialArchive, 'Öffentliche Vertretung')
+    && str_contains($editorialArchive, 'dazwischen geschlossen'), 'Export stable editorial details and split plan.');
+foreach (['Jetzt geöffnet', 'Jetzt geschlossen', 'aria-current="date"', 'Ersatztermin', '28.12.2026'] as $dynamic) {
+    insist(!str_contains($editorialArchive, $dynamic), 'Do not freeze dynamic status, notices, or closures.');
+}
+insist(str_contains($active, 'Stand der Prüfung:</strong> nicht angegeben'), 'Older blocks remain readable without metadata.');
+foreach ([['checked_at' => '2026-02-29'], ['directions' => str_repeat('x', 2001)],
+    ['representation' => []]] as $patch) {
+    rejects(array_replace($settings, $patch), 'Reject malformed optional editorial details.');
+}
 echo "PASS opening hours: split intervals, midnight, DST, closure, timed notices, safe rendering and invalid fields\n";

@@ -137,10 +137,17 @@ function normalizeNotices(mixed $raw): array
     return $result;
 }
 
+function optionalText(array $settings, string $key, int $max, string $where): string
+{
+    return plainText($settings[$key] ?? '', $max, $where, true);
+}
+
 /** Validate and return a canonical, serializable configuration. */
 function normalize(array $settings): array
 {
-    validateKeys($settings, ['timezone', 'week', 'closures', 'notices'], 'Öffnungszeiten');
+    validateKeys($settings, [
+        'timezone', 'week', 'closures', 'notices', 'checked_at', 'directions', 'representation',
+    ], 'Öffnungszeiten');
     $zone = $settings['timezone'] ?? null;
     if (!is_string($zone) || !in_array($zone, DateTimeZone::listIdentifiers(), true)) {
         throw new InvalidArgumentException('Eine gültige IANA-Zeitzone ist erforderlich, z. B. Europe/Berlin.');
@@ -154,10 +161,17 @@ function normalize(array $settings): array
     foreach (array_keys(DAYS) as $key) {
         $result[$key] = intervals(array_key_exists($key, $week) ? $week[$key] : []);
     }
+    $checkedAt = $settings['checked_at'] ?? null;
+    if ($checkedAt !== null) {
+        $checkedAt = day($checkedAt);
+    }
     return [
         'timezone' => $zone, 'week' => $result,
         'closures' => normalizeClosures($settings['closures'] ?? []),
         'notices' => normalizeNotices($settings['notices'] ?? []),
+        'checked_at' => $checkedAt,
+        'directions' => optionalText($settings, 'directions', 2000, 'Anfahrt'),
+        'representation' => optionalText($settings, 'representation', 1200, 'Vertretung'),
     ];
 }
 
@@ -217,9 +231,35 @@ function renderWeek(array $config, array $current): string
         $currentDay = $current['weekday'] === $key ? ' aria-current="date"' : '';
         $spans = $config['week'][$key];
         $hours = $spans === [] ? 'Geschlossen' : implode(', ', array_map(__NAMESPACE__ . '\\intervalLabel', $spans));
+        if (count($spans) > 1) {
+            $hours .= ' (dazwischen geschlossen)';
+        }
         $html .= '<div><dt' . $currentDay . '>' . escape($label) . '</dt><dd>' . escape($hours) . '</dd></div>';
     }
     return $html . '</dl>';
+}
+
+function renderEditorialDetails(array $config): string
+{
+    $html = '<p class="opening-hours-checked">';
+    if ($config['checked_at'] === null) {
+        $html .= '<strong>Stand der Prüfung:</strong> nicht angegeben';
+    } else {
+        $date = $config['checked_at'];
+        $label = substr($date, 8, 2) . '.' . substr($date, 5, 2) . '.' . substr($date, 0, 4);
+        $html .= '<strong>Stand der Prüfung:</strong> <time datetime="' . escape($date) . '">' . escape($label) . '</time>';
+    }
+    $html .= '</p>';
+    foreach ([
+        'directions' => 'Anfahrt',
+        'representation' => 'Vertretung',
+    ] as $key => $label) {
+        if ($config[$key] !== '') {
+            $html .= '<section class="opening-hours-detail opening-hours-detail--' . $key . '"><h3>'
+                . $label . '</h3><p>' . nl2br(escape($config[$key]), false) . '</p></section>';
+        }
+    }
+    return $html;
 }
 
 /** Render a neutral, localized public block; neither input HTML nor session state are read. */
@@ -238,7 +278,22 @@ function render(array $settings, ?DateTimeImmutable $now = null): string
         $html .= '<p class="opening-hours-closure"><strong>Heute geschlossen.</strong>'
             . ($reason === '' ? '' : ' ' . escape($reason)) . '</p>';
     }
+    $upcomingClosures = array_values(array_filter(
+        $config['closures'],
+        static fn(array $closure): bool => $closure['date'] > $localDate
+    ));
+    if ($upcomingClosures !== []) {
+        $html .= '<h3>Weitere Schließtage</h3><ul class="opening-hours-closures">';
+        foreach ($upcomingClosures as $closure) {
+            $date = $closure['date'];
+            $label = substr($date, 8, 2) . '.' . substr($date, 5, 2) . '.' . substr($date, 0, 4);
+            $html .= '<li><time datetime="' . escape($date) . '">' . escape($label) . '</time>'
+                . ($closure['reason'] === '' ? '' : ' – ' . escape($closure['reason'])) . '</li>';
+        }
+        $html .= '</ul>';
+    }
     $html .= renderWeek($config, $current);
+    $html .= renderEditorialDetails($config);
     if ($current['notices'] !== []) {
         $html .= '<h3>Aktuelle Hinweise</h3><ul class="opening-hours-notices">';
         foreach ($current['notices'] as $message) {
@@ -247,4 +302,15 @@ function render(array $settings, ?DateTimeImmutable $now = null): string
         $html .= '</ul>';
     }
     return $html . '</section>';
+}
+
+/** Render only stable information for offline readers, never a frozen live status or timed notice. */
+function renderArchive(array $settings): string
+{
+    $config = normalize($settings);
+    return '<section class="opening-hours opening-hours-archive" aria-label="Reguläre Öffnungszeiten">'
+        . '<p>Archivstand: Aktuelle Hinweise und Ausnahmen bitte auf der Website prüfen.</p>'
+        . renderWeek($config, ['weekday' => ''])
+        . renderEditorialDetails($config)
+        . '</section>';
 }

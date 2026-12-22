@@ -158,12 +158,12 @@ def export_html(source):
 class DemoDocument(HTMLParser):
     TAGS = {
         "html", "head", "meta", "title", "link", "body", "a", "header", "main",
-        "aside", "details", "summary", "p", "h1", "h2", "h3", "ul", "ol", "li", "article", "section", "div", "br", "footer", "nav", "span", "strong",
+        "aside", "details", "summary", "dl", "dt", "dd", "time", "p", "h1", "h2", "h3", "ul", "ol", "li", "article", "section", "div", "br", "footer", "nav", "span", "strong",
     }
     ATTRIBUTES = {
         "lang", "charset", "name", "content", "property", "rel", "href", "class", "id",
         "tabindex", "aria-label", "aria-labelledby", "aria-current", "aria-hidden", "data-preview", "data-sticky",
-        "data-sticky-header", "data-sticky-footer", "data-footer-mode",
+        "data-sticky-header", "data-sticky-footer", "data-footer-mode", "datetime",
     }
 
     def __init__(self):
@@ -186,6 +186,9 @@ class DemoDocument(HTMLParser):
             self.open_graph[prop] = values.get("content")
         for key, value in attrs:
             require(key in self.ATTRIBUTES, f"Nicht erlaubtes HTML-Attribut: {key}")
+            if key == "datetime":
+                require(tag == "time" and isinstance(value, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value),
+                        "Ungültiges Prüfdatum in der Demo.")
             if key == "data-footer-mode":
                 require(tag in {"body", "footer"} and value in {"fixed", "static", "sticky"},
                         "Ungültiger Footer-Modus im Demo-Layout.")
@@ -293,6 +296,7 @@ def render_demo(public_base=None):
         for key in list(env):
             if key.startswith("CMS_DB_") or key in {"SITE_DB_PATH", "CMS_PUBLIC_BASE_URL", "CMS_PUBLIC_RELEASE_ID", "CMS_STICKY_HEADER", "CMS_STICKY_FOOTER"}:
                 del env[key]
+        env["CMS_STATIC_EXPORT"] = "1"
         subprocess.run(["php", str(ROOT / "demo/seed.php"), str(site)],
                        cwd=site, env=env, check=True, timeout=15)
         with socket.socket() as sock:
@@ -317,6 +321,11 @@ def render_demo(public_base=None):
                 files = {"index.html": export_html(source).encode("utf-8"), ".nojekyll": b""}
                 for slug, (file, title) in ARTICLES.items():
                     status, source = request(base, "/index.php?seite=" + slug)
+                    if slug == "erste-inhalte":
+                        require("Synthetischer Wegweiser" in source and "opening-hours-archive" in source
+                                and "TMP_CLOSURE_NOT_FOR_STATIC_DEMO" not in source
+                                and "Jetzt geöffnet" not in source and "Jetzt geschlossen" not in source,
+                                "Statischer Export friert den Live-Status der Öffnungszeiten ein.")
                     require(status == 200 and f"<h1>{title}</h1>" in source, "Ein veröffentlichter Artikel fehlt.")
                     files[file] = export_html(source).encode("utf-8")
                 topic_content = {}
