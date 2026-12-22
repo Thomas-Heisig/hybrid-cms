@@ -1,0 +1,80 @@
+# Gestaltungsvorlagen für den PHP-Starter
+
+Der CMS-Kern behält denselben Inhalt, dieselben Adressen, Filter, Berechtigungen
+und dieselbe Navigation. Die Gestaltung wählt eine Installation separat.
+Keine Vorlage braucht JavaScript, externe Fonts oder ein externes Stylesheet.
+
+| Kennung | Bezeichnung | Umsetzung |
+|---|---|---|
+| `standard` | Standard · Ruhige Redaktion | Unveränderter Standard ohne zusätzliche CSS-Datei |
+| `klartext` | Klartext · Analysen und Zahlen | Blau auf hellem Papier, Arial/Helvetica und Georgia, breiter geteilter Einstieg, deutliche Tabellenflächen und Ziffern mit gleicher Breite |
+| `werkbuch` | Werkbuch · Portfolio und Wissen | Blaugraue Flächen und dunkles Petrol, Systemschrift und Georgia, asymmetrischer Einstieg auf breiten Bildschirmen, Karten in drei, zwei bzw. einer Spalte |
+
+## Lokal und auf einem PHP-Host verwenden
+
+Außerhalb des Dokumentenstamms `public/` in `var/design-preset.json` ablegen:
+
+~~~json
+{"schema":1,"preset":"klartext"}
+~~~
+
+Die Datei gehört zur jeweiligen Installation, nicht zum Code-Commit oder zu
+einem Inhaltsimport. Alternativ auf Serverebene `CMS_DESIGN_PRESET=werkbuch`
+setzen. Eine gültige Umgebungsvariable hat Vorrang; `standard` deaktiviert
+eine gespeicherte Auswahl. Ungültige Einstellungen werden ignoriert. Fehlt das lokale Stylesheet, bleibt
+auch die zugehörige Designklasse aus. Die private Datei bleibt unter
+512 Byte und akzeptiert nur die zwei angegebenen Schlüssel. Die Auswahl ist
+weder eine URL-Option noch ein Eingabefeld für CSS, HTML oder Dateipfade.
+
+Aufbau: `public.css`, gewählte Vorlage, optionales `site.css` und danach die
+bereits zugelassenen lokalen Styles des bestehenden Site-Adapters. Dessen
+Body-Klasse, Links und PHP-Funktionen bleiben erhalten. Bestehende
+projektspezifische Designs, etwa 2027‑NG, werden nicht ersetzt. Beim
+bestehenden Design zunächst ohne neue Auswahl prüfen; die kombinierte
+Verwendung ist optional. Modelleinstellungen für Navigation oder Inhalt
+werden durch diese Auswahl nicht umgestellt. Beide Vorlagen lassen die
+Fußleiste bei schmalen oder kurzen Fenstern normal mitlaufen, damit sie
+auch bei Zoom keine Links abdeckt. Auf breiten, hohen Ansichten gilt die
+bisherige Einstellung. Die statische Beispieldemo
+bleibt ab Werk im Standard; nicht mit einer PHP-Redaktion verwechseln.
+
+## Nächste Ausbauschritte
+
+Die visuelle Vorlage ist nicht mit der Funktionsstruktur gleichzusetzen.
+Sollen Verhalten und Darstellung eines Analyseportals oder einer
+Wissensbibliothek nachgebaut werden, bleiben folgende Bausteine separat:
+
+1. **Navigationsprofile:** ein gemeinsames Datenmodell für Navigation und
+   sichtbaren Status. Desktop und Mobil dieselben erreichbaren Ziele,
+   einklappbares Menü mit Tastaturbedienung und ohne JavaScript nutzbare
+   Links. Kopf- und Fußleiste auf kleinen und gezoomten Ansichten prüfen.
+2. **Klartext-Funktionsprofil:** Übersichtsseite mit klaren Kennzahlen und
+   sichtbaren Quellen-/Methodenhinweisen, auf Desktop ein kleiner
+   Kapitelindex neben dem Lesefenster, auf Mobil darüber. Rechner auf
+   eigener Route mit Eingaben, Ergebnissen und stabilen Links; Archiv
+   mit Suche und Filtern. Keine Berechnungsregeln in einem Theme.
+3. **Werkbuch-Funktionsprofil:** Startseite und Portfolio aus freigegebenen
+   Modulen, mit Kapitelauswahl und Lesefenster für die Bibliothek. Auf
+   Desktop unabhängiges Scrollen nur in sinnvoll begrenzten Bereichen,
+   auf Mobil ein Spaltenfluss. Kapitel als URL; Sitzung darf sich die
+   Auswahl merken, direkte Links und Zurück funktionieren ohne JavaScript.
+4. **Designregister und Typografie:** 2027‑NG im jeweiligen Projekt
+   erhalten; verträgliche Module und Auswahlregeln vor einer Übernahme
+   gemeinsam testen. Weitere Richtungen optional als eigene Vorlagen:
+   **Pixelgarten** (spielerische frühe Webästhetik), **Analogspur**
+   (dosierte fotografische Verzerrung, keine Effekte auf Fließtext) und
+   **Rahmenmagazin** (klare Rahmen und redaktionelles Raster). Gewünschte
+   exakte Schriften nur mit geklärter Lizenz lokal bereitstellen; belastbare
+   System-Fallbacks und keine erzwungenen Drittanbieterabrufe.
+5. **Kontextsuche und optionale generative Hilfe:** Zuerst strukturierte
+   Filter, kontextbezogene Empfehlungen aus veröffentlichten Inhalten und
+   verlinkte Originale. Generative Antworten oder Varianten nur opt-in,
+   getrennt von Standardnavigation und Suche, mit Quellen, klarer
+   Kennzeichnung, redaktioneller Freigabe und ohne Zugriff auf private
+   Inhalte oder automatische Veröffentlichung.
+
+Abnahme für neue Profile: schmale und breite Fenster, 200 % Zoom,
+Tastatur/Fokus, sichtbare Kontraste, reduzierte Bewegung, Druck und
+langsame Verbindung. No-JS-Nutzung muss die wesentlichen Inhalte und
+Ziele erhalten. Vergleichslinks und Profil-Auswahl auf denselben Inhalt
+anwenden; keine statische Demo als Nachweis eines laufenden Hosts.

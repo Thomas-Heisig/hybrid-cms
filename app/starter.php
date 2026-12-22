@@ -5,6 +5,7 @@ require_once __DIR__ . '/storage.php';
 require_once __DIR__ . '/media.php';
 require_once __DIR__ . '/format.php';
 require_once __DIR__ . '/plugins.php';
+require_once __DIR__ . '/design-presets.php';
 
 $siteThemeAdapter = __DIR__ . DIRECTORY_SEPARATOR . 'site-theme.php';
 if (starterRegularLocalFile($siteThemeAdapter)) {
@@ -28,13 +29,24 @@ function starterTheme(): array
     if (!is_array($styles) || !array_is_list($styles) || count($styles) > 8) {
         $styles = [];
     }
-    return ['class' => $class, 'styles' => starterThemeStyles($styles)];
+    $preset = \HybridCms\Design\selected();
+    $activeStyles = starterThemeStyles($styles, $preset['stylesheet']);
+    if ($preset['stylesheet'] !== null && in_array($preset['stylesheet'], $activeStyles, true)) {
+        $class = trim($class . ' ' . $preset['class']);
+    }
+    return ['class' => $class, 'styles' => $activeStyles];
 }
 
-function starterThemeStyles(array $styles): array
+function starterThemeStyles(array $styles, ?string $presetCss = null): array
 {
     $assets = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'public' . DIRECTORY_SEPARATOR . 'assets';
-    $approved = starterRegularLocalFile($assets . DIRECTORY_SEPARATOR . 'site.css') ? ['site.css'] : [];
+    $approved = [];
+    if ($presetCss !== null && starterRegularLocalFile($assets . DIRECTORY_SEPARATOR . $presetCss)) {
+        $approved[] = $presetCss;
+    }
+    if (starterRegularLocalFile($assets . DIRECTORY_SEPARATOR . 'site.css')) {
+        $approved[] = 'site.css';
+    }
     foreach ($styles as $style) {
         if (!is_string($style) || preg_match('/\A[a-z0-9][a-z0-9-]{0,62}\.css\z/D', $style) !== 1) {
             continue;
