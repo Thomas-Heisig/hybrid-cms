@@ -1,0 +1,43 @@
+/* WEK: accessible cream-paper and deep green with system font fallbacks. */
+body.starter.design-werkbuch{
+  --pub-bg:#f6f5ee;
+  --pub-surface:#fffef9;
+  --pub-surface-soft:#eeefe2;
+  --pub-ink:#222620;
+  --pub-muted:#505b4e;
+  --pub-line:#d7dccb;
+  --pub-line-strong:#b0bb9d;
+  --pub-primary:#2c503b;
+  --pub-primary-dark:#23432e;
+  --pub-primary-soft:#e9efcf;
+  --pub-sidebar:#253d32;
+  --pub-sidebar-ink:#f3f7ea;
+  --pub-sidebar-muted:#c6d5bd;
+  --pub-accent:#d8e6a3;
+  --pub-radius:16px;
+  --pub-font:system-ui,-apple-system,"Segoe UI",sans-serif;
+  --pub-serif:Georgia,"Times New Roman",serif;
+}
+.design-werkbuch .starter-main{width:min(calc(100% - 2rem),74rem)}
+.design-werkbuch .header .public-nav a{min-block-size:44px}
+.design-werkbuch .public-hero-meta span{color:#222620;background:var(--pub-accent);border-color:var(--pub-accent)}
+.design-werkbuch .public-card-grid>li{border-block-start:3px solid var(--pub-primary)}
+.design-werkbuch .public-card-title{font-size:clamp(1.2rem,2vw,1.55rem)}
+.design-werkbuch .public-card-grid .public-card-excerpt{font-size:.95rem}
+@media(min-width:48rem){
+  .design-werkbuch .public-card-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(min-width:62rem){
+  .design-werkbuch .public-card-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .design-werkbuch .public-hero{
+    display:grid;
+    grid-template-columns:minmax(0,57fr) minmax(0,43fr);
+    gap:.4rem clamp(1.5rem,5vw,4rem);
+  }
+  .design-werkbuch .public-hero>p,.design-werkbuch .public-hero>h1{grid-column:1}
+  .design-werkbuch .public-hero>.public-hero-meta{
+    grid-column:2;grid-row:1 / span 3;align-self:stretch;
+    margin:0;padding:1rem;align-items:center;align-content:center;
+    border:1px solid var(--pub-sidebar-muted);border-radius:var(--pub-radius-sm);
+  }
+}
