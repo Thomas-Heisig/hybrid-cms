@@ -2,11 +2,11 @@
 
 ## Redaktionsweg
 
-Unter **Redaktion → Strukturierte Inhalte** einen Datensatz öffnen oder einen Arbeitsentwurf anlegen. Unter **Chronologie und Quellen** eine Art wählen: Ereignis, Ort, Sage/mündliche Überlieferung, archivierte Abschrift oder redaktionelle Einordnung. Themen bleiben Filter, keine Chronologieeinträge. Ohne Art und ohne weitere Angaben ist die Chronologie für den Datensatz ausgeschaltet.
+Unter **Redaktion → Strukturierte Inhalte** einen Datensatz öffnen oder einen Arbeitsentwurf anlegen. Unter **Chronologie und Quellen** eine Art wählen: Ereignis, Ort, Vereinsleben, Sage/mündliche Überlieferung, archivierte Abschrift oder redaktionelle Einordnung. Themen bleiben Filter, keine Chronologieeinträge. Ohne Art und ohne weitere Angaben ist die Chronologie für den Datensatz ausgeschaltet.
 
 | Feld | Bedeutung |
 | --- | --- |
-| Ereignisdatum | Datum, auf das sich der Inhalt bezieht. Zulässig sind JJJJ, JJJJ-MM und JJJJ-MM-TT. Unbekannte Datierungen leer lassen; unsichere Angaben im Text einordnen. |
+| Ereignisdatum | Datum, auf das sich der Inhalt bezieht. Zulässig sind JJJJ, JJJJ-MM, JJJJ-MM-TT, `um JJJJ`, `ab JJJJ` und `JJJJ/JJJJ`. Bei einem Zeitraum darf das Ende nicht vor dem Anfang liegen. Unbekannte Datierungen leer lassen; unsichere Angaben im Text einordnen. |
 | Veröffentlicht oder erfasst am | Datum der Veröffentlichung oder Aufzeichnung, getrennt vom Ereignis. Im Text angeben, welcher Fall gemeint ist. Dieselben ISO-Formate sind möglich. |
 | Redaktionell geprüft am | Datum eines tatsächlich durchgeführten redaktionellen Abgleichs (JJJJ-MM-TT). Das CMS prüft keine externen Quellen. |
 | Quellenangabe / Quellenlink | Autor, Archiv und Signatur oder Literaturstelle, mit optionalem HTTP(S)-Link. Der CMS-Server ruft die Adresse nicht ab. |
@@ -26,3 +26,5 @@ Auf der Detailseite stehen Datierung, Quelle, Überlieferung/Abschrift und redak
 ## Betrieb und Grenzen
 
 Die Funktion benötigt keine neue Datenbank oder Migration. Der Editor speichert das typisierte Chronologiemodell mit dem strukturierten Text im vorhandenen Versions- und Sicherungsformat. Altbestände ohne dieses Modell bleiben unverändert. Die GitHub-Pages-Demo exportiert diese dynamische Suchseite nicht. Die öffentliche REST-API und Schema.org erhalten durch CMS-11 keine neuen Felder.
+
+Chronologie-Einträge können eine inhaltliche Art für Suche und Darstellung tragen. Ungefähre Datierungen und Zeiträume bleiben in ihrer eingegebenen Form sichtbar; sortiert wird nach ihrem Anfang.

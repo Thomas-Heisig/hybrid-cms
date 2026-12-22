@@ -126,6 +126,10 @@ def exercise_chronology(admin, guest):
     check('name="chronology_event_date" value="1692"' in before[1] and ":::cms11-chronology-v1" not in before[1],
           "Chronology fields were not restored to the editor separately from text")
     post(admin, edit, item, "publish-structured")
+    event = stage(admin, 0, "Fiktives Ereignis", slug="cms11-fixture-event",
+                  chronology={"kind":"event", "event_date":"1692", "recorded_date":"1880-02",
+                              "source":"FIK-Quelle-Ereignis"})
+    post(admin, f"admin.php?strukturiert={event}", event, "publish-structured")
     detail = guest.request(detail_path)
     for expected in ("Sage / mündliche Überlieferung", "Ereignisdatum", "1692", "Veröffentlicht oder erfasst am",
                      "1880-02", "Redaktionell geprüft am", "2026-03-04", "FIK-Quelle-171",
@@ -137,26 +141,47 @@ def exercise_chronology(admin, guest):
     check('href="chronologie.php"' in guest.request("structured.php")[1], "Chronology has no public navigation")
     newer = guest.request("chronologie.php?sort=event_desc")
     older = guest.request("chronologie.php?sort=event_asc")
-    for result, first, second in ((older, "Fiktive Sage", "Fiktiver historischer Ort"),
-                                  (newer, "Fiktiver historischer Ort", "Fiktive Sage")):
+    for result, first, second in ((older, "Fiktives Ereignis", "Fiktiver historischer Ort"),
+                                  (newer, "Fiktiver historischer Ort", "Fiktives Ereignis")):
         html = result[1]
         check(result[0] == 200 and 0 <= html.index(first) < html.index(second) < html.index("Fiktive Archivabschrift"),
               "Chronology event date sorting failed or undated data moved to the front")
     recorded = guest.request("chronologie.php?sort=recorded_asc")
-    check(recorded[1].index("Fiktive Archivabschrift") < recorded[1].index("Fiktive Sage"),
+    check(recorded[1].index("Fiktive Archivabschrift") < recorded[1].index("Fiktives Ereignis"),
           "Recording order was confused with event order")
-    filtered = guest.request("chronologie.php?q=FIK-Quelle-171&kind=legend")
-    check(filtered[0] == 200 and "Fiktive Sage" in filtered[1] and "Fiktive Archivabschrift" not in filtered[1],
+    filtered = guest.request("chronologie.php?q=FIK-Quelle-Ereignis&kind=event")
+    check(filtered[0] == 200 and "Fiktives Ereignis" in filtered[1] and "Fiktive Archivabschrift" not in filtered[1],
           "Public provenance search and kind filter disagree")
     check("Fiktive Sage" in guest.request("suche?q=FIK-Quelle-171")[1],
           "Global search does not index public chronology provenance")
     check(guest.request("chronologie.php?q%5B%5D=bad")[0] == 400, "Malformed filter did not fail cleanly")
 
+    imprecise = (
+        ("cms11-ca", "Ungefähres Ereignis", "um 1050"),
+        ("cms11-range", "Zeitraum", "1618/1648"),
+        ("cms11-since", "Offenes Ereignis", "ab 1927"),
+    )
+    for event_slug, title, event_date in imprecise:
+        event_id = stage(admin, 0, title, slug=event_slug,
+                         chronology={"kind":"event", "event_date":event_date, "subject":"archaeologie"})
+        check(f'name="chronology_event_date" value="{event_date}"'
+              in admin.request(f"admin.php?strukturiert={event_id}")[1], "Imprecise date did not round-trip")
+        post(admin, f"admin.php?strukturiert={event_id}", event_id, "publish-structured")
+        detail_date = guest.request(f"structured.php?slug={event_slug}")[1]
+        check(event_date in detail_date and "Archäologie und Gräber" in detail_date,
+              "Imprecise date or subject lost on detail")
+    older = guest.request("chronologie.php?sort=event_asc")[1]
+    check(older.index("Ungefähres Ereignis") < older.index("Zeitraum") < older.index("Fiktives Ereignis")
+          < older.index("Offenes Ereignis"), "Imprecise dates were not sorted by their starting year")
+    for _, _, event_date in imprecise:
+        check(f'<time>{event_date}</time>' in older, "Imprecise date was presented as an exact machine date")
+
     working = admin.request(edit)
     form = {"action":"save-structured", "csrf":get_csrf(working), "structured_id":item,
             "structured_version":revision(working), "structured_title":"Fiktive Sage", "structured_slug":slug,
             "structured_type":"reference", "structured_summary":"", "structured_body":"Text"}
-    for field in ({"chronology_event_date":"2026-02-29"}, {"chronology_source_url":"javascript:alert(1)"}):
+    for field in ({"chronology_event_date":"2026-02-29"}, {"chronology_event_date":"1949/1848"},
+                  {"chronology_event_date":"um 0000"}, {"chronology_source_url":"javascript:alert(1)"}):
         invalid = admin.request(edit, {**form, "chronology_kind":"legend", **field})
         check(invalid[0] == 422 and revision(admin.request(edit)) == revision(working),
               "Invalid date or source URL created a revision")
