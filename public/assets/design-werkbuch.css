@@ -1,26 +1,27 @@
-/* WEK: accessible cream-paper and deep green with system font fallbacks. */
+/* WEK: quiet blue-grey surfaces with system typography and Georgia. */
 body.starter.design-werkbuch{
-  --pub-bg:#f6f5ee;
-  --pub-surface:#fffef9;
-  --pub-surface-soft:#eeefe2;
-  --pub-ink:#222620;
-  --pub-muted:#505b4e;
-  --pub-line:#d7dccb;
-  --pub-line-strong:#b0bb9d;
-  --pub-primary:#2c503b;
-  --pub-primary-dark:#23432e;
-  --pub-primary-soft:#e9efcf;
-  --pub-sidebar:#253d32;
-  --pub-sidebar-ink:#f3f7ea;
-  --pub-sidebar-muted:#c6d5bd;
-  --pub-accent:#d8e6a3;
+  --pub-bg:#f5f7f8;
+  --pub-surface:#fcfdfe;
+  --pub-surface-soft:#edf2f5;
+  --pub-ink:#1d2b35;
+  --pub-muted:#495c69;
+  --pub-line:#d7e1e8;
+  --pub-line-strong:#afc0cc;
+  --pub-primary:#294d63;
+  --pub-primary-dark:#20394b;
+  --pub-primary-soft:#e3edf3;
+  --pub-sidebar:#243f50;
+  --pub-sidebar-ink:#f3f7fa;
+  --pub-sidebar-muted:#c4d5e0;
+  --pub-accent:#d6e5ed;
   --pub-radius:16px;
   --pub-font:system-ui,-apple-system,"Segoe UI",sans-serif;
   --pub-serif:Georgia,"Times New Roman",serif;
+  font-size:16px;
 }
 .design-werkbuch .starter-main{width:min(calc(100% - 2rem),74rem)}
 .design-werkbuch .header .public-nav a{min-block-size:44px}
-.design-werkbuch .public-hero-meta span{color:#222620;background:var(--pub-accent);border-color:var(--pub-accent)}
+.design-werkbuch .public-hero-meta span{color:var(--pub-ink);background:var(--pub-accent);border-color:var(--pub-accent)}
 .design-werkbuch .public-card-grid>li{border-block-start:3px solid var(--pub-primary)}
 .design-werkbuch .public-card-title{font-size:clamp(1.2rem,2vw,1.55rem)}
 .design-werkbuch .public-card-grid .public-card-excerpt{font-size:.95rem}
@@ -31,7 +32,7 @@ body.starter.design-werkbuch{
   .design-werkbuch .public-card-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
   .design-werkbuch .public-hero{
     display:grid;
-    grid-template-columns:minmax(0,57fr) minmax(0,43fr);
+    grid-template-columns:minmax(0,46fr) minmax(0,54fr);
     gap:.4rem clamp(1.5rem,5vw,4rem);
   }
   .design-werkbuch .public-hero>p,.design-werkbuch .public-hero>h1{grid-column:1}
