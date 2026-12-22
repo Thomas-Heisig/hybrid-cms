@@ -42,4 +42,10 @@ checkCms04(\HybridCms\Versions\normalizeSnapshot(['title' => 'X'])['body_format'
 checkCms04(\HybridCms\Diff\changeSummary($before, $before) === 'Inhalt unverändert gespeichert',
     'Ein unveränderter Speicher erhält einen neutralen Änderungstext.');
 
+$assigned = $before + ['classic_parent_pages' => [3, 5]];
+checkCms04(\HybridCms\Versions\normalizeSnapshot($assigned)['classic_parent_pages'] === [3, 5],
+    'Die Seitenzuordnung bleibt in Fassungen erhalten.');
+checkCms04(isset(\HybridCms\Diff\diffVersions($before, $assigned)['changes']['classic_parent_pages']),
+    'Änderungen an der Seitenzuordnung erscheinen im Fassungsvergleich.');
+
 fwrite(STDOUT, "PASS CMS-04: structured diff and snapshot normalization\n");

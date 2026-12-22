@@ -467,6 +467,9 @@ try {
                 $submitted['classic_topics'] = \HybridCms\ClassicTopics\submittedAssignment(
                     $_POST, \HybridCms\ClassicTopics\editorOptions($store), $stored ?? [],
                 );
+                $submitted['classic_parent_pages'] = \HybridCms\ClassicPages\submittedSelection(
+                    $_POST, \HybridCms\ClassicPages\editorOptions($store, $id), $stored ?? [], $type,
+                );
                 $checkOnly = ($_POST['editor_check'] ?? null) === '1';
                 if ($status === 'published' || $checkOnly) {
                     $releaseFromEditor = true;
@@ -758,8 +761,8 @@ if ($diffA !== false && $diffB !== false) {
             ? json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)
             : (string)$value;
         foreach ($diff['changes'] as $field=>$change) {
-            echo '<div class="admin-diff-pane"><h4>' . h($field === 'classic_topics' ? 'Themenzuordnung' : $field) . ' · vorher</h4><pre class="admin-diff-removed">' . h($formatValue($change['before'])) . '</pre></div>';
-            echo '<div class="admin-diff-pane"><h4>' . h($field === 'classic_topics' ? 'Themenzuordnung' : $field) . ' · nachher</h4><pre class="admin-diff-added">' . h($formatValue($change['after'])) . '</pre></div>';
+            echo '<div class="admin-diff-pane"><h4>' . h(match ($field) { 'classic_topics' => 'Themenzuordnung', 'classic_parent_pages' => 'Seitenzuordnung', default => $field }) . ' · vorher</h4><pre class="admin-diff-removed">' . h($formatValue($change['before'])) . '</pre></div>';
+            echo '<div class="admin-diff-pane"><h4>' . h(match ($field) { 'classic_topics' => 'Themenzuordnung', 'classic_parent_pages' => 'Seitenzuordnung', default => $field }) . ' · nachher</h4><pre class="admin-diff-added">' . h($formatValue($change['after'])) . '</pre></div>';
         }
         echo '</div>';
     }
@@ -790,6 +793,7 @@ if ($diffA !== false && $diffB !== false) {
 <?php endforeach; ?>
 </select></label>
 <?php \HybridCms\ClassicTopics\renderEditor($item, \HybridCms\ClassicTopics\editorOptions($store)); ?>
+<?php \HybridCms\ClassicPages\renderEditor($item, \HybridCms\ClassicPages\editorOptions($store, (int)$item['id'])); ?>
 <div class="admin-field admin-field--full">
 <p class="admin-field-help" id="editor-text-help">Strukturierter Text: <code># Abschnitt</code> (H2), <code>## Unterabschnitt</code> (H3),
 <code>[Aussagekräftiger Linktext](https://beispiel.de/themen)</code>.

@@ -72,4 +72,11 @@ $missingBase['data']['working_drafts'][1] = ['content_id'=>1,'base_version_id'=>
     'updated_by'=>'test','conflict_marker'=>'','snapshot'=>$valid['data']['versions'][0]['snapshot']];
 checkCms06(!\HybridCms\Backup\validateBackup($missingBase)['valid'], 'Verwaister Arbeitsentwurf wurde zugelassen.');
 
+$snapshotWithPages = $valid['data']['versions'][0]['snapshot'] + ['classic_parent_pages' => [2, 3]];
+checkCms06(\HybridCms\Backup\backupSnapshot($snapshotWithPages)['classic_parent_pages'] === [2, 3],
+    'Die Seitenzuordnung bleibt im Backup erhalten.');
+$snapshotWithPages['classic_parent_pages'] = [2, 2];
+checkCms06(\HybridCms\Backup\backupSnapshot($snapshotWithPages) === null,
+    'Doppelte Seitenzuordnungen werden im Backup abgelehnt.');
+
 fwrite(STDOUT, "PASS CMS-06: backup validation, referential integrity, status and schema checks\n");

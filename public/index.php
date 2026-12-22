@@ -4,6 +4,44 @@ declare(strict_types=1);
 require __DIR__ . '/../app/starter.php';
 starterHeaders();
 
+/** Display only published posts and pages from the stored public revision. */
+function starterClassicPageLinks(StarterStorage $store, array $content): void
+{
+    $links = [];
+    if ($content['type'] === 'post') {
+        foreach (\HybridCms\ClassicPages\selection($content) ?? [] as $id) {
+            $page = $store->publicContentSummary($id);
+            if ($page !== null && $page['type'] === 'page') {
+                $links[] = $page;
+            }
+        }
+        $heading = 'Zugehörige Seiten';
+    } elseif ($content['type'] === 'page') {
+        $after = 0;
+        do {
+            $window = $store->publicContentWindow($after, 50, 'post');
+            foreach ($window as $post) {
+                $after = (int)$post['id'];
+                if (in_array((int)$content['id'], \HybridCms\ClassicPages\selection($post) ?? [], true)) {
+                    $links[] = $post;
+                }
+            }
+        } while (count($window) === 50);
+        usort($links, static fn(array $a, array $b): int => strnatcasecmp($a['title'], $b['title']) ?: $a['id'] <=> $b['id']);
+        $heading = 'Beiträge zu dieser Seite';
+    } else {
+        return;
+    }
+    if ($links === []) { return; }
+    echo '<section class="public-section" aria-labelledby="classic-page-links"><h2 id="classic-page-links">'
+        . h($heading) . '</h2><ul class="public-card-grid">';
+    foreach ($links as $link) {
+        echo '<li><a href="index.php?seite=' . rawurlencode($link['slug']) . '"><span class="public-card-title">'
+            . h($link['title']) . '</span></a></li>';
+    }
+    echo '</ul></section>';
+}
+
 try {
     $store = starterStorage();
     $slug = $_GET['seite'] ?? null;
@@ -55,6 +93,7 @@ try {
         ]);
             starterArticle($page);
             \HybridCms\ClassicTopics\renderPublishedTopics($store, $page);
+            starterClassicPageLinks($store, $page);
         }
     } else {
         $pages = $store->contents(true);

@@ -103,6 +103,75 @@ def suite(root, sessions, env, php, backend):
         check('value="default" selected' in admin.request(editor)[1], 'Reset was not stored')
 
 
+        # Classic page links use published snapshots, not the editor inventory or drafts.
+        page_a = 'index.php?seite=synthetische-seite'
+
+        def create_classic(slug, title, kind='page', status='published', assignment=None):
+            data = {
+                **admin.editor('admin.php?bereich=inhalte'), 'title': title, 'slug': slug, 'excerpt': '',
+                'body': 'Fiktiver Inhalt', 'type': kind, 'body_format': 'plain', 'status': status,
+            }
+            if assignment is not None:
+                data.update({'classic_pages_mode': 'manual', 'classic_parent_pages[]': str(assignment)})
+            result = admin.request('admin.php?bereich=inhalte', data)
+            check(result[0] == 303, f'Could not create {slug}: {result[0]}')
+            return parse_qs(urlsplit(result[2]['Location']).query)['bearbeiten'][0]
+
+        page_b_id = create_classic('weitere-synthetische-seite', 'Weitere fiktive Seite')
+        hidden_page_id = create_classic('geheime-seitentitel', 'PRIVATE_PAGE_LABEL', status='draft')
+        page_b = 'index.php?seite=weitere-synthetische-seite'
+        post_id = create_classic('fiktiver-beitrag', 'Fiktiver verknüpfter Beitrag', 'post', assignment=record_id)
+        post_path = 'index.php?seite=fiktiver-beitrag'
+        post_editor = 'admin.php?bereich=inhalte&bearbeiten=' + post_id
+        check(post_path in request(page_a) and post_path not in request(page_b) and page_a in request(post_path),
+              'Published relationship is not shown in both directions')
+
+        def link_form(status, destination=None, mode='manual'):
+            data = {
+                **admin.editor(post_editor), 'title': 'Fiktiver verknüpfter Beitrag', 'slug': 'fiktiver-beitrag', 'excerpt': '',
+                'body': 'Fiktiver Inhalt', 'type': 'post', 'body_format': 'plain', 'status': status,
+                'classic_pages_mode': mode,
+            }
+            if destination is not None:
+                data['classic_parent_pages[]'] = destination
+            return data
+
+        check(admin.request(post_editor, link_form('draft', '99999874'))[0] == 422,
+              'Nonexistent page was accepted')
+        duplicate = list(link_form('draft', page_b_id).items()) + [('classic_parent_pages[]', page_b_id)]
+        check(admin.request(post_editor, duplicate)[0] == 422, 'Duplicate page assignment was accepted')
+        check(admin.request(post_editor, link_form('draft', page_b_id))[0] == 303, 'Cannot save an assigned draft')
+        check(post_path in request(page_a) and post_path not in request(page_b), 'Draft moved the public placement')
+        backed_up = json.loads(cli(root, env, php, ['bin/export-backup.php']))['data']
+        public_backup = next(row for row in backed_up['versions'] if row['published'] and row['content_id'] == int(post_id))
+        draft_backup = next(row for row in backed_up['working_drafts'] if row['content_id'] == int(post_id))
+        check(public_backup['snapshot']['classic_parent_pages'] == [int(record_id)] and
+              draft_backup['snapshot']['classic_parent_pages'] == [int(page_b_id)],
+              'Portable backup did not preserve the page selection in both revisions')
+        check(admin.request(post_editor, link_form('published', page_b_id))[0] == 303, 'Cannot publish selection')
+        check(post_path not in request(page_a) and post_path in request(page_b) and page_b in request(post_path),
+              'Newly published assignment did not replace the previous assignment')
+        versions = re.findall(r'name="version_id" value="(\d+)"', admin.request(post_editor)[1])
+        check(len(versions) >= 2, 'Page changes did not produce immutable versions')
+        comparison = admin.request(f'{post_editor}&version_a={versions[-1]}&version_b={versions[0]}')
+        check('Seitenzuordnung · vorher' in comparison[1], 'Page assignment is absent in compare view')
+        restore = admin.request(post_editor, {
+            'csrf': admin.editor(post_editor)['csrf'], 'action': 'restore-version', 'content_id': post_id,
+            'expected_version': admin.editor(post_editor)['version'], 'version_id': versions[-1],
+        })
+        check(restore[0] == 303 and f'value="{record_id}" selected' in admin.request(post_editor)[1] and
+              post_path in request(page_b) and post_path not in request(page_a),
+              'Restoring the previous placement changed the published version or lost the edit selection')
+        check(admin.request(post_editor, link_form('published', hidden_page_id))[0] == 303,
+              'A private target must be preserved as editor-only linkage')
+        show_post = request(post_path)
+        check('PRIVATE_PAGE_LABEL' not in show_post and 'geheime-seitentitel' not in show_post and
+              guest.request('index.php?seite=geheime-seitentitel')[0] == 404,
+              'Unpublished page title or URL leaked')
+        check(admin.request(post_editor, link_form('published'))[0] == 303, 'Cannot clear the page selection')
+        check('classic-page-links' not in request(post_path), 'Manual empty still renders navigation')
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--backend', required=True, choices=('json', 'sqlite', 'mariadb'))
