@@ -23,7 +23,7 @@ RUNTIME = (
     "app/bootstrap.php", "app/format.php", "app/page-blocks.php", "app/opening-hours.php", "app/visibility.php", "app/content-model.php", "app/chronology.php", "app/research.php",
     "app/local-image-paths.php",
     "app/storage.php", "app/media-storage.php", "app/media.php", "app/library.php",
-    "app/relations.php", "app/plugins.php", "app/starter.php", "app/preview.php",
+    "app/relations.php", "app/plugins.php", "app/design-presets.php", "app/starter.php", "app/preview.php",
     "app/versions.php", "app/classic-topics.php", "app/classic-pages.php", "app/diff.php", "app/redirects.php",
     "public/index.php", "public/preview.php", "public/structured.php", "public/topics.php",
     *(f"public/{css}" for css in CSS),
@@ -295,7 +295,7 @@ def render_demo(public_base=None):
             shutil.copyfile(source, target)
         env = dict(os.environ)
         for key in list(env):
-            if key.startswith("CMS_DB_") or key in {"SITE_DB_PATH", "CMS_PUBLIC_BASE_URL", "CMS_PUBLIC_RELEASE_ID", "CMS_STICKY_HEADER", "CMS_STICKY_FOOTER"}:
+            if key.startswith("CMS_DB_") or key in {"SITE_DB_PATH", "CMS_PUBLIC_BASE_URL", "CMS_PUBLIC_RELEASE_ID", "CMS_STICKY_HEADER", "CMS_STICKY_FOOTER", "CMS_DESIGN_PRESET"}:
                 del env[key]
         env["CMS_STATIC_EXPORT"] = "1"
         subprocess.run(["php", str(ROOT / "demo/seed.php"), str(site)],
