@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/media.php';
+
 /**
  * Private file storage shared by the JSON and SQL metadata backends.
  * Callers use relative media paths and never receive filesystem paths.

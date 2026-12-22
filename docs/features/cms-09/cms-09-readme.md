@@ -180,7 +180,11 @@ Bilder werden nicht verlinkt.
 Installationen können in der festen, nicht aus Inhalten gespeisten Datei
 `app/site-theme.php` zusätzliche Redaktionswerkzeuge als
 `hybridCmsSiteRenderMediaTools($store, $query)` bereitstellen. Sie werden nur
-im angemeldeten Medienbereich angezeigt. Projektspezifische Schreibaktionen
+im angemeldeten Medienbereich angezeigt. Mit
+`hybridCmsSiteRenderMediaCardNotes($store, $item)` können Projekthinweise
+direkt auf einer Medienkarte erscheinen.
+Hinweise über Verwendungen müssen auf Veröffentlichungen beschränkt und
+ihre Reichweite kenntlich gemacht werden. Projektspezifische Schreibaktionen
 müssen die normale CSRF- und Rollenprüfung der Redaktion durchlaufen.
 Für Installationen mit zusätzlicher redaktioneller Anmeldung kann
 `hybridCmsSiteMayPreviewMedia($store)` das Recht auf private Medienvorschau

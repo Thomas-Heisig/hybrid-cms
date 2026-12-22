@@ -209,10 +209,15 @@ function editor(StarterStorage $store, array $query, array $result): void
 <?php endif; ?>
 <div class="admin-media-copy">
 <h3><?= \h($displayTitle) ?></h3>
+<?php if (function_exists('hybridCmsSiteRenderMediaCardNotes')) {
+    \hybridCmsSiteRenderMediaCardNotes($store, $item);
+} ?>
 <p class="admin-field-help"><?= \h(\HybridCms\Media\MEDIA_CATEGORIES[$category]) ?><?= $displayTitle !== $item['originalName'] ? ' · ' . \h($item['originalName']) : '' ?></p>
 <?php if (rightsNeedReview($item)): ?><p class="admin-field-help">Rechte: Angaben prüfen</p><?php endif; ?>
 <p><?= \h($item['mimeType']) ?> · <?= number_format($item['size'] / 1024, 1, ',', '.') ?> KiB · <?= \adminStatusBadge($item['status']) ?></p>
-<p class="admin-field-help">Referenz: <code>media:<?= (int)$item['id'] ?></code></p>
+<p class="admin-field-help" data-core-media-reference>Referenz: <code>media:<?= (int)$item['id'] ?></code>
+<button type="button" class="admin-button admin-button--small" data-core-media-copy hidden>Referenz kopieren</button>
+<span role="status"></span></p>
 <?php if ($item['variants'] !== []): ?>
 <p class="admin-field-help">Vorschau: <?php foreach ($item['variants'] as $variant): ?><a href="media.php?id=<?= (int)$item['id'] ?>&amp;variant=<?= \h($variant['name']) ?>&amp;preview=1" target="_blank" rel="noopener"><?= \h($variant['name']) ?> <?= (int)$variant['width'] ?>×<?= (int)$variant['height'] ?></a><?= $variant === end($item['variants']) ? '' : ' · ' ?><?php endforeach; ?></p>
 <?php endif; ?>
