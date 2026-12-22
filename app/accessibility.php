@@ -368,7 +368,7 @@ function analyzeContent(array $item): Report
         } elseif ($block['kind'] === 'invalid-image') {
             $extra[] = new Finding(Severity::error, 'Textblock ' . ($index + 1),
                 'Die Bildangabe ist ungültig.',
-                'Bilder stehen allein in einer Zeile und verwenden ausschließlich lokale Rasterbilder unter assets/images/.');
+                'Bilder stehen allein in einer Zeile. Verwende ein lokales Rasterbild aus einem freigegebenen Bildordner, standardmäßig assets/images/.');
         } elseif ($block['kind'] === 'image' && !localContentImageExists($block['src'])) {
             $extra[] = new Finding(Severity::error, 'Textblock ' . ($index + 1),
                 'Die angegebene lokale Bilddatei fehlt, liegt nicht im öffentlichen Bilderordner oder passt nicht zum Dateiformat.',

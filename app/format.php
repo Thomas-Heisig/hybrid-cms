@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/local-image-paths.php';
 // A file-only core patch may arrive before the full release adds this module.
 $pageBlocksModule = __DIR__ . '/page-blocks.php';
 if (is_file($pageBlocksModule)) {
@@ -47,7 +48,7 @@ function documentImageBlock(string $line): ?array
     $line = trim($line);
     if (!str_starts_with($line, '![') && !str_starts_with($line, '!{decorative}')) { return null; }
 
-    $path = '(assets/images/[a-zA-Z0-9][a-zA-Z0-9_-]{0,100}\.(?:avif|gif|jpe?g|png|webp)|media:[1-9][0-9]{0,8})';
+    $path = '(' . \HybridCms\LocalImages\sourcePattern() . '|media:[1-9][0-9]{0,8})';
     $block = ['kind'=>'invalid-image', 'text'=>$line];
     if (preg_match('~\A!\[([^\]\r\n]{0,400})\]\(' . $path . '\)\z~uD', $line, $match)) {
         $block = str_starts_with($match[2], 'media:')
@@ -189,12 +190,51 @@ function renderDocumentList(string $tag, array $items): string
     return $html . '</' . $tag . '>';
 }
 
+/** The fixed site adapter can supply a link, never raw image markup. */
+function documentImageDetailsUrl(array $block): ?string
+{
+    if (!function_exists('hybridCmsSiteImageDetailsUrl')) { return null; }
+    $link = hybridCmsSiteImageDetailsUrl($block);
+    return is_string($link) && strlen($link) <= 256
+        && preg_match('~\A[a-z][a-z0-9-]*\.php\?[a-zA-Z0-9_=&%+.-]+\z~D', $link) === 1
+        ? $link : null;
+}
+
+function documentImageDetailsLink(string $url, string $alt, string $image): string
+{
+    return '<a href="' . h($url) . '" aria-label="' . h('Bildinformationen: ' . $alt) . '">' . $image . '</a>';
+}
+
+function renderDocumentLocalImage(array $block): string
+{
+    $image = '<img src="' . h($block['src']) . '" alt="' . h($block['alt']) .
+        '" data-a11y-purpose="' . h($block['purpose']) . '">';
+    $link = $block['purpose'] === 'decorative' ? null : documentImageDetailsUrl($block);
+    return '<p>' . ($link === null ? $image : documentImageDetailsLink($link, $block['alt'], $image)) . '</p>';
+}
+
+function renderDocumentManagedImage(array $block): string
+{
+    $id = $block['media_id'];
+    if ($block['decorative'] || !function_exists('hybridCmsSiteImageDetailsUrl')) {
+        return \HybridCms\Media\imageBlockMarkup($id, $block['decorative']);
+    }
+    $image = \HybridCms\Media\imageMarkup($id, 'content-image');
+    if ($image === '') { return ''; }
+    $item = \HybridCms\Media\publicItem(starterStorage(), $id);
+    if ($item === null) { return ''; }
+    $link = documentImageDetailsUrl($block);
+    $credit = \HybridCms\Media\publicCredit($id);
+    return '<figure class="media-figure">' .
+        ($link === null ? $image : documentImageDetailsLink($link, $item['altText'], $image)) .
+        ($credit === '' ? '' : '<figcaption>' . $credit . '</figcaption>') . '</figure>';
+}
+
 function renderDocumentBlock(array $block): string
 {
     return match ($block['kind']) {
-        'media-image' => \HybridCms\Media\imageBlockMarkup($block['media_id'], $block['decorative']),
-        'image' => '<p><img src="' . h($block['src']) . '" alt="' . h($block['alt']) .
-            '" data-a11y-purpose="' . h($block['purpose']) . '"></p>',
+        'media-image' => renderDocumentManagedImage($block),
+        'image' => renderDocumentLocalImage($block),
         'invalid-image' => '<p>' . h($block['text']) . '</p>',
         'functional-block' => function_exists('HybridCms\\PageBlocks\\render')
             ? \HybridCms\PageBlocks\render($block['name'], $block['fields']) : '',

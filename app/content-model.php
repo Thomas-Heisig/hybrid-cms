@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace HybridCms\Content;
 
+require_once __DIR__ . '/local-image-paths.php';
 require_once __DIR__ . '/chronology.php';
 require_once __DIR__ . '/research.php';
 
@@ -147,7 +148,7 @@ function validStructuredImage(string $image): bool
 {
     return $image === '' ||
         preg_match('/\Amedia:[1-9][0-9]{0,8}\z/D', $image) === 1 ||
-        preg_match('~\Aassets/images/[a-zA-Z0-9][a-zA-Z0-9_-]{0,100}\.(?:avif|gif|jpe?g|png|webp)\z~D', $image) === 1;
+        \HybridCms\LocalImages\accepts($image);
 }
 
 function validStructuredTarget(string $target): bool
