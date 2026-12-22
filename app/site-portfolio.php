@@ -7,7 +7,7 @@ require_once __DIR__ . '/verification.php';
 
 final class PortfolioConfigurationException extends \RuntimeException {}
 
-/** @return array<string,array<string,string>> */
+/** @return array<string,array<string,string|int>> */
 function sitePortfolio(array $sites): array
 {
     $entries = [];
@@ -52,6 +52,9 @@ function sitePortfolio(array $sites): array
             'market' => $market,
             'locale' => $locale,
             'theme' => array_key_exists('theme', $profile) ? label($profile['theme'], 60) : '',
+            'canonical_host' => $canonical,
+            'check_count' => is_array($site['detail_pages'] ?? null) ? count($site['detail_pages']) : 0,
+            'release_pin' => is_string($site['expected_release'] ?? null) ? $site['expected_release'] : '',
             'public_url' => $url,
             'editor_url' => $url . 'admin.php',
         ];
@@ -71,10 +74,18 @@ function label(mixed $value, int $max): string
     return trim($value);
 }
 
-/** @return array<string,array<string,string>> */
-function filterSites(array $entries, mixed $brand, mixed $market, mixed $locale): array
+function searchTerm(mixed $raw): string
+{
+    return is_string($raw) && strlen($raw) <= 120 && mb_check_encoding($raw, 'UTF-8') ? trim($raw) : '';
+}
+
+/** @return array<string,array<string,string|int>> */
+function filterSites(array $entries, mixed $brand, mixed $market, mixed $locale, string $search = ''): array
 {
     return array_filter($entries, static fn(array $entry): bool => ($brand === '' || $entry['brand'] === $brand)
         && ($market === '' || $entry['market'] === $market)
-        && ($locale === '' || $entry['locale'] === $locale));
+        && ($locale === '' || $entry['locale'] === $locale)
+        && ($search === '' || mb_stripos(implode(' ', [
+            $entry['id'], $entry['name'], $entry['brand'], $entry['theme'], $entry['canonical_host'],
+        ]), $search) !== false));
 }

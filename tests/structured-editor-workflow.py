@@ -383,6 +383,13 @@ def suite(root, sessions, env, php, backend):
         final = admin.request(path)
         check("Zurückgezogen" in final[1] and len(HISTORY.findall(final[1])) >= 7,
               "Withdrawal lost immutable history or the current editor state")
+        status, listing, _ = admin.request("admin.php?bereich=struktur&struktur_typ=reference&struktur_status=withdrawn")
+        check(status == 200 and WORKING_B in listing and "Shared project" not in listing
+              and 'href="admin.php?bereich=inhalte"' in listing, "Structured type/status filter or classic link failed")
+        status, empty, _ = admin.request("admin.php?bereich=struktur&struktur_typ=project&struktur_status=withdrawn")
+        check(status == 200 and "Keine Datensätze passen" in empty, "Empty structured filter lost feedback")
+        check(admin.request("admin.php?bereich=struktur&struktur_typ%5B%5D=invalid")[0] == 200,
+              "Malformed structured filter broke the editor")
         exercise_chronology(admin, guest)
         exercise_research(admin, guest)
 

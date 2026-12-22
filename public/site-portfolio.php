@@ -52,17 +52,27 @@ try {
         $selection = $_GET[$field] ?? '';
         $selected[$field] = is_string($selection) && in_array($selection, $choices, true) ? $selection : '';
     }
-    $visible = \HybridCms\Portfolio\filterSites($entries, $selected['brand'], $selected['market'], $selected['locale']);
+    $search = \HybridCms\Portfolio\searchTerm($_GET['q'] ?? null);
+    $visible = \HybridCms\Portfolio\filterSites($entries, $selected['brand'], $selected['market'], $selected['locale'], $search);
+    $verificationPath = function_exists('hybridCmsSiteVerificationPath') ? hybridCmsSiteVerificationPath() : 'verify-sites.php';
 
     adminShellStart('Website-Portfolio', 'portfolio', starterStorage()->name());
     adminPageHeader('Website-Portfolio',
-        'Websites, Marken und Sprachmärkte im Überblick. Jede Zielredaktion behält ihre eigene Anmeldung.');
+        'Websites, Marken und Sprachmärkte im Überblick. Jede Zielredaktion behält ihre eigene Anmeldung.',
+        '<a class="admin-button" href="' . h($verificationPath) . '">Veröffentlichte Zielsites prüfen</a>');
     if ($error !== '') { adminAlert($error); }
     ?>
     <?php if ($entries === [] && $error === ''): ?>
       <?php adminEmptyState('Noch keine Websites eingetragen', 'Ergänze die Portfolioangaben der gewünschten Sites in config/sites.json.'); ?>
     <?php elseif ($entries !== []): ?>
-    <form method="get" class="admin-form-grid" aria-label="Website-Portfolio filtern">
+    <section class="admin-card" aria-labelledby="portfolio-filter-heading">
+    <header class="admin-card-header"><h2 id="portfolio-filter-heading">Websites finden</h2></header>
+    <div class="admin-card-body">
+    <form method="get" class="admin-form" aria-label="Website-Portfolio filtern">
+      <div class="admin-form-grid">
+      <label class="admin-field admin-field--full"><span>Name, Adresse oder Theme</span>
+        <input type="search" name="q" value="<?= h($search) ?>" maxlength="120">
+      </label>
       <?php foreach ($options as $field => [$caption, $choices]): ?>
       <label class="admin-field"><?= h($caption) ?>
         <select name="<?= h($field) ?>">
@@ -73,11 +83,14 @@ try {
         </select>
       </label>
       <?php endforeach; ?>
+      </div>
       <div class="admin-verify-actions">
         <button type="submit" class="admin-button admin-button--primary">Filtern</button>
         <a class="admin-button" href="site-portfolio.php">Zurücksetzen</a>
       </div>
     </form>
+    </div>
+    </section>
     <p><?= count($visible) ?> von <?= count($entries) ?> Websites</p>
     <?php if ($visible === []): ?>
       <?php adminEmptyState('Keine passenden Websites', 'Wähle eine andere Filterkombination.'); ?>
@@ -86,11 +99,14 @@ try {
       <?php foreach ($visible as $entry): ?>
       <article class="admin-verify-card">
         <h2><?= h($entry['name']) ?></h2>
+        <p class="admin-muted"><?= h($entry['canonical_host']) ?></p>
         <dl class="admin-status-list">
           <div><dt>Marke</dt><dd><?= h($entry['brand']) ?></dd></div>
           <div><dt>Land</dt><dd><?= h($entry['market']) ?></dd></div>
           <div><dt>Sprache</dt><dd><?= h($entry['locale']) ?></dd></div>
           <?php if ($entry['theme'] !== ''): ?><div><dt>Theme (Soll)</dt><dd><?= h($entry['theme']) ?></dd></div><?php endif; ?>
+          <div><dt>Detailseiten zur Prüfung</dt><dd><?= (int)$entry['check_count'] ?></dd></div>
+          <div><dt>Erwartete Release-ID</dt><dd><?= $entry['release_pin'] !== '' ? h($entry['release_pin']) : 'Nicht festgelegt' ?></dd></div>
         </dl>
         <div class="admin-verify-actions">
           <a class="admin-button" href="<?= h($entry['public_url']) ?>" rel="noreferrer">Website öffnen</a>
@@ -99,7 +115,7 @@ try {
       </article>
       <?php endforeach; ?>
     </div>
-    <p><a href="<?= h(function_exists('hybridCmsSiteVerificationPath') ? hybridCmsSiteVerificationPath() : 'verify-sites.php') ?>">Veröffentlichte Zielsites prüfen (CMS-07)</a></p>
+    <p class="admin-field-help">Die Angaben stammen aus der Konfiguration. Der laufende Stand wird erst unter „Veröffentlichte Zielsites prüfen“ abgefragt.</p>
     <?php endif;
     adminShellEnd();
 } catch (Throwable $problem) {
