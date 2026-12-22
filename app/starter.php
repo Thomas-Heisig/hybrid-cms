@@ -18,7 +18,7 @@ function starterRegularLocalFile(string $path): bool
     return is_file($path) && !is_link($path) && realpath($path) === $path;
 }
 
-function starterTheme(): array
+function starterTheme(?string $designPreviewKey = null): array
 {
     $theme = function_exists('hybridCmsSiteTheme') ? hybridCmsSiteTheme() : [];
     $theme = is_array($theme) ? $theme : [];
@@ -29,7 +29,7 @@ function starterTheme(): array
     if (!is_array($styles) || !array_is_list($styles) || count($styles) > 8) {
         $styles = [];
     }
-    $preset = \HybridCms\Design\selected();
+    $preset = \HybridCms\Design\selected($designPreviewKey);
     $activeStyles = starterThemeStyles($styles, $preset['stylesheet']);
     if ($preset['stylesheet'] !== null && in_array($preset['stylesheet'], $activeStyles, true)) {
         $class = trim($class . ' ' . $preset['class']);
@@ -326,11 +326,12 @@ function starterPage(
     bool $schemaHome = false,
     ?array $schemaContent = null,
     bool $isPreview = false,
+    ?string $designPreviewKey = null,
 ): void
 {
     $store = starterStorage();
     $name = $store->name();
-    $theme = starterTheme();
+    $theme = starterTheme($isPreview ? $designPreviewKey : null);
     $favicon = starterSiteFavicon($store);
     $metadata = $isPreview ? null : starterPageMetadata($name, $schemaHome, $schemaContent);
     $release = starterPublicReleaseId($schemaHome, $schemaContent, $isPreview);
@@ -385,7 +386,12 @@ if (function_exists('hybridCmsSiteHead')) { echo hybridCmsSiteHead(); }
 <?php if (function_exists('hybridCmsSiteMobileMenu')) { echo hybridCmsSiteMobileMenu($schemaHome); } ?>
 </header>
 <main id="inhalt" class="starter-main" tabindex="-1">
-<?php if ($isPreview) { echo '<aside class="preview-banner" role="status">Entwurfsvorschau · nicht veröffentlicht · diese Ansicht ändert den Status nicht</aside>' . PHP_EOL; } ?>
+<?php if ($isPreview) {
+    $banner = $designPreviewKey === null
+        ? 'Entwurfsvorschau · nicht veröffentlicht · diese Ansicht ändert den Status nicht'
+        : 'Gestaltungsvorschau · nur sichtbar für die Redaktion · nicht gespeichert';
+    echo '<aside class="preview-banner" role="status">' . h($banner) . '</aside>' . PHP_EOL;
+} ?>
 <?php
     if (!$isPreview) {
         echo \HybridCms\Plugins\renderSlot('public.main.before');

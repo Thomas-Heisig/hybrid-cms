@@ -13,6 +13,21 @@ Keine Vorlage braucht JavaScript, externe Fonts oder ein externes Stylesheet.
 | `analogspur` | Analogspur · Ruhig und körnig | Warme Papierflächen, statische Streifenkante am Einstieg und Monospace-Details; keine Effekte auf Text oder Bilder |
 | `rahmenmagazin` | Rahmenmagazin · Redaktionell und gerahmt | Markante Rahmen und ausgezeichnete Einstiegskarte, die am Desktop zwei Spalten belegt; Leserichtung und Fokus folgen dem Dokument |
 
+## In der Redaktion auswählen und vergleichen
+
+Unter **Gestaltungsvorlagen** zeigt die Redaktion zuerst den aktiven Stand.
+Bei jeder verfügbaren Vorlage führt **Vorschau öffnen** zur geschützten
+Musteransicht in derselben Gestaltung wie die öffentliche Seite. Nur die
+Vorschau ändert sich. Nach der Rückkehr stellt **Öffentlich aktivieren**
+gezielt auf die gewählte Vorlage um; Unterlagen, Entwürfe und Freigaben
+bleiben unverändert. **Aktuelle Website öffnen** zeigt den sichtbaren Stand.
+Die Vorschau benötigt JavaScript nicht und sendet nichts an externe Dienste.
+
+Eine gültige PHP-Servervorgabe bleibt im Browser unveränderlich; die
+Vorschau anderer Vorlagen bleibt möglich. Die Redaktion überschreibt
+keine unlesbare oder unbekannt formatierte Installationseinstellung und
+verwirft eine veraltete Auswahl, falls ein zweiter Browser bereits gespeichert hat.
+
 ## Lokal und auf einem PHP-Host verwenden
 
 Außerhalb des Dokumentenstamms `public/` in `var/design-preset.json` ablegen:
