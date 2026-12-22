@@ -15,6 +15,7 @@ function adminNavItems(): array
         'inhalte' => ['Seiten & Beiträge', 'admin.php?bereich=inhalte', 'pages'],
         'struktur' => ['Strukturierte Inhalte', 'admin.php?bereich=struktur', 'structure'],
         'medien' => ['Medienbibliothek', 'admin.php?bereich=medien', 'media'],
+        'design-presets' => ['Gestaltungsvorlagen', 'admin-design.php', 'design'],
         'weiterleitungen' => ['Weiterleitungen', 'admin.php?bereich=weiterleitungen', 'redirects'],
         'sicherung' => ['Sicherung', 'admin.php?bereich=sicherung', 'backup'],
         'erweiterungen' => ['Erweiterungen', 'admin.php?bereich=erweiterungen', 'plugins'],
@@ -116,7 +117,8 @@ function adminShellStart(string $title, string $active, string $siteName, ?strin
 <div class="admin-topbar-actions">
 <span class="admin-avatar" aria-hidden="true"><?= h(adminInitials($siteName)) ?></span>
 <form method="post" action="admin.php" class="admin-logout">
-<?php starter_action('logout'); ?>
+<input type="hidden" name="csrf" value="<?= h(csrfToken()) ?>">
+<input type="hidden" name="action" value="logout">
 <button type="submit">Abmelden</button>
 </form>
 </div>
