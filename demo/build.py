@@ -39,6 +39,7 @@ TOPICS = {
 STRUCTURED = {
     "beispielreferenz": ("referenz-beispiel.html", "Gemeinsame Beispielreferenz"),
     "beispielprojekt": ("katalog-projekt-beispiel.html", "Fiktives Werkstattprojekt"),
+    "beispielkapitel": ("lesekapitel-beispiel.html", "Fiktives Lesekapitel"),
 }
 CATALOG = {
     "": "inhalte.html",
@@ -253,6 +254,13 @@ def check_artifact(files, public_base=None):
             require('<details class="cms-functional-block cms-functional-block--faq">' in html
                     and '<summary>Wo wird dieser Inhalt bearbeitet?</summary>' in html,
                     "Der freigegebene FAQ-Block fehlt in der statischen Demo.")
+        if name == STRUCTURED["beispielkapitel"][0]:
+            require('<details class="reading-navigation-mobile">' in html
+                    and 'href="lesekapitel-beispiel.html" aria-current="page"' in html
+                    and {'#kapiteltext', '#abschnitt-2', STRUCTURED["beispielprojekt"][0],
+                         TOPICS["geschichte"][0]} <= set(doc.links)
+                    and 'id="abschnitt-2"' in html,
+                    "Die Kapitel-Navigation oder ihr Sprungziel fehlt im statischen Export.")
 
 
 def check_search_files(files, base):
@@ -355,7 +363,8 @@ def render_demo(public_base=None):
                     files[file] = export_html(source).encode("utf-8")
                 for path in ("/index.php?seite=interner-testentwurf", "/admin.php",
                              "/preview.php?id=3&version=1", "/var/content.json",
-                             "/structured.php?slug=zurueckgezogene-quelle"):
+                             "/structured.php?slug=zurueckgezogene-quelle",
+                             "/structured.php?slug=entwurf-beispielkapitel"):
                     status, source = request(base, path)
                     require(status == 404 and not FORBIDDEN_FIXTURE.search(source), "Entwurf oder Privatpfad ist sichtbar.")
             finally:

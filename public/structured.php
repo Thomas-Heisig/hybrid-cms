@@ -65,17 +65,25 @@ try {
             ['label' => 'Sammlungen', 'href' => 'structured.php'],
             ['label' => $item->title],
         ]);
-            echo '<article><p class="eyebrow">' . h($item->type->label()) . '</p><h1>' . h($item->title) . '</h1>';
+            $chronology = \HybridCms\Chronology\readable($item->body);
+            $research = \HybridCms\Research\readable($chronology['content']);
+            $narrative = $research['content'];
+            $isChapter = $item->type === \HybridCms\Content\StructuredType::chapter;
+            $learning = $isChapter && \HybridCms\Library\isLearningChapter($narrative)
+                ? \HybridCms\Library\parseLearningChapter($narrative) : null;
+            if ($isChapter) {
+                echo '<div class="reading-layout">'
+                    . \HybridCms\Library\renderChapterReadingNavigation($store, $item, $learning['body'] ?? '');
+            }
+            echo $isChapter ? '<article id="kapiteltext" tabindex="-1">' : '<article>';
+            echo '<p class="eyebrow">' . h($item->type->label()) . '</p><h1>' . h($item->title) . '</h1>';
             if ($item->summary !== '') { echo '<p class="lead">' . h($item->summary) . '</p>'; }
             if (preg_match('/\Amedia:([1-9][0-9]{0,8})\z/D', $item->image, $mediaId) === 1) {
                 echo \HybridCms\Media\imageBlockMarkup((int)$mediaId[1]);
             }
-            $chronology = \HybridCms\Chronology\readable($item->body);
-            $research = \HybridCms\Research\readable($chronology['content']);
-            $narrative = $research['content'];
             if ($narrative !== '') {
-                echo $item->type === \HybridCms\Content\StructuredType::chapter && \HybridCms\Library\isLearningChapter($narrative)
-                    ? \HybridCms\Library\renderLearningChapter($narrative)
+                echo $learning !== null
+                    ? \HybridCms\Library\renderLearningChapterDocument($learning, inlineContents: false)
                     : '<div class="article-body">' . renderBody($narrative, 'plain') . '</div>';
             }
             echo \HybridCms\Chronology\renderProvenance($chronology['meta']);
@@ -108,6 +116,7 @@ try {
                 echo '</ul></section>';
             }
             echo '</article>';
+            if ($isChapter) { echo '</div>'; }
         }
     } else {
         $typeName = $_GET['type'] ?? null;

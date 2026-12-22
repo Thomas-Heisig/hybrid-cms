@@ -53,3 +53,22 @@ Die Fassung einschließlich Lernbausteinen und Themenbeziehungen wird mit dem
 bestehenden CMS-04-Verfahren gespeichert und veröffentlicht. Keine Migration
 und kein neuer Speicher sind erforderlich. Bestehende Kapitel ohne
 Formatkennung bleiben Klartext. Das CMS verwaltet keine Lern- oder Spielstände.
+
+## Lesen und zwischen Kapiteln wechseln
+
+Auf einer veröffentlichten Kapitelseite steht die Kapitelnavigation bei
+breiten Fenstern links. Auf kleinen Bildschirmen lässt sie sich unter
+**Kapitel und Abschnitte** öffnen. Das funktioniert auch ohne JavaScript.
+**Zum Kapiteltext** überspringt die Navigation; der aktuelle Eintrag ist
+markiert. Bei Lernkapiteln führen die Abschnittslinks zu den vorhandenen
+Überschriften.
+
+Die Redaktion nutzt **Teil von Projekt oder Kapitel** und **Themen** unter
+**Strukturierte Inhalte**. Die Ansicht zeigt die veröffentlichten
+übergeordneten Projekte und Kapitel, zugehörige Kapitel derselben direkten
+Eltern sowie direkte Unterkapitel und Themen. Die Navigation baut keinen
+neuen Inhaltsbaum; sie bildet eine Ebene der bestehenden Beziehungen ab.
+Aus großen Gruppen wird eine begrenzte Auswahl nach Titel gezeigt, die
+vollständige Übersicht bleibt über **Alle Kapitel** erreichbar. Entwürfe,
+zurückgezogene Inhalte und unveröffentlichte Änderungen an Titeln oder
+Beziehungen werden nicht angezeigt.

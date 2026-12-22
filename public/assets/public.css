@@ -478,3 +478,33 @@ body.starter :focus-visible{outline:3px solid #b47716;outline-offset:3px}
 .public-site-search-grid,.public-site-search-start-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.75rem;padding:0;list-style:none}
 .public-site-search-grid a,.public-site-search-start-grid a{display:grid;gap:.35rem;padding:1rem;border:1px solid var(--pub-line);border-radius:var(--pub-radius-sm);background:var(--pub-surface)}
 .public-site-search-group h3 span{color:var(--pub-muted);font-size:.875em}
+
+/* Public chapter reading: existing links on desktop and a native mobile disclosure. */
+.starter .reading-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(1rem,3vw,2.25rem);min-width:0}
+.starter .reading-layout > article{min-width:0;scroll-margin-top:6rem}
+.starter .reading-navigation{min-width:0;overflow-wrap:anywhere}
+.starter .reading-navigation-desktop{display:none}
+.starter .reading-navigation :is(.reading-navigation-mobile,.reading-navigation-desktop){
+  background:var(--pub-surface);border:1px solid var(--pub-line);border-radius:var(--pub-radius-sm);padding:.8rem
+}
+.starter .reading-navigation summary,.starter .reading-navigation-title{font-weight:700}
+.starter .reading-navigation summary{cursor:pointer;min-height:44px;padding:.55rem .25rem}
+.starter .reading-navigation-title{margin:0 0 .45rem}
+/* Keep a long open disclosure reachable above mobile footer controls. */
+.starter .reading-navigation-mobile-content{max-block-size:min(42vh,22rem);overflow:auto;padding-inline:.35rem}
+.starter .reading-navigation-label{font-size:.875rem;font-weight:650;margin:.75rem 0 .15rem}
+.starter .reading-navigation :is(ul,ol){margin:.2rem 0;padding-inline-start:1.2rem}
+.starter .reading-navigation li{margin:.25rem 0}
+.starter .reading-navigation a{display:inline-block;min-height:24px;padding:.12rem .08rem}
+.starter .reading-navigation a[aria-current="page"]{font-weight:750;color:var(--pub-ink);text-decoration-thickness:.15em}
+.starter .reading-navigation .contents-nav{margin-top:.8rem;border-top:1px solid var(--pub-line);padding-top:.6rem}
+@media(min-width:54rem){
+  .starter .reading-layout{grid-template-columns:minmax(13rem,18rem) minmax(0,1fr);align-items:start}
+  .starter .reading-navigation-mobile{display:none}
+  .starter .reading-navigation-desktop{display:block}
+}
+
+/* Do not let an overlay footer obstruct the mobile disclosure or its keyboard focus. */
+@media(max-width:53.99rem){
+  .starter:has(.reading-navigation-mobile[open]) .starter-footer[data-footer-mode]{position:static}
+}
