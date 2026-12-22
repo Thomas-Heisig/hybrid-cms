@@ -10,10 +10,15 @@ $listType = is_string($_GET['liste_typ'] ?? null) ? $_GET['liste_typ'] : '';
 $listState = is_string($_GET['liste_status'] ?? null) ? $_GET['liste_status'] : '';
 $listType = isset($contentTypes[$listType]) ? $listType : '';
 $listState = isset($contentStates[$listState]) ? $listState : '';
+$contentIsOnline = static fn(array $row): bool => (int) ($row['published_version_id'] ?? 0) > 0;
 $listPattern = $listQuery === '' ? null : '/' . preg_quote($listQuery, '/') . '/iu';
-$listMatches = array_values(array_filter($contentRows, static function (array $row) use ($listType, $listState, $listPattern): bool {
+$listMatches = array_values(array_filter($contentRows, static function (array $row) use ($listType, $listState, $listPattern, $contentIsOnline): bool {
     return ($listType === '' || $row['type'] === $listType)
-        && ($listState === '' || $row['status'] === $listState)
+        && match ($listState) {
+            '' => true,
+            'published' => $contentIsOnline($row),
+            default => $row['status'] === $listState,
+        }
         && ($listPattern === null || preg_match($listPattern, (string) $row['title']) === 1);
 }));
 $listSize = 25;
@@ -43,7 +48,7 @@ $listUrl = static function (int $page) use ($listQuery, $listType, $listState): 
 <label class="admin-field"><span>Status filtern</span><select name="liste_status">
 <option value="">Alle Status</option>
 <?php foreach ($contentStates as $key => $label): ?>
-<option value="<?= h($key) ?>"<?= $listState === $key ? ' selected' : '' ?>><?= h($label) ?></option>
+<option value="<?= h($key) ?>"<?= $listState === $key ? ' selected' : '' ?>><?= h($key === 'published' ? 'Online (auch mit Entwurf)' : $label) ?></option>
 <?php endforeach; ?>
 </select></label>
 </div>
@@ -58,7 +63,7 @@ $listUrl = static function (int $page) use ($listQuery, $listType, $listState): 
 <ul class="admin-content-list">
 <?php foreach (array_slice($listMatches, ($listPage - 1) * $listSize, $listSize) as $row): ?>
 <li class="admin-content-row">
-<a href="admin.php?bearbeiten=<?= (int) $row['id'] ?>"><span class="admin-content-title"><?= h($row['title'] !== '' ? $row['title'] : 'Ohne Titel') ?></span></a> <span class="admin-field-help"><?= h($contentTypes[$row['type']] ?? 'Inhalt') ?></span> (<?= h($contentStates[$row['status']] ?? (string) $row['status']) ?>)</li>
+<a href="admin.php?bearbeiten=<?= (int) $row['id'] ?>"><span class="admin-content-title"><?= h($row['title'] !== '' ? $row['title'] : 'Ohne Titel') ?></span></a> <span class="admin-field-help"><?= h($contentTypes[$row['type']] ?? 'Inhalt') ?></span> (<?= h($row['status'] === 'draft' && $contentIsOnline($row) ? 'Online und Arbeitsentwurf' : ($contentStates[$row['status']] ?? (string) $row['status'])) ?>)</li>
 <?php endforeach; ?>
 </ul>
 <?php if ($listPages > 1): ?>

@@ -195,6 +195,12 @@ def main():
                 assert reader.goto(base + "index.php?seite=synthetische-faq").status == 200
                 expect(reader.locator("main")).to_contain_text("Vorhandener Text bleibt.")
                 expect(reader.locator("main")).not_to_contain_text("Neuer privater Arbeitsstand.")
+                editor.goto(base + "admin.php?bereich=inhalte&liste_status=published#content-list-title")
+                online_list = editor.get_by_role("region", name="Alle Inhalte")
+                online_row = online_list.locator("li").filter(has_text="Synthetische FAQ")
+                expect(online_row).to_contain_text("Online und Arbeitsentwurf")
+                online_row.get_by_role("link", name="Synthetische FAQ").click()
+                expect(editor.locator("#editor-body")).to_have_value("Neuer privater Arbeitsstand.")
                 editor.get_by_role("button", name="Veröffentlichen", exact=True).click()
                 assert reader.goto(base + "index.php?seite=synthetische-faq").status == 200
                 expect(reader.locator("main")).to_contain_text("Neuer privater Arbeitsstand.")

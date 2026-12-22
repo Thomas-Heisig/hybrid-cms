@@ -592,7 +592,7 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
         return $this->access(false, static function(array $s): array {
             $rows = $s['content'];
             usort($rows, static fn(array $a, array $b) => $b['id'] <=> $a['id']);
-            $keys = array_flip(['id', 'title', 'status', 'type']);
+            $keys = array_flip(['id', 'title', 'status', 'type', 'published_version_id']);
             return array_map(static fn(array $row) => array_intersect_key($row, $keys), $rows);
         });
     }
@@ -1919,7 +1919,7 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
 
     public function editorContents(): array
     {
-        return $this->pdo->query('SELECT id,title,status,type FROM content ORDER BY id DESC')->fetchAll();
+        return $this->pdo->query('SELECT id,title,status,type,published_version_id FROM content ORDER BY id DESC')->fetchAll();
     }
 
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
