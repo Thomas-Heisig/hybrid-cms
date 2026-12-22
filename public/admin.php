@@ -771,7 +771,7 @@ if ($diffA !== false && $diffB !== false) {
 <input type="hidden" name="id" value="<?= (int) $item['id'] ?>">
 <input type="hidden" name="version" value="<?= (int) $item['version'] ?>">
 <div class="admin-form-grid">
-<label class="admin-field admin-field--full"><span>Titel</span><input id="editor-stammdaten" name="title" value="<?= h($item['title']) ?>" maxlength="180" required></label>
+<label class="admin-field admin-field--full"><span id="editor-stammdaten">Titel</span><input name="title" value="<?= h($item['title']) ?>" maxlength="180" required></label>
 <label class="admin-field admin-field--full"><span>Adresse (Kleinbuchstaben, Zahlen und Bindestriche)</span><input name="slug" value="<?= h($item['slug']) ?>" maxlength="100" pattern="[a-z0-9]+(-[a-z0-9]+)*" required></label>
 <label class="admin-field admin-field--full"><span>Kurztext</span><textarea name="excerpt" rows="3" maxlength="1000"><?= h($item['excerpt']) ?></textarea></label>
 <label class="admin-field"><span>Textformat</span><select name="body_format" aria-describedby="editor-text-help">
