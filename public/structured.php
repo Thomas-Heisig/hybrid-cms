@@ -84,7 +84,7 @@ try {
             if ($narrative !== '') {
                 echo $learning !== null
                     ? \HybridCms\Library\renderLearningChapterDocument($learning, inlineContents: false)
-                    : '<div class="article-body">' . renderBody($narrative, 'plain') . '</div>';
+                    : '<div class="article-body">' . renderBody($narrative, $item->type === \HybridCms\Content\StructuredType::reference ? 'structured' : 'plain') . '</div>';
             }
             echo \HybridCms\Chronology\renderProvenance($chronology['meta']);
             echo \HybridCms\Research\render($research['meta']);
