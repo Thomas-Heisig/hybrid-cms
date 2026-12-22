@@ -72,11 +72,11 @@ body.starter.design-modern :is(h1, h2, h3, .public-card-title) {
     margin: 0;
   }
   body.starter.design-modern > .header > .public-nav > a:not(.public-nav-admin) {
-    color: var(--pub-sidebar-ink);
+    color: inherit;
   }
   body.starter.design-modern > .header > .public-nav > a:not(.public-nav-admin):is(:hover, [aria-current="page"]) {
-    color: #fff;
-    background: #3c574c;
+    color: inherit;
+    background: color-mix(in srgb, currentColor 12%, transparent);
   }
   body.starter.design-modern:has(> .header > .public-nav) > .starter-main { grid-area: main; min-width: 0; }
   body.starter.design-modern:has(> .header > .public-nav) > .starter-footer[data-footer-mode] {

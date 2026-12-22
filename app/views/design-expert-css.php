@@ -52,10 +52,14 @@ $scope = 'body.starter[data-design-custom][data-footer-mode]';
 <?= $scope ?> .starter-main :is(.lead,.public-card-excerpt) { color: <?= $preset['muted'] ?>; }
 <?= $scope ?> .starter-main :is(.article-body,.public-breadcrumb,.contents-nav) a { color: <?= $preset['link'] ?>; }
 <?= $scope ?> .header {
-  position: <?= $headerPosition ?>; background: <?= $preset['header_background'] ?>; border-color: <?= $preset['border'] ?>;
+  position: <?= $headerPosition ?>; background: <?= $preset['header_background'] ?>; color: <?= $preset['header_text'] ?>; border-color: <?= $preset['border'] ?>;
 }
 <?= $scope ?> .header :is(.brand,.public-nav a) { color: <?= $preset['header_text'] ?>; }
 <?= $scope ?> .header :focus-visible { outline-color: <?= $preset['header_text'] ?>; }
+<?= $scope ?> .header .site-mobile-menu > summary {
+  background: <?= $preset['header_background'] ?>; color: <?= $preset['header_text'] ?>; border-color: currentColor;
+}
+
 <?= $scope ?> .header .public-nav a:is(:hover,[aria-current="page"]) {
   color: <?= $preset['header_text'] ?>; background: <?= $preset['header_background'] ?>; text-decoration: underline;
 }
