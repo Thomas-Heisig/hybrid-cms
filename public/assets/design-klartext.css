@@ -37,3 +37,8 @@ body.starter.design-klartext{
     border-radius:var(--pub-radius-sm);background:var(--pub-surface);
   }
 }
+
+/* On narrow or short screens a sticky footer can cover tap targets. */
+@media(max-width:700px), (max-height:36rem){
+  .starter.design-klartext .starter-footer[data-footer-mode]{position:static}
+}
