@@ -1,0 +1,106 @@
+/* Hybrid CMS theme: modern. Local system fonts; no site-specific content. */
+body.starter.design-modern {
+  --pub-bg: #f2f3ed;
+  --pub-surface: #fcfdf8;
+  --pub-surface-soft: #e9ede4;
+  --pub-ink: #242e29;
+  --pub-muted: #4b5a51;
+  --pub-line: #d5ddd1;
+  --pub-line-strong: #aab8ad;
+  --pub-primary: #356557;
+  --pub-primary-dark: #254b40;
+  --pub-primary-soft: #e1ece1;
+  --pub-sidebar: #293d35;
+  --pub-sidebar-ink: #edf1e8;
+  --pub-sidebar-muted: #c0cfc2;
+  --pub-accent: #cbe4d0;
+  --pub-radius: 18px;
+  --pub-radius-sm: 10px;
+}
+
+body.starter.design-modern {
+  --pub-serif: var(--pub-font);
+  min-height: 100vh;
+}
+body.starter.design-modern :is(h1, h2, h3, .public-card-title) {
+  font-weight: 700;
+  letter-spacing: -.032em;
+}
+.design-modern .public-hero {
+  border: 1px solid var(--pub-line-strong);
+  background: var(--pub-surface);
+  color: var(--pub-ink);
+}
+.design-modern .public-hero h1 { color: var(--pub-ink); font-size: clamp(2.15rem, 5.2vw, 4.4rem); }
+.design-modern .public-hero p { color: var(--pub-muted); }
+.design-modern .public-hero .public-hero-meta span {
+  border-color: var(--pub-line-strong);
+  background: var(--pub-primary-soft);
+  color: var(--pub-primary-dark);
+}
+.design-modern .starter-main .public-card-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+@media screen and (min-width: 1001px) {
+  body.starter.design-modern:has(> .header > .public-nav) {
+    display: grid;
+    grid-template: "navigation main" 1fr "navigation footer" auto / 16rem minmax(0, 1fr);
+  }
+  body.starter.design-modern > .header:has(> .public-nav) {
+    grid-area: navigation;
+    align-self: start;
+    align-items: stretch;
+    flex-flow: column nowrap;
+    min-height: 100vh;
+    max-height: 100dvh;
+    overflow-y: auto;
+    gap: 1.25rem;
+    padding: 1.25rem;
+    background: var(--pub-sidebar);
+    color: var(--pub-sidebar-ink);
+  }
+  body.starter.design-modern > .header > .brand {
+    color: var(--pub-sidebar-ink);
+    overflow-wrap: anywhere;
+  }
+  body.starter.design-modern > .header > .brand::after { display: none; }
+  body.starter.design-modern > .header > .public-nav {
+    display: grid;
+    justify-content: stretch;
+    align-items: stretch;
+    width: 100%;
+    margin: 0;
+  }
+  body.starter.design-modern > .header > .public-nav > a:not(.public-nav-admin) {
+    color: inherit;
+  }
+  body.starter.design-modern > .header > .public-nav > a:not(.public-nav-admin):is(:hover, [aria-current="page"]) {
+    color: inherit;
+    background: color-mix(in srgb, currentColor 12%, transparent);
+  }
+  body.starter.design-modern:has(> .header > .public-nav) > .starter-main { grid-area: main; min-width: 0; }
+  body.starter.design-modern:has(> .header > .public-nav) > .starter-footer[data-footer-mode] {
+    grid-area: footer;
+  }
+  body.starter.design-modern:has(> .header > .public-nav) > .starter-footer[data-footer-mode="fixed"] {
+    inset-inline-start: 16rem;
+  }
+}
+
+body.starter.design-modern .header .public-nav a { min-block-size: 44px; }
+body.starter.design-modern :is(.header, .starter-main, .starter-footer) :focus-visible {
+  outline: 3px solid var(--pub-primary);
+  outline-offset: 3px;
+}
+body.starter.design-modern .public-card-grid a:focus-visible { outline-offset: -4px; }
+body.starter.design-modern .starter-footer :focus-visible { outline-color: var(--pub-accent); }
+@media screen and (min-width: 1001px) {
+  body.starter.design-modern .header :focus-visible { outline-color: var(--pub-accent); }
+}
+@media (max-width: 700px), (max-height: 36rem) {
+  body.starter.design-modern .starter-footer[data-footer-mode] { position: static; }
+  body.starter.design-modern[data-footer-mode="fixed"] .starter-main { padding-bottom: 3rem; }
+}
+@media (forced-colors: active) {
+  body.starter.design-modern :is(.header, .starter-main, .starter-footer) :focus-visible { outline-color: Highlight; }
+}

@@ -7,6 +7,7 @@ on:
       - public/**
       - tests/design-presets-browser.py
       - tests/design-variants-browser.py
+      - tests/design-site-presets-browser.py
       - .github/workflows/design-presets.yml
   push:
     branches: [main]
@@ -40,3 +41,4 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - run: python tests/design-presets-browser.py
       - run: python tests/design-variants-browser.py
+      - run: python tests/design-site-presets-browser.py

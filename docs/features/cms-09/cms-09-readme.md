@@ -1,19 +1,19 @@
 # CMS-09 · Medienbibliothek und Downloads
 
-**Status: umgesetzt** für Bilder und PDF-Dateien in der PHP-Installation.
+**Status: umgesetzt** für Bilder und Downloads von Dokumenten, Audio und Video in der PHP-Installation.
 Die statische Demo exportiert keine Medien.
 
 ## Bedienung
 
-Öffne in der geschützten Redaktion **Medienbibliothek**. Lade JPEG-, PNG-,
-GIF-, WebP- oder PDF-Dateien hoch. Bilder benötigen Alt-Text, Urheber und
+Öffne in der geschützten Redaktion **Medienbibliothek**. Lade JPEG, PNG, GIF, WebP, PDF, MP3, WAV, OGG, MP4, WebM, DOCX, XLSX, PPTX,
+TXT oder CSV hoch. Bilder benötigen Alt-Text, Urheber und
 Nutzungsrecht. Neue Dateien bleiben zunächst Entwürfe. In der Liste lassen
 sich Medientyp und Status filtern, Metadaten bearbeiten sowie Dateien
 veröffentlichen, zurückziehen oder löschen. Bildvorschauen in der Redaktion
 erfordern eine Anmeldung.
 
 Ein Bild kann in strukturiertem Inhalt als `media:ID` im Bildfeld und in
-klassischem Inhalt mit `![Alt-Text](media:ID)` referenziert werden. PDFs
+klassischem Inhalt mit `![Alt-Text](media:ID)` referenziert werden. Nicht-Bilddateien
 können mit `[Download](media:ID)` verlinkt werden. Nur veröffentlichte Medien
 werden öffentlich ausgegeben. Ein zurückgezogenes oder gelöschtes Medium
 liefert auch über eine gespeicherte Referenz keine Datei aus.
@@ -45,17 +45,23 @@ Urheberschaft bleibt sichtbar.
   CLI und geplanten Jobs konsistent setzen.
 - Bildvarianten: `thumbnail` bis 320×320, `medium` bis 1280×1280 und `large`
   bis 1920×1920 Pixel. Bilder werden nicht vergrößert.
-- Unterstützt werden JPEG, PNG, GIF, WebP und PDF. Bilder dürfen höchstens
+- Bilder dürfen höchstens
   10.000 Pixel je Kante und 40 Millionen Pixel insgesamt haben.
 - PHP benötigt `fileinfo` zur Typprüfung und `gd` zur Bildverarbeitung mit
-  Unterstützung für die gewünschten Bildformate.
+  Unterstützung für die gewünschten Bildformate. DOCX, XLSX und PPTX
+  benötigen zudem PHP ZIP; ihre Verzeichnisse werden ohne Entpacken geprüft.
+  Verschlüsselte Pakete, bekannte Makrobestandteile, doppelte Einträge, mehr
+  als 2.048 Einträge und mehr als 64 MiB entpackte Größe werden abgelehnt.
+  TXT und CSV müssen UTF-8 sein. Die Typprüfung ersetzt keine Virenprüfung.
 
 Die Uploadgrenze von 8 MiB ist der aktuelle Standardwert. Dateien und
 Varianten liegen unter `var/media`, also außerhalb des öffentlichen
 Dokumentenstamms. Die Storage-Abstraktion verwaltet alle Mediendateien.
 Die Auslieferung wählt eine Datei nur über Medien-ID und
 erlaubten Variantennamen aus. Antworten werden nicht öffentlich
-zwischengespeichert; PDFs erhalten `Content-Disposition: attachment`.
+zwischengespeichert. Nicht-Bilddateien erhalten stets
+`Content-Disposition: attachment` und keine Bildvarianten. Audio und Video
+sind Downloads, keine Streaming-Funktion.
 
 ## Medien aus bestehenden Websites einordnen
 
@@ -145,7 +151,9 @@ optionalen Angaben bleiben im Fassungsverlauf und in CMS-06-Backups erhalten.
 
 ## Übersicht, Sortierung und Darstellung
 
-Die Medienübersicht zählt veröffentlichte Medien, Entwürfe und Einträge mit zu prüfenden Rechten. Filter, Suche, Sortierung und die Auswahl zwischen Raster und Liste werden gemeinsam angewandt und funktionieren ohne JavaScript. Diese Ansichten ändern weder Metadaten noch Sichtbarkeit eines Bildes. Die Anzeige ersetzt keine Freigabe und importiert kein Projektbildarchiv.
+Die Medienübersicht zählt veröffentlichte Medien, Entwürfe und Einträge mit zu prüfenden Rechten. Filter, Suche, Sortierung und die Auswahl zwischen Raster und Liste werden gemeinsam angewandt und funktionieren ohne JavaScript. Diese Ansichten ändern weder Metadaten noch Sichtbarkeit.
+  Veröffentlichen und Zurückziehen sind direkt erreichbar; Metadaten,
+  Versionsverlauf und Löschen stehen unter dem aufklappbaren Detailbereich. Die Anzeige ersetzt keine Freigabe und importiert kein Projektbildarchiv.
 
 
 ## Bestehende öffentliche Bildordner
@@ -165,3 +173,22 @@ Für informative Bilder kann der installierte Website-Adapter
 nur eine relative Detailadresse mit Query-String oder `null`. Der gemeinsame
 Renderer erzeugt Link und Bild; dekorative und unveröffentlichte verwaltete
 Bilder werden nicht verlinkt.
+
+
+## Projektadapter
+
+Installationen können in der festen, nicht aus Inhalten gespeisten Datei
+`app/site-theme.php` zusätzliche Redaktionswerkzeuge als
+`hybridCmsSiteRenderMediaTools($store, $query)` bereitstellen. Sie werden nur
+im angemeldeten Medienbereich angezeigt. Mit
+`hybridCmsSiteRenderMediaCardNotes($store, $item)` können Projekthinweise
+direkt auf einer Medienkarte erscheinen.
+Hinweise über Verwendungen müssen auf Veröffentlichungen beschränkt und
+ihre Reichweite kenntlich gemacht werden. Projektspezifische Schreibaktionen
+müssen die normale CSRF- und Rollenprüfung der Redaktion durchlaufen.
+Für Installationen mit zusätzlicher redaktioneller Anmeldung kann
+`hybridCmsSiteMayPreviewMedia($store)` das Recht auf private Medienvorschau
+bestätigen. Der Adapter muss das Redaktionsrecht selbst prüfen, nicht
+lediglich das Vorhandensein einer Sitzung. Ohne Adapter bleibt die normale
+CMS-Authentifizierung unverändert; die öffentliche Route liefert nur
+veröffentlichte Medien aus.

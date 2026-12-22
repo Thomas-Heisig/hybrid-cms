@@ -307,7 +307,7 @@ def check_project_theme_adapter(site: Path, env: dict[str, str], assets: Path) -
 
 
 def check_design_presets(site: Path, env: dict[str, str], assets: Path, expected_csp: str) -> None:
-    for key in ("klartext", "werkbuch"):
+    for key in ("klartext", "werkbuch", "standard"):
         filename = f"design-{key}.css"
         shutil.copyfile(ROOT / "public" / "assets" / filename, assets / filename)
     config = site / "var" / "design-preset.json"
@@ -337,7 +337,7 @@ def check_design_presets(site: Path, env: dict[str, str], assets: Path, expected
     config.write_text(json.dumps({"schema": 1, "preset": "klartext"}), encoding="utf-8")
     run_server(site, env, probe("klartext"))
     run_server(site, dict(env, CMS_DESIGN_PRESET="werkbuch"), probe("werkbuch"))
-    run_server(site, dict(env, CMS_DESIGN_PRESET="standard"), probe(None))
+    run_server(site, dict(env, CMS_DESIGN_PRESET="standard"), probe("standard"))
     run_server(site, dict(env, CMS_DESIGN_PRESET="../werkbuch"), probe("klartext"))
     config.write_text(json.dumps({"schema": 1, "preset": "werkbuch", "css": "https://example.test/"}), encoding="utf-8")
     run_server(site, env, probe(None))

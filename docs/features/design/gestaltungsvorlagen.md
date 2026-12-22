@@ -105,3 +105,26 @@ Dann führt der bisherige Einstieg zur einzigen Einstellungsseite; er nimmt kein
 separaten Schreibvorgänge mehr an. Der Adapter entscheidet über das aktive Design
 und lädt das gemeinsame Stylesheet, ohne eine zweite Auswahl zu speichern.
 Die Vorschau bleibt angemeldet, schreibfrei und von der öffentlichen Ansicht getrennt.
+
+## Gemeinsamer Gestaltungskern
+
+Die Redaktion bietet dieselben elf Vorlagen in jeder PHP-Installation:
+Standard, Fantasie, Geschäftlich, Expert, Modern, 2027 NG, Klartext, Werkbuch,
+Pixelgarten, Analogspur und Rahmenmagazin. Die neutralen CSS-Dateien und das
+Expert-Modell sind Teil des Programms. Projektspezifische Startinhalte,
+Archivbilder, Texte, Pfade und Zugangsdaten sind es nicht.
+
+Im Bereich **Gestaltung** eine Vorlage wählen und in der geschützten Vorschau
+ansehen. Die Expert-Felder sind nach Rubriken zusammengefasst. Änderungen gelten
+in der PHP-Oberfläche erst nach der ausdrücklichen Aktivierung für alle Seiten.
+„Standardwerte verwenden“ deaktiviert die eigenen Werte der Vorlage, löscht
+sie aber nicht. Die sichtbaren Links der Desktop- und Mobilnavigation stammen in
+der neutralen PHP-Oberfläche aus derselben Liste.
+
+Die neutrale PHP-Installation speichert Wahl und Expertenwerte gemeinsam in
+`var/design-preset.json` (Format 1 ohne, Format 2 mit Expertenwerten). Bestehende
+Dateien im ersten Format bleiben lesbar. Ein neueres oder ungültiges Format
+wird nicht überschrieben; eine veraltete Bearbeitungsseite kann eine neuere
+Änderung nicht unbemerkt ersetzen. Installationen mit einem vorhandenen
+Gestaltungsadapter verwenden weiter ihre bisherige private Einstellungsdatei.
+Diese Konfiguration separat vom Inhaltsbackup sichern.

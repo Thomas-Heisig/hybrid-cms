@@ -544,7 +544,7 @@ try {
         'uebersicht' => ['Übersicht', 'Die wichtigsten Bereiche und der aktuelle Stand deiner Website.'],
         'inhalte' => ['Seiten & Beiträge', 'Klassische Seiten, Beiträge und Projekte mit Vorschau, Freigabe und Fassungsverlauf.'],
         'struktur' => ['Strukturierte Inhalte', 'Themen, Referenzen, Quellen und weitere verknüpfte Datensätze.'],
-        'medien' => ['Medienbibliothek', 'Bilder, PDFs und ihre veröffentlichten Varianten verwalten.'],
+        'medien' => ['Medienbibliothek', 'Bilder, Dokumente, Audio und Video verwalten.'],
         'rechner' => ['Rechner und Tabellen', 'Optionale generische Definitionen und Beispieldaten.'],
         'weiterleitungen' => ['Weiterleitungen', 'Alte Adressen pflegen und WordPress-Weiterleitungen importieren.'],
         'sicherung' => ['Sicherung', 'Backups exportieren, prüfen und in einer leeren Instanz wiederherstellen.'],
@@ -798,7 +798,7 @@ if ($diffA !== false && $diffB !== false) {
 <p class="admin-field-help" id="editor-text-help">Strukturierter Text: <code># Abschnitt</code> (H2), <code>## Unterabschnitt</code> (H3),
 <code>[Aussagekräftiger Linktext](https://beispiel.de/themen)</code>.
 Bilder als eigene Zeile: <code>![Beschreibung](assets/images/datei.png)</code> für vorhandene Dateien oder
-<code>![Bild](media:123)</code> für ein Bibliotheksmedium; PDF-Links verwenden <code>[PDF herunterladen](media:123)</code>.
+<code>![Bild](media:123)</code> für ein Bibliotheksbild; Dateilinks verwenden <code>[Datei herunterladen](media:123)</code>.
 <code>!{decorative}(assets/images/datei.png)</code> kennzeichnet ein dekoratives Alt-Text-freies Legacy-Bild. Kein HTML.</p>
 </div>
 <label class="admin-field admin-field--full"><span>Text</span><textarea class="admin-editor-body" id="editor-body" name="body" rows="16" maxlength="65536" aria-describedby="editor-text-help"><?= h($item['body']) ?></textarea></label>
@@ -837,14 +837,14 @@ Bilder als eigene Zeile: <code>![Beschreibung](assets/images/datei.png)</code> f
 <div class="admin-inline-media">
 <select id="editor-media-select"><option value="">Medium wählen</option>
 <?php foreach ($editorMedia as $media): ?>
-<option value="<?= (int)$media['id'] ?>" data-kind="<?= str_starts_with($media['mimeType'], 'image/') ? 'image' : 'pdf' ?>" data-alt="<?= h($media['altText']) ?>" data-name="<?= h($media['originalName']) ?>">
+<option value="<?= (int)$media['id'] ?>" data-kind="<?= str_starts_with($media['mimeType'], 'image/') ? 'image' : 'file' ?>" data-alt="<?= h($media['altText']) ?>" data-name="<?= h($media['originalName']) ?>">
 <?= h($media['originalName']) ?> · <?= h($media['status']) ?> · #<?= (int)$media['id'] ?>
 </option>
 <?php endforeach; ?>
 </select>
 <button type="button" class="admin-button" data-insert-media="#editor-body"<?= $editorMedia === [] ? ' disabled' : '' ?>>Referenz einsetzen</button>
 </div>
-<p class="admin-field-help">Bilder und PDFs bleiben durch die veröffentlichte Inhaltsfassung referenziert. Entwürfe werden öffentlich nicht ausgeliefert.</p>
+<p class="admin-field-help">Medien bleiben durch die veröffentlichte Inhaltsfassung referenziert. Entwürfe werden öffentlich nicht ausgeliefert.</p>
 </div>
 <?php else: ?>
 <p class="admin-field-help admin-field--full">Für die Medienauswahl zuerst <code>php bin/migrate-cms09.php</code> ausführen.</p>

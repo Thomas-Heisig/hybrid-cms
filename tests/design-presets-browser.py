@@ -50,6 +50,16 @@ def serve(path, env, design):
             server.wait(timeout=10)
 
 
+def visible_navigation_first(page, width):
+    if width > 700:
+        return page.locator(".public-nav a").first
+    details = page.locator(".site-mobile-menu")
+    if details.get_attribute("open") is None:
+        details.locator("summary").press("Enter")
+    assert details.get_attribute("open") is not None
+    return details.locator(".site-mobile-links a").first
+
+
 def check(browser, base, design, width, height):
     context = browser.new_context(viewport={"width": width, "height": height},
                                   java_script_enabled=False, reduced_motion="reduce")
@@ -60,10 +70,10 @@ def check(browser, base, design, width, height):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (design, width)
         position = page.locator(".starter-footer").evaluate("el => getComputedStyle(el).position")
         assert position == ("static" if width <= 700 or height <= 576 else "sticky"), (design, width, height)
-        assert page.locator(".public-nav a").first.bounding_box()["height"] >= 44, (design, width)
+        assert visible_navigation_first(page, width).bounding_box()["height"] >= 44, (design, width)
         assert page.evaluate("getComputedStyle(document.documentElement).scrollBehavior") == "auto"
         page.keyboard.press("Tab")
-        focus = page.locator(".public-nav a").first
+        focus = visible_navigation_first(page, width)
         focus.focus()
         assert focus.evaluate("el => getComputedStyle(el).outlineWidth") != "0px"
         if design == "werkbuch":

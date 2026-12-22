@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/media.php';
+
 /**
  * Private file storage shared by the JSON and SQL metadata backends.
  * Callers use relative media paths and never receive filesystem paths.
@@ -9,9 +11,9 @@ trait StarterMediaFileStorage
 {
     private function mediaFilePath(string $relative, bool $createDirectory = false): string
     {
-        if (!preg_match('~\Amedia/([a-f0-9]{32})/((?:original|thumbnail|medium|large)\.(?:jpg|png|gif|webp|pdf))\z~D', $relative, $match)) {
-            throw new StorageException('CMS-09-Dateipfad ist ungültig.');
-        }
+        $parts = \HybridCms\Media\mediaFilePathParts($relative);
+        if ($parts === null) { throw new StorageException('CMS-09-Dateipfad ist ungültig.'); }
+        [$key, $filename] = $parts;
         $private = starterPrivate();
         $root = $private . DIRECTORY_SEPARATOR . 'media';
         if (is_link($root)) { throw new StorageException('Das Medienverzeichnis darf kein symbolischer Link sein.'); }
@@ -21,7 +23,7 @@ trait StarterMediaFileStorage
         if (!is_dir($root) || realpath($root) !== $root) {
             throw new StorageException('Das private Medienverzeichnis fehlt oder ist unsicher.');
         }
-        $directory = $root . DIRECTORY_SEPARATOR . $match[1];
+        $directory = $root . DIRECTORY_SEPARATOR . $key;
         if (is_link($directory)) { throw new StorageException('Ein Medienpfad ist ein symbolischer Link.'); }
         if ($createDirectory && !is_dir($directory) && !mkdir($directory, 0700) && !is_dir($directory)) {
             throw new StorageException('Der private Medienordner konnte nicht angelegt werden.');
@@ -29,7 +31,7 @@ trait StarterMediaFileStorage
         if (!is_dir($directory) || realpath($directory) !== $directory) {
             throw new StorageException('Der private Medienordner fehlt oder ist unsicher.');
         }
-        $path = $directory . DIRECTORY_SEPARATOR . $match[2];
+        $path = $directory . DIRECTORY_SEPARATOR . $filename;
         if (is_link($path)) { throw new StorageException('Eine Mediendatei ist ein symbolischer Link.'); }
         return $path;
     }
@@ -120,10 +122,7 @@ trait StarterMediaFileStorage
         if (!preg_match('/\A[a-f0-9]{32}\z/D', $key)) { throw new StorageException('CMS-09-Speicherschlüssel ist ungültig.'); }
         $probe = $this->mediaFilePath('media/' . $key . '/original.pdf');
         $directory = dirname($probe);
-        foreach (['original.jpg','original.png','original.gif','original.webp','original.pdf',
-            'thumbnail.jpg','thumbnail.png','thumbnail.gif','thumbnail.webp',
-            'medium.jpg','medium.png','medium.gif','medium.webp',
-            'large.jpg','large.png','large.gif','large.webp'] as $name) {
+        foreach (\HybridCms\Media\allowedMediaFileNames() as $name) {
             $path = $directory . DIRECTORY_SEPARATOR . $name;
             if (is_link($path)) { throw new StorageException('Ein Medienpfad ist ein symbolischer Link.'); }
             if (is_file($path) && !unlink($path)) { throw new StorageException('Mediendatei konnte nicht gelöscht werden.'); }

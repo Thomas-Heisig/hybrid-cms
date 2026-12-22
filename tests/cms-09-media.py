@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise CMS-09 uploads, visibility, private previews and media backup roundtrips."""
 import argparse
+import io
 import json
 from pathlib import Path
 import re
@@ -10,6 +11,7 @@ import shutil
 import struct
 import subprocess
 import tempfile
+import zipfile
 import zlib
 from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlencode, urlsplit
@@ -309,6 +311,166 @@ def metadata_editor_test(php, directory, env):
           "A legacy optional-field snapshot was overwritten.")
 
 
+def office_package(part):
+    package = io.BytesIO()
+    with zipfile.ZipFile(package, "w") as archive:
+        archive.writestr("[Content_Types].xml", "<Types/>")
+        archive.writestr(part, "<document/>")
+    return package.getvalue()
+
+
+def sample_downloads():
+    wav = (b"RIFF" + struct.pack("<I", 38) + b"WAVEfmt "
+           + struct.pack("<IHHIIHH", 16, 1, 1, 8000, 16000, 2, 16)
+           + b"data" + struct.pack("<I", 2) + b"\0\0")
+    return {
+        "sample.mp3": ((bytes.fromhex("fffb9064") + bytes(413)) * 3, "audio/mpeg", "audio"),
+        "sample.ogg": (b"OggS" + bytes([0, 2]) + bytes(20) + bytes([1, 30, 1]) + b"vorbis" + bytes(23),
+                       "audio/ogg", "audio"),
+        "sample.wav": (wav, "audio/wav", "audio"),
+        "sample.mp4": (bytes.fromhex("00000018667479706d703432000000006d70343269736f6d"), "video/mp4", "video"),
+        "sample.webm": (bytes.fromhex("1a45dfa39f4286810142f7810142f2810442f381084282847765626d"),
+                        "video/webm", "video"),
+        "sample.docx": (office_package("word/document.xml"),
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "document"),
+        "sample.xlsx": (office_package("xl/workbook.xml"),
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "document"),
+        "sample.pptx": (office_package("ppt/presentation.xml"),
+                        "application/vnd.openxmlformats-officedocument.presentationml.presentation", "document"),
+        "sample.txt": ("Ein öffentlicher Testtext.\n".encode(), "text/plain", "document"),
+        "sample.csv": (b"name,value\none,two\n", "text/csv", "document"),
+    }
+
+
+def check_download(client, ident, expected, mime, *, method="GET"):
+    status, body, headers = request_bytes(client, f"/media.php?id={ident}", method=method)
+    check(status == 200 and body == (expected if method == "GET" else b"") and
+          headers.get_content_type() == mime and
+          headers.get("Content-Length") == str(len(expected)) and
+          headers.get("Content-Disposition", "").startswith("attachment;") and
+          headers.get("Cache-Control") == "no-store" and
+          headers.get("X-Content-Type-Options") == "nosniff",
+          f"Incorrect controlled download for {mime} ({method}, {status}).")
+
+
+def extended_download_test(php, directory, home, backend, env, password):
+    target_backend = "sqlite" if backend == "mariadb" else backend
+    route = "/admin.php?bereich=medien"
+    downloads = sample_downloads()
+    ids = {}
+
+    with serve(php, home, env) as host:
+        client, guest = Client(host), Client(host)
+        _, login, _ = client.request("/admin.php")
+        status, _, _ = client.request("/admin.php", {
+            "action": "login", "csrf": csrf(login), "password": password,
+        })
+        check(status == 303, "Media editor login failed.")
+        for name, (payload, mime, kind) in downloads.items():
+            status, editor, _ = client.request(route)
+            fields = {"action": "upload-media", "csrf": csrf(editor), "revision": revision(editor)}
+            status, body, _ = multipart(client, fields, name, "application/octet-stream", payload)
+            check(status == 303, f"Upload {name} failed ({status}): {body.decode('utf-8', 'replace')}")
+            status, editor, _ = client.request(route + "&media_type=" + kind)
+            card = re.search(
+                rf'<article class="admin-media-card"[^>]*>(?:(?!</article>).)*'
+                rf'<h3>{re.escape(name)}</h3>(?:(?!</article>).)*</article>', editor, re.S,
+            )
+            check(status == 200 and card, f"{name} is absent from {kind} filter.")
+            ident = int(re.search(r'<code>media:(\d+)</code>', card.group(0)).group(1))
+            ids[name] = ident
+            check(request_bytes(guest, f"/media.php?id={ident}")[0] == 404 and
+                  request_bytes(guest, f"/media.php?id={ident}&preview=1")[0] == 404,
+                  f"Guest accessed private {name}.")
+            check(request_bytes(client, f"/media.php?id={ident}&preview=1")[1] == payload,
+                  f"Authorized preview failed for {name}.")
+            perform_action(client, "publish-media", ident, 1)
+            check_download(guest, ident, payload, mime)
+            check_download(guest, ident, payload, mime, method="HEAD")
+            check(request_bytes(guest, f"/media.php?id={ident}&variant=thumbnail")[0] == 404,
+                  f"Unexpected download variant for {name}.")
+        _, editor, _ = client.request(route)
+        for name, data in (
+            ("unsupported.txt", b"<html><p>This is HTML.</p></html>"),
+            ("mislabelled.xlsx", downloads["sample.docx"][0]),
+            ("unsupported.zip", downloads["sample.docx"][0]),
+            ("mislabelled.mp3", downloads["sample.txt"][0]),
+        ):
+            status, _, _ = multipart(client, {
+                "action": "upload-media", "csrf": csrf(editor), "revision": revision(editor),
+            }, name, "application/octet-stream", data)
+            check(status == 422, f"Mismatched file {name} was accepted.")
+        ident = ids["sample.csv"]
+        render_code = (
+            'require "app/starter.php"; echo renderBody("[Laden](media:" . $argv[1] . ")", "structured");'
+        )
+        markup = run(php, home, "-r", render_code, str(ident), env=env)
+        check(f'href="media.php?id={ident}&amp;variant=original"' in markup, "Download link is missing.")
+        _, structured, _ = client.request("/admin.php?strukturiert=0")
+        status, _, headers = client.request("/admin.php?strukturiert=0", {
+            "action": "save-structured", "csrf": csrf(structured),
+            "structured_id": "0", "structured_version": "0",
+            "structured_type": "reference", "structured_slug": "download-reference",
+            "structured_title": "Download reference", "structured_summary": "",
+            "structured_body": f"[Laden](media:{ident})", "structured_image": "",
+            "structured_target": "",
+        })
+        check(status == 303, "Could not save an article with a download link.")
+        structured_id = parse_qs(urlsplit(headers["Location"]).query)["strukturiert"][0]
+        _, structured, _ = client.request(f"/admin.php?strukturiert={structured_id}")
+        version = re.search(r'name="structured_version" value="(\d+)"', structured)
+        check(version is not None, "Structured version missing.")
+        status, _, _ = client.request("/admin.php", {
+            "action": "publish-structured", "csrf": csrf(structured),
+            "structured_id": structured_id, "structured_version": version.group(1),
+        })
+        check(status == 303, "Could not publish the article with the download link.")
+        href = f'href="media.php?id={ident}&amp;variant=original"'
+        status, html, _ = guest.request("/structured.php?slug=download-reference")
+        check(status == 200 and href in html, "Public article does not provide the new download.")
+        perform_action(client, "withdraw-media", ident, 2)
+        markup = run(php, home, "-r", render_code, str(ident), env=env)
+        check("Laden" in markup and "href=" not in markup and request_bytes(guest, f"/media.php?id={ident}")[0] == 404,
+              "Withdrawing a file did not hide both the link and direct download.")
+        status, html, _ = guest.request("/structured.php?slug=download-reference")
+        check(status == 200 and "Laden" in html and href not in html,
+              "Public article kept a withdrawn download link.")
+        delete_id = ids.pop("sample.txt")
+        perform_action(client, "delete-media", delete_id, 2)
+        check(not list((home / "var" / "media").glob("*/original.txt")),
+              "Deleting a document did not remove its managed file.")
+
+    backup = directory / "downloads.zip"
+    run(php, home, "-r", r"""
+require "app/starter.php"; require "app/backup-zip.php";
+$file = HybridCms\Backup\createZipBackup(starterStorage());
+if (!copy($file, $argv[1]) || !unlink($file)) { throw new RuntimeException("ZIP export failed."); }
+""", str(backup), env=env)
+    with zipfile.ZipFile(backup) as archive:
+        media_entries = [name for name in archive.namelist() if name.startswith("media/")]
+        expected = sorted(
+            ["original.png", "thumbnail.png", "medium.png", "large.png", "original.pdf"]
+            + ["original." + name.rsplit(".", 1)[1] for name in ids]
+        )
+        check(sorted(name.rsplit("/", 1)[1] for name in media_entries) == expected,
+              "ZIP backup omitted a managed download or included an obsolete one.")
+    target = directory / "downloads-restored"
+    target.mkdir()
+    make_fixture(php, target, target_backend, env)
+    run(php, target, "-r", r"""
+require "app/starter.php"; require "app/backup-zip.php";
+HybridCms\Backup\importZipBackup(starterStorage(), $argv[1]);
+""", str(backup), env=env)
+    with serve(php, target, env) as host:
+        guest = Client(host)
+        for name, ident in ids.items():
+            if name == "sample.csv":
+                check(request_bytes(guest, f"/media.php?id={ident}")[0] == 404,
+                      "Withdrawn download became public on ZIP restore.")
+            else:
+                check_download(guest, ident, *downloads[name][:2])
+
+
 def run_test(backend, php):
     storage_backend = "mysql" if backend == "mariadb" else backend
     env = fixture_env(storage_backend)
@@ -441,7 +603,7 @@ def run_test(backend, php):
             status, body, _ = multipart(client, fields, "fixture.pdf", "application/pdf", PDF)
             check(status == 303, f"PDF upload failed ({status}): {body.decode('utf-8', 'replace')}")
             status, editor, _ = client.request("/admin.php?bereich=medien&media_type=pdf")
-            pdf_match = re.search(r"Metadaten und Verlauf.*?name=\"media_id\" value=\"(\d+)\"",
+            pdf_match = re.search(r"Informationen und Metadaten.*?name=\"media_id\" value=\"(\d+)\"",
                                   editor, re.S)
             check(status == 200 and "fixture.pdf" in editor and pdf_match,
                   "PDF is missing from the filtered media list.")
@@ -524,6 +686,8 @@ def run_test(backend, php):
                   "Restored published PDF is not available.")
             status, body, _ = request_bytes(restored, "/media.php?id=1&variant=thumbnail")
             check(status == 404 and not body, "Restored withdrawn image became publicly accessible.")
+
+        extended_download_test(php, Path(directory), home, backend, env, password)
 
         if backend == "json":
             archive_profile_test(php, Path(directory), home, env)

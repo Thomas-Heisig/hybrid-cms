@@ -319,7 +319,7 @@ def strict_demo():
                 "inhalte.html", "inhalte-leistungen.html", "inhalte-referenzen.html",
                 "inhalte-projekte.html", "inhalte-kapitel.html", "inhalte-quellen.html", "katalog-projekt-beispiel.html",
                 "lesekapitel-beispiel.html",
-                ".nojekyll", "LICENSE.txt", "assets/public.css"}
+                ".nojekyll", "LICENSE.txt", "assets/public.css", "assets/site-design-navigation.css"}
     # Prove the exporter isolates managed public metadata even if the build shell inherits it.
     env = {name: value for name, value in fixture_environment("json").items()
            if not name.startswith("CMS_") and name != "SITE_DB_PATH"}

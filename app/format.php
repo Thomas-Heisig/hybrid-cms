@@ -25,7 +25,7 @@ function renderInlinePart(string $part): string
     }
     $link = preg_match('~^\[([^\]]+)\]\(([^\s)]+)\)$~u', $part, $match);
     if ($link === 1 && preg_match('/\Amedia:([1-9][0-9]{0,8})\z/D', $match[2], $media) === 1) {
-        return \HybridCms\Media\pdfLinkMarkup((int)$media[1], $match[1]);
+        return \HybridCms\Media\fileLinkMarkup((int)$media[1], $match[1]);
     }
     return $link === 1 && validDocumentLink($match[2])
         ? '<a href="' . h($match[2]) . '">' . h($match[1]) . '</a>'

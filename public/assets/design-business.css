@@ -1,0 +1,58 @@
+/* Hybrid CMS theme: business. Local system fonts; no site-specific content. */
+body.starter.design-business {
+  --pub-bg: #f3efe7;
+  --pub-surface: #fffcf6;
+  --pub-surface-soft: #ece8df;
+  --pub-ink: #29332d;
+  --pub-muted: #50584c;
+  --pub-line: #d9d3c5;
+  --pub-line-strong: #aba293;
+  --pub-primary: #465b50;
+  --pub-primary-dark: #31493c;
+  --pub-primary-soft: #e8e9df;
+  --pub-sidebar: #2b3931;
+  --pub-sidebar-ink: #faf5e8;
+  --pub-sidebar-muted: #d9d0bc;
+  --pub-accent: #e5c595;
+  --pub-radius: 8px;
+  --pub-radius-sm: 5px;
+}
+
+body.starter.design-business { --pub-serif: var(--pub-font); }
+body.starter.design-business :is(h1, h2, h3, .public-card-title) { font-weight: 720; }
+body.starter.design-business > .header { border-bottom: 3px solid #a37544; }
+.design-business .header .brand::before { background: var(--pub-primary); box-shadow: none; }
+.design-business .starter-main { width: min(calc(100% - 2rem), 75rem); }
+.design-business .public-hero {
+  border: 1px solid var(--pub-line-strong);
+  border-inline-start: .45rem solid var(--pub-primary);
+  background: var(--pub-surface);
+  color: var(--pub-ink);
+}
+.design-business .public-hero h1 { color: var(--pub-ink); }
+.design-business .public-hero p { color: var(--pub-muted); }
+.design-business .public-hero .public-hero-meta span {
+  border: 1px solid var(--pub-line-strong);
+  border-radius: var(--pub-radius-sm);
+  background: var(--pub-primary-soft);
+  color: var(--pub-primary-dark);
+}
+.design-business .starter-main .public-card-grid > li { border-block-start: 3px solid var(--pub-primary); }
+@media (min-width: 701px) {
+  .design-business .starter-main .public-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+body.starter.design-business .header .public-nav a { min-block-size: 44px; }
+body.starter.design-business :is(.header, .starter-main, .starter-footer) :focus-visible {
+  outline: 3px solid var(--pub-primary);
+  outline-offset: 3px;
+}
+body.starter.design-business .public-card-grid a:focus-visible { outline-offset: -4px; }
+body.starter.design-business .starter-footer :focus-visible { outline-color: var(--pub-accent); }
+@media (max-width: 700px), (max-height: 36rem) {
+  body.starter.design-business .starter-footer[data-footer-mode] { position: static; }
+  body.starter.design-business[data-footer-mode="fixed"] .starter-main { padding-bottom: 3rem; }
+}
+@media (forced-colors: active) {
+  body.starter.design-business :is(.header, .starter-main, .starter-footer) :focus-visible { outline-color: Highlight; }
+}

@@ -20,7 +20,8 @@ try {
     }
     if ($preview) {
         session_name('STARTERCMS');
-        if (!starterAuthenticated()) {
+        if (!starterAuthenticated() && !(function_exists('hybridCmsSiteMayPreviewMedia')
+            && hybridCmsSiteMayPreviewMedia(starterStorage()) === true)) {
             http_response_code(404);
             exit;
         }
@@ -39,9 +40,9 @@ try {
     header('Content-Type: ' . $file['mimeType']);
     header('X-Content-Type-Options: nosniff');
     header('Cache-Control: no-store');
-    if ($file['mimeType'] === 'application/pdf') {
+    if (!str_starts_with($file['mimeType'], 'image/')) {
         $name = $item['originalName'];
-        $fallback = preg_replace('/[^A-Za-z0-9._-]/', '_', $name) ?: 'download.pdf';
+        $fallback = preg_replace('/[^A-Za-z0-9._-]/', '_', $name) ?: ('download.' . \HybridCms\Media\MEDIA_FILE_TYPES[$file['mimeType']]);
         header('Content-Disposition: attachment; filename="' . addcslashes($fallback, '"\\') .
             '"; filename*=UTF-8\'\'' . rawurlencode($name));
     } else {
