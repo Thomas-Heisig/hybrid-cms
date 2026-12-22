@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../app/starter.php';
 require_once __DIR__ . '/../app/content-update.php';
+require_once __DIR__ . '/../app/admin-layout.php';
 
 use HybridCms\ContentUpdate\ContentUpdateException;
 use const HybridCms\ContentUpdate\MAX_BYTES;
@@ -10,7 +11,9 @@ use const HybridCms\ContentUpdate\MAX_BYTES;
 starterHeaders(true);
 header('Content-Type: text/html; charset=UTF-8');
 session_name('STARTERCMS');
-if (!starterAuthenticated()) {
+$authenticated = starterAuthenticated();
+header('Cache-Control: no-store');
+if (!$authenticated) {
     http_response_code(403);
     exit('Bitte zuerst in der CMS-Redaktion anmelden.');
 }
@@ -20,6 +23,12 @@ if (!in_array($method, ['GET','POST'], true)) {
     http_response_code(405);
     exit;
 }
+function starter_action(string $action): void
+{
+    echo '<input type="hidden" name="csrf" value="' . h(csrfToken())
+        . '"><input type="hidden" name="action" value="' . h($action) . '">';
+}
+
 $problem = '';
 $completed = false;
 
@@ -104,34 +113,34 @@ try {
     $problem = $problem ?: 'Der letzte Übernahmebericht ist nicht lesbar.';
 }
 
-?><!doctype html>
-<html lang="de">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Inhaltsupdates · Redaktion</title><link rel="stylesheet" href="assets/admin.css"></head>
-<body><main id="inhalt"><h1>Inhaltsupdates</h1>
-<p><a href="admin.php">Zur Redaktion</a></p>
-<p>Freigegebene neue Beiträge lassen sich direkt als Entwürfe anlegen. Bestehende oder reservierte Adressen werden übersprungen; nie wird etwas veröffentlicht oder überschrieben.</p>
+adminShellStart('Inhaltsupdates', 'inhaltsupdate', starterStorage()->name());
+adminPageHeader('Inhaltsupdates',
+    'Neue Beiträge prüfen und als Entwürfe anlegen. Bestehende Inhalte bleiben unverändert.',
+    '<a class="admin-button" href="admin.php?bereich=sicherung">Betrieb &amp; Sicherung</a>');
+?>
+<div class="admin-stack">
+<p class="admin-field-help">Dieses Formular übernimmt Inhaltspakete bis 1 MiB. Programmupdates und vollständige Sicherungen gehören in Betrieb &amp; Sicherung.</p>
 <?php if ($problem !== ''): ?><p role="alert"><?= h($problem) ?> Ein früherer Prüfbericht wurde nicht ersetzt.</p><?php endif; ?>
 <?php if ($completed): ?><p role="status">Inhaltspaket geprüft und privat vorbereitet. Nichts übernommen oder veröffentlicht.</p><?php endif; ?>
-<section aria-labelledby="github-quelle"><h2 id="github-quelle">Freigegebene GitHub-Quelle</h2>
+<section class="admin-card" aria-labelledby="github-quelle"><header class="admin-card-header"><h2 id="github-quelle">Freigegebene GitHub-Quelle</h2></header><div class="admin-card-body">
 <?php if ($source === null): ?><p>Es ist noch keine gültige Quelle eingerichtet.</p><?php endif; ?>
-<form method="post">
+<form method="post" class="admin-form">
 <input type="hidden" name="csrf" value="<?= h($csrf) ?>">
 <button type="submit" name="action" value="github"<?= $source === null ? ' disabled' : '' ?>>Nur prüfen</button>
 <?php if ($source !== null): ?>
 <input type="hidden" name="expected" value="<?= h($source['sha256']) ?>">
 <button type="submit" name="action" value="apply-github">Neue Beiträge als Entwürfe anlegen</button>
 <?php endif; ?>
-</form></section>
-<section aria-labelledby="manuelle-quelle"><h2 id="manuelle-quelle">JSON-Paket manuell prüfen</h2>
-<form method="post" enctype="multipart/form-data">
+</form></div></section>
+<section class="admin-card" aria-labelledby="manuelle-quelle"><header class="admin-card-header"><h2 id="manuelle-quelle">JSON-Paket manuell prüfen</h2></header><div class="admin-card-body">
+<form method="post" class="admin-form" enctype="multipart/form-data">
 <input type="hidden" name="csrf" value="<?= h($csrf) ?>">
 <label for="package">Inhaltspaket (JSON, bis 1 MiB)</label>
 <input id="package" type="file" name="package" accept=".json,application/json" required>
 <button type="submit" name="action" value="manual">Datei prüfen</button>
-</form></section>
+</form></div></section>
 <?php if ($plan !== null): ?>
-<section aria-labelledby="pruefbericht"><h2 id="pruefbericht">Letzter erfolgreicher Prüfbericht</h2>
+<section class="admin-card" aria-labelledby="pruefbericht"><header class="admin-card-header"><h2 id="pruefbericht">Letzter erfolgreicher Prüfbericht</h2></header><div class="admin-card-body">
 <p><?= h($plan['checked_at']) ?> · <?= $plan['kind'] === 'github' ? 'Freigegebene GitHub-Quelle' : 'Manuelle Datei' ?></p>
 <p>SHA-256: <code><?= h($plan['sha256']) ?></code></p>
 <?php $labels = ['new'=>'Neu','changed'=>'Abweichend','identical'=>'Identisch','conflict'=>'Konflikt']; ?>
@@ -144,16 +153,16 @@ try {
 <?php endforeach; ?></ul></details>
 <p>Der Bericht ist eine Momentaufnahme. Die Übernahme prüft den aktuellen Stand erneut.</p>
 <?php if (($plan['kind'] ?? '') === 'manual' && is_string($plan['generation'] ?? null)): ?>
-<form method="post">
+<form method="post" class="admin-form">
 <input type="hidden" name="csrf" value="<?= h($csrf) ?>">
 <input type="hidden" name="expected" value="<?= h($plan['generation']) ?>">
 <button type="submit" name="action" value="apply-staged">Neue Beiträge aus dieser Datei als Entwürfe anlegen</button>
 </form>
 <?php endif; ?>
-</section>
+</div></section>
 <?php endif; ?>
 <?php if ($recent !== null): ?>
-<section aria-labelledby="uebernahme"><h2 id="uebernahme">Letzte Übernahme</h2>
+<section class="admin-card" aria-labelledby="uebernahme"><header class="admin-card-header"><h2 id="uebernahme">Letzte Übernahme</h2></header><div class="admin-card-body">
 <p<?= $applied !== null ? ' role="status"' : '' ?>><?= count($recent['created']) ?> Entwürfe angelegt. <?= count($recent['skipped']) ?> bestehende oder reservierte Adressen übersprungen. Nichts veröffentlicht.</p>
 <?php if (($recent['log_failed'] ?? false) === true): ?>
 <p role="alert">Die Übernahme war erfolgreich, der Bericht konnte aber nicht dauerhaft gespeichert werden.</p>
@@ -162,6 +171,7 @@ try {
 <details><summary>Adressen einsehen</summary><ul>
 <?php foreach ($recent['created'] as $slug): ?><li>Angelegt: <?= h($slug) ?></li><?php endforeach; ?>
 <?php foreach ($recent['skipped'] as $slug): ?><li>Übersprungen: <?= h($slug) ?></li><?php endforeach; ?>
-</ul></details></section>
+</ul></details></div></section>
 <?php endif; ?>
-</main></body></html>
+</div>
+<?php adminShellEnd();

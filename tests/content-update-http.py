@@ -160,6 +160,11 @@ def run(site, driver):
         assert request("/admin.php", auth)[0] == 200
         admin = request(ROUTE)
         assert admin[0] == 200 and "keine gültige Quelle" in admin[1]
+        assert 'class="admin-body"' in admin[1] and 'href="assets/admin.css"' in admin[1]
+        assert 'href="admin.php?bereich=sicherung"' in admin[1]
+        assert 'href="admin-content-update.php" aria-current="page"' in admin[1]
+        stylesheet = request("/assets/admin.css")
+        assert stylesheet[0] == 200 and ".admin-shell" in stylesheet[1]
         bundle = json.dumps({"format": "hybrid-cms-content-update-v1", "entries": [
             article("bestand", "Bestand", "Ein geänderter Text."),
             article("altentwurf", "Alter Entwurf", "Nicht überschreiben."),

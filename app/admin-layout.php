@@ -19,14 +19,15 @@ function adminNavItems(): array
         'sicherung' => ['Sicherung', 'admin.php?bereich=sicherung', 'backup'],
         'erweiterungen' => ['Erweiterungen', 'admin.php?bereich=erweiterungen', 'plugins'],
         'updates' => ['Updates', 'admin.php?bereich=updates', 'verify'],
+        'inhaltsupdate' => ['Inhaltsupdates', 'admin-content-update.php', 'pages'],
         'pruefung' => ['Website prüfen', 'verify-sites.php', 'verify'],
         'portfolio' => ['Website-Portfolio', 'site-portfolio.php', 'verify'],
     ];
-    if (function_exists('hybridCmsSiteAdminNavItems')) {
-        $items = hybridCmsSiteAdminNavItems($items);
-    }
     if (\HybridCms\Calculator\enabled()) {
         $items['rechner'] = ['Rechner und Tabellen', 'admin.php?bereich=rechner', 'structure'];
+    }
+    if (function_exists('hybridCmsSiteAdminNavItems')) {
+        $items = hybridCmsSiteAdminNavItems($items);
     }
     return $items;
 }
