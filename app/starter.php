@@ -355,7 +355,8 @@ function starterPage(
     $preview = $isPreview ? $designPreviewKey : null;
     $theme = starterTheme($preview);
     $expert = \HybridCms\Design\activeExpert($preview);
-    $portableNavigation = !function_exists('hybridCmsSiteMobileMenu') && !function_exists('hybridCmsSitePrimaryCollectionLinks');
+    $portableNavigation = !function_exists('hybridCmsSiteMobileMenu') && !function_exists('hybridCmsSitePrimaryCollectionLinks')
+        && starterRegularLocalFile(dirname(__DIR__) . '/public/assets/site-design-navigation.css');
     $links = $portableNavigation ? starterPublicNavigation($schemaHome) : '';
     $favicon = starterSiteFavicon($store);
     $metadata = $isPreview ? null : starterPageMetadata($name, $schemaHome, $schemaContent);
