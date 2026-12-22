@@ -242,7 +242,7 @@ def check_site_stylesheet(base: str, home: str, headers: Message, expected: bool
 
 def check_project_theme(base: str, home: str, headers: Message, theme: str, styles: tuple[str, ...]) -> str:
     link = lambda name: f'<link rel="stylesheet" href="assets/{name}">'
-    expected = ["public.css", "site.css", *styles]
+    expected = ["public.css", "site.css", *styles, "site-design-navigation.css"]
     body_class = "theme-stone starter" + (" " + theme if theme else "")
     css_links = re.findall(r'<link rel="stylesheet" href="assets/([^"]+)">', home)
     assert css_links == expected, f"Unexpected stylesheet order or set: {css_links!r}"

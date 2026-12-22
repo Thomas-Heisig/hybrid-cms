@@ -337,7 +337,7 @@ function starterPublicNavigation(bool $home): string
     foreach ($links as [$href, $label]) {
         $current = $home && $href === 'index.php' ? ' aria-current="page"' : '';
         $class = $href === 'admin.php' ? ' class="public-nav-admin"' : '';
-        $html .= '<a href="' . h($href) . '"' . $class . $current . '>' . h($label) . '</a>';
+        $html .= '<a' . $class . ' href="' . h($href) . '"' . $current . '>' . h($label) . '</a>';
     }
     return $html;
 }
