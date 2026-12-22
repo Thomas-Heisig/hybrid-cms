@@ -13,7 +13,7 @@ from playwright.sync_api import sync_playwright
 
 
 ROOT = Path(__file__).resolve().parents[1]
-WIDTHS = (320, 390, 820, 1024, 1440)
+VIEWPORTS = ((320, 900), (390, 900), (820, 480), (820, 900), (1024, 900), (1440, 900))
 FIXTURE = """
 require 'app/starter.php';
 $s = starterStorage();
@@ -50,14 +50,16 @@ def serve(path, env, design):
             server.wait(timeout=10)
 
 
-def check(browser, base, design, width):
-    context = browser.new_context(viewport={"width": width, "height": 900},
+def check(browser, base, design, width, height):
+    context = browser.new_context(viewport={"width": width, "height": height},
                                   java_script_enabled=False, reduced_motion="reduce")
     try:
         page = context.new_page()
         response = page.goto(base + "/", wait_until="networkidle")
         assert response is not None and response.ok and page.locator(f"body.design-{design}").count() == 1
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (design, width)
+        position = page.locator(".starter-footer").evaluate("el => getComputedStyle(el).position")
+        assert position == ("static" if width <= 700 or height <= 576 else "sticky"), (design, width, height)
         assert page.locator(".public-nav a").first.bounding_box()["height"] >= 44, (design, width)
         assert page.evaluate("getComputedStyle(document.documentElement).scrollBehavior") == "auto"
         page.keyboard.press("Tab")
@@ -97,8 +99,8 @@ def main():
             try:
                 for design in ("klartext", "werkbuch"):
                     with serve(path, env, design) as base:
-                        for width in WIDTHS:
-                            check(browser, base, design, width)
+                        for width, height in VIEWPORTS:
+                            check(browser, base, design, width, height)
             finally:
                 browser.close()
     print("Both design profiles: mobile/desktop layout, focus, reduced motion and No-JS links passed.")

@@ -35,7 +35,10 @@ Body-Klasse, Links und PHP-Funktionen bleiben erhalten. Bestehende
 projektspezifische Designs, etwa 2027‑NG, werden nicht ersetzt. Beim
 bestehenden Design zunächst ohne neue Auswahl prüfen; die kombinierte
 Verwendung ist optional. Modelleinstellungen für Navigation oder Inhalt
-werden durch diese Auswahl nicht umgestellt. Die statische Beispieldemo
+werden durch diese Auswahl nicht umgestellt. Die Vorlagen lassen die
+Fußleiste bei schmalen oder kurzen Fenstern normal mitlaufen, damit sie
+auch bei Zoom keine Links abdeckt. Auf breiten, hohen Ansichten gilt die
+bisherige Einstellung. Die statische Beispieldemo
 bleibt ab Werk im Standard; nicht mit einer PHP-Redaktion verwechseln.
 
 ## Nächste Ausbauschritte
