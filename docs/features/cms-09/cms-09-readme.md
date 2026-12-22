@@ -205,3 +205,26 @@ Sie weisen keine Nutzungsrechte nach: Ungeprüfte Rechte erlauben weder die
 Veröffentlichung noch die Wiederherstellung eines entsprechend als
 veröffentlicht markierten Mediums. Vor einer tatsächlichen Übernahme müssen
 Urheberschaft und Nutzungsrechte am Original geprüft sein.
+
+
+## Private Aufnahmeangaben und öffentliche Bilddateien
+
+Die Medienredaktion kann Aufnahmeort, Koordinaten, Datum und HTTP(S)-Quellen
+hinterlegen und erhält frühere Urheber- und Lizenzangaben als Vorschläge.
+Diese Felder bleiben in Redaktion, Fassungen und privaten CMS-Sicherungen.
+Sie werden nicht in Bildseiten, öffentliches Daten-JSON oder Feeds
+übernommen. Die Bildprüfung liest technische Daten auf ausdrückliche Anfrage
+aus dem Original aus. GPS und Datum füllen leere Felder erst nach
+**Aufnahmedaten übernehmen** und werden erst mit **Metadaten speichern**
+gespeichert. Normale Uploads übernehmen kein eingebettetes GPS.
+
+Die technische Vorschau benötigt eine Admin-Anmeldung und liefert keine
+Cache-Freigabe. EXIF ist eine optionale PHP-Erweiterung: ohne sie oder bei
+JPEGs ohne EXIF bleiben Bildformat und Abmessungen sowie die Auslieferung
+verfügbar. Öffentliche CMS-Bilder werden aus Pixeln neu erzeugt, so dass
+eingebettete Zusatzdaten nicht mit ausgeliefert werden. Größe und Qualität
+können sich dabei ändern, GIFs werden öffentlich als Standbilder gezeigt.
+EXIF-Ausrichtung wird korrigiert, wenn die EXIF-Erweiterung verfügbar ist.
+Private Originale bleiben unverändert. Ein begrenzter privater Cache hält
+kleinere abgeleitete Ansichten bereit, die nicht Teil der Sicherung sind.
+Direkt vom Webserver ausgelieferte Altdateien sind hiervon nicht erfasst.

@@ -194,6 +194,56 @@ document.querySelectorAll('[data-core-media-copy]').forEach((button) => {
     });
 });
 
+document.querySelectorAll('[data-media-inspector]').forEach((inspector) => {
+    const load = inspector.querySelector('[data-media-inspect-load]');
+    const apply = inspector.querySelector('[data-media-inspect-apply]');
+    const status = inspector.querySelector('[data-media-inspect-status]');
+    const list = inspector.querySelector('[data-media-inspect-list]');
+    if (!(load instanceof HTMLButtonElement) || !(apply instanceof HTMLButtonElement) ||
+        !status || !list) return;
+    let candidates = {};
+    load.hidden = false;
+    load.addEventListener('click', async () => {
+        load.disabled = true;
+        status.textContent = 'Bilddaten werden gelesen …';
+        try {
+            const url = new URL(inspector.dataset.mediaInspector, window.location.href);
+            if (url.origin !== window.location.origin) throw new Error('Unbekannte Quelle.');
+            const response = await fetch(url, {credentials: 'same-origin', cache: 'no-store', redirect: 'error'});
+            if (!response.ok) throw new Error('Bilddaten nicht abrufbar.');
+            const metadata = await response.json();
+            list.replaceChildren();
+            for (const [label, value] of Object.entries(metadata.technical ?? {})) {
+                if (typeof value !== 'string') continue;
+                const term = document.createElement('dt');
+                const description = document.createElement('dd');
+                term.textContent = label;
+                description.textContent = value;
+                list.append(term, description);
+            }
+            candidates = Object.fromEntries(['latitude','longitude','captured_at']
+                .filter((name) => typeof metadata[name] === 'string').map((name) => [name, metadata[name]]));
+            apply.hidden = Object.keys(candidates).length === 0;
+            status.textContent = apply.hidden
+                ? 'Technische Daten gelesen. Keine weiteren Aufnahmeangaben gefunden.'
+                : 'Technische Daten gelesen. Standort und Datum wurden noch nicht übernommen.';
+        } catch {
+            status.textContent = 'Bilddaten konnten nicht gelesen werden.';
+        } finally {
+            load.disabled = false;
+        }
+    });
+    apply.addEventListener('click', () => {
+        const form = inspector.parentElement?.querySelector('form');
+        if (!(form instanceof HTMLFormElement)) return;
+        for (const [name, value] of Object.entries(candidates)) {
+            const input = form.elements.namedItem(name);
+            if (input instanceof HTMLInputElement && input.value === '') input.value = value;
+        }
+        status.textContent = 'Aufnahmeangaben in leere Felder übernommen. Noch nicht gespeichert.';
+    });
+});
+
 document.querySelectorAll('[data-insert-media]').forEach((button) => {
     if (!(button instanceof HTMLButtonElement)) {
         return;

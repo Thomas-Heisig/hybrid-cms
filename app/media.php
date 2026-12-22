@@ -34,7 +34,13 @@ const MEDIA_FILE_TYPES = [
     'application/vnd.openxmlformats-officedocument.presentationml.presentation' => 'pptx',
     'text/plain' => 'txt', 'text/csv' => 'csv',
 ];
-const MEDIA_PRESENTATION_TEXT = ['title' => ['Titel', 180], 'description' => ['Beschreibung', 1000]];
+const MEDIA_PRESENTATION_TEXT = [
+    'title'=>['Titel',180], 'description'=>['Beschreibung',1000], 'location'=>['Aufnahmeort',180],
+    'captured_at'=>['Aufnahmedatum',40], 'source_url'=>['Herkunftswebseite',2048],
+    'target_url'=>['Zieladresse',2048],
+];
+const MEDIA_COORDINATES = ['latitude'=>['Breitengrad',90], 'longitude'=>['Längengrad',180]];
+const PUBLIC_IMAGE_CACHE_LIMIT = 512 * 1024;
 const VARIANT_LIMITS = [
     'thumbnail' => [320, 320],
     'medium' => [1280, 1280],
@@ -225,6 +231,17 @@ function validateItem(array $item): void
             throw new StorageException('CMS-09-Metadaten sind zu lang oder ungültig kodiert.');
         }
     }
+    foreach (MEDIA_COORDINATES as $key => [, $limit]) {
+        if (array_key_exists($key, $item) &&
+            (!is_string($item[$key]) || !validMetadataCoordinate($item[$key], $limit))) {
+            throw new StorageException('CMS-09-Aufnahmeort ist ungültig.');
+        }
+    }
+    foreach (['source_url', 'target_url'] as $key) {
+        if (isset($item[$key]) && !validMetadataUrl($item[$key])) {
+            throw new StorageException('CMS-09-Internetadresse ist ungültig.');
+        }
+    }
     if (array_key_exists('category', $item) && (!is_string($item['category']) || !isset(MEDIA_CATEGORIES[$item['category']]))) {
         throw new StorageException('CMS-09-Medienkategorie ist ungültig.');
     }
@@ -344,6 +361,175 @@ function encodeImageResource(\GdImage $image, string $mime): string
     return $bytes;
 }
 
+function imageExif(string $bytes, string $mime): array
+{
+    if ($mime !== 'image/jpeg' || strlen($bytes) > MAX_UPLOAD_BYTES || !function_exists('exif_read_data')) {
+        return [];
+    }
+    $stream = fopen('php://temp', 'w+b');
+    if ($stream === false) { return []; }
+    try {
+        if (fwrite($stream, $bytes) !== strlen($bytes) || !rewind($stream)) { return []; }
+        $data = @exif_read_data($stream, null, true);
+        if (!is_array($data)) { return []; }
+        return $data;
+    } finally {
+        fclose($stream);
+    }
+}
+
+function exifCoordinate(mixed $parts, mixed $ref, string $positive, string $negative, int $limit): ?string
+{
+    if (!is_array($parts) || count($parts) !== 3 || !in_array($ref, [$positive, $negative], true)) { return null; }
+    $numbers = [];
+    foreach ($parts as $part) {
+        if (!is_string($part) || !preg_match('/\A([0-9]{1,10})\/([0-9]{1,10})\z/D', $part, $match) ||
+            (float)$match[2] === 0.0) { return null; }
+        $numbers[] = (float)$match[1] / (float)$match[2];
+    }
+    if ($numbers[1] >= 60 || $numbers[2] >= 60) { return null; }
+    $value = $numbers[0] + $numbers[1] / 60 + $numbers[2] / 3600;
+    if ($value > $limit) { return null; }
+    if ($ref === $negative) { $value = -$value; }
+    $coordinate = rtrim(rtrim(sprintf('%.8F', $value), '0'), '.');
+    return $coordinate === '-0' ? '0' : $coordinate;
+}
+
+function imageMetadata(string $bytes, string $mime): array
+{
+    $data = imageExif($bytes, $mime);
+    $result = ['technical' => []];
+    $info = @getimagesizefromstring($bytes);
+    if (!is_array($info) || ($info['mime'] ?? null) !== $mime) {
+        throw new StorageException('Die Bildabmessungen konnten nicht gelesen werden.');
+    }
+    $result['technical']['Abmessungen'] = $info[0] . ' × ' . $info[1] . ' px';
+    $result['technical']['Format'] = $mime;
+    foreach ([
+        ['IFD0', 'Make', 'Kamerahersteller'], ['IFD0', 'Model', 'Kamera'],
+        ['EXIF', 'DateTimeOriginal', 'Aufnahmedatum'], ['EXIF', 'ExposureTime', 'Belichtungszeit'],
+        ['EXIF', 'FNumber', 'Blende'], ['EXIF', 'ISOSpeedRatings', 'ISO'],
+        ['EXIF', 'FocalLength', 'Brennweite'], ['IFD0', 'Orientation', 'Ausrichtung'],
+    ] as [$section, $key, $label]) {
+        $value = $data[$section][$key] ?? null;
+        if ((is_string($value) || is_int($value)) && strlen((string)$value) <= 180 &&
+            mb_check_encoding((string)$value, 'UTF-8')) {
+            $result['technical'][$label] = (string)$value;
+        }
+    }
+    $gps = $data['GPS'] ?? [];
+    $latitude = exifCoordinate($gps['GPSLatitude'] ?? null, $gps['GPSLatitudeRef'] ?? null, 'N', 'S', 90);
+    $longitude = exifCoordinate($gps['GPSLongitude'] ?? null, $gps['GPSLongitudeRef'] ?? null, 'E', 'W', 180);
+    if ($latitude !== null && $longitude !== null) {
+        $result['latitude'] = $latitude;
+        $result['longitude'] = $longitude;
+    }
+    $date = $data['EXIF']['DateTimeOriginal'] ?? null;
+    if (is_string($date) && preg_match('/\A[0-9]{4}:[0-9]{2}:[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\z/D', $date)) {
+        $result['captured_at'] = $date;
+    }
+    return $result;
+}
+
+/** Re-encode public image responses so original embedded metadata never leaves private storage. */
+function publicImageBytes(string $bytes, string $mime): string
+{
+    if ($bytes === '' || strlen($bytes) > MAX_UPLOAD_BYTES) {
+        throw new StorageException('Das öffentliche Bild überschreitet das Medienlimit.');
+    }
+    $info = @getimagesizefromstring($bytes);
+    if (!is_array($info) || ($info['mime'] ?? null) !== $mime ||
+        $info[0] < 1 || $info[1] < 1 || $info[0] > 10000 || $info[1] > 10000 ||
+        $info[0] * $info[1] > 40000000) {
+        throw new StorageException('Das öffentliche Bild konnte nicht geprüft werden.');
+    }
+    $limit = configuredMemoryLimit();
+    if ($limit !== null && $limit - memory_get_usage(true) < $info[0] * $info[1] * 8 + 48 * 1024 * 1024) {
+        throw new StorageException('Für die geschützte Bildausgabe steht nicht genug Arbeitsspeicher zur Verfügung.');
+    }
+    $orientation = $mime === 'image/jpeg' ? (int)(imageExif($bytes, $mime)['IFD0']['Orientation'] ?? 1) : 1;
+    if (!function_exists('imagecreatefromstring')) {
+        throw new StorageException('Die öffentliche Bildausgabe benötigt die PHP-GD-Erweiterung.');
+    }
+    $image = @imagecreatefromstring($bytes);
+    if (!$image instanceof \GdImage) { throw new StorageException('Das öffentliche Bild konnte nicht verarbeitet werden.'); }
+    try {
+        if (in_array($orientation, [2, 5, 7], true) && !imageflip($image, IMG_FLIP_HORIZONTAL)) {
+            throw new StorageException('Die Bildausrichtung konnte nicht korrigiert werden.');
+        }
+        if ($orientation === 4 && !imageflip($image, IMG_FLIP_VERTICAL)) {
+            throw new StorageException('Die Bildausrichtung konnte nicht korrigiert werden.');
+        }
+        $angle = match ($orientation) { 3 => 180, 5, 8 => 90, 6, 7 => -90, default => 0 };
+        if ($angle !== 0) {
+            $rotated = imagerotate($image, $angle, 0);
+            if (!$rotated instanceof \GdImage) { throw new StorageException('Die Bildausrichtung konnte nicht korrigiert werden.'); }
+            imagedestroy($image);
+            $image = $rotated;
+        }
+        if ($mime === 'image/png' || $mime === 'image/webp') {
+            imagealphablending($image, false);
+            imagesavealpha($image, true);
+        }
+        return encodeImageResource($image, $mime);
+    } finally {
+        imagedestroy($image);
+    }
+}
+
+/** A fixed 256-slot derived cache, never a public path or part of a backup. */
+function publicImageCachePath(string $mediaPath): ?string
+{
+    $directory = \starterPrivate() . DIRECTORY_SEPARATOR . 'public-image-cache';
+    if (is_link($directory) ||
+        (!is_dir($directory) && !@mkdir($directory, 0700) && !is_dir($directory)) ||
+        realpath($directory) !== $directory) {
+        return null;
+    }
+    $path = $directory . DIRECTORY_SEPARATOR . substr(hash('sha256', $mediaPath), 0, 2) . '.cache';
+    return is_link($path) ? null : $path;
+}
+
+function readPublicImageCache(?string $path, string $key): ?string
+{
+    if ($path === null || !is_file($path) || is_link($path) || realpath($path) !== $path) { return null; }
+    $record = @file_get_contents($path, false, null, 0, PUBLIC_IMAGE_CACHE_LIMIT + 131);
+    if (!is_string($record) || strlen($record) < 131 || strlen($record) > PUBLIC_IMAGE_CACHE_LIMIT + 130) { return null; }
+    $parts = explode("\n", $record, 3);
+    if (count($parts) !== 3 || !hash_equals($key, $parts[0]) ||
+        !hash_equals(hash('sha256', $parts[2]), $parts[1])) { return null; }
+    return $parts[2];
+}
+
+function savePublicImageCache(?string $path, string $key, string $public): void
+{
+    if ($path === null || strlen($public) > PUBLIC_IMAGE_CACHE_LIMIT) { return; }
+    $directory = dirname($path);
+    $temporary = @tempnam($directory, 'sanitized-');
+    if ($temporary === false) { return; }
+    try {
+        $record = $key . "\n" . hash('sha256', $public) . "\n" . $public;
+        if (dirname($temporary) === $directory &&
+            @file_put_contents($temporary, $record, LOCK_EX) === strlen($record) && !is_link($path)) {
+            @rename($temporary, $path);
+        }
+    } finally {
+        if (is_file($temporary)) { @unlink($temporary); }
+    }
+}
+
+function sanitizedPublicImage(string $path, string $bytes, string $mime): string
+{
+    $file = publicImageCachePath($path);
+    $sign = hash('sha256', "media-presentation-v1\0" . $mime . "\0" .
+        (function_exists('exif_read_data') ? 'exif' : 'without-exif') . "\0" . $bytes);
+    $cached = readPublicImageCache($file, $sign);
+    if ($cached !== null) { return $cached; }
+    $public = publicImageBytes($bytes, $mime);
+    savePublicImageCache($file, $sign, $public);
+    return $public;
+}
+
 function prepareImageFiles(StarterStorage $store, string $bytes, string $mime, string $key): array
 {
     $info = @getimagesizefromstring($bytes);
@@ -436,6 +622,21 @@ function validateText(mixed $value, string $label, int $max, bool $required): st
     return $value;
 }
 
+function validMetadataCoordinate(string $value, int $limit): bool
+{
+    return $value === '' || (preg_match('/\A-?[0-9]{1,3}(?:\.[0-9]{1,8})?\z/D', $value) === 1 &&
+        abs((float)$value) <= $limit);
+}
+
+function validMetadataUrl(string $value): bool
+{
+    if ($value === '') { return true; }
+    $parts = parse_url($value);
+    return is_array($parts) && !isset($parts['user']) && !isset($parts['pass']) &&
+        in_array(strtolower($parts['scheme'] ?? ''), ['http','https'], true) &&
+        filter_var($value, FILTER_VALIDATE_URL) !== false;
+}
+
 /** Validate only submitted fields; an omitted legacy value must not be overwritten. */
 function postedPresentationFields(array $post): array
 {
@@ -443,7 +644,18 @@ function postedPresentationFields(array $post): array
     foreach (MEDIA_PRESENTATION_TEXT as $key => [$label, $maximum]) {
         if (array_key_exists($key, $post)) {
             $fields[$key] = validateText($post[$key], $label, $maximum, false);
+            if (in_array($key, ['source_url', 'target_url'], true) && !validMetadataUrl($fields[$key])) {
+                throw new InvalidArgumentException($label . ' muss eine HTTP- oder HTTPS-Adresse ohne Zugangsdaten sein.');
+            }
         }
+    }
+    foreach (MEDIA_COORDINATES as $key => [$label, $limit]) {
+        if (!array_key_exists($key, $post)) { continue; }
+        $coordinate = str_replace(',', '.', validateText($post[$key], $label, 16, false));
+        if (!validMetadataCoordinate($coordinate, $limit)) {
+            throw new InvalidArgumentException($label . ' ist ungültig.');
+        }
+        $fields[$key] = $coordinate;
     }
     if (array_key_exists('category', $post)) {
         $category = $post['category'];
@@ -460,6 +672,9 @@ function applyMediaEdits(array $item, array $post): array
     $image = str_starts_with($item['mimeType'], 'image/');
     foreach (['alt_text'=>['altText','Alt-Text',500], 'creator'=>['creator','Urheber',180],
         'license'=>['license','Nutzungsrecht',240]] as $key => [$field, $label, $maximum]) {
+        if (in_array($key, ['creator', 'license'], true) && isset($post[$key . '_choice']) && $post[$key . '_choice'] !== '') {
+            $post[$key] = $post[$key . '_choice'];
+        }
         if (array_key_exists($key, $post)) {
             $item[$field] = validateText($post[$key], $label, $maximum, $image);
         }
@@ -806,7 +1021,11 @@ function fileFor(StarterStorage $store, array $item, string $variant, bool $allo
     } else {
         return null;
     }
-    return ['bytes'=>$store->readMediaFile($path),'mimeType'=>$item['mimeType'],'item'=>$item];
+    $bytes = $store->readMediaFile($path);
+    if (!$allowDraft && str_starts_with($item['mimeType'], 'image/')) {
+        $bytes = sanitizedPublicImage($path, $bytes, $item['mimeType']);
+    }
+    return ['bytes'=>$bytes,'mimeType'=>$item['mimeType'],'item'=>$item];
 }
 
 function url(int $id, string $variant = 'original'): string
