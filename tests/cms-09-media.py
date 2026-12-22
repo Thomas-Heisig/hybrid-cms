@@ -115,11 +115,18 @@ def archive_profile_test(php, directory, source, env):
         check(run(php, source, "-d", "memory_limit=1024M", "-r",
                   'require "app/backup.php"; echo \\HybridCms\\Media\\libraryLimit(), " ", \\HybridCms\\Backup\\cliImportLimit();',
                   env=option) == "16777216 33554432", "Invalid archive profiles changed default limits.")
-    limits = 'require "app/backup.php"; echo \\HybridCms\\Media\\libraryLimit(), " ", \\HybridCms\\Backup\\cliImportLimit();'
-    check(run(php, source, "-d", "memory_limit=-1", "-r", limits, env=archive) == "134217728 33554432",
-          "Unlimited PHP memory must not implicitly enable large JSON backup reads.")
-    check(run(php, source, "-d", "memory_limit=1024M", "-r", limits, env=archive) == "134217728 268435456",
-          "Archive CLI media and backup quotas are incorrect.")
+    limits = ('require "app/backup-zip.php"; echo PHP_INT_SIZE, " ", \\HybridCms\\Media\\libraryLimit(),'
+              ' " ", \\HybridCms\\Media\\backupLibraryLimit(), " ", \\HybridCms\\Backup\\cliImportLimit(),'
+              ' " ", \\HybridCms\\Backup\\zipBackupTotalLimit();')
+    unbounded = run(php, source, "-d", "memory_limit=-1", "-r", limits, env=archive).split()
+    finite = run(php, source, "-d", "memory_limit=1024M", "-r", limits, env=archive).split()
+    check(len(unbounded) == 5 and len(finite) == 5 and unbounded[0] == finite[0],
+          "Archive test did not report matching PHP architecture.")
+    library, zipped = ("1073741824", "1200000000") if unbounded[0] == "8" else ("134217728", "268435456")
+    check(unbounded[1:] == [library, "16777216", "33554432", zipped],
+          "Unlimited PHP memory must not implicitly enable large JSON backup reads or exports.")
+    check(finite[1:] == [library, "134217728", "268435456", zipped],
+          "Archive must keep separate library, inline JSON and streamed ZIP quotas.")
 
     picture = directory / "review.png"
     picture.write_bytes(PNG)
