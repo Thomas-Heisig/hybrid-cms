@@ -103,6 +103,13 @@ def browser_case(browser, backend):
                 expect(mobile).to_have_url(route + "#abschnitt-2")
                 expect(mobile.locator("h3#abschnitt-2")).to_have_text("Zweiter Abschnitt")
                 assert mobile.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+                # Exercise route navigation from an independently opened panel, not by
+                # asking a synthetic click to auto-scroll back from a deep fragment
+                # through both the sticky header and the bounded panel scroll area.
+                mobile.goto(route)
+                summary.press("Enter")
+                expect(details).to_have_attribute("open", "")
                 details.get_by_role("link", name="Nachbarkapitel").click()
                 expect(mobile).to_have_url(base + "structured.php?slug=nachbarkapitel")
                 expect(mobile.get_by_role("heading", level=1)).to_have_text("Nachbarkapitel")
