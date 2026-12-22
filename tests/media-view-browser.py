@@ -68,6 +68,7 @@ def main():
                 expect(editor.locator("[data-media-grid]")).to_have_attribute("data-view", "list")
                 editor.goto(base + ROUTE + "&media_view=grid")
                 expect(editor.locator("[data-media-grid]")).to_have_attribute("data-view", "grid")
+                switch.get_by_role("link", name="Liste").click()
                 editor.locator(".admin-media-bulk > summary").click()
                 search = editor.get_by_label("Medien durchsuchen")
                 search.fill("Alpha")

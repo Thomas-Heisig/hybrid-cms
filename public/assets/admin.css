@@ -382,4 +382,4 @@ body.admin-body{margin:0;background:var(--admin-bg);color:var(--admin-ink);font-
 .admin-media-bulk{margin-block:1rem}
 .admin-media-selection{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem;margin-block:.5rem}
 .admin-media-selection p{margin:0}
-.admin-media-selection[hidden],.admin-media-card[hidden],[data-core-media-copy][hidden]{display:none}
+.admin-media-selection[hidden],.admin-media-grid[data-view] .admin-media-card[hidden],[data-core-media-copy][hidden]{display:none}
