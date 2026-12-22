@@ -24,7 +24,10 @@ Die Funktion fragt weder einen Kalenderdienst ab noch versendet sie etwas.
       "until": "2026-12-24T12:00:00+01:00",
       "text": "Dies ist ein synthetischer Beispielhinweis."
     }
-  ]
+  ],
+  "checked_at": "2026-12-21",
+  "directions": "Musterstraße 1\nHaltestelle Beispielplatz",
+  "representation": "In dringenden Fällen vertritt die Musterstelle."
 }
 ```
 
@@ -38,10 +41,15 @@ Die Funktion fragt weder einen Kalenderdienst ab noch versendet sie etwas.
   automatisch angenommen.
 - Hinweise sind ab Beginn und nur bis **vor** Ende sichtbar. Verwende einen
   ISO/RFC-3339-Zeitpunkt mit UTC-Versatz (inkl. Sekunden) oder `Z`. Der Versatz
-  macht mehrdeutige lokale Uhrzeiten bei der Zeitumstellung eindeutig.
+  macht mehrdeutige lokale Uhrzeiten bei der Zeitumstellung eindeutig. Bei
+  Eingabe im Editor müssen Ortszeit und Versatz zur gewählten Zeitzone passen;
+  der Versatz kann sich zwischen Beginn und Ende ändern.
 - Schließtage und Hinweise sind optional; die leere Woche bedeutet täglich
   geschlossen. Unbekannte Felder und widersprüchliche Zeitspannen werden
   abgewiesen. Nur für die Öffentlichkeit bestimmte Texte eingeben.
+- `checked_at` ist das Datum der letzten redaktionellen Prüfung. `directions`
+  und `representation` sind optionale Klartextfelder mit Zeilenumbrüchen.
+  Ohne Prüfdatum älterer Blöcke wird „nicht angegeben“ sichtbar angezeigt.
 
 ## Einbindung und Ausspielung
 
@@ -53,11 +61,22 @@ Die Funktion fragt weder einen Kalenderdienst ab noch versendet sie etwas.
 - `render($settings, $now = null)`: zugänglichen PHP-HTML-Block rendern.
   Mit einem expliziten `DateTimeImmutable` können Tests und Build denselben
   Zeitpunkt verwenden.
+- `renderArchive($settings)`: stabile Wochenzeiten, Prüfdatum, Anfahrt und
+  Vertretung für einen Offline-Leseexport ausgeben. Der Export zeigt weder
+  einen eingefrorenen Öffnungsstatus noch befristete Hinweise oder Ausnahmen;
+  getrennte Tagesintervalle bleiben sichtbar und kennzeichnen die Zeit dazwischen
+  als geschlossen.
 
 Vor dem Speichern validieren. Eine neue Seite oder öffentliche Route ist
 in diesem Modul nicht enthalten: die Einbindung soll abgerufene validierte
 Konfiguration und gewöhnliche PHP-Ansichten verwenden, keine frei wählbare
 PHP-Datei. HTML mit „Jetzt geöffnet“ oder befristeten Hinweisen nicht
 seitenübergreifend cachen oder als dauerhaften Ist-Stand exportieren.
-Ein statischer Export muss stattdessen berechneten Zeitpunkt und zeitliche
-Gültigkeitsgrenze kenntlich machen oder dynamische Aussagen weglassen.
+Ein statischer Export lässt dynamische Aussagen und Ausnahmen weg und verweist
+auf die Website für den aktuellen Stand.
+
+Im Seiteneditor werden Wochenplan, Schließtage, befristete Hinweise,
+Prüfdatum, Anfahrt und Vertretung als einzelne Felder gepflegt. Hinweise
+verwenden ausdrücklich die IANA-Zeitzone und UTC-Versätze; Eingaben in eine
+nicht existierende Ortszeit (etwa während der Zeitumstellung) werden abgewiesen.
+Die Felder fragen keine Gesundheitsdaten ab.

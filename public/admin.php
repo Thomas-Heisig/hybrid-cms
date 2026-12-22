@@ -812,26 +812,7 @@ Bilder als eigene Zeile: <code>![Beschreibung](assets/images/datei.png)</code> f
 <noscript><p class="admin-field-help">Ohne JavaScript im strukturierten Text eintragen:
 <code>:::block faq {&quot;frage&quot;:&quot;Meine Frage&quot;,&quot;antwort&quot;:&quot;Meine Antwort&quot;}</code>.</p></noscript>
 </fieldset>
-<fieldset class="admin-field admin-field--full" data-hours-block-builder>
-<legend>Funktionsbaustein: Öffnungszeiten</legend>
-<details><summary>Wochenplan eintragen</summary>
-<label class="admin-field"><span>Zeitzone</span><input type="text" data-hours-timezone value="Europe/Berlin" maxlength="64"></label>
-<p class="admin-field-help">Leere Tage gelten als geschlossen. Bei einer Mittagspause beide Zeitspannen eintragen. An Blocktext allein wird nichts veröffentlicht.</p>
-<?php foreach (['mon'=>'Montag','tue'=>'Dienstag','wed'=>'Mittwoch','thu'=>'Donnerstag','fri'=>'Freitag','sat'=>'Samstag','sun'=>'Sonntag'] as $day => $dayLabel): ?>
-<fieldset class="admin-field" data-hours-day="<?= h($day) ?>">
-<legend><?= h($dayLabel) ?></legend>
-<?php for ($slot = 1; $slot <= 2; $slot++): ?>
-<div class="admin-inline-media" data-hours-range>
-<label>Beginn <?= $slot ?> <input type="time" data-hours-start></label>
-<label>Ende <?= $slot ?> <input type="time" data-hours-end></label>
-</div>
-<?php endfor; ?>
-</fieldset>
-<?php endforeach; ?>
-<button class="admin-button" type="button" data-hours-insert disabled>Öffnungszeiten einsetzen</button>
-<p class="admin-field-help" data-hours-feedback role="status"></p>
-</details>
-</fieldset>
+<?php require dirname(__DIR__) . '/app/views/admin-opening-hours.php'; ?>
 <?php $toolOptions = \HybridCms\PageBlocks\toolOptions(); ?>
 <?php if ($toolOptions !== []): ?>
 <fieldset class="admin-field admin-field--full" data-tool-link-builder>

@@ -7,6 +7,7 @@ on:
       - 'app/format.php'
       - 'app/accessibility.php'
       - 'app/opening-hours.php'
+      - 'app/views/admin-opening-hours.php'
       - 'app/page-blocks.php'
       - 'public/admin.php'
       - 'public/assets/admin.js'

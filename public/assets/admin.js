@@ -163,24 +163,87 @@ document.querySelectorAll('[data-hours-block-builder]').forEach((builder) => {
     const target = form?.querySelector('#editor-body');
     const format = form?.querySelector('[name="body_format"]');
     const timezone = builder.querySelector('[data-hours-timezone]');
+    const checkedAt = builder.querySelector('[data-hours-checked-at]');
+    const directions = builder.querySelector('[data-hours-directions]');
+    const representation = builder.querySelector('[data-hours-representation]');
     const button = builder.querySelector('[data-hours-insert]');
     const feedback = builder.querySelector('[data-hours-feedback]');
     if (!(target instanceof HTMLTextAreaElement) || !(format instanceof HTMLSelectElement)
-        || !(timezone instanceof HTMLInputElement) || !(button instanceof HTMLButtonElement)
-        || !(feedback instanceof HTMLElement)) {
+        || !(timezone instanceof HTMLInputElement) || !(checkedAt instanceof HTMLInputElement)
+        || !(directions instanceof HTMLTextAreaElement) || !(representation instanceof HTMLTextAreaElement)
+        || !(button instanceof HTMLButtonElement) || !(feedback instanceof HTMLElement)) {
         return;
     }
+
+    const setupRows = (kind, limit) => {
+        const list = builder.querySelector(`[data-hours-${kind}-list]`);
+        const template = builder.querySelector(`template[data-hours-${kind}-template]`);
+        const add = builder.querySelector(`[data-hours-add-${kind}]`);
+        const removeSelector = `[data-hours-remove-${kind}]`;
+        if (!(list instanceof HTMLElement) || !(template instanceof HTMLTemplateElement)
+            || !(add instanceof HTMLButtonElement)) {
+            return false;
+        }
+        const refresh = () => {
+            const rows = list.querySelectorAll(`[data-hours-${kind}-row]`);
+            for (const row of rows) {
+                const remove = row.querySelector(removeSelector);
+                if (remove instanceof HTMLButtonElement) {
+                    remove.disabled = rows.length === 1;
+                }
+            }
+            add.disabled = rows.length >= limit;
+        };
+        add.addEventListener('click', () => {
+            if (list.querySelectorAll(`[data-hours-${kind}-row]`).length < limit) {
+                const row = template.content.firstElementChild?.cloneNode(true);
+                if (row instanceof HTMLElement) {
+                    list.append(row);
+                    refresh();
+                }
+            }
+        });
+        list.addEventListener('click', (event) => {
+            const target = event.target;
+            if (!(target instanceof Element) || !target.closest(removeSelector)) {
+                return;
+            }
+            const row = target.closest(`[data-hours-${kind}-row]`);
+            if (row instanceof HTMLElement && list.querySelectorAll(`[data-hours-${kind}-row]`).length > 1) {
+                row.remove();
+                refresh();
+            }
+        });
+        refresh();
+        return true;
+    };
+    if (!setupRows('closure', 366) || !setupRows('notice', 30)) {
+        return;
+    }
+
     button.disabled = false;
     button.addEventListener('click', () => {
+        const fail = (message, control) => {
+            feedback.textContent = message;
+            control?.focus();
+        };
         if (format.value !== 'structured') {
-            feedback.textContent = 'Bitte zuerst strukturierten Text wählen.';
-            format.focus();
+            fail('Bitte zuerst strukturierten Text wählen.', format);
             return;
         }
         const zone = timezone.value.trim();
         if (!zone) {
-            feedback.textContent = 'Bitte die Zeitzone eintragen.';
-            timezone.focus();
+            fail('Bitte die Zeitzone eintragen.', timezone);
+            return;
+        }
+        try {
+            new Intl.DateTimeFormat('de-DE', { timeZone: zone });
+        } catch {
+            fail('Bitte eine gültige IANA-Zeitzone eintragen.', timezone);
+            return;
+        }
+        if (!checkedAt.value) {
+            fail('Bitte den Stand der letzten Prüfung angeben.', checkedAt);
             return;
         }
         const week = {};
@@ -195,8 +258,7 @@ document.querySelectorAll('[data-hours-block-builder]').forEach((builder) => {
                 }
                 if (!start.value || !end.value || start.value >= end.value
                     || (intervals.length && start.value < intervals[intervals.length - 1][1])) {
-                    feedback.textContent = 'Bitte Beginn und späteres Ende ohne Überschneidung angeben.';
-                    (!start.value ? start : end).focus();
+                    fail('Bitte Beginn und späteres Ende ohne Überschneidung angeben.', !start.value ? start : end);
                     return;
                 }
                 intervals.push([start.value, end.value]);
@@ -206,20 +268,105 @@ document.querySelectorAll('[data-hours-block-builder]').forEach((builder) => {
             }
         }
         if (!Object.keys(week).length) {
-            feedback.textContent = 'Bitte mindestens eine Öffnungszeit eintragen.';
+            fail('Bitte mindestens eine Öffnungszeit eintragen.');
             return;
         }
+
+        const closures = [];
+        const closureDates = new Set();
+        for (const row of builder.querySelectorAll('[data-hours-closure-row]')) {
+            const date = row.querySelector('[data-hours-closure-date]');
+            const reason = row.querySelector('[data-hours-closure-reason]');
+            if (!(date instanceof HTMLInputElement) || !(reason instanceof HTMLInputElement)) {
+                return;
+            }
+            if (!date.value && !reason.value.trim()) {
+                continue;
+            }
+            if (!date.value) {
+                fail('Bitte für jeden Schließtag ein Datum angeben.', date);
+                return;
+            }
+            if (closureDates.has(date.value)) {
+                fail('Ein Schließtag wurde doppelt angegeben.', date);
+                return;
+            }
+            closureDates.add(date.value);
+            closures.push({ date: date.value, reason: reason.value.trim() });
+        }
+
+        const localTimestamp = (local, offset) => {
+            if (!(local instanceof HTMLInputElement) || !(offset instanceof HTMLInputElement)
+                || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(local.value)
+                || !/^(?:Z|[+-](?:0\d|1[0-3]):[0-5]\d|[+-]14:00)$/.test(offset.value.trim())) {
+                return null;
+            }
+            const [date, time] = local.value.split('T');
+            const normalizedTime = time.length === 5 ? `${time}:00` : time;
+            const value = `${date}T${normalizedTime}${offset.value.trim()}`;
+            const instant = Date.parse(value);
+            if (!Number.isFinite(instant)) {
+                return null;
+            }
+            const parts = new Intl.DateTimeFormat('en', {
+                timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit',
+                hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+            }).formatToParts(new Date(instant));
+            const localInZone = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+            const represented = `${localInZone.year}-${localInZone.month}-${localInZone.day}`
+                + `T${localInZone.hour}:${localInZone.minute}:${localInZone.second}`;
+            return represented === `${date}T${normalizedTime}` ? { value, instant } : null;
+        };
+        const notices = [];
+        for (const row of builder.querySelectorAll('[data-hours-notice-row]')) {
+            const from = row.querySelector('[data-hours-notice-from]');
+            const fromOffset = row.querySelector('[data-hours-notice-from-offset]');
+            const until = row.querySelector('[data-hours-notice-until]');
+            const untilOffset = row.querySelector('[data-hours-notice-until-offset]');
+            const text = row.querySelector('[data-hours-notice-text]');
+            if (!(from instanceof HTMLInputElement) || !(fromOffset instanceof HTMLInputElement)
+                || !(until instanceof HTMLInputElement) || !(untilOffset instanceof HTMLInputElement)
+                || !(text instanceof HTMLTextAreaElement)) {
+                return;
+            }
+            if (!from.value && !fromOffset.value && !until.value && !untilOffset.value && !text.value.trim()) {
+                continue;
+            }
+            const start = localTimestamp(from, fromOffset);
+            const end = localTimestamp(until, untilOffset);
+            if (start === null) {
+                fail('Beginn und UTC-Versatz müssen eine gültige Ortszeit in der gewählten Zeitzone bilden.', from);
+                return;
+            }
+            if (end === null) {
+                fail('Ende und UTC-Versatz müssen eine gültige Ortszeit in der gewählten Zeitzone bilden.', until);
+                return;
+            }
+            if (start.instant >= end.instant) {
+                fail('Das Hinweisende muss nach dem Beginn liegen.', until);
+                return;
+            }
+            if (!text.value.trim()) {
+                fail('Bitte den öffentlichen Hinweistext eintragen.', text);
+                return;
+            }
+            notices.push({ from: start.value, until: end.value, text: text.value.trim() });
+        }
+
         if (target.value.split(/\r\n|\r|\n/).reduce(
             (open, line) => line.trim().startsWith('```') ? !open : open, false
         )) {
-            feedback.textContent = 'Bitte zuerst den offenen Codeblock im Text schließen.';
-            target.focus();
+            fail('Bitte zuerst den offenen Codeblock im Text schließen.', target);
             return;
         }
         const join = target.value.trim() ? '\n\n' : '';
-        const value = target.value + join + `:::block opening-hours ${JSON.stringify({ timezone: zone, week })}\n`;
+        const fields = {
+            timezone: zone, week, closures, notices, checked_at: checkedAt.value,
+            directions: directions.value.trim(), representation: representation.value.trim(),
+        };
+        const value = target.value + join + `:::block opening-hours ${JSON.stringify(fields)}\n`;
         if (target.maxLength > 0 && value.length > target.maxLength) {
-            feedback.textContent = 'Der Text ist zu lang für einen weiteren Baustein.';
+            fail('Der Text ist zu lang für einen weiteren Baustein.');
             return;
         }
         target.value = value;
