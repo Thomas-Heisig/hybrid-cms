@@ -117,7 +117,8 @@ function adminShellStart(string $title, string $active, string $siteName, ?strin
 <div class="admin-topbar-actions">
 <span class="admin-avatar" aria-hidden="true"><?= h(adminInitials($siteName)) ?></span>
 <form method="post" action="admin.php" class="admin-logout">
-<?php starter_action('logout'); ?>
+<input type="hidden" name="csrf" value="<?= h(csrfToken()) ?>">
+<input type="hidden" name="action" value="logout">
 <button type="submit">Abmelden</button>
 </form>
 </div>

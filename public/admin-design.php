@@ -122,7 +122,7 @@ if ($saved) { adminAlert('Gestaltungsauswahl gespeichert.', 'success'); }
 <input type="hidden" name="action" value="save">
 <input type="hidden" name="expected" value="<?= h($installed ?? '') ?>">
 <input type="hidden" name="preset" value="<?= h($key) ?>">
-<button type="submit" class="admin-button admin-button-primary">Öffentlich aktivieren <span class="admin-sr-only"><?= h($preset['label']) ?></span></button>
+<button type="submit" class="admin-button admin-button--primary">Öffentlich aktivieren <span class="admin-sr-only"><?= h($preset['label']) ?></span></button>
 </form>
 <?php elseif ($key === $active): ?><p>Aktuell aktiv</p><?php endif; ?>
 <?php else: ?><p>Programmpaket unvollständig: Die CSS-Datei fehlt.</p><?php endif; ?>

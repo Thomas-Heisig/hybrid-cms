@@ -52,7 +52,7 @@ def serve(path, env, options=None):
         port = sock.getsockname()[1]
     command = ["php", "-S", f"127.0.0.1:{port}", "-t", "public"]
     with subprocess.Popen(command, cwd=path, env=dict(env, **(options or {})),
-                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as server:
+                          stdout=subprocess.DEVNULL) as server:
         try:
             base = f"http://127.0.0.1:{port}"
             for _ in range(50):
