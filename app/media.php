@@ -281,12 +281,45 @@ function validateItem(array $item): void
         }
         safeRelativePath($variant['path']);
     }
+    validatePrivateSourceFiles($item, $image);
+}
+
+function validatePrivateSourceFiles(array $item, bool $image): void
+{
+    if (array_key_exists('sourceFiles', $item)) {
+        if (!$image || !is_array($item['sourceFiles']) || !array_is_list($item['sourceFiles']) ||
+            count($item['sourceFiles']) > 500) {
+            throw new StorageException('CMS-09-Quelldateien sind ungültig.');
+        }
+        $names = [];
+        foreach ($item['sourceFiles'] as $source) {
+            if (!is_array($source) || !is_string($source['name'] ?? null) ||
+                safeOriginalName($source['name']) !== $source['name'] || isset($names[$source['name']]) ||
+                !is_string($source['mimeType'] ?? null) ||
+                !in_array($source['mimeType'], ['image/jpeg', 'image/png', 'image/gif', 'image/webp'], true) ||
+                !is_int($source['width'] ?? null) || $source['width'] < 1 ||
+                !is_int($source['height'] ?? null) || $source['height'] < 1 ||
+                !is_string($source['path'] ?? null)) {
+                throw new StorageException('CMS-09-Quelldatei ist ungültig.');
+            }
+            $extension = imageExtension($source['mimeType']);
+            if ($source['path'] !== $item['path'] &&
+                preg_match('~\Amedia/' . $item['storageKey'] . '/source-[a-f0-9]{64}\.' . $extension . '\z~D', $source['path']) !== 1) {
+                throw new StorageException('CMS-09-Quelldateipfad ist ungültig.');
+            }
+            if ($source['path'] === $item['path'] && $source['mimeType'] !== $item['mimeType']) {
+                throw new StorageException('CMS-09-Quelldateityp ist ungültig.');
+            }
+            safeRelativePath($source['path']);
+            $names[$source['name']] = true;
+        }
+    }
 }
 
 /** Single grammar for live media, private storage and streamed ZIP restores. */
 function mediaFilePathParts(string $path): ?array
 {
-    if (!preg_match('~\Amedia/([a-f0-9]{32})/((original|thumbnail|medium|large)\.([a-z0-9]{2,4}))\z~D', $path, $parts)) {
+    if (!preg_match('~\Amedia/([a-f0-9]{32})/((original|thumbnail|medium|large|source-[a-f0-9]{64})\.([a-z0-9]{2,4}))\z~D', $path, $parts)) {
         return null;
     }
     $mime = array_search($parts[4], MEDIA_FILE_TYPES, true);
@@ -302,6 +335,13 @@ function safeRelativePath(string $path): string
         throw new StorageException('CMS-09-Dateipfad ist ungültig.');
     }
     return $path;
+}
+
+function itemFilePaths(array $item): array
+{
+    return array_values(array_unique([
+        $item['path'], ...array_column($item['variants'], 'path'), ...array_column($item['sourceFiles'] ?? [], 'path'),
+    ]));
 }
 
 function allowedMediaFileNames(): array
@@ -601,7 +641,7 @@ function currentLibraryBytes(StarterStorage $store, array $state): int
     $limit = libraryLimit();
     foreach ($state['items'] as $entry) {
         if ($entry['deleted'] ?? false) { continue; }
-        foreach ([$entry['path'], ...array_column($entry['variants'], 'path')] as $path) {
+        foreach (itemFilePaths($entry) as $path) {
             $size = $store->mediaFileSize($path);
             if ($bytes > $limit - $size) {
                 throw new StorageException('Die Medienbibliothek überschreitet ihr Speicherlimit.');
@@ -1102,7 +1142,7 @@ function exportFiles(StarterStorage $store, array $rawState): array
     foreach ($state['items'] as $item) {
         if ($item['deleted']) { continue; }
         $files = [];
-        foreach ([$item['path'], ...array_column($item['variants'], 'path')] as $relative) {
+        foreach (itemFilePaths($item) as $relative) {
             $bytes = $store->readMediaFile($relative);
             if ($total > $limit - strlen($bytes)) {
                 throw new StorageException('CMS-09-Dateien überschreiten das Backup-Limit.');
@@ -1132,7 +1172,7 @@ function validateFileBundle(array $rawState, array $bundle): void
             throw new InvalidArgumentException('CMS-09-Dateiarchiv ist ungültig.');
         }
         $item = $active[$entry['storage_key']];
-        $expectedPaths = [$item['path'], ...array_column($item['variants'], 'path')];
+        $expectedPaths = itemFilePaths($item);
         $expectedNames = array_map('basename', $expectedPaths);
         if (array_diff(array_keys($entry['files']), $expectedNames) !== [] ||
             array_diff($expectedNames, array_keys($entry['files'])) !== []) {
@@ -1203,7 +1243,7 @@ function restoreFilesFromDirectory(
             if (!is_string($sourceKey) || !preg_match('/\A[a-f0-9]{32}\z/D', $sourceKey)) {
                 throw new InvalidArgumentException('CMS-09-ZIP enthält einen ungültigen Speicherschlüssel.');
             }
-            foreach ([$item['path'], ...array_column($item['variants'], 'path')] as $relative) {
+            foreach (itemFilePaths($item) as $relative) {
                 $filename = basename($relative);
                 $sourceDirectory = $directory . DIRECTORY_SEPARATOR . $sourceKey;
                 $sourcePath = $sourceDirectory . DIRECTORY_SEPARATOR . $filename;

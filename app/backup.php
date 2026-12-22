@@ -425,6 +425,12 @@ function rekeyMediaItem(array $item, string $storageKey): array
         $variant['path'] = 'media/' . $storageKey . '/' . basename($variant['path']);
     }
     unset($variant);
+    if (isset($item['sourceFiles'])) {
+        foreach ($item['sourceFiles'] as &$source) {
+            $source['path'] = 'media/' . $storageKey . '/' . basename($source['path']);
+        }
+        unset($source);
+    }
     return $item;
 }
 
