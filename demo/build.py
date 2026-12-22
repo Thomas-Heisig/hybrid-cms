@@ -18,12 +18,13 @@ from xml.etree import ElementTree as ET
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CSS = ("assets/public.css",)
+CSS = ("assets/public.css", "assets/site-design-navigation.css")
 RUNTIME = (
     "app/bootstrap.php", "app/format.php", "app/page-blocks.php", "app/opening-hours.php", "app/visibility.php", "app/content-model.php", "app/chronology.php", "app/research.php",
     "app/local-image-paths.php",
     "app/storage.php", "app/media-storage.php", "app/media.php", "app/library.php",
-    "app/relations.php", "app/plugins.php", "app/design-presets.php", "app/starter.php", "app/preview.php",
+    "app/relations.php", "app/plugins.php", "app/design-presets.php", "app/design-expert.php",
+    "app/views/design-expert-css.php", "app/starter.php", "app/preview.php",
     "app/versions.php", "app/classic-topics.php", "app/classic-pages.php", "app/diff.php", "app/redirects.php",
     "public/index.php", "public/preview.php", "public/structured.php", "public/topics.php",
     *(f"public/{css}" for css in CSS),
@@ -116,13 +117,13 @@ def search_files(base, page_names):
 def export_html(source):
     """Only convert known starter links; fail validation if markup introduces another route."""
     # The static demo has no backend: drop every admin entry point (header nav and footer).
-    require(source.count('<a class="public-nav-admin" href="admin.php">Redaktion</a>') == 1,
+    require(source.count('<a class="public-nav-admin" href="admin.php">Redaktion</a>') == 2,
             "Unerwarteter Redaktionslink in der Kopfzeile.")
     source = source.replace('<a class="public-nav-admin" href="admin.php">Redaktion</a>', "")
     require(source.count('<a href="admin.php">Redaktion</a>') == 1,
             "Unerwarteter Redaktionslink im Fußbereich.")
     source = source.replace('<a href="admin.php">Redaktion</a>', "")
-    require(source.count('<a href="suche">Suche</a>') == 2,
+    require(source.count('<a href="suche">Suche</a>') == 3,
             "Unerwartete Suchlinks in der öffentlichen Ansicht.")
     source = source.replace('<a href="suche">Suche</a>', "")
     # Topic-filtered catalogue pages are not part of the static demo.
@@ -165,7 +166,7 @@ class DemoDocument(HTMLParser):
     ATTRIBUTES = {
         "lang", "charset", "name", "content", "property", "rel", "href", "class", "id",
         "tabindex", "aria-label", "aria-labelledby", "aria-current", "aria-hidden", "data-preview", "data-sticky",
-        "data-sticky-header", "data-sticky-footer", "data-footer-mode", "datetime",
+        "data-sticky-header", "data-sticky-footer", "data-footer-mode", "data-site-design", "datetime",
     }
 
     def __init__(self):

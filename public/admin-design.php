@@ -8,7 +8,8 @@ use HybridCms\Design\DesignPresetException;
 use function HybridCms\Design\environmentKey;
 use function HybridCms\Design\hasStylesheet;
 use function HybridCms\Design\presets;
-use function HybridCms\Design\readInstalledKey;
+use function HybridCms\Design\readInstalledState;
+use function HybridCms\Design\revision;
 use function HybridCms\Design\saveChoice;
 use function HybridCms\Design\validKey;
 
@@ -82,7 +83,8 @@ if ($method === 'POST') {
         if (($_POST['action'] ?? null) !== 'save') {
             throw new DesignPresetException('Unbekannte Aktion.');
         }
-        saveChoice($_POST['preset'] ?? null, $_POST['expected'] ?? null);
+        saveChoice($_POST['preset'] ?? null, $_POST['expected'] ?? null, $_POST['revision'] ?? null,
+            $_POST['design_mode'] ?? 'keep', $_POST);
         $_SESSION['design_preset_saved'] = true;
         redirect('admin-design.php');
     } catch (DesignPresetException $error) {
@@ -97,16 +99,20 @@ if ($method === 'POST') {
 $saved = ($_SESSION['design_preset_saved'] ?? false) === true;
 unset($_SESSION['design_preset_saved']);
 $serverKey = environmentKey($catalogue);
-$installed = null;
+$state = ['preset' => null, 'expert' => []];
 $invalidFile = false;
 try {
-    $installed = readInstalledKey($catalogue);
+    $state = readInstalledState($catalogue);
 } catch (DesignPresetException $error) {
     $invalidFile = true;
     $problem = $problem ?: $error->getMessage();
 }
+$installed = $state['preset'];
 $configured = $serverKey ?? $installed ?? 'standard';
 $active = hasStylesheet($catalogue[$configured]) ? $configured : 'standard';
+
+$requestedEdit = $_GET['bearbeiten'] ?? ($method === 'POST' ? ($_POST['preset'] ?? null) : null);
+$editing = validKey($requestedEdit, $catalogue) ?? $active;
 
 adminShellStart('Gestaltung', 'design-presets', starterStorage()->name());
 adminPageHeader('Gestaltung',
@@ -126,17 +132,62 @@ if ($saved) { adminAlert('Gestaltungsauswahl gespeichert.', 'success'); }
 <?php endif; ?>
 <?php if ($invalidFile): ?><p>Eine unlesbare oder neuere Auswahl wird nicht überschrieben.</p><?php endif; ?>
 </div></section>
+<?php if (hasStylesheet($catalogue[$editing])): ?>
+<section class="admin-card" id="anpassen" aria-labelledby="expert-title">
+<div class="admin-card-body"><h2 id="expert-title"><?= h($catalogue[$editing]['label']) ?> anpassen</h2>
+<p>Farben, Typografie, Abstände und Layout gelten bei Aktivierung für alle öffentlichen Seiten.</p>
+<form method="get" action="admin-design.php" class="admin-form">
+<label class="admin-field"><span>Vorlage für die Experteneinstellungen</span>
+<select name="bearbeiten">
+<?php foreach ($catalogue as $key => $entry): ?>
+<option value="<?= h($key) ?>"<?= $key === $editing ? ' selected' : '' ?>><?= h($entry['label']) ?></option>
+<?php endforeach; ?>
+</select></label>
+<button type="submit" class="admin-button">Einstellungen anzeigen</button>
+</form>
+<p><a href="admin-design.php?vorschau=<?= h($editing) ?>">Vorschau der gespeicherten Werte öffnen</a></p>
+<?php if ($serverKey === null && !$invalidFile): ?>
+<form method="post" action="admin-design.php" class="admin-form">
+<input type="hidden" name="csrf" value="<?= h(csrfToken()) ?>">
+<input type="hidden" name="action" value="save">
+<input type="hidden" name="expected" value="<?= h($installed ?? '') ?>">
+<input type="hidden" name="revision" value="<?= h(revision($state)) ?>">
+<input type="hidden" name="preset" value="<?= h($editing) ?>">
+<input type="hidden" name="enabled" value="1">
+<details class="admin-details"<?= $method === 'POST' ? ' open' : '' ?>>
+<summary>Expert-Einstellungen</summary>
+<div class="admin-details-body">
+<?php
+$expertPreset = $state['expert'][$editing] ?? \HybridCms\DesignExpert\defaults();
+$expertOpenRubrics = false;
+$expertInvalidInput = $method === 'POST' ? $_POST : [];
+require __DIR__ . '/../app/views/design-expert.php';
+?>
+</div></details>
+<label class="admin-field"><span>Beim Aktivieren</span>
+<select name="design_mode">
+<option value="keep">Gespeicherte Einstellungen unverändert lassen</option>
+<option value="custom"<?= ($_POST['design_mode'] ?? null) === 'custom' ? ' selected' : '' ?>>Diese Expert-Einstellungen verwenden</option>
+<option value="builtin">Standardwerte verwenden, eigene Werte behalten</option>
+</select></label>
+<button type="submit" class="admin-button admin-button--primary">Vorlage aktivieren</button>
+</form>
+<?php endif; ?>
+</div></section>
+<?php endif; ?>
 <div class="admin-dashboard-grid">
 <?php foreach ($catalogue as $key => $preset): ?>
 <section class="admin-card" aria-labelledby="design-<?= h($key) ?>">
 <div class="admin-card-body"><h2 id="design-<?= h($key) ?>"><?= h($preset['label']) ?></h2>
 <?php if (hasStylesheet($preset)): ?>
 <p><a class="admin-button" href="admin-design.php?vorschau=<?= h($key) ?>">Vorschau öffnen <span class="admin-sr-only">für <?= h($preset['label']) ?></span></a></p>
+<p><a href="admin-design.php?bearbeiten=<?= h($key) ?>#anpassen">Einstellungen bearbeiten <span class="admin-sr-only">für <?= h($preset['label']) ?></span></a></p>
 <?php if ($serverKey === null && !$invalidFile && $key !== $active): ?>
 <form method="post" action="admin-design.php">
 <input type="hidden" name="csrf" value="<?= h(csrfToken()) ?>">
 <input type="hidden" name="action" value="save">
 <input type="hidden" name="expected" value="<?= h($installed ?? '') ?>">
+<input type="hidden" name="revision" value="<?= h(revision($state)) ?>">
 <input type="hidden" name="preset" value="<?= h($key) ?>">
 <button type="submit" class="admin-button admin-button--primary">Öffentlich aktivieren <span class="admin-sr-only"><?= h($preset['label']) ?></span></button>
 </form>

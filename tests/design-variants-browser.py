@@ -43,6 +43,16 @@ VERIFY_CONTRAST = """() => {
 }"""
 
 
+def visible_navigation_first(page, width):
+    if width > 700:
+        return page.locator(".public-nav a").first
+    details = page.locator(".site-mobile-menu")
+    if details.get_attribute("open") is None:
+        details.locator("summary").press("Enter")
+    assert details.get_attribute("open") is not None
+    return details.locator(".site-mobile-links a").first
+
+
 def visit(browser, base, design, width, height):
     context = browser.new_context(viewport={"width": width, "height": height},
                                   java_script_enabled=False, reduced_motion="reduce")
@@ -59,7 +69,7 @@ def visit(browser, base, design, width, height):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), (design, width)
         assert page.evaluate("getComputedStyle(document.documentElement).scrollBehavior") == "auto"
         assert page.locator(".public-hero").evaluate("(el) => getComputedStyle(el).animationName") == "none"
-        nav_link = page.locator(".public-nav a").first
+        nav_link = visible_navigation_first(page, width)
         assert nav_link.bounding_box()["height"] >= 44
         page.keyboard.press("Tab")
         nav_link.focus()
@@ -86,7 +96,7 @@ def visit(browser, base, design, width, height):
         if width == 320:
             page.emulate_media(forced_colors="active")
             assert page.evaluate("matchMedia('(forced-colors: active)').matches")
-            nav_link = page.locator(".public-nav a").first
+            nav_link = visible_navigation_first(page, width)
             nav_link.focus()
             assert nav_link.evaluate("(el) => getComputedStyle(el).outlineWidth") != "0px"
     finally:

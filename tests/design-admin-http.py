@@ -18,7 +18,8 @@ from urllib.request import build_opener, HTTPCookieProcessor, HTTPRedirectHandle
 
 ROOT = Path(__file__).resolve().parents[1]
 SECRET = "synthetic-design-preset-fixture"
-DESIGNS = ("standard", "klartext", "werkbuch", "pixelgarten", "analogspur", "rahmenmagazin")
+DESIGNS = ("standard", "fantasy", "business", "expert", "modern", "2027-ng",
+           "klartext", "werkbuch", "pixelgarten", "analogspur", "rahmenmagazin")
 FIXTURE = """
 require 'app/starter.php';
 $s = starterStorage();
@@ -129,7 +130,7 @@ def unified_site(site, var, env, config, initial, snapshot):
         assert status == 303 and headers["Location"] == path.lstrip("/")
         assert post(client, base, "ignored", "klartext", "werkbuch")[0] == 405
         public_design(guest, base, "werkbuch")
-        for key in (*DESIGNS, "fantasy", "business", "expert", "modern", "2027-ng"):
+        for key in DESIGNS:
             status, panel, _ = request(client, base, path + "&design_theme=" + key)
             assert status == 200 and '<details class="admin-design-expert" data-design-expert>' in panel
             assert 'href="admin-design.php"' not in panel
@@ -242,6 +243,41 @@ def main():
             assert "Gestaltungsauswahl gespeichert." in page(client, base)
             public_design(guest, base, "klartext")
             assert post(client, base, token, "standard", "werkbuch")[0] == 422
+            assert snapshot() == content_before
+            _, edit, _ = request(client, base, "/admin-design.php?bearbeiten=klartext")
+            assert edit.count("data-design-rubric") == 4
+            revision = re.search(r'name="revision" value="([a-f0-9]{64})"', edit)[1]
+            rubric = edit.split("<summary>Expert-Einstellungen</summary>", 1)[1]
+            values = {name: "#234567" for name in re.findall(r'type="color" name="([^"]+)"', rubric)}
+            values.update({name: maximum for name, maximum in
+                           re.findall(r'type="number" name="([^"]+)"[^>]* max="([0-9]+)"', rubric)})
+            fields = re.findall(r'<select name="([^"]+)">(.*?)</select>', rubric, re.S)
+            values.update({name: re.findall(r'<option value="([^"]+)"', options)[-1]
+                           for name, options in fields if name != "design_mode"})
+            assert len(values) >= 40
+            data = {"action": "save", "expected": "klartext", "revision": revision, "preset": "klartext",
+                    "csrf": token, "design_mode": "custom", "enabled": "1", **values}
+            assert request(client, base, "/admin-design.php", data)[0] == 303
+            state = json.loads(config.read_text())
+            assert state["schema"] == 2 and state["expert"]["klartext"]["advanced"] is True
+            for key, value in values.items():
+                assert str(state["expert"]["klartext"][key]) == value, key
+            assert request(client, base, "/admin-design.php", data)[0] == 422
+            status, styled, _ = request(guest, base, "/index.php?seite=oeffentlich")
+            assert status == 200 and 'data-design-custom="true"' in styled and 'design-settings.css.php' in styled
+            css = request(guest, base, "/design-settings.css.php")
+            assert css[0] == 200 and "#234567" in css[1]
+            preview_css = "/design-settings.css.php?vorschau=klartext"
+            assert request(guest, base, preview_css)[0] == 403
+            assert request(client, base, preview_css)[1] == css[1]
+            for key in ("modern", "klartext"):
+                _, form, _ = request(client, base, "/admin-design.php?bearbeiten=" + key)
+                new_revision = re.search(r'name="revision" value="([a-f0-9]{64})"', form)[1]
+                before = json.loads(config.read_text())["preset"]
+                assert request(client, base, "/admin-design.php", {
+                    "action":"save", "expected":before, "revision":new_revision, "preset":key, "csrf":token,
+                })[0] == 303
+            assert json.loads(config.read_text())["expert"] == state["expert"]
             assert snapshot() == content_before
             future = b'{"schema":2,"preset":"rahmenmagazin"}\n'
             config.write_bytes(future)

@@ -55,6 +55,8 @@ Diese Aufgaben ergänzen die CMS-Nummern. Die zugehörigen Einträge im Funktion
 
 ## Gestaltung: Profile, Seitentypen und Bedienung
 
+- [x] **Gestaltung im gemeinsamen Kern:** Elf neutrale Vorlagen, gemeinsame mobile/desktop Navigation und geschützte Expertenwerte je Vorlage. Inhalte und private Konfiguration bleiben in der jeweiligen Installation. Der statische Demoexport bleibt lesend.
+
 Ein Theme steuert das Aussehen. Ein Seitenprofil entscheidet zusätzlich, welche
 Bausteine und Verhaltensweisen eine Seite braucht. Inhalte und Installationsdaten
 sind davon getrennt. Die erste Abnahme erfolgt mit fiktiven Daten und vergleicht

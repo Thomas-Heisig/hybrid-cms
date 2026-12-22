@@ -34,7 +34,7 @@ function starterTheme(?string $designPreviewKey = null): array
     if ($preset['stylesheet'] !== null && in_array($preset['stylesheet'], $activeStyles, true)) {
         $class = trim($class . ' ' . $preset['class']);
     }
-    return ['class' => $class, 'styles' => $activeStyles];
+    return ['class' => $class, 'styles' => $activeStyles, 'key' => $preset['key']];
 }
 
 function starterThemeStyles(array $styles, ?string $presetCss = null): array
@@ -122,11 +122,12 @@ function starterStickyEnabled(string $key): bool
 }
 
 /** A valid host environment setting overrides the optional site theme adapter. */
-function starterFooterMode(): string
+function starterFooterMode(?array $expert = null): string
 {
     static $mode = null;
     if ($mode === null) {
-        $mode = starterNormalizeFooterMode(getenv('CMS_STICKY_FOOTER')) ?? starterSiteFooterMode();
+        $mode = starterNormalizeFooterMode(getenv('CMS_STICKY_FOOTER'))
+            ?? ($expert['footer_mode'] ?? starterSiteFooterMode());
     }
     return $mode;
 }
@@ -321,6 +322,26 @@ function starterPublicReleaseId(bool $home, ?array $published, bool $isPreview):
         ? $release : null;
 }
 
+/** Render desktop and mobile links from one catalogue. */
+function starterPublicNavigation(bool $home): string
+{
+    $links = [
+        ['index.php', 'Startseite'],
+        ['structured.php', 'Inhalte'],
+        ['structured.php?type=chapter', 'Bibliothek'],
+        ['topics.php', 'Themen'],
+        ['suche', 'Suche'],
+        ['admin.php', 'Redaktion'],
+    ];
+    $html = '';
+    foreach ($links as [$href, $label]) {
+        $current = $home && $href === 'index.php' ? ' aria-current="page"' : '';
+        $class = $href === 'admin.php' ? ' class="public-nav-admin"' : '';
+        $html .= '<a href="' . h($href) . '"' . $class . $current . '>' . h($label) . '</a>';
+    }
+    return $html;
+}
+
 function starterPage(
     string $title,
     bool $schemaHome = false,
@@ -331,12 +352,16 @@ function starterPage(
 {
     $store = starterStorage();
     $name = $store->name();
-    $theme = starterTheme($isPreview ? $designPreviewKey : null);
+    $preview = $isPreview ? $designPreviewKey : null;
+    $theme = starterTheme($preview);
+    $expert = \HybridCms\Design\activeExpert($preview);
+    $portableNavigation = !function_exists('hybridCmsSiteMobileMenu') && !function_exists('hybridCmsSitePrimaryCollectionLinks');
+    $links = $portableNavigation ? starterPublicNavigation($schemaHome) : '';
     $favicon = starterSiteFavicon($store);
     $metadata = $isPreview ? null : starterPageMetadata($name, $schemaHome, $schemaContent);
     $release = starterPublicReleaseId($schemaHome, $schemaContent, $isPreview);
     $stickyHeader = starterStickyEnabled('CMS_STICKY_HEADER');
-    $footerMode = starterFooterMode(); ?>
+    $footerMode = starterFooterMode($expert); ?>
 <!doctype html>
 <html lang="de">
 <head>
@@ -366,14 +391,20 @@ if ($metadata !== null) {
 foreach ($theme['styles'] as $style) {
     echo '<link rel="stylesheet" href="assets/' . h($style) . '">' . PHP_EOL;
 }
+if ($portableNavigation) { echo '<link rel="stylesheet" href="assets/site-design-navigation.css">' . PHP_EOL; }
+if ($expert !== null) {
+    $query = $preview !== null ? '?vorschau=' . rawurlencode($preview) : '';
+    echo '<link rel="stylesheet" href="design-settings.css.php' . h($query) . '">' . PHP_EOL;
+}
 if (function_exists('hybridCmsSiteHead')) { echo hybridCmsSiteHead(); }
 ?>
 </head>
-<body class="theme-stone starter<?= $theme['class'] === '' ? '' : ' ' . h($theme['class']) ?>" data-footer-mode="<?= h($footerMode) ?>"<?= $isPreview ? ' data-preview="true"' : '' ?><?= $stickyHeader ? ' data-sticky-header="true"' : '' ?><?= $footerMode === 'sticky' ? ' data-sticky-footer="true"' : '' ?><?= function_exists('hybridCmsSiteBodyAttributes') ? hybridCmsSiteBodyAttributes() : '' ?>>
+<body class="theme-stone starter<?= $theme['class'] === '' ? '' : ' ' . h($theme['class']) ?>" data-footer-mode="<?= h($footerMode) ?>"<?= $isPreview ? ' data-preview="true"' : '' ?><?= $stickyHeader ? ' data-sticky-header="true"' : '' ?><?= $footerMode === 'sticky' ? ' data-sticky-footer="true"' : '' ?><?= function_exists('hybridCmsSiteBodyAttributes') ? hybridCmsSiteBodyAttributes() : ' data-site-design="' . h($theme['key']) . '"' ?><?= $expert !== null ? ' data-design-custom="true"' : '' ?>>
 <a class="skip" href="#inhalt">Zum Inhalt springen</a>
 <header class="header"<?= $stickyHeader ? ' data-sticky="true"' : '' ?>>
 <a class="brand" href="index.php"><?= h($name) ?></a>
 <nav class="public-nav" aria-label="Öffentliche Bereiche">
+<?php if ($portableNavigation) { echo $links; } else { ?>
 <a href="index.php"<?= $schemaHome ? ' aria-current="page"' : '' ?>>Startseite</a>
 <?php if (function_exists('hybridCmsSitePrimaryCollectionLinks')) { echo hybridCmsSitePrimaryCollectionLinks(); } else { ?>
 <a href="structured.php">Inhalte</a>
@@ -382,8 +413,12 @@ if (function_exists('hybridCmsSiteHead')) { echo hybridCmsSiteHead(); }
 <a href="topics.php">Themen</a>
 <a href="suche">Suche</a>
 <a class="public-nav-admin" href="admin.php">Redaktion</a>
+<?php } ?>
 </nav>
-<?php if (function_exists('hybridCmsSiteMobileMenu')) { echo hybridCmsSiteMobileMenu($schemaHome); } ?>
+<?php if ($portableNavigation) { ?>
+<details class="site-mobile-menu"><summary>Menü</summary>
+<nav class="site-mobile-links" aria-label="Öffentliche Bereiche"><?= $links ?></nav></details>
+<?php } elseif (function_exists('hybridCmsSiteMobileMenu')) { echo hybridCmsSiteMobileMenu($schemaHome); } ?>
 </header>
 <main id="inhalt" class="starter-main" tabindex="-1">
 <?php if ($isPreview) {
