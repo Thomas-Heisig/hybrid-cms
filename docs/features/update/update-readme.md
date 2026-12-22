@@ -104,6 +104,5 @@ Absichtliche Abweichungen abgeleiteter Websites werden nicht durch diesen
 neutralen Installer ersetzt. Ein abgeleitetes CMS-Projekt kann weiterhin
 seinen festgelegten Basiscommit über
 `UpdateChecker::checkPinnedUpstream($baseline)` mit dem festen öffentlichen
-`main` vergleichen. Für Gandrikesarde bleiben Projektpaket, angepasste
-Dateien und ein passender Release-Wechsel separat, bis der Projektadapter
-selbst für atomare Releases eingerichtet und verifiziert ist.
+`main` vergleichen. Projektpakete und der Release-Wechsel einer Installation bleiben separat
+und benötigen einen eigenen, geprüften Auslieferungs- und Rücknahmeweg.

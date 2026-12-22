@@ -1,6 +1,6 @@
 # Inhaltsupdates prüfen und als Entwürfe übernehmen
 
-Der Einstieg liegt in der Redaktion unter **Inhaltsupdates**. In Gandrikesarde führt auch **Betrieb & Sicherung → Inhaltspakete prüfen** dorthin. Ein Inhaltsupdate ist weder ein Programmupdate noch eine Wiederherstellung.
+Der Einstieg liegt in der Redaktion unter **Inhaltsupdates**. Ein Inhaltsupdate ist weder ein Programmupdate noch eine Wiederherstellung.
 
 In der angemeldeten Redaktion **Inhaltsupdates** unter `admin-content-update.php` öffnen. **Neue Beiträge als Entwürfe anlegen** lädt mit einem Klick genau das freigegebene GitHub-Paket und übernimmt nur freie Adressen. **Nur prüfen** zeigt eine unverbindliche Vorschau. Sehr wichtig: Bestehende Beiträge, auch zurückgezogene oder nur intern gespeicherte, sowie geschützte Adressen (strukturierte Beiträge und bekannte Weiterleitungen) werden übersprungen. Nichts wird veröffentlicht, überschrieben, zurückgezogen oder gelöscht.
 
