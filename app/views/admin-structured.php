@@ -206,11 +206,11 @@ Derzeit ist keine Fassung öffentlich.
 <details class="admin-details admin-field admin-field--full"<?= array_filter($structuredValues['research_form'] ?? []) !== [] ? ' open' : '' ?>>
 <summary>Forschung und Kennzahlen (optional)</summary>
 <fieldset class="admin-details-body"><legend class="admin-sr-only">Felder für Forschung und Kennzahlen</legend>
-<p class="admin-field-help">Ist-Wert mit Stichtag und Modellprojektion mit Zieldatum getrennt erfassen. Beide Werte verwenden die gleiche Einheit. Ohne Beleg keine Zahl erfinden. Quellen und Kennungen können ohne Kennzahl gepflegt werden.</p>
+<p class="admin-field-help">Ist-Wert mit Stichtag und Modellprojektion mit Zieldatum getrennt erfassen. Beide Werte verwenden die gleiche Einheit. Ohne Beleg keine Zahl erfinden. Quellen und Kennungen können ohne Kennzahl gepflegt werden. Historische Nachweise trennen belegte Feststellungen, Überlieferung und Interpretation. Fundstelle und tatsächlich erfolgtes Prüfdatum angeben; keine Bildrechte aus Quellen ableiten.</p>
 <?php $research = ($structuredValues['research_form'] ?? []) + \HybridCms\Research\defaultFields(); ?>
 <?php foreach (\HybridCms\Research\FIELDS as $name => $limit): ?>
 <label class="admin-field"><span><?= h(\HybridCms\Research\LABELS[$name]) ?></span>
-<?php if (in_array($name, ['method','source'], true)): ?>
+<?php if (in_array($name, ['method','source','findings','transmission','interpretation'], true)): ?>
 <textarea name="research_<?= h($name) ?>" rows="3" maxlength="<?= $limit ?>"><?= h($research[$name]) ?></textarea>
 <?php else: ?>
 <input name="research_<?= h($name) ?>" value="<?= h($research[$name]) ?>" maxlength="<?= $limit ?>"<?= in_array($name, ['observed','projection'], true) ? ' inputmode="decimal"' : '' ?>>
