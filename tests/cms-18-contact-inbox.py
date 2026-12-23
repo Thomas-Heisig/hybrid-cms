@@ -78,9 +78,11 @@ def run(php, backend):
                   "Message unavailable or unsafe HTML")
             forbidden = guest.request(ADMIN)
             check(forbidden[0] == 403 and MARKER not in forbidden[1], "Guest received inbox contents")
-            for route in ["index.php", "content-api-v1.php", "suche.php?q=" + MARKER, "structured.php", "chronologie.php"]:
+            for route in ["index.php", "content-api-v1.php", "suche.php?q=SyntheticContactOnly", "structured.php", "chronologie.php"]:
                 response = guest.request(route)
                 check(response[0] == 200 and MARKER not in response[1] and EMAIL not in response[1], "Public leak at " + route)
+            search = guest.request("suche.php?q=SyntheticContactOnly")
+            check("0 Treffer" in search[1], "Contact message was indexed as a search hit")
             backup = cli(site, env, php, ["bin/export-backup.php"])
             check(MARKER not in backup and EMAIL not in backup and "contact-inbox.json" not in backup, "Backup leaked contact data")
             for _ in range(4):
