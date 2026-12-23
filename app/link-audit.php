@@ -340,6 +340,11 @@ function inspectRoute(StarterStorage $store, string $address, array $redirects, 
             ? result('broken', 'Keine veröffentlichten rechtlichen Dokumente vorhanden.')
             : result('ok', 'Öffentliche Übersicht rechtlicher Dokumente.');
     }
+    if ($path === '/contact.php') {
+        return \HybridCms\ContactInbox\available()
+            ? result('ok', 'Öffentliches Kontaktformular.')
+            : result('broken', 'Kontaktformular deaktiviert.');
+    }
     if ($path === '/admin.php' && $rawQuery === '') {
         return result('skipped', 'Absichtlich geschützter Redaktionseinstieg.');
     }
