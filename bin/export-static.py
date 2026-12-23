@@ -121,7 +121,7 @@ class Release:
             name = "assets/design-settings.css"
             require(not re.search(rb"url\s*\(|@import\b|@font-face\b", data, re.I),
                     "Experten-CSS enthält weitere Ressourcen.")
-        elif STYLESHEET.fullmatch(path):
+        elif STYLESHEET.fullmatch(path) and path not in {"assets/admin.css"}:
             original = ROOT / "public" / path
             require(original.is_file() and original.resolve() == original and original.stat().st_size <= MAX_RESOURCE,
                     "Stylesheet fehlt oder ist nicht regulär.")

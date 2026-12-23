@@ -46,8 +46,9 @@ function exportStaticLocalImage(string $relative): void
 {
     require_once __DIR__ . '/../app/starter.php';
     if (!\HybridCms\LocalImages\accepts($relative)) { exit(3); }
-    $root = realpath(__DIR__ . '/../public');
-    if ($root === false) { exit(3); }
+    $expectedRoot = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'public';
+    $root = realpath($expectedRoot);
+    if ($root === false || $root !== $expectedRoot || is_link($expectedRoot)) { exit(3); }
     $path = $root . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relative);
     if (!starterRegularLocalFile($path) || filesize($path) > \HybridCms\Media\MAX_UPLOAD_BYTES) {
         exit(3);
@@ -76,7 +77,9 @@ function exportStaticRender(string $route, string $query): void
             exit(3);
         }
     });
-    require __DIR__ . '/../public/' . $route;
+    $script = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'public' . DIRECTORY_SEPARATOR . $route;
+    if (!is_file($script) || is_link($script) || realpath($script) !== $script) { exit(3); }
+    require $script;
 }
 
 try {

@@ -11,6 +11,11 @@ permissions:
 
 jobs:
   export:
+    name: CMS-16 / ${{ matrix.backend }}
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [json, sqlite]
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
@@ -25,4 +30,4 @@ jobs:
       - name: Check CLI and execute isolated real-data-shaped fixture
         run: |
           php -l bin/static-export-source.php
-          python3 tests/cms-16-static-export.py
+          python3 tests/cms-16-static-export.py --backend "${{ matrix.backend }}"

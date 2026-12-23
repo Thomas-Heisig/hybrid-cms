@@ -74,13 +74,21 @@ class Document(HTMLParser):
             self.og.append(attrs["content"])
 
 
-def test(root):
+def test(root, backend):
     site = root / "site"
     for folder in ("app","bin","public","config","demo"):
         shutil.copytree(ROOT / folder, site / folder)
     (site / "var").mkdir()
     (site / ".synthetic-demo").touch()
-    run("php", str(site / "demo/seed.php"), str(site), cwd=site)
+    seed = site / "demo/seed.php"
+    if backend == "sqlite":
+        content = seed.read_text()
+        assert "starterSetup('Hybrid CMS · Demo','json');" in content
+        content = content.replace("starterSetup('Hybrid CMS · Demo','json');", "starterSetup('Hybrid CMS · Demo','sqlite');")
+        # Only the existing JSON demo's final normalization is backend-specific.
+        content = content.split("// The catalogue orders public snapshots")[0]
+        seed.write_text(content)
+    run("php", str(seed), str(site), cwd=site)
     (site / "var/private.txt").write_text("PRIVATE_STORAGE_SECRET")
     (site / "private.php").write_text("<?php echo 'PRIVATE_STORAGE_SECRET';")
     # Use PHP-GD to create a valid fixture rather than relying on platform PNG encoders.
@@ -90,7 +98,8 @@ def test(root):
     (image_dir / "unreferenziert.png").write_bytes(PNG)
     (site / "fixture.php").write_text(FIXTURE)
     run("php", str(site / "fixture.php"), cwd=site)
-    snapshot = (site / "var/content.json").read_bytes()
+    storage_file = site / ("var/content.json" if backend == "json" else "var/site.sqlite")
+    snapshot = storage_file.read_bytes()
     exported = []
     for name in ("first", "second"):
         target = root / name
@@ -99,7 +108,7 @@ def test(root):
         exported.append(files)
     assert exported[0] == exported[1], "Different files across identical builds."
     files = exported[0]
-    assert (site / "var/content.json").read_bytes() == snapshot
+    assert storage_file.read_bytes() == snapshot
     assert "seite-medien-freigabe.html" in files
     assert "assets/images/beispiel.png" in files
     assert "media/1-medium.png" in files
@@ -185,8 +194,9 @@ def python_only(root):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--python-only", action="store_true")
+    parser.add_argument("--backend", choices=("json","sqlite"), default="json")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="cms16-") as directory:
         python_only(Path(directory))
         if not args.python_only:
-            test(Path(directory))
+            test(Path(directory), args.backend)
