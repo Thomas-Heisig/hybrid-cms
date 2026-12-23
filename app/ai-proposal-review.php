@@ -12,6 +12,38 @@ const REVIEW_LIFETIME = 900;
 
 final class ProposalReviewException extends InvalidArgumentException {}
 
+/**
+ * The hook is a trusted local site adapter, never a request parameter. It must
+ * authenticate the delegated session and check its edit permission itself.
+ */
+function accessContext(StarterStorage $store, bool $owner): ?array
+{
+    if ($owner) {
+        $version = $_SESSION['password_version'] ?? null;
+        return is_string($version) && $version !== ''
+            ? ['actor'=>'admin', 'credential'=>hash('sha256', "owner\0" . $version)]
+            : null;
+    }
+    if (!function_exists('hybridCmsSiteProposalContext')) {
+        return null;
+    }
+    $context = \hybridCmsSiteProposalContext($store);
+    if (!is_array($context)) {
+        return null;
+    }
+    foreach (['account','credential_version','actor'] as $field) {
+        $value = $context[$field] ?? null;
+        if (!is_string($value) || $value === '' || strlen($value) > 180
+            || trim($value) !== $value || preg_match('/\A[^\p{C}\p{Zl}\p{Zp}]+\z/uD', $value) !== 1) {
+            return null;
+        }
+    }
+    return [
+        'actor'=>$context['actor'],
+        'credential'=>hash('sha256', "delegated\0" . $context['account'] . "\0" . $context['credential_version']),
+    ];
+}
+
 function inputText(array $input, string $key, int $max, bool $required = true): string
 {
     $value = $input[$key] ?? '';

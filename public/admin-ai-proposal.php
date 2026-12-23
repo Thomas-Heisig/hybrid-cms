@@ -8,9 +8,17 @@ require_once __DIR__ . '/../app/ai-proposal-review.php';
 use HybridCms\ProposalReview\ProposalReviewException;
 use const HybridCms\ProposalReview\SESSION_KEY;
 use function HybridCms\ProposalReview\accept;
+use function HybridCms\ProposalReview\accessContext;
 use function HybridCms\ProposalReview\currentReview;
 use function HybridCms\ProposalReview\draft;
 use function HybridCms\ProposalReview\stage;
+
+// An optional fixed local site adapter may authenticate delegated editors.
+$siteProposalAdapter = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'app' . DIRECTORY_SEPARATOR . 'site-proposal-access.php';
+if (starterRegularLocalFile($siteProposalAdapter)) {
+    require_once $siteProposalAdapter;
+}
+unset($siteProposalAdapter);
 
 starterHeaders(true);
 header('Content-Type: text/html; charset=UTF-8');
@@ -27,20 +35,14 @@ function proposalRouteMethod(): string
     return $method;
 }
 
-function proposalReviewActor(): string
-{
-    // Neutral core uses the same authenticated owner as the classic editor.
-    // A site adapter may replace the route only if it preserves the same review/CSRF contract.
-    return 'admin';
-}
-
-function proposalPost(StarterStorage $store, ?array $review, string $credential): void
+/** An audit failure cannot undo the native draft write; report its ID without offering a second acceptance. */
+function proposalPost(StarterStorage $store, ?array $review, array $context): ?int
 {
     checkCsrf();
     $action = $_POST['action'] ?? null;
     if ($action === 'review') {
         unset($_SESSION[SESSION_KEY]);
-        $_SESSION[SESSION_KEY] = stage($_POST, $credential, time());
+        $_SESSION[SESSION_KEY] = stage($_POST, $context['credential'], time());
         redirect('admin-ai-proposal.php');
     }
     if ($action === 'discard') {
@@ -49,8 +51,16 @@ function proposalPost(StarterStorage $store, ?array $review, string $credential)
     }
     if ($action === 'accept' && $review !== null) {
         $id = accept($store, $review, $_POST['review_token'] ?? null,
-            $_POST['confirm'] ?? null, proposalReviewActor());
+            $_POST['confirm'] ?? null, $context['actor']);
         unset($_SESSION[SESSION_KEY]);
+        if (function_exists('hybridCmsSiteProposalAudit')) {
+            try {
+                hybridCmsSiteProposalAudit($store, $id, $review['proposal']['slug'], $context['actor']);
+            } catch (Throwable $error) {
+                error_log('CMS-19 draft audit failed: ' . get_class($error));
+                return $id;
+            }
+        }
         redirect('admin.php?bearbeiten=' . $id);
     }
     throw new ProposalReviewException('Die Aktion ist ungültig oder die Prüfung ist abgelaufen. Bitte erneut vorbereiten.');
@@ -140,21 +150,28 @@ try {
     $authenticated = starterAuthenticated();
     // PHP's session cache limiter can replace the earlier cache header.
     header('Cache-Control: no-store');
-    if (!$authenticated) {
+    $store = starterStorage();
+    $context = accessContext($store, $authenticated);
+    if ($context === null) {
         unset($_SESSION[SESSION_KEY]);
         http_response_code(403);
         exit('Bitte zuerst in der CMS-Redaktion anmelden.');
     }
-    $credential = $_SESSION['password_version'];
-    $store = starterStorage();
+    $credential = $context['credential'];
     $review = currentReview($_SESSION[SESSION_KEY] ?? null, $credential, time());
     if ($review === null) {
         unset($_SESSION[SESSION_KEY]);
     }
     $problem = '';
+    $auditFailedId = null;
     if ($method === 'POST') {
         try {
-            proposalPost($store, $review, $credential);
+            $auditFailedId = proposalPost($store, $review, $context);
+            if ($auditFailedId !== null) {
+                http_response_code(503);
+                $review = null;
+                $problem = 'Der private Entwurf wurde gespeichert, aber der zusätzliche Audit-Eintrag konnte nicht geschrieben werden.';
+            }
         } catch (ProposalReviewException | StorageValidationException $error) {
             http_response_code(422);
             $problem = $error->getMessage();
@@ -168,10 +185,14 @@ try {
     if ($problem !== '') {
         adminAlert($problem);
     }
-    if ($review !== null) {
-        proposalRenderReview($review);
+    if ($auditFailedId !== null) {
+        echo '<p><a href="admin.php?bearbeiten=' . (int)$auditFailedId . '">Gespeicherten Entwurf öffnen</a></p>';
+    } else {
+        if ($review !== null) {
+            proposalRenderReview($review);
+        }
+        proposalRenderForm($values);
     }
-    proposalRenderForm($values);
     adminShellEnd();
 } catch (Throwable $error) {
     // Never log the input or proposal content.
