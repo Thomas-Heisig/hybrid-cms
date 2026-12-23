@@ -166,6 +166,8 @@ function starterHeaders(bool $admin = false): void
     header('Cache-Control: no-store');
     if ($admin) {
         header('X-Robots-Tag: noindex, nofollow');
+    } elseif (function_exists('hybridCmsSiteGuardPublicRoute')) {
+        hybridCmsSiteGuardPublicRoute();
     }
 }
 
@@ -358,6 +360,13 @@ function starterPage(
 {
     $store = starterStorage();
     $name = $store->name();
+    $routeIntro = !$schemaHome && !$isPreview && $schemaContent === null
+        && function_exists('hybridCmsSitePublicRouteIntro') ? hybridCmsSitePublicRouteIntro($store) : null;
+    if (is_array($routeIntro)) {
+        $title = (string) $routeIntro['title'];
+    }
+    $GLOBALS['starterFallbackBreadcrumb'] = !$schemaHome && !$isPreview
+        ? [['label' => 'Startseite', 'href' => 'index.php'], ['label' => $title]] : [];
     $preview = $isPreview ? $designPreviewKey : null;
     $theme = starterTheme($preview);
     $expert = \HybridCms\Design\activeExpert($preview);
@@ -438,7 +447,21 @@ if (function_exists('hybridCmsSiteHead')) { echo hybridCmsSiteHead(); }
 <?php
     if (!$isPreview) {
         echo \HybridCms\Plugins\renderSlot('public.main.before');
+        if (is_array($routeIntro)) {
+            starterRenderPublicRouteIntro($routeIntro);
+        }
     }
+}
+
+/** Render only the already-published page projection supplied by a site adapter. */
+function starterRenderPublicRouteIntro(array $page): void
+{
+    echo '<section class="public-section public-route-intro" aria-label="' . h((string)$page['title']) . '">';
+    echo '<h2>' . h((string)$page['title']) . '</h2>';
+    if (($page['excerpt'] ?? '') !== '') {
+        echo '<p class="lead">' . h((string)$page['excerpt']) . '</p>';
+    }
+    echo '<div class="article-body">' . renderBody((string)$page['body'], (string)($page['body_format'] ?? 'plain')) . '</div></section>';
 }
 
 /** The same article presentation is used for public and private views. */
@@ -448,13 +471,15 @@ function starterBreadcrumb(array $items): void
     if ($items === []) {
         return;
     }
+    $GLOBALS['starterFallbackBreadcrumb'] = [];
     echo '<nav class="public-breadcrumb" aria-label="Brotkrumen"><ol>';
     foreach ($items as $index => $item) {
         $label = h($item['label']);
         echo '<li>';
         if ($index === array_key_last($items)) {
             echo '<span aria-current="page">' . $label . '</span>';
-        } elseif (isset($item['href'])) {
+        } elseif (isset($item['href']) && (!function_exists('hybridCmsSitePublicRouteHrefVisible')
+            || hybridCmsSitePublicRouteHrefVisible($item['href'], starterStorage()))) {
             echo '<a href="' . h($item['href']) . '">' . $label . '</a>';
         } else {
             echo '<span>' . $label . '</span>';
@@ -515,6 +540,7 @@ function starterEnd(): void
     $navigation = function_exists('hybridCmsSiteFooterLinks')
         ? hybridCmsSiteFooterLinks()
         : '<a href="index.php">Startseite</a><a href="structured.php">Inhalte</a><a href="topics.php">Themen</a><a href="suche">Suche</a>' . $legalLink . $contactLink . '<a href="admin.php">Redaktion</a>';
+    starterBreadcrumb($GLOBALS['starterFallbackBreadcrumb'] ?? []);
     echo '</main><footer class="starter-footer" data-footer-mode="' . h($footerMode) . '"' . $legacySticky . '><span class="starter-footer-brand">' . h(starterStorage()->name()) . '</span>' . $navigation . \HybridCms\Plugins\renderSlot('public.footer.note') . '<span class="starter-footer-note">Öffentliche Ansicht · Entwürfe bleiben privat</span></footer></body></html>';
 }
 
