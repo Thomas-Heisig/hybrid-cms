@@ -101,6 +101,8 @@ if (\\HybridCms\\ProposalReview\\currentReview($review,'valid-session',101) === 
             check(guest.request(ROUTE, {"action":"review"})[0] == 403, "Guest may create review")
             editor = Browser(address)
             editor.sign_in(password)
+            menu = editor.request("admin.php")
+            check('href="admin-ai-proposal.php"' in menu[1], "Proposal route missing from administration menu")
             page = editor.request(ROUTE)
             check(page[0] == 200 and "noindex" in page[2].get("X-Robots-Tag", "")
                   and page[2].get("Cache-Control") == "no-store", "Missing private editor headers")
