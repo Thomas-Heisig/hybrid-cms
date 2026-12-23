@@ -49,3 +49,7 @@ Der Speicherwechsel ist eine **Offline-Wartung**: Vorher Webzugriffe und Hinterg
 
 Ein Export ohne private Inhalte enthält nur aktuell öffentliche Texte, strukturierte Inhalte und deren Beziehungen sowie passende Redirects. Für die Funktionsfähigkeit nötige öffentliche Fassungen bleiben enthalten. Bei vollständigen Exporten ohne Fassungsverlauf bleiben zusätzlich die Bezugsfassungen vorhandener Arbeitsentwürfe erhalten.
 Erweiterungs- und Rechnerzustand werden nur bei einem vollständig ausgewählten Backup exportiert, nicht bei Teilsicherungen.
+
+## Redaktionelles Erstveröffentlichungsdatum sichern
+
+Das optionale Datumsfeld gehört ausschließlich zum nativen Revisionssnapshot (einschließlich Arbeitsentwurf und veröffentlichter Fassung). Es erfordert keine neue SQL-Spalte und bleibt beim Wechsel JSON/SQLite/MariaDB sowie im Export, Vollbackup und Import erhalten. Veröffentlichungsbezogene Exporte nehmen nur das veröffentlichte Datum mit; ältere Backups ohne dieses Feld bleiben gültig. Ein ungültiges oder typfremdes Kalenderdatum im Backup wird abgelehnt.

@@ -102,9 +102,11 @@ def fixture(root, sessions, env, php, password):
                                                "Synthetic original draft", "draft"))
         editor = page[2].get("Location", "")
         check(page[0] == 303 and editor.startswith("admin.php?bearbeiten="), "Cannot create original CMS06 fixture")
-        published = admin.request(editor, save(admin.editor(editor), PUBLIC, SLUG, "Visible synthetic body", "published"))
+        published = admin.request(editor, {**save(admin.editor(editor), PUBLIC, SLUG, "Visible synthetic body", "published"),
+                                           "editorial_publication_date": "1984-02-29"})
         check(published[0] == 303, "Cannot publish the fixture's second revision")
-        changed = admin.request(editor, save(admin.editor(editor), PRIVATE, "private-edit-address", "Private revised text", "draft"))
+        changed = admin.request(editor, {**save(admin.editor(editor), PRIVATE, "private-edit-address", "Private revised text", "draft"),
+                                         "editorial_publication_date": "1992-03-01"})
         check(changed[0] == 303, "Cannot store the private edit of an already published record")
         alone = admin.request("admin.php", save(admin.editor(), CHILD_ONLY, "private-standalone", "Private separate body", "draft"))
         check(alone[0] == 303, "Cannot create standalone draft")
@@ -122,6 +124,8 @@ def assert_visible(guest):
     article = guest.request("index.php?seite=" + SLUG)
     check(article[0] == 200 and PUBLIC in article[1], "Latest public revision was lost")
     check(all(marker not in article[1] for marker in MARKERS), "A private edit escaped into public HTML")
+    check('datetime="1984-02-29"' in article[1] and "1992-03-01" not in article[1],
+          "Public editorial publication date was lost or private date leaked")
     check(guest.request("index.php?seite=private-edit-address")[0] == 404, "Private address became public")
     check(guest.request("index.php?seite=private-standalone")[0] == 404, "Private record became public")
     redirects = guest.request("index.php?seite=legacy-backup")
@@ -155,6 +159,8 @@ def assert_scope_exports(admin, guest):
     row = data["content"][0]
     check(row["slug"] == SLUG and row["title"] == PUBLIC and row["published_version_id"] == data["versions"][0]["id"],
           "Public-only export used the private editor projection")
+    check(data["versions"][0]["snapshot"]["editorial_publication_date"] == "1984-02-29"
+          and "1992-03-01" not in response[1], "Public-only backup leaked the draft date")
     no_history = json.loads(admin_export(admin, backup_contents="1", backup_drafts="1")[1])["data"]
     check(len(no_history["versions"]) == 3 and len(no_history["working_drafts"]) == 2,
           "Export without history dropped needed publication or editor base versions")
@@ -184,6 +190,11 @@ def assert_portable(backup):
     check({row["content_id"] for row in data["working_drafts"]} == {row["id"] for row in data["content"]}
           and all(isinstance(row["snapshot"], dict) for row in data["working_drafts"]),
           "Working drafts are not in the portable format")
+    public_classic = next(v for v in data["versions"] if v["published"] and v["snapshot"]["slug"] == SLUG)
+    working_classic = next(v for v in data["working_drafts"] if v["content_id"] == public_classic["content_id"])
+    check(public_classic["snapshot"]["editorial_publication_date"] == "1984-02-29"
+          and working_classic["snapshot"]["editorial_publication_date"] == "1992-03-01",
+          "Portable backup lost the independent editorial dates")
     working = next(row for row in data["structured_content"] if row["slug"] == "shared-reference")
     pinned = next(v for v in data["structured_versions"] if v["id"] == working["published_version_id"])
     check(working["status"] == "draft" and STRUCTURED_PRIVATE in working["body"]
@@ -203,6 +214,8 @@ def verify_restore_version(admin, item_id, backup):
                                      "version_id":public["id"], "expected_version":row["version"]})
     check(result[0] == 303 and admin.editor(editor)["version"] == row["version"] + 1,
           "The working-draft snapshot after import no longer compares/restores correctly")
+    check('name="editorial_publication_date" value="1984-02-29"' in admin.request(editor)[1],
+          "Restored version lost its original editorial publication date")
 
 
 def assert_binary_zip_roundtrip(root, env, php):

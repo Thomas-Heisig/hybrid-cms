@@ -44,3 +44,7 @@ Der Einzelabruf liefert `{"version":1,"item":{...}}`. HEAD liefert nur Antworthe
 ## Tests
 
 `python3 tests/content-api.py json sqlite` prüft die HTTP-Schnittstelle mit synthetischen Inhalten. Für `mysql` ausschließlich ein eigenes, leer bereitgestelltes Testschema und die im Haupt-README beschriebenen SQL-Umgebungsvariablen verwenden. Die Tests schreiben Testdaten in das gewählte Schema und löschen keine bestehenden Tabellen. GitHub CI führt alle drei Varianten mit einer temporären MariaDB aus.
+
+### Redaktionelle Erstveröffentlichung
+
+Klassische Inhalte können optional das zusätzliche Feld `editorial_publication_date` (`YYYY-MM-DD`) enthalten. Es bezeichnet ein im veröffentlichten CMS-Datensatz tatsächlich hinterlegtes Erstveröffentlichungsdatum, **nicht** den technischen Freigabezeitpunkt. Fehlt das Datum oder wurde es entfernt, bleibt das Feld in der API aus. Entwurfsdaten erscheinen weder im Einzelabruf noch in der Liste. Die übrigen Felder und die API-Version bleiben unverändert.

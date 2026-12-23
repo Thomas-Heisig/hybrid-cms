@@ -48,4 +48,21 @@ checkCms04(\HybridCms\Versions\normalizeSnapshot($assigned)['classic_parent_page
 checkCms04(isset(\HybridCms\Diff\diffVersions($before, $assigned)['changes']['classic_parent_pages']),
     'Änderungen an der Seitenzuordnung erscheinen im Fassungsvergleich.');
 
+$dated = $before + ['editorial_publication_date'=>'1984-02-29'];
+checkCms04(\HybridCms\Versions\normalizeSnapshot($dated)['editorial_publication_date'] === '1984-02-29',
+    'Das redaktionelle Datum bleibt in der Fassung.');
+checkCms04(\HybridCms\Diff\diffVersions($before, $dated)['changes']['editorial_publication_date']['after'] === '1984-02-29',
+    'Datumsänderungen erscheinen im Fassungsvergleich.');
+checkCms04(\HybridCms\ClassicMetadata\submitted([], $dated) === ['editorial_publication_date'=>'1984-02-29'],
+    'Alte Formulare behalten das redaktionelle Datum.');
+checkCms04(\HybridCms\ClassicMetadata\submitted(['editorial_publication_date'=>''], $dated) === ['editorial_publication_date'=>''],
+    'Ein Datum kann ausdrücklich entfernt werden.');
+checkCms04(\HybridCms\ClassicMetadata\submitted(['editorial_publication_date'=>''], []) === [],
+    'Leere neue Eingaben erfinden kein Datum.');
+foreach (['1983-02-29','1984-13-01','1984-2-29','0000-01-01', ['1984-02-29'], 19840229] as $invalidDate) {
+    try {
+        \HybridCms\Versions\normalizeSnapshot(['editorial_publication_date'=>$invalidDate]);
+        throw new LogicException('Ungültiges Datum akzeptiert.');
+    } catch (InvalidArgumentException) {}
+}
 fwrite(STDOUT, "PASS CMS-04: structured diff and snapshot normalization\n");

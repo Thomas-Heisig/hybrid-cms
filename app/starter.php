@@ -267,12 +267,14 @@ function starterClassicMetadata(string $base, string $slug, string $title, strin
     $url = $base . 'index.php?seite=' . rawurlencode($slug);
     if ($type === 'post') {
         $data = ['@type'=>'Article','@id'=>$url . '#article','headline'=>$title,'mainEntityOfPage'=>['@id'=>$url]];
-        $date = starterRecordedPublicationDate($published['published_at'] ?? '');
+        $date = \HybridCms\ClassicMetadata\date($published) ?? starterRecordedPublicationDate($published['published_at'] ?? '');
         if ($date !== null) {
             $data['datePublished'] = $date;
         }
     } else {
         $data = ['@type'=>'WebPage','@id'=>$url,'name'=>$title];
+        $date = \HybridCms\ClassicMetadata\date($published);
+        if ($date !== null) { $data['datePublished'] = $date; }
     }
     $excerpt = $published['excerpt'] ?? null;
     if (is_string($excerpt) && $excerpt !== '') {
@@ -493,6 +495,11 @@ function starterLegalPages(StarterStorage $store): array
 function starterArticle(array $page): void
 {
     echo '<article><h1>' . h($page['title']) . '</h1>';
+    $editorialDate = \HybridCms\ClassicMetadata\date($page);
+    if ($editorialDate !== null) {
+        echo '<p class="article-publication-date">Erstveröffentlicht am <time datetime="' . h($editorialDate) . '">'
+            . h(\HybridCms\ClassicMetadata\displayDate($page) ?? '') . '</time></p>';
+    }
     if ($page['excerpt'] !== '') { echo '<p class="lead">' . h($page['excerpt']) . '</p>'; }
     $format = $page['body_format'] ?? 'plain';
     echo tableOfContents($page['body'], $format);

@@ -31,7 +31,7 @@ function content_api_integer(string $key, int $min, int $max, ?int $default = nu
 
 function content_api_item(array $row): array
 {
-    return [
+    $item = [
         'id' => (string)$row['id'],
         'type' => $row['type'],
         'slug' => $row['slug'],
@@ -40,6 +40,9 @@ function content_api_item(array $row): array
         // Relative to the site's public root, never built from request headers.
         'path' => 'index.php?seite=' . rawurlencode($row['slug']),
     ];
+    $date = \HybridCms\ClassicMetadata\date($row);
+    if ($date !== null) { $item['editorial_publication_date'] = $date; }
+    return $item;
 }
 
 if (getenv('CMS_PUBLIC_API_ENABLED') !== '1' || ($_SERVER['PATH_INFO'] ?? '') !== '') {

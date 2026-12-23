@@ -62,6 +62,7 @@ function previewInputs(array $input): array
         'body' => starterText($input, 'body', 65536),
         'body_format' => $format,
     ];
+    $article += \HybridCms\ClassicMetadata\submitted($input, []);
     if (function_exists('hybridCmsSiteRenderPreviewArticle')) {
         $slug = $input['slug'] ?? '';
         if (is_string($slug) && strlen($slug) <= 100 && preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D', $slug)) {
