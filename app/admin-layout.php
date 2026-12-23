@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/calculator.php';
+require_once __DIR__ . '/editorial-access.php';
 
 /**
  * Shared administration shell. The public website keeps its own layout;
@@ -29,6 +30,11 @@ function adminNavItems(): array
     ];
     if (\HybridCms\Calculator\enabled()) {
         $items['rechner'] = ['Rechner und Tabellen', 'admin.php?bereich=rechner', 'structure'];
+    }
+    if (session_status() === PHP_SESSION_ACTIVE && !empty($_SESSION['admin'])
+        && function_exists('starterAuthenticated') && \HybridCms\EditorialAccess\neutralAvailable()
+        && starterAuthenticated()) {
+        $items['cms15'] = ['Lokale Rollen und Audit', 'admin-roles.php', 'pages'];
     }
     if (function_exists('hybridCmsSiteAdminNavItems')) {
         $items = hybridCmsSiteAdminNavItems($items);
