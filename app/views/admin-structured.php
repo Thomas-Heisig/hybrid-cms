@@ -134,6 +134,7 @@ Derzeit ist keine Fassung öffentlich.
 <?php $structuredValues = $structuredView['values']; ?>
 <nav class="admin-form-actions admin-editor-jump" aria-label="Im strukturierten Editor springen">
 <a class="admin-button" href="#structured-basics">Stammdaten</a>
+<a class="admin-button" href="#editor-seo">SEO</a>
 <a class="admin-button" href="#structured-text">Text</a>
 <a class="admin-button" href="#structured-chronology">Chronologie und Quellen</a>
 <a class="admin-button" href="#structured-relations">Beziehungen</a>
@@ -153,6 +154,8 @@ Derzeit ist keine Fassung öffentlich.
 <?php endforeach; ?>
 </select></label>
 <label class="admin-field admin-field--full"><span>Kurzbeschreibung</span><textarea name="structured_summary" rows="3" maxlength="1000"><?= h($structuredValues['summary']) ?></textarea></label>
+<?php require_once dirname(__DIR__) . '/admin-seo.php';
+\HybridCms\AdminSeo\render($structuredValues, $structuredId > 0 ? $store->structuredItem($structuredId, true)?->toArray() : null, true); ?>
 <label class="admin-field admin-field--full"><span>Kartenbild (optional)</span><input id="structured-image" name="structured_image" value="<?= h($structuredValues['image'] ?? '') ?>" maxlength="128"><span class="admin-field-help">Bestehende Bildpfade wie <code>assets/images/beispiel.jpg</code> funktionieren weiterhin. Alternativ ein Medium aus der Bibliothek wählen; dort gepflegter Alt-Text und Urheber werden öffentlich verwendet.</span></label>
 <?php if ($mediaState !== null): ?>
 <label class="admin-field admin-field--full"><span>Bild aus der Medienbibliothek einsetzen</span><select data-media-select="#structured-image"><option value="">Medium wählen</option>

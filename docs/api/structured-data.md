@@ -20,3 +20,8 @@ dann, wenn die Basisadresse gesetzt ist. Die Content Security Policy bleibt unve
 
 Der statische Demo-Build soll diese Variable nicht setzen. Eine Suchindexierung,
 Zitation oder Rich-Result-Darstellung lässt sich mit JSON-LD nicht garantieren.
+
+
+## SEO und Suchvorschau
+
+Die klassischen und strukturierten Editoren zeigen die voraussichtlichen Metadaten der aktuellen Eingaben und getrennt den veröffentlichten Stand. Titel, Kurztext und Adresse pflegen; Hinweise zur Länge sind unverbindlich. Details: [SEO und Suchvorschau](../features/seo/seo-redaktion.md).

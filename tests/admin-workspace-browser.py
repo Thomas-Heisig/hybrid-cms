@@ -20,6 +20,8 @@ $s->save(0, 1, ['slug'=>str_repeat('a',100), 'title'=>'Lange Adresse', 'type'=>'
     'body'=>'Originaltext', 'excerpt'=>'', 'status'=>'published', 'body_format'=>'plain']);
 $s->save(0, 1, ['slug'=>str_repeat('a',94).'-kopie', 'title'=>'Vorhandene Kopie', 'type'=>'post',
     'body'=>'Anderer Inhalt', 'excerpt'=>'', 'status'=>'draft', 'body_format'=>'plain']);
+$s->saveStructuredItem(0, 0, ['type'=>'topic', 'slug'=>'seo-thema', 'title'=>'Öffentliches Thema',
+    'summary'=>'Öffentliche Kurzbeschreibung', 'body'=>'Öffentlicher Inhalt', 'status'=>'published'], []);
 """
 
 
@@ -40,6 +42,7 @@ def run(browser, driver):
         sessions = Path(work) / "sessions"
         sessions.mkdir(mode=0o700)
         env = fixture_environment(driver)
+        env['CMS_PUBLIC_BASE_URL'] = 'https://cms.example.test/wissen/'
         cli(root, env, "php", ["bin/setup.php", "Redaktionsprobe", driver])
         cli(root, env, "php", ["bin/set-password.php"], f"{PASSWORD}\n{PASSWORD}\n")
         cli(root, env, "php", ["-r", SEED])
@@ -98,6 +101,19 @@ def run(browser, driver):
 
                 # The real editor retains the original working values and state.
                 expect(page.locator("#editor-body")).to_have_value("Originaltext")
+                seo = page.locator("[data-seo-preview]")
+                expect(seo.locator("[data-seo-public-title]")).to_have_text("Lange Adresse")
+                expect(seo.locator("[data-seo-public-address]")).to_have_text("https://cms.example.test/wissen/index.php?seite=" + "a" * 100)
+                expect(seo.locator("[data-seo-description-hint]")).to_contain_text("Kurzbeschreibung ergänzen")
+                page.locator("#editor-title").fill("Privater Titel " + "ä" * 61)
+                page.locator("#editor-excerpt").fill("Privat <script id='seo-marker'>Test</script>")
+                expect(seo.locator("[data-seo-title-hint]")).to_contain_text("Kürzung prüfen")
+                expect(seo.locator("[data-seo-description]")).to_have_text("Privat <script id='seo-marker'>Test</script>")
+                expect(seo.locator("#seo-marker")).to_have_count(0)
+                expect(seo.locator("[data-seo-public-title]")).to_have_text("Lange Adresse")
+                assert "Privater Titel" not in page.request.get(base + "index.php?seite=" + "a" * 100).text()
+                page.locator("#editor-title").fill("Lange Adresse")
+                page.locator("#editor-excerpt").fill("")
                 page.get_by_role("button", name="Alle Bereiche schließen").click()
                 expect(page.locator("#editor-body")).not_to_be_visible()
                 page.get_by_role("navigation", name="Im Editor springen").get_by_role("link", name="Text", exact=True).click()
@@ -132,6 +148,21 @@ def run(browser, driver):
                 assert int(page.locator("form#content-editor input[name=version]").input_value()) == prior_version + 1
                 assert page.request.get(base + "index.php?seite=" + clone).status == 404
                 assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+                assert page.goto(base + "admin.php?strukturiert=1").status == 200
+                seo = page.locator("[data-seo-preview]")
+                expect(seo.locator("[data-seo-address]")).to_have_text("https://cms.example.test/wissen/topics.php?slug=seo-thema")
+                expect(seo.locator("[data-seo-public-title]")).to_have_text("Öffentliches Thema")
+                page.locator("[name=structured_title]").fill("Privates Thema")
+                page.locator("[name=structured_summary]").fill("Neue private Beschreibung")
+                expect(seo.locator("[data-seo-title]")).to_have_text("Privates Thema")
+                expect(seo.locator("[data-seo-public-description]")).to_have_text("Öffentliche Kurzbeschreibung")
+                page.get_by_role("button", name="Als Arbeitsentwurf speichern", exact=True).click()
+                expect(seo.locator("[data-seo-title]")).to_have_text("Privates Thema")
+                expect(seo.locator("[data-seo-public-title]")).to_have_text("Öffentliches Thema")
+                public = page.request.get(base + "topics.php?slug=seo-thema")
+                assert public.status == 200 and "Neue private Beschreibung" not in public.text()
+                assert 'property="og:title" content="Öffentliches Thema"' in public.text()
+                assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
                 assert not errors, errors
             finally:
                 page.close()
@@ -147,6 +178,9 @@ def run(browser, driver):
                 expect(static.locator("#content-editor")).to_have_count(0)
                 expect(static.get_by_role("button", name="Menü öffnen")).not_to_be_visible()
                 assert static.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+                assert static.goto(base + "admin.php?strukturiert=1").status == 200
+                expect(static.locator("[data-seo-title]")).to_have_text("Privates Thema")
+                expect(static.locator("[data-seo-public-title]")).to_have_text("Öffentliches Thema")
             finally:
                 static.close()
 

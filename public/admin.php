@@ -12,6 +12,7 @@ require_once __DIR__ . '/../app/backup-resumable.php';
 require_once __DIR__ . '/../app/admin-layout.php';
 require_once __DIR__ . '/../app/admin-workspace.php';
 require_once __DIR__ . '/../app/admin-classic.php';
+require_once __DIR__ . '/../app/admin-seo.php';
 require_once __DIR__ . '/../app/admin-content-update.php';
 require_once __DIR__ . '/../app/admin-structured.php';
 require_once __DIR__ . '/../app/admin-calculator.php';
@@ -845,6 +846,7 @@ if ($diffA !== false && $diffB !== false) {
 <div class="admin-card-body">
 <nav class="admin-form-actions admin-editor-jump" aria-label="Im Editor springen">
     <a class="admin-button" href="#editor-stammdaten">Titel und Adresse</a>
+    <a class="admin-button" href="#editor-seo">SEO</a>
     <a class="admin-button" href="#editor-body">Text</a>
     <a class="admin-button" href="#editor-bausteine">Bausteine und Medien</a>
     <a class="admin-button" href="#editor-organisation">Themen und Seiten</a>
@@ -868,6 +870,7 @@ if ($diffA !== false && $diffB !== false) {
 <label class="admin-field admin-field--full"><span>Adresse (Kleinbuchstaben, Zahlen und Bindestriche)</span><input name="slug" value="<?= h($item['slug']) ?>" maxlength="100" pattern="[a-z0-9]+(-[a-z0-9]+)*" required></label>
 <label class="admin-field admin-field--full"><span>Kurztext</span><textarea name="excerpt" id="editor-excerpt" rows="3" maxlength="1000"><?= h($item['excerpt']) ?></textarea></label>
 <output class="admin-counter" for="editor-excerpt" data-admin-counter="editor-excerpt"></output>
+<?php \HybridCms\AdminSeo\render($item, \HybridCms\AdminSeo\classicPublished($store, $savedItem), false); ?>
 <label class="admin-field"><span>Textformat</span><select name="body_format" aria-describedby="editor-text-help">
 <option value="plain" <?= ($item['body_format'] ?? 'plain') === 'plain' ? 'selected' : '' ?>>Klartext</option>
 <option value="structured" <?= ($item['body_format'] ?? 'plain') === 'structured' ? 'selected' : '' ?>>Strukturierter Text</option>
