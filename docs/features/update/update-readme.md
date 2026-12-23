@@ -128,8 +128,10 @@ nutzt einen synthetischen Git-Ursprung, einen separaten Checkout und die echte
 Redaktionsroute mit Anmeldung/CSRF. Sie prüft die exakten SHA-256-Werte,
 Abbruch bei verändertem oder installationsfremdem Plan, Wiederherstellung der
 Ausgangsbytes, private Sicherungsrechte und unveränderte Konfiguration sowie
-Daten/Zugangsdaten. Die öffentliche Einstiegsseite wird nach Rücknahme erneut
-aufgerufen. Dies ist ein reproduzierbarer **Ein-Datei**-Rollback-Probelauf, kein
+Daten/Zugangsdaten. Eine absichtlich fehlerhafte synthetische Korrektur lässt eine öffentliche
+Inhaltsmarke verschwinden, obwohl HTTP 200 und kanonische Metadaten stimmen.
+Die Rücknahme muss die erwartete Inhaltsmarke und kanonische URL erneut
+bestätigen. Dies ist ein reproduzierbarer **Ein-Datei**-Rollback-Probelauf, kein
 abgeschlossenes Release einer tatsächlich gehosteten Website.
 
 Vor einer echten Bereitstellung: vollständige Site-Sicherung erzeugen und

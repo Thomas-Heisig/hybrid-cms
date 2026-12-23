@@ -350,6 +350,6 @@ try {
     if (is_file($bin . DIRECTORY_SEPARATOR . 'update.php')) { unlink($bin . DIRECTORY_SEPARATOR . 'update.php'); }
     if (is_dir($app)) { rmdir($app); }
     if (is_dir($bin)) { rmdir($bin); }
-    rmdir($private);
+    removeFixtureDirectory($private);
     rmdir($root);
 }
