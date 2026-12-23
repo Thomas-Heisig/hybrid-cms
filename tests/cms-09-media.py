@@ -162,15 +162,20 @@ try { Media\storeBytes($store, $bytes, "repeat.png", $publish, $key); throw new 
 catch (InvalidArgumentException) {}
 try { Media\update($store,$publish,"publish-media"); throw new LogicException("Unreviewed rights accepted."); }
 catch (InvalidArgumentException) {}
-try { Media\validateItem(array_replace($item,["status"=>"published"])); throw new LogicException("Unreviewed backup accepted."); }
-catch (StorageException) {}
+$legacyFlag = array_replace($item, ["status"=>"published"]);
+Media\validateItem($legacyFlag);
+if (Media\publiclyAvailable($legacyFlag) || Media\fileFor($store, $legacyFlag, "original") !== null) {
+    throw new LogicException("Legacy publication flag exposed unreviewed content.");
+}
 $legacy = array_replace($item, [
     "legacyArchiveId"=>7, "legacyArchiveFile"=>"assets/images/legacy.png",
     "legacyArchiveCollection"=>"2024/01", "legacyArchiveCaption"=>"Example", "legacyArchiveCredit"=>"",
 ]);
 Media\validateItem($legacy);
-try { Media\validateItem(array_replace($legacy, ["status"=>"published"])); throw new LogicException("Metadata alone bypassed archive rights."); }
-catch (StorageException) {}
+Media\validateItem(array_replace($legacy, ["status"=>"published"]));
+if (Media\publiclyAvailable(array_replace($legacy, ["status"=>"published"]))) {
+    throw new LogicException("Metadata alone bypassed archive rights.");
+}
 try { Media\assertMediaPublishable($legacy); throw new LogicException("Normal release bypassed archive rights."); }
 catch (InvalidArgumentException) {}
 
@@ -186,7 +191,42 @@ catch (StorageException) {}
 if (Media\publicItem($store,$id) !== null || Media\state($store)["revision"] !== $publish["revision"]) {
     throw new LogicException("Rejected update changed the library.");
 }
-Media\update($store,array_replace($publish,["creator"=>"Test author","license"=>"Test reuse permission"]),"save-media");
+// Simulate older stored state, including its matching historical snapshot.
+$legacyState = $store->mediaState();
+foreach ($legacyState["items"] as &$legacyItem) {
+    if ($legacyItem["id"] === $id) { $legacyItem["status"] = "published"; }
+}
+unset($legacyItem);
+foreach ($legacyState["versions"] as &$legacyVersion) {
+    if ($legacyVersion["media_id"] === $id && $legacyVersion["version_number"] === $item["version"]) {
+        $legacyVersion["snapshot"]["status"] = "published";
+    }
+}
+unset($legacyVersion);
+$store->saveMediaState($legacyState["revision"], $legacyState);
+$legacyItem = Media\item($store, $id);
+if ($legacyItem["status"] !== "published" || Media\publicItem($store,$id) !== null ||
+    Media\fileFor($store, $legacyItem, "original") !== null ||
+    Media\fileFor($store, $legacyItem, "original", true) === null) {
+    throw new LogicException("Unreviewed legacy publication must remain manageable but private.");
+}
+Media\update($store, ["revision"=>Media\state($store)["revision"],"media_id"=>$id,
+    "media_version"=>$legacyItem["version"]], "withdraw-media");
+$draft = Media\item($store, $id);
+if ($draft["status"] !== "draft" || $draft["version"] !== $legacyItem["version"] + 1 ||
+    Media\publicItem($store,$id) !== null) {
+    throw new LogicException("Rights-unknown publication was not withdrawable as a versioned draft.");
+}
+$publish = array_replace($publish, ["revision"=>Media\state($store)["revision"],"media_version"=>$draft["version"]]);
+Media\update($store, array_replace($publish, ["alt_text"=>"", "creator"=>"", "license"=>""]), "save-media");
+$emptyDraft = Media\item($store, $id);
+if ($emptyDraft["status"] !== "draft" || $emptyDraft["altText"] !== "" || Media\publicItem($store,$id) !== null) {
+    throw new LogicException("Incomplete draft should be editable but private.");
+}
+$publish = array_replace($publish, ["revision"=>Media\state($store)["revision"],"media_version"=>$emptyDraft["version"]]);
+try { Media\update($store,$publish,"publish-media"); throw new LogicException("Incomplete draft published."); }
+catch (InvalidArgumentException) {}
+Media\update($store,array_replace($publish,["alt_text"=>"Archivtest","creator"=>"Test author","license"=>"Test reuse permission"]),"save-media");
 Media\update($store,array_replace($publish,["revision"=>Media\state($store)["revision"],
     "media_version"=>Media\item($store,$id)["version"]]),"publish-media");
 if (Media\publicItem($store,$id) === null) { throw new LogicException("Reviewed image failed to publish."); }
