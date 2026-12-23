@@ -83,7 +83,7 @@ adminPageHeader(
 <output class="admin-alert admin-alert--info"><span>Dieser strukturierte Datensatz ist nicht vorhanden.</span></output>
 <?php elseif ($structuredId !== null && $structuredView['ready']): ?>
 <?php if ($structuredItem !== null): ?>
-<section class="admin-card" aria-labelledby="structured-publication-title">
+<section class="admin-card" id="structured-publication" aria-labelledby="structured-publication-title">
 <header class="admin-card-header"><h2 id="structured-publication-title">Redaktion und Veröffentlichung</h2></header>
 <div class="admin-card-body">
 <dl class="admin-status-list">
@@ -132,11 +132,19 @@ Derzeit ist keine Fassung öffentlich.
 <div class="admin-alert admin-alert--error" role="alert"><span>Deine Eingaben können hier geprüft oder kopiert werden. <a href="<?= h(editorPath($structuredId)) ?>#cms03">Aktuellen Arbeitsentwurf öffnen</a>.</span></div>
 <?php endif; ?>
 <?php $structuredValues = $structuredView['values']; ?>
+<nav class="admin-form-actions admin-editor-jump" aria-label="Im strukturierten Editor springen">
+<a class="admin-button" href="#structured-basics">Stammdaten</a>
+<a class="admin-button" href="#structured-text">Text</a>
+<a class="admin-button" href="#structured-chronology">Chronologie und Quellen</a>
+<a class="admin-button" href="#structured-relations">Beziehungen</a>
+<?php if ($structuredItem !== null): ?><a class="admin-button" href="#structured-publication">Veröffentlichung</a><?php endif; ?>
+<?php if ($structuredHistory !== []): ?><a class="admin-button" href="#struktur-fassungen">Fassungen</a><?php endif; ?>
+</nav>
 <form method="post" class="admin-form" action="<?= h(editorPath($structuredId)) ?>#cms03" aria-labelledby="structured-edit-title">
 <?php starter_action('save-structured'); ?>
 <input type="hidden" name="structured_id" value="<?= $structuredId ?>">
 <input type="hidden" name="structured_version" value="<?= $structuredView['version'] ?>">
-<div class="admin-form-grid">
+<div class="admin-form-grid" id="structured-basics">
 <label class="admin-field admin-field--full"><span>Titel</span><input name="structured_title" value="<?= h($structuredValues['title']) ?>" maxlength="180" required></label>
 <label class="admin-field"><span>Adresse</span><input name="structured_slug" value="<?= h($structuredValues['slug']) ?>" maxlength="100" pattern="[a-z0-9]+(-[a-z0-9]+)*" required <?= $structuredId > 0 ? 'readonly' : '' ?>></label>
 <label class="admin-field"><span>Typ</span><select name="structured_type">
@@ -156,8 +164,8 @@ Derzeit ist keine Fassung öffentlich.
 <p class="admin-field-help">Für die Medienauswahl zuerst <code>php bin/migrate-cms09.php</code> ausführen.</p>
 <?php endif; ?>
 <label class="admin-field admin-field--full"><span>Kartenziel (optional)</span><input name="structured_target" value="<?= h($structuredValues['target'] ?? '') ?>" maxlength="2048"><span class="admin-field-help">Interner Datensatz-Slug oder vollständige http(s)-Adresse. Leer führt zur eigenen Detailseite.</span></label>
-<label class="admin-field admin-field--full"><span>Text</span><textarea class="admin-editor-body" name="structured_body" rows="12" maxlength="65536"><?= h($structuredValues['body']) ?></textarea></label>
-<details class="admin-details admin-field admin-field--full"<?= array_filter($structuredValues['chronology_form'] ?? []) !== [] ? ' open' : '' ?>>
+<label class="admin-field admin-field--full"><span>Text</span><textarea class="admin-editor-body" id="structured-text" name="structured_body" rows="12" maxlength="65536"><?= h($structuredValues['body']) ?></textarea></label>
+<details id="structured-chronology" class="admin-details admin-field admin-field--full"<?= array_filter($structuredValues['chronology_form'] ?? []) !== [] ? ' open' : '' ?>>
 <summary>Chronologie und Quellen (optional)</summary>
 <fieldset class="admin-details-body"><legend class="admin-sr-only">Felder für Chronologie und Quellen</legend>
 <p class="admin-field-help">Nur für Datensätze, die in der Chronologie erscheinen sollen. Ein Datum ist keine Aussage darüber, dass ein überliefertes Ereignis bewiesen ist.</p>
@@ -225,7 +233,7 @@ Derzeit ist keine Fassung öffentlich.
 </div>
 </details>
 </div>
-<fieldset>
+<fieldset id="structured-relations">
 <legend>Beziehungen des Arbeitsentwurfs</legend>
 <p class="admin-relation-note">Die Verknüpfungen bleiben stabil über Datensatz-IDs. Entwürfe und zurückgezogene Ziele sind nur in der Redaktion sichtbar. Ein Thema kann nicht selbst einem Thema zugeordnet werden.</p>
 <div class="admin-relation-list">
@@ -236,7 +244,7 @@ $options = array_filter($structuredItems, static fn($candidate): bool =>
     $candidate->id !== $structuredId &&
     (in_array($candidate->type, $allowedTypes, true) || in_array($candidate->id, $chosen, true)));
 ?>
-<details class="admin-relation"<?= $chosen !== [] ? ' open' : '' ?>>
+<details class="admin-relation" data-admin-relation-filter<?= $chosen !== [] ? ' open' : '' ?>>
 <summary><?= h($relationLabel) ?> (<?= count($chosen) ?> ausgewählt)</summary>
 <div class="admin-relation-options">
 <?php if ($options === []): ?><p class="admin-field-help">Keine passenden Ziele vorhanden.</p><?php endif; ?>
@@ -258,7 +266,7 @@ $options = array_filter($structuredItems, static fn($candidate): bool =>
 <?php endforeach; ?>
 </div>
 </fieldset>
-<div class="admin-form-actions"><button type="submit" class="admin-button admin-button--primary"<?= $structuredConflict ? ' disabled' : '' ?>>Als Arbeitsentwurf speichern</button></div>
+<div class="admin-form-actions admin-form-actions--sticky"><button type="submit" class="admin-button admin-button--primary"<?= $structuredConflict ? ' disabled' : '' ?>>Als Arbeitsentwurf speichern</button></div>
 </form>
 </div>
 </section>

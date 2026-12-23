@@ -460,8 +460,13 @@ def exercise(root, sessions, env, php, backend):
         verify_visibility(guest, hidden=(TITLE, "Synthetic draft body"))
         editor_after_preview = writer.request(location)
         editor_preview_href = preview_path.replace("&", "&amp;")
+        # The list now renders explicit status chips. Require the exact draft's row
+        # rather than accepting an unrelated row containing the old status text.
+        draft_row = next((row for row in re.findall(r'<li class="admin-content-row">.*?</li>',
+                                                    editor_after_preview[1], re.S)
+                          if f'href="admin.php?bearbeiten={draft["id"]}">' in row), "")
         check(f'href="{editor_preview_href}" target="_blank"' in editor_after_preview[1]
-              and " (Entwurf)</li>" in editor_after_preview[1],
+              and re.search(r'<span class="admin-content-state admin-content-state--warning">Entwurf</span>', draft_row),
               "Preview link missing from editor or preview changed the draft status")
 
         # Editing the draft and selecting "published" in the form still shows
