@@ -41,7 +41,7 @@ function adminNavGroups(array $items): array
 {
     $groups = [
         'Start' => ['uebersicht'],
-        'Redaktion' => ['inhalte', 'struktur', 'medien', 'kontakt', 'ki'],
+        'Redaktion' => ['inhalte', 'struktur', 'medien', 'kontakt', 'ki', 'ki-local'],
         'Website' => ['design-presets', 'design', 'website-elements', 'weiterleitungen', 'rechner', 'portfolio'],
         'Betrieb & Sicherheit' => ['betrieb', 'updates', 'inhaltsupdate', 'sicherung', 'pruefung', 'link-audit'],
         'Zugänge & Erweiterungen' => ['cms15', 'dot-zugang', 'erweiterungen'],
@@ -70,6 +70,7 @@ function adminNavDescription(string $key): string
         'medien' => 'Bilder, Dokumente, Audio und Video verwalten',
         'kontakt' => 'Kontakt-Nachrichten und Formular verwalten',
         'ki' => 'Redaktionelle Vorschläge prüfen',
+        'ki-local' => 'Lokale Vorschläge erzeugen',
         'design', 'design-presets' => 'Themes, Farben und Typografie einstellen',
         'website-elements' => 'Navigation, Startseite und Website-Bausteine pflegen',
         'weiterleitungen' => 'Alte Adressen und Redirects verwalten',

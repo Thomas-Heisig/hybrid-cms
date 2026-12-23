@@ -73,14 +73,15 @@ function structuredMarkup(StarterStorage $store, StructuredItem $item): string
     $research = \HybridCms\Research\readable($chronology['content']);
     $narrative = $research['content'];
     $chapter = $item->type === StructuredType::chapter;
+    $format = \structuredNarrativeFormat($item);
     $learning = $chapter && \HybridCms\Library\isLearningChapter($narrative)
         ? \HybridCms\Library\parseLearningChapter($narrative) : null;
     $html = $chapter
-        ? \HybridCms\Library\renderChapterReadingNavigation($store, $item, $learning['body'] ?? '') . '<article id="kapiteltext">'
+        ? \HybridCms\Library\renderChapterReadingNavigation($store, $item, $learning['body'] ?? ($format === 'structured' ? $narrative : '')) . '<article id="kapiteltext">'
         : '<article>';
     if ($narrative !== '') {
         $html .= $learning !== null ? \HybridCms\Library\renderLearningChapterDocument($learning, inlineContents: false)
-            : \renderBody($narrative, $item->type === StructuredType::reference ? 'structured' : 'plain');
+            : \renderBody($narrative, $format);
     }
     $html .= \HybridCms\Chronology\renderProvenance($chronology['meta'])
         . \HybridCms\Research\render($research['meta']) . '</article>';

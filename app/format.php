@@ -258,6 +258,20 @@ function renderDocumentBlock(array $block): string
     };
 }
 
+/** One rendering policy for structured public detail narratives and their diagnostics. */
+function structuredNarrativeFormat(\HybridCms\Content\StructuredItem $item): string
+{
+    $default = $item->type === \HybridCms\Content\StructuredType::reference ? 'structured' : 'plain';
+    if (!function_exists('hybridCmsSiteStructuredNarrativeFormat')) {
+        return $default;
+    }
+    $format = hybridCmsSiteStructuredNarrativeFormat($item);
+    if (!in_array($format, ['plain', 'structured'], true)) {
+        throw new RuntimeException('Die öffentliche Inhaltsformatierung ist nicht gültig.');
+    }
+    return $format;
+}
+
 function renderBody(string $text, string $format='plain'): string
 {
     return $format === 'structured'

@@ -151,6 +151,35 @@ def run(driver):
         assert clean.returncode == 0, (clean.returncode, clean.stderr, clean.stdout)
         clean_report = json.loads(clean.stdout)
         assert clean_report["complete"] and clean_report["counts"]["broken"] == 0
+        cli(healthy, env, "php", ["-r", r"""require 'app/starter.php';
+starterStorage()->saveStructuredItem(0,0,['slug'=>'site-format-project','title'=>'Projekt','summary'=>'',
+'body'=>'[Verweis](index.php?seite=site-format-missing)','type'=>'project','status'=>'published'],[]);"""])
+        neutral = subprocess.run(["php", "bin/check-links.php"], cwd=healthy, env=env, text=True,
+                                 capture_output=True, timeout=60, check=False)
+        assert neutral.returncode == 0, neutral.stdout
+        with serve(healthy, sessions, env, "php", "q03-format-plain") as address:
+            project = Browser(address).request("structured.php?slug=site-format-project")
+            assert project[0] == 200 and 'href="index.php?seite=site-format-missing"' not in project[1]
+        # Install a trusted local adapter only in this isolated test instance.
+        # The public renderer and audit must now apply exactly the same policy.
+        (healthy / "app/site-theme.php").write_text(r"""<?php
+function hybridCmsSiteStructuredNarrativeFormat(\HybridCms\Content\StructuredItem $item): string
+{
+    return 'structured';
+}
+""")
+        adapted = subprocess.run(["php", "bin/check-links.php"], cwd=healthy, env=env, text=True,
+                                 capture_output=True, timeout=60, check=False)
+        assert adapted.returncode == 1, adapted.stderr
+        parsed = json.loads(adapted.stdout)
+        assert parsed["counts"]["broken"] == 1 and parsed["counts"]["render_errors"] == 0, parsed
+        assert any(row.get("source") == "/structured.php?slug=site-format-project"
+                   and row.get("status") == "broken" for row in parsed["findings"]), parsed
+        with serve(healthy, sessions, env, "php", "q03-format-structured") as address:
+            browser = Browser(address)
+            project = browser.request("structured.php?slug=site-format-project")
+            assert project[0] == 200 and 'href="index.php?seite=site-format-missing"' in project[1]
+            assert browser.request("index.php?seite=site-format-missing")[0] == 404
     print(f"PASS Q-03 {driver}: local route/redirect graph, public-only data, no write, protected report")
 
 
