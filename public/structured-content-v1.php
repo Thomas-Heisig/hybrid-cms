@@ -61,6 +61,8 @@ try {
     $id = structured_api_integer('id', 1, PHP_INT_MAX);
     $after = structured_api_integer('after', 0, PHP_INT_MAX, 0);
     $limit = structured_api_integer('limit', 1, 50, 20);
+    // Load the enum only after the method/feature gate, before validating type filters.
+    require_once __DIR__ . '/../app/content-model.php';
     $typeName = $_GET['type'] ?? null;
     $type = $typeName === null ? null :
         (is_string($typeName) ? \HybridCms\Content\StructuredType::tryFrom($typeName) : null);
@@ -73,6 +75,9 @@ try {
     }
 } catch (InvalidArgumentException) {
     structured_api_reply(400, ['error' => 'invalid_query'], $method);
+} catch (Throwable $error) {
+    error_log('Structured content API unavailable: ' . get_class($error));
+    structured_api_reply(503, ['error' => 'unavailable'], $method);
 }
 
 try {

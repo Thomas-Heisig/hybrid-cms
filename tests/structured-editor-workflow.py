@@ -290,7 +290,7 @@ def exercise_research(admin, guest):
     print("CMS-12 research: separate values/dates, references, validation and visibility passed")
 
 
-def exercise_pagination(admin, guest):
+def exercise_pagination(root, env, php, admin, guest):
     topic_slug = "cursor-fixture-public-topic"
     topic = stage(admin, 0, "Fiktives Pagination-Thema", slug=topic_slug, kind="topic")
     post(admin, f"admin.php?strukturiert={topic}", topic, "publish-structured")
@@ -308,7 +308,8 @@ def exercise_pagination(admin, guest):
         observed = []
         for _ in range(len(expected) + 1):
             status, body, _ = guest.request(f"structured-content-v1.php?{query}&limit={size}&after={after}")
-            check(status == 200 and "PRIVATE_CURSOR_FIXTURE" not in body, "Pagination leaked a private draft")
+            check(status == 200, f"Structured API page: HTTP {status}, {body[:200]!r}; query={query!r}, after={after}")
+            check("PRIVATE_CURSOR_FIXTURE" not in body, "Pagination leaked a private draft")
             page = json.loads(body)
             ids = [int(item["id"]) for item in page["items"]]
             check(len(ids) <= size and ids == sorted(ids) and all(i > after for i in ids),
@@ -321,10 +322,19 @@ def exercise_pagination(admin, guest):
             after = int(cursor)
         check(observed == expected, "Structured API pagination omitted or duplicated public records")
 
-    status, body, _ = guest.request("structured-content-v1.php?type=reference&limit=50")
-    check(status == 200 and json.loads(body)["next_after"] is None, "Fixture must fit in one full page")
-    reference_ids = [int(item["id"]) for item in json.loads(body)["items"]]
-    check(set(item_ids) <= set(reference_ids), "Published fixture records are missing")
+    # Independent reference list: ask the fixture's published storage projection,
+    # never the possibly broken API page that is under test.
+    reference_ids = json.loads(cli(root, env, php, ["-r", r"""
+require 'app/storage.php';
+$rows = starterStorage()->structuredItems(true, \HybridCms\Content\StructuredType::reference);
+$ids = array_map(static fn($row) => $row->id, $rows);
+sort($ids, SORT_NUMERIC);
+echo json_encode($ids, JSON_THROW_ON_ERROR);
+"""]))
+    check(set(item_ids) <= set(reference_ids), "Published fixture records are missing in storage")
+    invalid_status, invalid_body, _ = guest.request("structured-content-v1.php?type=does-not-exist")
+    check(invalid_status == 400 and json.loads(invalid_body)["error"] == "invalid_query",
+          f"Invalid type filter: HTTP {invalid_status}, {invalid_body[:200]!r}")
     verify_pages("type=reference", reference_ids, 2)
     verify_pages(f"topic={topic_slug}&type=reference", item_ids, 1)
     verify_pages(f"topic={topic_slug}", item_ids, 2)
@@ -466,7 +476,7 @@ def suite(root, sessions, env, php, backend):
               "Malformed structured filter broke the editor")
         exercise_chronology(admin, guest)
         exercise_research(admin, guest)
-        exercise_pagination(admin, guest)
+        exercise_pagination(root, env, php, admin, guest)
 
 
 if __name__ == "__main__":
