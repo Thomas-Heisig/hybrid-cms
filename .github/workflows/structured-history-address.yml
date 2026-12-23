@@ -1,0 +1,27 @@
+name: Structured history address backup
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/backup-integrity.php'
+      - 'tests/structured-history-address.py'
+      - '.github/workflows/structured-history-address.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  history-address:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, dom, pdo_sqlite, gd, fileinfo, zip
+          coverage: none
+      - run: |
+          php -l app/backup-integrity.php
+          python3 tests/structured-history-address.py
