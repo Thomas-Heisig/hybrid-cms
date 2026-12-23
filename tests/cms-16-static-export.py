@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""Production export regression; real PHP public projection, synthetic data only."""
+import argparse
+import runpy
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+from html.parser import HTMLParser
+from urllib.parse import urljoin, urlsplit
+from xml.etree import ElementTree
+
+ROOT = Path(__file__).resolve().parents[1]
+BASE = "https://example.test/unter/pfad/"
+PRIVATE = ("PRIVATE_FIXTURE", "DRAFT_FIXTURE", "CMS03_WITHDRAWN_FIXTURE",
+           "PRIVATE_STORAGE_SECRET", "TMP_CLOSURE_NOT_FOR_STATIC_DEMO")
+FIXTURE = r"""<?php
+require_once __DIR__ . '/app/storage.php';
+require_once __DIR__ . '/app/media.php';
+$store = starterStorage();
+$store->setPassword(password_hash('PRIVATE_STORAGE_SECRET', PASSWORD_DEFAULT));
+$media = $store->mediaState()['revision'];
+$bytes = file_get_contents(__DIR__ . '/public/assets/images/beispiel.png');
+$id = \HybridCms\Media\storeBytes($store, $bytes, 'beispiel.png', [
+    'revision'=>$media, 'alt_text'=>'Freigegebenes Bild', 'creator'=>'Testredaktion', 'license'=>'CC0'
+]);
+\HybridCms\Media\update($store, [
+    'revision'=>$store->mediaState()['revision'], 'media_id'=>$id, 'media_version'=>1,
+], 'publish-media');
+$pdf = "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer <<>>\n%%EOF\n";
+$publicPdf = \HybridCms\Media\storeBytes($store, $pdf, 'freigabe.pdf', ['revision'=>$store->mediaState()['revision']]);
+\HybridCms\Media\update($store, [
+    'revision'=>$store->mediaState()['revision'], 'media_id'=>$publicPdf, 'media_version'=>1,
+], 'publish-media');
+\HybridCms\Media\storeBytes($store, $pdf, 'privates-dokument.pdf', ['revision'=>$store->mediaState()['revision']]);
+$store->save(0, 1, [
+    'slug'=>'medien-freigabe','title'=>'Medien-Freigabe','type'=>'page','status'=>'published',
+    'excerpt'=>'Freigabe eines Bildes und eines lokalen Links.',
+    'body_format'=>'structured','body'=>"[Öffentlicher Beitrag](index.php?seite=erste-inhalte)\n\n![Bild](assets/images/beispiel.png)\n\n![Freigegebenes Bild](media:$id)\n\n[Dokument](media:$publicPdf)"
+]);
+"""
+PNG = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c63606060f80f0001040100a9e3dc0b0000000049454e44ae426082")
+
+
+def run(*args, expected=0, **kwargs):
+    result = subprocess.run(args, text=True, capture_output=True, **kwargs)
+    assert result.returncode == expected, (args, result.stderr, result.stdout)
+    return result
+
+
+class Document(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.links = []
+        self.canonicals = []
+        self.og = []
+        self.ids = set()
+
+    def handle_starttag(self, tag, raw):
+        attrs = dict(raw)
+        assert not tag in {"form", "iframe", "object", "embed"}
+        if tag == "script":
+            assert attrs == {"type": "application/ld+json"}
+        if "id" in attrs:
+            self.ids.add(attrs["id"])
+        for attr in ("href", "src"):
+            if attr not in attrs:
+                continue
+            if attrs.get("rel") == "canonical":
+                self.canonicals.append(attrs[attr])
+                continue
+            self.links.append(attrs[attr])
+        if attrs.get("property") == "og:url":
+            self.og.append(attrs["content"])
+
+
+def test(root):
+    site = root / "site"
+    for folder in ("app","bin","public","config","demo"):
+        shutil.copytree(ROOT / folder, site / folder)
+    (site / "var").mkdir()
+    (site / ".synthetic-demo").touch()
+    run("php", str(site / "demo/seed.php"), str(site), cwd=site)
+    (site / "var/private.txt").write_text("PRIVATE_STORAGE_SECRET")
+    (site / "private.php").write_text("<?php echo 'PRIVATE_STORAGE_SECRET';")
+    # Use PHP-GD to create a valid fixture rather than relying on platform PNG encoders.
+    image_dir = site / "public/assets/images"
+    image_dir.mkdir(exist_ok=True)
+    run("php", "-r", 'imagepng(imagecreatetruecolor(1,1), $argv[1]);', str(image_dir / "beispiel.png"))
+    (image_dir / "unreferenziert.png").write_bytes(PNG)
+    (site / "fixture.php").write_text(FIXTURE)
+    run("php", str(site / "fixture.php"), cwd=site)
+    snapshot = (site / "var/content.json").read_bytes()
+    exported = []
+    for name in ("first", "second"):
+        target = root / name
+        run("python3", str(site / "bin/export-static.py"), "--output", str(target), "--public-base-url", BASE, cwd=site)
+        files = {path.relative_to(target).as_posix():path.read_bytes() for path in target.rglob("*") if path.is_file()}
+        exported.append(files)
+    assert exported[0] == exported[1], "Different files across identical builds."
+    files = exported[0]
+    assert (site / "var/content.json").read_bytes() == snapshot
+    assert "seite-medien-freigabe.html" in files
+    assert "assets/images/beispiel.png" in files
+    assert "media/1-medium.png" in files
+    assert "media/2-original.pdf" in files
+    assert not any(name.startswith("media/3-") for name in files)
+    assert 'download="download"' in files["seite-medien-freigabe.html"].decode()
+    assert "assets/images/unreferenziert.png" not in files
+    assert "thema-geschichte.html" in files and "sammlung-reference-thema-recherche.html" in files
+    assert "inhalt-beispielreferenz.html" in files
+    assert "seite-interner-testentwurf.html" not in files
+    assert "inhalt-entwurf-beispielkapitel.html" not in files
+    assert "inhalt-zurueckgezogene-quelle.html" not in files
+    assert all(not name.endswith((".php", ".sqlite", ".json")) for name in files)
+    pages = sorted(name for name in files if name.endswith(".html"))
+    for name in pages:
+        data = files[name].decode("utf-8")
+        assert all(marker not in data for marker in PRIVATE), name
+        assert "Jetzt geöffnet" not in data and "Jetzt geschlossen" not in data
+        assert 'href="admin.php"' not in data and 'data-preview="true"' not in data
+        doc = Document()
+        doc.feed(data)
+        canonical = BASE if name == "index.html" else BASE + name
+        assert doc.canonicals == [canonical] and doc.og == [canonical], name
+        for href in doc.links:
+            rel = urlsplit(href)
+            if rel.scheme:
+                continue
+            if not rel.path:
+                assert rel.fragment in doc.ids, (name, href)
+                continue
+            assert rel.path in files and not rel.query and not rel.path.startswith("/"), (name, href)
+            assert urlsplit(urljoin(BASE+name, href)).path == "/unter/pfad/" + rel.path
+    sitemap = ElementTree.fromstring(files["sitemap.xml"])
+    loc = "{http://www.sitemaps.org/schemas/sitemap/0.9}url/{http://www.sitemaps.org/schemas/sitemap/0.9}loc"
+    assert [entry.text for entry in sitemap.findall(loc)] == [BASE if name == "index.html" else BASE+name for name in pages]
+    assert files["robots.txt"].endswith((BASE+"sitemap.xml\n").encode())
+    run("python3", str(site / "bin/export-static.py"), "--output", str(root / "first"), "--public-base-url", BASE, cwd=site, expected=1)
+    run("python3", str(site / "bin/export-static.py"), "--output", str(root / "bad"), "--public-base-url", "http://example.test/", cwd=site, expected=1)
+    assert not (root / "bad").exists()
+    # An output within the installation can never overwrite data or be publicly served accidentally.
+    run("python3", str(site / "bin/export-static.py"), "--output", str(site / "public/exports"), "--public-base-url", BASE, cwd=site, expected=1)
+    assert not (site / "public/exports").exists()
+    print("CMS-16: deterministic projection, no private data, same-site links, media allowlist and fresh output verified.")
+
+
+def python_only(root):
+    functions = runpy.run_path(str(ROOT / "bin/export-static.py"))
+    pages = functions["public_routes"]({
+        "classic":["eins"], "topics":["thema"], "structured":["detail"],
+        "legal":False, "chronologyPages":2,
+    })
+    release = functions["Release"](BASE, pages, root)
+    assert release.link("index.php?seite=eins") == "seite-eins.html"
+    assert release.link("structured.php?type=project&topic=thema") == "sammlung-project-thema-thema.html"
+    assert release.link("chronologie.php?q=&kind=&sort=event_desc&page=2") == "chronologie-2.html"
+    assert release.link("admin.php") is None
+    assert release.link("index.php?seite=entwurf") is None
+    assert release.link("../../var/storage.json") is None
+    assert release.link("https://example.test/unter/pfad/admin.php") is None
+    assert release.link("https://user:password@example.org/path") is None
+    assert release.link("https://example.org/article") == "https://example.org/article"
+    document = functions["StaticHTML"](release, "seite-eins.html")
+    document.feed('<!doctype html><html><head><title>Seite &amp; Text</title>'
+                  '<script type="application/ld+json">{"@type":"Article","url":"https://example.test/unter/pfad/index.php?seite=eins","@id":"https://example.test/unter/pfad/index.php?seite=eins#article"}</script>'
+                  '</head><body><main id="inhalt"><a href="admin.php">Redaktion</a>'
+                  '<a href="index.php?seite=eins">Eins</a><a href="index.php?seite=entwurf">Nicht verlinkt</a>'
+                  '<form method="get" action="suche.php"><input name="q"></form></main></body></html>')
+    html = document.finish().decode()
+    assert "Redaktion" not in html and "entwurf" not in html and "<form" not in html
+    assert 'href="seite-eins.html"' in html and 'href="'+BASE+'seite-eins.html"' in html
+    assert BASE + "seite-eins.html#article" in html
+    assert "Seite &amp; Text" in html and "&amp;amp;" not in html
+    for unsafe in ("<script>alert(1)</script>", '<img src="https://example.org/x.png">', '<style>body{}</style>'):
+        document = functions["StaticHTML"](release, "index.html")
+        try:
+            document.feed(unsafe)
+        except ValueError:
+            continue
+        raise AssertionError("Unsafe resource accepted")
+    print("CMS-16 Python route, metadata and HTML safety tests passed.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--python-only", action="store_true")
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory(prefix="cms16-") as directory:
+        python_only(Path(directory))
+        if not args.python_only:
+            test(Path(directory))

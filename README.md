@@ -170,6 +170,10 @@ Der Export erzeugt in einem temporären Verzeichnis einen eigenen JSON-Testbesta
 
 Einmalig im Repository **Settings → Pages → Source → GitHub Actions** wählen. Der Workflow `Static CMS demo` baut und prüft auf Pull Requests; veröffentlichen darf nur `main` nach erfolgreichem Build. Es werden keine Zugangsdaten für Alfahosting oder andere Websites benötigt.
 
+## Statischer Export einer eigenen Website
+
+`python3 bin/export-static.py --output /pfad/neues-release --public-base-url https://example.org/archiv/` erstellt ausdrücklich einen neuen, nur lesbaren Export des öffentlich freigegebenen Installationsbestands. Das Ziel muss außerhalb der Installation liegen. Im Unterschied zur GitHub-Pages-Demo sind dies reale Inhalte; das Ergebnis wird nicht automatisch veröffentlicht. Die [Anleitung zu CMS-16](docs/features/cms-16/cms-16-statischer-export.md) beschreibt den derzeitigen Funktionsumfang, Grenzen interaktiver Komponenten und die separate Betriebsprüfung.
+
 ## Speicherwahl bei einer neuen Installation
 
 | Befehl für die erste Einrichtung | Speicher |

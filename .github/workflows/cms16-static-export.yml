@@ -1,0 +1,28 @@
+name: CMS-16 production static export
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: gd, fileinfo, mbstring, exif, pdo_sqlite
+          coverage: none
+      - name: Check CLI and execute isolated real-data-shaped fixture
+        run: |
+          php -l bin/static-export-source.php
+          python3 tests/cms-16-static-export.py
