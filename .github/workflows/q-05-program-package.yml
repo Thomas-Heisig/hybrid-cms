@@ -23,6 +23,8 @@ jobs:
           php-version: '8.3'
           extensions: mbstring, pdo_sqlite, posix
           coverage: none
+      - name: Browser-Paketnachweis mit tatsächlichem SHA-256 testen
+        run: node --test tests/program-release-preview.test.cjs
       - env:
           HYBRID_CMS_TEST_CHECK_OWNER: "1"
         run: python3 tests/program-package.py --backend "${{ matrix.backend }}"
