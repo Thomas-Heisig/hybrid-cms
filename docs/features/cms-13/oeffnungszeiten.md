@@ -62,7 +62,8 @@ Die Funktion fragt weder einen Kalenderdienst ab noch versendet sie etwas.
   Mit einem expliziten `DateTimeImmutable` können Tests und Build denselben
   Zeitpunkt verwenden.
 - `renderArchive($settings)`: stabile Wochenzeiten, Prüfdatum, Anfahrt und
-  Vertretung für einen Offline-Leseexport ausgeben. Der Export zeigt weder
+  Vertretung für einen Offline-Leseexport mit eigener Überschrift und sichtbarer
+  Ortszeitzone ausgeben. Der Export zeigt weder
   einen eingefrorenen Öffnungsstatus noch befristete Hinweise oder Ausnahmen;
   getrennte Tagesintervalle bleiben sichtbar und kennzeichnen die Zeit dazwischen
   als geschlossen.
@@ -73,7 +74,11 @@ Konfiguration und gewöhnliche PHP-Ansichten verwenden, keine frei wählbare
 PHP-Datei. HTML mit „Jetzt geöffnet“ oder befristeten Hinweisen nicht
 seitenübergreifend cachen oder als dauerhaften Ist-Stand exportieren.
 Ein statischer Export lässt dynamische Aussagen und Ausnahmen weg und verweist
-auf die Website für den aktuellen Stand.
+auf die zuständige Stelle für den aktuellen Stand. Die CMS-16-Produktionsprüfung
+baut denselben freigegebenen Wochenplan mit JSON, SQLite und MariaDB zweimal
+bytegleich. Sie prüft die sieben Wochentage, Mittagspause, sichtbares Prüfdatum,
+Ortszeitzone sowie das Fehlen auch zum Build-Zeitpunkt aktiver Hinweise und
+Schließtage. Die PHP-Zeitfensterprüfungen decken den dynamischen Zustand ab.
 
 Im Seiteneditor werden Wochenplan, Schließtage, befristete Hinweise,
 Prüfdatum, Anfahrt und Vertretung als einzelne Felder gepflegt. Hinweise

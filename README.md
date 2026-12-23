@@ -13,6 +13,7 @@ Ein schlankes PHP-CMS für eigenständige Websites. Redaktion und öffentliche H
 - Seiten, Beiträge und Projekte als Entwurf speichern, veröffentlichen und zurückziehen. [Geschützte Vorschau](docs/features/cms-01/cms-01-readme.md) für gespeicherte Entwürfe und ungespeicherte Eingaben.
 - [Freigabecheck](docs/features/cms-02/cms-02-readme.md) prüft den tatsächlichen Inhalt dieses Editors vor Veröffentlichung. Fehler blockieren Veröffentlichung, Entwürfe bleiben speicherbar.
 - [CMS-03](docs/features/cms-03/cms-03-readme.md) ergänzt einen separaten Klartexteditor für strukturierte Typen, Themen und Beziehungen.
+- [Lokale Redaktionskonten und Audit (CMS-15, Teilstufe)](docs/features/cms-15/cms-15-local-roles.md): optionaler begrenzter Redaktionsarbeitsplatz mit getrennten Konten, privaten Vorschlagsentwürfen, geprüften Auditbelegen und lesender Prüfung; keine Veröffentlichungsrechte und kein Parallelbetrieb mit Site-Accounts.
 - [KI- und Redaktionsvorschläge (CMS-19)](docs/features/cms-19/cms-19-readme.md) mit privater Prüfung, Herkunft, Quellen und ausdrücklicher Übernahme ausschließlich in neue Arbeitsfassungen; keine automatische Veröffentlichung oder externe Modellanfrage.
 - [Haupt- und Nebenthemen](docs/features/cms-03/klassische-themen.md) auch für klassische Seiten, Beiträge und Projekte; wirksam erst mit der Veröffentlichung.
 - Passwortgeschützte Redaktion mit Seitenleiste: Übersicht, Seiten & Beiträge, Strukturierte Inhalte, Medienbibliothek, Weiterleitungen, Sicherung, Erweiterungen und Website prüfen; bei aktivem CMS-17 zusätzlich Rechner und Tabellen. Entwürfe sind für Besucher nicht erreichbar; alte Formulare überschreiben keine neueren Änderungen.
@@ -58,6 +59,8 @@ Installation bleiben Website-Konfiguration, echte Inhalte, Medien,
 Datenbank und Zugangsdaten separat. In den öffentlichen Core gehören
 nur wiederverwendbare Funktionen und fiktive Beispiele. Die statische
 Demo ist kein Ersatz für die PHP-Redaktion oder deren Abnahme.
+
+[Mehrdatei-Programmkorrektur im Wartungsfenster](docs/features/update/programmpaket-readme.md): exakter Plan, feste freigegebene Programmdateien und Rücknahme; kein allgemeiner Live-Installer.
 
 Ein Programmupdate ersetzt keine Inhalte. Inhalte werden bewusst und
 getrennt importiert; eine Wiederherstellung ist ein eigener Vorgang.

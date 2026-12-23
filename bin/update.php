@@ -22,6 +22,10 @@ if ($argc === 2 && $argv[1] === '--check') {
 } elseif ($argc === 2 && $argv[1] === '--status') {
     try {
         $state = (new \HybridCms\Update\UpdateChecker(dirname(__DIR__)))->patchStatus();
+        if (($state['state'] ?? null) === 'package-active') {
+            fwrite(STDOUT, "Mehrdatei-Programmkorrektur aktiv; Status und Rücknahme mit php bin/program-package.php --status prüfen.\n");
+            exit(0);
+        }
         fwrite(STDOUT, $state === null ? "Keine Programmkorrektur ausgewählt.\n" :
             sprintf("Programmkorrektur: %s (%s), Rücknahme-ID: %s\n", $state['commit'], $state['state'], $state['id']));
         exit(0);
