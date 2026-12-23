@@ -145,6 +145,7 @@ final class AtomicProgramPackage extends AtomicCorePatch
         if ($this->packageJournal() !== null) {
             throw new RuntimeException('Zuerst das vorherige Paket mit seiner Rücknahme-ID abschließen.');
         }
+        $this->requireOwnedRegular($this->private . '/update.json');
         $data = $candidate();
         if (!is_array($data) || !self::validCommit($data['base'] ?? null) || !self::validCommit($data['target'] ?? null)
             || $data['base'] === $data['target'] || !is_string($data['reference'] ?? null)
@@ -177,6 +178,7 @@ final class AtomicProgramPackage extends AtomicCorePatch
             || $this->read($path) !== $file['old']) {
             throw new RuntimeException('Eine Programmdatei weicht von der freigegebenen Grundlage oder ihren Prüfsummen ab.');
         }
+        $this->validatePhp($file['old']);
         $this->validatePhp($file['new']);
         $mode = $this->mode($path);
         $owner = fileowner($path);
@@ -332,9 +334,7 @@ final class AtomicProgramPackage extends AtomicCorePatch
         if (!file_exists($path)) {
             return null;
         }
-        if ($this->mode($path) !== 0600) {
-            throw new RuntimeException('Die Paket-Rücknahmesicherung hat keine privaten Dateirechte.');
-        }
+        $this->requireOwnedRegular($path, true);
         try {
             $record = json_decode($this->read($path, self::MAX_JOURNAL), true, 8, JSON_THROW_ON_ERROR);
         } catch (\JsonException) {
@@ -366,7 +366,8 @@ final class AtomicProgramPackage extends AtomicCorePatch
             || !self::validHash($entry['before'] ?? null) || !self::validHash($entry['after'] ?? null)
             || $entry['before'] === $entry['after']
             || !is_int($entry['mode'] ?? null) || $entry['mode'] < 0 || $entry['mode'] > 0777
-            || !is_int($entry['owner'] ?? null) || !is_int($entry['group'] ?? null)
+            || !is_int($entry['owner'] ?? null) || $entry['owner'] !== $this->effectiveOwner()
+            || !is_int($entry['group'] ?? null)
             || !is_string($entry['old'] ?? null)) {
             throw new RuntimeException('Die Paket-Rücknahmesicherung enthält ungültige Dateidaten.');
         }
@@ -374,11 +375,13 @@ final class AtomicProgramPackage extends AtomicCorePatch
         if ($old === false || strlen($old) > self::MAX_BYTES || !hash_equals($entry['before'], hash('sha256', $old))) {
             throw new RuntimeException('Die originale Programmdatei hat nicht die erwartete Prüfsumme.');
         }
+        $this->validatePhp($old);
     }
 
     private function installation(): string
     {
         $path = $this->private . '/storage.json';
+        $this->requireOwnedRegular($path);
         $raw = $this->read($path, 4096);
         try {
             $descriptor = json_decode($raw, true, 6, JSON_THROW_ON_ERROR);

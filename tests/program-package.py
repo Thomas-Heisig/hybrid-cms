@@ -114,6 +114,14 @@ def run(php, backend):
             for path, data in saved.items():
                 check(path.read_bytes() == data, "Protected state changed: " + path.name)
 
+        # Permissions are part of the trust boundary, even if a file's contents are valid.
+        state_mode = (site / "var").stat().st_mode & 0o777
+        (site / "var").chmod(0o777)
+        try:
+            invoke("--plan", expected=1)
+            check(not journal.exists(), "Foreign-writable state directory permitted a plan")
+        finally:
+            (site / "var").chmod(state_mode)
         plan = invoke("--plan")
         check(plan["commit"] == target and plan["base"] == base and len(plan["files"]) == 2, "Wrong release or plan files")
         check(not journal.exists(), "Plan created rollback journal")
@@ -130,6 +138,42 @@ def run(php, backend):
         applied = invoke("--apply", plan["fingerprint"], "--maintenance-confirmed")
         check(invoke("--status")["package"]["state"] == "patched", "Installed package not recognized")
         check(journal.stat().st_mode & 0o777 == 0o600, "Rollback journal not private")
+        check("Mehrdatei-Programmkorrektur aktiv" in invoke("--status", command="update.php"),
+              "Single-file status concealed the active package")
+        # A hash-consistent but malformed original PHP must not become executable.
+        original_journal = journal.read_bytes()
+        forged = json.loads(original_journal)
+        broken_php = b"<?php function malformed("
+        import base64
+        forged["files"][0]["old"] = base64.b64encode(broken_php).decode()
+        forged["files"][0]["before"] = digest(broken_php)
+        journal.write_text(json.dumps(forged))
+        invoke("--rollback", applied["id"], "--maintenance-confirmed", expected=1)
+        verify(after)
+        journal.write_bytes(original_journal)
+        journal.chmod(0o644)
+        try:
+            invoke("--rollback", applied["id"], "--maintenance-confirmed", expected=1)
+            verify(after)
+        finally:
+            journal.chmod(0o600)
+        # This optional ownership fixture is enabled solely by the disposable CI workflow.
+        if os.environ.get("HYBRID_CMS_TEST_CHECK_OWNER") == "1":
+            sudo = shutil.which("sudo")
+            check(sudo, "CI ownership test requires its disposable sudo capability")
+            for protected in (journal, site / "var/core-patch.lock"):
+                subprocess.run([sudo, "-n", "chown", "0:0", "--", str(protected)], check=True, timeout=10)
+                try:
+                    invoke("--status", expected=1)
+                    invoke("--rollback", applied["id"], "--maintenance-confirmed", expected=1)
+                    verify(after)
+                finally:
+                    subprocess.run([sudo, "-n", "chown", f"{os.getuid()}:{os.getgid()}", "--", str(protected)], check=True, timeout=10)
+            # Root must be refused before interpreting or writing an update journal.
+            elevated = subprocess.run([sudo, "-n", shutil.which(php) or php, "bin/program-package.php", "--status"],
+                                      cwd=site, capture_output=True, text=True, timeout=15)
+            check(elevated.returncode == 1 and "erhöhten Rechten" in elevated.stdout, "Privileged updater was not refused")
+            verify(after)
         verify(after)
         check(git(site, "rev-parse", "HEAD") == base, "Package altered Git HEAD")
         invoke("--apply", plan["fingerprint"], "--maintenance-confirmed", expected=1)

@@ -79,6 +79,12 @@ class AtomicCorePatch
     {
         $this->assertNoProgramPackage();
         $this->assertOriginalSinglePatch();
+        foreach (['update.json','storage.json'] as $name) {
+            $state = $this->private . '/' . $name;
+            if (is_link($state) || file_exists($state)) {
+                $this->requireOwnedRegular($state);
+            }
+        }
         $data = $candidate();
         $path = $this->path($data['path']);
         $old = $this->read($path);
@@ -88,6 +94,7 @@ class AtomicCorePatch
         $data['mode'] = $this->mode($path);
         $data['owner'] = fileowner($path);
         $data['group'] = filegroup($path);
+        $this->validatePhp($old);
         $this->validatePhp($data['new']);
         return $data;
     }
@@ -139,6 +146,12 @@ class AtomicCorePatch
 
     public function status(): ?array
     {
+        // Do not invite a single-file rollback while a multi-file transaction
+        // is active. Its protected journal is only interpreted by its CLI.
+        $package = $this->private . '/core-package-rollback.json';
+        if (is_link($package) || file_exists($package)) {
+            return ['state'=>'package-active', 'path'=>'Mehrdatei-Programmkorrektur (CLI)'];
+        }
         $journal = $this->private . '/' . self::JOURNAL;
         if (!is_link($journal) && !file_exists($journal)) {
             return null;
@@ -244,6 +257,7 @@ class AtomicCorePatch
         if (!file_exists($path)) {
             return null;
         }
+        $this->requireOwnedRegular($path, true);
         try {
             $value = json_decode($this->read($path, self::MAX_BYTES * 2), true, 6, JSON_THROW_ON_ERROR);
         } catch (\JsonException) {
@@ -263,6 +277,7 @@ class AtomicCorePatch
         if ($old === false || strlen($old) > self::MAX_BYTES || hash('sha256', $old) !== $value['before']) {
             throw new RuntimeException('Die Rücknahmesicherung hat nicht die erwartete Prüfsumme.');
         }
+        $this->validatePhp($old);
         return $value;
     }
 
@@ -294,7 +309,89 @@ class AtomicCorePatch
         if (!in_array($relative, self::FILES, true) || is_link($path) || realpath($path) !== $path || !is_file($path)) {
             throw new RuntimeException('Die lokale Programmdatei fehlt oder liegt nicht am erlaubten Ort.');
         }
+        $this->requireTrustedDirectory(dirname($path), true);
+        $this->requireOwnedRegular($path);
         return $path;
+    }
+
+    /**
+     * Local privilege boundary for program changes. Never elevate via a
+     * lower-privileged writer's rollback journal. Same-UID processes and root
+     * remain trusted; these checks do not isolate processes sharing an account.
+     */
+    protected function effectiveOwner(): int
+    {
+        foreach (['posix_getuid','posix_geteuid','posix_getgid','posix_getegid','posix_getgroups'] as $name) {
+            if (!function_exists($name)) {
+                throw new RuntimeException('Programmkorrekturen benötigen prüfbare POSIX-Benutzerrechte.');
+            }
+        }
+        $uid = posix_geteuid();
+        $groups = posix_getgroups();
+        if ($uid === 0 || $uid !== posix_getuid() || posix_getegid() === 0
+            || posix_getegid() !== posix_getgid() || !is_array($groups) || in_array(0, $groups, true)) {
+            throw new RuntimeException('Programmkorrekturen dürfen nicht mit Root- oder erhöhten Rechten laufen.');
+        }
+        return $uid;
+    }
+
+    protected function requireTrustedDirectory(string $path, bool $installationOwned): void
+    {
+        clearstatcache(true, $path);
+        $stat = @lstat($path);
+        $uid = $this->effectiveOwner();
+        if ($stat === false || is_link($path) || realpath($path) !== $path
+            || ($stat['mode'] & 0170000) !== 0040000
+            || ($installationOwned ? $stat['uid'] !== $uid : !in_array($stat['uid'], [0,$uid], true))) {
+            throw new RuntimeException('Update-Verzeichnis gehört nicht zu einem vertrauenswürdigen Benutzer.');
+        }
+        // A system-owned sticky ancestor such as /tmp cannot have another
+        // user's owned child entry removed; the actual site/var must be private.
+        $stickySystemAncestor = !$installationOwned && $stat['uid'] === 0 && ($stat['mode'] & 01000) !== 0;
+        if (($stat['mode'] & 0022) !== 0 && !$stickySystemAncestor) {
+            throw new RuntimeException('Update-Verzeichnis ist durch andere Benutzer beschreibbar.');
+        }
+    }
+
+    public function assertOperationTrust(): void
+    {
+        $this->requireTrustedInstallation();
+    }
+
+    public function assertLogTrust(): void
+    {
+        $directory = $this->private . '/log';
+        if (is_link($directory) || file_exists($directory)) {
+            $this->requireTrustedDirectory($directory, true);
+            $path = $directory . '/update.log';
+            if (is_link($path) || file_exists($path)) {
+                $this->requireOwnedRegular($path, true);
+            }
+        }
+    }
+
+    private function requireTrustedInstallation(): void
+    {
+        $this->requireTrustedDirectory($this->root, true);
+        $this->requireTrustedDirectory($this->private, true);
+        $parent = dirname($this->root);
+        while (true) {
+            $this->requireTrustedDirectory($parent, false);
+            if ($parent === '/') {
+                break;
+            }
+            $parent = dirname($parent);
+        }
+    }
+
+    protected function requireOwnedRegular(string $path, bool $privateFile = false): void
+    {
+        $mode = $this->mode($path);
+        $stat = @lstat($path);
+        if ($stat === false || $stat['uid'] !== $this->effectiveOwner()
+            || ($privateFile ? $mode !== 0600 : ($mode & 0022) !== 0)) {
+            throw new RuntimeException('Update-Datei hat nicht den erwarteten Eigentümer oder sichere Dateirechte.');
+        }
     }
 
     protected function mode(string $path): int
@@ -366,9 +463,13 @@ class AtomicCorePatch
 
     protected function locked(callable $work): mixed
     {
+        $this->requireTrustedInstallation();
         $path = $this->private . '/' . self::LOCK;
         if (is_link($path) || (file_exists($path) && !is_file($path))) {
             throw new RuntimeException('Die Update-Sperrdatei ist nicht sicher.');
+        }
+        if (file_exists($path)) {
+            $this->requireOwnedRegular($path, true);
         }
         $old = umask(0077);
         try {
@@ -382,6 +483,12 @@ class AtomicCorePatch
         try {
             if (!flock($handle, LOCK_EX | LOCK_NB)) {
                 throw new RuntimeException('Ein Update oder eine Rücknahme läuft bereits.');
+            }
+            $this->requireOwnedRegular($path, true);
+            $opened = fstat($handle);
+            $named = @lstat($path);
+            if ($opened === false || $named === false || $opened['ino'] !== $named['ino'] || $opened['dev'] !== $named['dev']) {
+                throw new RuntimeException('Die Update-Sperrdatei wurde ausgetauscht.');
             }
             return $work();
         } finally {

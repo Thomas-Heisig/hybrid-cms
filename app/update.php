@@ -274,9 +274,15 @@ final class UpdateChecker
     public function plan(): array
     {
         try {
+            $patcher = $this->patcher();
+            $patcher->assertOperationTrust();
+            $patcher->assertLogTrust();
+        } catch (\RuntimeException $error) {
+            return ['status'=>'failed','error'=>$error->getMessage()];
+        }
+        try {
             $this->log('plan', 'started', 'Programmkorrektur wird nur geprüft.');
-            $config = $this->configuration();
-            $plan = $this->patcher()->plan(fn(): array => $this->approvedCandidate($config));
+            $plan = $patcher->plan(fn(): array => $this->approvedCandidate($this->configuration()));
             $this->log('plan', 'success', 'Kompatible Programmkorrektur geprüft.', $plan['commit']);
             return ['status'=>'success'] + $plan;
         } catch (\Throwable $error) {
@@ -289,8 +295,7 @@ final class UpdateChecker
     public function apply(?string $expectedPlan = null): array
     {
         return $this->performPatch('apply', function () use ($expectedPlan): array {
-            $config = $this->configuration();
-            return $this->patcher()->apply(fn(): array => $this->approvedCandidate($config), $expectedPlan);
+            return $this->patcher()->apply(fn(): array => $this->approvedCandidate($this->configuration()), $expectedPlan);
         });
     }
 
@@ -301,6 +306,13 @@ final class UpdateChecker
 
     private function performPatch(string $operation, callable $work): array
     {
+        try {
+            $patcher = $this->patcher();
+            $patcher->assertOperationTrust();
+            $patcher->assertLogTrust();
+        } catch (\RuntimeException $error) {
+            return ['status'=>'failed','error'=>$error->getMessage()];
+        }
         try {
             // Refuse to start when the operation cannot be logged.
             $this->log($operation, 'started', 'Programmdatei-Vorgang begonnen.');
@@ -426,16 +438,14 @@ final class UpdateChecker
     public function planPackage(): array
     {
         return $this->packageOperation('package-plan', function (): array {
-            $config = $this->configuration();
-            return $this->packagePatcher()->plan(fn(): array => $this->approvedCandidate($config, true));
+            return $this->packagePatcher()->plan(fn(): array => $this->approvedCandidate($this->configuration(), true));
         });
     }
 
     public function applyPackage(string $expectedPlan): array
     {
         return $this->packageOperation('package-apply', function () use ($expectedPlan): array {
-            $config = $this->configuration();
-            return $this->packagePatcher()->apply(fn(): array => $this->approvedCandidate($config, true), $expectedPlan);
+            return $this->packagePatcher()->apply(fn(): array => $this->approvedCandidate($this->configuration(), true), $expectedPlan);
         });
     }
 
@@ -456,8 +466,15 @@ final class UpdateChecker
             return ['status'=>'failed','error'=>'Mehrdatei-Programmupdates sind nur in der Offline-Kommandozeile verfügbar.'];
         }
         try {
+            $patcher = $this->packagePatcher();
+            $patcher->assertOperationTrust();
+        } catch (\RuntimeException $error) {
+            return ['status'=>'failed','error'=>$error->getMessage()];
+        }
+        try {
             // Applying requires a working log; emergency rollback must not depend on it.
             try {
+                $patcher->assertLogTrust();
                 $this->log($operation, 'started', 'Mehrdatei-Programmupdate: Vorgang begonnen.');
             } catch (\Throwable $problem) {
                 if ($operation !== 'package-rollback') {
@@ -468,6 +485,7 @@ final class UpdateChecker
         } catch (\Throwable $error) {
             $message = $error instanceof \RuntimeException ? $error->getMessage() : 'Der Paketvorgang konnte nicht sicher abgeschlossen werden.';
             try {
+                $patcher->assertLogTrust();
                 $this->log($operation, 'failed', $message);
             } catch (\Throwable) {
                 $message .= ' Update-Protokoll nicht verfügbar.';
@@ -476,6 +494,7 @@ final class UpdateChecker
         }
         $warning = null;
         try {
+            $patcher->assertLogTrust();
             $this->log($operation, 'success', 'Mehrdatei-Programmupdate: Prüfsummen bestätigt.',
                 $result['commit'] ?? $result['target_commit']);
         } catch (\Throwable) {
