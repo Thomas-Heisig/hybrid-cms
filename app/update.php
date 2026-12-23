@@ -271,11 +271,26 @@ final class UpdateChecker
         return new AtomicCorePatch((string)realpath($this->root), $this->privateDirectory());
     }
 
-    public function apply(): array
+    public function plan(): array
     {
-        return $this->performPatch('apply', function (): array {
+        try {
+            $this->log('plan', 'started', 'Programmkorrektur wird nur geprüft.');
             $config = $this->configuration();
-            return $this->patcher()->apply(fn(): array => $this->approvedCandidate($config));
+            $plan = $this->patcher()->plan(fn(): array => $this->approvedCandidate($config));
+            $this->log('plan', 'success', 'Kompatible Programmkorrektur geprüft.', $plan['commit']);
+            return ['status'=>'success'] + $plan;
+        } catch (\Throwable $error) {
+            $message = $error instanceof \RuntimeException ? $error->getMessage() : 'Der Update-Plan konnte nicht geprüft werden.';
+            try { $this->log('plan', 'failed', $message); } catch (\Throwable) { $message .= ' Update-Protokoll nicht verfügbar.'; }
+            return ['status'=>'failed', 'error'=>$message];
+        }
+    }
+
+    public function apply(?string $expectedPlan = null): array
+    {
+        return $this->performPatch('apply', function () use ($expectedPlan): array {
+            $config = $this->configuration();
+            return $this->patcher()->apply(fn(): array => $this->approvedCandidate($config), $expectedPlan);
         });
     }
 
@@ -369,6 +384,7 @@ final class UpdateChecker
             }
             return [
                 'base'=>$base, 'target'=>$pin, 'path'=>$path,
+                'driver'=>$backend['driver'], 'installation'=>$backend['installation'], 'reference'=>$ref,
                 'old'=>($this->git)(['-C',$directory,'show',$base . ':' . $path], false),
                 'new'=>($this->git)(['-C',$directory,'show',$pin . ':' . $path], false),
             ];
@@ -468,9 +484,22 @@ function checkForUpdate(): array
     return (new UpdateChecker(dirname(__DIR__)))->check();
 }
 
-function applyUpdate(): array
+function planUpdate(): array
 {
-    return (new UpdateChecker(dirname(__DIR__)))->apply();
+    return (new UpdateChecker(dirname(__DIR__)))->plan();
+}
+
+function applyUpdate(?string $expectedPlan = null): array
+{
+    return (new UpdateChecker(dirname(__DIR__)))->apply($expectedPlan);
+}
+
+function applyPlannedUpdate(mixed $expectedPlan): array
+{
+    if (!is_string($expectedPlan) || !preg_match('/\A[0-9a-f]{64}\z/D', $expectedPlan)) {
+        return ['status'=>'failed', 'error'=>'Bitte zuerst den Update-Plan prüfen und bestätigen.'];
+    }
+    return applyUpdate($expectedPlan);
 }
 
 function rollbackUpdate(string $backupId): array

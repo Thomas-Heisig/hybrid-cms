@@ -10,7 +10,12 @@ require_once __DIR__ . '/../app/update.php';
 
 if ($argc === 2 && $argv[1] === '--check') {
     $result = \HybridCms\Update\checkForUpdate();
+} elseif ($argc === 2 && $argv[1] === '--plan') {
+    $result = \HybridCms\Update\planUpdate();
+} elseif ($argc === 3 && $argv[1] === '--apply') {
+    $result = \HybridCms\Update\applyPlannedUpdate($argv[2]);
 } elseif ($argc === 2 && $argv[1] === '--apply') {
+    // Explicit invocation remains compatible with existing operator scripts.
     $result = \HybridCms\Update\applyUpdate();
 } elseif ($argc === 3 && $argv[1] === '--rollback') {
     $result = \HybridCms\Update\rollbackUpdate($argv[2]);
@@ -25,13 +30,17 @@ if ($argc === 2 && $argv[1] === '--check') {
         exit(1);
     }
 } else {
-    fwrite(STDERR, "Aufruf: php bin/update.php --check | --apply | --status | --rollback <backup-id>\n");
+    fwrite(STDERR, "Aufruf: php bin/update.php --check | --plan | --apply [plan-fingerprint] | --status | --rollback <backup-id>\n");
     exit(1);
 }
 
 if ($result['status'] !== 'success') {
     fwrite(STDERR, 'Update-Fehler: ' . $result['error'] . "\n");
     exit(1);
+}
+if (isset($result['fingerprint'])) {
+    fwrite(STDOUT, json_encode($result, JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . "\n");
+    exit(0);
 }
 if (isset($result['backup_id'])) {
     fwrite(STDOUT, sprintf("%s\nRücknahme-ID: %s\n", $result['summary'], $result['backup_id']));

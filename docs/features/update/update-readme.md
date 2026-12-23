@@ -2,7 +2,7 @@
 
 Das Programm kann den fest konfigurierten offiziellen Stand prüfen. Auf einem
 POSIX-Quell-Checkout kann die Redaktion außerdem **eine ausdrücklich
-freigegebene Programmkorrektur mit einem Klick installieren oder zurücknehmen**.
+freigegebene Programmkorrektur prüfen, bestätigt installieren oder zurücknehmen**.
 Ein allgemeines Mehrdatei-Update, das automatische Einspielen von Inhalten und
 die Plugin-Installation sind getrennte Aufgaben. Der Ein-Datei-Pfad wird nicht
 für ein Mehrdatei-Release angeboten.
@@ -35,12 +35,16 @@ separaten manuellen Deployment.
 
 ## Installer und Rückweg
 
-1. Redaktion → Updates → **Freigegebene Programmkorrektur installieren**.
-   Der Klick prüft die konfigurierte Referenz erneut und installiert nur bei
+1. Redaktion → Updates → **Programmkorrektur prüfen**. Der Plan zeigt den
+   Basis- und Zielcommit, einzige Datei, Speicherart und beide SHA-256-Prüfsummen.
+   Kein Dateiaustausch und keine Rücknahmesicherung bei dieser Prüfung.
+2. Nach Sicherung **Geprüfte Programmkorrektur installieren** bestätigen.
+   Der Klick prüft die konfigurierte Referenz erneut, vergleicht den Planfingerabdruck
+   mit dem aktuellen Kandidaten (einschließlich Installationsbindung) und installiert nur bei
    erfolgreicher Kompatibilitäts- und Integritätsprüfung. Geänderte Programm-
    oder Konfigurationsdateien im Checkout blockieren die Installation. Das
    tatsächliche Ergebnis und die Rücknahme-ID bleiben nachvollziehbar.
-2. **Programmkorrektur zurücknehmen** stellt bei Bedarf die gesicherten Bytes
+3. **Programmkorrektur zurücknehmen** stellt bei Bedarf die gesicherten Bytes
    wieder her. Eine danach manuell veränderte Datei wird nicht überschrieben.
    Dieselbe Kennung kann auch bei defekter Redaktion per CLI genutzt werden.
 
@@ -48,10 +52,20 @@ Alternativ im einzeln verwalteten Checkout:
 
 ```sh
 php bin/update.php --check
-php bin/update.php --apply
+php bin/update.php --plan
+php bin/update.php --apply <fingerprint-aus-dem-plan>
 php bin/update.php --status
 php bin/update.php --rollback <ruecknahme-id>
 ```
+
+Der Plan protokolliert ausschließlich Metadaten der Prüfung, erzeugt die private
+Sperrdatei bei Bedarf und entfernt die temporären Git-Objekte. Datenbank,
+Inhalte, Einstellungen und Rechte werden nicht verändert. Ein geänderter Commit,
+eine andere Installation oder eine abweichende Dateiversion/Dateiattribute
+machen den Plan ungültig. Für bestehende CLI-Skripte bleibt `--apply` ohne
+Planparameter eine ausdrücklich ausgelöste Installation des lokal gepinnten
+Kompatibilitätsreleases; für neue Abläufe wird `--plan` und anschließende
+Bestätigung empfohlen. In der Redaktion ist der Plan zwingend.
 
 Die letzte Einzelkorrektur bleibt mit beiden Prüfsummen im privaten
 Rücknahmejournal. Eine aktive Korrektur wird vor einer neuen zurückgenommen
@@ -106,3 +120,22 @@ seinen festgelegten Basiscommit über
 `UpdateChecker::checkPinnedUpstream($baseline)` mit dem festen öffentlichen
 `main` vergleichen. Projektpakete und der Release-Wechsel einer Installation bleiben separat
 und benötigen einen eigenen, geprüften Auslieferungs- und Rücknahmeweg.
+
+## Q-04 · Erprobung und reale Freigabe
+
+Die isolierte Erprobung in `tests/update.test.php` und `tests/update-http.py`
+nutzt einen synthetischen Git-Ursprung, einen separaten Checkout und die echte
+Redaktionsroute mit Anmeldung/CSRF. Sie prüft die exakten SHA-256-Werte,
+Abbruch bei verändertem oder installationsfremdem Plan, Wiederherstellung der
+Ausgangsbytes, private Sicherungsrechte und unveränderte Konfiguration sowie
+Daten/Zugangsdaten. Die öffentliche Einstiegsseite wird nach Rücknahme erneut
+aufgerufen. Dies ist ein reproduzierbarer **Ein-Datei**-Rollback-Probelauf, kein
+abgeschlossenes Release einer tatsächlich gehosteten Website.
+
+Vor einer echten Bereitstellung: vollständige Site-Sicherung erzeugen und
+wiederherstellbar prüfen, im isolierten Ziel vorab testen, Plan dokumentieren,
+Deployment vornehmen, CMS-07-Prüfung mit erwarteter Domain und Inhalt ausführen.
+Bei einem Fehler keine weiteren Änderungen: passenden vorherigen Stand über
+den vorgesehenen Weg zurücknehmen und dieselbe CMS-07-Prüfung wiederholen.
+Für Mehrdatei-Auslieferungen, Schemawechsel und nicht unterstützte Hosts ist
+weiter ein separater vollständiger Release/Rollback-Prozess erforderlich.

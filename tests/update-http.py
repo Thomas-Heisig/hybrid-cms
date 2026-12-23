@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise the actual neutral CMS editor update actions with an isolated Git fixture."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -80,7 +81,7 @@ def main():
             "repository_url": OFFICIAL, "ref_type": "branch",
             "ref_name": "fixture-release", "approved_commit": target,
         }), encoding="utf-8")
-        protected_files = [update_config, site / "var/storage.json"]
+        protected_files = [p for p in (site / 'var').rglob('*') if p.is_file()] + [p for p in (site / 'config').rglob('*') if p.is_file()]
 
         with serve(site, sessions, dict(env, PATH=str(tools) + os.pathsep + env["PATH"]), php, "update") as origin:
             guest = Browser(origin)
@@ -92,14 +93,28 @@ def main():
             editor = Browser(origin)
             editor.sign_in(password)
             page = editor.request(ROUTE)
-            check(page[0] == 200 and 'value="apply-core-patch"' in page[1], "Authenticated apply button absent")
+            check(page[0] == 200 and 'value="plan-core-patch"' in page[1]
+                  and 'value="apply-core-patch"' not in page[1], "Plan must precede apply")
             denied = editor.request(ROUTE, {"action": "apply-core-patch", "csrf": "invalid"})
             check(denied[0] == 403 and (site / PATCH_FILE).read_bytes() == source, "Missing CSRF guard")
             protected = {file: file.read_bytes() for file in protected_files}
-            result = editor.request(ROUTE, {"action": "apply-core-patch", "csrf": get_csrf(page)})
+            unplanned = editor.request(ROUTE, {"action": "apply-core-patch", "csrf": get_csrf(page)})
+            check(unplanned[0] == 422 and (site / PATCH_FILE).read_bytes() == source, "Blind apply was not refused")
+            planned = editor.request(ROUTE, {"action": "plan-core-patch", "csrf": get_csrf(page)})
+            fingerprint = re.search(r'name="plan_fingerprint" value="([a-f0-9]{64})"', planned[1])
+            check(planned[0] == 200 and fingerprint and "Geprüfter Update-Plan" in planned[1]
+                  and hashlib.sha256(source).hexdigest() in planned[1]
+                  and hashlib.sha256(candidate).hexdigest() in planned[1]
+                  and not (site / "var/core-patch-rollback.json").exists()
+                  and (site / PATCH_FILE).read_bytes() == source, "Verified plan not read-only")
+            stale = editor.request(ROUTE, {"action": "apply-core-patch", "csrf": get_csrf(planned),
+                                           "plan_fingerprint": "0"*64})
+            check(stale[0] == 422 and (site / PATCH_FILE).read_bytes() == source, "Stale plan mutated the source")
+            result = editor.request(ROUTE, {"action": "apply-core-patch", "csrf": get_csrf(planned),
+                                            "plan_fingerprint": fingerprint.group(1)})
             check(result[0] == 200 and "Programmkorrektur aktiv:" in result[1]
                   and target in result[1] and (site / PATCH_FILE).read_bytes() == candidate,
-                  "Authenticated one-click action did not install the verified fixture")
+                  "Authenticated confirmed plan did not install the verified fixture")
             backup_id = re.search(r'name="backup_id" value="([a-f0-9]{32})"', result[1])
             check(backup_id is not None, "Rollback identifier missing")
             restored = editor.request(ROUTE, {
@@ -111,7 +126,7 @@ def main():
             check((site / "var/core-patch-rollback.json").stat().st_mode & 0o777 == 0o600,
                   "Rollback bytes escaped private file permissions")
             check(editor.request("index.php")[0] == 200, "Public entry point unavailable after rollback")
-    print("PASS authenticated one-click core update and rollback via the real editor")
+    print("PASS authenticated planned core update and rollback via the real editor")
 
 
 if __name__ == "__main__":

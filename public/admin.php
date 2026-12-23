@@ -155,9 +155,12 @@ try {
                 http_response_code(422);
                 $error = $updateResult['error'];
             }
-        } elseif ($authenticated && in_array($action, ['apply-core-patch','rollback-core-patch'], true)) {
-            $updateResult = $action === 'apply-core-patch' ? \HybridCms\Update\applyUpdate() :
-                \HybridCms\Update\rollbackUpdate(is_string($_POST['backup_id'] ?? null) ? $_POST['backup_id'] : '');
+        } elseif ($authenticated && in_array($action, ['plan-core-patch','apply-core-patch','rollback-core-patch'], true)) {
+            $updateResult = match ($action) {
+                'plan-core-patch' => \HybridCms\Update\planUpdate(),
+                'apply-core-patch' => \HybridCms\Update\applyPlannedUpdate($_POST['plan_fingerprint'] ?? null),
+                default => \HybridCms\Update\rollbackUpdate(is_string($_POST['backup_id'] ?? null) ? $_POST['backup_id'] : ''),
+            };
             if ($updateResult['status'] !== 'success') {
                 http_response_code(422);
                 $error = $updateResult['error'];
@@ -657,10 +660,29 @@ try {
 <p role="status">Die Programmdatei weicht von der gesicherten und der aktualisierten Fassung ab. Manuelle Prüfung erforderlich.</p>
 <?php elseif (isset($updateConfig['approved_commit']) && DIRECTORY_SEPARATOR === '/'): ?>
 <form method="post" class="admin-form" action="admin.php?bereich=updates">
-<?php starter_action('apply-core-patch'); ?>
-<button type="submit" class="admin-button">Freigegebene Programmkorrektur installieren</button>
-<p class="admin-field-help">Installiert ausschließlich einen kompatiblen, lokal festgelegten Zielcommit. Mehrdatei-Updates werden nicht angewendet.</p>
+<?php starter_action('plan-core-patch'); ?>
+<button type="submit" class="admin-button">Programmkorrektur prüfen</button>
+<p class="admin-field-help">Prüft ausschließlich einen kompatiblen, lokal festgelegten Zielcommit. Noch keine Programmdatei wird ersetzt.</p>
 </form>
+<?php if (($updateResult['status'] ?? null) === 'success' && isset($updateResult['fingerprint'])): ?>
+<section aria-labelledby="patch-plan-title">
+<h3 id="patch-plan-title">Geprüfter Update-Plan</h3>
+<dl class="admin-status-list">
+<div><dt>Ausgangscommit</dt><dd><code><?= h($updateResult['base']) ?></code></dd></div>
+<div><dt>Zielcommit</dt><dd><code><?= h($updateResult['commit']) ?></code></dd></div>
+<div><dt>Programmdatei</dt><dd><code><?= h($updateResult['path']) ?></code></dd></div>
+<div><dt>Datenspeicher</dt><dd><?= h($updateResult['driver']) ?></dd></div>
+<div><dt>SHA-256 vorher</dt><dd><code><?= h($updateResult['before']) ?></code></dd></div>
+<div><dt>SHA-256 nachher</dt><dd><code><?= h($updateResult['after']) ?></code></dd></div>
+</dl>
+<p>Der Plan ist keine Live-Abnahme. Sichern Sie zuerst die Installation. Vor dem Austausch werden die geprüften Angaben erneut abgeglichen; bei einer Abweichung wird nichts ersetzt.</p>
+<form method="post" class="admin-form" action="admin.php?bereich=updates">
+<?php starter_action('apply-core-patch'); ?>
+<input type="hidden" name="plan_fingerprint" value="<?= h($updateResult['fingerprint']) ?>">
+<button type="submit" class="admin-button admin-button--primary">Geprüfte Programmkorrektur installieren</button>
+</form>
+</section>
+<?php endif; ?>
 <?php else: ?>
 <p class="admin-field-help">Keine automatische Einzelkorrektur freigegeben oder diese Installation unterstützt den atomaren Dateiaustausch nicht.</p>
 <?php endif; ?>
