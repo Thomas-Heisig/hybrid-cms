@@ -91,8 +91,11 @@ try {
     if ($type !== null && $topicSlug !== null) {
         $rows = array_values(array_filter($rows, static fn(\HybridCms\Content\StructuredItem $item): bool => $item->type === $type));
     }
+    // Relation traversal can return records in edge order. The v1 cursor uses
+    // stable, ascending source IDs, not relation insertion order or title.
+    usort($rows, static fn(\HybridCms\Content\StructuredItem $a, \HybridCms\Content\StructuredItem $b): int => $a->id <=> $b->id);
     $hasNext = count($rows) > $limit;
-    if ($hasNext) { array_pop($rows); }
+    $rows = array_slice($rows, 0, $limit);
     structured_api_reply(200, [
         'items' => array_map('structured_api_item', $rows),
         'next_after' => $hasNext ? (string)$rows[array_key_last($rows)]->id : null,

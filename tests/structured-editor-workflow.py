@@ -2,6 +2,7 @@
 """Exercise the actual structured admin editor and public projections, on fixture data only."""
 
 import argparse
+import json
 import re
 import secrets
 import shutil
@@ -289,6 +290,54 @@ def exercise_research(admin, guest):
     print("CMS-12 research: separate values/dates, references, validation and visibility passed")
 
 
+def exercise_pagination(admin, guest):
+    topic_slug = "cursor-fixture-public-topic"
+    topic = stage(admin, 0, "Fiktives Pagination-Thema", slug=topic_slug, kind="topic")
+    post(admin, f"admin.php?strukturiert={topic}", topic, "publish-structured")
+    # Publish in reverse ID order to prevent reliance on publication order.
+    item_ids = [
+        stage(admin, 0, f"Fiktiver Cursor-Beitrag {i}", slug=f"cursor-fixture-public-{i}", topic=topic)
+        for i in range(4)
+    ]
+    for item in reversed(item_ids):
+        post(admin, f"admin.php?strukturiert={item}", item, "publish-structured")
+    private = stage(admin, 0, "PRIVATE_CURSOR_FIXTURE", slug="cursor-fixture-private", topic=topic)
+
+    def verify_pages(query, expected, size):
+        after = 0
+        observed = []
+        for _ in range(len(expected) + 1):
+            status, body, _ = guest.request(f"structured-content-v1.php?{query}&limit={size}&after={after}")
+            check(status == 200 and "PRIVATE_CURSOR_FIXTURE" not in body, "Pagination leaked a private draft")
+            page = json.loads(body)
+            ids = [int(item["id"]) for item in page["items"]]
+            check(len(ids) <= size and ids == sorted(ids) and all(i > after for i in ids),
+                  "The structured API exceeded its limit or did not advance in ID order")
+            observed.extend(ids)
+            cursor = page["next_after"]
+            if cursor is None:
+                break
+            check(ids and len(ids) == size and cursor == str(ids[-1]), "Invalid cursor boundary")
+            after = int(cursor)
+        check(observed == expected, "Structured API pagination omitted or duplicated public records")
+
+    status, body, _ = guest.request("structured-content-v1.php?type=reference&limit=50")
+    check(status == 200 and json.loads(body)["next_after"] is None, "Fixture must fit in one full page")
+    reference_ids = [int(item["id"]) for item in json.loads(body)["items"]]
+    check(set(item_ids) <= set(reference_ids), "Published fixture records are missing")
+    verify_pages("type=reference", reference_ids, 2)
+    verify_pages(f"topic={topic_slug}&type=reference", item_ids, 1)
+    verify_pages(f"topic={topic_slug}", item_ids, 2)
+    verify_pages(f"type=reference&topic={topic_slug}", item_ids, 3)
+    # A missing topic must not fall through to an unfiltered collection.
+    verify_pages("topic=cursor-fixture-unknown-topic", [], 1)
+    status, _, _ = guest.request(f"structured-content-v1.php?id={private}")
+    check(status == 404, "Private fixture is reachable by ID")
+    post(admin, f"admin.php?strukturiert={item_ids[1]}", item_ids[1], "withdraw-structured")
+    verify_pages(f"topic={topic_slug}", [item_ids[0], *item_ids[2:]], 1)
+    print("Structured API: bounded pages, stable legacy IDs, topic filtering, drafts and withdrawal passed")
+
+
 def suite(root, sessions, env, php, backend):
     driver = "mysql" if backend == "mariadb" else backend
     if backend == "mariadb":
@@ -417,6 +466,7 @@ def suite(root, sessions, env, php, backend):
               "Malformed structured filter broke the editor")
         exercise_chronology(admin, guest)
         exercise_research(admin, guest)
+        exercise_pagination(admin, guest)
 
 
 if __name__ == "__main__":
