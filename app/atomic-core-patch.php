@@ -31,22 +31,26 @@ final class AtomicCorePatch
         }
     }
 
-    /** @param callable():array $candidate Resolves only after acquiring the installation lock. */
-    public function apply(callable $candidate): array
+    /** Verify a candidate without creating a rollback journal or replacing any file. */
+    public function plan(callable $candidate): array
     {
         return $this->locked(function () use ($candidate): array {
-            $previous = $this->journal();
-            if ($previous !== null && $this->observed($previous) !== 'original') {
-                throw new RuntimeException('Eine aktive oder abweichende Korrektur muss zuerst zurückgenommen oder manuell geprüft werden.');
+            $data = $this->prepare($candidate);
+            return $this->describe($data);
+        });
+    }
+
+    /** @param callable():array $candidate Resolves only after acquiring the installation lock. */
+    public function apply(callable $candidate, ?string $expectedPlan = null): array
+    {
+        return $this->locked(function () use ($candidate, $expectedPlan): array {
+            $data = $this->prepare($candidate);
+            $plan = $this->describe($data);
+            if ($expectedPlan !== null && !hash_equals($plan['fingerprint'], $expectedPlan)) {
+                throw new RuntimeException('Die Programmkorrektur ist gegenüber dem bestätigten Plan verändert. Bitte erneut prüfen.');
             }
-            $data = $candidate();
-            $path = $this->path($data['path']);
-            $old = $this->read($path);
-            if ($old !== $data['old'] || $old === $data['new']) {
-                throw new RuntimeException('Die lokale Programmdatei weicht vom freigegebenen Ausgangsstand ab.');
-            }
-            $mode = $this->mode($path);
-            $this->validatePhp($data['new']);
+            $old = $data['old'];
+            $mode = $data['mode'];
             $record = [
                 'id' => bin2hex(random_bytes(16)), 'previous_commit' => $data['base'],
                 'target_commit' => $data['target'], 'path' => $data['path'], 'mode' => $mode,
@@ -69,6 +73,40 @@ final class AtomicCorePatch
             }
             return $record;
         });
+    }
+
+    private function prepare(callable $candidate): array
+    {
+        $previous = $this->journal();
+        if ($previous !== null && $this->observed($previous) !== 'original') {
+            throw new RuntimeException('Eine aktive oder abweichende Korrektur muss zuerst zurückgenommen oder manuell geprüft werden.');
+        }
+        $data = $candidate();
+        $path = $this->path($data['path']);
+        $old = $this->read($path);
+        if ($old !== $data['old'] || $old === $data['new']) {
+            throw new RuntimeException('Die lokale Programmdatei weicht vom freigegebenen Ausgangsstand ab.');
+        }
+        $data['mode'] = $this->mode($path);
+        $data['owner'] = fileowner($path);
+        $data['group'] = filegroup($path);
+        $this->validatePhp($data['new']);
+        return $data;
+    }
+
+    private function describe(array $data): array
+    {
+        $plan = [
+            'base'=>$data['base'], 'commit'=>$data['target'], 'path'=>$data['path'],
+            'before'=>hash('sha256', $data['old']), 'after'=>hash('sha256', $data['new']),
+            'driver'=>$data['driver'], 'size_before'=>strlen($data['old']), 'size_after'=>strlen($data['new']),
+            'mode'=>$data['mode'],
+        ];
+        // Bind to this installation, reference and file attributes but never disclose them.
+        $plan['fingerprint'] = hash('sha256', json_encode([
+            $plan, $this->root, $data['installation'], $data['reference'], $data['owner'], $data['group'],
+        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+        return $plan;
     }
 
     public function rollback(string $id): array

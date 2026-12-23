@@ -283,7 +283,28 @@ try {
         $runner = new UpdateChecker($patchRoot, $patchTransport);
         assertUpdate($runner->check()['commit'] === $candidate, 'Ausgewählte offizielle Referenz muss gefunden werden.');
         $oldConfig = file_get_contents($updateJson);
-        $applied = $runner->apply();
+        $plan = $runner->plan();
+        assertUpdate($plan['status'] === 'success' && $plan['commit'] === $candidate
+            && $plan['before'] === hash('sha256', $original) && $plan['after'] === hash('sha256', $updated)
+            && $plan['driver'] === 'json' && $plan['path'] === 'app/format.php'
+            && !file_exists($patchRoot . '/var/core-patch-rollback.json')
+            && file_get_contents($patchRoot . '/app/format.php') === $original,
+            'Nur-Prüfen muss den exakten Plan liefern ohne einen Austausch oder eine Rücknahmesicherung.');
+        assertUpdate(!str_contains(json_encode($plan, JSON_THROW_ON_ERROR), 'private-untouched-credential')
+            && !str_contains(json_encode($plan, JSON_THROW_ON_ERROR), 'aaaaaaaabbbbbbbbccccccccdddddddd'),
+            'Plan darf Zugangsdaten und Installationskennung nicht ausgeben.');
+        assertUpdate($runner->apply(str_repeat('0',64))['status'] === 'failed'
+            && file_get_contents($patchRoot . '/app/format.php') === $original
+            && !file_exists($patchRoot . '/var/core-patch-rollback.json'),
+            'Abweichender Plan darf keine Programmdatei ändern oder Sicherung anlegen.');
+        $storageBefore = file_get_contents($storage);
+        file_put_contents($storage, str_replace('aaaaaaaabbbbbbbbccccccccdddddddd', str_repeat('1', 32), $storageBefore));
+        assertUpdate($runner->apply($plan['fingerprint'])['status'] === 'failed'
+            && file_get_contents($patchRoot . '/app/format.php') === $original,
+            'Plan einer anderen Installation muss abgelehnt werden.');
+        file_put_contents($storage, $storageBefore);
+        assertUpdate($runner->plan()['fingerprint'] === $plan['fingerprint'], 'Unveränderter Plan muss reproduzierbar sein.');
+        $applied = $runner->apply($plan['fingerprint']);
         assertUpdate($applied['status'] === 'success' && file_get_contents($patchRoot . '/app/format.php') === $updated,
             'Freigegebener echter Git-Patch muss installiert werden: ' . ($applied['error'] ?? ''));
         assertUpdate($runner->patchStatus()['state'] === 'patched' && (fileperms($patchRoot . '/app/format.php') & 0777) === 0640,
@@ -307,7 +328,7 @@ try {
 
         file_put_contents($source . '/config/test.txt', 'would modify config');
         $multi = $commit('must reject extra config changes');
-        assertUpdate($runner->apply()['status'] === 'failed', 'Abgewanderte Referenz darf nicht installiert werden.');
+        assertUpdate($runner->plan()['status'] === 'failed' && $runner->apply($plan['fingerprint'])['status'] === 'failed', 'Abgewanderte Referenz darf nicht installiert werden.');
         $programConfig['approved_commit'] = $multi;
         file_put_contents($updateJson, json_encode($programConfig, JSON_THROW_ON_ERROR));
         assertUpdate($runner->apply()['status'] === 'failed' && file_get_contents($localProgram) === $original
@@ -329,6 +350,6 @@ try {
     if (is_file($bin . DIRECTORY_SEPARATOR . 'update.php')) { unlink($bin . DIRECTORY_SEPARATOR . 'update.php'); }
     if (is_dir($app)) { rmdir($app); }
     if (is_dir($bin)) { rmdir($bin); }
-    rmdir($private);
+    removeFixtureDirectory($private);
     rmdir($root);
 }
