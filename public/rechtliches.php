@@ -14,6 +14,11 @@ try {
         starterEnd();
         exit;
     }
+    $siteOverview = function_exists('hybridCmsSiteLegalOverviewUrl') ? hybridCmsSiteLegalOverviewUrl() : null;
+    if (is_string($siteOverview) && preg_match('/\Aindex\.php\?seite=[a-z0-9]+(?:-[a-z0-9]+)*\z/D', $siteOverview)) {
+        header('Location: ' . $siteOverview, true, 301);
+        exit;
+    }
     $pages = starterLegalPages(starterStorage());
     if ($pages === []) {
         http_response_code(404);
