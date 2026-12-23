@@ -5,6 +5,7 @@ import base64
 import html as html_markup
 import io
 import json
+import os
 from pathlib import Path
 import re
 import runpy
@@ -40,17 +41,17 @@ PNG = (
 )
 
 
-def request_bytes(client, path, body=None, headers=None, method=None):
+def request_bytes(client, path, body=None, headers=None, method=None, timeout=10):
     request = Request(client.base + path, data=body, headers=headers or {}, method=method)
     try:
-        response = client.opener.open(request, timeout=10)
+        response = client.opener.open(request, timeout=timeout)
     except HTTPError as error:
         response = error
     with response:
         return response.status, response.read(), response.headers
 
 
-def multipart(client, fields, filename, content_type, content):
+def multipart(client, fields, filename, content_type, content, timeout=10):
     boundary = "----HybridCms" + secrets.token_hex(16)
     body = bytearray()
     for name, value in fields.items():
@@ -70,6 +71,7 @@ def multipart(client, fields, filename, content_type, content):
         "/admin.php?bereich=medien",
         bytes(body),
         {"Content-Type": f"multipart/form-data; boundary={boundary}"},
+        timeout=timeout,
     )
 
 
@@ -659,6 +661,105 @@ HybridCms\Backup\importZipBackup(starterStorage(), $argv[1]);
                 check_download(guest, ident, *downloads[name][:2])
 
 
+def large_document_test(php, directory, backend, env):
+    default = dict(env)
+    default.pop("CMS_MEDIA_LIBRARY_PROFILE", None)
+    archive = dict(default, CMS_MEDIA_LIBRARY_PROFILE="archive")
+    ini = directory / "large-document-ini"
+    ini.mkdir()
+    (ini / "limits.ini").write_text(
+        "upload_max_filesize=101M\npost_max_size=110M\nmemory_limit=512M\n", encoding="ascii")
+    # Keep PHP's distribution-configured extensions, add fixture limits last.
+    archive["PHP_INI_SCAN_DIR"] = os.pathsep + str(ini)
+    default["PHP_INI_SCAN_DIR"] = os.pathsep + str(ini)
+    home = directory / "large-document-source"
+    home.mkdir()
+    make_fixture(php, home, backend, archive)
+    limits = r'''
+require "app/backup-zip.php";
+echo PHP_INT_SIZE, " ", HybridCms\Media\uploadLimit(), " ",
+    HybridCms\Media\uploadLimit("image/png"), " ", HybridCms\Media\libraryLimit(), " ",
+    HybridCms\Backup\zipBackupEntryLimit();
+'''
+    ordinary = run(php, home, "-r", limits, env=default).split()
+    expanded = run(php, home, "-r", limits, env=archive).split()
+    check(ordinary[1:] == ["8388608", "8388608", "16777216", "33554432"],
+          "Standard upload, image, total or ZIP entry limits changed.")
+    if expanded[0] != "8":
+        check(expanded[1:] == ["8388608", "8388608", "134217728", "33554432"],
+              "32-bit archive policy changed.")
+        return
+    check(expanded[1:] == ["104857600", "8388608", "1073741824", "104857600"],
+          "64-bit archive limits do not separate documents and images.")
+
+    # Rejecting an oversized standard document must leave the empty media state untouched.
+    run(php, home, "-r", r'''
+require "app/starter.php";
+$store = starterStorage();
+$revision = HybridCms\Media\state($store)["revision"];
+try {
+    HybridCms\Media\storeBytes($store, "%PDF-1.4\n" . str_repeat(" ", 8 * 1024 * 1024), "large.pdf", ["revision"=>$revision]);
+    throw new LogicException("Oversized standard upload accepted.");
+} catch (InvalidArgumentException $expected) {}
+if (HybridCms\Media\state($store)["revision"] !== $revision) { throw new RuntimeException("Rejected upload modified state."); }
+''', env=default)
+    run(php, home, "-d", "memory_limit=128M", "-r", r'''
+require "app/starter.php";
+$store = starterStorage();
+$revision = HybridCms\Media\state($store)["revision"];
+try {
+    HybridCms\Media\storeBytes($store, "%PDF-1.4\n" . str_repeat(" ", 8 * 1024 * 1024), "large.pdf", ["revision"=>$revision]);
+    throw new LogicException("Large upload accepted with insufficient PHP memory.");
+} catch (InvalidArgumentException $expected) {
+    if (!str_contains($expected->getMessage(), "512 MiB")) { throw $expected; }
+}
+if (HybridCms\Media\state($store)["revision"] !== $revision) { throw new RuntimeException("Rejected upload modified state."); }
+''', env=archive)
+
+    password = secrets.token_urlsafe(24)
+    run(php, home, "bin/set-password.php", input_text=f"{password}\n{password}\n", env=archive)
+    payload = PDF + b" " * (100 * 1024 * 1024 - len(PDF))
+    with serve(php, home, archive) as host:
+        client = Client(host)
+        _, login, _ = client.request("/admin.php")
+        status, _, _ = client.request("/admin.php", {
+            "action": "login", "csrf": csrf(login), "password": password,
+        })
+        check(status == 303, "Large document fixture login failed.")
+        _, editor, _ = client.request("/admin.php?bereich=medien")
+        fields = {"action": "upload-media", "csrf": csrf(editor), "revision": revision(editor)}
+        large_image = PNG + b" " * (8 * 1024 * 1024)
+        status, _, _ = multipart(client, fields, "too-large.png", "image/png", large_image, timeout=120)
+        check(status == 422, "Archive upload relaxed image byte limits.")
+        status, _, _ = multipart(client, fields, "too-large.pdf", "application/pdf", payload + b" ", timeout=120)
+        check(status == 422, "A document larger than 100 MiB was accepted.")
+        status, _, _ = multipart(client, fields, "at-limit.pdf", "application/pdf", payload, timeout=120)
+        check(status == 303, "A document of exactly 100 MiB was rejected.")
+        check(request_bytes(client, "/media.php?id=1")[0] == 404, "Large draft document became public.")
+
+    backup = directory / "large-document.zip"
+    run(php, home, "-r", r'''
+require "app/starter.php"; require "app/backup-zip.php";
+$file = HybridCms\Backup\createZipBackup(starterStorage());
+if (!copy($file, $argv[1]) || !unlink($file)) { throw new RuntimeException("ZIP export failed."); }
+''', str(backup), env=archive)
+    restored = directory / "large-document-restored"
+    restored.mkdir()
+    make_fixture(php, restored, backend, archive)
+    run(php, restored, "-r", r'''
+require "app/starter.php"; require "app/backup-zip.php";
+$store = starterStorage();
+HybridCms\Backup\importZipBackup($store, $argv[1]);
+$item = HybridCms\Media\item($store, 1);
+$prefix = "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer <<>>\n%%EOF\n";
+if ($item === null || $item["status"] !== "draft" || HybridCms\Media\publicItem($store, 1) !== null ||
+    $item["size"] !== 100 * 1024 * 1024 || $store->readMediaFile($item["path"]) !==
+        $prefix . str_repeat(" ", 100 * 1024 * 1024 - strlen($prefix))) {
+    throw new RuntimeException("Large draft document was not restored intact and private.");
+}
+''', str(backup), env=archive)
+
+
 def run_test(backend, php):
     storage_backend = "mysql" if backend == "mariadb" else backend
     env = fixture_env(storage_backend)
@@ -886,6 +987,7 @@ def run_test(backend, php):
 
         if backend == "json":
             archive_profile_test(php, Path(directory), home, env)
+            large_document_test(php, Path(directory), backend, env)
             metadata_editor_test(php, Path(directory), env)
             image_metadata_test(php, Path(directory), backend, env)
 

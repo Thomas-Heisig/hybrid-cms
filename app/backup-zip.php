@@ -29,6 +29,12 @@ function zipBackupTotalLimit(): int
     };
 }
 
+function zipBackupEntryLimit(): int
+{
+    // Do not increase the standard/32-bit archive limit or any aggregate quota.
+    return max(ZIP_BACKUP_MAX_ENTRY_BYTES, \HybridCms\Media\uploadLimit());
+}
+
 function ensureZipDiskSpace(int $bytes): void
 {
     $available = disk_free_space(\starterPrivate());
@@ -88,9 +94,15 @@ function createZipBackup(\StarterStorage $store): string
                     if (count($files) >= ZIP_BACKUP_MAX_ENTRIES - 2) {
                         throw new BackupFileException('Die Medienbibliothek enthält zu viele einzelne ZIP-Dateien.');
                     }
+                    $size = $store->mediaFileSize($path);
+                    if ($size < 1 || $size > zipBackupEntryLimit()) {
+                        throw new BackupFileException('Eine Mediendatei überschreitet das ZIP-Einzeldateilimit.');
+                    }
+                    if ($path === $item['path'] && !str_starts_with($item['mimeType'], 'image/')) {
+                        \HybridCms\Media\assertLargeTransferMemory($size);
+                    }
                     $bytes = $store->readMediaFile($path);
-                    $size = strlen($bytes);
-                    if ($size < 1 || $size > ZIP_BACKUP_MAX_ENTRY_BYTES ||
+                    if (strlen($bytes) !== $size ||
                         $totalBytes > \HybridCms\Media\libraryLimit() - $size ||
                         $totalBytes + $size + strlen($backupJson) > zipBackupTotalLimit()) {
                         throw new BackupFileException('CMS-09-Dateien überschreiten das ZIP-Backup-Limit.');
@@ -208,7 +220,7 @@ function stageZipBackup(string $archivePath): array
             if ($name === 'manifest.json' && ($size < 1 || $size > ZIP_BACKUP_MAX_MANIFEST_BYTES)) {
                 throw new BackupFileException('Das ZIP-Dateiverzeichnis ist ungültig oder zu groß.');
             }
-            if (str_starts_with($name, 'media/') && ($size < 1 || $size > ZIP_BACKUP_MAX_ENTRY_BYTES)) {
+            if (str_starts_with($name, 'media/') && ($size < 1 || $size > zipBackupEntryLimit())) {
                 throw new BackupFileException('Eine CMS-09-Datei im ZIP ist leer oder zu groß.');
             }
             $totalUncompressed += $size;
@@ -274,7 +286,7 @@ function stageZipBackup(string $archivePath): array
                 count($file) !== 3 || !is_string($file['path'] ?? null) ||
                 !isset($expectedPaths[$file['path']]) || isset($fileMetadata[$file['path']]) ||
                 !is_int($file['size'] ?? null) || $file['size'] < 1 ||
-                $file['size'] > ZIP_BACKUP_MAX_ENTRY_BYTES ||
+                $file['size'] > zipBackupEntryLimit() ||
                 !is_string($file['sha256'] ?? null) || !preg_match('/\A[a-f0-9]{64}\z/D', $file['sha256'])) {
                 throw new BackupFileException('Das ZIP-Dateiverzeichnis enthält einen ungültigen Eintrag.');
             }

@@ -12,6 +12,8 @@ use StorageException;
 use StorageValidationException;
 
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
+const MAX_ARCHIVE_UPLOAD_BYTES = 100 * 1024 * 1024;
+const LARGE_TRANSFER_MEMORY = 512 * 1024 * 1024;
 const MAX_LIBRARY_BYTES = 16 * 1024 * 1024;
 const MAX_ARCHIVE_LIBRARY_BYTES = 1024 * 1024 * 1024;
 // JSON carries Base64 copies in memory; this ceiling is independent of the streamed ZIP profile.
@@ -57,6 +59,22 @@ function libraryLimit(): int
     };
 }
 
+/** The larger policy is an explicit 64-bit archive option, not a default image limit. */
+function uploadLimit(?string $mime = null): int
+{
+    if ($mime !== null && str_starts_with($mime, 'image/')) {
+        return MAX_UPLOAD_BYTES;
+    }
+    return PHP_INT_SIZE >= 8 && in_array(getenv('CMS_MEDIA_LIBRARY_PROFILE'), ['archive', 'large-archive'], true)
+        ? MAX_ARCHIVE_UPLOAD_BYTES : MAX_UPLOAD_BYTES;
+}
+
+/** Preserve existing large-document metadata when an installation's profile changes. */
+function originalMetadataLimit(string $mime): int
+{
+    return str_starts_with($mime, 'image/') ? MAX_UPLOAD_BYTES : MAX_ARCHIVE_UPLOAD_BYTES;
+}
+
 function configuredMemoryLimit(): ?int
 {
     $value = trim((string)ini_get('memory_limit'));
@@ -68,6 +86,17 @@ function configuredMemoryLimit(): ?int
     };
     $amount = filter_var(ltrim($match[1], '0') ?: '0', FILTER_VALIDATE_INT);
     return is_int($amount) && $amount <= intdiv(PHP_INT_MAX, $multiplier) ? $amount * $multiplier : null;
+}
+
+/** Bound in-memory document reads/writes; this is not a streaming upload implementation. */
+function assertLargeTransferMemory(int $bytes): void
+{
+    if ($bytes <= MAX_UPLOAD_BYTES) { return; }
+    $limit = configuredMemoryLimit();
+    if ($limit === null || $limit < LARGE_TRANSFER_MEMORY ||
+        $limit - memory_get_usage(true) < 2 * $bytes + 64 * 1024 * 1024) {
+        throw new InvalidArgumentException('Für große Dokumente ist ein endliches PHP-memory_limit von mindestens 512 MiB und genügend freier Arbeitsspeicher erforderlich.');
+    }
 }
 
 function archiveBackupAllowed(): bool
@@ -229,7 +258,7 @@ function validateItem(array $item): void
     if (!is_int($item['id'] ?? null) || $item['id'] < 1 ||
         !preg_match('/\A[a-f0-9]{32}\z/D', $item['storageKey']) ||
         !isset(MEDIA_FILE_TYPES[$item['mimeType']]) ||
-        !is_int($item['size'] ?? null) || $item['size'] < 1 || $item['size'] > MAX_UPLOAD_BYTES ||
+        !is_int($item['size'] ?? null) || $item['size'] < 1 || $item['size'] > originalMetadataLimit($item['mimeType']) ||
         !in_array($item['status'] ?? null, ['draft','published'], true) ||
         !is_int($item['version'] ?? null) || $item['version'] < 1 ||
         !is_bool($item['deleted'] ?? null) || !is_array($item['variants'] ?? null)) {
@@ -786,7 +815,13 @@ function upload(StarterStorage $store, array $file, array $post): int
     if ($expected === false || $expected !== $current['revision']) {
         throw new StorageValidationException(\STORAGE_RECORD_REVISION_CONFLICT);
     }
-    $bytes = $store->readMediaUpload($file, MAX_UPLOAD_BYTES);
+    $size = $file['size'] ?? null;
+    if (!is_int($size) || $size < 1 || $size > uploadLimit()) {
+        throw new InvalidArgumentException('Die Datei überschreitet das zulässige Größenlimit.');
+    }
+    assertLargeTransferMemory($size);
+    // Read the expected size plus the storage helper's one-byte overflow check.
+    $bytes = $store->readMediaUpload($file, $size);
     return storeBytes($store, $bytes, (string)($file['name'] ?? ''), $post);
 }
 
@@ -887,10 +922,14 @@ function storeBytes(StarterStorage $store, string $bytes, string $name, array $p
     if ($expected === false || $expected !== $state['revision']) {
         throw new StorageValidationException(\STORAGE_RECORD_REVISION_CONFLICT);
     }
-    if ($bytes === '' || strlen($bytes) > MAX_UPLOAD_BYTES) {
+    if ($bytes === '' || strlen($bytes) > uploadLimit()) {
         throw new InvalidArgumentException('Die Datei überschreitet das zulässige Größenlimit.');
     }
+    assertLargeTransferMemory(strlen($bytes));
     $mime = detectedFileType($bytes, $name);
+    if (strlen($bytes) > uploadLimit($mime)) {
+        throw new InvalidArgumentException('Bilder dürfen höchstens 8 MiB groß sein.');
+    }
     $originalName = safeOriginalName($name);
     $metadata = [
         'altText'=>validateText($post['alt_text'] ?? '', 'Alt-Text', 500, str_starts_with($mime, 'image/')),
@@ -1109,6 +1148,9 @@ function fileFor(StarterStorage $store, array $item, string $variant, bool $allo
     } else {
         return null;
     }
+    if ($path === $item['path'] && !str_starts_with($item['mimeType'], 'image/')) {
+        assertLargeTransferMemory($store->mediaFileSize($path));
+    }
     $bytes = $store->readMediaFile($path);
     if (!$allowDraft && str_starts_with($item['mimeType'], 'image/')) {
         $bytes = sanitizedPublicImage($path, $bytes, $item['mimeType']);
@@ -1303,6 +1345,9 @@ function restoreFilesFromDirectory(
                 $size = filesize($sourcePath);
                 if (!is_int($size) || $size < 1 || $total > $limit - $size) {
                     throw new InvalidArgumentException('CMS-09-ZIP überschreitet das Medienlimit.');
+                }
+                if ($relative === $item['path'] && !str_starts_with($item['mimeType'], 'image/')) {
+                    assertLargeTransferMemory($size);
                 }
                 $bytes = file_get_contents($sourcePath);
                 if (!is_string($bytes) || strlen($bytes) !== $size) {
