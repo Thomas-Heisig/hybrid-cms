@@ -126,7 +126,11 @@ function validateEntry(mixed $entry): void
         || strtotime($entry['received_at']) === false) {
         throw new ContactInboxException('Eine Nachricht besitzt ungültige Metadaten.');
     }
-    normalizeSubmission($entry);
+    try {
+        normalizeSubmission($entry);
+    } catch (InvalidArgumentException $problem) {
+        throw new ContactInboxException('Eine gespeicherte Nachricht ist ungültig.', 0, $problem);
+    }
 }
 
 function normalizeSubmission(array $input): array

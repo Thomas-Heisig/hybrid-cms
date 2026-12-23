@@ -46,7 +46,7 @@ def run(php, backend):
             check(signed[0] == 303, "Owner sign-in failed")
             panel = admin.request(ADMIN)
             check(panel[0] == 200 and "Deaktiviert" in panel[1] and panel[2].get("Cache-Control") == "no-store",
-                  "Private settings missing or cacheable")
+                  f"Private settings missing or cacheable: {panel[0]}, cache={panel[2].get('Cache-Control')}, disabled={'Deaktiviert' in panel[1]}")
             bad_enable = admin.request(ADMIN, {"action":"save-contact-settings","enabled":"1","csrf":"bad"})
             check(bad_enable[0] == 403 and guest.request(PUBLIC)[0] == 404, "Invalid CSRF enabled form")
             enable = admin.request(ADMIN, {"action":"save-contact-settings","enabled":"1","csrf":get_csrf(panel)})

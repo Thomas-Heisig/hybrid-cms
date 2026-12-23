@@ -24,6 +24,7 @@ try {
     // Sessions are required only on this form; the public navigation stays cookie-free.
     session_name('STARTERCONTACT');
     startSession();
+    header('Cache-Control: no-store');
     $error = '';
     $sent = false;
     if ($method === 'POST') {

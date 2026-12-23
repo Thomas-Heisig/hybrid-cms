@@ -12,7 +12,10 @@ header('Referrer-Policy: no-referrer');
 
 try {
     session_name('STARTERCMS');
-    if (!starterAuthenticated()) {
+    $authenticated = starterAuthenticated();
+    // PHP's session cache limiter may set its own header. Keep the explicit private policy.
+    header('Cache-Control: no-store');
+    if (!$authenticated) {
         http_response_code(403);
         exit('Bitte zuerst in der Redaktion anmelden.');
     }
