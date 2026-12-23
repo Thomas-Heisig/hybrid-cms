@@ -1,0 +1,29 @@
+name: Research evidence regression
+on:
+  push:
+    paths:
+      - app/research.php
+      - app/views/admin-structured.php
+      - tests/research-evidence.php
+      - .github/workflows/research-evidence.yml
+  pull_request:
+    paths:
+      - app/research.php
+      - app/views/admin-structured.php
+      - tests/research-evidence.php
+      - .github/workflows/research-evidence.yml
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring
+          coverage: none
+      - run: php -l app/research.php
+      - run: php -l app/views/admin-structured.php
+      - run: php tests/research-evidence.php

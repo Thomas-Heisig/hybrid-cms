@@ -9,6 +9,8 @@ const FIELDS = [
     'projection' => 30, 'projection_for' => 10, 'method' => 2000, 'source' => 1000,
     'source_url' => 2048, 'doi' => 256, 'orcid' => 19, 'osf' => 5,
     'download_label' => 100, 'download_url' => 2048,
+    'source_locator' => 400, 'checked_on' => 10,
+    'findings' => 1000, 'transmission' => 1000, 'interpretation' => 1000,
 ];
 const LABELS = [
     'indicator'=>'Kennzahl', 'unit'=>'Einheit',
@@ -17,6 +19,9 @@ const LABELS = [
     'method'=>'Methode und Modellannahmen', 'source'=>'Quelle',
     'source_url'=>'Quellenlink (HTTPS)', 'doi'=>'DOI', 'orcid'=>'ORCID iD', 'osf'=>'OSF-Kennung',
     'download_label'=>'Bezeichnung der Datei', 'download_url'=>'Download-Link (HTTPS)',
+    'source_locator'=>'Fundstelle (Seite, Blatt oder Signatur)', 'checked_on'=>'Zuletzt geprüft am',
+    'findings'=>'Belegte Feststellungen', 'transmission'=>'Überlieferung oder ungesicherte Angaben',
+    'interpretation'=>'Einordnung und Interpretation',
 ];
 
 function hasBlock(string $body): bool
@@ -135,7 +140,19 @@ function normalize(array $data): array
     if ($v === defaultFields()) { return []; }
     validateMetrics($v);
     validateLinks($v);
+    validateHistoricalEvidence($v);
     return $v;
+}
+
+function validateHistoricalEvidence(array $v): void
+{
+    if ($v['checked_on'] !== '' && !\HybridCms\Chronology\validDate($v['checked_on'], true)) {
+        throw new \InvalidArgumentException('Bitte das Prüfdatum als gültiges Datum (JJJJ-MM-TT) angeben.');
+    }
+    if (($v['findings'] !== '' || $v['source_locator'] !== '' || $v['checked_on'] !== '') &&
+        $v['source'] === '' && $v['source_url'] === '' && $v['doi'] === '') {
+        throw new \InvalidArgumentException('Für belegte Feststellungen, Fundstelle und Prüfdatum bitte eine Quelle angeben.');
+    }
 }
 
 function decode(string $json): array
@@ -176,8 +193,13 @@ function encode(string $narrative, array $metadata): string
     }
     $metadata = normalize($metadata);
     if ($metadata === []) { return $narrative; }
-    return PREFIX . "\n" . json_encode($metadata, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) .
-        "\n:::\n" . $narrative;
+    // Keep empty new fields out of old versioned blocks when unchanged.
+    foreach (['source_locator','checked_on','findings','transmission','interpretation'] as $key) {
+        if ($metadata[$key] === '') { unset($metadata[$key]); }
+    }
+    $json = json_encode($metadata, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if (strlen($json) > 16000) { throw new \InvalidArgumentException('Forschungsangaben sind zu lang.'); }
+    return PREFIX . "\n" . $json . "\n:::\n" . $narrative;
 }
 
 function searchText(string $body): string
@@ -185,6 +207,7 @@ function searchText(string $body): string
     $research = readable($body);
     $terms = array_intersect_key($research['meta'], array_flip([
         'indicator','unit','observed','observed_on','projection','projection_for','method','source','doi','orcid','osf',
+        'source_locator','checked_on','findings','transmission','interpretation',
     ]));
     return $research['content'] . ($terms === [] ? '' : ' ' . implode(' ', $terms));
 }
@@ -207,11 +230,29 @@ function renderMetrics(array $meta): string
         '</dl>';
 }
 
+function renderHistoricalEvidence(array $meta): string
+{
+    $html = '';
+    foreach (['findings','transmission','interpretation','source_locator'] as $key) {
+        if (($meta[$key] ?? '') !== '') {
+            $html .= '<p><strong>' . \h(LABELS[$key]) . ':</strong> ' . nl2br(\h($meta[$key]), false) . '</p>';
+        }
+    }
+    $checked = $meta['checked_on'] ?? '';
+    if ($checked !== '') {
+        $html .= '<p><strong>' . \h(LABELS['checked_on']) . ':</strong> <time datetime="' . \h($checked) . '">' . \h($checked) . '</time></p>';
+    }
+    return $html;
+}
+
 function render(array $meta): string
 {
     if ($meta === []) { return ''; }
-    $html = '<section class="public-section" aria-labelledby="research-evidence"><h2 id="research-evidence">Forschung und Kennzahlen</h2>';
+    $evidence = renderHistoricalEvidence($meta);
+    $heading = $evidence !== '' && !hasMetric($meta) ? 'Quellen und Einordnung' : 'Forschung und Kennzahlen';
+    $html = '<section class="public-section" aria-labelledby="research-evidence"><h2 id="research-evidence">' . \h($heading) . '</h2>';
     $html .= renderMetrics($meta);
+    $html .= $evidence;
     foreach (['method','source'] as $key) {
         if ($meta[$key] !== '') {
             $html .= '<p><strong>' . \h(LABELS[$key]) . ':</strong> ' . nl2br(\h($meta[$key]), false) . '</p>';
