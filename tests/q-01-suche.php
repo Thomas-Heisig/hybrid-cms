@@ -17,6 +17,34 @@ function checkSearch(bool $condition, string $message): void
     if (!$condition) { throw new LogicException($message); }
 }
 
+// Canonical IDs intentionally differ from legacy IDs. The common search
+// path must not use a legacy lookup or expose topics outside this projection.
+$canonicalPublic = [
+    ['canonical_id'=>901, 'source_id'=>1, 'source_system'=>'classic', 'type'=>'post', 'slug'=>'beitrag', 'title'=>'Beitrag', 'body'=>'Wald'],
+    ['canonical_id'=>902, 'source_id'=>1, 'source_system'=>'structured', 'type'=>'chapter', 'slug'=>'kapitel', 'title'=>'Kapitel', 'body'=>'Wald'],
+    ['canonical_id'=>903, 'source_id'=>2, 'source_system'=>'structured', 'type'=>'topic', 'slug'=>'oeffentlich', 'title'=>'Öffentlich', 'body'=>'Wald'],
+    ['canonical_id'=>904, 'source_id'=>3, 'source_system'=>'structured', 'type'=>'chapter', 'slug'=>'anderes', 'title'=>'Anderes', 'body'=>'Wald'],
+];
+$canonicalEdges = [
+    ['source_id'=>901, 'target_id'=>903, 'relation'=>'belongsTo'],
+    ['source_id'=>901, 'target_id'=>903, 'relation'=>'belongsTo'],
+    ['source_id'=>902, 'target_id'=>903, 'relation'=>'belongsTo'],
+    ['source_id'=>901, 'target_id'=>999, 'relation'=>'belongsTo'], // Hidden topic, absent from public projection.
+    ['source_id'=>999, 'target_id'=>903, 'relation'=>'belongsTo'], // Hidden member, absent from public projection.
+    ['source_id'=>903, 'target_id'=>904, 'relation'=>'belongsTo'], // Target is not a topic.
+    ['source_id'=>904, 'target_id'=>903, 'relation'=>'relatedTo'], // Not a membership.
+];
+$canonicalIndex = \HybridCms\Search\buildCanonicalSearchIndex($canonicalPublic, $canonicalEdges);
+checkSearch(count($canonicalIndex) === 4 && count($canonicalIndex[0]['topics']) === 1,
+    'Kanonischer Themenindex enthält private oder doppelte Beziehungen.');
+checkSearch($canonicalIndex[1]['topics'] === $canonicalIndex[0]['topics'] && $canonicalIndex[3]['topics'] === [],
+    'Richtung oder Typ kanonischer Themenbeziehungen ist falsch.');
+$canonicalMatches = \HybridCms\Search\filterMatchesForTopic($canonicalIndex, 'oeffentlich');
+checkSearch(array_column($canonicalMatches, 'url') === ['index.php?seite=beitrag','structured.php?slug=kapitel'],
+    'Kanonischer Themenfilter muss klassische und strukturierte Inhalte berücksichtigen.');
+checkSearch(\HybridCms\Search\filterMatchesForTopic($canonicalIndex, 'privat') === [],
+    'Nicht öffentliches Thema bleibt suchbar.');
+
 function chapterResponse(string $slug): array
 {
     $_GET = ['slug' => $slug];

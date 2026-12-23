@@ -7,7 +7,6 @@ require_once __DIR__ . '/relations.php';
 require_once __DIR__ . '/format.php';
 
 use HybridCms\Content\StructuredType;
-use function HybridCms\Content\getItemsForTopic;
 use function HybridCms\Content\getTopicsFor;
 use function HybridCms\Content\isPubliclyVisible;
 
@@ -21,6 +20,16 @@ function buildSearchIndex(): array
 {
     $store = \starterStorage();
     $index = [];
+    if (\function_exists('HybridCms\UnifiedContent\isActive') && \HybridCms\UnifiedContent\isActive()) {
+        // Read the canonical relation graph once, never once per search result.
+        // Topic names and URLs must come from the public projection, not the
+        // raw migration records (which also contain hidden material).
+        $data = \HybridCms\UnifiedContent\canonicalData();
+        if (!is_array($data)) { return []; }
+        $relations = $data['relations'] ?? [];
+        unset($data);
+        return buildCanonicalSearchIndex(\HybridCms\UnifiedContent\publicRecords(), $relations);
+    }
     $after = 0;
     do {
         $window = $store->publicContentWindow($after, 51, null);
@@ -28,7 +37,7 @@ function buildSearchIndex(): array
             $after = (int)$summary['id'];
             $page = $store->publicPage($summary['slug']);
             if ($page === null || (int)$page['id'] !== $after || !isPubliclyVisible($page)) { continue; }
-            $body = \renderBody($page['body'], $page['body_format'] ?? 'plain');
+            $body = renderSearchIndexBody($page['body'], $page['body_format'] ?? 'plain');
             $index[] = [
                 'id' => $after, 'type' => $page['type'], 'title' => $page['title'],
                 'body_text' => html_entity_decode(strip_tags(str_replace(['</p>', '</li>', '</h2>', '</h3>', '</h4>', '</summary>', '<br>'], ' ', $body)), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
@@ -53,6 +62,72 @@ function buildSearchIndex(): array
         ];
     }
     return $index;
+}
+
+/**
+ * @param list<array> $publicRecords Already filtered by the canonical publication rules.
+ * @param list<array> $relations Canonical directed edges (member belongsTo topic).
+ */
+function buildCanonicalSearchIndex(array $publicRecords, array $relations): array
+{
+    $topicRecords = [];
+    foreach ($publicRecords as $record) {
+        if (($record['type'] ?? '') === 'topic') {
+            $id = (int)$record['canonical_id'];
+            $topicRecords[$id] = ['id'=>$id, 'slug'=>$record['slug'], 'title'=>$record['title']];
+        }
+    }
+
+    $topicsByMember = [];
+    foreach ($relations as $edge) {
+        if (($edge['relation'] ?? '') !== 'belongsTo') { continue; }
+        $targetId = (int)($edge['target_id'] ?? 0);
+        if (!isset($topicRecords[$targetId])) { continue; }
+        $sourceId = (int)($edge['source_id'] ?? 0);
+        if ($sourceId > 0) {
+            // A migration can list the same edge from more than one source.
+            $topicsByMember[$sourceId][$targetId] = $topicRecords[$targetId];
+        }
+    }
+
+    $index = [];
+    foreach ($publicRecords as $record) {
+        $body = renderSearchIndexBody((string)($record['body'] ?? ''), (string)($record['body_format'] ?? 'plain'));
+        $id = (int)$record['canonical_id'];
+        $route = ($record['source_system'] ?? '') === 'structured'
+            ? (($record['type'] ?? '') === 'topic' ? 'topics.php?slug=' : 'structured.php?slug=')
+            : 'index.php?seite=';
+        $index[] = [
+            'id'=>$id, 'type'=>$record['type'], 'title'=>$record['title'],
+            'body_text'=>html_entity_decode(strip_tags(str_replace(['</p>', '</li>', '</h2>', '</h3>', '</h4>', '</summary>', '<br>'], ' ', $body)), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+            'topics'=>array_values($topicsByMember[$id] ?? []), 'slug'=>$record['slug'],
+            'url'=>$route . rawurlencode($record['slug']),
+        ];
+    }
+    return $index;
+}
+
+/** Use the same public topic projection for filtering and facet counting. */
+function filterMatchesForTopic(array $matches, string $topic): array
+{
+    return array_values(array_filter($matches, static fn(array $item): bool =>
+        in_array($topic, array_column($item['topics'], 'slug'), true)));
+}
+
+function renderSearchIndexBody(string $body, string $format): string
+{
+    $hadFlag = array_key_exists('hybridCmsSearchIndexBuilding', $GLOBALS);
+    $previousFlag = $GLOBALS['hybridCmsSearchIndexBuilding'] ?? null;
+    $GLOBALS['hybridCmsSearchIndexBuilding'] = true;
+    try {
+        return \renderBody($body, $format);
+    } finally {
+        if ($hadFlag) {
+            $GLOBALS['hybridCmsSearchIndexBuilding'] = $previousFlag;
+        } else {
+            unset($GLOBALS['hybridCmsSearchIndexBuilding']);
+        }
+    }
 }
 
 function normalizeSearchText(string $text): string
@@ -97,9 +172,7 @@ function searchIndex(string $query, array $options, bool $requireQuery): array
     $needle = normalizeSearchText($query);
     $matches = [];
     $facets = [];
-    $topicId = null;
     foreach (buildSearchIndex() as $item) {
-        if ($item['type'] === 'topic' && $item['slug'] === $topic) { $topicId = $item['id']; }
         $title = normalizeSearchText($item['title']);
         $body = normalizeSearchText($item['body_text']);
         $score = $needle === '' ? 1 : (str_contains($title, $needle) ? 2 : 0) + (str_contains($body, $needle) ? 1 : 0);
@@ -115,12 +188,7 @@ function searchIndex(string $query, array $options, bool $requireQuery): array
         ];
     }
     if ($topic !== '') {
-        $ids = $topicId === null ? [] : array_fill_keys(array_map(
-            static fn($item): int => $item->id,
-            getItemsForTopic($topicId),
-        ), true);
-        $matches = array_values(array_filter($matches, static fn(array $item): bool =>
-            !str_starts_with($item['url'], 'index.php?') && isset($ids[$item['id']])));
+        $matches = filterMatchesForTopic($matches, $topic);
     }
     usort($matches, static fn(array $a, array $b): int => ($b['score'] <=> $a['score']) ?: strcmp($a['title'], $b['title']) ?: strcmp($a['url'], $b['url']));
     uasort($facets, static fn(array $a, array $b): int => strcmp($a['title'], $b['title']) ?: strcmp($a['slug'], $b['slug']));

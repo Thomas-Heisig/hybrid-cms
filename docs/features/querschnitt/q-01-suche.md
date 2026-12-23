@@ -12,6 +12,8 @@
 
 `HybridCms\Search\buildSearchIndex()` liest über die Speicherabstraktion öffentliche Fassungen klassischer und strukturierter Inhalte einschließlich öffentlicher Themen. Sie wendet `HybridCms\Content\isPubliclyVisible()` an. Die klassischen Inhalte werden seitenweise vollständig gelesen; ihre Themenliste ist leer, da CMS-03-Beziehungen nur für strukturierte Inhalte gelten. Strukturierte Themenzuordnungen stammen aus den öffentlichen `belongsTo`-Beziehungen. Indexfelder sind `id`, `type`, `title`, `body_text`, `topics`, `slug` und `url`. Klassische und strukturierte IDs bilden getrennte Namensräume; die URL unterscheidet sie.
 
+Wenn die optionale kanonische Inhaltsmigration aktiv ist, nutzt die Suche die öffentliche kanonische Projektion für Seiten, Beiträge und strukturierte Inhalte. Die gerichteten `belongsTo`-Beziehungen (Inhalt → Thema) werden einmal anhand der veröffentlichten Themen indexiert. Sowohl Themenfilter als auch Facetten nutzen diese Projektion, sodass private Themen nicht erscheinen, klassische Zuordnungen berücksichtigt und doppelte Kanten nicht mehrfach gezählt werden. Die Relationsauflösung benötigt damit einen Durchlauf über die Kanten und zwei über die öffentlichen Datensätze, statt pro Inhalt erneut den vollständigen Graphen einzulesen und zu durchsuchen.
+
 Der Index entsteht bei jeder Anfrage im PHP-Prozess neu, ohne externe Dienste oder persistente Indexdatei. Dadurch wirken Veröffentlichungen und Rücknahmen bei nachfolgenden Anfragen, ohne dass ein Reindexierungsschritt erforderlich ist. Bei großen Beständen steigen Laufzeit und Speicherbedarf; eine transaktionsübergreifende Momentaufnahme über parallele Änderungen wird nicht zugesichert.
 
 ## Öffentliche Ausgabe
