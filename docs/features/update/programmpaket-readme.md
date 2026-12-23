@@ -1,5 +1,9 @@
 # Q-04 / Q-05 – Mehrdatei-Programmkorrektur im Wartungsfenster
 
+## Redaktion: vor der Wartung prüfen
+
+Unter **Updates → Mehrdatei-Programmupdate prüfen** stellt die angemeldete Redaktion den identischen, SHA-gebundenen Plan wie `php bin/program-package.php --plan` zusammen. Das Ergebnis zeigt alle geprüften Dateien und Prüfsummen sowie den kopierbaren Wartungsbefehl. Die Prüfung schreibt keine Programmdatei; der Browser installiert kein Mehrdatei-Update. Erforderlich sind derselbe unprivilegierte Installationsinhaber, POSIX, Git, PHP-Prozessfunktionen und ein nachweisbarer Git-Ausgangsstand. Fehlt diese Umgebung, muss der separat dokumentierte Release-Updateweg des Projekts verwendet werden. Vor Installation Sicherung und Wiederherstellung prüfen, Website und Worker stoppen; anschließende Live-Prüfung bleibt eigenständig. Der Wartungsbefehl revalidiert den Plan. Bei aktivem Journal zeigt die Redaktion den tatsächlichen Dateizustand und den Rücknahmebefehl; abweichende Dateien verhindern eine automatische Rücknahme. Inhaltsupdates und Sicherungen bleiben getrennt.
+
 Diese geprüfte Erweiterung ist bewusst **kein allgemeiner Live-Installer**. Sie erlaubt eine ausdrücklich freigegebene Änderung von zwei bis fünf vorhandenen neutralen PHP-Programmdateien. Ein separates Verfahren zur Installation beliebiger vollständiger Versionen, neuer Dateien, Plugins, Datenmigrationen oder individueller Websites ist weiterhin offen. Die bisherige Einzeldatei-Prüfung in der Redaktion bleibt erhalten.
 
 ## Voraussetzungen
@@ -57,3 +61,7 @@ Das Journal `var/core-package-rollback.json` enthält ausschließlich die vorher
 ## Retest und Grenzen
 
 `python3 tests/program-package.py --backend json` oder `sqlite` legt eine echte frische CMS-Installation und eine rein synthetische isolierte Git-Quelle an. Der Test prüft vollständige Programmdaten, konkrete alte/neue Prüfsummen, verweigerte stale Plans, zusätzliche Änderungen, Traversal, Symlinks und falsche Hashes, Stop des Prozesses nach einer tatsächlichen atomaren Änderung, Fehler-Rücknahme, Netzwerk-freie Wiederherstellung und Unverändertheit realer Datenbankdateien und synthetischer privater Daten. In der isolierten GitHub-CI werden zusätzlich eine tatsächlich fremdbesessene Sperr- und Journaldatei sowie eine simulierte erhöhte CLI abgelehnt; das Opt-in dafür ist ausschließlich in der CI gesetzt. Das Verhalten auf einer echten gehosteten Zielsite und die vollständige Ein-Klick-Mehrdatei-Installation im Browser werden damit noch nicht bestätigt.
+
+## Entpackte Projektinstallation ohne Git
+
+Ein vertrauenswürdiger Projektadapter kann die neutrale Browser-Prüfung `assets/program-release-preview.js` für den festen Repository-Namen, Paketschlüssel und Dateinamen einbinden. Der Bediener lädt aus **demselben selbst geöffneten, freigegebenen Release** den Versions-/Paketnachweis (JSON bis 4 MiB) und das Programm-ZIP (bis 100 MiB) herunter, wählt beide im Browser aus und prüft Version, Dateigröße und SHA-256 mittels WebCrypto. Nichts wird hochgeladen oder installiert. Das ist keine Signaturprüfung und kein Nachweis der Herkunft eines beliebig gewählten JSON; der bestätigte Projekt-Updateassistent muss seine eigenen Paketprüfungen durchführen. Inhaltspakete und große Backups sind hiervon ausgeschlossen.

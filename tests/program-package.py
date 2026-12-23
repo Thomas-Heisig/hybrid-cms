@@ -10,7 +10,7 @@ import subprocess
 import sys
 import tempfile
 
-from starter_behavior import ROOT, check, cli, fixture_environment
+from starter_behavior import Browser, ROOT, check, cli, fixture_environment, get_csrf, serve
 
 OFFICIAL = "https://github.com/Thomas-Heisig/hybrid-cms.git"
 FILES = ["app/calculator.php", "app/format.php"]
@@ -126,6 +126,32 @@ def run(php, backend):
         check(plan["commit"] == target and plan["base"] == base and len(plan["files"]) == 2, "Wrong release or plan files")
         check(not journal.exists(), "Plan created rollback journal")
         verify(before)
+        sessions = root / "sessions"
+        sessions.mkdir(mode=0o700)
+        route = "admin.php?bereich=updates"
+        with serve(site, sessions, runtime, php, "package-preview") as origin:
+            guest = Browser(origin)
+            login = guest.request(route)
+            guest_plan = guest.request(route, {"action":"plan-program-package", "csrf":get_csrf(login)})
+            check("Geprüfter Mehrdatei-Update-Plan" not in guest_plan[1], "Guest received program plan")
+            owner = Browser(origin)
+            owner.sign_in(password)
+            page = owner.request(route)
+            check(page[0] == 200 and "Mehrdatei-Programmupdate prüfen" in page[1]
+                  and "nicht eingerichtet" in page[1], "Missing update readiness")
+            denied = owner.request(route, {"action":"plan-program-package", "csrf":"invalid"})
+            check(denied[0] == 403, "Package preview lacked CSRF")
+            preview = owner.request(route, {"action":"plan-program-package", "csrf":get_csrf(page)})
+            check(preview[0] == 200 and "Geprüfter Mehrdatei-Update-Plan" in preview[1],
+                  "Verified plan absent: " + preview[1][-500:])
+            check("php bin/program-package.php --apply " + plan["fingerprint"] + " --maintenance-confirmed" in preview[1],
+                  "Browser and actual maintenance CLI plans differ")
+            check(all(digest(before[path]) in preview[1] and digest(after[path]) in preview[1] for path in FILES),
+                  "Preview lacks real file hashes")
+            check('name="action" value="apply-core-patch"' not in preview[1], "Package plan offered single-file browser install")
+            check(not journal.exists(), "Browser preview produced rollback journal")
+            verify(before)
+
         invoke("--apply", plan["fingerprint"], expected=1)
         invoke("--apply", "0"*64, "--maintenance-confirmed", expected=1)
         # Local config modification blocks the update, not merely being omitted.
