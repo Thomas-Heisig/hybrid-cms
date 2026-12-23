@@ -6,6 +6,7 @@ require_once __DIR__ . '/../app/contact-inbox.php';
 require_once __DIR__ . '/../app/admin-layout.php';
 
 use HybridCms\ContactInbox;
+use HybridCms\ArticleFeedback;
 
 starterHeaders(true);
 header('Referrer-Policy: no-referrer');
@@ -66,11 +67,11 @@ try {
 <section class="admin-card" aria-labelledby="contact-settings">
 <header class="admin-card-header"><h2 id="contact-settings">Kontaktformular</h2><span class="admin-badge <?= $settings['enabled'] ? 'admin-badge--success' : 'admin-badge--neutral' ?>"><?= $settings['enabled'] ? 'Aktiv' : 'Deaktiviert' ?></span></header>
 <div class="admin-card-body">
-<p>Nachrichten werden weder per E-Mail verschickt noch in Inhalts-Backups übernommen. Vor der Aktivierung rechtliche Informationen, Aufbewahrung und Löschabläufe der Website festlegen.</p>
+<p>Nachrichten und Hinweise zu veröffentlichten Inhalten bleiben ausschließlich in diesem privaten Eingang. Sie werden weder per E-Mail verschickt noch in Inhalts-Backups übernommen. Vor der Aktivierung rechtliche Informationen, Aufbewahrung und Löschabläufe der Website festlegen.</p>
 <form method="post" class="admin-form">
 <input type="hidden" name="csrf" value="<?= h($csrf) ?>">
 <input type="hidden" name="action" value="save-contact-settings">
-<label class="admin-checkbox"><input type="checkbox" name="enabled" value="1" <?= $settings['enabled'] ? 'checked' : '' ?>> Öffentliches Kontaktformular aktivieren</label>
+<label class="admin-checkbox"><input type="checkbox" name="enabled" value="1" <?= $settings['enabled'] ? 'checked' : '' ?>> Öffentliches Kontaktformular und Inhaltshinweise aktivieren</label>
 <button class="admin-button admin-button--primary">Einstellung speichern</button>
 </form>
 <?php if ($settings['enabled']): ?><p><a href="contact.php">Öffentliches Formular öffnen</a></p><?php endif; ?>
@@ -83,9 +84,18 @@ try {
 <div class="admin-stack">
 <?php foreach ($entries as $entry): ?>
 <article class="admin-card">
-<header class="admin-card-header"><h3><?= h($entry['name']) ?></h3><time datetime="<?= h($entry['received_at']) ?>"><?= h(gmdate('d.m.Y H:i', strtotime($entry['received_at']))) ?> UTC</time></header>
+<header class="admin-card-header"><h3><?= h(($entry['name'] ?? '') !== '' ? $entry['name'] : 'Anonymer Hinweis') ?></h3><time datetime="<?= h($entry['received_at']) ?>"><?= h(gmdate('d.m.Y H:i', strtotime($entry['received_at']))) ?> UTC</time></header>
 <div class="admin-card-body">
-<p>E-Mail: <?= h($entry['email']) ?></p>
+<?php if (isset($entry['article'])):
+    $article = $entry['article'];
+    $href = ArticleFeedback\currentSourceUrl($article);
+?>
+<p><strong><?= h(ArticleFeedback\REASONS[$article['reason']]) ?></strong> zu
+<?php if ($href !== null): ?><a href="<?= h($href) ?>"><?= h($article['title']) ?></a>
+<?php else: ?><?= h($article['title']) ?> <small>(Inhalt nicht mehr an dieser Adresse veröffentlicht)</small><?php endif; ?>.
+<br><small>Inhaltskennung: <?= h($article['kind']) ?> · <?= (int)$article['id'] ?> · <?= h($article['slug']) ?></small></p>
+<?php endif; ?>
+<?php if (($entry['email'] ?? '') !== ''): ?><p>E-Mail: <?= h($entry['email']) ?></p><?php endif; ?>
 <p><?= nl2br(h($entry['message']), false) ?></p>
 <form method="post" class="admin-form">
 <input type="hidden" name="csrf" value="<?= h($csrf) ?>">
