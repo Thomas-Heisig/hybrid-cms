@@ -124,10 +124,12 @@ def run(browser, driver):
                 expect(page.locator("#editor-body")).to_have_value("Originaltext")
                 # Save shortcut submits the actual draft button, not publication.
                 page.locator("#editor-body").fill("Private Kopie geändert")
+                prior_version = int(page.locator("form#content-editor input[name=version]").input_value())
                 with page.expect_navigation():
                     page.keyboard.press("Control+s")
-                expect(page).to_have_url(re.compile(r"admin\.php\?bearbeiten=\d+$"))
+                expect(page).to_have_url(re.compile(r"admin\.php\?bearbeiten=\d+(?:#editor-body)?$"))
                 expect(page.locator("#editor-body")).to_have_value("Private Kopie geändert")
+                assert int(page.locator("form#content-editor input[name=version]").input_value()) == prior_version + 1
                 assert page.request.get(base + "index.php?seite=" + clone).status == 404
                 assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
                 assert not errors, errors
