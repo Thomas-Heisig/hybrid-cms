@@ -69,11 +69,12 @@ try {
             $research = \HybridCms\Research\readable($chronology['content']);
             $narrative = $research['content'];
             $isChapter = $item->type === \HybridCms\Content\StructuredType::chapter;
+            $format = structuredNarrativeFormat($item);
             $learning = $isChapter && \HybridCms\Library\isLearningChapter($narrative)
                 ? \HybridCms\Library\parseLearningChapter($narrative) : null;
             if ($isChapter) {
                 echo '<div class="reading-layout">'
-                    . \HybridCms\Library\renderChapterReadingNavigation($store, $item, $learning['body'] ?? '');
+                    . \HybridCms\Library\renderChapterReadingNavigation($store, $item, $learning['body'] ?? ($format === 'structured' ? $narrative : ''));
             }
             echo $isChapter ? '<article id="kapiteltext" tabindex="-1">' : '<article>';
             echo '<p class="eyebrow">' . h($item->type->label()) . '</p><h1>' . h($item->title) . '</h1>';
@@ -84,7 +85,7 @@ try {
             if ($narrative !== '') {
                 echo $learning !== null
                     ? \HybridCms\Library\renderLearningChapterDocument($learning, inlineContents: false)
-                    : '<div class="article-body">' . renderBody($narrative, $item->type === \HybridCms\Content\StructuredType::reference ? 'structured' : 'plain') . '</div>';
+                    : '<div class="article-body">' . renderBody($narrative, $format) . '</div>';
             }
             echo \HybridCms\Chronology\renderProvenance($chronology['meta']);
             echo \HybridCms\Research\render($research['meta']);
