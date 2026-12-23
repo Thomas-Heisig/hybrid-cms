@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace HybridCms\Update;
 
 require_once __DIR__ . '/atomic-core-patch.php';
-require_once __DIR__ . '/atomic-program-package.php';
 
 const REPOSITORY_URL = 'https://github.com/Thomas-Heisig/hybrid-cms.git';
 
@@ -419,6 +418,7 @@ final class UpdateChecker
 
     private function packagePatcher(): AtomicProgramPackage
     {
+        require_once __DIR__ . '/atomic-program-package.php';
         return new AtomicProgramPackage((string)realpath($this->root), $this->privateDirectory());
     }
 
