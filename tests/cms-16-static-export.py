@@ -41,6 +41,30 @@ $store->save(0, 1, [
     'excerpt'=>'Freigabe eines Bildes und eines lokalen Links.',
     'body_format'=>'structured','body'=>"[Öffentlicher Beitrag](index.php?seite=erste-inhalte)\n\n![Bild](assets/images/beispiel.png)\n\n![Freigegebenes Bild](media:$id)\n\n[Dokument](media:$publicPdf)"
 ]);
+// A separate ordinary published page, not a demo-only or private fixture.
+$now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+$schedule = [
+    'timezone'=>'Europe/Berlin',
+    'week'=>['mon'=>[['08:00','12:00'], ['14:00','17:00']], 'fri'=>[['08:00','12:30']]],
+    'checked_at'=>'2026-01-02',
+    'directions'=>"Öffentlicher Beispielweg & Haltestelle",
+    'representation'=>'Öffentliche Mustervertretung',
+    'closures'=>[
+        ['date'=>'2000-01-01','reason'=>'STATIC_OMIT_PAST_CLOSURE'],
+        ['date'=>$now->setTimezone(new DateTimeZone('Europe/Berlin'))->format('Y-m-d'),'reason'=>'STATIC_OMIT_CURRENT_CLOSURE'],
+        ['date'=>'2099-12-24','reason'=>'STATIC_OMIT_FUTURE_CLOSURE'],
+    ],
+    'notices'=>[
+        ['from'=>'2000-01-01T10:00:00Z','until'=>'2000-01-02T10:00:00Z','text'=>'STATIC_OMIT_PAST_NOTICE'],
+        ['from'=>$now->modify('-2 hours')->format(DATE_ATOM),'until'=>$now->modify('+2 hours')->format(DATE_ATOM),'text'=>'STATIC_OMIT_ACTIVE_NOTICE'],
+        ['from'=>'2099-12-24T10:00:00Z','until'=>'2099-12-25T10:00:00Z','text'=>'STATIC_OMIT_FUTURE_NOTICE'],
+    ],
+];
+$store->save(0, 1, [
+    'slug'=>'regulaere-zeiten','title'=>'Reguläre Zeiten der Musterstelle','type'=>'page','status'=>'published',
+    'excerpt'=>'Öffentliches Testbeispiel einer Anlaufstelle.','body_format'=>'structured',
+    'body'=>':::block opening-hours ' . json_encode($schedule, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)
+]);
 """
 # Hash every application table in the disposable schema, with stable row order.
 # Never emit the database contents or credentials, even when a test fails.
@@ -164,6 +188,22 @@ def test(root, backend):
         secret = env["CMS_DB_PASSWORD"].encode()
         assert all(secret not in data for data in files.values()), "SQL credentials in output."
     assert storage_snapshot(site, backend, env) == snapshot, "Export changed the source datastore."
+    # Real CMS-16 export for every backend: stable local-time weekly plan,
+    # explicit lunch gap and review date, with no frozen current state.
+    hours = files["seite-regulaere-zeiten.html"].decode("utf-8")
+    assert '<h2>Reguläre Öffnungszeiten</h2>' in hours
+    assert 'aria-label="Reguläre Öffnungszeiten"' in hours
+    assert "Ortszeit (Europe/Berlin)" in hours
+    assert "<dt>Montag</dt><dd>08:00–12:00 Uhr, 14:00–17:00 Uhr (dazwischen geschlossen)</dd>" in hours
+    assert "<dt>Dienstag</dt><dd>Geschlossen</dd>" in hours
+    assert "<dt>Freitag</dt><dd>08:00–12:30 Uhr</dd>" in hours
+    assert "<dt>Sonntag</dt><dd>Geschlossen</dd>" in hours
+    assert hours.count("<dt>") == hours.count("<dd>") == 7
+    assert '<time datetime="2026-01-02">02.01.2026</time>' in hours
+    assert "Öffentlicher Beispielweg &amp; Haltestelle" in hours and "Öffentliche Mustervertretung" in hours
+    assert 'aria-current="date"' not in hours and "Heute geschlossen" not in hours
+    assert "opening-hours-now" not in hours and "opening-hours-closures" not in hours and "opening-hours-notices" not in hours
+    assert "<form" not in hours and "STATIC_OMIT_" not in hours
     assert "seite-medien-freigabe.html" in files
     assert "assets/images/beispiel.png" in files
     assert "media/1-medium.png" in files
@@ -181,6 +221,7 @@ def test(root, backend):
     for name in pages:
         data = files[name].decode("utf-8")
         assert all(marker not in data for marker in PRIVATE), name
+        assert "STATIC_OMIT_" not in data, name
         assert "Jetzt geöffnet" not in data and "Jetzt geschlossen" not in data
         assert 'href="admin.php"' not in data and 'href="contact.php"' not in data and 'data-preview="true"' not in data
         doc = Document()
