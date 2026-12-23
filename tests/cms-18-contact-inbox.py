@@ -44,6 +44,8 @@ def run(php, backend):
             login = admin.request("admin.php")
             signed = admin.request("admin.php", {"action":"login","password":password,"csrf":get_csrf(login)})
             check(signed[0] == 303, "Owner sign-in failed")
+            overview = admin.request("admin.php")
+            check("admin-contact.php" in overview[1] and "admin-link-audit.php" in overview[1], "Contact and link audit navigation missing")
             panel = admin.request(ADMIN)
             check(panel[0] == 200 and "Deaktiviert" in panel[1] and panel[2].get("Cache-Control") == "no-store",
                   f"Private settings missing or cacheable: {panel[0]}, cache={panel[2].get('Cache-Control')}, disabled={'Deaktiviert' in panel[1]}")

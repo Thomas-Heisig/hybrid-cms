@@ -4,7 +4,7 @@ Das optionale Kontaktformular ist standardmäßig **deaktiviert**. Es ist aussch
 
 ## Redaktion
 
-1. Im Haupt-Admin-Konto anmelden und `admin-contact.php` öffnen (Kontakt-Eingang).
+1. Im Haupt-Admin-Konto anmelden und in der linken Gruppe **Redaktion** den **Kontakt-Eingang** (`admin-contact.php`) öffnen.
 2. Vor dem Einschalten die Rechtstexte, den Datenschutz-Hinweis und Löschabläufe der jeweiligen Website prüfen und ergänzen. Das CMS stellt keine Rechtskonformität der konkreten Website fest.
 3. Formular aktivieren und speichern. Die neutrale öffentliche Navigation und der Footer zeigen den Kontakt-Link; individuelle Site-Adapter verwalten ihre eigenen Links.
 4. Eine fiktive Nachricht über `contact.php` absenden und privat im Eingang prüfen.
