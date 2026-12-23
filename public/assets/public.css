@@ -508,3 +508,11 @@ body.starter :focus-visible{outline:3px solid #b47716;outline-offset:3px}
 @media(max-width:53.99rem){
   .starter:has(.reading-navigation-mobile[open]) .starter-footer[data-footer-mode]{position:static}
 }
+
+/* CMS-18: optional contact form, shared site theme tokens and keyboard focus. */
+.public-contact-form{display:grid;gap:.65rem;max-width:38rem}
+.public-contact-form input:not([type=hidden]),.public-contact-form textarea,.public-contact-form button{width:100%;min-width:0;padding:.75rem;border:1px solid var(--pub-primary);border-radius:var(--pub-radius-sm);font:inherit}
+.public-contact-form textarea{resize:vertical}
+.public-contact-form label{font-weight:600}
+.public-contact-form button{background:var(--pub-primary);color:var(--pub-surface);cursor:pointer;min-height:44px}
+.public-contact-form :focus-visible{outline:3px solid var(--pub-primary);outline-offset:3px}
