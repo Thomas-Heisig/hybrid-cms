@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace HybridCms\ProposalReview;
 
+require_once __DIR__ . '/editorial-access.php';
+
 use InvalidArgumentException;
 use StarterStorage;
 
@@ -25,7 +27,7 @@ function accessContext(StarterStorage $store, bool $owner): ?array
             : null;
     }
     if (!function_exists('hybridCmsSiteProposalContext')) {
-        return null;
+        return \HybridCms\EditorialAccess\proposalContext($store);
     }
     $context = \hybridCmsSiteProposalContext($store);
     if (!is_array($context)) {
@@ -126,12 +128,17 @@ function currentReview(mixed $review, string $credential, int $now): ?array
 }
 
 /** The accepted bytes are those displayed in the review, not fields submitted with Accept. */
-function accept(StarterStorage $store, array $review, mixed $token, mixed $confirmed, string $actor): int
+function confirmedDraft(array $review, mixed $token, mixed $confirmed): array
 {
     if (!is_string($token) || !hash_equals($review['token'], $token) || $confirmed !== '1') {
         throw new ProposalReviewException('Bitte den aktuellen Vorschlag ausdrücklich in einen neuen Entwurf übernehmen.');
     }
-    $input = draft($review['proposal']);
+    return draft($review['proposal']);
+}
+
+function accept(StarterStorage $store, array $review, mixed $token, mixed $confirmed, string $actor): int
+{
+    $input = confirmedDraft($review,$token,$confirmed);
     // Native address conflict detection and history are used. No existing content is modified.
     return $store->save(0, 1, $input, $actor);
 }

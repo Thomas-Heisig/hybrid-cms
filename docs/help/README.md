@@ -7,6 +7,7 @@
 - [Inhalte finden und Websites überblicken](redaktionsbereiche-und-portfolio.md)
 - [Kontakt-Eingang einrichten und verwenden](../features/cms-18-contact-inbox.md)
 - [Öffentliche Links und Weiterleitungen prüfen](../features/querschnitt/q-03-linkpruefung.md)
+- [Mehrdatei-Programmkorrekturen prüfen und zurücknehmen](../features/update/programmpaket-readme.md)
 - [Fehlerdiagnose und Support](fehlerdiagnose.md)
 - [Beitragsleitfaden](beitragen.md)
 
