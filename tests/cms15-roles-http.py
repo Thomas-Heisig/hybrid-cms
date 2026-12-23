@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise the opt-in role realm and CMS-19-only delegated workspace."""
 import copy
+import fcntl
 import hashlib
 import json
 from pathlib import Path
@@ -81,6 +82,37 @@ def accept(browser, data):
     return int(match.group(1))
 
 
+def fixture_replace_version(site,env,php,content_id,version_id,snapshot):
+    """Simulate a restored/reused native ID with different private bytes in a disposable store."""
+    cli(site,env,php,["-r",r"""
+require 'app/starter.php';
+$id=(int)$argv[1]; $version=(int)$argv[2];
+$raw=trim(stream_get_contents(STDIN));
+$snapshot=json_decode($raw,true,32,JSON_THROW_ON_ERROR);
+$raw=json_encode($snapshot,JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+$config=starterReadJson(starterPrivateFile('storage.json'),4096);
+if ($config['driver']==='json') {
+    starterLocked('content.lock',LOCK_EX,static function()use($id,$version,$raw):void {
+        $path=starterPrivateFile('content.json');
+        $state=starterReadJson($path);
+        foreach ($state['cms_versions'] as &$row) {
+            if ((int)$row['id']===$version && (int)$row['content_id']===$id) {
+                $row['snapshot']=$raw;
+                starterAtomicJson($path,$state);
+                return;
+            }
+        }
+        throw new RuntimeException('fixture revision missing');
+    });
+} else {
+    $pdo=$config['driver']==='sqlite' ? starterSqliteConnect() : starterMysqlConnect(starterMysqlTarget());
+    $q=$pdo->prepare('UPDATE cms_content_versions SET snapshot=? WHERE id=? AND content_id=?');
+    $q->execute([$raw,$version,$id]);
+    if ($q->rowCount()!==1) { throw new RuntimeException('fixture revision missing'); }
+}
+""",str(content_id),str(version_id)],json.dumps(snapshot,ensure_ascii=False))
+
+
 def exercise(backend):
     php = shutil.which("php")
     check(php,"CLI PHP required")
@@ -128,6 +160,18 @@ echo starterStorage()->save(0,1,['title'=>'Ordinary draft','slug'=>'ordinary-hid
             admin_html = owner.request(OWNER_ROUTE)[1]
             check(all(x["password_hash"] not in admin_html and x["version"] not in admin_html
                       for x in stored["accounts"].values()),"Raw credential material in management page")
+            # Unknown-name verification has a separate bounded slot. Saturation
+            # neither holds the account-state lock nor denies a valid account.
+            slot_path = site / "var/cms-editorial-verify-unknown-1.lock"
+            with slot_path.open("a+b") as slot:
+                fcntl.flock(slot,fcntl.LOCK_EX | fcntl.LOCK_NB)
+                before = role_state(site)["failed_count"]
+                login(Browser(origin),"unknown",passwords["editor-two"],403)
+                check(role_state(site)["failed_count"] == before,"Saturated verification slot changed counters")
+                known_browser = Browser(origin)
+                login(known_browser,"editor-two",passwords["editor-two"])
+                check(known_browser.request(LOGIN_ROUTE,{"action":"logout","csrf":get_csrf(known_browser.request(LOGIN_ROUTE))})[0] == 303,
+                      "Known login could not log out")
             # Five failed attempts lock one account; unknown names and invalid passwords use generic responses.
             bad = Browser(origin)
             for _ in range(5):
@@ -201,9 +245,31 @@ echo starterStorage()->save(0,1,['title'=>'Ordinary draft','slug'=>'ordinary-hid
             check(len(draft_events) == 3 and {e["actor"] for e in draft_events} == {"admin","editor-one","editor-two"},
                   "Draft audit actor missing")
             check({e["draft_id"] for e in draft_events} == {editor_id,other_id,owner_id},"Audit references wrong drafts")
+            check(all(re.fullmatch(r"[a-f0-9]{64}",e["fingerprint"]) for e in draft_events),
+                  "Exact receipt fingerprint absent")
             event_text = json.dumps(events)
             check(all(value not in event_text for value in [*passwords.values(),"FIRST_PRIVATE_SENTINEL","Fixture reference"]),
                   "Credential or private content stored in audit")
+            # Simulate a native backup/restore reusing the same content/version
+            # IDs and actor with entirely different private snapshot bytes.
+            other_event = next(e for e in draft_events if e["draft_id"] == other_id)
+            original_version = json.loads(cli(site,env,php,["-r",r"""
+require 'app/starter.php';
+echo json_encode(starterStorage()->getVersion((int)$argv[1],(int)$argv[2]),JSON_THROW_ON_ERROR);
+""",str(other_id),str(other_event["version_id"])]))["snapshot"]
+            fixture_replace_version(site,env,php,other_id,other_event["version_id"],
+                                    original_version | {"body":"REUSED_PRIVATE_SENTINEL"})
+            for observer in (other,reviewer):
+                response = observer.request(LOGIN_ROUTE + f"?entwurf={other_id}")
+                check(response[0] == 404 and "REUSED_PRIVATE_SENTINEL" not in response[1],
+                      "Receipt leaked unrelated restored content with the same IDs and actor")
+                check("editor-second" not in observer.request(LOGIN_ROUTE)[1],"Mismatched receipt listed")
+            fixture_replace_version(site,env,php,other_id,other_event["version_id"],
+                                    original_version | {"slug":"different-restored-address"})
+            check(reviewer.request(LOGIN_ROUTE + f"?entwurf={other_id}")[0] == 404,"Restored address mismatch not rejected")
+            fixture_replace_version(site,env,php,other_id,other_event["version_id"],original_version)
+            check("SECOND_PRIVATE_SENTINEL" in reviewer.request(LOGIN_ROUTE + f"?entwurf={other_id}")[1],
+                  "Matching original receipt no longer available")
             collision = stage(editor,"editor-first","COLLIDING_SENTINEL")
             check(editor.request(PROPOSAL_ROUTE,collision)[0] == 422,"Native duplicate address not rejected")
             check(role_state(site)["pending"] is None,"Validation rejection left an unnecessary pending receipt")

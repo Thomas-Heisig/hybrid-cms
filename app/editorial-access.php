@@ -99,7 +99,7 @@ function validateAccount(mixed $id, mixed $account): void
 function validateEvent(mixed $event): void
 {
     if (!is_array($event) || array_diff(array_keys($event),
-            ['at','actor','role','action','reference','account','draft_id','version_id']) !== []
+            ['at','actor','role','action','reference','account','draft_id','version_id','fingerprint']) !== []
         || !is_string($event['at'] ?? null) || strtotime($event['at']) === false
         || !is_string($event['actor'] ?? null) || preg_match('/\A[a-z][a-z0-9._-]{1,39}\z/D', $event['actor']) !== 1
         || !in_array($event['role'] ?? null, ['owner', ...ROLES], true)
@@ -108,11 +108,14 @@ function validateEvent(mixed $event): void
             'pending_dismissed','login_limits_reset'], true)
         || !is_string($event['reference'] ?? null) || preg_match('/\A[a-z0-9][a-z0-9._-]{0,99}\z/D', $event['reference']) !== 1
         || !array_key_exists('account', $event) || ($event['account'] !== null && !validId($event['account']))
-        || !nonnegative($event['draft_id'] ?? null) || !nonnegative($event['version_id'] ?? null)) {
+        || !nonnegative($event['draft_id'] ?? null) || !nonnegative($event['version_id'] ?? null)
+        || !array_key_exists('fingerprint',$event)) {
         throw new EditorialAccessException('Das lokale Änderungsprotokoll ist ungültig.');
     }
     $draft = in_array($event['action'],['proposal_draft_saved','proposal_draft_reconciled'],true);
     if ($draft !== ($event['draft_id'] > 0 && $event['version_id'] > 0)
+        || ($draft ? (!is_string($event['fingerprint']) || preg_match('/\A[a-f0-9]{64}\z/D',$event['fingerprint']) !== 1)
+            : $event['fingerprint'] !== null)
         || (!$draft && ($event['draft_id'] !== 0 || $event['version_id'] !== 0 || $event['account'] !== null))
         || ($event['role'] === 'owner' && $event['account'] !== null)
         || ($event['role'] !== 'owner' && (!$draft || $event['role'] !== 'editor' || $event['account'] === null))) {
@@ -201,11 +204,11 @@ function requireEventRoom(array $state): void
 }
 
 function addEvent(array &$state, string $action, string $reference, string $actor = 'admin',
-    string $role = 'owner', ?string $account = null, int $draftId = 0, int $versionId = 0): void
+    string $role = 'owner', ?string $account = null, int $draftId = 0, int $versionId = 0, ?string $fingerprint = null): void
 {
     requireEventRoom($state);
     $event = ['at'=>gmdate('c'),'actor'=>$actor,'role'=>$role,'action'=>$action,
-        'reference'=>$reference,'account'=>$account,'draft_id'=>$draftId,'version_id'=>$versionId];
+        'reference'=>$reference,'account'=>$account,'draft_id'=>$draftId,'version_id'=>$versionId,'fingerprint'=>$fingerprint];
     validateEvent($event);
     $state['events'][] = $event;
 }
@@ -343,6 +346,44 @@ function updateFailures(array &$state, ?array $account, int $now, bool $countGlo
     }
 }
 
+/** Bound expensive password verification without holding the role-state lock. Unknown traffic has its own single slot. */
+function verifyBounded(string $password,string $hash,bool $known): ?bool
+{
+    $group = $known ? 'known' : 'unknown';
+    $slots = $known ? 2 : 1;
+    for ($index = 1; $index <= $slots; $index++) {
+        $path = \starterPrivateFile('cms-editorial-verify-' . $group . '-' . $index . '.lock');
+        $mask = umask(0077);
+        try {
+            $file = fopen($path,'c+b');
+        } finally {
+            umask($mask);
+        }
+        if ($file === false) {
+            throw new EditorialAccessException('Die Anmeldeprüfung ist nicht verfügbar.');
+        }
+        try {
+            if (flock($file,LOCK_EX | LOCK_NB)) {
+                return password_verify($password,$hash);
+            }
+        } finally {
+            fclose($file);
+        }
+    }
+    return null;
+}
+
+function loginCandidate(array $state,string $name,int $now): array
+{
+    $account = findAccount($state,$name);
+    $available = $account !== null && $account['active'] && $account['locked_until'] <= $now;
+    return [
+        'available'=>$available, 'id'=>$available ? $account['id'] : null,
+        'version'=>$available ? $account['version'] : null,
+        'hash'=>$available ? $account['password_hash'] : $state['dummy_hash'],
+    ];
+}
+
 /** Generic failure for unknown, disabled, locked and bad credentials; no enumeration endpoint. */
 function attemptLogin(StarterStorage $store, mixed $rawName, mixed $rawPassword, int $now): ?array
 {
@@ -352,19 +393,27 @@ function attemptLogin(StarterStorage $store, mixed $rawName, mixed $rawPassword,
     $name = is_string($rawName) && strlen($rawName) <= 40 ? $rawName : '';
     $password = is_string($rawPassword) && strlen($rawPassword) <= 72 && !str_contains($rawPassword, "\0")
         ? $rawPassword : '';
-    return \starterLocked(LOCK_FILE, LOCK_EX, static function () use ($name,$password,$now): ?array {
+    $candidate = \starterLocked(LOCK_FILE, LOCK_SH, static fn(): array => loginCandidate(state(),$name,$now));
+    $verified = verifyBounded($password,$candidate['hash'],$candidate['available']);
+    if ($verified === null) {
+        // Saturated verification slot: no password check and no failed-attempt write.
+        return null;
+    }
+    return \starterLocked(LOCK_FILE, LOCK_EX, static function () use ($name,$candidate,$verified,$now): ?array {
         $state = state();
         $globalLocked = $state['locked_until'] > $now;
         $account = findAccount($state,$name);
         $available = $account !== null && $account['active'] && $account['locked_until'] <= $now;
-        $hash = $available ? $account['password_hash'] : $state['dummy_hash'];
-        $accepted = password_verify($password,$hash) && $available;
-        if (!$accepted) {
+        // Password verification returned outside the state lock. Recheck the
+        // exact account/version/hash before accepting or changing its counters.
+        $same = $candidate['available'] && $available
+            && $account['id'] === $candidate['id'] && hash_equals($account['version'],$candidate['version'])
+            && hash_equals($account['password_hash'],$candidate['hash']);
+        if (!$same || !$verified) {
             // A flood of unknown names cannot deny every valid account indefinitely.
-            // Keep per-account limits, do not extend the global window during a lock.
-            // Unknown/locked names perform dummy password verification but no writes.
-            if (!$globalLocked || $available) {
-                updateFailures($state,$available ? $account : null,$now,!$globalLocked);
+            // Keep individual limits and never extend a global lock from new unknown attempts.
+            if (!$globalLocked || $same) {
+                updateFailures($state,$same ? $account : null,$now,!$globalLocked);
                 saveState($state);
             }
             return null;
@@ -463,6 +512,10 @@ function snapshotFingerprint(array $snapshot): string
 /** Durable write-ahead intent, with no draft text or credentials, before the native write. Caller holds the account lock. */
 function prepareIntent(StarterStorage $store,array &$state,array $snapshot,array $context): void
 {
+    if (($snapshot['status'] ?? null) !== 'draft' || ($snapshot['body_format'] ?? null) !== 'plain'
+        || ($snapshot['withdraw'] ?? false) !== false) {
+        throw new EditorialInputException('Nur private klassische Vorschlagsentwürfe sind erlaubt.');
+    }
     if ($state['pending'] !== null) {
         throw new EditorialInputException('Ein offener Auditbeleg muss zuerst in der lokalen Administration geprüft werden.');
     }
@@ -514,7 +567,7 @@ function finishIntent(StarterStorage $store,array &$state,int $id,bool $reconcil
     }
     $state['pending'] = null;
     addEvent($state,$reconciled ? 'proposal_draft_reconciled' : 'proposal_draft_saved',
-        $pending['slug'],$pending['actor'],$pending['role'],$pending['account'],$id,(int)$version['id']);
+        $pending['slug'],$pending['actor'],$pending['role'],$pending['account'],$id,(int)$version['id'],$pending['fingerprint']);
     saveState($state);
 }
 
@@ -582,6 +635,25 @@ function recoverIntent(StarterStorage $store,mixed $expected,string $action,mixe
     });
 }
 
+/** The receipt must still match the exact first snapshot, even after native backup/restore. */
+function receiptSnapshot(StarterStorage $store,array $event): ?array
+{
+    $id = $event['draft_id'];
+    if ($store->editorPage($id) === null || !is_string($event['fingerprint'] ?? null)) {
+        return null;
+    }
+    $version = $store->getVersion($id,$event['version_id']);
+    if ($version === null || (int)($version['id'] ?? 0) !== $event['version_id']
+        || (int)($version['content_id'] ?? 0) !== $id || (int)$version['version_number'] !== 1
+        || ($version['updated_by'] ?? null) !== $event['actor']
+        || ($version['snapshot']['status'] ?? null) !== 'draft'
+        || ($version['snapshot']['slug'] ?? null) !== $event['reference']
+        || !hash_equals($event['fingerprint'],snapshotFingerprint($version['snapshot']))) {
+        return null;
+    }
+    return $version['snapshot'];
+}
+
 /** Only the first explicitly accepted private CMS19 revision, never arbitrary content IDs. */
 function reviewEntries(StarterStorage $store, array $account): array
 {
@@ -593,24 +665,20 @@ function reviewEntries(StarterStorage $store, array $account): array
     $events = array_filter($state['events'], static fn(array $event): bool =>
         in_array($event['action'],['proposal_draft_saved','proposal_draft_reconciled'],true)
         && ($fresh['role'] === 'reviewer' || $event['account'] === $fresh['id']));
-    return array_reverse(array_slice($events,-100));
+    $recent = array_reverse(array_slice($events,-100));
+    return array_values(array_filter($recent,static fn(array $event): bool => receiptSnapshot($store,$event) !== null));
 }
 
 function reviewSnapshot(StarterStorage $store, array $account, mixed $id): ?array
 {
     $id = filter_var($id,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
-    if ($id === false || $store->editorPage($id) === null) {
+    if ($id === false) {
         return null;
     }
     foreach (reviewEntries($store,$account) as $event) {
-        if ($event['draft_id'] !== $id) {
-            continue;
-        }
-        $version = $store->getVersion($id,$event['version_id']);
-        if ($version !== null && (int)$version['version_number'] === 1
-            && ($version['updated_by'] ?? null) === $event['actor']
-            && ($version['snapshot']['status'] ?? null) === 'draft') {
-            return $version['snapshot'];
+        if ($event['draft_id'] === $id) {
+            // Revalidate the actual returned bytes, not just the preceding list.
+            return receiptSnapshot($store,$event);
         }
     }
     return null;
