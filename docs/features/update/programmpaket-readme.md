@@ -1,5 +1,9 @@
 # Q-04 / Q-05 – Mehrdatei-Programmkorrektur im Wartungsfenster
 
+## Redaktion: vor der Wartung prüfen
+
+Unter **Updates → Mehrdatei-Programmupdate prüfen** stellt die angemeldete Redaktion den identischen, SHA-gebundenen Plan wie `php bin/program-package.php --plan` zusammen. Das Ergebnis zeigt alle geprüften Dateien und Prüfsummen sowie den kopierbaren Wartungsbefehl. Die Prüfung schreibt keine Programmdatei; der Browser installiert kein Mehrdatei-Update. Erforderlich sind derselbe unprivilegierte Installationsinhaber, POSIX, Git, PHP-Prozessfunktionen und ein nachweisbarer Git-Ausgangsstand. Fehlt diese Umgebung, muss der separat dokumentierte Release-Updateweg des Projekts verwendet werden. Vor Installation Sicherung und Wiederherstellung prüfen, Website und Worker stoppen; anschließende Live-Prüfung bleibt eigenständig. Der Wartungsbefehl revalidiert den Plan. Bei aktivem Journal zeigt die Redaktion den tatsächlichen Dateizustand und den Rücknahmebefehl; abweichende Dateien verhindern eine automatische Rücknahme. Inhaltsupdates und Sicherungen bleiben getrennt.
+
 Diese geprüfte Erweiterung ist bewusst **kein allgemeiner Live-Installer**. Sie erlaubt eine ausdrücklich freigegebene Änderung von zwei bis fünf vorhandenen neutralen PHP-Programmdateien. Ein separates Verfahren zur Installation beliebiger vollständiger Versionen, neuer Dateien, Plugins, Datenmigrationen oder individueller Websites ist weiterhin offen. Die bisherige Einzeldatei-Prüfung in der Redaktion bleibt erhalten.
 
 ## Voraussetzungen

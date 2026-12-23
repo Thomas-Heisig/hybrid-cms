@@ -462,7 +462,7 @@ final class UpdateChecker
 
     private function packageOperation(string $operation, callable $work): array
     {
-        if (PHP_SAPI !== 'cli') {
+        if (PHP_SAPI !== 'cli' && $operation !== 'package-plan') {
             return ['status'=>'failed','error'=>'Mehrdatei-Programmupdates sind nur in der Offline-Kommandozeile verfügbar.'];
         }
         try {

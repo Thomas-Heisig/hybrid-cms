@@ -155,9 +155,10 @@ try {
                 http_response_code(422);
                 $error = $updateResult['error'];
             }
-        } elseif ($authenticated && in_array($action, ['plan-core-patch','apply-core-patch','rollback-core-patch'], true)) {
+        } elseif ($authenticated && in_array($action, ['plan-core-patch','plan-program-package','apply-core-patch','rollback-core-patch'], true)) {
             $updateResult = match ($action) {
                 'plan-core-patch' => \HybridCms\Update\planUpdate(),
+                'plan-program-package' => (new \HybridCms\Update\UpdateChecker(dirname(__DIR__)))->planPackage(),
                 'apply-core-patch' => \HybridCms\Update\applyPlannedUpdate($_POST['plan_fingerprint'] ?? null),
                 default => \HybridCms\Update\rollbackUpdate(is_string($_POST['backup_id'] ?? null) ? $_POST['backup_id'] : ''),
             };
@@ -604,6 +605,7 @@ try {
         $updateCommit = null;
         $updateLog = null;
         $patchStatus = null;
+        $programStatus = null;
         $updateStatusErrors = [];
         try {
             $updateConfig = $checker->configuration();
@@ -622,23 +624,29 @@ try {
         }
         try {
             $patchStatus = $checker->patchStatus();
+            if (($patchStatus['state'] ?? null) === 'package-active') {
+                $programStatus = $checker->packageStatus();
+            }
         } catch (RuntimeException $problem) {
             $updateStatusErrors[] = $problem->getMessage();
         }
-        adminPageHeader('Updates', 'Programmstand prüfen, freigegebene Einzelkorrektur anwenden oder zurücknehmen.');
+        adminPageHeader('Updates', 'Programm, Inhalte und Sicherungen getrennt verwalten.');
         ?>
 <section class="admin-card">
 <header class="admin-card-header"><h2>Update-Status</h2></header>
 <div class="admin-card-body">
-<p>Lokale Konfiguration, Daten und Zugangsdaten bleiben unverändert.</p>
+<p>Lokale Konfiguration, Daten und Zugangsdaten bleiben bei Programmkorrekturen unverändert.</p>
+<p><a class="admin-button" href="admin.php?bereich=inhaltsupdate#inhaltsupdates">Inhaltspakete prüfen</a> <a class="admin-button" href="admin.php?bereich=sicherung">Sicherung und Wiederherstellung</a> <a class="admin-button" href="verify-sites.php">Website nach Update prüfen</a></p>
+<p>Mehrdatei-Installation im Browser: <strong>nicht eingerichtet</strong>. Die Redaktion bereitet einen exakten Plan vor; der Wartungsoperator führt ihn mit gestoppter Website aus.</p>
 <?php foreach ($updateStatusErrors as $problem): ?><?php adminAlert($problem); ?><?php endforeach; ?>
 <?php if ($updateConfig !== null): ?>
 <dl class="admin-status-list">
 <div><dt>Quelle</dt><dd><?= h($updateConfig['repository_url']) ?></dd></div>
 <div><dt>Referenz</dt><dd><?= h($updateConfig['ref_type'] . ': ' . $updateConfig['ref_name']) ?></dd></div>
+<?php if (isset($updateConfig['approved_commit'])): ?><div><dt>Freigegebener Zielcommit</dt><dd><code><?= h($updateConfig['approved_commit']) ?></code></dd></div><?php endif; ?>
 </dl>
 <?php endif; ?>
-<?php if ($updateCommit !== null): ?><p>Ausgangscommit (Git): <code><?= h($updateCommit) ?></code></p><?php endif; ?>
+<?php if ($updateCommit !== null): ?><p>Ausgangscommit (Git, nicht Nachweis aller Dateibytes): <code><?= h($updateCommit) ?></code></p><?php else: ?><p>Kein Git-Ausgangsstand nachweisbar. Entpackte Installationen benötigen ihren geprüften, projektspezifischen Release-Updateweg.</p><?php endif; ?>
 <form method="post" class="admin-form" action="admin.php?bereich=updates">
 <?php starter_action('check-update'); ?>
 <button type="submit" class="admin-button">Nach Update prüfen</button>
@@ -651,7 +659,16 @@ try {
 <p role="status"><?= h($updateResult['summary']) ?> Rücknahme-ID: <code><?= h($updateResult['backup_id']) ?></code></p>
 <?php endif; ?>
 <?php if (($patchStatus['state'] ?? null) === 'package-active'): ?>
-<p role="status">Mehrdatei-Programmkorrektur aktiv. Die sichere Offline-Rücknahme und den Dateistatus bitte in der Kommandozeile mit <code>php bin/program-package.php --status</code> prüfen. Einzeldatei-Korrekturen bleiben gesperrt.</p>
+<p role="status">Mehrdatei-Programmkorrektur aktiv. Einzeldatei-Korrekturen bleiben gesperrt.</p>
+<?php if ($programStatus !== null): ?>
+<p>Dateizustand: <?= h($programStatus['state']) ?> · Zielcommit: <code><?= h($programStatus['commit']) ?></code></p>
+<ul><?php foreach ($programStatus['files'] as $path => $state): ?><li><code><?= h($path) ?></code>: <?= h($state) ?></li><?php endforeach; ?></ul>
+<?php if ($programStatus['state'] !== 'abweichend'): ?>
+<p>Rücknahme bei gestoppter Website als Installationsinhaber:</p>
+<pre><code>php bin/program-package.php --rollback <?= h($programStatus['id']) ?> --maintenance-confirmed</code></pre>
+<?php else: ?><p>Fremde Dateiänderungen erkannt. Keine automatische Rücknahme starten.</p><?php endif; ?>
+<?php endif; ?>
+<p>Dateistatus erneut in der Kommandozeile prüfen: <code>php bin/program-package.php --status</code>.</p>
 <?php elseif (($patchStatus['state'] ?? null) === 'patched'): ?>
 <p role="status">Programmkorrektur aktiv: <code><?= h($patchStatus['path']) ?></code> · <code><?= h($patchStatus['commit']) ?></code>.</p>
 <form method="post" class="admin-form" action="admin.php?bereich=updates">
@@ -663,11 +680,19 @@ try {
 <p role="status">Die Programmdatei weicht von der gesicherten und der aktualisierten Fassung ab. Manuelle Prüfung erforderlich.</p>
 <?php elseif (isset($updateConfig['approved_commit']) && DIRECTORY_SEPARATOR === '/'): ?>
 <form method="post" class="admin-form" action="admin.php?bereich=updates">
+<?php starter_action('plan-program-package'); ?>
+<button type="submit" class="admin-button admin-button--primary">Mehrdatei-Programmupdate prüfen</button>
+<p>Nur kompatible, vorab freigegebene Programmdateien. Keine Installation oder Datenänderung.</p>
+</form>
+<?php if (($updateResult['status'] ?? null) === 'success' && isset($updateResult['files'], $updateResult['fingerprint'])): ?>
+<?php require dirname(__DIR__) . '/app/views/admin-program-package-plan.php'; ?>
+<?php endif; ?>
+<form method="post" class="admin-form" action="admin.php?bereich=updates">
 <?php starter_action('plan-core-patch'); ?>
 <button type="submit" class="admin-button">Programmkorrektur prüfen</button>
 <p class="admin-field-help">Prüft ausschließlich einen kompatiblen, lokal festgelegten Zielcommit. Noch keine Programmdatei wird ersetzt.</p>
 </form>
-<?php if (($updateResult['status'] ?? null) === 'success' && isset($updateResult['fingerprint'])): ?>
+<?php if (($updateResult['status'] ?? null) === 'success' && isset($updateResult['fingerprint'], $updateResult['path'])): ?>
 <section aria-labelledby="patch-plan-title">
 <h3 id="patch-plan-title">Geprüfter Update-Plan</h3>
 <dl class="admin-status-list">
