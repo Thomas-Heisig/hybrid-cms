@@ -43,7 +43,7 @@ $row['slug']='feedback-private';
 $row['status']='draft';
 $store->save(0, 1, $row);
 foreach (['reference'=>'feedback-structured', 'topic'=>'feedback-topic'] as $type => $slug) {
-    $store->saveStructuredItem(0, 1, ['type'=>$type,'status'=>'published','title'=>'Synthetischer Bezug',
+    $store->saveStructuredItem(0, 0, ['type'=>$type,'status'=>'published','title'=>'Synthetischer Bezug',
         'slug'=>$slug,'summary'=>'Synthetischer Auszug','body'=>'Synthetischer Text'], []);
 }
 """])
@@ -131,6 +131,11 @@ foreach (['reference'=>'feedback-structured', 'topic'=>'feedback-topic'] as $typ
             page = admin.request(ADMIN)
             check("Anonymer Hinweis" in page[1] and "Fehlerhinweis" in page[1]
                   and "index.php?seite=feedback-fixture" in page[1], "Private feedback context not shown")
+            for route in ["index.php?seite=feedback-fixture", "content-api-v1.php", "suche.php?q=SyntheticContactOnly"]:
+                response = contributor.request(route)
+                check(response[0] == 200 and MARKER + "-article" not in response[1], "Article feedback leaked at " + route)
+            check(MARKER + "-article" not in cli(site, env, php, ["bin/export-backup.php"]),
+                  "Article feedback leaked into backup")
             cli(site, env, php, ["-r", r"""require 'app/starter.php';
 $store = starterStorage();
 $page = $store->publicPage('feedback-fixture');
