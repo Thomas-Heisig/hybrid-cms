@@ -137,7 +137,10 @@ function proposalRenderReview(array $review): void
 try {
     $method = proposalRouteMethod();
     session_name('STARTERCMS');
-    if (!starterAuthenticated()) {
+    $authenticated = starterAuthenticated();
+    // PHP's session cache limiter can replace the earlier cache header.
+    header('Cache-Control: no-store');
+    if (!$authenticated) {
         unset($_SESSION[SESSION_KEY]);
         http_response_code(403);
         exit('Bitte zuerst in der CMS-Redaktion anmelden.');
