@@ -278,7 +278,7 @@ class StaticHTML(HTMLParser):
             self.in_title = True
         if tag == "a":
             target = values.get("href", "")
-            if target in {"admin.php", "suche", "suche.php"}:
+            if target in {"admin.php", "suche", "suche.php", "contact.php"}:
                 self.suppress = "a"
                 return
         cleaned = {}

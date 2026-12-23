@@ -13,6 +13,7 @@ Ein schlankes PHP-CMS für eigenständige Websites. Redaktion und öffentliche H
 - Seiten, Beiträge und Projekte als Entwurf speichern, veröffentlichen und zurückziehen. [Geschützte Vorschau](docs/features/cms-01/cms-01-readme.md) für gespeicherte Entwürfe und ungespeicherte Eingaben.
 - [Freigabecheck](docs/features/cms-02/cms-02-readme.md) prüft den tatsächlichen Inhalt dieses Editors vor Veröffentlichung. Fehler blockieren Veröffentlichung, Entwürfe bleiben speicherbar.
 - [CMS-03](docs/features/cms-03/cms-03-readme.md) ergänzt einen separaten Klartexteditor für strukturierte Typen, Themen und Beziehungen.
+- [KI- und Redaktionsvorschläge (CMS-19)](docs/features/cms-19/cms-19-readme.md) mit privater Prüfung, Herkunft, Quellen und ausdrücklicher Übernahme ausschließlich in neue Arbeitsfassungen; keine automatische Veröffentlichung oder externe Modellanfrage.
 - [Haupt- und Nebenthemen](docs/features/cms-03/klassische-themen.md) auch für klassische Seiten, Beiträge und Projekte; wirksam erst mit der Veröffentlichung.
 - Passwortgeschützte Redaktion mit Seitenleiste: Übersicht, Seiten & Beiträge, Strukturierte Inhalte, Medienbibliothek, Weiterleitungen, Sicherung, Erweiterungen und Website prüfen; bei aktivem CMS-17 zusätzlich Rechner und Tabellen. Entwürfe sind für Besucher nicht erreichbar; alte Formulare überschreiben keine neueren Änderungen.
 - JSON, SQLite oder eine eigene MySQL-/MariaDB-Datenbank für Neuinstallationen. SQLite ist die Voreinstellung.
@@ -255,6 +256,7 @@ Diese Ausgaben verwenden dieselbe Veröffentlichungssicht wie die HTML-Website. 
 - [Dokumentationsübersicht](docs/README.md) und [Hilfe für Redaktion und Betrieb](docs/help/README.md)
 - [Redaktioneller Leitfaden](docs/help/redaktion.md), [Fehlerdiagnose und Support](docs/help/fehlerdiagnose.md) und [Beitragsleitfaden](docs/help/beitragen.md)
 - [Deployment und Live-Stand](docs/deployment.md)
+- [Optionaler Kontakt-Eingang](docs/features/cms-18-contact-inbox.md): geschütztes Formular mit separatem privaten Nachrichtenspeicher, ohne Aufnahme in Inhalte oder deren Backups.
 - [Roadmap und To-do](docs/roadmap/TODO.md): priorisierte Aufgaben und vollständiger Funktionskatalog
 - [Website-Vergleich](docs/roadmap/website-vergleich.md): Stärken der Referenzseiten und konkrete Anforderungen an das CMS
 

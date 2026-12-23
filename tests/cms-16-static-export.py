@@ -90,6 +90,9 @@ def test(root, backend):
         seed.write_text(content)
     run("php", str(seed), str(site), cwd=site)
     (site / "var/private.txt").write_text("PRIVATE_STORAGE_SECRET")
+    # Contact may be enabled in the live CMS: messages and entrypoints stay private/not exported.
+    (site / "var/contact-settings.json").write_text('{"schema":1,"enabled":true}')
+    (site / "var/contact-inbox.json").write_text('{"private":"PRIVATE_STORAGE_SECRET"}')
     (site / "private.php").write_text("<?php echo 'PRIVATE_STORAGE_SECRET';")
     # Use PHP-GD to create a valid fixture rather than relying on platform PNG encoders.
     image_dir = site / "public/assets/images"
@@ -127,7 +130,7 @@ def test(root, backend):
         data = files[name].decode("utf-8")
         assert all(marker not in data for marker in PRIVATE), name
         assert "Jetzt geöffnet" not in data and "Jetzt geschlossen" not in data
-        assert 'href="admin.php"' not in data and 'data-preview="true"' not in data
+        assert 'href="admin.php"' not in data and 'href="contact.php"' not in data and 'data-preview="true"' not in data
         doc = Document()
         doc.feed(data)
         canonical = BASE if name == "index.html" else BASE + name

@@ -6,6 +6,7 @@ require_once __DIR__ . '/media.php';
 require_once __DIR__ . '/format.php';
 require_once __DIR__ . '/plugins.php';
 require_once __DIR__ . '/design-presets.php';
+require_once __DIR__ . '/contact-inbox.php';
 
 $siteThemeAdapter = __DIR__ . DIRECTORY_SEPARATOR . 'site-theme.php';
 if (starterRegularLocalFile($siteThemeAdapter)) {
@@ -333,6 +334,9 @@ function starterPublicNavigation(bool $home): string
         ['suche', 'Suche'],
         ['admin.php', 'Redaktion'],
     ];
+    if (\HybridCms\ContactInbox\available()) {
+        array_splice($links, -1, 0, [['contact.php', 'Kontakt']]);
+    }
     $html = '';
     foreach ($links as [$href, $label]) {
         $current = $home && $href === 'index.php' ? ' aria-current="page"' : '';
@@ -413,6 +417,7 @@ if (function_exists('hybridCmsSiteHead')) { echo hybridCmsSiteHead(); }
 <?php } ?>
 <a href="topics.php">Themen</a>
 <a href="suche">Suche</a>
+<?php if (!function_exists('hybridCmsSitePrimaryCollectionLinks') && \HybridCms\ContactInbox\available()): ?><a href="contact.php">Kontakt</a><?php endif; ?>
 <a class="public-nav-admin" href="admin.php">Redaktion</a>
 <?php } ?>
 </nav>
@@ -499,9 +504,10 @@ function starterEnd(): void
     $footerMode = starterFooterMode();
     $legacySticky = $footerMode === 'sticky' ? ' data-sticky="true"' : '';
     $legalLink = starterLegalPages(starterStorage()) === [] ? '' : '<a href="rechtliches.php">Rechtliches</a>';
+    $contactLink = \HybridCms\ContactInbox\available() ? '<a href="contact.php">Kontakt</a>' : '';
     $navigation = function_exists('hybridCmsSiteFooterLinks')
         ? hybridCmsSiteFooterLinks()
-        : '<a href="index.php">Startseite</a><a href="structured.php">Inhalte</a><a href="topics.php">Themen</a><a href="suche">Suche</a>' . $legalLink . '<a href="admin.php">Redaktion</a>';
+        : '<a href="index.php">Startseite</a><a href="structured.php">Inhalte</a><a href="topics.php">Themen</a><a href="suche">Suche</a>' . $legalLink . $contactLink . '<a href="admin.php">Redaktion</a>';
     echo '</main><footer class="starter-footer" data-footer-mode="' . h($footerMode) . '"' . $legacySticky . '><span class="starter-footer-brand">' . h(starterStorage()->name()) . '</span>' . $navigation . \HybridCms\Plugins\renderSlot('public.footer.note') . '<span class="starter-footer-note">Öffentliche Ansicht · Entwürfe bleiben privat</span></footer></body></html>';
 }
 

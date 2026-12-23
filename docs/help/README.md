@@ -5,6 +5,8 @@
 - [Manuelle Freigabecheckliste](freigabecheck.md)
 - [Redaktioneller Leitfaden mit bebilderten Bedienwegen](redaktion.md)
 - [Inhalte finden und Websites überblicken](redaktionsbereiche-und-portfolio.md)
+- [Kontakt-Eingang einrichten und verwenden](../features/cms-18-contact-inbox.md)
+- [Öffentliche Links und Weiterleitungen prüfen](../features/querschnitt/q-03-linkpruefung.md)
 - [Fehlerdiagnose und Support](fehlerdiagnose.md)
 - [Beitragsleitfaden](beitragen.md)
 
@@ -23,6 +25,7 @@
 | **Seiten & Beiträge** | Klassische Inhalte bearbeiten, Vorschau öffnen, Fassungen vergleichen und veröffentlichen. |
 | **Strukturierte Inhalte** | Leistungen, Referenzen, Projekte, Kapitel, Quellen und Themen einschließlich Beziehungen, Kartenbild und Kartenziel pflegen. |
 | **Medienbibliothek** | Bilder und PDFs hochladen, Metadaten pflegen, Vorschau öffnen sowie Medien veröffentlichen oder zurückziehen. [Anleitung](../features/cms-09/cms-09-readme.md) |
+| **Kontakt-Eingang** | Optionales öffentliches Kontaktformular aktivieren, private Anfragen lesen und gezielt löschen. [Anleitung](../features/cms-18-contact-inbox.md) |
 | **Weiterleitungen** | Alte Adressen mit veröffentlichten Zielen verbinden. |
 | **Sicherung** | Backup herunterladen oder unter **Speicherwechsel vorbereiten** den Offline-Befehl anzeigen. Die Oberfläche führt den Wechsel nicht aus. |
 | **Erweiterungen** | Lokale Katalogeinträge installieren, aktivieren, deaktivieren oder entfernen. [Anleitung](../features/extensions/erweiterungen.md) |

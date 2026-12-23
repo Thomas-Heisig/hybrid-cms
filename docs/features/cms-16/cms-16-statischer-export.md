@@ -10,7 +10,7 @@ Auf dem Rechner mit der **eigenen, vollständig eingerichteten PHP-Installation*
 python3 bin/export-static.py --output /pfad/ausgabe-release --public-base-url https://example.org/archiv/
 ```
 
-Unter Windows kann stattdessen `python` verwendet werden; als Ausgabeziel etwa `D:\\Website-Export\\Release-01`. PHP muss über die Kommandozeile erreichbar sein, bei Bilddateien zusätzlich PHP-GD. Die CLI verwendet dieselbe konfigurierte Datenbank wie die Website. Bei MariaDB müssen die vorhandenen, gesicherten Verbindungsparameter in der CLI-Umgebung eingerichtet sein; sie gehören **nicht** in den Befehl, in die Ausgabe oder in Git. Der Export registriert keinen HTTP-Endpunkt und öffnet keinen lokalen Webserver.
+Unter Windows kann stattdessen `python` verwendet werden; als Ausgabeziel etwa `D:\Website-Export\Release-01`. PHP muss über die Kommandozeile erreichbar sein, bei Bilddateien zusätzlich PHP-GD. Die CLI verwendet dieselbe konfigurierte Datenbank wie die Website. Bei MariaDB müssen die vorhandenen, gesicherten Verbindungsparameter in der CLI-Umgebung eingerichtet sein; sie gehören **nicht** in den Befehl, in die Ausgabe oder in Git. Der Export registriert keinen HTTP-Endpunkt und öffnet keinen lokalen Webserver.
 
 Das Ausgabeziel muss neu sein, der übergeordnete Ordner existieren und die gesamte Ausgabe außerhalb der CMS-Installation liegen. Bei einem Fehler in der Generierung wird kein fertiges Ziel angelegt. Bis zum Abschluss arbeitet der Export in einem temporären, nicht öffentlich freigegebenen Ordner. Bestehende Ausgaben bleiben erhalten.
 
