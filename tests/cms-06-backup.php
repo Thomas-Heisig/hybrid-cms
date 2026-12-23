@@ -79,4 +79,11 @@ $snapshotWithPages['classic_parent_pages'] = [2, 2];
 checkCms06(\HybridCms\Backup\backupSnapshot($snapshotWithPages) === null,
     'Doppelte Seitenzuordnungen werden im Backup abgelehnt.');
 
+$datedBackup = $valid;
+$datedBackup['data']['versions'][0]['snapshot']['editorial_publication_date'] = '1984-02-29';
+checkCms06(\HybridCms\Backup\validateBackup($datedBackup)['valid'], 'Bekanntes redaktionelles Datum bleibt gültig.');
+checkCms06(\HybridCms\Backup\backupSnapshot($datedBackup['data']['versions'][0]['snapshot'])['editorial_publication_date'] === '1984-02-29',
+    'Datum bleibt im portablen Snapshot erhalten.');
+$datedBackup['data']['versions'][0]['snapshot']['editorial_publication_date'] = '1983-02-29';
+checkCms06(!\HybridCms\Backup\validateBackup($datedBackup)['valid'], 'Ungültiges redaktionelles Datum darf nicht importiert werden.');
 fwrite(STDOUT, "PASS CMS-06: backup validation, referential integrity, status and schema checks\n");

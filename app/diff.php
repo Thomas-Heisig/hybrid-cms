@@ -51,6 +51,11 @@ function diffVersions(array $a, array $b): array
     if ($beforePages !== $afterPages) {
         $changes['classic_parent_pages'] = ['before' => $beforePages, 'after' => $afterPages];
     }
+    $beforeDate = $a['editorial_publication_date'] ?? null;
+    $afterDate = $b['editorial_publication_date'] ?? null;
+    if ($beforeDate !== $afterDate) {
+        $changes['editorial_publication_date'] = ['before'=>$beforeDate, 'after'=>$afterDate];
+    }
     $beforeRelations = json_encode($a['relations'] ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     $afterRelations = json_encode($b['relations'] ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     if ($beforeRelations !== $afterRelations) {
@@ -69,7 +74,7 @@ function changeSummary(array $before, array $after): string
     $labels = [
         'title' => 'Titel', 'slug' => 'Adresse', 'excerpt' => 'Kurztext', 'body' => 'Text',
         'type' => 'Inhaltstyp', 'status' => 'Sichtbarkeit', 'body_format' => 'Textformat',
-        'relations' => 'Beziehungen', 'classic_topics' => 'Themenzuordnung', 'classic_parent_pages' => 'Seitenzuordnung',
+        'relations' => 'Beziehungen', 'classic_topics' => 'Themenzuordnung', 'classic_parent_pages' => 'Seitenzuordnung', 'editorial_publication_date' => 'Erstveröffentlichung',
     ];
     $diff = diffVersions($before, $after);
     $names = [];

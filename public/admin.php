@@ -494,6 +494,7 @@ try {
                 $submitted['classic_parent_pages'] = \HybridCms\ClassicPages\submittedSelection(
                     $_POST, \HybridCms\ClassicPages\editorOptions($store, $id), $stored ?? [], $type,
                 );
+                $submitted += \HybridCms\ClassicMetadata\submitted($_POST, $stored ?? []);
                 $checkOnly = ($_POST['editor_check'] ?? null) === '1';
                 if ($status === 'published' || $checkOnly) {
                     $releaseFromEditor = true;
@@ -803,8 +804,8 @@ if ($diffA !== false && $diffB !== false) {
             ? json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)
             : (string)$value;
         foreach ($diff['changes'] as $field=>$change) {
-            echo '<div class="admin-diff-pane"><h4>' . h(match ($field) { 'classic_topics' => 'Themenzuordnung', 'classic_parent_pages' => 'Seitenzuordnung', default => $field }) . ' · vorher</h4><pre class="admin-diff-removed">' . h($formatValue($change['before'])) . '</pre></div>';
-            echo '<div class="admin-diff-pane"><h4>' . h(match ($field) { 'classic_topics' => 'Themenzuordnung', 'classic_parent_pages' => 'Seitenzuordnung', default => $field }) . ' · nachher</h4><pre class="admin-diff-added">' . h($formatValue($change['after'])) . '</pre></div>';
+            echo '<div class="admin-diff-pane"><h4>' . h(match ($field) { 'classic_topics' => 'Themenzuordnung', 'classic_parent_pages' => 'Seitenzuordnung', 'editorial_publication_date' => 'Erstveröffentlichung', default => $field }) . ' · vorher</h4><pre class="admin-diff-removed">' . h($formatValue($change['before'])) . '</pre></div>';
+            echo '<div class="admin-diff-pane"><h4>' . h(match ($field) { 'classic_topics' => 'Themenzuordnung', 'classic_parent_pages' => 'Seitenzuordnung', 'editorial_publication_date' => 'Erstveröffentlichung', default => $field }) . ' · nachher</h4><pre class="admin-diff-added">' . h($formatValue($change['after'])) . '</pre></div>';
         }
         echo '</div>';
     }
@@ -851,6 +852,8 @@ if ($diffA !== false && $diffB !== false) {
 <option value="<?= $value ?>" <?= $item['type']===$value ? 'selected' : '' ?>><?= $label ?></option>
 <?php endforeach; ?>
 </select></label>
+<label class="admin-field"><span>Redaktionelle Erstveröffentlichung (optional)</span><input type="date" name="editorial_publication_date" value="<?= h($item['editorial_publication_date'] ?? '') ?>" aria-describedby="editorial-date-help"></label>
+<p class="admin-field-help" id="editorial-date-help">Nur ein bekanntes Datum der ursprünglichen Veröffentlichung eintragen. Das CMS speichert den tatsächlichen Freigabezeitpunkt weiterhin getrennt. Leeren entfernt eine bereits eingetragene Datumsangabe.</p>
 </div></div></details>
 <details id="editor-text" open>
 <summary><span class="admin-accordion-step">2</span> Text</summary>

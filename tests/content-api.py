@@ -25,7 +25,7 @@ def site(home, enabled=False):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
-    env = os.environ | {"CMS_PUBLIC_API_ENABLED": "1" if enabled else "0"}
+    env = os.environ | {"CMS_PUBLIC_API_ENABLED": "1" if enabled else "0", "CMS_PUBLIC_BASE_URL": "https://beispiel.example/"}
     command = ["php", "-S", f"127.0.0.1:{port}", "-t", str(home / "public")]
     with subprocess.Popen(command, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as runner:
         host = f"http://127.0.0.1:{port}"
@@ -104,9 +104,17 @@ def run_test(driver):
             assert status == 200 and data["next_after"] is None
             assert [row["id"] for row in data["items"]] == [str(identifier) for identifier in ids["more"][-3:]]
             status, data, _ = request(host, f"id={ids['post']}")
-            assert status == 200 and set(data["item"]) == FIELDS and data["item"]["summary"] == "Geprüfter & öffentlicher Kurztext"
+            assert status == 200 and set(data["item"]) == FIELDS | {"editorial_publication_date"} and data["item"]["summary"] == "Geprüfter & öffentlicher Kurztext"
+            assert data["item"]["editorial_publication_date"] == "1984-02-29"
             with urlopen(host + "/" + data["item"]["path"], timeout=3) as html:
-                assert b"OMIT_PUBLIC_BODY_SENTINEL" in html.read()
+                content = html.read()
+                assert b"OMIT_PUBLIC_BODY_SENTINEL" in content
+                assert b'datetime="1984-02-29"' in content and b'"datePublished":"1984-02-29"' in content
+                assert b"1992-03-01" not in content
+            static = subprocess.check_output(["php", str(home / "bin/static-export-source.php"), "render", "index.php", "seite=beitrag"],
+                                             env=os.environ | {"CMS_PUBLIC_BASE_URL": "https://beispiel.example/"}, timeout=30)
+            assert b'datetime="1984-02-29"' in static and b'"datePublished":"1984-02-29"' in static
+            assert b"1992-03-01" not in static
             missing = request(host, "id=6000")
             draft = request(host, f"id={ids['draft']}")
             assert missing[:2] == draft[:2] == (404, {"version": 1, "error": "not_found"})
@@ -126,6 +134,16 @@ def run_test(driver):
                 assert status == 405 and headers["Allow"] == "GET, HEAD"
             if path:
                 assert path.read_bytes() == before, "Read API changed the store file"
+            published = json.loads(php(home, "tests/content-api-fixture.php", "publish-date", str(ids["post"])))
+            assert published["editorial_publication_date"] == "1992-03-01"
+            assert request(host, f"id={ids['post']}")[1]["item"]["editorial_publication_date"] == "1992-03-01"
+            cleared = json.loads(php(home, "tests/content-api-fixture.php", "clear-date", str(ids["post"])))
+            assert cleared["editorial_publication_date"] == "" and cleared["published_at"] == published["published_at"]
+            assert set(request(host, f"id={ids['post']}")[1]["item"]) == FIELDS
+            with urlopen(host + "/index.php?seite=beitrag", timeout=3) as html:
+                content = html.read()
+                assert b"article-publication-date" not in content and b"1992-03-01" not in content
+                assert ('"datePublished":"' + cleared["published_at"][:10] + '"').encode() in content
             php(home, "tests/content-api-fixture.php", "withdraw", str(ids["post"]))
             assert request(host, f"id={ids['post']}")[0] == 404, "Withdrawal did not take effect immediately"
             status, data, _ = request(host, "type=post")

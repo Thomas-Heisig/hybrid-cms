@@ -33,7 +33,8 @@ function backupSnapshot(mixed $input): ?array
     if (!is_array($raw) || !backupFieldsAreStrings($raw, ['title','slug','excerpt','body','type','status','body_format'])
         || !validClassicBackupFields($raw)
         || (array_key_exists('classic_topics', $raw) && \HybridCms\ClassicTopics\assignment($raw) === null)
-        || (array_key_exists('classic_parent_pages', $raw) && \HybridCms\ClassicPages\selection($raw) === null)) {
+        || (array_key_exists('classic_parent_pages', $raw) && \HybridCms\ClassicPages\selection($raw) === null)
+        || (array_key_exists('editorial_publication_date', $raw) && !\HybridCms\ClassicMetadata\validEditorialDate($raw['editorial_publication_date']))) {
         return null;
     }
     return \HybridCms\Versions\normalizeSnapshot($raw);
