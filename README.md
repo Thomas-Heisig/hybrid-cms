@@ -13,6 +13,7 @@ Ein schlankes PHP-CMS für eigenständige Websites. Redaktion und öffentliche H
 - Seiten, Beiträge und Projekte als Entwurf speichern, veröffentlichen und zurückziehen. [Geschützte Vorschau](docs/features/cms-01/cms-01-readme.md) für gespeicherte Entwürfe und ungespeicherte Eingaben.
 - [Freigabecheck](docs/features/cms-02/cms-02-readme.md) prüft den tatsächlichen Inhalt dieses Editors vor Veröffentlichung. Fehler blockieren Veröffentlichung, Entwürfe bleiben speicherbar.
 - [CMS-03](docs/features/cms-03/cms-03-readme.md) ergänzt einen separaten Klartexteditor für strukturierte Typen, Themen und Beziehungen.
+- [KI- und Redaktionsvorschläge (CMS-19)](docs/features/cms-19/cms-19-readme.md) mit privater Prüfung, Herkunft, Quellen und ausdrücklicher Übernahme ausschließlich in neue Arbeitsfassungen; keine automatische Veröffentlichung oder externe Modellanfrage.
 - [Haupt- und Nebenthemen](docs/features/cms-03/klassische-themen.md) auch für klassische Seiten, Beiträge und Projekte; wirksam erst mit der Veröffentlichung.
 - Passwortgeschützte Redaktion mit Seitenleiste: Übersicht, Seiten & Beiträge, Strukturierte Inhalte, Medienbibliothek, Weiterleitungen, Sicherung, Erweiterungen und Website prüfen; bei aktivem CMS-17 zusätzlich Rechner und Tabellen. Entwürfe sind für Besucher nicht erreichbar; alte Formulare überschreiben keine neueren Änderungen.
 - JSON, SQLite oder eine eigene MySQL-/MariaDB-Datenbank für Neuinstallationen. SQLite ist die Voreinstellung.
