@@ -22,6 +22,7 @@ function adminNavItems(): array
         'updates' => ['Updates', 'admin.php?bereich=updates', 'verify'],
         'inhaltsupdate' => ['Inhaltsupdates', 'admin.php?bereich=inhaltsupdate#inhaltsupdates', 'pages'],
         'pruefung' => ['Website prüfen', 'verify-sites.php', 'verify'],
+        'link-audit' => ['Linkprüfung', 'admin-link-audit.php', 'verify'],
         'portfolio' => ['Website-Portfolio', 'site-portfolio.php', 'verify'],
     ];
     if (\HybridCms\Calculator\enabled()) {
@@ -40,7 +41,7 @@ function adminNavGroups(array $items): array
         'Start' => ['uebersicht'],
         'Redaktion' => ['inhalte', 'struktur', 'medien', 'kontakt', 'ki'],
         'Website' => ['design-presets', 'design', 'website-elements', 'weiterleitungen', 'rechner', 'portfolio'],
-        'Betrieb & Sicherheit' => ['betrieb', 'updates', 'inhaltsupdate', 'sicherung', 'pruefung'],
+        'Betrieb & Sicherheit' => ['betrieb', 'updates', 'inhaltsupdate', 'sicherung', 'pruefung', 'link-audit'],
         'Zugänge & Erweiterungen' => ['cms15', 'dot-zugang', 'erweiterungen'],
     ];
     $result = [];
@@ -77,6 +78,7 @@ function adminNavDescription(string $key): string
         'inhaltsupdate' => 'Inhaltspakete prüfen und neue Entwürfe übernehmen',
         'sicherung' => 'Backups prüfen, exportieren und wiederherstellen',
         'pruefung' => 'Erreichbarkeit und Veröffentlichungsstand prüfen',
+        'link-audit' => 'Öffentliche Links, alte Adressen und Redirect-Schleifen prüfen',
         'cms15' => 'Benutzer, Rollen und Protokoll verwalten',
         'dot-zugang' => 'Redaktionszugänge verwalten',
         'erweiterungen' => 'Geprüfte Erweiterungen verwalten',

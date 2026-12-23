@@ -47,7 +47,7 @@ Diese Aufgaben ergänzen die CMS-Nummern. Die zugehörigen Einträge im Funktion
 
 - [x] **Q-01 · Volltext- und Facettensuche (P1; CMS-10, CMS-07).** Veröffentlichte Inhalte nach Text und Themen durchsuchen; die unabhängige CMS-07-Prüfung kann später bei der Ermittlung von Detailseiten unterstützt werden. [Spec & Abnahme](../features/querschnitt/q-01-suche.md), [Nutzung](../features/querschnitt/q-01-suche-readme.md).
 - [ ] **Q-02 · Sitemap, robots.txt und Open Graph (P1; CMS-07, CMS-16).** Dynamische PHP-Sites und die statische Lese-Demo unterstützen Sitemap, robots.txt und Canonical-/Open-Graph-Tags mit expliziter HTTPS-Zieladresse. Keine Entwürfe oder zurückgezogenen Inhalte werden erfasst. **Offen:** dieselben Ausgaben für den allgemeinen Produktions-Export (CMS-16) und Abnahme je Zielinstallation. Zugriffsschutz für private Inhalte hängt nicht von robots.txt ab. [Einrichtung](../../README.md#sitemap-robotstxt-und-open-graph).
-- [ ] **Q-03 · Broken-Link-Checker (P1; CMS-05, CMS-07).** Öffentliche Links einschließlich Redirect-Zielen prüfen und Fehler sitebezogen ausweisen. **Abnahme:** Ein defekter Link und eine Redirect-Schleife werden mit konkretem Hinweis gemeldet; ein gültiger Redirect auf eine veröffentlichte Zielseite wird korrekt aufgelöst. Die Prüfung legt keine privaten Inhalte oder Zugangsdaten offen.
+- [x] **Q-03 · Lokale öffentliche Link- und Redirect-Prüfung (P1; CMS-05, CMS-07).** Die Redaktion prüft die veröffentlichten klassischen und strukturierten Inhalte, bekannte lokale Routen und gespeicherte Redirect-Regeln. Defekte Ziele, eingeschränkte Ziele und Schleifen werden sitebezogen gemeldet; gültige Weiterleitungen werden zur veröffentlichen Zielseite aufgelöst. Externe Erreichbarkeit, zusätzliche nicht registrierte Site-Routen und Dateibytes sind nicht bewertet. [Anleitung und Grenzen](../features/querschnitt/q-03-linkpruefung.md).
 - [ ] **Q-04 · Release und Rollback für echte Sites (P0; CMS-06, CMS-16).** Einen vom Demo-Deploy getrennten Prozess für Sicherung, Veröffentlichung, sitebezogene Prüfung und Rücknahme dokumentieren und erproben. **Abnahme:** Ein fehlgeschlagenes Release lässt sich anhand einer Sicherung auf den vorherigen Stand zurücksetzen; anschließend werden erwarteter Inhalt und kanonischer Host der betroffenen Site geprüft. Eine grüne Demo oder CI ersetzt diese Prüfung nicht.
 - [ ] **Q-05 · Update aus fest konfiguriertem Git-Repository (P1; nach CMS-06).** [Geplante Bedienung und Grenzen](../features/update/update-readme.md). Updates nur aus der ausdrücklich konfigurierten öffentlichen Repository-Quelle und einem festgelegten Branch oder Release ermöglichen. **Abnahme:** Ergebnis und Fehler sind nachvollziehbar, vorherige Dateien lassen sich wiederherstellen und lokale Konfiguration, Daten sowie Zugangsdaten bleiben unverändert und werden nicht veröffentlicht.
 
@@ -142,7 +142,7 @@ sichtbare Geometrie, Typografie und Bedienabläufe, nicht nur Farbcodes.
 - [ ] Sitemap, robots.txt und Open Graph ergänzen; kanonische URLs sind auch unter Content-Modellierung & Redaktion erfasst.
 - [ ] WCAG-Unterstützung, Alt-Text-Pflichtfelder und Accessibility-Checker bereitstellen.
 - [ ] Core Web Vitals und Performance-Monitoring integrieren.
-- [ ] Broken-Link-Checker ergänzen.
+- [x] Lokale öffentliche Link- und Redirect-Prüfung (Q-03). Externe Erreichbarkeit bleibt separat.
 - [ ] SEO-Assistent in den Redaktionsprozess integrieren.
 
 ## 7. Sicherheit, Datenschutz & Compliance
