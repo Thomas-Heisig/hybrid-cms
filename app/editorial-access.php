@@ -5,6 +5,7 @@ namespace HybridCms\EditorialAccess;
 
 use InvalidArgumentException;
 use RuntimeException;
+use Throwable;
 use StarterStorage;
 
 const STATE_FILE = 'cms-editorial-access.json';
@@ -103,18 +104,39 @@ function validateEvent(mixed $event): void
         || !is_string($event['actor'] ?? null) || preg_match('/\A[a-z][a-z0-9._-]{1,39}\z/D', $event['actor']) !== 1
         || !in_array($event['role'] ?? null, ['owner', ...ROLES], true)
         || !in_array($event['action'] ?? null, ['enabled','account_created','account_role_changed',
-            'account_disabled','account_password_reset','proposal_draft_saved'], true)
+            'account_disabled','account_password_reset','proposal_draft_saved','proposal_draft_reconciled',
+            'pending_dismissed','login_limits_reset'], true)
         || !is_string($event['reference'] ?? null) || preg_match('/\A[a-z0-9][a-z0-9._-]{0,99}\z/D', $event['reference']) !== 1
         || !array_key_exists('account', $event) || ($event['account'] !== null && !validId($event['account']))
         || !nonnegative($event['draft_id'] ?? null) || !nonnegative($event['version_id'] ?? null)) {
         throw new EditorialAccessException('Das lokale Änderungsprotokoll ist ungültig.');
     }
-    $draft = $event['action'] === 'proposal_draft_saved';
+    $draft = in_array($event['action'],['proposal_draft_saved','proposal_draft_reconciled'],true);
     if ($draft !== ($event['draft_id'] > 0 && $event['version_id'] > 0)
         || (!$draft && ($event['draft_id'] !== 0 || $event['version_id'] !== 0 || $event['account'] !== null))
         || ($event['role'] === 'owner' && $event['account'] !== null)
         || ($event['role'] !== 'owner' && (!$draft || $event['role'] !== 'editor' || $event['account'] === null))) {
         throw new EditorialAccessException('Das lokale Änderungsprotokoll ist ungültig.');
+    }
+}
+
+function validatePending(mixed $pending): void
+{
+    if ($pending === null) {
+        return;
+    }
+    if (!is_array($pending) || array_diff(array_keys($pending),
+            ['id','at','actor','role','account','slug','fingerprint','baseline']) !== []
+        || !validId($pending['id'] ?? null) || !is_string($pending['at'] ?? null) || strtotime($pending['at']) === false
+        || !is_string($pending['actor'] ?? null) || preg_match('/\A[a-z][a-z0-9._-]{1,39}\z/D',$pending['actor']) !== 1
+        || !in_array($pending['role'] ?? null,['owner','editor'],true)
+        || !array_key_exists('account',$pending)
+        || ($pending['role'] === 'owner' ? $pending['account'] !== null : !validId($pending['account']))
+        || !is_string($pending['slug'] ?? null) || strlen($pending['slug']) > 100
+        || preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D',$pending['slug']) !== 1
+        || !is_string($pending['fingerprint'] ?? null) || preg_match('/\A[a-f0-9]{64}\z/D',$pending['fingerprint']) !== 1
+        || !nonnegative($pending['baseline'] ?? null)) {
+        throw new EditorialAccessException('Ein offener Auditbeleg ist ungültig.');
     }
 }
 
@@ -131,7 +153,7 @@ function state(): array
         || !passwordDigest($state['dummy_hash'] ?? null) || !nonnegative($state['failed_window'] ?? null)
         || !nonnegative($state['failed_count'] ?? null) || !nonnegative($state['locked_until'] ?? null)
         || array_diff(array_keys($state), ['schema','installation','accounts','events','dummy_hash',
-            'failed_window','failed_count','locked_until']) !== []) {
+            'failed_window','failed_count','locked_until','pending']) !== [] || !array_key_exists('pending',$state)) {
         throw new EditorialAccessException('Die lokale Zugangsverwaltung ist ungültig oder gehört zu einer anderen Installation.');
     }
     $names = [];
@@ -145,7 +167,8 @@ function state(): array
     foreach ($state['events'] as $event) {
         validateEvent($event);
     }
-    if (count($state['events']) + activeAccountCount($state) > MAX_EVENTS) {
+    validatePending($state['pending']);
+    if (count($state['events']) + activeAccountCount($state) + ($state['pending'] === null ? 0 : 1) > MAX_EVENTS) {
         throw new EditorialAccessException('Die Audit-Reserve für Kontosperren ist ungültig.');
     }
     return $state;
@@ -172,7 +195,7 @@ function activeAccountCount(array $state): int
 /** Reserve one durable audit slot for revoking every still-active account. */
 function requireEventRoom(array $state): void
 {
-    if (count($state['events']) + activeAccountCount($state) >= MAX_EVENTS) {
+    if (count($state['events']) + activeAccountCount($state) + ($state['pending'] === null ? 0 : 1) >= MAX_EVENTS) {
         throw new EditorialAccessException('Das lokale Änderungsprotokoll ist voll; die Reserve für Kontosperren bleibt erhalten.');
     }
 }
@@ -200,7 +223,7 @@ function initialize(StarterStorage $store): void
         $state = [
             'schema'=>1,'installation'=>installationId(),'accounts'=>[],'events'=>[],
             'dummy_hash'=>password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT),
-            'failed_window'=>0,'failed_count'=>0,'locked_until'=>0,
+            'failed_window'=>0,'failed_count'=>0,'locked_until'=>0,'pending'=>null,
         ];
         addEvent($state,'enabled','local-access');
         saveState($state);
@@ -278,7 +301,9 @@ function ownerView(): array
         'id'=>$account['id'],'username'=>$account['username'],'role'=>$account['role'],'active'=>$account['active'],
         'revision'=>hash('sha256',"account-management\0" . $account['version']),
     ], array_values($state['accounts']));
-    return ['accounts'=>$accounts, 'events'=>array_reverse(array_slice($state['events'], -100))];
+    return ['accounts'=>$accounts, 'events'=>array_reverse(array_slice($state['events'], -100)),
+        'pending'=>$state['pending'] === null ? null : array_intersect_key($state['pending'],
+            array_flip(['id','at','actor','role','slug','baseline']))];
 }
 
 function findAccount(array $state, string $name): ?array
@@ -291,15 +316,17 @@ function findAccount(array $state, string $name): ?array
     return null;
 }
 
-function updateFailures(array &$state, ?array $account, int $now): void
+function updateFailures(array &$state, ?array $account, int $now, bool $countGlobal): void
 {
-    if ($state['failed_window'] <= $now - 300) {
-        $state['failed_window'] = $now;
-        $state['failed_count'] = 0;
-    }
-    $state['failed_count']++;
-    if ($state['failed_count'] >= 25) {
-        $state['locked_until'] = $now + 300;
+    if ($countGlobal) {
+        if ($state['failed_window'] <= $now - 300) {
+            $state['failed_window'] = $now;
+            $state['failed_count'] = 0;
+        }
+        $state['failed_count']++;
+        if ($state['failed_count'] >= 25) {
+            $state['locked_until'] = $now + 300;
+        }
     }
     if ($account !== null) {
         if ($account['locked_until'] > 0 && $account['locked_until'] <= $now) {
@@ -327,16 +354,19 @@ function attemptLogin(StarterStorage $store, mixed $rawName, mixed $rawPassword,
         ? $rawPassword : '';
     return \starterLocked(LOCK_FILE, LOCK_EX, static function () use ($name,$password,$now): ?array {
         $state = state();
-        if ($state['locked_until'] > $now) {
-            return null;
-        }
+        $globalLocked = $state['locked_until'] > $now;
         $account = findAccount($state,$name);
         $available = $account !== null && $account['active'] && $account['locked_until'] <= $now;
         $hash = $available ? $account['password_hash'] : $state['dummy_hash'];
         $accepted = password_verify($password,$hash) && $available;
         if (!$accepted) {
-            updateFailures($state,$account,$now);
-            saveState($state);
+            // A flood of unknown names cannot deny every valid account indefinitely.
+            // Keep per-account limits, do not extend the global window during a lock.
+            // Unknown/locked names perform dummy password verification but no writes.
+            if (!$globalLocked || $available) {
+                updateFailures($state,$available ? $account : null,$now,!$globalLocked);
+                saveState($state);
+            }
             return null;
         }
         $account['failures'] = 0;
@@ -344,6 +374,18 @@ function attemptLogin(StarterStorage $store, mixed $rawName, mixed $rawPassword,
         $state['accounts'][$account['id']] = $account;
         saveState($state);
         return array_intersect_key($account,array_flip(['id','username','role','version']));
+    });
+}
+
+function resetGlobalLoginLimit(): void
+{
+    \starterLocked(LOCK_FILE, LOCK_EX, static function (): void {
+        $state = state();
+        $state['failed_window'] = 0;
+        $state['failed_count'] = 0;
+        $state['locked_until'] = 0;
+        addEvent($state,'login_limits_reset','global-limit');
+        saveState($state);
     });
 }
 
@@ -401,49 +443,142 @@ function proposalContext(StarterStorage $store): ?array
     ];
 }
 
-/** Recheck revocation under the same account lock before writing the native draft. */
-function withEditor(StarterStorage $store, array $context, callable $work): int
+function assertAcceptedEditor(StarterStorage $store,array $state,array $context): void
 {
-    return \starterLocked(LOCK_FILE, LOCK_EX, static function () use ($store,$context,$work): int {
-        $state = state();
-        $account = checkedSession($store,$state,time());
-        if ($account === null || $account['role'] !== 'editor' || $account['id'] !== ($context['account'] ?? null)
-            || $account['username'] !== ($context['actor'] ?? null)
-            || !is_string($context['credential'] ?? null)
-            || !hash_equals(hash('sha256',"neutral-role\0" . $account['id'] . "\0" . $account['version']),$context['credential'])) {
-            throw new EditorialInputException('Die Redaktionsberechtigung ist nicht mehr gültig.');
+    $account = checkedSession($store,$state,time());
+    if ($account === null || $account['role'] !== 'editor' || $account['id'] !== ($context['account'] ?? null)
+        || $account['username'] !== ($context['actor'] ?? null)
+        || !is_string($context['credential'] ?? null)
+        || !hash_equals(hash('sha256',"neutral-role\0" . $account['id'] . "\0" . $account['version']),$context['credential'])) {
+        throw new EditorialInputException('Die Redaktionsberechtigung ist nicht mehr gültig.');
+    }
+}
+
+function snapshotFingerprint(array $snapshot): string
+{
+    return hash('sha256',json_encode(\HybridCms\Versions\normalizeSnapshot($snapshot),
+        JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+}
+
+/** Durable write-ahead intent, with no draft text or credentials, before the native write. Caller holds the account lock. */
+function prepareIntent(StarterStorage $store,array &$state,array $snapshot,array $context): void
+{
+    if ($state['pending'] !== null) {
+        throw new EditorialInputException('Ein offener Auditbeleg muss zuerst in der lokalen Administration geprüft werden.');
+    }
+    requireEventRoom($state);
+    $baseline = 0;
+    foreach ($store->editorContents() as $row) {
+        $baseline = max($baseline,(int)$row['id']);
+    }
+    $account = ($context['mode'] ?? null) === 'neutral-role' ? $context['account'] : null;
+    $state['pending'] = ['id'=>bin2hex(random_bytes(16)),'at'=>gmdate('c'),'actor'=>$context['actor'],
+        'role'=>$account === null ? 'owner' : 'editor','account'=>$account,'slug'=>$snapshot['slug'],
+        'fingerprint'=>snapshotFingerprint($snapshot),'baseline'=>$baseline];
+    validatePending($state['pending']);
+    saveState($state);
+}
+
+function firstMatchingVersion(StarterStorage $store,array $pending,int $id): ?array
+{
+    if ($id <= $pending['baseline'] || $store->editorPage($id) === null) {
+        return null;
+    }
+    foreach ($store->listVersions($id) as $version) {
+        if ((int)$version['version_number'] !== 1) {
+            continue;
         }
-        requireEventRoom($state);
-        return $work();
+        if (($version['updated_by'] ?? null) === $pending['actor']
+            && ($version['snapshot']['status'] ?? null) === 'draft'
+            && ($version['snapshot']['slug'] ?? null) === $pending['slug']
+            && hash_equals($pending['fingerprint'],snapshotFingerprint($version['snapshot']))) {
+            return $version;
+        }
+        return null;
+    }
+    return null;
+}
+
+/** Commit one receipt and clear intent atomically in the audit store; native content is a separate transaction. */
+function finishIntent(StarterStorage $store,array &$state,int $id,bool $reconciled): void
+{
+    $pending = $state['pending'];
+    $version = $pending === null ? null : firstMatchingVersion($store,$pending,$id);
+    if ($version === null) {
+        throw new EditorialInputException('Diese Erstfassung entspricht nicht eindeutig dem offenen Beleg.');
+    }
+    foreach ($state['events'] as $event) {
+        if ($event['draft_id'] === $id) {
+            throw new EditorialInputException('Für diesen Entwurf existiert bereits ein Auditbeleg.');
+        }
+    }
+    $state['pending'] = null;
+    addEvent($state,$reconciled ? 'proposal_draft_reconciled' : 'proposal_draft_saved',
+        $pending['slug'],$pending['actor'],$pending['role'],$pending['account'],$id,(int)$version['id']);
+    saveState($state);
+}
+
+/** Save a single private draft under a durable intent. Unresolved intents block further accepts until owner recovery. */
+function saveWithAudit(StarterStorage $store,array $context,array $snapshot): array
+{
+    return \starterLocked(LOCK_FILE, LOCK_EX, static function () use ($store,$context,$snapshot): array {
+        $state = state();
+        if (($context['mode'] ?? null) === 'neutral-role') {
+            assertAcceptedEditor($store,$state,$context);
+        } elseif (!\starterAuthenticated() || ($context['actor'] ?? null) !== 'admin') {
+            throw new EditorialInputException('Die Owner-Anmeldung ist nicht mehr gültig.');
+        }
+        prepareIntent($store,$state,$snapshot,$context);
+        try {
+            $id = $store->save(0,1,$snapshot,$context['actor']);
+        } catch (Throwable $error) {
+            // Expected validation failure could not write a draft. An interrupted or
+            // uncertain storage exception leaves the durable intent for owner review.
+            if ($error instanceof \StorageValidationException) {
+                try {
+                    $state['pending'] = null;
+                    saveState($state);
+                } catch (Throwable $cleanupError) {
+                    error_log('Local audit intent cleanup failed: ' . get_class($cleanupError));
+                }
+            }
+            throw $error;
+        }
+        try {
+            finishIntent($store,$state,$id,false);
+        } catch (Throwable $error) {
+            error_log('Local audit receipt pending: ' . get_class($error));
+            return ['id'=>$id,'audit_ok'=>false];
+        }
+        return ['id'=>$id,'audit_ok'=>true];
     });
 }
 
-function recordDraft(StarterStorage $store, int $id, string $slug, array $context): void
+/** Only an explicitly authenticated owner may attest or dismiss an uncertain prior receipt. */
+function recoverIntent(StarterStorage $store,mixed $expected,string $action,mixed $draftId): void
 {
-    if (!configured()) {
-        if (($context['mode'] ?? null) === 'neutral-role') {
-            throw new EditorialAccessException('Die lokale Zugangsverwaltung ist nicht verfügbar.');
-        }
-        return;
+    if (!validId($expected) || !in_array($action,['reconcile','dismiss'],true)) {
+        throw new EditorialInputException('Ungültiger Auditbeleg.');
     }
-    $versions = $store->listVersions($id);
-    $first = null;
-    foreach ($versions as $version) {
-        if ((int)$version['version_number'] === 1) {
-            $first = $version;
-            break;
-        }
-    }
-    if ($first === null || ($first['updated_by'] ?? null) !== $context['actor']
-        || ($first['snapshot']['status'] ?? null) !== 'draft' || ($first['snapshot']['slug'] ?? null) !== $slug) {
-        throw new EditorialAccessException('Die gespeicherte Arbeitsfassung konnte nicht bestätigt werden.');
-    }
-    \starterLocked(LOCK_FILE, LOCK_EX, static function () use ($id,$first,$slug,$context): void {
+    \starterLocked(LOCK_FILE, LOCK_EX, static function () use ($store,$expected,$action,$draftId): void {
         $state = state();
-        $account = ($context['mode'] ?? null) === 'neutral-role' ? ($context['account'] ?? null) : null;
-        addEvent($state,'proposal_draft_saved',$slug,$context['actor'],$account === null ? 'owner' : 'editor',
-            $account,$id,(int)$first['id']);
-        saveState($state);
+        $pending = $state['pending'];
+        if ($pending === null || !hash_equals($pending['id'],$expected)) {
+            throw new EditorialInputException('Der offene Beleg hat sich geändert. Bitte neu öffnen.');
+        }
+        if ($action === 'reconcile') {
+            $id = filter_var($draftId,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+            if ($id === false) {
+                throw new EditorialInputException('Bitte die native Entwurfskennung angeben.');
+            }
+            finishIntent($store,$state,$id,true);
+        } else {
+            // Never fabricate a receipt. The owner may leave any uncertain native draft
+            // outside the delegated workspace, with the dismissal visibly audited.
+            $state['pending'] = null;
+            addEvent($state,'pending_dismissed',$pending['slug']);
+            saveState($state);
+        }
     });
 }
 
@@ -456,7 +591,7 @@ function reviewEntries(StarterStorage $store, array $account): array
         throw new EditorialAccessException('Die Redaktionsberechtigung ist nicht mehr gültig.');
     }
     $events = array_filter($state['events'], static fn(array $event): bool =>
-        $event['action'] === 'proposal_draft_saved'
+        in_array($event['action'],['proposal_draft_saved','proposal_draft_reconciled'],true)
         && ($fresh['role'] === 'reviewer' || $event['account'] === $fresh['id']));
     return array_reverse(array_slice($events,-100));
 }
@@ -464,7 +599,7 @@ function reviewEntries(StarterStorage $store, array $account): array
 function reviewSnapshot(StarterStorage $store, array $account, mixed $id): ?array
 {
     $id = filter_var($id,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
-    if ($id === false) {
+    if ($id === false || $store->editorPage($id) === null) {
         return null;
     }
     foreach (reviewEntries($store,$account) as $event) {

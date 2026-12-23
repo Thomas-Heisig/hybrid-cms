@@ -12,6 +12,8 @@ use function HybridCms\EditorialAccess\createAccount;
 use function HybridCms\EditorialAccess\initialize;
 use function HybridCms\EditorialAccess\neutralAvailable;
 use function HybridCms\EditorialAccess\ownerView;
+use function HybridCms\EditorialAccess\recoverIntent;
+use function HybridCms\EditorialAccess\resetGlobalLoginLimit;
 use function HybridCms\EditorialAccess\updateAccount;
 
 starterHeaders(true);
@@ -38,6 +40,16 @@ function rolePost(StarterStorage $store): never
         initialize($store);
     } elseif ($action === 'create' && configured()) {
         createAccount($_POST['username'] ?? null,$_POST['role'] ?? null,rolePasswordConfirmation());
+    } elseif ($action === 'reset-global-limit' && configured()) {
+        if (($_POST['confirm'] ?? null) !== '1') {
+            throw new EditorialInputException('Bitte die Rücksetzung ausdrücklich bestätigen.');
+        }
+        resetGlobalLoginLimit();
+    } elseif (in_array($action,['reconcile','dismiss'],true) && configured()) {
+        if (($_POST['confirm'] ?? null) !== '1') {
+            throw new EditorialInputException('Bitte den offenen Auditbeleg ausdrücklich prüfen und bestätigen.');
+        }
+        recoverIntent($store,$_POST['pending'] ?? null,$action,$_POST['draft_id'] ?? null);
     } elseif (in_array($action, ['role','reset','disable'], true) && configured()) {
         $value = match ($action) {
             'role'=>$_POST['role'] ?? null,
@@ -99,12 +111,42 @@ function roleAccountForms(array $account): void
 <?php
 }
 
+function roleRecoveryForm(array $pending): void
+{
+    ?>
+<section class="admin-card"><div class="admin-card-body">
+<h2>Offener Auditbeleg: Prüfung erforderlich</h2>
+<p>Eine Entwurfsübernahme konnte nicht vollständig quittiert werden. Bis zur Klärung wird kein weiterer lokaler Vorschlag übernommen. Es gibt keine automatische Zuordnung.</p>
+<dl><dt>Adresse</dt><dd><?= h($pending['slug']) ?></dd><dt>Bearbeiter</dt><dd><?= h($pending['actor']) ?></dd>
+<dt>Beginn (UTC)</dt><dd><?= h($pending['at']) ?></dd><dt>Vorher größte Inhaltskennung</dt><dd><?= (int)$pending['baseline'] ?></dd></dl>
+<p>Prüfen Sie unter <a href="admin.php?bereich=inhalte">Seiten &amp; Beiträge</a>, ob die beabsichtigte Erstfassung tatsächlich gespeichert wurde. Die Prüfung kontrolliert die neuere Kennung, ursprünglichen Autor, Adresse und Fingerabdruck der Erstfassung. Wenn die Zugehörigkeit dennoch unklar bleibt, keinen Beleg zuordnen.</p>
+<form method="post" class="admin-form">
+<input type="hidden" name="csrf" value="<?= h(csrfToken()) ?>">
+<input type="hidden" name="pending" value="<?= h($pending['id']) ?>">
+<label class="admin-field"><span>Native Entwurfskennung (für Zuordnung)</span><input type="number" min="1" name="draft_id"></label>
+<label><input name="confirm" type="checkbox" value="1" required> Ich habe den offenen Vorgang geprüft und bestätige die gewählte Behandlung.</label>
+<button name="action" value="reconcile" type="submit" class="admin-button">Bestätigte Erstfassung zuordnen</button>
+<button name="action" value="dismiss" type="submit" class="admin-button">Ohne Zuordnung schließen</button>
+</form>
+<p>Schließen ohne Zuordnung löscht keinen Inhalt und gewährt niemandem einen Zugriff auf einen möglicherweise vorhandenen Entwurf.</p>
+</div></section>
+<?php
+}
+
 function roleRenderEnabled(array $view): void
 {
+    if ($view['pending'] !== null) {
+        roleRecoveryForm($view['pending']);
+    }
     ?>
 <section class="admin-card"><div class="admin-card-body"><h2>Redaktionskonten</h2>
 <p>Rollen gelten nur in diesem Redaktionsarbeitsplatz. Redaktion erstellt neue private Vorschläge, Prüfung liest die übernommenen Erstfassungen. Beide Rollen können weder veröffentlichen noch vorhandene Inhalte ändern oder allgemeine Administration nutzen.</p>
 <p><a href="editor-access.php">Anmeldung für Redaktionskonten</a> (in einer separaten Sitzung ohne Owner-Anmeldung).</p>
+<form method="post" class="admin-form">
+<input type="hidden" name="csrf" value="<?= h(csrfToken()) ?>">
+<label><input name="confirm" type="checkbox" value="1" required> Globale Fehlversuchsbegrenzung zurücksetzen (einzelne Kontosperren bleiben bestehen).</label>
+<button name="action" value="reset-global-limit" type="submit" class="admin-button">Globales Limit zurücksetzen</button>
+</form>
 <?php foreach ($view['accounts'] as $account): roleAccountForms($account); endforeach; ?>
 <h3>Neues Konto</h3>
 <form method="post" class="admin-form">

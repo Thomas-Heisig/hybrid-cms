@@ -204,6 +204,66 @@ echo starterStorage()->save(0,1,['title'=>'Ordinary draft','slug'=>'ordinary-hid
             event_text = json.dumps(events)
             check(all(value not in event_text for value in [*passwords.values(),"FIRST_PRIVATE_SENTINEL","Fixture reference"]),
                   "Credential or private content stored in audit")
+            collision = stage(editor,"editor-first","COLLIDING_SENTINEL")
+            check(editor.request(PROPOSAL_ROUTE,collision)[0] == 422,"Native duplicate address not rejected")
+            check(role_state(site)["pending"] is None,"Validation rejection left an unnecessary pending receipt")
+            # Model a process interruption between native write and the receipt: a
+            # durable intent is written, the content commits, the process exits.
+            # No automatic reconciliation or role read grant is permitted.
+            interrupted = int(cli(site,env,php,["-r",r"""
+require 'app/starter.php';
+require 'app/editorial-access.php';
+use HybridCms\EditorialAccess as Role;
+$store = starterStorage();
+starterLocked(Role\LOCK_FILE, LOCK_EX, static function () use ($store): void {
+    $state = Role\state();
+    $snapshot = ['title'=>'Interrupted proposal','slug'=>'interrupted-proposal','excerpt'=>'',
+       'body'=>'INTERRUPTED_PRIVATE_SENTINEL','type'=>'page','status'=>'draft','body_format'=>'plain'];
+    Role\prepareIntent($store,$state,$snapshot,['actor'=>'admin']);
+    echo $store->save(0,1,$snapshot,'admin');
+});
+"""]))
+            intent = role_state(site)["pending"]
+            check(intent and intent["slug"] == "interrupted-proposal","Durable intent lost after interruption")
+            check("INTERRUPTED_PRIVATE_SENTINEL" not in state_file.read_text(),"Pending intent contains private text")
+            check(reviewer.request(LOGIN_ROUTE + f"?entwurf={interrupted}")[0] == 404,
+                  "Unconfirmed receipt granted reviewer access")
+            check(guest.request("index.php?seite=interrupted-proposal")[0] == 404,"Interrupted native draft exposed")
+            blocked = stage(owner,"blocked-pending","BLOCKED_PENDING_SENTINEL",delegated=False)
+            check(owner.request(PROPOSAL_ROUTE,blocked)[0] == 422,"Unresolved receipt did not block acceptance")
+            check(owner_post(owner,"reconcile",pending=intent["id"],draft_id=interrupted)[0] == 422,
+                  "Unconfirmed recovery accepted")
+            check(owner_post(owner,"reconcile",pending=intent["id"],draft_id=ordinary,confirm="1")[0] == 422,
+                  "Wrong preexisting draft linked to pending receipt")
+            check(owner_post(owner,"reconcile",pending=intent["id"],draft_id=interrupted,confirm="1")[0] == 303,
+                  "Exact first revision could not be explicitly reconciled")
+            check(role_state(site)["pending"] is None,"Reconciled intent not cleared")
+            check("INTERRUPTED_PRIVATE_SENTINEL" in reviewer.request(LOGIN_ROUTE + f"?entwurf={interrupted}")[1],
+                  "Verified recovered receipt unavailable")
+            check(editor.request(LOGIN_ROUTE + f"?entwurf={interrupted}")[0] == 404,
+                  "Recovered owner receipt exposed to other editor")
+            check(any(e["action"] == "proposal_draft_reconciled" and e["draft_id"] == interrupted
+                      for e in role_state(site)["events"]),"Recovery not distinguished in audit")
+            # A second interruption before any native save can be dismissed. It
+            # cannot be turned into a fictitious receipt and does not create data.
+            cli(site,env,php,["-r",r"""
+require 'app/starter.php';
+require 'app/editorial-access.php';
+use HybridCms\EditorialAccess as Role;
+$store = starterStorage();
+starterLocked(Role\LOCK_FILE, LOCK_EX, static function () use ($store): void {
+    $state = Role\state();
+    $snapshot = ['title'=>'Never saved','slug'=>'never-saved','excerpt'=>'',
+       'body'=>'Never saved','type'=>'page','status'=>'draft','body_format'=>'plain'];
+    Role\prepareIntent($store,$state,$snapshot,['actor'=>'admin']);
+});
+"""])
+            intent = role_state(site)["pending"]
+            check(owner_post(owner,"dismiss",pending=intent["id"],confirm="1")[0] == 303,
+                  "Uncertain intent could not be safely dismissed")
+            check(role_state(site)["pending"] is None and any(e["action"] == "pending_dismissed"
+                  for e in role_state(site)["events"]),"Dismissal not audited")
+            check(guest.request("index.php?seite=never-saved")[0] == 404,"Dismissal created content")
             stale = stage(editor,"revoked-proposal","REVOKED_SENTINEL")
             check(owner_post(owner,"disable",**account_revision(site,"editor-one"))[0] == 303,"Revocation failed")
             check(editor.request(PROPOSAL_ROUTE,stale)[0] == 403,"Revoked review token accepted")
@@ -250,7 +310,10 @@ echo starterStorage()->save(0,1,['title'=>'Ordinary draft','slug'=>'ordinary-hid
             for _ in range(25):
                 login(stranger,"unknown",passwords["editor-two"],403)
             check(role_state(site)["locked_until"] > 0,"Unknown-name attempts not throttled")
-            login(Browser(origin),"review-one",passwords["review-one"],403)
+            login(Browser(origin),"review-one",passwords["review-one"])
+            check(owner_post(owner,"reset-global-limit")[0] == 422,"Unconfirmed global limit reset allowed")
+            check(owner_post(owner,"reset-global-limit",confirm="1")[0] == 303,"Owner global limit recovery failed")
+            check(role_state(site)["locked_until"] == 0,"Global rate limit not cleared")
             # Validate inactivity and the audit reserve using only disposable fixture state.
             cli(site,env,php,["-r",r"""
 require 'app/starter.php';

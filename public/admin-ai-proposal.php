@@ -8,7 +8,6 @@ require_once __DIR__ . '/../app/ai-proposal-review.php';
 use HybridCms\ProposalReview\ProposalReviewException;
 use HybridCms\EditorialAccess\EditorialInputException;
 use const HybridCms\ProposalReview\SESSION_KEY;
-use function HybridCms\ProposalReview\accept;
 use function HybridCms\ProposalReview\accessContext;
 use function HybridCms\ProposalReview\currentReview;
 use function HybridCms\ProposalReview\draft;
@@ -56,20 +55,26 @@ function proposalPost(StarterStorage $store, ?array $review, array $context): ?i
         redirect('admin-ai-proposal.php');
     }
     if ($action === 'accept' && $review !== null) {
-        $save = static fn(): int => accept($store,$review,$_POST['review_token'] ?? null,
-            $_POST['confirm'] ?? null,$context['actor']);
-        $id = ($context['mode'] ?? null) === 'neutral-role'
-            ? \HybridCms\EditorialAccess\withEditor($store,$context,$save) : $save();
-        unset($_SESSION[SESSION_KEY]);
-        try {
-            if (function_exists('hybridCmsSiteProposalAudit')) {
-                hybridCmsSiteProposalAudit($store,$id,$review['proposal']['slug'],$context['actor']);
-            } else {
-                \HybridCms\EditorialAccess\recordDraft($store,$id,$review['proposal']['slug'],$context);
+        $input = \HybridCms\ProposalReview\confirmedDraft($review,$_POST['review_token'] ?? null,$_POST['confirm'] ?? null);
+        if (($context['mode'] ?? null) === 'neutral-role' || \HybridCms\EditorialAccess\configured()) {
+            $result = \HybridCms\EditorialAccess\saveWithAudit($store,$context,$input);
+            $id = $result['id'];
+            unset($_SESSION[SESSION_KEY]);
+            if (!$result['audit_ok']) {
+                return $id;
             }
-        } catch (Throwable $error) {
-            error_log('CMS-19 draft audit failed: ' . get_class($error));
-            return $id;
+        } else {
+            // Existing site adapters retain their established audit contract.
+            $id = $store->save(0,1,$input,$context['actor']);
+            unset($_SESSION[SESSION_KEY]);
+            if (function_exists('hybridCmsSiteProposalAudit')) {
+                try {
+                    hybridCmsSiteProposalAudit($store,$id,$review['proposal']['slug'],$context['actor']);
+                } catch (Throwable $error) {
+                    error_log('CMS-19 draft audit failed: ' . get_class($error));
+                    return $id;
+                }
+            }
         }
         redirect(proposalDestination($context,$id));
     }
@@ -180,7 +185,7 @@ try {
             if ($auditFailedId !== null) {
                 http_response_code(503);
                 $review = null;
-                $problem = 'Der private Entwurf wurde gespeichert, aber der zusätzliche Audit-Eintrag konnte nicht geschrieben werden.';
+                $problem = 'Der private Entwurf wurde gespeichert, aber der zusätzliche Audit-Eintrag konnte nicht geschrieben werden. Bei lokalen Rollen muss die Administration den offenen Beleg zuerst prüfen.';
             }
         } catch (ProposalReviewException | StorageValidationException | EditorialInputException $error) {
             http_response_code(422);
