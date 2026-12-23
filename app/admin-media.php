@@ -197,7 +197,7 @@ function editor(StarterStorage $store, array $query, array $result): void
 <details class="admin-details admin-media-disclosure"<?= ($result['error'] ?? null) !== null ? ' open' : '' ?>>
 <summary>Medium hochladen</summary>
 <div class="admin-card-body">
-<p class="admin-field-help">JPEG, PNG, GIF, WebP, PDF, MP3, WAV, OGG, MP4, WebM, DOCX, XLSX, PPTX, TXT und CSV bis 8 MiB. Bilder benötigen Alt-Text, Urheber und Nutzungsrecht. Originale und Varianten liegen außerhalb des öffentlichen Dokumentenstamms. Bibliothekslimit: <?= intdiv(\HybridCms\Media\libraryLimit(), 1024 * 1024) ?> MiB einschließlich Varianten.</p>
+<p class="admin-field-help">JPEG, PNG, GIF, WebP, PDF, MP3, WAV, OGG, MP4, WebM, DOCX, XLSX, PPTX, TXT und CSV. Bilder maximal 8 MiB, andere Dateien maximal <?= intdiv(\HybridCms\Media\uploadLimit(), 1024 * 1024) ?> MiB. Größere Archivdokumente benötigen ausreichend PHP-Arbeitsspeicher. Bilder benötigen Alt-Text, Urheber und Nutzungsrecht. Originale und Varianten liegen außerhalb des öffentlichen Dokumentenstamms. Bibliothekslimit: <?= intdiv(\HybridCms\Media\libraryLimit(), 1024 * 1024) ?> MiB einschließlich Varianten.</p>
 <form method="post" class="admin-form" enctype="multipart/form-data">
 <?php \starter_action('upload-media'); ?>
 <input type="hidden" name="revision" value="<?= (int)$state['revision'] ?>">

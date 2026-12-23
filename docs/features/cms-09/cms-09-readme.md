@@ -24,16 +24,26 @@ Urheberschaft bleibt sichtbar.
 
 ## Dateigrenzen und Varianten
 
-- Upload: höchstens 8 MiB je Datei.
+- Standard-Upload und Bilder: höchstens 8 MiB je Datei. Nur in den ausdrücklich
+  gewählten Archivprofilen `archive` / `large-archive` unter 64-Bit-PHP dürfen
+  andere unterstützte Dateien bis 100 MiB groß sein. Für diese Dateien PHP
+  `upload_max_filesize=100M`, `post_max_size` größer (z. B. `110M`) und ein
+  endliches `memory_limit` von mindestens `512M` mit genügend freiem Speicher
+  für Web, CLI und Jobs konfigurieren. Ein zu kleiner Speicher wird bei großen
+  Dateien abgelehnt; kein unbegrenzter PHP-Speicher als Abkürzung.
 - Gesamtbestand für Originale und Varianten: standardmäßig höchstens 16 MiB.
   Unter 64-Bit-PHP aktiviert `CMS_MEDIA_LIBRARY_PROFILE=archive` bis zu 1 GiB
   (1024 MiB), `large-archive` bis zu 2.000.000.000 Byte. Unter 32-Bit-PHP
   bleiben beide Archivprofile bei 128 MiB. Leere oder andere Werte wählen
-  das Standardprofil. Einzeldatei- und Bildgrößenprüfungen bleiben unverändert.
+  das Standardprofil. Auf 32-Bit-PHP bleiben auch die bisherigen Einzeldateilimits.
+  Bildgrößen- und Office-Paketprüfungen ändern sich durch das Archivprofil nicht.
 - ZIP-Vollsicherung: höchstens 256 MiB im Standardprofil (und auf 32-Bit-PHP),
   1.200.000.000 Byte mit `archive` bzw. 2.100.000.000 Byte mit
-  `large-archive` (64-Bit-PHP). Medien werden dateiweise verarbeitet;
-  der separate Grenzwert für den Bestand gilt zusätzlich. Den
+  `large-archive` (64-Bit-PHP). Medien werden dateiweise verarbeitet; das
+  bisherige ZIP-Einzeldateilimit von 32 MiB wächst ausschließlich unter diesen
+  64-Bit-Archivprofilen auf 100 MiB. Der separate Grenzwert für den Bestand gilt
+  zusätzlich. Für große Dokumente ist dieselbe endliche Speicherkonfiguration
+  auch bei ZIP-Export und Wiederherstellung erforderlich. Den
   [fortsetzbaren ZIP-Upload](../cms-06/wiederherstellung-grosse-archive.md)
   und die Wiederherstellung vor dem ersten Einsatz mit einer getrennten
   Kopie prüfen. Ausreichend privaten Speicher für Sicherung und Zwischendateien vorsehen.
@@ -54,7 +64,10 @@ Urheberschaft bleibt sichtbar.
   als 2.048 Einträge und mehr als 64 MiB entpackte Größe werden abgelehnt.
   TXT und CSV müssen UTF-8 sein. Die Typprüfung ersetzt keine Virenprüfung.
 
-Die Uploadgrenze von 8 MiB ist der aktuelle Standardwert. Dateien und
+Bei einem Wechsel zurück zum Standardprofil bleiben Metadaten von bestehenden
+Archivdokumenten lesbar, aber neue größere Uploads sind nicht zulässig und
+Sicherungs-/Restore-Grenzen gelten weiterhin; den alten Bestand und das
+Profil vor einer Umschaltung prüfen. Dateien und
 Varianten liegen unter `var/media`, also außerhalb des öffentlichen
 Dokumentenstamms. Die Storage-Abstraktion verwaltet alle Mediendateien.
 Die Auslieferung wählt eine Datei nur über Medien-ID und
@@ -114,7 +127,10 @@ gespeichert.
 `python3 tests/cms-09-media.py --backend json` und `--backend sqlite` prüfen
 Upload, geschützte Vorschau, Veröffentlichung, Rücknahme, PDF-Header sowie
 Backup und Wiederherstellung. Der CI-Workflow führt dieselben
-Medienprüfungen zusätzlich mit einer kurzlebigen MariaDB-Instanz aus.
+Medienprüfungen zusätzlich mit einer kurzlebigen MariaDB-Instanz aus. Der
+JSON-Test prüft auch einen echten 100-MiB-Dokumentupload, die Ablehnung von
+100 MiB + 1 Byte und größeren Bildern, Entwurfsisolation und die ZIP-Rundreise
+mit vollständigem Dateivergleich.
 CMS-06- und CMS-17-Tests prüfen die daran angrenzenden Speicher- und
 Sicherungsfunktionen.
 
