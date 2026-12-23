@@ -306,7 +306,7 @@ class AtomicCorePatch
     protected function path(string $relative): string
     {
         $path = $this->root . '/' . $relative;
-        if (!in_array($relative, self::FILES, true) || is_link($path) || realpath($path) !== $path || !is_file($path)) {
+        if (!in_array($relative, static::FILES, true) || is_link($path) || realpath($path) !== $path || !is_file($path)) {
             throw new RuntimeException('Die lokale Programmdatei fehlt oder liegt nicht am erlaubten Ort.');
         }
         $this->requireTrustedDirectory(dirname($path), true);

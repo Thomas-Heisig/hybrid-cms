@@ -18,6 +18,20 @@ final class AtomicProgramPackage extends AtomicCorePatch
     private const JOURNAL = 'core-package-rollback.json';
     private const MAX_JOURNAL = 4_000_000;
     private const MIN_FILES = 2;
+    private const MAX_TOTAL_BYTES = 2_500_000;
+    // v2 explicitly broadens only the multi-file correction of existing
+    // presentation, search and editorial validation modules. No installer,
+    // access controls, storage, backup, configuration, or entrypoint changes.
+    protected const FILES = [
+        ...parent::FILES,
+        'app/accessibility.php',
+        'app/classic-metadata.php',
+        'app/chronology.php',
+        'app/diff.php',
+        'app/page-blocks.php',
+        'app/research.php',
+        'app/search.php',
+    ];
 
     /** afterWrite is solely an internal fault-injection seam for isolated tests. */
     public function __construct(string $root, string $private, private ?\Closure $afterWrite = null)
@@ -41,7 +55,8 @@ final class AtomicProgramPackage extends AtomicCorePatch
         }
         if (!is_array($value)
             || array_diff(array_keys($value), ['format','base','files','backends','data_migration','config_change'])
-            || ($value['format'] ?? null) !== 'hybrid-cms-core-package-v1' || ($value['base'] ?? null) !== $base
+            || !in_array($value['format'] ?? null, ['hybrid-cms-core-package-v1','hybrid-cms-core-package-v2'], true)
+            || ($value['base'] ?? null) !== $base
             || ($value['data_migration'] ?? null) !== false || ($value['config_change'] ?? null) !== false
             || !is_array($value['backends'] ?? null) || !array_is_list($value['backends'])
             || array_filter($value['backends'], static fn(mixed $v): bool => !in_array($v, ['json','sqlite','mysql'], true))
@@ -49,20 +64,21 @@ final class AtomicProgramPackage extends AtomicCorePatch
             || !array_is_list($value['files'])) {
             throw new RuntimeException('Das Paket ist für diesen Ausgangsstand und Datenspeicher nicht freigegeben.');
         }
-        $approved = self::validateManifestFiles($value['files']);
+        $allowed = $value['format'] === 'hybrid-cms-core-package-v1' ? parent::FILES : self::FILES;
+        $approved = self::validateManifestFiles($value['files'], $allowed);
         self::assertExactDiff($diff, $approved);
         return $approved;
     }
 
-    private static function validateManifestFiles(array $files): array
+    private static function validateManifestFiles(array $files, array $allowed = self::FILES): array
     {
-        if (count($files) < self::MIN_FILES || count($files) > count(self::FILES)) {
+        if (count($files) < self::MIN_FILES || count($files) > count($allowed)) {
             throw new RuntimeException('Das Paket enthält nicht die zulässige Anzahl Programmdateien.');
         }
         $approved = [];
         foreach ($files as $file) {
             if (!is_array($file) || array_diff(array_keys($file), ['path','before','after'])
-                || !in_array($file['path'] ?? null, self::FILES, true)
+                || !in_array($file['path'] ?? null, $allowed, true)
                 || !self::validHash($file['before'] ?? null) || !self::validHash($file['after'] ?? null)
                 || $file['before'] === $file['after'] || isset($approved[$file['path']])) {
                 throw new RuntimeException('Das Paket enthält einen unbekannten Pfad oder ungültige Prüfsummen.');
@@ -115,8 +131,11 @@ final class AtomicProgramPackage extends AtomicCorePatch
                 throw new RuntimeException('Der Paketplan ist veraltet. Keine Datei wurde verändert.');
             }
             $record = $this->makeJournal($data);
-            $this->atomic($this->private . '/' . self::JOURNAL,
-                json_encode($record, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES) . "\n", 0600);
+            $payload = json_encode($record, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES) . "\n";
+            if (strlen($payload) > self::MAX_JOURNAL) {
+                throw new RuntimeException('Die Paket-Rücknahmesicherung überschreitet ihr Lesegrenzenlimit.');
+            }
+            $this->atomic($this->private . '/' . self::JOURNAL, $payload, 0600);
             try {
                 foreach ($data['files'] as $index => $file) {
                     $this->requireState($record['files'][$index], 'original');
@@ -165,7 +184,22 @@ final class AtomicProgramPackage extends AtomicCorePatch
         foreach ($approved as $entry) {
             $data['files'][] = $this->prepareFile($byPath[$entry['path']], $entry);
         }
+        $this->assertAggregateSize($data['files']);
         return $data;
+    }
+
+    /** Keep the worst-case base64 journal within its durable readback limit. */
+    private function assertAggregateSize(array $files): void
+    {
+        $before = 0;
+        $after = 0;
+        foreach ($files as $file) {
+            $before += strlen($file['old']);
+            $after += strlen($file['new']);
+        }
+        if ($before > self::MAX_TOTAL_BYTES || $after > self::MAX_TOTAL_BYTES) {
+            throw new RuntimeException('Das Paket überschreitet die Gesamtgröße der sicheren Rücknahmesicherung.');
+        }
     }
 
     private function prepareFile(array $file, array $approved): array

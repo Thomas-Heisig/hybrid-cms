@@ -13,7 +13,8 @@ import tempfile
 from starter_behavior import Browser, ROOT, check, cli, fixture_environment, get_csrf, serve
 
 OFFICIAL = "https://github.com/Thomas-Heisig/hybrid-cms.git"
-FILES = ["app/calculator.php", "app/format.php"]
+V1_FILES = ["app/calculator.php", "app/format.php"]
+V2_FILES = sorted(V1_FILES + ["app/accessibility.php", "app/chronology.php", "app/diff.php", "app/search.php"])
 MANIFEST = "core-program-package.json"
 
 
@@ -21,7 +22,8 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def run(php, backend):
+def run(php, backend, profile):
+    files = V1_FILES if profile == 'v1' else V2_FILES
     system_git = shutil.which("git")
     check(system_git and os.name == "posix", "Expected an isolated POSIX Git/PHP fixture")
     env = fixture_environment(backend)
@@ -52,17 +54,17 @@ def run(php, backend):
         base = git(site, "rev-parse", "HEAD")
         git(root, "clone", "-q", "--no-local", str(site), str(remote))
         git(remote, "switch", "-qc", "fixture-program-release")
-        before = {path:(site / path).read_bytes() for path in FILES}
-        after = {path:before[path] + b"\n// Synthetic approved package fixture.\n" for path in FILES}
-        for path in FILES:
+        before = {path:(site / path).read_bytes() for path in files}
+        after = {path:before[path] + b"\n// Synthetic approved package fixture.\n" for path in files}
+        for path in files:
             (remote / path).write_bytes(after[path])
         manifest = {
-            "format":"hybrid-cms-core-package-v1", "base":base,
-            "files":[{"path":path,"before":digest(before[path]),"after":digest(after[path])} for path in FILES],
+            "format":"hybrid-cms-core-package-" + profile, "base":base,
+            "files":[{"path":path,"before":digest(before[path]),"after":digest(after[path])} for path in files],
             "backends":["json","sqlite","mysql"], "data_migration":False, "config_change":False,
         }
         (remote / MANIFEST).write_text(json.dumps(manifest), encoding="utf-8")
-        git(remote, "add", *FILES, MANIFEST)
+        git(remote, "add", *files, MANIFEST)
         git(remote, "commit", "-qm", "Synthetic two-file program release")
         target = git(remote, "rev-parse", "HEAD")
 
@@ -98,7 +100,7 @@ def run(php, backend):
         check(state_file.is_file(), "Actual CMS data file not initialized")
         private_paths.append(state_file)
         saved = {path:path.read_bytes() for path in private_paths}
-        modes = {path:(site / path).stat().st_mode for path in FILES}
+        modes = {path:(site / path).stat().st_mode for path in files}
         journal = site / "var/core-package-rollback.json"
 
         def invoke(*args, expected=0, command="program-package.php", custom_env=None):
@@ -108,7 +110,7 @@ def run(php, backend):
             return json.loads(p.stdout) if command == "program-package.php" else p.stdout
 
         def verify(expected_bytes):
-            for path in FILES:
+            for path in files:
                 check((site / path).read_bytes() == expected_bytes[path], "Program byte mismatch: " + path)
                 check((site / path).stat().st_mode == modes[path], "Program mode changed: " + path)
             for path, data in saved.items():
@@ -123,7 +125,7 @@ def run(php, backend):
         finally:
             (site / "var").chmod(state_mode)
         plan = invoke("--plan")
-        check(plan["commit"] == target and plan["base"] == base and len(plan["files"]) == 2, "Wrong release or plan files")
+        check(plan["commit"] == target and plan["base"] == base and len(plan["files"]) == len(files), "Wrong release or plan files")
         check(not journal.exists(), "Plan created rollback journal")
         verify(before)
         sessions = root / "sessions"
@@ -146,7 +148,7 @@ def run(php, backend):
                   "Verified plan absent: " + preview[1][-500:])
             check("php bin/program-package.php --apply " + plan["fingerprint"] + " --maintenance-confirmed" in preview[1],
                   "Browser and actual maintenance CLI plans differ")
-            check(all(digest(before[path]) in preview[1] and digest(after[path]) in preview[1] for path in FILES),
+            check(all(digest(before[path]) in preview[1] and digest(after[path]) in preview[1] for path in files),
                   "Preview lacks real file hashes")
             check('name="action" value="apply-core-patch"' not in preview[1], "Package plan offered single-file browser install")
             check(not journal.exists(), "Browser preview produced rollback journal")
@@ -207,10 +209,10 @@ def run(php, backend):
         invoke("--plan", expected=1, command="update.php")
 
         # Unknown concurrent edit: refusal must not restore the unaffected patched file.
-        (site / FILES[0]).write_bytes(after[FILES[0]] + b"\n// unrelated local modification\n")
+        (site / files[0]).write_bytes(after[files[0]] + b"\n// unrelated local modification\n")
         invoke("--rollback", applied["id"], "--maintenance-confirmed", expected=1)
-        check((site / FILES[1]).read_bytes() == after[FILES[1]], "Rollback partially overwrote known files while conflict existed")
-        (site / FILES[0]).write_bytes(after[FILES[0]])
+        check((site / files[1]).read_bytes() == after[files[1]], "Rollback partially overwrote known files while conflict existed")
+        (site / files[0]).write_bytes(after[files[0]])
         # Recovery does not need the remote or update source configuration.
         config_bytes = config_file.read_bytes()
         config_file.unlink()
@@ -244,8 +246,8 @@ $package->apply(static fn(): array => $data, $plan['fingerprint']);
         status = invoke("--status")["package"]
         check(status["state"] == "unterbrochen" and
               set(status["files"].values()) == {"patched","original"}, "Interrupted state not detected")
-        check((site / FILES[0]).read_bytes() == after[FILES[0]] and
-              (site / FILES[1]).read_bytes() == before[FILES[1]], "Crash fixture did not leave actual mixed program bytes")
+        check((site / files[0]).read_bytes() == after[files[0]] and
+              (site / files[1]).read_bytes() == before[files[1]], "Crash fixture did not leave actual mixed program bytes")
         invoke("--rollback", status["id"], "--maintenance-confirmed", custom_env=offline_env)
         verify(before)
 
@@ -262,15 +264,18 @@ try { $package->apply(static fn(): array => $data, $plan['fingerprint']); } catc
         verify(before)
 
         # A movable ref cannot silently replace the approved commit.
-        (remote / FILES[0]).write_bytes(after[FILES[0]] + b"\n// Changed branch.\n")
-        git(remote, "add", FILES[0])
+        (remote / files[0]).write_bytes(after[files[0]] + b"\n// Changed branch.\n")
+        git(remote, "add", files[0])
         git(remote, "commit", "-qm", "Changed target")
         invoke("--apply", plan["fingerprint"], "--maintenance-confirmed", expected=1)
         verify(before)
 
         # A valid-looking manifest cannot grant access to unexpected config/media/private files.
         git(remote, "reset", "--hard", target)
-        for attack in ("config", "traversal", "symlink", "hash"):
+        attacks = ["config", "traversal", "symlink", "hash"]
+        if profile == "v2":
+            attacks += ["v1-downgrade", "aggregate", "new-file", "auth"]
+        for attack in attacks:
             git(remote, "reset", "--hard", target)
             if attack == "config":
                 (remote / "config/local-fixture.json").write_text('{"changed":true}\n')
@@ -280,19 +285,57 @@ try { $package->apply(static fn(): array => $data, $plan['fingerprint']); } catc
                 (remote / MANIFEST).write_text(json.dumps(bad))
                 git(remote, "add", MANIFEST)
             elif attack == "symlink":
-                (remote / FILES[0]).unlink()
-                (remote / FILES[0]).symlink_to("/tmp/nonexistent-package-fixture")
-                git(remote, "add", FILES[0])
+                (remote / files[0]).unlink()
+                (remote / files[0]).symlink_to("/tmp/nonexistent-package-fixture")
+                git(remote, "add", files[0])
+            elif attack == "v1-downgrade":
+                bad = dict(manifest, format="hybrid-cms-core-package-v1")
+                (remote / MANIFEST).write_text(json.dumps(bad))
+                git(remote, "add", MANIFEST)
+            elif attack == "aggregate":
+                large = {path:before[path] + b"\n/*" + b"x"*445000 + b"*/\n" for path in files}
+                for path, data in large.items():
+                    (remote / path).write_bytes(data)
+                bad = dict(manifest, files=[{"path":path,"before":digest(before[path]),"after":digest(large[path])} for path in files])
+                (remote / MANIFEST).write_text(json.dumps(bad))
+                git(remote, "add", *files, MANIFEST)
+            elif attack == "new-file":
+                (remote / "app/not-in-baseline.php").write_text("<?php // synthetic")
+                git(remote, "add", "app/not-in-baseline.php")
+            elif attack == "auth":
+                bootstrap = "app/bootstrap.php"
+                previous = (remote / bootstrap).read_bytes()
+                replacement = previous + b"\n// Forbidden auth/bootstrap change."
+                (remote / bootstrap).write_bytes(replacement)
+                bad = dict(manifest, files=manifest["files"] + [{"path":bootstrap,"before":digest(previous),"after":digest(replacement)}])
+                (remote / MANIFEST).write_text(json.dumps(bad))
+                git(remote, "add", bootstrap, MANIFEST)
             else:
                 bad = dict(manifest, files=[manifest["files"][0], dict(manifest["files"][1], after="f"*64)])
                 (remote / MANIFEST).write_text(json.dumps(bad))
                 git(remote, "add", MANIFEST)
             git(remote, "commit", "-qm", "Rejected fixture " + attack)
             write_settings(approved_commit=git(remote, "rev-parse", "HEAD"))
-            invoke("--plan", expected=1)
+            rejection = invoke("--plan", expected=1)
+            if attack == "aggregate":
+                check("Gesamtgröße" in rejection["error"], "Aggregate size was not the actual rejection")
             verify(before)
             check(not journal.exists(), "Rejected package wrote rollback journal")
-        print("PASS Q04/Q05: exact multi-file Git program package, maintenance gate, durable interruption recovery and protected data", backend)
+        if profile == "v2":
+            # Broad package allowlist cannot leak into single-file browser updater.
+            git(remote, "reset", "--hard", base)
+            extra_path = "app/accessibility.php"
+            (remote / extra_path).write_bytes(after[extra_path])
+            (remote / "core-update.json").write_text(json.dumps({
+                "format":"hybrid-cms-core-file-v1","base":base,"path":extra_path,
+                "backends":[backend],"data_migration":False,"config_change":False,
+            }))
+            git(remote, "add", extra_path, "core-update.json")
+            git(remote, "commit", "-qm", "Rejected single-file scope expansion")
+            write_settings(approved_commit=git(remote, "rev-parse", "HEAD"))
+            invoke("--plan", expected=1, command="update.php")
+            verify(before)
+        print("PASS Q04/Q05: exact multi-file Git program package, maintenance gate, durable interruption recovery and protected data", backend, profile)
 
 
 if __name__ == "__main__":
@@ -300,5 +343,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--backend", choices=("json","sqlite"), default="json")
     parser.add_argument("--php", default="php")
+    parser.add_argument("--profile", choices=("v1","v2"), default="v1")
     args = parser.parse_args()
-    run(args.php, args.backend)
+    run(args.php, args.backend, args.profile)
