@@ -94,6 +94,7 @@ try {
             starterArticle($page);
             \HybridCms\ClassicTopics\renderPublishedTopics($store, $page);
             starterClassicPageLinks($store, $page);
+            echo \HybridCms\ArticleFeedback\renderLink('classic', $page['slug']);
         }
     } else {
         $pages = $store->contents(true);

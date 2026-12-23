@@ -116,6 +116,7 @@ try {
                 }
                 echo '</ul></section>';
             }
+            echo \HybridCms\ArticleFeedback\renderLink('structured', $item->slug);
             echo '</article>';
             if ($isChapter) { echo '</div>'; }
         }

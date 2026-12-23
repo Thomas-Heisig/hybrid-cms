@@ -8,6 +8,7 @@ use RuntimeException;
 use Throwable;
 
 require_once __DIR__ . '/storage.php';
+require_once __DIR__ . '/article-feedback.php';
 
 const SETTINGS_FILE = 'contact-settings.json';
 const INBOX_FILE = 'contact-inbox.json';
@@ -79,7 +80,8 @@ function isEnabled(): bool
 function available(): bool
 {
     try {
-        return isEnabled();
+        return isEnabled() && (!function_exists('hybridCmsSiteRouteVisible')
+            || \hybridCmsSiteRouteVisible('contact', \starterStorage()));
     } catch (Throwable $problem) {
         error_log('CMS contact settings unavailable: ' . get_class($problem));
         return false;
@@ -120,28 +122,32 @@ function readInboxState(): array
 
 function validateEntry(mixed $entry): void
 {
-    if (!is_array($entry) || array_diff(array_keys($entry), ['id','received_at','name','email','message']) !== []
+    if (!is_array($entry) || array_diff(array_keys($entry), ['id','received_at','name','email','message','article']) !== []
+        || array_diff(['id','received_at','name','email','message'], array_keys($entry)) !== []
         || !is_string($entry['id'] ?? null) || !preg_match('/\A[a-f0-9]{32}\z/D', $entry['id'])
         || !is_string($entry['received_at'] ?? null) || strlen($entry['received_at']) > 40
         || strtotime($entry['received_at']) === false) {
         throw new ContactInboxException('Eine Nachricht besitzt ungültige Metadaten.');
     }
     try {
-        normalizeSubmission($entry);
+        if (array_key_exists('article', $entry)) {
+            \HybridCms\ArticleFeedback\validateContext($entry['article']);
+        }
+        normalizeSubmission($entry, isset($entry['article']));
     } catch (InvalidArgumentException $problem) {
         throw new ContactInboxException('Eine gespeicherte Nachricht ist ungültig.', 0, $problem);
     }
 }
 
-function normalizeSubmission(array $input): array
+function normalizeSubmission(array $input, bool $isFeedback = false): array
 {
-    $name = cleanText($input['name'] ?? null, MAX_NAME_LENGTH * 4);
-    $email = cleanText($input['email'] ?? null, 254);
+    $name = cleanText($input['name'] ?? ($isFeedback ? '' : null), MAX_NAME_LENGTH * 4);
+    $email = cleanText($input['email'] ?? ($isFeedback ? '' : null), 254);
     $message = cleanText($input['message'] ?? null, MAX_MESSAGE_BYTES);
-    if ($name === '' || mb_strlen($name) > MAX_NAME_LENGTH || preg_match('/[\x00-\x1f\x7f]/u', $name)) {
+    if ((!$isFeedback && $name === '') || mb_strlen($name) > MAX_NAME_LENGTH || preg_match('/[\x00-\x1f\x7f]/u', $name)) {
         throw new InvalidArgumentException('Bitte einen Namen mit höchstens 80 Zeichen angeben.');
     }
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || preg_match('/[\x00-\x20\x7f]/', $email)) {
+    if ((!$isFeedback || $email !== '') && (!filter_var($email, FILTER_VALIDATE_EMAIL) || preg_match('/[\x00-\x20\x7f]/', $email))) {
         throw new InvalidArgumentException('Bitte eine gültige E-Mail-Adresse angeben.');
     }
     $message = str_replace(["\r\n", "\r"], "\n", $message);
@@ -190,14 +196,19 @@ function readRateState(): array
     return $state['recent'];
 }
 
-function submit(array $input): string
+function submit(array $input, ?array $article = null): string
 {
-    $message = normalizeSubmission($input);
+    $message = normalizeSubmission($input, $article !== null);
+    if ($article !== null) {
+        $article['reason'] = $input['reason'] ?? 'note';
+        \HybridCms\ArticleFeedback\validateContext($article);
+        $message['article'] = $article;
+    }
     $id = bin2hex(random_bytes(16));
     $names = filenames();
     \starterLocked($names['lock'], LOCK_EX, static function () use ($names, $message, $id): void {
         $settings = readSettings();
-        if (!$settings['enabled']) {
+        if (!$settings['enabled'] || !available()) {
             throw new ContactInboxException('Der Kontakt-Eingang ist deaktiviert.');
         }
         $state = readInboxState();
@@ -257,7 +268,7 @@ function adminState(): array
 }
 
 /** Does not expose validation/storage faults, nor reflect visitor-submitted HTML. */
-function handlePublicSubmission(array $post): string
+function handlePublicSubmission(array $post, ?array $article = null): string
 {
     \checkCsrf();
     unset($_SESSION['contact_inbox_success']);
@@ -276,7 +287,7 @@ function handlePublicSubmission(array $post): string
         return 'Zu viele Nachrichten. Bitte später erneut versuchen.';
     }
     try {
-        submit($post);
+        submit($post, $article);
     } catch (ContactLimitException) {
         http_response_code(429);
         return 'Der Kontakt-Eingang ist momentan ausgelastet. Bitte später erneut versuchen.';

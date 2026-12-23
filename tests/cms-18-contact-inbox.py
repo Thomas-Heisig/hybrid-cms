@@ -31,6 +31,22 @@ def run(php, backend):
             verify_unused_mariadb(site, env, php)
         cli(site, env, php, ["bin/setup.php", "Synthetic contact fixture", "mysql" if backend == "mariadb" else backend])
         cli(site, env, php, ["bin/set-password.php"], f"{password}\n{password}\n")
+        cli(site, env, php, ["-r", r"""require 'app/starter.php';
+$store = starterStorage();
+$row = ['title'=>'Synthetischer Bezug','slug'=>'feedback-fixture','excerpt'=>'Synthetischer Auszug',
+    'body'=>'Synthetischer Beitrag','type'=>'post','status'=>'draft'];
+$id = $store->save(0, 1, $row);
+$row['status']='published';
+$store->save($id, 1, $row);
+$row['title']='Privater Bezug';
+$row['slug']='feedback-private';
+$row['status']='draft';
+$store->save(0, 1, $row);
+foreach (['reference'=>'feedback-structured', 'topic'=>'feedback-topic'] as $type => $slug) {
+    $store->saveStructuredItem(0, 1, ['type'=>$type,'status'=>'published','title'=>'Synthetischer Bezug',
+        'slug'=>$slug,'summary'=>'Synthetischer Auszug','body'=>'Synthetischer Text'], []);
+}
+"""])
         inbox = site / "var/contact-inbox.json"
         with serve(site, sessions, env, php, "contact") as origin:
             guest = Browser(origin)
@@ -76,6 +92,60 @@ def run(php, backend):
             panel = admin.request(ADMIN)
             check(MARKER in panel[1] and "&lt;script&gt;" in panel[1] and "<script>alert(1)</script>" not in panel[1],
                   "Message unavailable or unsafe HTML")
+            # Article context is resolved server-side; anonymous feedback uses the same private inbox.
+            contributor = Browser(origin)
+            for route, kind, slug in [("index.php?seite=feedback-fixture", "classic", "feedback-fixture"),
+                                      ("structured.php?slug=feedback-structured", "structured", "feedback-structured"),
+                                      ("topics.php?slug=feedback-topic", "topic", "feedback-topic")]:
+                detail = contributor.request(route)
+                check(detail[0] == 200 and (
+                    f"contact.php?typ={kind}&amp;artikel={slug}" in detail[1])
+                    and detail[2].get("Set-Cookie") is None, "Article feedback link missing or created a session")
+                context_form = contributor.request(f"contact.php?typ={kind}&artikel={slug}")
+                check(context_form[0] == 200 and "Synthetischer Bezug" in context_form[1]
+                      and "freiwillig" in context_form[1], "Article feedback context missing")
+            form = contributor.request("contact.php?typ=classic&artikel=feedback-fixture")
+            context = {"csrf":get_csrf(form), "context_kind":"classic", "context_slug":"feedback-fixture",
+                       "reason":"correction", "message":MARKER + "-article", "title":"FORGED-TITLE",
+                       "id":"99", "url":"https://example.invalid/"}
+            check(contributor.request("contact.php?typ=classic&artikel=feedback-private")[0] == 404,
+                  "Private article was disclosed through the contact form")
+            check(contributor.request(PUBLIC, {**context, "csrf":"bad"})[0] == 403,
+                  "Missing CSRF accepted for feedback")
+            check(contributor.request(PUBLIC, {**context, "context_slug":"feedback-private"})[0] == 404,
+                  "Feedback accepted for an unpublished record")
+            check(contributor.request(PUBLIC, {**context, "context_kind":"structured"})[0] == 404,
+                  "Feedback accepted for an incorrect content family")
+            check(contributor.request(PUBLIC, {**context, "reason":"forged"})[0] == 422,
+                  "Unknown feedback reason accepted")
+            check(contributor.request(PUBLIC, {**context, "email":"invalid"})[0] == 422,
+                  "Invalid optional email accepted")
+            check(contributor.request(PUBLIC, context)[0] == 303, "Anonymous feedback was not stored")
+            messages = json.loads(inbox.read_text())["messages"]
+            check(len(messages) == 2, "Unexpected number of feedback messages")
+            note = messages[1]
+            check(note["name"] == "" and note["email"] == "" and note["article"]["kind"] == "classic"
+                  and note["article"]["slug"] == "feedback-fixture" and note["article"]["title"] == "Synthetischer Bezug"
+                  and note["article"]["reason"] == "correction" and note["article"]["id"] > 0
+                  and "FORGED-TITLE" not in json.dumps(note), "Feedback source was forged or unnecessary personal data stored")
+            page = admin.request(ADMIN)
+            check("Anonymer Hinweis" in page[1] and "Fehlerhinweis" in page[1]
+                  and "index.php?seite=feedback-fixture" in page[1], "Private feedback context not shown")
+            cli(site, env, php, ["-r", r"""require 'app/starter.php';
+$store = starterStorage();
+$page = $store->publicPage('feedback-fixture');
+$row = $store->editorPage((int)$page['id']);
+$store->save((int)$page['id'], (int)$row['version'], array_replace($row, ['status'=>'draft','withdraw'=>true]));
+"""])
+            page = admin.request(ADMIN)
+            check("Inhalt nicht mehr an dieser Adresse veröffentlicht" in page[1]
+                  and MARKER + "-article" in page[1], "Withdrawing content lost the private note")
+            check(contributor.request("contact.php?typ=classic&artikel=feedback-fixture")[0] == 404,
+                  "Withdrawn article still accepted feedback")
+            check(admin.request(ADMIN, {"action":"delete-contact-message","message_id":note["id"],
+                                        "confirm_delete":"1","csrf":get_csrf(page)})[0] == 303,
+                  "Owner could not delete feedback")
+            check(len(json.loads(inbox.read_text())["messages"]) == 1, "Feedback deletion altered general inbox")
             forbidden = guest.request(ADMIN)
             check(forbidden[0] == 403 and MARKER not in forbidden[1], "Guest received inbox contents")
             for route in ["index.php", "content-api-v1.php", "suche.php?q=SyntheticContactOnly", "structured.php", "chronologie.php"]:
