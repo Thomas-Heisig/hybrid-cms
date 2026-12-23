@@ -59,6 +59,8 @@ Datenbank und Zugangsdaten separat. In den öffentlichen Core gehören
 nur wiederverwendbare Funktionen und fiktive Beispiele. Die statische
 Demo ist kein Ersatz für die PHP-Redaktion oder deren Abnahme.
 
+[Mehrdatei-Programmkorrektur im Wartungsfenster](docs/features/update/programmpaket-readme.md): exakter Plan, feste freigegebene Programmdateien und Rücknahme; kein allgemeiner Live-Installer.
+
 Ein Programmupdate ersetzt keine Inhalte. Inhalte werden bewusst und
 getrennt importiert; eine Wiederherstellung ist ein eigener Vorgang.
 Vor einem Release dieselbe PHP-Anwendung auf einem neutralen Testbestand

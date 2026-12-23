@@ -141,3 +141,7 @@ Bei einem Fehler keine weiteren Änderungen: passenden vorherigen Stand über
 den vorgesehenen Weg zurücknehmen und dieselbe CMS-07-Prüfung wiederholen.
 Für Mehrdatei-Auslieferungen, Schemawechsel und nicht unterstützte Hosts ist
 weiter ein separater vollständiger Release/Rollback-Prozess erforderlich.
+
+## Lokale Sicherheitsgrenze für Programmkorrekturen
+
+Einzel- und Mehrdatei-Korrekturen müssen als nicht erhöhter, dedizierter POSIX-Installationsbenutzer laufen; Root, erhöhte Rechte, nicht prüfbare POSIX-Benutzerrechte, fremdbesessene Dateien und fremd beschreibbare Programm-/Datenverzeichnisse werden nicht zugelassen. Gleichberechtigte Prozesse desselben Benutzerkontos bleiben vertrauenswürdig. Sperr- und Rücknahmedateien müssen dem Betreiber gehören und Modus 0600 haben; die alten PHP-Bytes werden vor Wiederherstellung syntaktisch geprüft. Ein aktives Mehrdatei-Journal sperrt Einzelkorrekturen; Status und Rücknahme erfolgen über das [Mehrdatei-Paket-CLI](programmpaket-readme.md).
