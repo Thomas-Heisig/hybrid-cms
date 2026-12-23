@@ -272,3 +272,5 @@ Diese Ausgaben verwenden dieselbe Veröffentlichungssicht wie die HTML-Website. 
 ## Credits
 
 Maintained by [Thomas Heisig](https://github.com/Thomas-Heisig). See [LICENSE](LICENSE) for license terms.
+
+[Mehrdatei-Programmkorrektur im Wartungsfenster](docs/features/update/programmpaket-readme.md).

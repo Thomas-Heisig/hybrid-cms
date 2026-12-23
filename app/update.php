@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace HybridCms\Update;
 
 require_once __DIR__ . '/atomic-core-patch.php';
+require_once __DIR__ . '/atomic-program-package.php';
 
 const REPOSITORY_URL = 'https://github.com/Thomas-Heisig/hybrid-cms.git';
 
@@ -325,7 +326,7 @@ final class UpdateChecker
             'commit' => $record['target_commit'], 'path' => $record['path']];
     }
 
-    private function approvedCandidate(array $config): array
+    private function approvedCandidate(array $config, bool $package = false): array
     {
         $pin = $config['approved_commit'] ?? null;
         if ($pin === null) {
@@ -371,26 +372,116 @@ final class UpdateChecker
             }
             $diff = ($this->git)(['-C',$directory,'diff-tree','--no-commit-id','--name-status',
                 '-r','-z','--no-renames',$base,$pin], false);
+            $candidate = [
+                'base'=>$base, 'target'=>$pin, 'driver'=>$backend['driver'],
+                'installation'=>$backend['installation'], 'reference'=>$ref,
+            ];
+            if ($package) {
+                $this->assertRegularFetchedBlob($directory, $pin, 'core-program-package.json');
+                $manifest = ($this->git)(['-C',$directory,'show',$pin . ':core-program-package.json'], false);
+                $approved = AtomicProgramPackage::compatibleFiles($manifest, $diff, $base, $backend['driver']);
+                $files = [];
+                foreach ($approved as $file) {
+                    $files[] = $file + $this->programFileSnapshots($directory, $base, $pin, $file['path']);
+                }
+                return $candidate + ['files'=>$files];
+            }
             $manifest = ($this->git)(['-C',$directory,'show',$pin . ':core-update.json'], false);
             if (strlen($manifest) > 16384) {
                 throw new \RuntimeException('Die Kompatibilitätsfreigabe überschreitet das Limit.');
             }
             $path = AtomicCorePatch::compatiblePath($manifest, $diff, $base, $backend['driver']);
-            foreach ([$base, $pin] as $revision) {
-                $tree = ($this->git)(['-C',$directory,'ls-tree',$revision,'--',$path], false);
-                if (!preg_match('/\A100644 blob [0-9a-f]{40,64}\t' . preg_quote($path, '/') . '\n\z/D', $tree)) {
-                    throw new \RuntimeException('Die Programmdatei ist kein erlaubter regulärer Git-Dateieintrag.');
-                }
-            }
-            return [
-                'base'=>$base, 'target'=>$pin, 'path'=>$path,
-                'driver'=>$backend['driver'], 'installation'=>$backend['installation'], 'reference'=>$ref,
-                'old'=>($this->git)(['-C',$directory,'show',$base . ':' . $path], false),
-                'new'=>($this->git)(['-C',$directory,'show',$pin . ':' . $path], false),
-            ];
+            return $candidate + ['path'=>$path] + $this->programFileSnapshots($directory, $base, $pin, $path);
         } finally {
             $this->removePrivateTemporaryRepository($directory);
         }
+    }
+
+    /** Read regular blobs only; a path never becomes a checkout, executable or symlink. */
+    private function programFileSnapshots(string $directory, string $base, string $pin, string $path): array
+    {
+        foreach ([$base, $pin] as $revision) {
+            $this->assertRegularFetchedBlob($directory, $revision, $path);
+        }
+        return [
+            'old'=>($this->git)(['-C',$directory,'show',$base . ':' . $path], false),
+            'new'=>($this->git)(['-C',$directory,'show',$pin . ':' . $path], false),
+        ];
+    }
+
+    private function assertRegularFetchedBlob(string $directory, string $revision, string $path): void
+    {
+        $tree = ($this->git)(['-C',$directory,'ls-tree',$revision,'--',$path], false);
+        if (!preg_match('/\A100644 blob [0-9a-f]{40,64}\t' . preg_quote($path, '/') . '\n\z/D', $tree)) {
+            throw new \RuntimeException('Die Datei ist kein erlaubter regulärer Git-Dateieintrag.');
+        }
+    }
+
+    private function packagePatcher(): AtomicProgramPackage
+    {
+        return new AtomicProgramPackage((string)realpath($this->root), $this->privateDirectory());
+    }
+
+    /** CLI only, while the site is stopped. The browser single-file workflow remains separate. */
+    public function planPackage(): array
+    {
+        return $this->packageOperation('package-plan', function (): array {
+            $config = $this->configuration();
+            return $this->packagePatcher()->plan(fn(): array => $this->approvedCandidate($config, true));
+        });
+    }
+
+    public function applyPackage(string $expectedPlan): array
+    {
+        return $this->packageOperation('package-apply', function () use ($expectedPlan): array {
+            $config = $this->configuration();
+            return $this->packagePatcher()->apply(fn(): array => $this->approvedCandidate($config, true), $expectedPlan);
+        });
+    }
+
+    public function rollbackPackage(string $id): array
+    {
+        // Recovery never requires a repository connection or current update.json.
+        return $this->packageOperation('package-rollback', fn(): array => $this->packagePatcher()->rollback($id));
+    }
+
+    public function packageStatus(): ?array
+    {
+        return $this->packagePatcher()->status();
+    }
+
+    private function packageOperation(string $operation, callable $work): array
+    {
+        if (PHP_SAPI !== 'cli') {
+            return ['status'=>'failed','error'=>'Mehrdatei-Programmupdates sind nur in der Offline-Kommandozeile verfügbar.'];
+        }
+        try {
+            // Applying requires a working log; emergency rollback must not depend on it.
+            try {
+                $this->log($operation, 'started', 'Mehrdatei-Programmupdate: Vorgang begonnen.');
+            } catch (\Throwable $problem) {
+                if ($operation !== 'package-rollback') {
+                    throw $problem;
+                }
+            }
+            $result = $work();
+        } catch (\Throwable $error) {
+            $message = $error instanceof \RuntimeException ? $error->getMessage() : 'Der Paketvorgang konnte nicht sicher abgeschlossen werden.';
+            try {
+                $this->log($operation, 'failed', $message);
+            } catch (\Throwable) {
+                $message .= ' Update-Protokoll nicht verfügbar.';
+            }
+            return ['status'=>'failed','error'=>$message];
+        }
+        $warning = null;
+        try {
+            $this->log($operation, 'success', 'Mehrdatei-Programmupdate: Prüfsummen bestätigt.',
+                $result['commit'] ?? $result['target_commit']);
+        } catch (\Throwable) {
+            $warning = 'Abschlussprotokoll nicht verfügbar; geprüfter Dateizustand bleibt gültig.';
+        }
+        return ['status'=>'success'] + $result + ($warning === null ? [] : ['warning'=>$warning]);
     }
 
     private function removePrivateTemporaryRepository(string $directory): void

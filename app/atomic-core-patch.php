@@ -10,20 +10,20 @@ use Throwable;
  * One atomic file replacement, not a deployment engine.
  * This module and its entry points are deliberately outside the patch scope.
  */
-final class AtomicCorePatch
+class AtomicCorePatch
 {
-    private const FILES = [
+    protected const FILES = [
         'app/calculator.php',
         'app/format.php',
         'app/relations.php',
         'app/redirects.php',
         'app/verification.php',
     ];
-    private const MAX_BYTES = 524288;
+    protected const MAX_BYTES = 524288;
     private const JOURNAL = 'core-patch-rollback.json';
-    private const LOCK = 'core-patch.lock';
+    protected const LOCK = 'core-patch.lock';
 
-    public function __construct(private string $root, private string $private)
+    public function __construct(protected string $root, protected string $private)
     {
         if (DIRECTORY_SEPARATOR !== '/' || realpath($root) !== $root ||
             is_link($private) || realpath($private) !== $root . '/var') {
@@ -77,10 +77,8 @@ final class AtomicCorePatch
 
     private function prepare(callable $candidate): array
     {
-        $previous = $this->journal();
-        if ($previous !== null && $this->observed($previous) !== 'original') {
-            throw new RuntimeException('Eine aktive oder abweichende Korrektur muss zuerst zurückgenommen oder manuell geprüft werden.');
-        }
+        $this->assertNoProgramPackage();
+        $this->assertOriginalSinglePatch();
         $data = $candidate();
         $path = $this->path($data['path']);
         $old = $this->read($path);
@@ -92,6 +90,23 @@ final class AtomicCorePatch
         $data['group'] = filegroup($path);
         $this->validatePhp($data['new']);
         return $data;
+    }
+
+    // Caller holds the common installation-program lock. Do not mix two rollback journals.
+    protected function assertOriginalSinglePatch(): void
+    {
+        $previous = $this->journal();
+        if ($previous !== null && $this->observed($previous) !== 'original') {
+            throw new RuntimeException('Eine aktive oder abweichende Korrektur muss zuerst zurückgenommen oder manuell geprüft werden.');
+        }
+    }
+
+    private function assertNoProgramPackage(): void
+    {
+        $path = $this->private . '/core-package-rollback.json';
+        if (is_link($path) || file_exists($path)) {
+            throw new RuntimeException('Zuerst das Mehrdatei-Programmupdate mit dessen Rücknahme-ID abschließen.');
+        }
     }
 
     private function describe(array $data): array
@@ -112,6 +127,7 @@ final class AtomicCorePatch
     public function rollback(string $id): array
     {
         return $this->locked(function () use ($id): array {
+            $this->assertNoProgramPackage();
             $record = $this->journal();
             if (!self::isId($id) || $record === null || !hash_equals($record['id'], $id)) {
                 throw new RuntimeException('Keine passende Rücknahmesicherung vorhanden.');
@@ -183,7 +199,7 @@ final class AtomicCorePatch
         $this->replaceProgram($record, $this->read($path), base64_decode($record['old'], true));
     }
 
-    private function replaceProgram(array $record, string $expected, string $bytes): void
+    protected function replaceProgram(array $record, string $expected, string $bytes): void
     {
         $path = $this->path($record['path']);
         if ($this->read($path) !== $expected || $this->mode($path) !== $record['mode']) {
@@ -207,7 +223,7 @@ final class AtomicCorePatch
         }
     }
 
-    private function observed(array $record): string
+    protected function observed(array $record): string
     {
         $path = $this->path($record['path']);
         $hash = hash('sha256', $this->read($path));
@@ -260,7 +276,7 @@ final class AtomicCorePatch
         return is_string($text) && preg_match('/\A[0-9a-f]{64}\z/D', $text) === 1;
     }
 
-    private function validatePhp(string $bytes): void
+    protected function validatePhp(string $bytes): void
     {
         if (!str_starts_with($bytes, '<?php') || strlen($bytes) > self::MAX_BYTES) {
             throw new RuntimeException('Die Programmdatei hat kein erlaubtes Format.');
@@ -272,7 +288,7 @@ final class AtomicCorePatch
         }
     }
 
-    private function path(string $relative): string
+    protected function path(string $relative): string
     {
         $path = $this->root . '/' . $relative;
         if (!in_array($relative, self::FILES, true) || is_link($path) || realpath($path) !== $path || !is_file($path)) {
@@ -281,7 +297,7 @@ final class AtomicCorePatch
         return $path;
     }
 
-    private function mode(string $path): int
+    protected function mode(string $path): int
     {
         clearstatcache(true, $path);
         $stat = @lstat($path);
@@ -292,7 +308,7 @@ final class AtomicCorePatch
         return $stat['mode'] & 0777;
     }
 
-    private function read(string $path, int $limit = self::MAX_BYTES): string
+    protected function read(string $path, int $limit = self::MAX_BYTES): string
     {
         clearstatcache(true, $path);
         $bytes = !is_link($path) && is_file($path)
@@ -303,7 +319,7 @@ final class AtomicCorePatch
         return $bytes;
     }
 
-    private function atomic(string $path, string $bytes, int $mode, ?callable $verify = null): void
+    protected function atomic(string $path, string $bytes, int $mode, ?callable $verify = null): void
     {
         $parent = dirname($path);
         $directory = @fopen($parent, 'r');
@@ -348,7 +364,7 @@ final class AtomicCorePatch
         }
     }
 
-    private function locked(callable $work): mixed
+    protected function locked(callable $work): mixed
     {
         $path = $this->private . '/' . self::LOCK;
         if (is_link($path) || (file_exists($path) && !is_file($path))) {
