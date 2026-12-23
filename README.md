@@ -219,7 +219,9 @@ Diese Optionen gelten für eine eigene PHP-Installation, nicht für die statisch
 | `CMS_STICKY_HEADER=0` | Schaltet den standardmäßig haftenden Header aus. `false`, `no` und `off` sind gleichwertig. |
 | `CMS_STICKY_FOOTER=static` | Footer bleibt im Seitenfluss (`0`, `false`, `no` und `off` sind gleichwertig). Auch `sticky` und `fixed` sind gültig; ohne Einstellung gilt der Projektstandard. |
 
-### Sitemap, robots.txt und Open Graph
+#Die Redaktionsansicht bietet eine [SEO- und Suchvorschau](docs/features/seo/seo-redaktion.md) mit getrenntem Arbeits- und Veröffentlichungsstand.
+
+## Sitemap, robots.txt und Open Graph
 
 Mit konfigurierter kanonischer HTTPS-Basis liefert der dynamische PHP-Betrieb
 `/sitemap.xml`, `/robots.txt` und Open-Graph-Metadaten an öffentlichen

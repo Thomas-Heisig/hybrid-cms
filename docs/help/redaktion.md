@@ -107,3 +107,8 @@ Siehe auch:
 Die gemeinsame Navigation (`app/admin-layout.php`) gruppiert nur die von der Installation freigegebenen Links. `app/admin-dashboard.php` nutzt dieselbe Registrierung für Schnellzugriffe. Der Inhaltslisten-Controller akzeptiert `ansicht=liste`, aber die bisherigen Editor-Adressen bleiben funktionsfähig. Die AJAX-freie Liste und alle Schreibaktionen laufen über dieselben bestehenden Schutzmechanismen: Sitzung, CSRF, native Speichertransaktion, Versionsabgleich und gegebenenfalls Rollenprüfung im jeweiligen Projektadapter. Duplizieren, Vorschau, Prüfen und Veröffentlichen bleiben getrennte Aktionen; das Layout fügt keine neue Berechtigung hinzu. CSS und JavaScript erhalten eine Dateiversionskennung. Inhaltsupdates verwenden dieselbe Komponente als eigenes Modul oder in einer installierten Betriebsansicht, mit getrenntem Sicherungsablauf.
 
 Die Informationsarchitektur orientiert sich an [WordPress: Administration Screens](https://wordpress.org/documentation/article/administration-screens/), [WordPress: Dashboard](https://wordpress.org/documentation/article/dashboard-screen/) und [Joomla: System Dashboard](https://docs.joomla.org/J4.x%3ASystem_Dashboard). Die Oberfläche ist eine eigenständige Hybrid-CMS-Implementierung, kein übernommenes Joomla- oder WordPress-Theme.
+
+
+## SEO und Suchvorschau
+
+Die klassischen und strukturierten Editoren zeigen die voraussichtlichen Metadaten der aktuellen Eingaben und getrennt den veröffentlichten Stand. Titel, Kurztext und Adresse pflegen; Hinweise zur Länge sind unverbindlich. Details: [SEO und Suchvorschau](../features/seo/seo-redaktion.md).

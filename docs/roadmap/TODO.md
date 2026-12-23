@@ -95,7 +95,7 @@ sichtbare Geometrie, Typografie und Bedienabläufe, nicht nur Farbcodes.
 - [ ] Content-Lifecycle um Prüfen, Freigeben und Archivieren erweitern. Erstellen, Entwurf und manuelles Publizieren sind bereits vorhanden.
 - [x] Optionale Canonical-URLs sowie verwaltete 301-Weiterleitungen und Import von WordPress-Altadressen (CMS-05). Die Weiterleitung ist kein WordPress-Inhaltsimport.
 - [ ] Weitergehende URL-Verwaltung prüfen, z. B. eigene 410-Regeln.
-- [ ] SEO-Felder und Metadaten in den Redaktionsworkflow integrieren.
+- [x] Vorhandene Titel-, Kurztext- und Adressfelder in die [SEO- und Suchvorschau](../features/seo/seo-redaktion.md) integrieren. Klassische/strukturierte Arbeitsfassung und aktuelle öffentliche Metadaten getrennt; keine zweite Datenhaltung.
 
 ## 2. Architektur & Ausspielung
 
@@ -143,7 +143,7 @@ sichtbare Geometrie, Typografie und Bedienabläufe, nicht nur Farbcodes.
 - [ ] WCAG-Unterstützung, Alt-Text-Pflichtfelder und Accessibility-Checker bereitstellen.
 - [ ] Core Web Vitals und Performance-Monitoring integrieren.
 - [x] Lokale öffentliche Link- und Redirect-Prüfung (Q-03). Externe Erreichbarkeit bleibt separat.
-- [ ] SEO-Assistent in den Redaktionsprozess integrieren.
+- [ ] SEO-Assistent erweitern: [integrierte Such-/Open-Graph-Vorschau](../features/seo/seo-redaktion.md) mit Längenhints vorhanden. Offen: optionale separate SEO-Titel/Beschreibungen, Social-Bildvorschau und weitergehende Inhaltsprüfung; keine Garantie für Suchmaschinen-Darstellung.
 
 ## 7. Sicherheit, Datenschutz & Compliance
 

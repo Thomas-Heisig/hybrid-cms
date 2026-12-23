@@ -7,6 +7,7 @@ on:
       - 'app/views/admin-*.php'
       - 'public/admin*.php'
       - 'public/assets/admin.js'
+      - 'public/assets/admin-seo-preview.js'
       - 'public/assets/admin.css'
       - 'tests/admin-workspace-browser.py'
       - '.github/workflows/admin-workspace-browser.yml'
