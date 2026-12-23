@@ -16,6 +16,7 @@ function adminNavItems(): array
         'struktur' => ['Strukturierte Inhalte', 'admin.php?bereich=struktur', 'structure'],
         'medien' => ['Medienbibliothek', 'admin.php?bereich=medien', 'media'],
         'kontakt' => ['Kontakt-Eingang', 'admin-contact.php', 'contact'],
+        'ki' => ['KI- und Redaktionsvorschläge', 'admin-ai-proposal.php', 'pages'],
         'design-presets' => ['Gestaltung', 'admin-design.php', 'design'],
         'weiterleitungen' => ['Weiterleitungen', 'admin.php?bereich=weiterleitungen', 'redirects'],
         'sicherung' => ['Sicherung', 'admin.php?bereich=sicherung', 'backup'],

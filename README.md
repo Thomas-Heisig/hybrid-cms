@@ -13,6 +13,7 @@ Ein schlankes PHP-CMS für eigenständige Websites. Redaktion und öffentliche H
 - Seiten, Beiträge und Projekte als Entwurf speichern, veröffentlichen und zurückziehen. [Geschützte Vorschau](docs/features/cms-01/cms-01-readme.md) für gespeicherte Entwürfe und ungespeicherte Eingaben.
 - [Freigabecheck](docs/features/cms-02/cms-02-readme.md) prüft den tatsächlichen Inhalt dieses Editors vor Veröffentlichung. Fehler blockieren Veröffentlichung, Entwürfe bleiben speicherbar.
 - [CMS-03](docs/features/cms-03/cms-03-readme.md) ergänzt einen separaten Klartexteditor für strukturierte Typen, Themen und Beziehungen.
+- [KI- und Redaktionsvorschläge (CMS-19)](docs/features/cms-19/cms-19-readme.md) mit privater Prüfung, Herkunft, Quellen und ausdrücklicher Übernahme ausschließlich in neue Arbeitsfassungen; keine automatische Veröffentlichung oder externe Modellanfrage.
 - [Haupt- und Nebenthemen](docs/features/cms-03/klassische-themen.md) auch für klassische Seiten, Beiträge und Projekte; wirksam erst mit der Veröffentlichung.
 - Passwortgeschützte Redaktion mit Seitenleiste: Übersicht, Seiten & Beiträge, Strukturierte Inhalte, Medienbibliothek, Weiterleitungen, Sicherung, Erweiterungen und Website prüfen; bei aktivem CMS-17 zusätzlich Rechner und Tabellen. Entwürfe sind für Besucher nicht erreichbar; alte Formulare überschreiben keine neueren Änderungen.
 - JSON, SQLite oder eine eigene MySQL-/MariaDB-Datenbank für Neuinstallationen. SQLite ist die Voreinstellung.
@@ -169,6 +170,10 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory _site
 Der Export erzeugt in einem temporären Verzeichnis einen eigenen JSON-Testbestand und nutzt die öffentliche PHP-Ausgabe. Anschließend prüft er, dass ein privater Entwurf nicht erreichbar ist, nur erlaubte Dateien exportiert werden und relative Links auch unter einem GitHub-Pages-Unterpfad funktionieren. Das Ausgabeziel muss neu sein; der Build überschreibt keine vorhandenen Dateien.
 
 Einmalig im Repository **Settings → Pages → Source → GitHub Actions** wählen. Der Workflow `Static CMS demo` baut und prüft auf Pull Requests; veröffentlichen darf nur `main` nach erfolgreichem Build. Es werden keine Zugangsdaten für Alfahosting oder andere Websites benötigt.
+
+## Statischer Export einer eigenen Website
+
+`python3 bin/export-static.py --output /pfad/neues-release --public-base-url https://example.org/archiv/` erstellt ausdrücklich einen neuen, nur lesbaren Export des öffentlich freigegebenen Installationsbestands. Das Ziel muss außerhalb der Installation liegen. Im Unterschied zur GitHub-Pages-Demo sind dies reale Inhalte; das Ergebnis wird nicht automatisch veröffentlicht. Die [Anleitung zu CMS-16](docs/features/cms-16/cms-16-statischer-export.md) beschreibt den derzeitigen Funktionsumfang, Grenzen interaktiver Komponenten und die separate Betriebsprüfung.
 
 ## Speicherwahl bei einer neuen Installation
 

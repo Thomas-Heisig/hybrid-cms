@@ -1,0 +1,48 @@
+name: CMS-19 editorial proposals
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  embedded:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        backend: [json, sqlite]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_sqlite
+      - run: python3 tests/cms19-proposal-http.py ${{ matrix.backend }}
+  mariadb:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_DATABASE: hybrid_cms_ci
+          MARIADB_USER: hybrid_cms_ci
+          MARIADB_PASSWORD: fixture-password-only
+          MARIADB_ROOT_PASSWORD: fixture-root-only
+        ports:
+          - 13306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+    env:
+      HYBRID_CMS_TEST_DATABASE: ephemeral-mariadb
+      CMS_DB_HOST: '127.0.0.1'
+      CMS_DB_PORT: '13306'
+      CMS_DB_NAME: hybrid_cms_ci
+      CMS_DB_USER: hybrid_cms_ci
+      CMS_DB_PASSWORD: fixture-password-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_mysql
+      - run: python3 tests/cms19-proposal-http.py mariadb
