@@ -5,6 +5,123 @@ if (feedback instanceof HTMLElement) {
     feedback.focus();
 }
 
+/* Progressive navigation: no JS means a normal, visible navigation list. */
+const adminMenuToggle = document.querySelector('.admin-menu-toggle');
+const adminSidebar = document.querySelector('.admin-sidebar');
+const adminFrame = document.querySelector('.admin-frame');
+const adminNavSearch = document.querySelector('#admin-workspace-search');
+if (adminMenuToggle instanceof HTMLButtonElement && adminSidebar instanceof HTMLElement
+    && adminFrame instanceof HTMLElement) {
+    const mobile = window.matchMedia('(max-width: 900px)');
+    const closeButton = adminSidebar.querySelector('[data-admin-menu-close]');
+    const backdrop = document.querySelector('[data-admin-nav-backdrop]');
+    const skip = document.querySelector('.admin-skip');
+    document.body.classList.add('admin-nav-enhanced');
+    const setOpen = (open, restoreFocus = false) => {
+        const shown = mobile.matches && open;
+        document.body.classList.toggle('admin-nav-open', shown);
+        adminMenuToggle.setAttribute('aria-expanded', String(shown));
+        adminMenuToggle.querySelector('.admin-sr-only').textContent = shown ? 'Menü schließen' : 'Menü öffnen';
+        // Do not leave off-screen links focusable on phones.
+        adminSidebar.inert = mobile.matches && !shown;
+        adminFrame.inert = shown;
+        if (skip instanceof HTMLElement) skip.inert = shown;
+        if (backdrop instanceof HTMLElement) backdrop.hidden = !shown;
+        if (closeButton instanceof HTMLButtonElement) closeButton.hidden = !shown;
+        if (shown) {
+            (closeButton ?? adminSidebar.querySelector('a'))?.focus();
+        } else if (restoreFocus && mobile.matches) {
+            adminMenuToggle.focus();
+        }
+    };
+    const syncViewport = () => {
+        adminMenuToggle.hidden = !mobile.matches;
+        const focusWasInMenu = adminSidebar.contains(document.activeElement);
+        setOpen(false, focusWasInMenu);
+    };
+    syncViewport();
+    mobile.addEventListener('change', syncViewport);
+    adminMenuToggle.addEventListener('click', () => setOpen(true));
+    closeButton?.addEventListener('click', () => setOpen(false, true));
+    backdrop?.addEventListener('click', () => setOpen(false, true));
+    // The drawer is a temporary modal on phones; keep keyboard focus inside.
+    adminSidebar.addEventListener('keydown', (event) => {
+        if (!mobile.matches || !document.body.classList.contains('admin-nav-open') || event.key !== 'Tab') return;
+        const stops = Array.from(adminSidebar.querySelectorAll('a[href], button:not([disabled]), input:not([disabled])'))
+            .filter((element) => element.getClientRects().length > 0);
+        const first = stops[0], last = stops.at(-1);
+        if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault(); last?.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault(); first?.focus();
+        }
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && document.body.classList.contains('admin-nav-open')) {
+            event.preventDefault(); setOpen(false, true);
+        }
+        if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k'
+            && adminNavSearch instanceof HTMLInputElement) {
+            event.preventDefault();
+            if (mobile.matches) setOpen(true);
+            adminNavSearch.focus();
+        }
+    });
+}
+if (adminNavSearch instanceof HTMLInputElement) {
+    const container = adminNavSearch.closest('[data-admin-nav-search]');
+    const groups = Array.from(document.querySelectorAll('[data-admin-nav-group]'));
+    const result = container?.querySelector('[data-admin-nav-result]');
+    const fold = (text) => text.normalize('NFKD').replace(/\p{M}/gu, '').toLocaleLowerCase('de');
+    container.hidden = false;
+    adminNavSearch.addEventListener('input', () => {
+        const terms = fold(adminNavSearch.value).trim().split(/\s+/).filter(Boolean);
+        let matches = 0;
+        groups.forEach((group) => {
+            let count = 0;
+            group.querySelectorAll('[data-admin-nav-entry]').forEach((item) => {
+                const haystack = fold(item.dataset.search ?? '');
+                item.hidden = !terms.every((term) => haystack.includes(term));
+                if (!item.hidden) count++;
+            });
+            group.hidden = count === 0;
+            matches += count;
+        });
+        if (result instanceof HTMLElement) {
+            result.classList.toggle('admin-sr-only', matches !== 0);
+            result.textContent = matches === 0 ? 'Kein Arbeitsbereich gefunden.' : matches + ' Arbeitsbereiche gefunden.';
+        }
+    });
+}
+
+/* Quick options use ordinary navigation, never an embedded privileged page. */
+const quickDialog = document.querySelector('#admin-quick-dialog');
+const quickTitle = quickDialog?.querySelector('#admin-quick-dialog-title');
+const quickDescription = quickDialog?.querySelector('#admin-quick-dialog-description');
+const quickOpen = quickDialog?.querySelector('#admin-quick-open');
+const quickOpenTab = quickDialog?.querySelector('#admin-quick-open-tab');
+if (quickDialog instanceof HTMLDialogElement && typeof quickDialog.showModal === 'function'
+    && quickTitle instanceof HTMLElement && quickDescription instanceof HTMLElement
+    && quickOpen instanceof HTMLAnchorElement && quickOpenTab instanceof HTMLAnchorElement) {
+    let source = null;
+    document.querySelectorAll('[data-admin-quick-actions]').forEach((button) => {
+        if (!(button instanceof HTMLButtonElement)) return;
+        const url = new URL(button.dataset.url ?? '', window.location.href);
+        if (url.origin !== window.location.origin) return;
+        button.hidden = false;
+        button.addEventListener('click', () => {
+            source = button;
+            quickTitle.textContent = button.dataset.label ?? 'Arbeitsbereich';
+            quickDescription.textContent = button.dataset.description ?? '';
+            quickOpen.href = url.href;
+            quickOpenTab.href = url.href;
+            quickDialog.showModal();
+            quickOpen.focus();
+        });
+    });
+    quickDialog.addEventListener('close', () => source?.focus());
+}
+
 document.addEventListener('submit', (event) => {
     const form = event.target;
     if (!(form instanceof HTMLFormElement)) {
@@ -581,4 +698,200 @@ document.querySelectorAll('[data-tool-link-builder]').forEach((builder) => {
         feedback.textContent = 'Werkzeuglink eingefügt, noch nicht gespeichert.';
         target.focus();
     });
+});
+
+/* Compact editor: accordion controls, live counters, sticky action bar, shortcuts and dirty guard. */
+document.querySelectorAll('[data-admin-accordion]').forEach((accordion) => {
+    if (!(accordion instanceof HTMLElement)) return;
+    const groups = Array.from(accordion.querySelectorAll(':scope > details'));
+    if (groups.length === 0) return;
+    const expand = accordion.closest('.admin-card')?.querySelector('[data-accordion-expand]')
+        ?? document.querySelector('[data-accordion-expand]');
+    const collapse = accordion.closest('.admin-card')?.querySelector('[data-accordion-collapse]')
+        ?? document.querySelector('[data-accordion-collapse]');
+    if (expand instanceof HTMLButtonElement) {
+        expand.hidden = false;
+        expand.addEventListener('click', () => groups.forEach((group) => { group.open = true; }));
+    }
+    if (collapse instanceof HTMLButtonElement) {
+        collapse.hidden = false;
+        collapse.addEventListener('click', () => groups.forEach((group) => { group.open = false; }));
+    }
+});
+
+document.querySelectorAll('[data-admin-counter]').forEach((output) => {
+    if (!(output instanceof HTMLElement)) return;
+    const field = document.getElementById(output.dataset.adminCounter ?? '');
+    if (!(field instanceof HTMLInputElement) && !(field instanceof HTMLTextAreaElement)) return;
+    const max = Number(field.getAttribute('maxlength')) || 0;
+    const update = () => {
+        const used = field.value.length;
+        output.textContent = max > 0 ? `${used} / ${max} Zeichen` : `${used} Zeichen`;
+        output.dataset.over = max > 0 && used > max ? '1' : '0';
+    };
+    field.addEventListener('input', update);
+    update();
+});
+
+const editorForm = document.getElementById('content-editor');
+if (editorForm instanceof HTMLFormElement) {
+    const bar = document.querySelector('[data-admin-action-bar]');
+    const state = bar?.querySelector('[data-admin-dirty-state]');
+    const snapshot = () => JSON.stringify(Array.from(new FormData(editorForm).entries()));
+    const baseline = snapshot();
+    let leavingForSave = false;
+    const dirty = () => snapshot() !== baseline;
+    const updateDirtyState = () => {
+        if (state instanceof HTMLElement) {
+            state.textContent = dirty() ? 'Ungespeicherte Änderungen' : 'Keine ungespeicherten Änderungen';
+            state.dataset.dirty = dirty() ? '1' : '0';
+        }
+    };
+    editorForm.addEventListener('input', updateDirtyState);
+    editorForm.addEventListener('change', updateDirtyState);
+    // Builders may update textarea values programmatically.
+    editorForm.addEventListener('click', () => setTimeout(updateDirtyState, 0));
+    window.addEventListener('pageshow', () => { leavingForSave = false; updateDirtyState(); });
+    document.addEventListener('submit', (event) => {
+        if (event.target === editorForm && !event.defaultPrevented && event.submitter?.formTarget !== '_blank') {
+            leavingForSave = true;
+        }
+    });
+    // The existing native preview button retains formaction/formtarget/formnovalidate.
+    document.addEventListener('keydown', (event) => {
+        if (!(event.ctrlKey || event.metaKey) || event.altKey || event.repeat) return;
+        const key = event.key.toLowerCase();
+        if (key === 's') {
+            const save = editorForm.querySelector('button[name="status"][value="draft"]');
+            if (save instanceof HTMLButtonElement) {
+                event.preventDefault();
+                editorForm.requestSubmit(save);
+            }
+        } else if (key === 'p' && event.shiftKey) {
+            const preview = editorForm.querySelector('button[name="preview"][value="inputs"]');
+            if (preview instanceof HTMLButtonElement) {
+                event.preventDefault();
+                editorForm.requestSubmit(preview);
+            }
+        }
+    });
+    const openParents = (target) => {
+        let detail = target.closest('details');
+        while (detail) {
+            detail.open = true;
+            detail = detail.parentElement?.closest('details');
+        }
+    };
+    editorForm.addEventListener('invalid', (event) => {
+        if (event.target instanceof HTMLElement) openParents(event.target);
+    }, true);
+
+    window.addEventListener('beforeunload', (event) => {
+        if (!dirty() || leavingForSave) return;
+        event.preventDefault();
+        event.returnValue = '';
+    });
+    updateDirtyState();
+}
+
+/* Inline filter and sort for the already rendered content list; the server filter stays intact. */
+document.querySelectorAll('[data-content-filter]').forEach((panel) => {
+    if (!(panel instanceof HTMLElement)) return;
+    const list = panel.querySelector('.admin-content-list');
+    const search = panel.querySelector('[data-content-search]');
+    const toolbar = panel.querySelector('[data-content-list-toolbar]');
+    const empty = panel.querySelector('[data-content-no-match]');
+    if (!(list instanceof HTMLElement) || !(search instanceof HTMLInputElement)) return;
+    if (toolbar instanceof HTMLElement) toolbar.hidden = false;
+    const rows = Array.from(list.children);
+    const apply = () => {
+        const needle = search.value.trim().toLowerCase();
+        let visible = 0;
+        rows.forEach((row) => {
+            const match = needle === '' || (row.textContent ?? '').toLowerCase().includes(needle);
+            row.hidden = !match;
+            if (match) visible += 1;
+        });
+        if (empty instanceof HTMLElement) empty.hidden = visible !== 0 || rows.length === 0;
+    };
+    search.addEventListener('input', apply);
+
+});
+
+
+// Native disclosures stay usable without scripting, while jump links open their target.
+document.querySelectorAll('.admin-editor-jump a[href^="#"]').forEach((link) => {
+    link.addEventListener('click', () => {
+        let detail = document.getElementById(link.hash.slice(1))?.closest('details');
+        while (detail) {
+            detail.open = true;
+            detail = detail.parentElement?.closest('details');
+        }
+    });
+});
+
+// Keep all original options and current selections. Filtering is visual only, never a write.
+document.querySelectorAll('select').forEach((select) => {
+    if (!(select instanceof HTMLSelectElement) || select.options.length <= 10) return;
+    if (!select.closest('.admin-main')) return;
+    const label = document.createElement('label');
+    label.className = 'admin-field admin-option-filter';
+    const title = document.createElement('span');
+    const original = select.labels?.[0]?.querySelector('span')?.textContent?.trim() || 'Auswahl';
+    title.textContent = original + ' durchsuchen';
+    const search = document.createElement('input');
+    search.type = 'search';
+    search.placeholder = 'Suchbegriff';
+    const status = document.createElement('span');
+    status.className = 'admin-field-help';
+    status.setAttribute('role', 'status');
+    label.append(title, search, status);
+    const anchor = select.closest('label') || select.closest('.admin-inline-media') || select;
+    anchor.before(label);
+    const update = () => {
+        const query = search.value.trim().toLocaleLowerCase('de');
+        let matches = 0;
+        Array.from(select.options).forEach((option) => {
+            const match = option.text.toLocaleLowerCase('de').includes(query);
+            option.hidden = query !== '' && !match && !option.selected && option.value !== '';
+            if (!option.hidden) matches++;
+        });
+        status.textContent = query ? matches + ' Einträge sichtbar (gewählte bleiben erhalten).' : '';
+    };
+    search.addEventListener('input', update);
+    select.addEventListener('change', update);
+});
+
+document.querySelectorAll('[data-admin-relation-filter]').forEach((group) => {
+    const options = Array.from(group.querySelectorAll('.admin-relation-option'));
+    if (options.length <= 10) return;
+    const list = group.querySelector('.admin-relation-options');
+    if (!list) return;
+    const label = document.createElement('label');
+    label.className = 'admin-field admin-option-filter';
+    const title = document.createElement('span');
+    title.textContent = 'Beziehungsziele suchen';
+    const search = document.createElement('input');
+    search.type = 'search';
+    search.placeholder = 'Titel oder Typ';
+    const status = document.createElement('span');
+    status.className = 'admin-field-help';
+    status.setAttribute('role', 'status');
+    label.append(title, search, status);
+    list.before(label);
+    const update = () => {
+        const query = search.value.trim().toLocaleLowerCase('de');
+        let matches = 0;
+        let selected = 0;
+        options.forEach((option) => {
+            const checked = option.querySelector('input')?.checked ?? false;
+            if (checked) selected++;
+            option.hidden = query !== '' && !checked && !(option.textContent ?? '').toLocaleLowerCase('de').includes(query);
+            if (!option.hidden) matches++;
+        });
+        status.textContent = matches + ' sichtbar · ' + selected + ' gewählt';
+    };
+    search.addEventListener('input', update);
+    list.addEventListener('change', update);
+    update();
 });

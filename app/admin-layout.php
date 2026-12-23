@@ -12,7 +12,7 @@ function adminNavItems(): array
 {
     $items = [
         'uebersicht' => ['Übersicht', 'admin.php', 'dashboard'],
-        'inhalte' => ['Seiten & Beiträge', 'admin.php?bereich=inhalte', 'pages'],
+        'inhalte' => ['Seiten & Beiträge', 'admin.php?bereich=inhalte&ansicht=liste', 'pages'],
         'struktur' => ['Strukturierte Inhalte', 'admin.php?bereich=struktur', 'structure'],
         'medien' => ['Medienbibliothek', 'admin.php?bereich=medien', 'media'],
         'design-presets' => ['Gestaltung', 'admin-design.php', 'design'],
@@ -20,7 +20,7 @@ function adminNavItems(): array
         'sicherung' => ['Sicherung', 'admin.php?bereich=sicherung', 'backup'],
         'erweiterungen' => ['Erweiterungen', 'admin.php?bereich=erweiterungen', 'plugins'],
         'updates' => ['Updates', 'admin.php?bereich=updates', 'verify'],
-        'inhaltsupdate' => ['Inhaltsupdates', 'admin-content-update.php', 'pages'],
+        'inhaltsupdate' => ['Inhaltsupdates', 'admin.php?bereich=inhaltsupdate#inhaltsupdates', 'pages'],
         'pruefung' => ['Website prüfen', 'verify-sites.php', 'verify'],
         'portfolio' => ['Website-Portfolio', 'site-portfolio.php', 'verify'],
     ];
@@ -31,6 +31,97 @@ function adminNavItems(): array
         $items = hybridCmsSiteAdminNavItems($items);
     }
     return $items;
+}
+
+/** Assign every permitted navigation entry exactly once. Site hooks still own permissions and URLs. */
+function adminNavGroups(array $items): array
+{
+    $groups = [
+        'Start' => ['uebersicht'],
+        'Redaktion' => ['inhalte', 'struktur', 'medien', 'kontakt', 'ki'],
+        'Website' => ['design-presets', 'design', 'website-elements', 'weiterleitungen', 'rechner', 'portfolio'],
+        'Betrieb & Sicherheit' => ['betrieb', 'updates', 'inhaltsupdate', 'sicherung', 'pruefung'],
+        'Zugänge & Erweiterungen' => ['cms15', 'dot-zugang', 'erweiterungen'],
+    ];
+    $result = [];
+    foreach ($groups as $title => $keys) {
+        foreach ($keys as $key) {
+            if (isset($items[$key])) {
+                $result[$title][$key] = $items[$key];
+                unset($items[$key]);
+            }
+        }
+    }
+    if ($items !== []) {
+        $result['Weitere Arbeitsbereiche'] = $items;
+    }
+    return $result;
+}
+
+function adminNavDescription(string $key): string
+{
+    return match ($key) {
+        'uebersicht' => 'Dashboard, Arbeitsstand und Schnellzugriff',
+        'inhalte' => 'Artikel, Seiten, Beiträge und Projekte bearbeiten',
+        'struktur' => 'Themen, Kapitel, Quellen und Beziehungen pflegen',
+        'medien' => 'Bilder, Dokumente, Audio und Video verwalten',
+        'kontakt' => 'Kontakt-Nachrichten und Formular verwalten',
+        'ki' => 'Redaktionelle Vorschläge prüfen',
+        'design', 'design-presets' => 'Themes, Farben und Typografie einstellen',
+        'website-elements' => 'Navigation, Startseite und Website-Bausteine pflegen',
+        'weiterleitungen' => 'Alte Adressen und Redirects verwalten',
+        'rechner' => 'Rechner und Tabellen bearbeiten',
+        'portfolio' => 'Konfigurierte Websites getrennt einsehen',
+        'betrieb' => 'Programm- und Inhaltsupdates, Sicherung und Wiederherstellung',
+        'updates' => 'Programmstand prüfen, aktualisieren oder zurücknehmen',
+        'inhaltsupdate' => 'Inhaltspakete prüfen und neue Entwürfe übernehmen',
+        'sicherung' => 'Backups prüfen, exportieren und wiederherstellen',
+        'pruefung' => 'Erreichbarkeit und Veröffentlichungsstand prüfen',
+        'cms15' => 'Benutzer, Rollen und Protokoll verwalten',
+        'dot-zugang' => 'Redaktionszugänge verwalten',
+        'erweiterungen' => 'Geprüfte Erweiterungen verwalten',
+        default => 'Arbeitsbereich öffnen',
+    };
+}
+
+/** Dashboard cards and sidebar use the same permission-filtered registry. */
+function adminQuickAccess(array $keys = []): void
+{
+    $items = adminNavItems();
+    unset($items['uebersicht']);
+    if ($keys !== []) {
+        $items = array_intersect_key($items, array_flip($keys));
+    }
+    echo '<div class="admin-quick-grid">';
+    foreach (adminNavGroups($items) as $group => $entries) {
+        echo '<h3 class="admin-quick-group">' . h($group) . '</h3>';
+        foreach ($entries as $key => [$label, $url, $icon]) {
+            ?>
+<div class="admin-quick-option">
+<a class="admin-quick" href="<?= h($url) ?>">
+<span class="admin-quick-icon"><?= adminNavIcon($icon) ?></span>
+<span class="admin-quick-copy"><strong><?= h($label) ?></strong><span><?= h(adminNavDescription($key)) ?></span></span>
+<span class="admin-quick-arrow" aria-hidden="true">→</span>
+</a>
+<button class="admin-button admin-quick-actions" type="button" hidden data-admin-quick-actions data-url="<?= h($url) ?>" data-label="<?= h($label) ?>" data-description="<?= h(adminNavDescription($key)) ?>" aria-haspopup="dialog" aria-label="<?= h($label . ': Öffnungsoptionen') ?>">⋯</button>
+</div>
+<?php
+        }
+    }
+    echo '</div>';
+    ?>
+<dialog class="admin-quick-dialog" id="admin-quick-dialog" aria-labelledby="admin-quick-dialog-title">
+<div class="admin-quick-dialog__inner">
+<header class="admin-quick-dialog__header"><h2 id="admin-quick-dialog-title">Arbeitsbereich</h2>
+<form method="dialog"><button class="admin-button">Schließen</button></form></header>
+<p id="admin-quick-dialog-description"></p>
+<div class="admin-form-actions">
+<a class="admin-button admin-button--primary" id="admin-quick-open" href="admin.php">Arbeitsbereich öffnen</a>
+<a class="admin-button" id="admin-quick-open-tab" href="admin.php" target="_blank" rel="noopener">In neuem Tab öffnen</a>
+</div>
+</div>
+</dialog>
+<?php
 }
 
 function adminNavIcon(string $icon): string
@@ -71,9 +162,19 @@ function adminInitials(string $name): string
     return $initials !== '' ? $initials : 'CMS';
 }
 
+function adminAssetUrl(string $asset): string
+{
+    $relative = ltrim($asset, '/');
+    $path = dirname(__DIR__) . '/public/' . str_replace('/', DIRECTORY_SEPARATOR, $relative);
+    $version = is_file($path) ? filemtime($path) : false;
+    $suffix = $version !== false ? dechex((int)$version) : '1';
+    return $relative . '?v=' . $suffix;
+}
+
 function adminShellStart(string $title, string $active, string $siteName, ?string $subtitle = null): void
 {
     $nav = adminNavItems();
+    $groups = adminNavGroups($nav);
     ?>
 <!doctype html>
 <html lang="de">
@@ -81,7 +182,7 @@ function adminShellStart(string $title, string $active, string $siteName, ?strin
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= h($title . ' · ' . $siteName) ?></title>
-<link rel="stylesheet" href="assets/admin.css">
+<link rel="stylesheet" href="<?= h(adminAssetUrl('assets/admin.css')) ?>">
 </head>
 <body class="admin-body">
 <a class="admin-skip" href="#admin-main">Zum Arbeitsbereich springen</a>
@@ -91,34 +192,48 @@ function adminShellStart(string $title, string $active, string $siteName, ?strin
 <?= adminBrandMark() ?>
 <span class="admin-brand-text"><strong><?= h($siteName) ?></strong><small>Redaktion</small></span>
 </a>
+<button type="button" class="admin-menu-close" data-admin-menu-close hidden>Menü schließen</button>
 <nav class="admin-nav" aria-label="Redaktionsbereiche">
-<p class="admin-nav-label">Arbeitsbereiche</p>
+<div class="admin-nav-search" data-admin-nav-search hidden>
+<label for="admin-workspace-search">Arbeitsbereich suchen</label>
+<input id="admin-workspace-search" type="search" placeholder="z. B. Medien oder Sicherung" autocomplete="off">
+<p class="admin-sr-only" role="status" data-admin-nav-result></p>
+</div>
+<?php foreach ($groups as $group => $entries): ?>
+<section class="admin-nav-group" data-admin-nav-group>
+<h2 class="admin-nav-label"><?= h($group) ?></h2>
 <ul>
-<?php foreach ($nav as $key => [$label, $url]): ?>
-<li><a href="<?= h($url) ?>"<?= $key === $active ? ' aria-current="page"' : '' ?>><?= adminNavIcon($nav[$key][2]) ?><span><?= h($label) ?></span></a></li>
+<?php foreach ($entries as $key => [$label, $url, $icon]): ?>
+<li data-admin-nav-entry data-search="<?= h($group . ' ' . $label . ' ' . adminNavDescription($key)) ?>"><a href="<?= h($url) ?>"<?= $key === $active ? ' aria-current="page"' : '' ?>><?= adminNavIcon($icon) ?><span><?= h($label) ?></span></a></li>
 <?php endforeach; ?>
 </ul>
+</section>
+<?php endforeach; ?>
 <?php $pluginLinks = \HybridCms\Plugins\adminNavLinks(); ?>
 <?php if ($pluginLinks !== []): ?>
-<p class="admin-nav-label">Erweiterungen</p>
+<section class="admin-nav-group" data-admin-nav-group>
+<h2 class="admin-nav-label">Installierte Erweiterungen</h2>
 <ul>
 <?php foreach ($pluginLinks as $link): ?>
-<li><a href="<?= h($link['url']) ?>" target="_blank" rel="noopener noreferrer"><?= adminNavIcon('plugins') ?><span><?= h($link['label']) ?></span></a></li>
+<li data-admin-nav-entry data-search="<?= h('Erweiterung ' . $link['label']) ?>"><a href="<?= h($link['url']) ?>" target="_blank" rel="noopener noreferrer"><?= adminNavIcon('plugins') ?><span><?= h($link['label']) ?></span></a></li>
 <?php endforeach; ?>
 </ul>
+</section>
 <?php endif; ?>
 </nav>
 <div class="admin-sidebar-footer">
 <a href="index.php" target="_blank" rel="noopener">Website ansehen <span aria-hidden="true">↗</span></a>
 </div>
 </aside>
+<div class="admin-nav-backdrop" data-admin-nav-backdrop hidden></div>
 <div class="admin-frame">
 <header class="admin-topbar">
-<button type="button" class="admin-menu-toggle" aria-expanded="false" aria-controls="admin-sidebar">
+<button type="button" class="admin-menu-toggle" aria-expanded="false" aria-controls="admin-sidebar" hidden>
 <span class="admin-menu-bars" aria-hidden="true"></span><span class="admin-sr-only">Menü öffnen</span>
 </button>
 <div class="admin-topbar-title"><strong><?= h($title) ?></strong><?php if ($subtitle !== null): ?><span><?= h($subtitle) ?></span><?php endif; ?></div>
 <div class="admin-topbar-actions">
+<?php if (isset($nav['inhalte'])): ?><a class="admin-topbar-add" href="admin.php?bereich=inhalte">+ Neuer Inhalt</a><?php endif; ?>
 <span class="admin-avatar" aria-hidden="true"><?= h(adminInitials($siteName)) ?></span>
 <form method="post" action="admin.php" class="admin-logout">
 <input type="hidden" name="csrf" value="<?= h(csrfToken()) ?>">
@@ -128,6 +243,9 @@ function adminShellStart(string $title, string $active, string $siteName, ?strin
 </div>
 </header>
 <main id="admin-main" class="admin-main" tabindex="-1">
+<?php if ($active !== 'uebersicht' && isset($nav['uebersicht'])): ?>
+<nav class="admin-breadcrumb" aria-label="Pfad"><a href="admin.php">Übersicht</a><span aria-hidden="true">›</span><span aria-current="location"><?= h($title) ?></span></nav>
+<?php endif; ?>
 <?php
 }
 
@@ -141,7 +259,7 @@ function adminShellEnd(): void
 </footer>
 </div>
 </div>
-<script defer src="assets/admin.js"></script>
+<script defer src="<?= h(adminAssetUrl('assets/admin.js')) ?>"></script>
 <?php if (function_exists('hybridCmsSiteAdminHead')) { echo hybridCmsSiteAdminHead(); } ?>
 </body>
 </html>

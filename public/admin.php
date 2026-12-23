@@ -11,6 +11,8 @@ require_once __DIR__ . '/../app/backup.php';
 require_once __DIR__ . '/../app/backup-resumable.php';
 require_once __DIR__ . '/../app/admin-layout.php';
 require_once __DIR__ . '/../app/admin-workspace.php';
+require_once __DIR__ . '/../app/admin-classic.php';
+require_once __DIR__ . '/../app/admin-content-update.php';
 require_once __DIR__ . '/../app/admin-structured.php';
 require_once __DIR__ . '/../app/admin-calculator.php';
 require_once __DIR__ . '/../app/admin-media.php';
@@ -425,6 +427,25 @@ try {
                     $error = $problem->getMessage();
                 }
             }
+        } elseif ($authenticated && \HybridCms\AdminContentUpdate\isAction($action)) {
+            try {
+                \HybridCms\AdminContentUpdate\handle($store, $action, $_POST, $_FILES);
+            } catch (\HybridCms\ContentUpdate\ContentUpdateException $problem) {
+                $_SESSION['content_update_problem'] = $problem->getMessage();
+            } catch (Throwable $problem) {
+                error_log('CMS content update action failed: ' . get_class($problem));
+                $_SESSION['content_update_problem'] =
+                    'Prüfung nicht möglich: Private Konfiguration, Speicher und Schreibrechte der Zwischenablage prüfen.';
+            }
+            redirect(\HybridCms\AdminContentUpdate\target());
+        } elseif ($action === 'duplicate' && $authenticated) {
+            try {
+                $id = adminDuplicateClassicContent($store, $_POST['content_id'] ?? null, $_POST['expected_version'] ?? null);
+                redirect('admin.php?bearbeiten=' . $id);
+            } catch (InvalidArgumentException $problem) {
+                http_response_code(422);
+                $error = $problem->getMessage();
+            }
         } elseif ($action === 'release-check' && $authenticated) {
             try {
                 $releaseHtml = starterText($_POST, 'release_html', 65536);
@@ -512,7 +533,7 @@ try {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= h('Anmelden · ' . $siteName) ?></title>
-<link rel="stylesheet" href="assets/admin.css">
+<link rel="stylesheet" href="<?= h(adminAssetUrl('assets/admin.css')) ?>">
 </head>
 <body class="admin-body">
 <main class="admin-login">
@@ -550,6 +571,7 @@ try {
         'sicherung' => ['Sicherung', 'Backups exportieren, prüfen und in einer leeren Instanz wiederherstellen.'],
         'erweiterungen' => ['Erweiterungen', 'Geprüfte Erweiterungen aus dem Katalog installieren, aktivieren und entfernen.'],
         'updates' => ['Updates', 'Die festgelegte Update-Quelle prüfen.'],
+        'inhaltsupdate' => ['Inhaltsupdates', 'Geprüfte Inhaltspakete prüfen und ausschließlich als Entwürfe übernehmen.'],
     ];
     [$sectionTitle, $sectionSubtitle] = $sectionTitles[$adminSection] ?? $sectionTitles['uebersicht'];
     adminShellStart($sectionTitle, $adminSection, $store->name(), $sectionSubtitle);
@@ -570,7 +592,7 @@ try {
         adminAlert($pluginNotice, 'success');
     }
     if ($adminSection === 'uebersicht') {
-        adminWorkspaceOverview();
+        adminWorkspaceOverview($_GET);
     }
     if ($adminSection === 'updates') {
         $checker = new \HybridCms\Update\UpdateChecker(dirname(__DIR__));
@@ -650,7 +672,17 @@ try {
 </section>
 <?php
     }
-    if ($adminSection === 'inhalte') {
+    if ($adminSection === 'inhaltsupdate') {
+        adminPageHeader('Inhaltsupdates', 'Neue Inhalte prüfen und als private Entwürfe übernehmen.');
+        \HybridCms\AdminContentUpdate\render();
+    }
+    $listOnly = !$isPost && $adminSection === 'inhalte' && ($_GET['ansicht'] ?? null) === 'liste'
+        && !array_key_exists('bearbeiten', $_GET);
+    if ($listOnly) {
+        adminPageHeader('Seiten, Beiträge und Projekte', 'Inhalte nach Typ, Status und Titel finden.',
+            '<a class="admin-button admin-button--primary" href="admin.php?bereich=inhalte#inhalt-bearbeiten">Neuer Entwurf</a>');
+        require dirname(__DIR__) . '/app/views/admin-content-list.php';
+    } elseif ($adminSection === 'inhalte') {
         $filter = filter_var($_GET['bearbeiten'] ?? null,FILTER_VALIDATE_INT);
         $item = false;
         if ($filter && $filter > 0) {
@@ -674,6 +706,8 @@ adminPageHeader(
     'Seiten, Beiträge und Projekte',
     'Klassische Inhalte mit geschützter Vorschau, Freigabecheck und vollständiger Fassungshistorie.',
     '<a class="admin-button admin-button--primary" href="admin.php?bereich=inhalte#inhalt-bearbeiten">Neuer Entwurf</a>'
+        . ' <a class="admin-button" href="admin.php?bereich=inhalte&amp;ansicht=liste#content-list-title">Alle Inhalte finden</a>'
+        . ' <a class="admin-button" href="admin.php?bereich=struktur">Strukturierte Inhalte</a>'
 );
 ?>
 <div class="admin-editor-layout">
@@ -759,21 +793,31 @@ if ($diffA !== false && $diffB !== false) {
 <section class="admin-card" aria-labelledby="inhalt-bearbeiten">
 <header class="admin-card-header"><h2 id="inhalt-bearbeiten"><?= $item['id'] ? 'Inhalt ändern' : 'Inhalt anlegen' ?></h2></header>
 <div class="admin-card-body">
-<nav class="admin-form-actions" aria-label="Im Editor springen">
+<nav class="admin-form-actions admin-editor-jump" aria-label="Im Editor springen">
     <a class="admin-button" href="#editor-stammdaten">Titel und Adresse</a>
     <a class="admin-button" href="#editor-body">Text</a>
     <a class="admin-button" href="#editor-bausteine">Bausteine und Medien</a>
+    <a class="admin-button" href="#editor-organisation">Themen und Seiten</a>
     <a class="admin-button" href="#editor-veroeffentlichung">Veröffentlichung</a>
     <a class="admin-button" href="#content-list-title">Alle Inhalte</a>
 </nav>
+<div class="admin-accordion-toolbar">
+<button type="button" class="admin-button" data-accordion-expand hidden>Alle Bereiche öffnen</button>
+<button type="button" class="admin-button" data-accordion-collapse hidden>Alle Bereiche schließen</button>
+</div>
 <form method="post" class="admin-form" id="content-editor" rel="noopener">
 <?php starter_action('save'); ?>
 <input type="hidden" name="id" value="<?= (int) $item['id'] ?>">
 <input type="hidden" name="version" value="<?= (int) $item['version'] ?>">
-<div class="admin-form-grid">
-<label class="admin-field admin-field--full"><span id="editor-stammdaten">Titel</span><input name="title" value="<?= h($item['title']) ?>" maxlength="180" required></label>
+<div class="admin-accordion" data-admin-accordion>
+<details open>
+<summary><span class="admin-accordion-step">1</span> Titel, Adresse und Kurztext</summary>
+<div class="admin-accordion-body"><div class="admin-form-grid">
+<label class="admin-field admin-field--full"><span id="editor-stammdaten">Titel</span><input name="title" id="editor-title" value="<?= h($item['title']) ?>" maxlength="180" required></label>
+<output class="admin-counter" for="editor-title" data-admin-counter="editor-title"></output>
 <label class="admin-field admin-field--full"><span>Adresse (Kleinbuchstaben, Zahlen und Bindestriche)</span><input name="slug" value="<?= h($item['slug']) ?>" maxlength="100" pattern="[a-z0-9]+(-[a-z0-9]+)*" required></label>
-<label class="admin-field admin-field--full"><span>Kurztext</span><textarea name="excerpt" rows="3" maxlength="1000"><?= h($item['excerpt']) ?></textarea></label>
+<label class="admin-field admin-field--full"><span>Kurztext</span><textarea name="excerpt" id="editor-excerpt" rows="3" maxlength="1000"><?= h($item['excerpt']) ?></textarea></label>
+<output class="admin-counter" for="editor-excerpt" data-admin-counter="editor-excerpt"></output>
 <label class="admin-field"><span>Textformat</span><select name="body_format" aria-describedby="editor-text-help">
 <option value="plain" <?= ($item['body_format'] ?? 'plain') === 'plain' ? 'selected' : '' ?>>Klartext</option>
 <option value="structured" <?= ($item['body_format'] ?? 'plain') === 'structured' ? 'selected' : '' ?>>Strukturierter Text</option>
@@ -783,8 +827,10 @@ if ($diffA !== false && $diffB !== false) {
 <option value="<?= $value ?>" <?= $item['type']===$value ? 'selected' : '' ?>><?= $label ?></option>
 <?php endforeach; ?>
 </select></label>
-<?php \HybridCms\ClassicTopics\renderEditor($item, \HybridCms\ClassicTopics\editorOptions($store)); ?>
-<?php \HybridCms\ClassicPages\renderEditor($item, \HybridCms\ClassicPages\editorOptions($store, (int)$item['id'])); ?>
+</div></div></details>
+<details id="editor-text" open>
+<summary><span class="admin-accordion-step">2</span> Text</summary>
+<div class="admin-accordion-body">
 <div class="admin-field admin-field--full">
 <details class="admin-details" id="editor-text-help"><summary>Formatierung, Bilder und Links</summary>
 <p class="admin-field-help">Strukturierter Text: <code># Abschnitt</code> (H2), <code>## Unterabschnitt</code> (H3),
@@ -795,7 +841,12 @@ Bilder als eigene Zeile: <code>![Beschreibung](assets/images/datei.png)</code> f
 </details>
 </div>
 <label class="admin-field admin-field--full"><span>Text</span><textarea class="admin-editor-body" id="editor-body" name="body" rows="16" maxlength="65536" aria-describedby="editor-text-help"><?= h($item['body']) ?></textarea></label>
-<fieldset id="editor-bausteine" class="admin-field admin-field--full" data-page-block-builder>
+<output class="admin-counter" for="editor-body" data-admin-counter="editor-body"></output>
+</div></details>
+<details id="editor-bausteine" open>
+<summary><span class="admin-accordion-step">3</span> Bausteine und Medien</summary>
+<div class="admin-accordion-body">
+<fieldset class="admin-field admin-field--full" data-page-block-builder>
 <legend>Funktionsbaustein: Frage und Antwort</legend>
 <p class="admin-field-help">Den Baustein im strukturierten Text einsetzen und danach wie gewohnt prüfen oder als Entwurf speichern.</p>
 <label class="admin-field"><span>Frage</span><input type="text" data-page-block-question maxlength="180"></label>
@@ -843,9 +894,26 @@ Bilder als eigene Zeile: <code>![Beschreibung](assets/images/datei.png)</code> f
 <p class="admin-field-help admin-field--full">Für die Medienauswahl zuerst <code>php bin/migrate-cms09.php</code> ausführen.</p>
 <?php endif; ?>
 </div>
+</details>
+<details id="editor-organisation" open>
+<summary><span class="admin-accordion-step">4</span> Themen und Seitenzuordnung</summary>
+<div class="admin-accordion-body">
+<?php \HybridCms\ClassicTopics\renderEditor($item, \HybridCms\ClassicTopics\editorOptions($store)); ?>
+<?php \HybridCms\ClassicPages\renderEditor($item, \HybridCms\ClassicPages\editorOptions($store, (int)$item['id'])); ?>
+</div></details></div>
+<div class="admin-action-bar" data-admin-action-bar>
 <?php $canPublishClassic = true; ?>
 <?php require dirname(__DIR__) . '/app/views/admin-classic-actions.php'; ?>
+<span class="admin-action-bar__status" data-admin-dirty-state data-dirty="0" role="status">Keine ungespeicherten Änderungen</span>
+</div>
 </form>
+<?php if ($savedItem !== null): ?>
+<form method="post" id="duplicate-editor" class="admin-form">
+<?php starter_action('duplicate'); ?>
+<input type="hidden" name="content_id" value="<?= (int)$savedItem['id'] ?>">
+<input type="hidden" name="expected_version" value="<?= (int)$savedItem['version'] ?>">
+</form>
+<?php endif; ?>
 </div>
 </section>
 </div>
@@ -862,6 +930,9 @@ Bilder als eigene Zeile: <code>![Beschreibung](assets/images/datei.png)</code> f
 <div class="admin-side-actions">
 <?php if ((int)($savedItem['published_version_id'] ?? 0) > 0): ?>
 <button class="admin-button admin-button--danger" form="content-editor" name="withdraw" value="1" data-confirm="Öffentliche Fassung zurücknehmen? Der Arbeitsentwurf bleibt erhalten.">Veröffentlichung zurücknehmen und als Entwurf speichern</button>
+<?php endif; ?>
+<?php if ($savedItem !== null): ?>
+<button class="admin-button" form="duplicate-editor" data-confirm="Die gespeicherte Arbeitsfassung als neuen privaten Entwurf duplizieren? Die öffentliche Fassung bleibt unverändert.">Als neuen Entwurf duplizieren</button>
 <?php endif; ?>
 </div>
 <p class="admin-field-help">Entwürfe bleiben privat. Erst „Veröffentlichen“ ersetzt die öffentliche Fassung.</p>

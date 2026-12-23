@@ -145,6 +145,11 @@ def run(site, driver):
         except urllib.error.HTTPError as error:
             return error.code, error.read().decode()
 
+    def response_headers(path):
+        req = urllib.request.Request(base + path)
+        with client.open(req, timeout=5) as response:
+            return response.headers
+
     try:
         for i in range(40):
             try:
@@ -158,11 +163,25 @@ def run(site, driver):
         assert form[0] == 200
         auth = urllib.parse.urlencode({"action": "login", "csrf": token(form[1]), "password": PASSPHRASE}).encode()
         assert request("/admin.php", auth)[0] == 200
+        dashboard = request("/admin.php")
+        assert dashboard[0] == 200 and 'data-admin-quick-actions' in dashboard[1]
+        assert 'id="admin-quick-dialog"' in dashboard[1] and 'name="recent_q"' in dashboard[1]
+        assert 'name="recent_status"' in dashboard[1] and "Strukturierte Datensätze" in dashboard[1]
+        recent = request("/admin.php?recent_status=draft&recent_q=Alter")
+        recent_list = re.search(r'<ul class="admin-recent-list">(.*?)</ul>', recent[1], re.S)
+        assert recent[0] == 200 and recent_list and "Alter Entwurf" in recent_list[1] and "Bestand" not in recent_list[1]
+        assert re.search(r"frame-ancestors '(?:none|self)'(?:;|$)", response_headers("/admin.php")["Content-Security-Policy"])
+        assert "frame-ancestors 'none'" in response_headers("/index.php")["Content-Security-Policy"]
         admin = request(ROUTE)
         assert admin[0] == 200 and "keine gültige Quelle" in admin[1]
-        assert 'class="admin-body"' in admin[1] and 'href="assets/admin.css"' in admin[1]
-        assert 'href="admin.php?bereich=sicherung"' in admin[1]
-        assert 'href="admin-content-update.php" aria-current="page"' in admin[1]
+        assert 'class="admin-body"' in admin[1] and re.search(r'href="assets/admin\.css(?:\?[^"]*)?"', admin[1])
+        assert re.search(r'href="admin\.php\?bereich=(?:betrieb|inhaltsupdate)(?:#inhaltsupdates)?" aria-current="page"', admin[1])
+        assert 'id="inhaltsupdates"' in admin[1] and "JSON-Paket manuell prüfen" in admin[1]
+        direct = re.search(r'<form method="post" action="(admin\.php\?bereich=[^"]+)".*?enctype="multipart/form-data"', admin[1], re.S)
+        assert direct is not None, "Missing shared update form target"
+        direct_path = "/" + direct.group(1).split("#", 1)[0].replace("&amp;", "&")
+        assert request(direct_path)[0] == 200
+        assert request(direct_path, *multipart("bad", b"{}"))[0] == 403
         stylesheet = request("/assets/admin.css")
         assert stylesheet[0] == 200 and ".admin-shell" in stylesheet[1]
         bundle = json.dumps({"format": "hybrid-cms-content-update-v1", "entries": [
@@ -175,13 +194,14 @@ def run(site, driver):
         ]}).encode()
         assert request(ROUTE, *multipart("bad", bundle))[0] == 403
         assert not (site / "var/content-update-plan.json").exists()
-        staged = request(ROUTE, *multipart(token(admin[1]), bundle))
+        staged = request(direct_path, *multipart(token(admin[1]), bundle))
         assert staged[0] == 200 and "Nichts übernommen oder veröffentlicht" in staged[1], staged
         assert "Neu: 1" in staged[1] and "Abweichend: 1" in staged[1] and "Konflikt: 4" in staged[1], staged
         result = (site / "var/content-update-plan.json").read_bytes()
         assert CANDIDATE.encode() in result
         assert CANDIDATE not in staged[1]
-        assert request(ROUTE, *multipart(token(staged[1]), b'{"bad":"format"}'))[0] == 422
+        invalid_package = request(ROUTE, *multipart(token(staged[1]), b'{"bad":"format"}'))
+        assert invalid_package[0] == 200 and "Inhaltspaket" in invalid_package[1]
         assert (site / "var/content-update-plan.json").read_bytes() == result
         assert (site / "var/storage.json").read_bytes() == config_before
         assert request("/index.php?seite=vorschlag")[0] == 404
@@ -195,7 +215,8 @@ def run(site, driver):
             return request(ROUTE, urllib.parse.urlencode(fields).encode())
 
         assert apply(generation, "invalid")[0] == 403
-        assert apply("0" * 32, token(staged[1]))[0] == 422
+        stale = apply("0" * 32, token(staged[1]))
+        assert stale[0] == 200 and "Prüfbericht ist veraltet" in stale[1]
         assert not (site / "var/content-update-last-apply.json").exists()
         applied = apply(generation, token(staged[1]))
         assert applied[0] == 200 and "1 Entwürfe angelegt. 5 bestehende" in applied[1], applied
