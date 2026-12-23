@@ -2802,7 +2802,10 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
 
     public function structuredItemBySlug(string $slug, bool $public): ?\HybridCms\Content\StructuredItem
     {
-        $row = $this->sqlStructuredRow('c.slug=?', [$slug], $public)[0] ?? null;
+        // Imported JSON histories may retain a public address distinct from a working draft.
+        $where = $public && $this->structuredVersioningReady()
+            ? $this->publicSlugExpression() . '=?' : 'c.slug=?';
+        $row = $this->sqlStructuredRow($where, [$slug], $public)[0] ?? null;
         return $row === null || $row['slug'] !== $slug ? null : \HybridCms\Content\StructuredItem::fromRow($row);
     }
 

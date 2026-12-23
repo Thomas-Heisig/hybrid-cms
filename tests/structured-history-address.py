@@ -46,7 +46,29 @@ $wrong = $working;
 $wrong[0]['published_version_id'] = $draftId;
 $check($wrong, $versions, false, 'draft is not a valid public pointer');
 $check($working, $mutate($versions, 2, 'body', 'WRONG_CURRENT_REVISION'), false, 'current revision must match working row');
-echo "PASS history identity and malformed pin checks\n";
+// Clone another working draft with an otherwise valid second pin that claims A's address.
+$other = $working[0];
+$other['id'] = 2;
+$other['slug'] = 'andere-arbeitsfassung';
+$other['published_version_id'] = 3;
+$cloned = $versions;
+foreach ($versions as $revision) {
+    $number = (int)$revision['version_number'];
+    $revision['id'] = $number + 2;
+    $revision['content_id'] = 2;
+    $encoded = is_string($revision['snapshot']);
+    $body = $encoded ? json_decode($revision['snapshot'], true, 64, JSON_THROW_ON_ERROR) : $revision['snapshot'];
+    $body['id'] = 2;
+    if ($number === 2) { $body['slug'] = 'andere-arbeitsfassung'; }
+    $revision['snapshot'] = $encoded ? json_encode($body, JSON_THROW_ON_ERROR) : $body;
+    $cloned[] = $revision;
+}
+$collision = [];
+HybridCms\Backup\validateStructuredRevisions([...$working, $other], $relations, $cloned, $collision);
+if (!str_contains(json_encode($collision, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), 'Öffentliche strukturierte Adresse ist mehrfach belegt.')) {
+    throw new LogicException('Duplicate pinned historical address not rejected');
+}
+echo "PASS history identity, malformed pin and duplicate public slug checks\n";
 """
 
 VERIFY = r"""
@@ -83,19 +105,20 @@ def prepare(path, env, php, backend):
 
 def case(backend):
     php = os.environ.get("PHP", "php")
+    source_env = fixture_environment("json")
     env = fixture_environment(backend)
     with tempfile.TemporaryDirectory(prefix="structured-slug-history-") as work:
         root = Path(work)
         origin, target = root / "origin", root / "target"
-        prepare(origin, env, php, backend)
+        prepare(origin, source_env, php, "json")
         prepare(target, env, php, backend)
-        cli(origin, env, php, ["-r", SEED])
-        cli(origin, env, php, ["-r", VERIFY])
+        cli(origin, source_env, php, ["-r", SEED])
+        cli(origin, source_env, php, ["-r", VERIFY])
         backup = root / "backup.json"
-        cli(origin, env, php, ["bin/export-backup.php", str(backup)])
+        cli(origin, source_env, php, ["bin/export-backup.php", str(backup)])
         cli(target, env, php, ["bin/import-backup.php", str(backup), "--confirm-empty-target"])
         cli(target, env, php, ["-r", VERIFY])
-        print(f"PASS historical structured slug and pinned public revision backup: {backend}")
+        print(f"PASS historical structured slug and pinned public revision backup: json -> {backend}")
 
 if __name__ == "__main__":
     for driver in ("json", "sqlite"):
