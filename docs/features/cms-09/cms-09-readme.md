@@ -201,10 +201,14 @@ nicht auf die frühere öffentliche Datei ausgewichen. Der Adapter ist keine
 Datei-Migration und ersetzt nicht das Entfernen alter öffentlicher Kopien.
 
 Optionale Archivzuordnungen und Bildnachweise bleiben in Sicherungen erhalten.
-Sie weisen keine Nutzungsrechte nach: Ungeprüfte Rechte erlauben weder die
-Veröffentlichung noch die Wiederherstellung eines entsprechend als
-veröffentlicht markierten Mediums. Vor einer tatsächlichen Übernahme müssen
-Urheberschaft und Nutzungsrechte am Original geprüft sein.
+Sie weisen keine Nutzungsrechte nach: Ungeprüfte Rechte erlauben keine öffentliche Auslieferung, auch wenn ein
+älterer importierter Datensatz noch den Status „veröffentlicht“ trägt.
+Solche Alteinträge bleiben in der geschützten Redaktion und in Sicherungen
+bearbeitbar, können als Entwurf zurückgezogen werden und werden erst nach
+der regulären Rechteprüfung öffentlich. Unvollständige Angaben können in
+Entwürfen gespeichert werden; Veröffentlichung bleibt bis zur vollständigen
+Prüfung gesperrt. Vor einer tatsächlichen Übernahme müssen Urheberschaft
+und Nutzungsrechte am Original geprüft sein.
 
 
 ## Private Aufnahmeangaben und öffentliche Bilddateien

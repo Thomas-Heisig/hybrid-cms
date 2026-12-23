@@ -136,12 +136,19 @@ function items(StarterStorage $store, bool $includeDeleted = false): array
     return array_values($items);
 }
 
+/** A legacy publication flag alone is never permission to serve a file. */
+function publiclyAvailable(array $item): bool
+{
+    return !($item['deleted'] ?? false) && \HybridCms\Content\isPubliclyVisible($item)
+        && !unresolvedArchiveRights($item['creator'], $item['license']);
+}
+
 function item(StarterStorage $store, int $id, bool $publicOnly = false): ?array
 {
     if ($id < 1) { return null; }
     foreach (state($store)['items'] as $candidate) {
         if ($candidate['id'] === $id && !($candidate['deleted'] ?? false) &&
-            (!$publicOnly || \HybridCms\Content\isPubliclyVisible($candidate))) {
+            (!$publicOnly || publiclyAvailable($candidate))) {
             return $candidate;
         }
     }
@@ -276,9 +283,8 @@ function validateItem(array $item): void
          trim($item['creator']) === '' || trim($item['license']) === '')) {
         throw new StorageException('CMS-09-Bildmetadaten sind unvollständig.');
     }
-    if ($item['status'] === 'published' && unresolvedArchiveRights($item['creator'], $item['license'])) {
-        throw new StorageException('Ein Archivmedium mit ungeprüften Rechten darf nicht veröffentlicht sein.');
-    }
+    // Imported legacy publication flags must remain repairable in the private
+    // library. The public projection and every new publication enforce rights.
     safeRelativePath($item['path']);
     if ($image && array_diff(array_keys(VARIANT_LIMITS), array_keys($item['variants'])) !== []) {
         throw new StorageException('CMS-09-Bildvarianten fehlen.');
@@ -738,14 +744,13 @@ function postedPresentationFields(array $post): array
 
 function applyMediaEdits(array $item, array $post): array
 {
-    $image = str_starts_with($item['mimeType'], 'image/');
     foreach (['alt_text'=>['altText','Alt-Text',500], 'creator'=>['creator','Urheber',180],
         'license'=>['license','Nutzungsrecht',240]] as $key => [$field, $label, $maximum]) {
         if (in_array($key, ['creator', 'license'], true) && isset($post[$key . '_choice']) && $post[$key . '_choice'] !== '') {
             $post[$key] = $post[$key . '_choice'];
         }
         if (array_key_exists($key, $post)) {
-            $item[$field] = validateText($post[$key], $label, $maximum, $image);
+            $item[$field] = validateText($post[$key], $label, $maximum, false);
         }
     }
     return array_replace($item, postedPresentationFields($post));
@@ -1085,7 +1090,7 @@ function history(StarterStorage $store, int $id): array
 
 function fileFor(StarterStorage $store, array $item, string $variant, bool $allowDraft = false): ?array
 {
-    if (($item['deleted'] ?? false) || (!$allowDraft && !\HybridCms\Content\isPubliclyVisible($item))) { return null; }
+    if (($item['deleted'] ?? false) || (!$allowDraft && !publiclyAvailable($item))) { return null; }
     $mime = $item['mimeType'];
     if ($variant === 'original') {
         $path = $item['path'];
