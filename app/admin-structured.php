@@ -99,11 +99,18 @@ function mutate(StarterStorage $store, string $action, array $post, array &$atte
     if ($action === 'save-structured') {
         $draft = submittedDraft($post);
         $draft['chronology_form'] = submittedStructuredBlock($post, 'chronology_', \HybridCms\Chronology\FIELDS);
-        if ($id > 0 && !array_key_exists('chronology_subject', $post)) {
+        // Older forms omit newly introduced metadata. Preserve it only from
+        // the exact draft revision being edited; never use a newer snapshot.
+        $missingChronologyFields = array_filter(['subject','verification'],
+            static fn(string $field): bool => !array_key_exists('chronology_' . $field, $post));
+        if ($id > 0 && $missingChronologyFields !== []) {
             $current = $store->structuredItem($id, false);
             if ($current !== null && $current->version === $expected) {
                 $currentMeta = \HybridCms\Chronology\readable($current->body)['meta'];
-                $draft['chronology_form']['subject'] = $currentMeta['subject'] ?? '';
+                $defaults = \HybridCms\Chronology\defaultFields();
+                foreach ($missingChronologyFields as $field) {
+                    $draft['chronology_form'][$field] = $currentMeta[$field] ?? $defaults[$field];
+                }
             }
         }
         $draft['research_form'] = submittedStructuredBlock($post, 'research_', \HybridCms\Research\FIELDS);
@@ -314,6 +321,9 @@ function compareFields(array $a, array $b): array
         if ($field === 'kind') {
             $before = \HybridCms\Chronology\KINDS[$before] ?? '';
             $after = \HybridCms\Chronology\KINDS[$after] ?? '';
+        } elseif ($field === 'verification') {
+            $before = \HybridCms\Chronology\VERIFICATION_STATUSES[$before] ?? '';
+            $after = \HybridCms\Chronology\VERIFICATION_STATUSES[$after] ?? '';
         }
         if ($before !== $after) { $changes[$label] = [$before, $after]; }
     }
