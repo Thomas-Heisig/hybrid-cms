@@ -24,7 +24,7 @@ RUNTIME = (
     "app/local-image-paths.php",
     "app/storage.php", "app/media-storage.php", "app/media.php", "app/library.php",
     "app/relations.php", "app/plugins.php", "app/design-presets.php", "app/design-expert.php",
-    "app/views/design-expert-css.php", "app/starter.php", "app/preview.php", "app/contact-inbox.php",
+    "app/views/design-expert-css.php", "app/starter.php", "app/preview.php", "app/contact-inbox.php", "app/article-feedback.php",
     "app/versions.php", "app/classic-topics.php", "app/classic-pages.php", "app/classic-metadata.php", "app/diff.php", "app/redirects.php",
     "public/index.php", "public/preview.php", "public/structured.php", "public/topics.php",
     *(f"public/{css}" for css in CSS),
