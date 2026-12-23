@@ -162,7 +162,7 @@ def run(php, backend):
             ],
         }
         candidate_path.write_text(json.dumps(candidate), encoding="utf-8")
-        crash = subprocess.run([php, "-r", """
+        crash = subprocess.run([php, "-r", r"""
 require 'app/atomic-program-package.php';
 $data = json_decode(file_get_contents($argv[1]), true, 32, JSON_THROW_ON_ERROR);
 $package = new \HybridCms\Update\AtomicProgramPackage(getcwd(), getcwd().'/var',
@@ -180,7 +180,7 @@ $package->apply(static fn(): array => $data, $plan['fingerprint']);
         verify(before)
 
         # Exceptions after a real replacement trigger automatic rollback without waiting for an operator.
-        failure = subprocess.run([php, "-r", """
+        failure = subprocess.run([php, "-r", r"""
 require 'app/atomic-program-package.php';
 $data = json_decode(file_get_contents($argv[1]), true, 32, JSON_THROW_ON_ERROR);
 $package = new \HybridCms\Update\AtomicProgramPackage(getcwd(), getcwd().'/var',
