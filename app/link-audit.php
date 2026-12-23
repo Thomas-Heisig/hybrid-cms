@@ -139,6 +139,8 @@ function inventory(StarterStorage $store): array
             $cursor = $id;
             $page = $store->publicPage($entry['slug']);
             if ($page === null) { continue; }
+            // A site may retire a native page URL while keeping its source for editorial history.
+            if (\function_exists('hybridCmsSiteLinkAuditClassicSource') && !\hybridCmsSiteLinkAuditClassicSource($page)) { continue; }
             if (!$append(source(Redirects\newPathForSlug($page['slug']), static fn() => classicMarkup($page)))) {
                 break 2;
             }
