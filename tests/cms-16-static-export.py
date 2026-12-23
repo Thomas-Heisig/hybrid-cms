@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
 """Production export regression; real PHP public projection, synthetic data only."""
 import argparse
+import os
 import runpy
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+from unittest.mock import patch
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit
 from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
+fixture_env = runpy.run_path(str(ROOT / "tests/content-relations.py"))["fixture_env"]
 BASE = "https://example.test/unter/pfad/"
 PRIVATE = ("PRIVATE_FIXTURE", "DRAFT_FIXTURE", "CMS03_WITHDRAWN_FIXTURE",
            "PRIVATE_STORAGE_SECRET", "TMP_CLOSURE_NOT_FOR_STATIC_DEMO")
@@ -38,6 +41,24 @@ $store->save(0, 1, [
     'excerpt'=>'Freigabe eines Bildes und eines lokalen Links.',
     'body_format'=>'structured','body'=>"[Öffentlicher Beitrag](index.php?seite=erste-inhalte)\n\n![Bild](assets/images/beispiel.png)\n\n![Freigegebenes Bild](media:$id)\n\n[Dokument](media:$publicPdf)"
 ]);
+"""
+# Hash every application table in the disposable schema, with stable row order.
+# Never emit the database contents or credentials, even when a test fails.
+SQL_SNAPSHOT = r"""<?php
+require_once __DIR__ . '/app/storage.php';
+$pdo = starterMysqlConnect(starterMysqlTarget());
+$tables = array_column($pdo->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")->fetchAll(PDO::FETCH_NUM), 0);
+sort($tables, SORT_STRING);
+if ($tables === []) { throw new RuntimeException('Leere Testdatenbank.'); }
+$hash = hash_init('sha256');
+foreach ($tables as $table) {
+    if (!preg_match('/\\A[a-z0-9_]+\\z/D', $table)) { throw new RuntimeException('Unerwartete Testtabelle.'); }
+    $rows = $pdo->query('SELECT * FROM `' . $table . '`')->fetchAll(PDO::FETCH_ASSOC);
+    $encoded = array_map(static fn(array $row): string => json_encode($row, JSON_THROW_ON_ERROR), $rows);
+    sort($encoded, SORT_STRING);
+    hash_update($hash, json_encode([$table, $encoded], JSON_THROW_ON_ERROR));
+}
+echo hash_final($hash);
 """
 PNG = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c63606060f80f0001040100a9e3dc0b0000000049454e44ae426082")
 
@@ -74,21 +95,48 @@ class Document(HTMLParser):
             self.og.append(attrs["content"])
 
 
+def backend_environment(backend):
+    if backend != "mariadb":
+        return fixture_env(backend)
+    # This fixture provisions tables: refuse every target except the isolated CI
+    # loopback container. starterSetup separately requires an empty schema.
+    if (os.environ.get("HYBRID_CMS_TEST_DATABASE") != "ephemeral-mariadb"
+            or os.environ.get("CMS_DB_HOST") != "127.0.0.1"
+            or os.environ.get("CMS_DB_NAME") != "hybrid_cms_ci"
+            or os.environ.get("CMS_DB_USER") != "hybrid_cms_ci"
+            or not os.environ.get("CMS_DB_PORT", "").isdigit()
+            or not 1 <= int(os.environ["CMS_DB_PORT"]) <= 65535
+            or not os.environ.get("CMS_DB_PASSWORD")):
+        raise RuntimeError("Only a disposable loopback MariaDB fixture is allowed.")
+    return fixture_env("mysql")
+
+
+def storage_snapshot(site, backend, env):
+    if backend == "mariadb":
+        digest = run("php", str(site / "snapshot.php"), cwd=site, env=env).stdout
+        assert len(digest) == 64 and all(char in "0123456789abcdef" for char in digest)
+        return digest
+    storage_file = site / ("var/content.json" if backend == "json" else "var/site.sqlite")
+    return storage_file.read_bytes()
+
+
 def test(root, backend):
+    env = backend_environment(backend)
     site = root / "site"
     for folder in ("app","bin","public","config","demo"):
         shutil.copytree(ROOT / folder, site / folder)
     (site / "var").mkdir()
     (site / ".synthetic-demo").touch()
     seed = site / "demo/seed.php"
-    if backend == "sqlite":
+    if backend != "json":
         content = seed.read_text()
         assert "starterSetup('Hybrid CMS · Demo','json');" in content
-        content = content.replace("starterSetup('Hybrid CMS · Demo','json');", "starterSetup('Hybrid CMS · Demo','sqlite');")
+        driver = "mysql" if backend == "mariadb" else backend
+        content = content.replace("starterSetup('Hybrid CMS · Demo','json');", f"starterSetup('Hybrid CMS · Demo','{driver}');")
         # Only the existing JSON demo's final normalization is backend-specific.
         content = content.split("// The catalogue orders public snapshots")[0]
         seed.write_text(content)
-    run("php", str(seed), str(site), cwd=site)
+    run("php", str(seed), str(site), cwd=site, env=env)
     (site / "var/private.txt").write_text("PRIVATE_STORAGE_SECRET")
     # Contact may be enabled in the live CMS: messages and entrypoints stay private/not exported.
     (site / "var/contact-settings.json").write_text('{"schema":1,"enabled":true}')
@@ -97,21 +145,25 @@ def test(root, backend):
     # Use PHP-GD to create a valid fixture rather than relying on platform PNG encoders.
     image_dir = site / "public/assets/images"
     image_dir.mkdir(exist_ok=True)
-    run("php", "-r", 'imagepng(imagecreatetruecolor(1,1), $argv[1]);', str(image_dir / "beispiel.png"))
+    run("php", "-r", 'imagepng(imagecreatetruecolor(1,1), $argv[1]);', str(image_dir / "beispiel.png"), env=env)
     (image_dir / "unreferenziert.png").write_bytes(PNG)
     (site / "fixture.php").write_text(FIXTURE)
-    run("php", str(site / "fixture.php"), cwd=site)
-    storage_file = site / ("var/content.json" if backend == "json" else "var/site.sqlite")
-    snapshot = storage_file.read_bytes()
+    run("php", str(site / "fixture.php"), cwd=site, env=env)
+    if backend == "mariadb":
+        (site / "snapshot.php").write_text(SQL_SNAPSHOT)
+    snapshot = storage_snapshot(site, backend, env)
     exported = []
     for name in ("first", "second"):
         target = root / name
-        run("python3", str(site / "bin/export-static.py"), "--output", str(target), "--public-base-url", BASE, cwd=site)
+        run("python3", str(site / "bin/export-static.py"), "--output", str(target), "--public-base-url", BASE, cwd=site, env=env)
         files = {path.relative_to(target).as_posix():path.read_bytes() for path in target.rglob("*") if path.is_file()}
         exported.append(files)
     assert exported[0] == exported[1], "Different files across identical builds."
     files = exported[0]
-    assert storage_file.read_bytes() == snapshot
+    if backend == "mariadb":
+        secret = env["CMS_DB_PASSWORD"].encode()
+        assert all(secret not in data for data in files.values()), "SQL credentials in output."
+    assert storage_snapshot(site, backend, env) == snapshot, "Export changed the source datastore."
     assert "seite-medien-freigabe.html" in files
     assert "assets/images/beispiel.png" in files
     assert "media/1-medium.png" in files
@@ -148,16 +200,24 @@ def test(root, backend):
     loc = "{http://www.sitemaps.org/schemas/sitemap/0.9}url/{http://www.sitemaps.org/schemas/sitemap/0.9}loc"
     assert [entry.text for entry in sitemap.findall(loc)] == [BASE if name == "index.html" else BASE+name for name in pages]
     assert files["robots.txt"].endswith((BASE+"sitemap.xml\n").encode())
-    run("python3", str(site / "bin/export-static.py"), "--output", str(root / "first"), "--public-base-url", BASE, cwd=site, expected=1)
-    run("python3", str(site / "bin/export-static.py"), "--output", str(root / "bad"), "--public-base-url", "http://example.test/", cwd=site, expected=1)
+    run("python3", str(site / "bin/export-static.py"), "--output", str(root / "first"), "--public-base-url", BASE, cwd=site, env=env, expected=1)
+    run("python3", str(site / "bin/export-static.py"), "--output", str(root / "bad"), "--public-base-url", "http://example.test/", cwd=site, env=env, expected=1)
     assert not (root / "bad").exists()
     # An output within the installation can never overwrite data or be publicly served accidentally.
-    run("python3", str(site / "bin/export-static.py"), "--output", str(site / "public/exports"), "--public-base-url", BASE, cwd=site, expected=1)
+    run("python3", str(site / "bin/export-static.py"), "--output", str(site / "public/exports"), "--public-base-url", BASE, cwd=site, env=env, expected=1)
     assert not (site / "public/exports").exists()
     print("CMS-16: deterministic projection, no private data, same-site links, media allowlist and fresh output verified.")
 
 
 def python_only(root):
+    # A missing or wrongly configured disposable DB must never cause DB setup.
+    with patch.dict(os.environ, {}, clear=True):
+        try:
+            backend_environment("mariadb")
+        except RuntimeError:
+            pass
+        else:
+            raise AssertionError("Unsafe MariaDB fixture target accepted.")
     functions = runpy.run_path(str(ROOT / "bin/export-static.py"))
     pages = functions["public_routes"]({
         "classic":["eins"], "topics":["thema"], "structured":["detail"],
@@ -197,7 +257,7 @@ def python_only(root):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--python-only", action="store_true")
-    parser.add_argument("--backend", choices=("json","sqlite"), default="json")
+    parser.add_argument("--backend", choices=("json","sqlite","mariadb"), default="json")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="cms16-") as directory:
         python_only(Path(directory))
