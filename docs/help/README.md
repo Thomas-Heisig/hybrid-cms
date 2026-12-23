@@ -5,6 +5,7 @@
 - [Manuelle Freigabecheckliste](freigabecheck.md)
 - [Redaktioneller Leitfaden mit bebilderten Bedienwegen](redaktion.md)
 - [Inhalte finden und Websites überblicken](redaktionsbereiche-und-portfolio.md)
+- [Öffentliche Links und Weiterleitungen prüfen](../features/querschnitt/q-03-linkpruefung.md)
 - [Fehlerdiagnose und Support](fehlerdiagnose.md)
 - [Beitragsleitfaden](beitragen.md)
 
