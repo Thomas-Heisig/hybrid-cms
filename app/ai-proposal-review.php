@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace HybridCms\ProposalReview;
 
+require_once __DIR__ . '/editorial-access.php';
+
 use InvalidArgumentException;
 use StarterStorage;
 
@@ -25,7 +27,7 @@ function accessContext(StarterStorage $store, bool $owner): ?array
             : null;
     }
     if (!function_exists('hybridCmsSiteProposalContext')) {
-        return null;
+        return \HybridCms\EditorialAccess\proposalContext($store);
     }
     $context = \hybridCmsSiteProposalContext($store);
     if (!is_array($context)) {

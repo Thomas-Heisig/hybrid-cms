@@ -6,6 +6,7 @@ require_once __DIR__ . '/../app/admin-layout.php';
 require_once __DIR__ . '/../app/ai-proposal-review.php';
 
 use HybridCms\ProposalReview\ProposalReviewException;
+use HybridCms\EditorialAccess\EditorialInputException;
 use const HybridCms\ProposalReview\SESSION_KEY;
 use function HybridCms\ProposalReview\accept;
 use function HybridCms\ProposalReview\accessContext;
@@ -35,6 +36,11 @@ function proposalRouteMethod(): string
     return $method;
 }
 
+function proposalDestination(array $context, int $id): string
+{
+    return (($context['mode'] ?? null) === 'neutral-role' ? 'editor-access.php?entwurf=' : 'admin.php?bearbeiten=') . $id;
+}
+
 /** An audit failure cannot undo the native draft write; report its ID without offering a second acceptance. */
 function proposalPost(StarterStorage $store, ?array $review, array $context): ?int
 {
@@ -50,18 +56,22 @@ function proposalPost(StarterStorage $store, ?array $review, array $context): ?i
         redirect('admin-ai-proposal.php');
     }
     if ($action === 'accept' && $review !== null) {
-        $id = accept($store, $review, $_POST['review_token'] ?? null,
-            $_POST['confirm'] ?? null, $context['actor']);
+        $save = static fn(): int => accept($store,$review,$_POST['review_token'] ?? null,
+            $_POST['confirm'] ?? null,$context['actor']);
+        $id = ($context['mode'] ?? null) === 'neutral-role'
+            ? \HybridCms\EditorialAccess\withEditor($store,$context,$save) : $save();
         unset($_SESSION[SESSION_KEY]);
-        if (function_exists('hybridCmsSiteProposalAudit')) {
-            try {
-                hybridCmsSiteProposalAudit($store, $id, $review['proposal']['slug'], $context['actor']);
-            } catch (Throwable $error) {
-                error_log('CMS-19 draft audit failed: ' . get_class($error));
-                return $id;
+        try {
+            if (function_exists('hybridCmsSiteProposalAudit')) {
+                hybridCmsSiteProposalAudit($store,$id,$review['proposal']['slug'],$context['actor']);
+            } else {
+                \HybridCms\EditorialAccess\recordDraft($store,$id,$review['proposal']['slug'],$context);
             }
+        } catch (Throwable $error) {
+            error_log('CMS-19 draft audit failed: ' . get_class($error));
+            return $id;
         }
-        redirect('admin.php?bearbeiten=' . $id);
+        redirect(proposalDestination($context,$id));
     }
     throw new ProposalReviewException('Die Aktion ist ungültig oder die Prüfung ist abgelaufen. Bitte erneut vorbereiten.');
 }
@@ -172,28 +182,46 @@ try {
                 $review = null;
                 $problem = 'Der private Entwurf wurde gespeichert, aber der zusätzliche Audit-Eintrag konnte nicht geschrieben werden.';
             }
-        } catch (ProposalReviewException | StorageValidationException $error) {
+        } catch (ProposalReviewException | StorageValidationException | EditorialInputException $error) {
             http_response_code(422);
             $problem = $error->getMessage();
             $review = currentReview($_SESSION[SESSION_KEY] ?? null, $credential, time());
         }
     }
     $values = proposalFormValues($review, $problem !== '' && ($_POST['action'] ?? null) === 'review');
-    adminShellStart('KI- und Redaktionsvorschläge', 'ki', $store->name());
-    adminPageHeader('KI- und Redaktionsvorschläge', 'Private Vorschläge mit nachvollziehbarer Herkunft und Quellen.',
-        '<a class="admin-button" href="admin.php?bereich=inhalte">Zur Redaktion</a>');
+    $neutralEditor = ($context['mode'] ?? null) === 'neutral-role';
+    if ($neutralEditor) {
+        \HybridCms\EditorialAccess\shellStart('KI- und Redaktionsvorschläge');
+    } else {
+        adminShellStart('KI- und Redaktionsvorschläge', 'ki', $store->name());
+    }
+    $actions = $neutralEditor ? '<a class="admin-button" href="editor-access.php">Zur Redaktion</a>'
+        : '<a class="admin-button" href="admin.php?bereich=inhalte">Zur Redaktion</a>';
+    if ($authenticated && \HybridCms\EditorialAccess\neutralAvailable()) {
+        $actions .= '<a class="admin-button" href="admin-roles.php">Lokale Zugänge und Audit</a>';
+    }
+    adminPageHeader('KI- und Redaktionsvorschläge', 'Private Vorschläge mit nachvollziehbarer Herkunft und Quellen.', $actions);
     if ($problem !== '') {
         adminAlert($problem);
     }
     if ($auditFailedId !== null) {
-        echo '<p><a href="admin.php?bearbeiten=' . (int)$auditFailedId . '">Gespeicherten Entwurf öffnen</a></p>';
+        if ($neutralEditor) {
+            echo '<p>Entwurfskennung ' . (int)$auditFailedId . '; die Administration kann die gespeicherte Fassung öffnen. '
+                . '<a href="editor-access.php">Zum Redaktionsarbeitsplatz</a></p>';
+        } else {
+            echo '<p><a href="' . h(proposalDestination($context,$auditFailedId)) . '">Gespeicherten Entwurf öffnen</a></p>';
+        }
     } else {
         if ($review !== null) {
             proposalRenderReview($review);
         }
         proposalRenderForm($values);
     }
-    adminShellEnd();
+    if ($neutralEditor) {
+        \HybridCms\EditorialAccess\shellEnd();
+    } else {
+        adminShellEnd();
+    }
 } catch (Throwable $error) {
     // Never log the input or proposal content.
     error_log('CMS-19 request failed: ' . get_class($error));
