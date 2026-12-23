@@ -114,7 +114,10 @@ insist(str_contains($editorialLive, '20.12.2026')
     && str_contains($editorialLive, '28.12.2026'), 'Show escaped editorial details and planned closure.');
 $editorialArchive = renderArchive($editorial);
 insist(str_contains($editorialArchive, '20.12.2026') && str_contains($editorialArchive, 'Öffentliche Vertretung')
-    && str_contains($editorialArchive, 'dazwischen geschlossen'), 'Export stable editorial details and split plan.');
+    && str_contains($editorialArchive, 'dazwischen geschlossen')
+    && str_contains($editorialArchive, '<h2>Reguläre Öffnungszeiten</h2>')
+    && str_contains($editorialArchive, 'Ortszeit (Europe/Berlin)')
+    && substr_count($editorialArchive, '<dt>') === 7, 'Export stable editorial details and accessible split plan with timezone.');
 foreach (['Jetzt geöffnet', 'Jetzt geschlossen', 'aria-current="date"', 'Ersatztermin', '28.12.2026'] as $dynamic) {
     insist(!str_contains($editorialArchive, $dynamic), 'Do not freeze dynamic status, notices, or closures.');
 }

@@ -309,7 +309,8 @@ function renderArchive(array $settings): string
 {
     $config = normalize($settings);
     return '<section class="opening-hours opening-hours-archive" aria-label="Reguläre Öffnungszeiten">'
-        . '<p>Archivstand: Aktuelle Hinweise und Ausnahmen bitte auf der Website prüfen.</p>'
+        . '<h2>Reguläre Öffnungszeiten</h2>'
+        . '<p>Ortszeit (' . escape($config['timezone']) . '). Archivstand: Aktuelle Hinweise und Ausnahmen bei der zuständigen Stelle prüfen.</p>'
         . renderWeek($config, ['weekday' => ''])
         . renderEditorialDetails($config)
         . '</section>';
