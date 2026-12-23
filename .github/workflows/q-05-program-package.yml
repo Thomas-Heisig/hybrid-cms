@@ -14,6 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         backend: [json, sqlite]
+        profile: [v1, v2]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -27,4 +28,4 @@ jobs:
         run: node --test tests/program-release-preview.test.cjs
       - env:
           HYBRID_CMS_TEST_CHECK_OWNER: "1"
-        run: python3 tests/program-package.py --backend "${{ matrix.backend }}"
+        run: python3 tests/program-package.py --backend "${{ matrix.backend }}" --profile "${{ matrix.profile }}"
