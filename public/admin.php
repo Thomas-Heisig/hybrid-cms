@@ -649,7 +649,9 @@ try {
 <?php if ($updateResult !== null && $updateResult['status'] === 'success' && isset($updateResult['backup_id'])): ?>
 <p role="status"><?= h($updateResult['summary']) ?> Rücknahme-ID: <code><?= h($updateResult['backup_id']) ?></code></p>
 <?php endif; ?>
-<?php if (($patchStatus['state'] ?? null) === 'patched'): ?>
+<?php if (($patchStatus['state'] ?? null) === 'package-active'): ?>
+<p role="status">Mehrdatei-Programmkorrektur aktiv. Die sichere Offline-Rücknahme und den Dateistatus bitte in der Kommandozeile mit <code>php bin/program-package.php --status</code> prüfen. Einzeldatei-Korrekturen bleiben gesperrt.</p>
+<?php elseif (($patchStatus['state'] ?? null) === 'patched'): ?>
 <p role="status">Programmkorrektur aktiv: <code><?= h($patchStatus['path']) ?></code> · <code><?= h($patchStatus['commit']) ?></code>.</p>
 <form method="post" class="admin-form" action="admin.php?bereich=updates">
 <?php starter_action('rollback-core-patch'); ?>

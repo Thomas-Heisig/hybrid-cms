@@ -138,6 +138,7 @@ echo starterStorage()->save(0,1,['title'=>'Ordinary draft','slug'=>'ordinary-hid
             check(not state_file.exists(), "Unauthenticated request initialized role store")
             owner = Browser(origin)
             owner.sign_in(owner_password)
+            check('href="admin-roles.php"' in owner.request("admin.php")[1],"Owner role navigation missing")
             check(owner_post(owner,"enable")[0] == 422, "Unconfirmed activation accepted")
             check(not state_file.exists(),"Unconfirmed activation wrote state")
             check(owner.request(OWNER_ROUTE,{"csrf":"invalid","action":"enable","confirm":"1"})[0] == 403,
@@ -172,6 +173,17 @@ echo starterStorage()->save(0,1,['title'=>'Ordinary draft','slug'=>'ordinary-hid
                 login(known_browser,"editor-two",passwords["editor-two"])
                 check(known_browser.request(LOGIN_ROUTE,{"action":"logout","csrf":get_csrf(known_browser.request(LOGIN_ROUTE))})[0] == 303,
                       "Known login could not log out")
+            slot_paths = [site / f"var/cms-editorial-verify-known-{index}.lock" for index in (1,2)]
+            with slot_paths[0].open("a+b") as slot_one, slot_paths[1].open("a+b") as slot_two:
+                fcntl.flock(slot_one,fcntl.LOCK_EX | fcntl.LOCK_NB)
+                fcntl.flock(slot_two,fcntl.LOCK_EX | fcntl.LOCK_NB)
+                before = role_state(site)["failed_count"]
+                login(Browser(origin),"editor-two",passwords["editor-two"],403)
+                check(role_state(site)["failed_count"] == before,"Saturated known verification changed counters")
+            known_browser = Browser(origin)
+            login(known_browser,"editor-two",passwords["editor-two"])
+            check(known_browser.request(LOGIN_ROUTE,{"action":"logout","csrf":get_csrf(known_browser.request(LOGIN_ROUTE))})[0] == 303,
+                  "Known login did not recover when slots free")
             # Five failed attempts lock one account; unknown names and invalid passwords use generic responses.
             bad = Browser(origin)
             for _ in range(5):
@@ -190,6 +202,7 @@ echo starterStorage()->save(0,1,['title'=>'Ordinary draft','slug'=>'ordinary-hid
             editor = Browser(origin)
             login(editor,"editor-one",passwords["editor-one"])
             check(editor.request(OWNER_ROUTE)[0] == 403,"Editor sees owner account page")
+            check('href="admin-roles.php"' not in editor.request(LOGIN_ROUTE)[1],"Owner menu leaked into delegated workspace")
             check(editor.request(OWNER_ROUTE,{"action":"create","csrf":get_csrf(editor.request(LOGIN_ROUTE))})[0] == 403,
                   "Editor changes accounts")
             editor_id = accept(editor,stage(editor,"editor-first","FIRST_PRIVATE_SENTINEL"))
@@ -270,6 +283,15 @@ echo json_encode(starterStorage()->getVersion((int)$argv[1],(int)$argv[2]),JSON_
             fixture_replace_version(site,env,php,other_id,other_event["version_id"],original_version)
             check("SECOND_PRIVATE_SENTINEL" in reviewer.request(LOGIN_ROUTE + f"?entwurf={other_id}")[1],
                   "Matching original receipt no longer available")
+            exact_role_bytes = state_file.read_bytes()
+            damaged = role_state(site)
+            next(e for e in damaged["events"] if e["draft_id"] == other_id).pop("fingerprint")
+            state_file.write_text(json.dumps(damaged),encoding="utf-8")
+            failed = reviewer.request(LOGIN_ROUTE + f"?entwurf={other_id}")
+            check(failed[0] == 503 and "SECOND_PRIVATE_SENTINEL" not in failed[1],
+                  "Receipt without fingerprint did not fail closed")
+            state_file.write_bytes(exact_role_bytes)
+            check(reviewer.request(LOGIN_ROUTE + f"?entwurf={other_id}")[0] == 200,"Valid receipt state recovery failed")
             collision = stage(editor,"editor-first","COLLIDING_SENTINEL")
             check(editor.request(PROPOSAL_ROUTE,collision)[0] == 422,"Native duplicate address not rejected")
             check(role_state(site)["pending"] is None,"Validation rejection left an unnecessary pending receipt")
@@ -370,6 +392,8 @@ starterLocked(Role\LOCK_FILE, LOCK_EX, static function () use ($store): void {
                     "<?php function hybridCmsSiteProposalContext(StarterStorage $store): ?array { return null; }",
                     encoding="utf-8")
                 check(second_owner.request(OWNER_ROUTE)[0] == 403,"Existing site adapter not respected")
+                check('href="admin-roles.php"' not in second_owner.request("admin.php")[1],
+                      "Neutral owner navigation shown with existing site account adapter")
                 check(second_file.read_bytes() == before,"Existing role state overwritten")
             # Installation-wide throttle also covers attempts at unknown names.
             stranger = Browser(origin)
