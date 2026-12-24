@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/storage.php';
 require_once __DIR__ . '/media.php';
 require_once __DIR__ . '/format.php';
+require_once __DIR__ . '/article-presentation.php';
 require_once __DIR__ . '/plugins.php';
 require_once __DIR__ . '/design-presets.php';
 require_once __DIR__ . '/contact-inbox.php';
@@ -413,6 +414,8 @@ if ($expert !== null) {
     echo '<link rel="stylesheet" href="design-settings.css.php' . h($query) . '">' . PHP_EOL;
 }
 if (function_exists('hybridCmsSiteHead')) { echo hybridCmsSiteHead(); }
+echo '<link rel="stylesheet" href="assets/article-presentation.css">' . PHP_EOL;
+echo '<script src="assets/article-presentation.js" defer></script>' . PHP_EOL;
 ?>
 </head>
 <body class="theme-stone starter<?= $theme['class'] === '' ? '' : ' ' . h($theme['class']) ?>" data-footer-mode="<?= h($footerMode) ?>"<?= $isPreview ? ' data-preview="true"' : '' ?><?= $stickyHeader ? ' data-sticky-header="true"' : '' ?><?= $footerMode === 'sticky' ? ' data-sticky-footer="true"' : '' ?><?= function_exists('hybridCmsSiteBodyAttributes') ? hybridCmsSiteBodyAttributes() : ' data-site-design="' . h($theme['key']) . '"' ?><?= $expert !== null ? ' data-design-custom="true"' : '' ?>>
@@ -519,16 +522,7 @@ function starterLegalPages(StarterStorage $store): array
 
 function starterArticle(array $page): void
 {
-    echo '<article><h1>' . h($page['title']) . '</h1>';
-    $editorialDate = \HybridCms\ClassicMetadata\date($page);
-    if ($editorialDate !== null) {
-        echo '<p class="article-publication-date">Erstveröffentlicht am <time datetime="' . h($editorialDate) . '">'
-            . h(\HybridCms\ClassicMetadata\displayDate($page) ?? '') . '</time></p>';
-    }
-    if ($page['excerpt'] !== '') { echo '<p class="lead">' . h($page['excerpt']) . '</p>'; }
-    $format = $page['body_format'] ?? 'plain';
-    echo tableOfContents($page['body'], $format);
-    echo '<div class="article-body">' . renderBody($page['body'], $format) . '</div></article>';
+    cmsReadingArticle($page);
 }
 
 function starterEnd(): void

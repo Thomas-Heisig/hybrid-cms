@@ -11,6 +11,8 @@ if (is_file(__DIR__ . '/opening-hours.php')) {
 /** Native, reviewed code only. Editorial input never supplies paths or callables. */
 const REGISTRY = [
     'faq' => ['label' => 'Frage und Antwort', 'fields' => ['frage' => 180, 'antwort' => 700]],
+    'person' => ['label' => 'Historische Person', 'fields' => ['name' => 180, 'lebensdaten' => 120, 'text' => 1000, 'quelle' => 400]],
+    'source-note' => ['label' => 'Quellenhinweis', 'fields' => ['beleg' => 400, 'hinweis' => 700]],
     'opening-hours' => ['label' => 'Öffnungszeiten und Hinweise'],
     'tool-link' => ['label' => 'Geprüfter Werkzeuglink'],
 ];
@@ -138,6 +140,12 @@ function render(string $name, array $raw): string
         return '';
     }
     return match ($name) {
+        'person' => '<aside class="cms-reading-person"><h3>' . \h($fields['name'])
+            . '</h3><p class="cms-reading-person-dates">' . \h($fields['lebensdaten'])
+            . '</p><p>' . \h($fields['text']) . '</p><p class="cms-reading-source-note">Quelle: '
+            . \inlineText($fields['quelle']) . '</p></aside>',
+        'source-note' => '<aside class="cms-reading-source-note"><p><strong>Quellenhinweis:</strong> '
+            . \inlineText($fields['beleg']) . '</p><p>' . \h($fields['hinweis']) . '</p></aside>',
         'faq' => '<details class="cms-functional-block cms-functional-block--faq"><summary>' .
             \h($fields['frage']) . '</summary><p>' . \h($fields['antwort']) . '</p></details>',
         'opening-hours' => getenv('CMS_STATIC_EXPORT') === '1'

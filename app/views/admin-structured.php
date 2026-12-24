@@ -168,6 +168,8 @@ Derzeit ist keine Fassung öffentlich.
 <?php endif; ?>
 <label class="admin-field admin-field--full"><span>Kartenziel (optional)</span><input name="structured_target" value="<?= h($structuredValues['target'] ?? '') ?>" maxlength="2048"><span class="admin-field-help">Interner Datensatz-Slug oder vollständige http(s)-Adresse. Leer führt zur eigenen Detailseite.</span></label>
 <label class="admin-field admin-field--full"><span>Text</span><textarea class="admin-editor-body" id="structured-text" name="structured_body" rows="12" maxlength="65536"><?= h($structuredValues['body']) ?></textarea></label>
+<details class="admin-details admin-field admin-field--full" data-reading-structured="reference"><summary>Historische Personen und Quellen</summary>
+<div class="admin-details-body"><?php require __DIR__ . '/admin-reading-blocks.php'; ?></div></details>
 <details id="structured-chronology" class="admin-details admin-field admin-field--full"<?= array_filter($structuredValues['chronology_form'] ?? []) !== [] ? ' open' : '' ?>>
 <summary>Chronologie und Quellen (optional)</summary>
 <fieldset class="admin-details-body"><legend class="admin-sr-only">Felder für Chronologie und Quellen</legend>

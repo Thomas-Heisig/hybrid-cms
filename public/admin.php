@@ -911,6 +911,7 @@ Bilder als eigene Zeile: <code>![Beschreibung](assets/images/datei.png)</code> f
 <noscript><p class="admin-field-help">Ohne JavaScript im strukturierten Text eintragen:
 <code>:::block faq {&quot;frage&quot;:&quot;Meine Frage&quot;,&quot;antwort&quot;:&quot;Meine Antwort&quot;}</code>.</p></noscript>
 </fieldset>
+<?php require dirname(__DIR__) . '/app/views/admin-reading-blocks.php'; ?>
 <?php require dirname(__DIR__) . '/app/views/admin-opening-hours.php'; ?>
 <?php $toolOptions = \HybridCms\PageBlocks\toolOptions(); ?>
 <?php if ($toolOptions !== []): ?>

@@ -76,16 +76,26 @@ try {
                 echo '<div class="reading-layout">'
                     . \HybridCms\Library\renderChapterReadingNavigation($store, $item, $learning['body'] ?? ($format === 'structured' ? $narrative : ''));
             }
-            echo $isChapter ? '<article id="kapiteltext" tabindex="-1">' : '<article>';
-            echo '<p class="eyebrow">' . h($item->type->label()) . '</p><h1>' . h($item->title) . '</h1>';
-            if ($item->summary !== '') { echo '<p class="lead">' . h($item->summary) . '</p>'; }
+            echo $isChapter ? '<article id="kapiteltext" tabindex="-1">' : '<article class="cms-reading-article">';
+            if ($isChapter) {
+                echo '<p class="eyebrow">' . h($item->type->label()) . '</p><h1>' . h($item->title) . '</h1>';
+                if ($item->summary !== '') { echo '<p class="lead">' . h($item->summary) . '</p>'; }
+            } else {
+                cmsReadingHeader(['title' => $item->title, 'excerpt' => $item->summary], $item->type->label());
+                ob_start();
+            }
             if (preg_match('/\Amedia:([1-9][0-9]{0,8})\z/D', $item->image, $mediaId) === 1) {
                 echo \HybridCms\Media\imageBlockMarkup((int)$mediaId[1]);
+            }
+            if (!$isChapter) {
+                $feature = (string)ob_get_clean();
+                if ($feature !== '') { echo '<div class="cms-reading-feature article-body">' . $feature . '</div>'; }
             }
             if ($narrative !== '') {
                 echo $learning !== null
                     ? \HybridCms\Library\renderLearningChapterDocument($learning, inlineContents: false)
-                    : '<div class="article-body">' . renderBody($narrative, $format) . '</div>';
+                    : ($isChapter ? '<div class="article-body">' . renderBody($narrative, $format) . '</div>'
+                        : cmsReadingNarrative($narrative, $format, $item->image === ''));
             }
             echo \HybridCms\Chronology\renderProvenance($chronology['meta']);
             echo \HybridCms\Research\render($research['meta']);
