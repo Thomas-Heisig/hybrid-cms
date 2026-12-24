@@ -20,7 +20,10 @@ function cmsReadingHeader(array $page, string $eyebrow = ''): void
     if ($intro !== '') {
         echo '<p class="lead">' . h($intro) . '</p>';
     }
-    echo '<nav class="cms-reading-jumps" aria-label="Zusatzinformationen" hidden></nav></header>';
+    if (getenv('CMS_STATIC_EXPORT') !== '1') {
+        echo '<nav class="cms-reading-jumps" aria-label="Zusatzinformationen" hidden></nav>';
+    }
+    echo '</header>';
 }
 
 /** Reuse the ordinary rights-aware image renderer. Do not select hidden or decorative media. */
@@ -63,12 +66,14 @@ function cmsReadingContents(array $blocks): string
     if (count($headings) < 2) {
         return '';
     }
-    $markup = '<details class="cms-reading-details" open><summary>In diesem Beitrag</summary>'
-        . '<nav class="contents-nav" aria-label="Inhaltsverzeichnis"><ol>';
+    $static = getenv('CMS_STATIC_EXPORT') === '1';
+    $markup = ($static ? '' : '<details class="cms-reading-details" open><summary>In diesem Beitrag</summary>')
+        . '<nav class="contents-nav" aria-label="Inhaltsverzeichnis">'
+        . ($static ? '<strong>In diesem Beitrag</strong>' : '') . '<ol>';
     foreach ($headings as $heading) {
         $markup .= '<li><a href="#' . h($heading['anchor']) . '">' . h($heading['text']) . '</a></li>';
     }
-    return $markup . '</ol></nav></details>';
+    return $markup . '</ol></nav>' . ($static ? '' : '</details>');
 }
 
 function cmsReadingNarrative(string $body, string $format, bool $promoteFeature = true): string
@@ -86,10 +91,10 @@ function cmsReadingNarrative(string $body, string $format, bool $promoteFeature 
         . '<div class="article-body">' . $bodyMarkup . '</div></div>';
 }
 
-function cmsReadingArticle(array $page, string $extraImage = ''): void
+function cmsReadingArticle(array $page, string $extraImage = '', string $eyebrow = ''): void
 {
     echo '<article><div class="cms-reading-article">';
-    cmsReadingHeader($page);
+    cmsReadingHeader($page, $eyebrow !== '' ? $eyebrow : (($page['type'] ?? '') === 'post' ? 'Beitrag' : ''));
     if ($extraImage !== '') {
         echo '<div class="cms-reading-feature">' . $extraImage . '</div>';
     }
