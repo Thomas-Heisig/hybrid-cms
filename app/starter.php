@@ -342,6 +342,9 @@ function starterPublicNavigation(bool $home): string
     if (\HybridCms\ContactInbox\available()) {
         array_splice($links, -1, 0, [['contact.php', 'Kontakt']]);
     }
+    if (\HybridCms\Zeitspuren\active()) {
+        array_splice($links, 4, 0, [['chronologie.php', 'Zeitreise'], ['chronologie.php?kind=place', 'Orte']]);
+    }
     $html = '';
     foreach ($links as [$href, $label]) {
         $current = $home && $href === 'index.php' ? ' aria-current="page"' : '';
@@ -370,6 +373,7 @@ function starterPage(
         ? [['label' => 'Startseite', 'href' => 'index.php'], ['label' => $title]] : [];
     $preview = $isPreview ? $designPreviewKey : null;
     $theme = starterTheme($preview);
+    \HybridCms\TemplateEngine\activate($theme['class']);
     $expert = \HybridCms\Design\activeExpert($preview);
     $portableNavigation = !function_exists('hybridCmsSiteMobileMenu') && !function_exists('hybridCmsSitePrimaryCollectionLinks')
         && starterRegularLocalFile(dirname(__DIR__) . '/public/assets/site-design-navigation.css');
@@ -422,6 +426,7 @@ if (getenv('CMS_STATIC_EXPORT') !== '1') {
 </head>
 <body class="theme-stone starter<?= $theme['class'] === '' ? '' : ' ' . h($theme['class']) ?>" data-footer-mode="<?= h($footerMode) ?>"<?= $isPreview ? ' data-preview="true"' : '' ?><?= $stickyHeader ? ' data-sticky-header="true"' : '' ?><?= $footerMode === 'sticky' ? ' data-sticky-footer="true"' : '' ?><?= function_exists('hybridCmsSiteBodyAttributes') ? hybridCmsSiteBodyAttributes() : ' data-site-design="' . h($theme['key']) . '"' ?><?= $expert !== null ? ' data-design-custom="true"' : '' ?>>
 <a class="skip" href="#inhalt">Zum Inhalt springen</a>
+<?php if (!\HybridCms\TemplateEngine\header($name, starterPublicNavigation($schemaHome), $stickyHeader)): ?>
 <header class="header"<?= $stickyHeader ? ' data-sticky="true"' : '' ?>>
 <a class="brand" href="index.php"><?= h($name) ?></a>
 <nav class="public-nav" aria-label="Öffentliche Bereiche">
@@ -442,7 +447,9 @@ if (getenv('CMS_STATIC_EXPORT') !== '1') {
 <nav class="site-mobile-links" aria-label="Öffentliche Bereiche"><?= $links ?></nav></details>
 <?php } elseif (function_exists('hybridCmsSiteMobileMenu')) { echo hybridCmsSiteMobileMenu($schemaHome); } ?>
 </header>
+<?php endif; ?>
 <main id="inhalt" class="starter-main" tabindex="-1">
+<?php \HybridCms\TemplateEngine\begin($schemaHome, $schemaContent, basename((string)($_SERVER['SCRIPT_NAME'] ?? 'index.php'))); ?>
 <?php if ($isPreview) {
     $banner = $designPreviewKey === null
         ? 'Entwurfsvorschau · nicht veröffentlicht · diese Ansicht ändert den Status nicht'
@@ -537,6 +544,7 @@ function starterEnd(): void
         ? hybridCmsSiteFooterLinks()
         : '<a href="index.php">Startseite</a><a href="structured.php">Inhalte</a><a href="topics.php">Themen</a><a href="suche">Suche</a>' . $legalLink . $contactLink . '<a href="admin.php">Redaktion</a>';
     starterBreadcrumb($GLOBALS['starterFallbackBreadcrumb'] ?? []);
+    \HybridCms\TemplateEngine\end();
     echo '</main><footer class="starter-footer" data-footer-mode="' . h($footerMode) . '"' . $legacySticky . '><span class="starter-footer-brand">' . h(starterStorage()->name()) . '</span>' . $navigation . \HybridCms\Plugins\renderSlot('public.footer.note') . '<span class="starter-footer-note">Öffentliche Ansicht · Entwürfe bleiben privat</span></footer></body></html>';
 }
 

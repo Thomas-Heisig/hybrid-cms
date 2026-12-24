@@ -108,6 +108,11 @@ try {
             static fn(\HybridCms\Content\StructuredItem $item): bool => $item->type !== \HybridCms\Content\StructuredType::topic,
         ));
         starterPage('Willkommen', schemaHome: true);
+        if (\HybridCms\Zeitspuren\active()) {
+            \HybridCms\Zeitspuren\neutralHome($store, $pages, $structured, $topics);
+            starterEnd();
+            return;
+        }
         echo '<section class="public-hero"><p class="eyebrow">Willkommen</p><h1>' . h($store->name()) . '</h1>';
         echo '<p>Veröffentlichte Seiten, Beiträge und strukturierte Inhalte dieser Website.</p>';
         echo '<div class="public-hero-meta"><span>' . count($pages) . ' klassische Inhalte</span>';

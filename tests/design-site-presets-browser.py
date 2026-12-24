@@ -122,6 +122,39 @@ def check(browser, base, design, width, height):
         context.close()
 
 
+def check_zeitspuren(browser, base):
+    for width in (320, 768, 1440):
+        ctx = browser.new_context(viewport={"width": width, "height": 900},
+                                  java_script_enabled=False, reduced_motion="reduce")
+        try:
+            page = ctx.new_page()
+            page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base + "/") else route.abort())
+            assert page.goto(base + "/", wait_until="load").ok
+            assert page.locator('[data-cms-template="zeitspuren:home"]').count() == 1
+            assert page.locator(".zeitspuren-portal > .zeitspuren-hero h1").is_visible()
+            assert page.locator(".zeitspuren-bento .public-card-title").count() > 0
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+            if width <= 900:
+                menu = page.locator(".zeitspuren-menu")
+                assert menu.is_visible()
+                menu.locator("summary").press("Space")
+                assert menu.evaluate("el => el.open")
+                menu.get_by_role("link", name="Themen", exact=True).click()
+            else:
+                page.locator(".zeitspuren-desktop").get_by_role("link", name="Themen", exact=True).click()
+            assert page.locator('[data-cms-template="zeitspuren:topics"]').count() == 1
+            assert page.goto(base + "/chronologie.php?kind=place", wait_until="load").ok
+            assert page.locator('[data-cms-template="zeitspuren:chronology"]').count() == 1
+            assert page.locator(".zeitspuren-time-summary").is_visible()
+            assert page.goto(base + "/", wait_until="load").ok
+            page.locator('.zeitspuren-bento a[href^="index.php?seite="]').first.click()
+            assert page.locator('[data-cms-template="zeitspuren:article"]').count() == 1
+            assert "Ein fiktiver Inhalt." in page.locator(".article-body").inner_text()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        finally:
+            ctx.close()
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="cms-design-familien-") as directory:
         path = Path(directory)
@@ -147,6 +180,8 @@ def main():
                     with fixture.serve(path, env, design) as base:
                         for width, height in VIEWPORTS:
                             check(browser, base, design, width, height)
+                with fixture.serve(path, env, "zeitspuren") as base:
+                    check_zeitspuren(browser, base)
             finally:
                 browser.close()
     print("Six shared design families: 30 PHP/browser cases, with real routes and keyboard navigation.")

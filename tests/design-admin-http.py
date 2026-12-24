@@ -19,7 +19,7 @@ from urllib.request import build_opener, HTTPCookieProcessor, HTTPRedirectHandle
 ROOT = Path(__file__).resolve().parents[1]
 SECRET = "synthetic-design-preset-fixture"
 DESIGNS = ("standard", "fantasy", "business", "expert", "modern", "2027-ng",
-           "klartext", "werkbuch", "pixelgarten", "analogspur", "rahmenmagazin")
+           "klartext", "werkbuch", "pixelgarten", "analogspur", "rahmenmagazin", "zeitspuren")
 FIXTURE = """
 require 'app/starter.php';
 $s = starterStorage();
@@ -138,6 +138,8 @@ def unified_site(site, var, env, config, initial, snapshot):
             status, html, headers = request(client, base, "/admin-design.php?vorschau=" + key)
             assert status == 200 and headers["X-Robots-Tag"] == "noindex, nofollow"
             assert 'href="admin.php?bereich=design">Zurück zur Auswahl' in html
+            if key == "zeitspuren":
+                assert 'data-cms-template="zeitspuren:' in html and 'class="zeitspuren-menu"' in html
         assert state.read_bytes() == initial_site
         assert config.read_bytes() == initial
         _, form, _ = request(client, base, path + "&design_theme=klartext")
@@ -228,6 +230,8 @@ def main():
                 assert "Unveröffentlichter Testentwurf" not in preview and 'rel="canonical"' not in preview
                 if key != "standard":
                     assert f'design-{key}"' in preview and f'assets/design-{key}.css' in preview
+                if key == "zeitspuren":
+                    assert 'data-cms-template="zeitspuren:' in preview and 'class="zeitspuren-menu"' in preview
                 assert config.read_bytes() == initial
             assert request(client, base, "/admin-design.php?vorschau[]=klartext")[0] == 404
             assert request(client, base, "/admin-design.php?vorschau=klartext", {"csrf": token})[0] == 405
@@ -302,4 +306,5 @@ def main():
 
 
 if __name__ == "__main__":
+    subprocess.run(["php", str(ROOT / "tests/zeitspuren-template-engine.php")], cwd=ROOT, check=True, timeout=30)
     main()

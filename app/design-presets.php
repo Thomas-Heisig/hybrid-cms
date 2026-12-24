@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace HybridCms\Design;
 
 require_once __DIR__ . '/design-expert.php';
+require_once __DIR__ . '/theme-templates.php';
 
 /** Only checked-in, neutral profiles can provide stylesheets. */
 function presets(): array
@@ -20,6 +21,7 @@ function presets(): array
         'pixelgarten' => 'Pixelgarten · Spielerisch und pastell',
         'analogspur' => 'Analogspur · Ruhig und körnig',
         'rahmenmagazin' => 'Rahmenmagazin · Redaktionell und gerahmt',
+        'zeitspuren' => 'Zeitspuren · Entdeckungsmagazin und Museum',
     ];
     $result = [];
     foreach ($labels as $key => $label) {

@@ -158,7 +158,7 @@ if ($saved) { adminAlert('Gestaltungsauswahl gespeichert.', 'success'); }
 <summary>Expert-Einstellungen</summary>
 <div class="admin-details-body">
 <?php
-$expertPreset = $state['expert'][$editing] ?? \HybridCms\DesignExpert\defaults();
+$expertPreset = $state['expert'][$editing] ?? \HybridCms\TemplateEngine\expertDefaults($editing, \HybridCms\DesignExpert\defaults());
 $expertOpenRubrics = false;
 $expertInvalidInput = $method === 'POST' ? $_POST : [];
 require __DIR__ . '/../app/views/design-expert.php';
@@ -179,6 +179,7 @@ require __DIR__ . '/../app/views/design-expert.php';
 <?php foreach ($catalogue as $key => $preset): ?>
 <section class="admin-card" aria-labelledby="design-<?= h($key) ?>">
 <div class="admin-card-body"><h2 id="design-<?= h($key) ?>"><?= h($preset['label']) ?></h2>
+<p class="admin-field-help"><?= h(\HybridCms\TemplateEngine\description($key)) ?></p>
 <?php if (hasStylesheet($preset)): ?>
 <p><a class="admin-button" href="admin-design.php?vorschau=<?= h($key) ?>">Vorschau öffnen <span class="admin-sr-only">für <?= h($preset['label']) ?></span></a></p>
 <p><a href="admin-design.php?bearbeiten=<?= h($key) ?>#anpassen">Einstellungen bearbeiten <span class="admin-sr-only">für <?= h($preset['label']) ?></span></a></p>
