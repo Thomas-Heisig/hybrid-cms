@@ -217,7 +217,7 @@ function cmsCardImageMarkup(array $image, string $class = 'public-card-image'): 
 {
     $kind = $image['kind'];
     if ($kind === 'media') {
-        $markup = \HybridCms\Media\imageMarkup((int)$image['id'], $class, true);
+        $markup = \HybridCms\Media\imageMarkup((int)$image['id'], $class, false);
         if ($markup !== '') { return $markup . \HybridCms\Media\publicCredit((int)$image['id']) . cmsCardRelatedImageNote($image); }
         $kind = 'unavailable';
     }
@@ -226,8 +226,7 @@ function cmsCardImageMarkup(array $image, string $class = 'public-card-image'): 
         return $markup . ($kind === 'illustration' ? '<span class="cms-card-image-note">Themenillustration · kein Bildbeleg</span>' : '') . cmsCardRelatedImageNote($image);
     }
     if (function_exists('hybridCmsSiteCardEmptyMarkup')) { return hybridCmsSiteCardEmptyMarkup($kind, $class); }
-    return '<span class="' . h($class) . ' cms-card-image-empty" role="img" aria-label="'
-        . ($kind === 'unavailable' ? 'Bild derzeit nicht verfügbar' : 'Kein Bild hinterlegt') . '"></span>'
+    return '<span class="' . h($class) . ' public-card-image--empty" aria-hidden="true"></span>'
         . '<span class="cms-card-image-note">' . ($kind === 'unavailable' ? 'Bild derzeit nicht verfügbar' : 'Kein Bild hinterlegt') . '</span>';
 }
 
@@ -239,7 +238,7 @@ function cmsCardRelatedImageNote(array $image): string
 /** Shared semantic card; caller retains the list, filter and route semantics. */
 function cmsCardLink(string $url, string $title, string $excerpt, string $label, array $image, string $action = 'Inhalt ansehen →', bool $external = false): string
 {
-    return '<a class="cms-card-link" href="' . h($url) . '"' . ($external ? ' rel="noopener"' : '') . '>'
+    return '<a href="' . h($url) . '"' . ($external ? ' rel="noopener"' : '') . ' class="cms-card-link">'
         . cmsCardImageMarkup($image)
         . ($label === '' ? '' : '<p class="eyebrow">' . h($label) . '</p>')
         . '<span class="public-card-title">' . h($title) . '</span>'
