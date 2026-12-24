@@ -172,8 +172,19 @@ function cmsCardReference(string $reference, string $alt = ''): array
         return ['kind'=>'unavailable'];
     }
     $item = is_int($id) && $id > 0 ? \HybridCms\Media\publicItem(starterStorage(), $id) : null;
-    return $item !== null && str_starts_with($item['mimeType'], 'image/')
-        ? ['kind'=>'media', 'id'=>$id] : ['kind'=>'unavailable'];
+    if ($item === null || !str_starts_with($item['mimeType'], 'image/')) { return ['kind'=>'unavailable']; }
+    $image = ['kind'=>'media', 'id'=>$id];
+    if (!cmsCardMediaReuseAllowed($item)) { $image['card_reuse'] = false; }
+    return $image;
+}
+
+/** Explicit unknown photographer AND original licence markers are not a
+ * verified reusable cover. This is separate from editorial body publication. */
+function cmsCardMediaReuseAllowed(array $item): bool
+{
+    $unknownCreator = mb_stripos((string)($item['creator'] ?? ''), 'Fotograf nicht ausgewiesen', 0, 'UTF-8') !== false;
+    $unknownLicense = mb_stripos((string)($item['license'] ?? ''), 'Lizenz im Original nicht ausgewiesen', 0, 'UTF-8') !== false;
+    return !($unknownCreator && $unknownLicense);
 }
 
 /** Image blocks are examined semantically, not by arbitrary URL/title regex. */
@@ -181,15 +192,22 @@ function cmsCardNarrativeImage(string $body, string $format, ?callable $resolve 
 {
     if ($format !== 'structured') { return ['kind'=>'none']; }
     $resolve ??= 'cmsCardReference';
+    $withheld = false;
     foreach (documentBlocks($body) as $block) {
+        $candidate = null;
         if ($block['kind'] === 'media-image' && !$block['decorative']) {
-            return $resolve('media:' . $block['media_id'], '');
+            $candidate = $resolve('media:' . $block['media_id'], '');
+        } elseif ($block['kind'] === 'image' && $block['purpose'] === 'informative') {
+            $candidate = $resolve($block['src'], $block['alt']);
         }
-        if ($block['kind'] === 'image' && $block['purpose'] === 'informative') {
-            return $resolve($block['src'], $block['alt']);
+        if ($candidate === null) { continue; }
+        if (($candidate['card_reuse'] ?? true) === false) {
+            $withheld = true;
+            continue;
         }
+        return $candidate;
     }
-    return ['kind'=>'none'];
+    return ['kind'=>$withheld ? 'unavailable' : 'none'];
 }
 
 /** A neutral cover resolution for classic pages, including explicit image fields. */
@@ -215,7 +233,7 @@ function cmsCardStructuredImage(\HybridCms\Content\StructuredItem $item, ?callab
 /** The descriptor is generated only by the public resolver; credit is emitted once. */
 function cmsCardImageMarkup(array $image, string $class = 'public-card-image'): string
 {
-    $kind = $image['kind'];
+    $kind = ($image['card_reuse'] ?? true) === false ? 'unavailable' : $image['kind'];
     if ($kind === 'media') {
         $markup = \HybridCms\Media\imageMarkup((int)$image['id'], $class, false);
         if ($markup !== '') { return $markup . \HybridCms\Media\publicCredit((int)$image['id']) . cmsCardRelatedImageNote($image); }
