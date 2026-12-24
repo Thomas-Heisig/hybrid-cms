@@ -37,3 +37,25 @@ rejects(['source_locator'=>'Blatt 6r']);
 rejects(['source_url'=>'javascript:alert(1)', 'findings'=>'Etwas']);
 check(str_contains(\HybridCms\Research\encode('Text', ['transmission'=>'Nicht überprüft']), 'Nicht überprüft'), 'Unverified tradition incorrectly blocked');
 echo "Research evidence checks passed\n";
+
+
+// Shared editorial template, independent of stored content and production data.
+require_once __DIR__ . '/../app/article-presentation.php';
+$headings = [
+    ['kind'=>'heading','anchor'=>'abschnitt-1','text'=>'Start <script>'],
+    ['kind'=>'heading','anchor'=>'abschnitt-2','text'=>'Ergebnis'],
+];
+$nav = cmsReadingContents($headings);
+check(str_contains($nav, '<details class="cms-reading-details" open>')
+    && str_contains($nav, 'href="#abschnitt-1"') && str_contains($nav, '&lt;script&gt;'), 'Reading TOC lost anchors or escaping');
+check(cmsReadingContents([$headings[0]]) === '', 'Single heading created a table of contents');
+check(cmsReadingDateLabel('1942-07-15') === '15.07.1942', 'German date format missing');
+check(cmsReadingDateLabel('1941/1943') === '1941–1943', 'Historical range changed');
+check(cmsReadingDateLabel('1942-02-31') === '1942-02-31', 'Invented corrected date');
+$entries = array_map(static fn(int $i): string => cmsReadingTimelineEntry('1942', 'structured.php?slug=demo-' . $i, 'Eintrag ' . $i), range(1,8));
+$timeline = cmsReadingTimeline($entries, ['<li><a href="structured.php?slug=undated">Ohne Datum</a></li>']);
+check(substr_count($timeline, 'structured.php?slug=demo-') === 8 && str_contains($timeline, 'Weitere 2 Stationen')
+    && str_contains($timeline, 'Zugeordnete Inhalte ohne Datum') && str_contains($timeline, 'start="7"'),
+    'Timeline lost records or retained invalid chronology');
+check(!str_contains($timeline, 'datetime="1942"'), 'Year incorrectly treated as exact HTML date');
+echo "Reading presentation checks passed\n";

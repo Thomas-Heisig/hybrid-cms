@@ -112,3 +112,8 @@ Die Informationsarchitektur orientiert sich an [WordPress: Administration Screen
 ## SEO und Suchvorschau
 
 Die klassischen und strukturierten Editoren zeigen die voraussichtlichen Metadaten der aktuellen Eingaben und getrennt den veröffentlichten Stand. Titel, Kurztext und Adresse pflegen; Hinweise zur Länge sind unverbindlich. Details: [SEO und Suchvorschau](../features/seo/seo-redaktion.md).
+
+
+## Gemeinsame Artikelvorlage
+
+Die [Artikelvorlage für historische Dokumentationen](artikelvorlage.md) erklärt Lesedarstellung, Personen- und Quellenbausteine sowie die automatische Chronologie. Inhalte, Entwürfe und Medienrechte bleiben dabei in ihrem bestehenden Datenbestand.

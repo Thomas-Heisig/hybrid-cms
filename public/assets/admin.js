@@ -895,3 +895,45 @@ document.querySelectorAll('[data-admin-relation-filter]').forEach((group) => {
     list.addEventListener('change', update);
     update();
 });
+
+
+/* Historical article blocks, with no automatic save or publication. */
+document.querySelectorAll('[data-reading-block-builder]').forEach(builder => {
+    const form = builder.closest('form');
+    const structured = builder.closest('[data-reading-structured]');
+    const target = form?.querySelector(structured ? '#structured-text' : '#editor-body');
+    const format = form?.querySelector('[name="body_format"]');
+    const type = form?.querySelector('[name="structured_type"]');
+    const inputs = [...builder.querySelectorAll('[data-reading-key]')];
+    const button = builder.querySelector('[data-reading-insert]');
+    const feedback = builder.querySelector('[data-reading-feedback]');
+    const kind = builder.dataset.readingBlockBuilder;
+    if (!(target instanceof HTMLTextAreaElement) || (!structured && !(format instanceof HTMLSelectElement))
+        || !(button instanceof HTMLButtonElement) || !feedback || !['person','source-note'].includes(kind)) return;
+    button.disabled = false;
+    button.addEventListener('click', () => {
+        const allowed = structured ? (structured.dataset.readingStructured === 'all' || type?.value === 'reference') : format.value === 'structured';
+        if (!allowed) {
+            feedback.textContent = 'Dieser Inhalt benötigt das strukturierte Textformat.';
+            (structured ? type : format)?.focus();
+            return;
+        }
+        const missing = inputs.find(input => !input.value.trim());
+        if (missing) { feedback.textContent = 'Bitte alle Angaben ausfüllen.'; missing.focus(); return; }
+        if (target.value.split(/\r\n|\r|\n/).reduce((open,line) => line.trim().startsWith('```') ? !open : open, false)) {
+            feedback.textContent = 'Bitte zuerst den offenen Codeblock schließen.'; target.focus(); return;
+        }
+        const fields = Object.fromEntries(inputs.map(input => [input.dataset.readingKey,input.value.trim()]));
+        const block = ':::block ' + kind + ' ' + JSON.stringify(fields);
+        const value = target.value + (target.value.trim() ? '\n\n' : '') + block + '\n';
+        if (new TextEncoder().encode(block).length > 4096 || (target.maxLength > 0 && value.length > target.maxLength)) {
+            feedback.textContent = 'Der Baustein oder Beitrag ist zu lang.'; return;
+        }
+        target.value = value;
+        target.dispatchEvent(new Event('input',{bubbles:true}));
+        target.setSelectionRange(value.length,value.length);
+        feedback.textContent = 'Baustein eingefügt, noch nicht gespeichert.';
+        inputs.forEach(input => { input.value = ''; });
+        target.focus();
+    });
+});
