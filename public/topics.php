@@ -46,7 +46,9 @@ try {
                 }
                 echo '</ul>';
             }
-            echo '</section></article>';
+            echo '</section>';
+            echo \HybridCms\ArticleFeedback\renderLink('topic', $topic->slug);
+            echo '</article>';
         }
     } else {
         $topics = $store->structuredItems(true, \HybridCms\Content\StructuredType::topic);

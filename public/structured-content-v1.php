@@ -61,6 +61,8 @@ try {
     $id = structured_api_integer('id', 1, PHP_INT_MAX);
     $after = structured_api_integer('after', 0, PHP_INT_MAX, 0);
     $limit = structured_api_integer('limit', 1, 50, 20);
+    // Load the enum only after the method/feature gate, before validating type filters.
+    require_once __DIR__ . '/../app/content-model.php';
     $typeName = $_GET['type'] ?? null;
     $type = $typeName === null ? null :
         (is_string($typeName) ? \HybridCms\Content\StructuredType::tryFrom($typeName) : null);
@@ -73,6 +75,9 @@ try {
     }
 } catch (InvalidArgumentException) {
     structured_api_reply(400, ['error' => 'invalid_query'], $method);
+} catch (Throwable $error) {
+    error_log('Structured content API unavailable: ' . get_class($error));
+    structured_api_reply(503, ['error' => 'unavailable'], $method);
 }
 
 try {
@@ -91,8 +96,11 @@ try {
     if ($type !== null && $topicSlug !== null) {
         $rows = array_values(array_filter($rows, static fn(\HybridCms\Content\StructuredItem $item): bool => $item->type === $type));
     }
+    // Relation traversal can return records in edge order. The v1 cursor uses
+    // stable, ascending source IDs, not relation insertion order or title.
+    usort($rows, static fn(\HybridCms\Content\StructuredItem $a, \HybridCms\Content\StructuredItem $b): int => $a->id <=> $b->id);
     $hasNext = count($rows) > $limit;
-    if ($hasNext) { array_pop($rows); }
+    $rows = array_slice($rows, 0, $limit);
     structured_api_reply(200, [
         'items' => array_map('structured_api_item', $rows),
         'next_after' => $hasNext ? (string)$rows[array_key_last($rows)]->id : null,

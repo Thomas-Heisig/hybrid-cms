@@ -17,6 +17,7 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request
 
+from local_image_fixture import seed_local_images
 from starter_behavior import (
     Browser, ROOT, check, cli, fixture_environment, get_csrf, serve, verify_unused_mariadb,
 )
@@ -73,6 +74,8 @@ def install(parent, php, env, driver, name=SITE, password=None):
     target.mkdir(parents=True)
     for folder in ("app", "bin", "public"):
         shutil.copytree(ROOT / folder, target / folder)
+    # Static deployment assets are separate from the database backup.
+    seed_local_images(target, "reference.jpg", "backup-draft.jpg")
     (target / "var").mkdir()
     (target / "tests").mkdir()
     shutil.copyfile(ROOT / "tests/content-relations-fixture.php", target / "tests/content-relations-fixture.php")

@@ -1,0 +1,39 @@
+name: Chronology integrity
+on:
+  push:
+    paths:
+      - 'app/chronology.php'
+      - 'app/admin-structured.php'
+      - 'app/views/admin-structured.php'
+      - 'public/assets/public.css'
+      - 'tests/chronology-integrity.php'
+      - '.github/workflows/chronology-integrity.yml'
+  pull_request:
+    paths:
+      - 'app/chronology.php'
+      - 'app/admin-structured.php'
+      - 'app/views/admin-structured.php'
+      - 'public/assets/public.css'
+      - 'tests/chronology-integrity.php'
+      - '.github/workflows/chronology-integrity.yml'
+permissions:
+  contents: read
+jobs:
+  chronology:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring
+          coverage: none
+      - name: Confirm chronology dates, release states, filters and styles
+        run: |
+          php -l app/chronology.php
+          php -l app/admin-structured.php
+          php -l app/views/admin-structured.php
+          php tests/chronology-integrity.php

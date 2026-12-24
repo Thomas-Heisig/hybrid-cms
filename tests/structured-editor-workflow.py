@@ -2,6 +2,7 @@
 """Exercise the actual structured admin editor and public projections, on fixture data only."""
 
 import argparse
+import json
 import re
 import secrets
 import shutil
@@ -9,6 +10,7 @@ import tempfile
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from local_image_fixture import seed_local_images
 from starter_behavior import (
     Browser, ROOT, check, cli, fixture_environment, get_csrf, serve, verify_unused_mariadb,
 )
@@ -289,6 +291,64 @@ def exercise_research(admin, guest):
     print("CMS-12 research: separate values/dates, references, validation and visibility passed")
 
 
+def exercise_pagination(root, env, php, admin, guest):
+    topic_slug = "cursor-fixture-public-topic"
+    topic = stage(admin, 0, "Fiktives Pagination-Thema", slug=topic_slug, kind="topic")
+    post(admin, f"admin.php?strukturiert={topic}", topic, "publish-structured")
+    # Publish in reverse ID order to prevent reliance on publication order.
+    item_ids = [
+        stage(admin, 0, f"Fiktiver Cursor-Beitrag {i}", slug=f"cursor-fixture-public-{i}", topic=topic)
+        for i in range(4)
+    ]
+    for item in reversed(item_ids):
+        post(admin, f"admin.php?strukturiert={item}", item, "publish-structured")
+    private = stage(admin, 0, "PRIVATE_CURSOR_FIXTURE", slug="cursor-fixture-private", topic=topic)
+
+    def verify_pages(query, expected, size):
+        after = 0
+        observed = []
+        for _ in range(len(expected) + 1):
+            status, body, _ = guest.request(f"structured-content-v1.php?{query}&limit={size}&after={after}")
+            check(status == 200, f"Structured API page: HTTP {status}, {body[:200]!r}; query={query!r}, after={after}")
+            check("PRIVATE_CURSOR_FIXTURE" not in body, "Pagination leaked a private draft")
+            page = json.loads(body)
+            ids = [int(item["id"]) for item in page["items"]]
+            check(len(ids) <= size and ids == sorted(ids) and all(i > after for i in ids),
+                  "The structured API exceeded its limit or did not advance in ID order")
+            observed.extend(ids)
+            cursor = page["next_after"]
+            if cursor is None:
+                break
+            check(ids and len(ids) == size and cursor == str(ids[-1]), "Invalid cursor boundary")
+            after = int(cursor)
+        check(observed == expected, "Structured API pagination omitted or duplicated public records")
+
+    # Independent reference list: ask the fixture's published storage projection,
+    # never the possibly broken API page that is under test.
+    reference_ids = json.loads(cli(root, env, php, ["-r", r"""
+require 'app/storage.php';
+$rows = starterStorage()->structuredItems(true, \HybridCms\Content\StructuredType::reference);
+$ids = array_map(static fn($row) => $row->id, $rows);
+sort($ids, SORT_NUMERIC);
+echo json_encode($ids, JSON_THROW_ON_ERROR);
+"""]))
+    check(set(item_ids) <= set(reference_ids), "Published fixture records are missing in storage")
+    invalid_status, invalid_body, _ = guest.request("structured-content-v1.php?type=does-not-exist")
+    check(invalid_status == 400 and json.loads(invalid_body)["error"] == "invalid_query",
+          f"Invalid type filter: HTTP {invalid_status}, {invalid_body[:200]!r}")
+    verify_pages("type=reference", reference_ids, 2)
+    verify_pages(f"topic={topic_slug}&type=reference", item_ids, 1)
+    verify_pages(f"topic={topic_slug}", item_ids, 2)
+    verify_pages(f"type=reference&topic={topic_slug}", item_ids, 3)
+    # A missing topic must not fall through to an unfiltered collection.
+    verify_pages("topic=cursor-fixture-unknown-topic", [], 1)
+    status, _, _ = guest.request(f"structured-content-v1.php?id={private}")
+    check(status == 404, "Private fixture is reachable by ID")
+    post(admin, f"admin.php?strukturiert={item_ids[1]}", item_ids[1], "withdraw-structured")
+    verify_pages(f"topic={topic_slug}", [item_ids[0], *item_ids[2:]], 1)
+    print("Structured API: bounded pages, stable legacy IDs, topic filtering, drafts and withdrawal passed")
+
+
 def suite(root, sessions, env, php, backend):
     driver = "mysql" if backend == "mariadb" else backend
     if backend == "mariadb":
@@ -417,6 +477,7 @@ def suite(root, sessions, env, php, backend):
               "Malformed structured filter broke the editor")
         exercise_chronology(admin, guest)
         exercise_research(admin, guest)
+        exercise_pagination(root, env, php, admin, guest)
 
 
 if __name__ == "__main__":
@@ -433,6 +494,7 @@ if __name__ == "__main__":
         root.mkdir()
         for folder in ("app", "bin", "public"):
             shutil.copytree(ROOT / folder, root / folder)
+        seed_local_images(root, "editor-public.jpg", "editor-draft.jpg")
         (root / "var").mkdir()
         suite(root, sessions, fixture_environment(args.backend), interpreter, args.backend)
     print(f"{args.backend}: structured editor working/public separation, history, relationships and conflict handling passed")

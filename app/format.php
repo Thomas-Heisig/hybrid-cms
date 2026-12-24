@@ -205,6 +205,13 @@ function documentImageDetailsLink(string $url, string $alt, string $image): stri
     return '<a href="' . h($url) . '" aria-label="' . h('Bildinformationen: ' . $alt) . '">' . $image . '</a>';
 }
 
+/** Optional, neutral site-specific placeholder for a withheld informative image. */
+function renderDocumentUnavailableImage(bool $decorative): string
+{
+    return !$decorative && function_exists('hybridCmsSiteUnavailableDocumentImage')
+        ? hybridCmsSiteUnavailableDocumentImage() : '';
+}
+
 function renderDocumentLocalImage(array $block): string
 {
     if (function_exists('hybridCmsSiteManagedLocalImageId')) {
@@ -212,11 +219,11 @@ function renderDocumentLocalImage(array $block): string
         if ($id !== null) {
             return is_int($id) && $id > 0 && $id <= 999999999
                 ? renderDocumentManagedImage(['kind'=>'media-image', 'media_id'=>$id, 'decorative'=>$block['purpose'] === 'decorative'])
-                : '';
+                : renderDocumentUnavailableImage($block['purpose'] === 'decorative');
         }
     }
     if (function_exists('hybridCmsSiteLocalImageAvailable') && !hybridCmsSiteLocalImageAvailable($block['src'])) {
-        return '';
+        return renderDocumentUnavailableImage($block['purpose'] === 'decorative');
     }
     $image = '<img src="' . h($block['src']) . '" alt="' . h($block['alt']) .
         '" data-a11y-purpose="' . h($block['purpose']) . '">';
@@ -228,10 +235,11 @@ function renderDocumentManagedImage(array $block): string
 {
     $id = $block['media_id'];
     if ($block['decorative'] || !function_exists('hybridCmsSiteImageDetailsUrl')) {
-        return \HybridCms\Media\imageBlockMarkup($id, $block['decorative']);
+        $markup = \HybridCms\Media\imageBlockMarkup($id, $block['decorative']);
+        return $markup === '' ? renderDocumentUnavailableImage($block['decorative']) : $markup;
     }
     $image = \HybridCms\Media\imageMarkup($id, 'content-image');
-    if ($image === '') { return ''; }
+    if ($image === '') { return renderDocumentUnavailableImage(false); }
     $item = \HybridCms\Media\publicItem(starterStorage(), $id);
     if ($item === null) { return ''; }
     $link = documentImageDetailsUrl($block);

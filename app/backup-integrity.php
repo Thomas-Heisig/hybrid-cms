@@ -267,6 +267,7 @@ function backupStructuredSnapshot(mixed $value): ?array
     if (!is_array($value) || !is_array($value['relations'] ?? null) || !array_is_list($value['relations']) ||
         !is_int($value['id'] ?? null) || !is_int($value['version'] ?? null) ||
         !backupFieldsAreStrings($value, ['type','status','created_at','updated_at','slug','title','summary','body']) ||
+        strlen($value['slug']) > 100 || preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D', $value['slug']) !== 1 ||
         !in_array($value['type'], ['service','reference','project','chapter','source','topic'], true) ||
         !in_array($value['status'], ['draft','published','withdrawn'], true)) {
         return null;
@@ -310,7 +311,7 @@ function validateStructuredRevisions(array $working, array $relations, array $ve
             !in_array($v['updated_by'], ['admin','migration'], true) ||
             mb_strlen($v['change_summary']) > 255 ||
             $snapshot['id'] !== $record || $snapshot['version'] !== $number ||
-            $snapshot['slug'] !== $records[$record]['slug'] || $number > (int)$records[$record]['version'] ||
+            $number > (int)$records[$record]['version'] ||
             isset($byId[$id]) || isset($byNumber[$record][$number])) {
             addBackupProblem($problems, 'Strukturierte Fassung ist ungültig oder doppelt.', BACKUP_INVALID_RESTORE);
             continue;
@@ -322,6 +323,7 @@ function validateStructuredRevisions(array $working, array $relations, array $ve
         }
         $byId[$id] = $byNumber[$record][$number] = $snapshot;
     }
+    $publicAddresses = [];
     foreach ($records as $id => $row) {
         $version = (int)($row['version'] ?? 0);
         $expected = $row;
@@ -336,6 +338,12 @@ function validateStructuredRevisions(array $working, array $relations, array $ve
             addBackupProblem($problems, 'Strukturierte Arbeitsfassung fehlt oder stimmt nicht mit ihrem Verlauf überein.', BACKUP_INVALID_RESTORE);
         }
         $public = $pointer !== null && backupId($pointer) !== null ? ($byId[(int)$pointer] ?? null) : null;
+        if ($public !== null && $public['id'] === (int)$id && $public['status'] === 'published') {
+            if (isset($publicAddresses[$public['slug']])) {
+                addBackupProblem($problems, 'Öffentliche strukturierte Adresse ist mehrfach belegt.', BACKUP_INVALID_RESTORE);
+            }
+            $publicAddresses[$public['slug']] = true;
+        }
         if (($pointer !== null && ($public === null || $public['id'] !== (int)$id || $public['status'] !== 'published')) ||
             ($row['status'] === 'published' && ($public === null || $public['version'] !== $version)) ||
             ($row['status'] === 'withdrawn' && $pointer !== null)) {

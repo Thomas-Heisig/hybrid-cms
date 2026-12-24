@@ -179,6 +179,11 @@ Derzeit ist keine Fassung öffentlich.
 <option value="<?= h($value) ?>"<?= $chronology['kind'] === $value ? ' selected' : '' ?>><?= h($label) ?></option>
 <?php endforeach; ?>
 </select></label>
+<label class="admin-field"><span><?= h(\HybridCms\Chronology\LABELS['verification']) ?></span><select name="chronology_verification">
+<?php foreach (\HybridCms\Chronology\VERIFICATION_STATUSES as $value => $label): ?>
+<option value="<?= h($value) ?>"<?= $chronology['verification'] === $value ? ' selected' : '' ?>><?= h($label) ?></option>
+<?php endforeach; ?>
+</select><span class="admin-field-help">„Nicht bestätigt“ heißt nicht widerlegt. Der Status wird nur manuell vergeben; „Redaktionell geprüft am“ setzt ihn nicht automatisch.</span></label>
 <label class="admin-field"><span>Inhaltliche Art</span><select name="chronology_subject">
 <option value="">Nicht zugeordnet</option>
 <?php foreach (\HybridCms\Subject\KINDS as $value => $label): ?>
@@ -186,7 +191,7 @@ Derzeit ist keine Fassung öffentlich.
 <option value="<?= h($value) ?>"<?= $chronology['subject'] === $value ? ' selected' : '' ?>><?= h($label) ?></option>
 <?php endforeach; ?>
 </select></label>
-<p class="admin-field-help">Ereignisdatum: JJJJ, JJJJ-MM, JJJJ-MM-TT, um JJJJ, ab JJJJ oder JJJJ/JJJJ. Erfassung: JJJJ, JJJJ-MM oder JJJJ-MM-TT. Prüfdatum: JJJJ-MM-TT. Unbekannte Angaben können leer bleiben.</p>
+<p class="admin-field-help">Ereignisdatum: JJJJ, JJJJ-MM, JJJJ-MM-TT; auch um/ab/nach JJJJ, Frühjahr/Sommer/Herbst JJJJ, 1920er-Jahre, 17. Jahrhundert und Zeiträume wie 1927/28 oder 1618/1648. Bei Jahrhunderten übergreifenden Zeiträumen beide Jahreszahlen ausschreiben. Erfassung: JJJJ, JJJJ-MM oder JJJJ-MM-TT. Prüfdatum: JJJJ-MM-TT. Unbekannte Angaben können leer bleiben.</p>
 <?php foreach (['event_date','recorded_date','verified_date','place','source_url','article_slug'] as $name): ?>
 <label class="admin-field"><span><?= h(\HybridCms\Chronology\LABELS[$name]) ?></span>
 <input name="chronology_<?= h($name) ?>" value="<?= h($chronology[$name]) ?>" maxlength="<?= \HybridCms\Chronology\FIELDS[$name] ?>"></label>
@@ -201,11 +206,11 @@ Derzeit ist keine Fassung öffentlich.
 <details class="admin-details admin-field admin-field--full"<?= array_filter($structuredValues['research_form'] ?? []) !== [] ? ' open' : '' ?>>
 <summary>Forschung und Kennzahlen (optional)</summary>
 <fieldset class="admin-details-body"><legend class="admin-sr-only">Felder für Forschung und Kennzahlen</legend>
-<p class="admin-field-help">Ist-Wert mit Stichtag und Modellprojektion mit Zieldatum getrennt erfassen. Beide Werte verwenden die gleiche Einheit. Ohne Beleg keine Zahl erfinden. Quellen und Kennungen können ohne Kennzahl gepflegt werden.</p>
+<p class="admin-field-help">Ist-Wert mit Stichtag und Modellprojektion mit Zieldatum getrennt erfassen. Beide Werte verwenden die gleiche Einheit. Ohne Beleg keine Zahl erfinden. Quellen und Kennungen können ohne Kennzahl gepflegt werden. Historische Nachweise trennen belegte Feststellungen, Überlieferung und Interpretation. Fundstelle und tatsächlich erfolgtes Prüfdatum angeben; keine Bildrechte aus Quellen ableiten.</p>
 <?php $research = ($structuredValues['research_form'] ?? []) + \HybridCms\Research\defaultFields(); ?>
 <?php foreach (\HybridCms\Research\FIELDS as $name => $limit): ?>
 <label class="admin-field"><span><?= h(\HybridCms\Research\LABELS[$name]) ?></span>
-<?php if (in_array($name, ['method','source'], true)): ?>
+<?php if (in_array($name, ['method','source','findings','transmission','interpretation'], true)): ?>
 <textarea name="research_<?= h($name) ?>" rows="3" maxlength="<?= $limit ?>"><?= h($research[$name]) ?></textarea>
 <?php else: ?>
 <input name="research_<?= h($name) ?>" value="<?= h($research[$name]) ?>" maxlength="<?= $limit ?>"<?= in_array($name, ['observed','projection'], true) ? ' inputmode="decimal"' : '' ?>>

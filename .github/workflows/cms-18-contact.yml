@@ -27,6 +27,7 @@ jobs:
           extensions: mbstring, pdo_sqlite
           coverage: none
       - run: python3 tests/cms-18-contact-inbox.py --backend "${{ matrix.backend }}"
+      - run: python3 tests/cms-18-legal-links.py --backend "${{ matrix.backend }}"
 
   mariadb:
     name: Contact / MariaDB
