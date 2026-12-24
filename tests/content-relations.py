@@ -128,7 +128,9 @@ $pdo->exec('UPDATE starter_settings SET schema_version=1 WHERE id=1');
         run(php, home, "-r", """
 if (!is_dir('public/assets/images')) { mkdir('public/assets/images', 0777, true); }
 $image = imagecreatetruecolor(8, 8);
-imagejpeg($image, 'public/assets/images/reference.jpg');
+foreach (['reference.jpg','new-snapshot.jpg','private-snapshot.jpg','draft.jpg','withdrawn.jpg'] as $name) {
+    imagejpeg($image, 'public/assets/images/' . $name);
+}
 """, env=env)
 
         password = secrets.token_urlsafe(24)
