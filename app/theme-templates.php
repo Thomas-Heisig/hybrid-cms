@@ -40,7 +40,7 @@ function header(string $name, string $links, bool $sticky): bool
 function begin(bool $home, ?array $content, string $script): void
 {
     if (\HybridCms\Zeitspuren\active()) {
-        \HybridCms\Zeitspuren\openView(\HybridCms\Zeitspuren\viewKind($home, $content, $script));
+        \HybridCms\Zeitspuren\openView(\HybridCms\Zeitspuren\viewKind($home, $content, $script), $content);
     }
 }
 

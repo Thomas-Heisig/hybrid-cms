@@ -306,4 +306,5 @@ def main():
 
 
 if __name__ == "__main__":
+    subprocess.run(["php", str(ROOT / "tests/zeitspuren-template-engine.php")], cwd=ROOT, check=True, timeout=30)
     main()

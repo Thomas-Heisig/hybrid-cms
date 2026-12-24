@@ -73,7 +73,10 @@ function renderChronologyResults(array $entries, int $page, string $q, string $k
         $datetime = $meta['event_date'] !== '' && \HybridCms\Chronology\validDate($meta['event_date'])
             ? ' datetime="' . h($meta['event_date']) . '"' : '';
         if ($journey) {
-            echo '<li><time' . $datetime . '>' . h($date) . '</time><article><p class="eyebrow">' . h(KINDS[$meta['kind']]) . '</p><h2><a href="structured.php?slug=' . h(rawurlencode($item->slug)) . '">' . h($item->title) . '</a></h2>';
+            $fullDate = preg_match('/\A\d{4}-\d{2}-\d{2}\z/D', $meta['event_date']) === 1 && \HybridCms\Chronology\validDate($meta['event_date'], true);
+            $visibleDate = $fullDate ? implode('.', array_reverse(explode('-', $date))) : $date;
+            echo '<li>' . ($fullDate ? '<time datetime="' . h($date) . '">' . h($visibleDate) . '</time>' : '<span class="zeitspuren-date">' . h($visibleDate) . '</span>')
+                . '<article><p class="eyebrow">' . h(KINDS[$meta['kind']]) . '</p><h2><a href="structured.php?slug=' . h(rawurlencode($item->slug)) . '">' . h($item->title) . '</a></h2>';
             if ($meta['place'] !== '') { echo '<p>' . h($meta['place']) . '</p>'; }
             if ($meta['source'] !== '') { echo '<p><strong>Quelle:</strong> ' . h($meta['source']) . '</p>'; }
             echo '<p>Prüfstatus: ' . h(\HybridCms\Chronology\VERIFICATION_STATUSES[$meta['verification']] ?? 'Noch nicht bewertet') . '</p>';

@@ -69,12 +69,24 @@ function header(string $name, string $links, bool $sticky): void
         . '<nav aria-label="Öffentliche Bereiche">' . $links . '</nav></details></header>';
 }
 
-function openView(string $kind): void
+function openView(string $kind, ?array $content = null): void
 {
     echo '<div class="zeitspuren-view zeitspuren-view--' . \h($kind) . '" data-cms-template="zeitspuren:' . \h($kind) . '">';
     if ($kind !== 'home') {
         echo '<div class="zeitspuren-context"><span class="zeitspuren-index" aria-hidden="true">✦</span><span>' . \h(label($kind))
             . '</span><a href="index.php">Startseite</a></div>';
+    }
+    if (in_array($kind, ['biography', 'place'], true) && isset($content['body'])
+        && is_string($content['body']) && \HybridCms\Chronology\hasBlock($content['body'])) {
+        $meta = \HybridCms\Chronology\readable($content['body'])['meta'];
+        $date = (string)($meta['event_date'] ?? '');
+        $place = (string)($meta['place'] ?? '');
+        if ($date !== '' || $place !== '') {
+            echo '<aside class="zeitspuren-origin" aria-label="Zeitlicher und örtlicher Bezug"><dl>';
+            if ($date !== '') { echo '<dt>Datierung</dt><dd>' . \h($date) . '</dd>'; }
+            if ($place !== '') { echo '<dt>Ortsbezug</dt><dd>' . \h($place) . '</dd>'; }
+            echo '<dt>Quelle</dt><dd>' . \h(($meta['source'] ?? '') !== '' ? $meta['source'] : 'Nicht dokumentiert') . '</dd></dl></aside>';
+        }
     }
 }
 
@@ -178,7 +190,7 @@ function verifiedPin(array $entry): ?array
     $parts = parse_url($source);
     if (!is_array($parts) || strtolower((string)($parts['scheme'] ?? '')) !== 'https'
         || !in_array(strtolower((string)($parts['host'] ?? '')), ['www.openstreetmap.org','openstreetmap.org'], true)
-        || isset($parts['user']) || isset($parts['pass'])) {
+        || isset($parts['user']) || isset($parts['pass']) || isset($parts['port'])) {
         return null;
     }
     parse_str((string)($parts['query'] ?? ''), $query);
@@ -196,18 +208,22 @@ function verifiedPin(array $entry): ?array
  * Local schematic with keyboard-operable numbered links; no tracking, geocoding,
  * external map embeds or invented coordinates. The equivalent list is always visible.
  */
-function places(array $entries): void
+function places(array $entries, bool $browse = false): void
 {
     $places = array_values(array_filter($entries, static fn(array $entry): bool => ($entry['meta']['kind'] ?? '') === 'place'
         && ($entry['item']->status ?? null) === \HybridCms\Content\ContentStatus::published));
     if ($places === []) { return; }
     $pins = array_values(array_filter(array_map(verifiedPin(...), $places)));
     echo '<section class="zeitspuren-places" aria-label="Orte und Karte"><h2>Orte entdecken</h2>';
+    if ($browse) {
+        echo '<form method="get" action="chronologie.php" class="zeitspuren-place-query"><input type="hidden" name="kind" value="place">'
+            . '<label>Orte in der Zeitreise suchen <input type="search" name="q" maxlength="160"></label> <button type="submit">Filtern</button></form>';
+    }
     if ($pins !== []) {
         $minLat = min(array_column($pins, 'lat')); $maxLat = max(array_column($pins, 'lat'));
         $minLon = min(array_column($pins, 'lon')); $maxLon = max(array_column($pins, 'lon'));
         echo '<p>Schematische Lagekarte aus ausdrücklich belegten Koordinaten, ohne Straßenkarte und ohne Maßstab.</p>'
-            . '<svg class="zeitspuren-map" viewBox="0 0 640 360" role="img" aria-label="Schematische Lagekarte mit nummerierten Orten">'
+            . '<svg class="zeitspuren-map" viewBox="0 0 640 360" role="group" aria-label="Schematische Lagekarte mit nummerierten Orten">'
             . '<rect x="18" y="18" width="604" height="324" rx="8" fill="none" stroke="currentColor"/>';
         foreach ($pins as $i => $pin) {
             $x = 44 + 552 * ($maxLon === $minLon ? .5 : ($pin['lon'] - $minLon) / ($maxLon - $minLon));

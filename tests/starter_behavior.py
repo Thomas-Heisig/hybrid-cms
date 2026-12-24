@@ -500,6 +500,8 @@ def exercise(root, sessions, env, php, backend):
             "preview.php", save_form(draft, preview="inputs", status="published", **publication(marker))))
             for marker in contenders}
         for article in candidate_articles.values():
+            check('class="cms-reading-article"' in article and article.index('<h1>') < article.index('class="contents-nav"'),
+                  "Article title is no longer placed before the contents")
             check('aria-label="Inhaltsverzeichnis"' in article and all(
                 f'href="#abschnitt-{i}">{heading}</a>' in article
                 and f'<h2 id="abschnitt-{i}">{heading}</h2>' in article

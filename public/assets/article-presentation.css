@@ -1,0 +1,65 @@
+/* Shared editorial article template. All palettes and typography inherit the selected design. */
+.starter .cms-reading-article {max-width:76rem;margin-inline:auto;min-width:0;}
+.starter .cms-reading-header {max-width:68ch;margin:0 auto clamp(1.25rem,3vw,2.25rem);min-width:0;}
+.starter .cms-reading-header h1 {font-size:clamp(2rem,4vw,3.35rem);line-height:1.13;text-wrap:balance;}
+.starter .cms-reading-header .lead {max-width:62ch;font-size:1.12rem;line-height:1.6;margin-block:1rem 0;}
+.starter .cms-reading-layout {display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(1rem,3vw,2rem);min-width:0;}
+.starter .cms-reading-layout > .article-body,
+.starter .cms-reading-feature {width:100%;max-width:70ch;margin-inline:auto;min-width:0;}
+.starter .cms-reading-layout > .article-body {font-size:1.125rem;line-height:1.75;hyphens:manual;overflow-wrap:break-word;}
+.starter .cms-reading-layout > .article-body p {margin-block:0 1.15em;}
+.starter .cms-reading-header + .cms-reading-feature {margin-block:0 clamp(1.5rem,4vw,2.5rem);}
+.starter .cms-reading-feature h2 {margin-block:0 .8rem;font-size:clamp(1.25rem,2.2vw,1.7rem);}
+.starter .cms-reading-feature .media-figure,
+.starter .cms-reading-layout .article-body .media-figure {width:fit-content;max-width:100%;margin:1rem auto 1.75rem;background:transparent;padding:0;border:0;box-shadow:none;}
+.starter .cms-reading-feature img,
+.starter .cms-reading-layout .article-body .media-figure img {display:block;width:auto;max-width:100%;max-height:min(65vh,36rem);height:auto;object-fit:contain;margin:.25rem auto;background:transparent;}
+.starter .cms-reading-feature figcaption,
+.starter .cms-reading-layout figcaption {margin:.6rem 0 0;font-size:.86rem;line-height:1.5;color:var(--pub-muted);overflow-wrap:anywhere;}
+.starter .cms-reading-toc {min-width:0;align-self:start;}
+.starter .cms-reading-details {border:1px solid var(--pub-line);border-radius:var(--pub-radius);background:var(--pub-surface);padding:.8rem 1rem;}
+.starter .cms-reading-details summary,
+.starter .cms-reading-timeline summary {cursor:pointer;font-weight:650;min-height:44px;padding:.45rem 0;}
+.starter .cms-reading-toc .contents-nav {width:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;}
+.starter .cms-reading-toc .contents-nav ol {padding-inline-start:1.2rem;margin:.5rem 0;}
+.starter .cms-reading-toc a {display:flex;align-items:center;min-height:44px;padding:.45rem .25rem;line-height:1.35;font-size:.92rem;text-decoration:none;}
+.starter .cms-reading-toc a:hover {text-decoration:underline;}
+.starter .cms-reading-toc a[aria-current="location"] {font-weight:700;border-inline-start:3px solid var(--pub-primary);background:var(--pub-primary-soft);padding-inline-start:.5rem;}
+.starter .cms-reading-article :is(h2,h3,h4)[id] {scroll-margin-block-start:5rem;scroll-margin-block-end:3rem;}
+@media (min-width:76rem) {
+  .starter .cms-reading-layout--toc {grid-template-columns:minmax(0,1fr) minmax(12rem,14rem);}
+  .starter .cms-reading-layout--toc > .article-body {grid-column:1;grid-row:1;}
+  .starter .cms-reading-layout--toc > .cms-reading-toc {grid-column:2;grid-row:1;position:sticky;inset-block-start:5.5rem;max-height:calc(100dvh - 8rem);overflow:auto;}
+}
+@media (max-width:75.999rem) {
+  .starter .cms-reading-toc {max-width:70ch;width:100%;margin-inline:auto;}
+}
+/* Preserve the theme's colours and navigation, but use normal document flow for uninterrupted reading. */
+.starter:has(.cms-reading-article) .starter-footer[data-footer-mode] {position:static;inset:auto;max-block-size:none;overflow:visible;}
+.starter:has(.cms-reading-article) .starter-main {padding-bottom:2.5rem;}
+.starter .cms-reading-timeline {max-width:76rem;margin:2.5rem auto 0;}
+.starter .cms-reading-timeline ol {display:grid;grid-template-columns:1fr;list-style:none;padding:0;margin:0;}
+.starter .cms-reading-timeline ol > li {display:grid;grid-template-columns:minmax(5.5rem,8rem) minmax(0,1fr);gap:.65rem;align-items:start;padding:.55rem .3rem;border-block-end:1px solid var(--pub-line);}
+.starter .cms-reading-timeline ol > li > :is(time,.cms-timeline-date) {padding:.45rem 0;color:var(--pub-primary);font-weight:700;font-size:.9rem;font-variant-numeric:tabular-nums;}
+.starter .cms-reading-timeline ol > li a {display:block;min-width:0;overflow-wrap:anywhere;color:var(--pub-ink);}
+.starter .cms-reading-timeline details {margin-top:.65rem;border-top:1px solid var(--pub-line);}
+.starter .cms-reading-timeline .cms-timeline-undated ul li {display:block;}
+.starter .cms-reading-article .cms-reading-person {margin:1rem 0;padding:1rem 1.25rem;border-inline-start:4px solid var(--pub-primary);background:var(--pub-surface);border-radius:var(--pub-radius-sm);break-inside:avoid;}
+.starter .cms-reading-person h3 {margin:0 0 .4rem;font-size:1.25rem;}
+.starter .cms-reading-person .cms-reading-person-dates {color:var(--pub-muted);font-weight:600;margin-bottom:.5rem;}
+.starter .cms-reading-article .cms-reading-source-note {border-inline-start:3px solid var(--pub-line-strong);padding:.6rem .9rem;margin:1rem 0 1.5rem;color:var(--pub-muted);font-size:.9rem;}
+.starter .cms-reading-source-note p {margin:0;}
+.starter .cms-reading-article ~ :is(.article-continue,.article-related,.article-places,.article-sources),
+.starter :has(> .cms-reading-article) + :is(.article-continue,.article-related,.article-places,.article-sources) {max-width:76rem;margin-inline:auto;}
+.starter .cms-reading-related-card {display:grid!important;grid-template-columns:5rem minmax(0,1fr);align-items:center;gap:.8rem;border:1px solid var(--pub-line);border-radius:var(--pub-radius-sm);min-height:5rem;}
+.starter .cms-reading-related-card img {width:5rem;height:3.75rem;object-fit:contain;margin:0;border-radius:var(--pub-radius-sm);}
+.starter .cms-reading-related-card span {overflow-wrap:anywhere;}
+@media (prefers-reduced-motion:reduce) {html:has(.cms-reading-article) {scroll-behavior:auto;}}
+@media print {.starter .cms-reading-toc {display:none;} .starter .cms-reading-layout {display:block;}}
+
+.starter[data-design-custom="true"] .cms-reading-layout > .article-body {font-size:inherit;line-height:inherit;}
+.starter .cms-reading-feature:empty {display:none;}
+.starter .cms-reading-related-card .media-credit {display:block;font-size:.7rem;line-height:1.35;color:var(--pub-muted);}
+
+.starter .cms-reading-jumps:not([hidden]) {display:flex;flex-wrap:wrap;gap:.45rem 1rem;margin-top:1rem;padding-top:.7rem;border-top:1px solid var(--pub-line);}
+.starter .cms-reading-jumps a {padding:.4rem 0;min-height:44px;font-weight:650;}
