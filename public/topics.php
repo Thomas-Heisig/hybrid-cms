@@ -33,16 +33,13 @@ try {
             else {
                 echo '<ul class="public-card-grid">';
                 foreach ($items as $item) {
-                    echo '<li><a href="structured.php?slug=' . rawurlencode($item->slug) . '"><p class="eyebrow">' . h($item->type->label()) . '</p><span class="public-card-title">' . h($item->title) . '</span>';
-                    if ($item->summary !== '') { echo '<p class="public-card-excerpt">' . h($item->summary) . '</p>'; }
-                    echo '<span class="public-card-link">Inhalt ansehen →</span></a></li>';
+                    echo '<li>' . cmsCardLink('structured.php?slug=' . rawurlencode($item->slug), $item->title, $item->summary,
+                        $item->type->label(), cmsCardStructuredImage($item)) . '</li>';
                 }
                 foreach ($members as $page) {
-                    echo '<li><a href="index.php?seite=' . rawurlencode($page['slug']) . '"><p class="eyebrow">'
-                        . ($page['is_primary_topic'] ? 'Hauptthema' : 'Weiteres Thema')
-                        . '</p><span class="public-card-title">' . h($page['title']) . '</span>';
-                    if ($page['excerpt'] !== '') { echo '<p class="public-card-excerpt">' . h($page['excerpt']) . '</p>'; }
-                    echo '<span class="public-card-link">Inhalt ansehen →</span></a></li>';
+                    $full = $store->publicPage($page['slug']) ?? $page;
+                    echo '<li>' . cmsCardLink('index.php?seite=' . rawurlencode($page['slug']), $page['title'], $page['excerpt'],
+                        $page['is_primary_topic'] ? 'Hauptthema' : 'Weiteres Thema', cmsCardClassicImage($full)) . '</li>';
                 }
                 echo '</ul>';
             }
@@ -62,9 +59,8 @@ try {
         else {
             echo '<ul class="public-card-grid">';
             foreach ($topics as $topic) {
-                echo '<li><a href="topics.php?slug=' . rawurlencode($topic->slug) . '"><span class="public-card-title">' . h($topic->title) . '</span>';
-                if ($topic->summary !== '') { echo '<p class="public-card-excerpt">' . h($topic->summary) . '</p>'; }
-                echo '<span class="public-card-link">Thema ansehen →</span></a></li>';
+                echo '<li>' . cmsCardLink('topics.php?slug=' . rawurlencode($topic->slug), $topic->title, $topic->summary,
+                    '', cmsCardStructuredImage($topic), 'Thema ansehen →') . '</li>';
             }
             echo '</ul>';
         }

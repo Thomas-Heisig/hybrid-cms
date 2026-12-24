@@ -1,0 +1,28 @@
+name: Public card image policy
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/content-card.yml'
+      - 'app/article-presentation.php'
+      - 'app/site/image-index.php'
+      - 'app/format.php'
+      - 'public/assets/article-presentation.css'
+      - 'tests/content-card.php'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  policy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: fileinfo, dom, mbstring, pdo_sqlite, gd, zip
+          coverage: none
+      - run: php tests/content-card.php

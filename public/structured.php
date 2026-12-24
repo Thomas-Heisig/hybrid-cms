@@ -188,18 +188,8 @@ try {
                     if (!\HybridCms\Content\validStructuredTarget($target)) { $target = ''; }
                     $external = str_starts_with($target, 'http://') || str_starts_with($target, 'https://');
                     $url = $external ? $target : 'structured.php?slug=' . rawurlencode($target !== '' ? $target : $item->slug);
-                    echo '<li><a href="' . h($url) . '"' . ($external ? ' rel="noopener"' : '') . '>';
-                    if (preg_match('/\Amedia:([1-9][0-9]{0,8})\z/D', $item->image, $mediaId) === 1) {
-                        echo \HybridCms\Media\imageMarkup((int)$mediaId[1]);
-                        echo \HybridCms\Media\publicCredit((int)$mediaId[1]);
-                    } elseif ($item->image !== '' && \HybridCms\Content\validStructuredImage($item->image)) {
-                        echo '<img class="public-card-image" src="' . h($item->image) . '" alt="" loading="lazy">';
-                    } else {
-                        echo '<span class="public-card-image public-card-image--empty" aria-hidden="true"></span>';
-                    }
-                    echo '<p class="eyebrow">' . h($item->type->label()) . '</p><span class="public-card-title">' . h($item->title) . '</span>';
-                    if ($item->summary !== '') { echo '<p class="public-card-excerpt">' . h($item->summary) . '</p>'; }
-                    echo '<span class="public-card-link">' . ($external ? 'Externe Website besuchen ↗' : 'Inhalt ansehen →') . '</span></a></li>';
+                    echo '<li>' . cmsCardLink($url, $item->title, $item->summary, $item->type->label(), cmsCardStructuredImage($item),
+                        $external ? 'Externe Website besuchen ↗' : 'Inhalt ansehen →', $external) . '</li>';
                 }
                 echo '</ul>';
             }

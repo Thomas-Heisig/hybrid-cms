@@ -148,3 +148,101 @@ function cmsReadingTimeline(array $dated, array $undated, string $allUrl = ''): 
     if ($allUrl !== '') { $html .= '<p><a href="' . h($allUrl) . '">Vollständige Chronologie zu diesem Beitrag</a></p>'; }
     return $html . '</section>';
 }
+
+/** A single rights-aware card image decision. An unavailable explicit reference is
+ * intentionally distinct from no reference: it cannot be silently replaced. */
+function cmsCardReference(string $reference, string $alt = ''): array
+{
+    if ($reference === '') { return ['kind'=>'none']; }
+    if (preg_match('/\Amedia:([1-9][0-9]{0,8})\z/D', $reference, $match) === 1) {
+        $id = (int)$match[1];
+    } elseif (\HybridCms\LocalImages\accepts($reference)) {
+        $id = function_exists('hybridCmsSiteManagedLocalImageId')
+            ? hybridCmsSiteManagedLocalImageId($reference) : null;
+        if ($id === null) {
+            if (function_exists('hybridCmsSiteLocalImageAvailable') && !hybridCmsSiteLocalImageAvailable($reference)) {
+                return ['kind'=>'unavailable'];
+            }
+            $root = realpath(dirname(__DIR__) . '/public');
+            $file = $root === false ? '' : $root . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $reference);
+            return $file !== '' && is_file($file) && !is_link($file) && realpath($file) === $file
+                ? ['kind'=>'local', 'src'=>$reference, 'alt'=>$alt] : ['kind'=>'unavailable'];
+        }
+    } else {
+        return ['kind'=>'unavailable'];
+    }
+    $item = is_int($id) && $id > 0 ? \HybridCms\Media\publicItem(starterStorage(), $id) : null;
+    return $item !== null && str_starts_with($item['mimeType'], 'image/')
+        ? ['kind'=>'media', 'id'=>$id] : ['kind'=>'unavailable'];
+}
+
+/** Image blocks are examined semantically, not by arbitrary URL/title regex. */
+function cmsCardNarrativeImage(string $body, string $format, ?callable $resolve = null): array
+{
+    if ($format !== 'structured') { return ['kind'=>'none']; }
+    $resolve ??= 'cmsCardReference';
+    foreach (documentBlocks($body) as $block) {
+        if ($block['kind'] === 'media-image' && !$block['decorative']) {
+            return $resolve('media:' . $block['media_id'], '');
+        }
+        if ($block['kind'] === 'image' && $block['purpose'] === 'informative') {
+            return $resolve($block['src'], $block['alt']);
+        }
+    }
+    return ['kind'=>'none'];
+}
+
+/** A neutral cover resolution for classic pages, including explicit image fields. */
+function cmsCardClassicImage(array $page, ?callable $resolve = null): array
+{
+    $resolve ??= 'cmsCardReference';
+    $image = $resolve((string)($page['image'] ?? ''), '');
+    return $image['kind'] !== 'none' ? $image
+        : cmsCardNarrativeImage((string)($page['body'] ?? ''), (string)($page['body_format'] ?? 'plain'), $resolve);
+}
+
+function cmsCardStructuredImage(\HybridCms\Content\StructuredItem $item, ?callable $resolve = null): array
+{
+    $resolve ??= 'cmsCardReference';
+    $image = $resolve($item->image, '');
+    if ($image['kind'] !== 'none') { return $image; }
+    $body = $item->body;
+    if (function_exists('HybridCms\\Chronology\\readable')) { $body = \HybridCms\Chronology\readable($body)['content']; }
+    if (function_exists('HybridCms\\Research\\readable')) { $body = \HybridCms\Research\readable($body)['content']; }
+    return cmsCardNarrativeImage($body, structuredNarrativeFormat($item), $resolve);
+}
+
+/** The descriptor is generated only by the public resolver; credit is emitted once. */
+function cmsCardImageMarkup(array $image, string $class = 'public-card-image'): string
+{
+    $kind = $image['kind'];
+    if ($kind === 'media') {
+        $markup = \HybridCms\Media\imageMarkup((int)$image['id'], $class, true);
+        if ($markup !== '') { return $markup . \HybridCms\Media\publicCredit((int)$image['id']) . cmsCardRelatedImageNote($image); }
+        $kind = 'unavailable';
+    }
+    if ($kind === 'local' || $kind === 'illustration') {
+        $markup = '<img class="' . h($class) . '" src="' . h($image['src']) . '" alt="" width="640" height="320" loading="lazy" decoding="async">';
+        return $markup . ($kind === 'illustration' ? '<span class="cms-card-image-note">Themenillustration · kein Bildbeleg</span>' : '') . cmsCardRelatedImageNote($image);
+    }
+    if (function_exists('hybridCmsSiteCardEmptyMarkup')) { return hybridCmsSiteCardEmptyMarkup($kind, $class); }
+    return '<span class="' . h($class) . ' cms-card-image-empty" role="img" aria-label="'
+        . ($kind === 'unavailable' ? 'Bild derzeit nicht verfügbar' : 'Kein Bild hinterlegt') . '"></span>'
+        . '<span class="cms-card-image-note">' . ($kind === 'unavailable' ? 'Bild derzeit nicht verfügbar' : 'Kein Bild hinterlegt') . '</span>';
+}
+
+function cmsCardRelatedImageNote(array $image): string
+{
+    return !empty($image['related']) ? '<span class="cms-card-image-note">Bild aus verknüpftem Beitrag · kein eigener Bildbeleg</span>' : '';
+}
+
+/** Shared semantic card; caller retains the list, filter and route semantics. */
+function cmsCardLink(string $url, string $title, string $excerpt, string $label, array $image, string $action = 'Inhalt ansehen →', bool $external = false): string
+{
+    return '<a class="cms-card-link" href="' . h($url) . '"' . ($external ? ' rel="noopener"' : '') . '>'
+        . cmsCardImageMarkup($image)
+        . ($label === '' ? '' : '<p class="eyebrow">' . h($label) . '</p>')
+        . '<span class="public-card-title">' . h($title) . '</span>'
+        . ($excerpt === '' ? '' : '<p class="public-card-excerpt">' . h($excerpt) . '</p>')
+        . '<span class="public-card-link">' . h($action) . '</span></a>';
+}

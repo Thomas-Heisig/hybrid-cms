@@ -63,3 +63,11 @@
 
 .starter .cms-reading-jumps:not([hidden]) {display:flex;flex-wrap:wrap;gap:.45rem 1rem;margin-top:1rem;padding-top:.7rem;border-top:1px solid var(--pub-line);}
 .starter .cms-reading-jumps a {padding:.4rem 0;min-height:44px;font-weight:650;}
+
+/* Shared editorial card line, preserving theme tokens and layout grids. */
+.cms-card-link{display:flex;flex-direction:column;min-width:0;gap:.45rem;height:100%}
+.cms-card-link .public-card-image,.cms-card-image-empty{display:block;width:100%;aspect-ratio:2/1;height:auto;object-fit:cover;border-radius:.45rem}
+.cms-card-image-empty{background:repeating-linear-gradient(145deg,transparent 0 19px,currentColor 20px 21px,transparent 22px 42px);opacity:.12;border:1px solid currentColor}
+.cms-card-image-note,.cms-card-link .media-credit{font-size:.77rem;line-height:1.35;overflow-wrap:anywhere}
+.cms-card-link>.public-card-link{margin-block-start:auto}
+@media(max-width:600px){.cms-card-link{gap:.35rem}}
