@@ -238,7 +238,7 @@ function cmsCardRelatedImageNote(array $image): string
 /** Shared semantic card; caller retains the list, filter and route semantics. */
 function cmsCardLink(string $url, string $title, string $excerpt, string $label, array $image, string $action = 'Inhalt ansehen →', bool $external = false): string
 {
-    return '<a href="' . h($url) . '"' . ($external ? ' rel="noopener"' : '') . ' class="cms-card-link">'
+    return '<a href="' . h($url) . '"' . ($external ? ' rel="noopener"' : '') . '>'
         . cmsCardImageMarkup($image)
         . ($label === '' ? '' : '<p class="eyebrow">' . h($label) . '</p>')
         . '<span class="public-card-title">' . h($title) . '</span>'
