@@ -123,6 +123,15 @@ $pdo->exec('UPDATE starter_settings SET schema_version=1 WHERE id=1');
             for version in ("04", "05", "04-structured"):
                 run(php, home, f"bin/migrate-cms{version}.php", env=env)
         ids = json.loads(run(php, home, "tests/content-relations-fixture.php", "relation-contract", env=env))
+        # The public resolver now correctly refuses missing local files. Supply a
+        # real image fixture instead of asserting an intentionally broken URL.
+        run(php, home, "-r", """
+if (!is_dir('public/assets/images')) { mkdir('public/assets/images', 0777, true); }
+$image = imagecreatetruecolor(8, 8);
+foreach (['reference.jpg','new-snapshot.jpg','private-snapshot.jpg','draft.jpg','withdrawn.jpg'] as $name) {
+    imagejpeg($image, 'public/assets/images/' . $name);
+}
+""", env=env)
 
         password = secrets.token_urlsafe(24)
         run(php, home, "bin/set-password.php", input_text=f"{password}\n{password}\n", env=env)
