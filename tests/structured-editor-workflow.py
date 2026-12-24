@@ -10,6 +10,7 @@ import tempfile
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from local_image_fixture import seed_local_images
 from starter_behavior import (
     Browser, ROOT, check, cli, fixture_environment, get_csrf, serve, verify_unused_mariadb,
 )
@@ -493,6 +494,7 @@ if __name__ == "__main__":
         root.mkdir()
         for folder in ("app", "bin", "public"):
             shutil.copytree(ROOT / folder, root / folder)
+        seed_local_images(root, "editor-public.jpg", "editor-draft.jpg")
         (root / "var").mkdir()
         suite(root, sessions, fixture_environment(args.backend), interpreter, args.backend)
     print(f"{args.backend}: structured editor working/public separation, history, relationships and conflict handling passed")
