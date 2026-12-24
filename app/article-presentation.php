@@ -94,7 +94,7 @@ function cmsReadingNarrative(string $body, string $format, bool $promoteFeature 
 function cmsReadingArticle(array $page, string $extraImage = '', string $eyebrow = ''): void
 {
     echo '<article><div class="cms-reading-article">';
-    cmsReadingHeader($page, $eyebrow !== '' ? $eyebrow : (($page['type'] ?? '') === 'post' ? 'Beitrag' : ''));
+    cmsReadingHeader($page, $eyebrow);
     if ($extraImage !== '') {
         echo '<div class="cms-reading-feature">' . $extraImage . '</div>';
     }
