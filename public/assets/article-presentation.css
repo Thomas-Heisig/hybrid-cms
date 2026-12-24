@@ -22,7 +22,7 @@
 .starter .cms-reading-timeline summary {cursor:pointer;font-weight:650;min-height:44px;padding:.45rem 0;}
 .starter .cms-reading-toc .contents-nav {width:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;}
 .starter .cms-reading-toc .contents-nav ol {padding-inline-start:1.2rem;margin:.5rem 0;}
-.starter .cms-reading-toc a {display:block;padding:.45rem .25rem;line-height:1.35;font-size:.92rem;text-decoration:none;}
+.starter .cms-reading-toc a {display:flex;align-items:center;min-height:44px;padding:.45rem .25rem;line-height:1.35;font-size:.92rem;text-decoration:none;}
 .starter .cms-reading-toc a:hover {text-decoration:underline;}
 .starter .cms-reading-toc a[aria-current="location"] {font-weight:700;border-inline-start:3px solid var(--pub-primary);background:var(--pub-primary-soft);padding-inline-start:.5rem;}
 .starter .cms-reading-article :is(h2,h3,h4)[id] {scroll-margin-block-start:5rem;scroll-margin-block-end:3rem;}

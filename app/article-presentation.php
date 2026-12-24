@@ -121,7 +121,7 @@ function cmsReadingTimelineEntry(string $date, string $url, string $title): stri
 }
 
 /** All entries are kept, but the list remains a clear linear sequence. Undated relations are separate. */
-function cmsReadingTimeline(array $dated, array $undated): string
+function cmsReadingTimeline(array $dated, array $undated, string $allUrl = ''): string
 {
     if ($dated === [] && $undated === []) { return ''; }
     $html = '<section class="public-section article-chronology cms-reading-timeline" aria-labelledby="article-chronology">'
@@ -140,5 +140,6 @@ function cmsReadingTimeline(array $dated, array $undated): string
         $html .= '<details class="cms-timeline-undated"><summary>Zugeordnete Inhalte ohne Datum ('
             . count($undated) . ')</summary><ul>' . implode('', $undated) . '</ul></details>';
     }
+    if ($allUrl !== '') { $html .= '<p><a href="' . h($allUrl) . '">Vollständige Chronologie zu diesem Beitrag</a></p>'; }
     return $html . '</section>';
 }

@@ -415,7 +415,9 @@ if ($expert !== null) {
 }
 if (function_exists('hybridCmsSiteHead')) { echo hybridCmsSiteHead(); }
 echo '<link rel="stylesheet" href="assets/article-presentation.css">' . PHP_EOL;
-echo '<script src="assets/article-presentation.js" defer></script>' . PHP_EOL;
+if (getenv('CMS_STATIC_EXPORT') !== '1') {
+    echo '<script src="assets/article-presentation.js" defer></script>' . PHP_EOL;
+}
 ?>
 </head>
 <body class="theme-stone starter<?= $theme['class'] === '' ? '' : ' ' . h($theme['class']) ?>" data-footer-mode="<?= h($footerMode) ?>"<?= $isPreview ? ' data-preview="true"' : '' ?><?= $stickyHeader ? ' data-sticky-header="true"' : '' ?><?= $footerMode === 'sticky' ? ' data-sticky-footer="true"' : '' ?><?= function_exists('hybridCmsSiteBodyAttributes') ? hybridCmsSiteBodyAttributes() : ' data-site-design="' . h($theme['key']) . '"' ?><?= $expert !== null ? ' data-design-custom="true"' : '' ?>>
