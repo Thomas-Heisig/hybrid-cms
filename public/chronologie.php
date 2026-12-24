@@ -66,17 +66,23 @@ function renderChronologyResults(array $entries, int $page, string $q, string $k
         echo '<p class="public-empty">Keine veröffentlichten Einträge passen zur Auswahl. <a href="chronologie.php">Filter zurücksetzen</a></p>';
         return;
     }
-    echo '<ol class="starter-list" start="' . (($page - 1) * 30 + 1) . '">';
+    $journey = \HybridCms\Zeitspuren\active();
+    echo '<ol class="starter-list' . ($journey ? ' zeitspuren-timeline' : '') . '" start="' . (($page - 1) * 30 + 1) . '">';
     foreach (array_slice($entries, ($page - 1) * 30, 30) as ['item'=>$item, 'meta'=>$meta]) {
-        echo '<li><p class="eyebrow">' . h(KINDS[$meta['kind']]) . '</p><a href="structured.php?slug=' .
-            h(rawurlencode($item->slug)) . '">' . h($item->title) . '</a>';
         $date = $meta['event_date'] === '' ? 'nicht dokumentiert' : $meta['event_date'];
         $datetime = $meta['event_date'] !== '' && \HybridCms\Chronology\validDate($meta['event_date'])
             ? ' datetime="' . h($meta['event_date']) . '"' : '';
-        echo '<p>Ereignisdatum: <time' . $datetime . '>' . h($date) . '</time>' .
-            ($meta['place'] !== '' ? ' · ' . h($meta['place']) : '') . '</p>';
+        if ($journey) {
+            echo '<li><time' . $datetime . '>' . h($date) . '</time><article><p class="eyebrow">' . h(KINDS[$meta['kind']]) . '</p><h2><a href="structured.php?slug=' . h(rawurlencode($item->slug)) . '">' . h($item->title) . '</a></h2>';
+            if ($meta['place'] !== '') { echo '<p>' . h($meta['place']) . '</p>'; }
+            if ($meta['source'] !== '') { echo '<p><strong>Quelle:</strong> ' . h($meta['source']) . '</p>'; }
+            echo '<p>Prüfstatus: ' . h(\HybridCms\Chronology\VERIFICATION_STATUSES[$meta['verification']] ?? 'Noch nicht bewertet') . '</p>';
+        } else {
+            echo '<li><p class="eyebrow">' . h(KINDS[$meta['kind']]) . '</p><a href="structured.php?slug=' . h(rawurlencode($item->slug)) . '">' . h($item->title) . '</a>';
+            echo '<p>Ereignisdatum: <time' . $datetime . '>' . h($date) . '</time>' . ($meta['place'] !== '' ? ' · ' . h($meta['place']) : '') . '</p>';
+        }
         if ($item->summary !== '') { echo '<p>' . h($item->summary) . '</p>'; }
-        echo '</li>';
+        echo ($journey ? '</article>' : '') . '</li>';
     }
     echo '</ol>';
     if ($last > 1) {
@@ -98,6 +104,10 @@ try {
         ]);
     echo '<h1>Chronologie und Quellen</h1><p>Veröffentlichte Ereignisse, Orte und Beiträge. Bei historischen Angaben werden Quelle, Überlieferung und redaktionelle Einordnung getrennt ausgewiesen.</p>';
     renderChronologyForm($q, $kind, $sort);
+    if (\HybridCms\Zeitspuren\active()) {
+        \HybridCms\Zeitspuren\chronologySummary($entries);
+        if ($kind === 'place') { \HybridCms\Zeitspuren\places($entries); }
+    }
     renderChronologyResults($entries, $page, $q, $kind, $sort);
     starterEnd();
 } catch (InvalidArgumentException $error) {

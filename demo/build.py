@@ -20,7 +20,7 @@ from xml.etree import ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 CSS = ("assets/public.css", "assets/site-design-navigation.css")
 RUNTIME = (
-    "app/bootstrap.php", "app/format.php", "app/page-blocks.php", "app/opening-hours.php", "app/visibility.php", "app/content-model.php", "app/chronology.php", "app/subject.php", "app/research.php",
+    "app/bootstrap.php", "app/theme-templates.php", "app/theme-zeitspuren.php", "app/format.php", "app/page-blocks.php", "app/opening-hours.php", "app/visibility.php", "app/content-model.php", "app/chronology.php", "app/subject.php", "app/research.php",
     "app/local-image-paths.php",
     "app/storage.php", "app/media-storage.php", "app/media.php", "app/library.php",
     "app/relations.php", "app/plugins.php", "app/design-presets.php", "app/design-expert.php",
