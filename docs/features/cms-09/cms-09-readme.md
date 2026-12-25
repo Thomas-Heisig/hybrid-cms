@@ -21,7 +21,7 @@ ohne Originaldatei führt zum YouTube-Video.
 
 Ein Bild kann in strukturiertem Inhalt als `media:ID` im Bildfeld und in
 klassischem Inhalt mit `![Alt-Text](media:ID)` referenziert werden. Nicht-Bilddateien
-können mit `[Download](media:ID)` verlinkt werden. Nur veröffentlichte Medien
+können mit `[Download](media:ID)` verlinkt werden. Audio-Dateien zeigen einen nativen Player mit `preload="none"`, sichtbarer Beschriftung und separatem Download-Link. Nur veröffentlichte Medien
 werden öffentlich ausgegeben. Ein zurückgezogenes oder gelöschtes Medium
 liefert auch über eine gespeicherte Referenz keine Datei aus.
 Die Medienliste zeigt die Referenz `media:ID`; für Bibliotheksbilder stammt
@@ -79,9 +79,7 @@ Varianten liegen unter `var/media`, also außerhalb des öffentlichen
 Dokumentenstamms. Die Storage-Abstraktion verwaltet alle Mediendateien.
 Die Auslieferung wählt eine Datei nur über Medien-ID und
 erlaubten Variantennamen aus. Antworten werden nicht öffentlich
-zwischengespeichert. Nicht-Bilddateien erhalten stets
-`Content-Disposition: attachment` und keine Bildvarianten. Audio und Video
-sind Downloads, keine Streaming-Funktion.
+zwischengespeichert. Nicht-Bilddateien erhalten keine Bildvarianten. Audio wird für die Wiedergabe mit `Content-Disposition: inline` ausgeliefert; `download=1` erzwingt eine sichere Dateianlage. Es werden ausschließlich einzelne Byte-Bereiche für Audio unterstützt (206; ungültige oder mehrteilige Bereiche 416), ohne öffentliches Caching. HEAD liefert vollständige Metadaten; If-Range ohne Validator führt zur vollständigen Datei. Videos und übrige Nicht-Bilddateien bleiben Downloads. Die Wiedergabe ist keine Live-Streaming-Funktion.
 
 ## Medien aus bestehenden Websites einordnen
 

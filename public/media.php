@@ -45,7 +45,11 @@ try {
     header('Content-Type: ' . $file['mimeType']);
     header('X-Content-Type-Options: nosniff');
     header('Cache-Control: no-store');
-    if (!str_starts_with($file['mimeType'], 'image/')) {
+    $audio = str_starts_with($file['mimeType'], 'audio/');
+    $forceDownload = $audio && ($_GET['download'] ?? null) === '1';
+    if ($audio && !$forceDownload) {
+        header('Content-Disposition: inline');
+    } elseif (!str_starts_with($file['mimeType'], 'image/')) {
         $name = $item['originalName'];
         $fallback = preg_replace('/[^A-Za-z0-9._-]/', '_', $name) ?: ('download.' . \HybridCms\Media\MEDIA_FILE_TYPES[$file['mimeType']]);
         header('Content-Disposition: attachment; filename="' . addcslashes($fallback, '"\\') .
@@ -53,8 +57,32 @@ try {
     } else {
         header('Content-Disposition: inline');
     }
-    header('Content-Length: ' . strlen($file['bytes']));
-    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') {
+    $length = strlen($file['bytes']);
+    $method = $_SERVER['REQUEST_METHOD'] ?? '';
+    if ($audio) {
+        header('Accept-Ranges: bytes');
+        // Without a strong validator, ignore If-Range and send the complete representation.
+        $rangeHeader = $method === 'GET' && !isset($_SERVER['HTTP_IF_RANGE'])
+            ? ($_SERVER['HTTP_RANGE'] ?? null) : null;
+        $range = \HybridCms\Media\audioByteRange(is_string($rangeHeader) ? $rangeHeader : null, $length);
+        if ($range === false) {
+            http_response_code(416);
+            header('Content-Range: bytes */' . $length);
+            header('Content-Length: 0');
+            exit;
+        }
+        if (is_array($range)) {
+            [$first, $last] = $range;
+            $count = $last - $first + 1;
+            http_response_code(206);
+            header('Content-Range: bytes ' . $first . '-' . $last . '/' . $length);
+            header('Content-Length: ' . $count);
+            echo substr($file['bytes'], $first, $count);
+            exit;
+        }
+    }
+    header('Content-Length: ' . $length);
+    if ($method === 'GET') {
         echo $file['bytes'];
     }
 } catch (Throwable $error) {
