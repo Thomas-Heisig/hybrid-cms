@@ -11,7 +11,7 @@ if (is_file($pageBlocksModule)) {
 /** Deliberately small document syntax. Raw HTML is always escaped. */
 function inlineText(string $text): string
 {
-    $parts = preg_split('~(`[^`\r\n]+`|\*\*[^*\r\n]+\*\*|\[[^\]\r\n]+\]\((?:https?://|mailto:|index\\.php\\?|media:)[^\\s)]+\))~u', $text, -1, PREG_SPLIT_DELIM_CAPTURE);
+    $parts = preg_split('~(\x60[^\x60\r\n]+\x60|\*\*[^*\r\n]+\*\*|(?<![\p{L}\p{N}*!])\*(?![\s*])[^*\r\n]+(?<!\s)\*(?![\p{L}\p{N}*])|(?<!!)\[[^\]\r\n]+\]\([^\s)]+\))~u', $text, -1, PREG_SPLIT_DELIM_CAPTURE);
     return $parts === false ? h($text) : implode('', array_map(renderInlinePart(...), $parts));
 }
 
@@ -22,6 +22,10 @@ function renderInlinePart(string $part): string
     }
     if (str_starts_with($part, '**') && str_ends_with($part, '**') && strlen($part) > 4) {
         return '<strong>' . h(substr($part, 2, -2)) . '</strong>';
+    }
+    if (str_starts_with($part, '*') && str_ends_with($part, '*') && strlen($part) > 2
+        && preg_match('~\A\*(?![\s*])[^*\r\n]+(?<!\s)\*\z~uD', $part) === 1) {
+        return '<em>' . h(substr($part, 1, -1)) . '</em>';
     }
     $link = preg_match('~^\[([^\]]+)\]\(([^\s)]+)\)$~u', $part, $match);
     if ($link === 1 && preg_match('/\Amedia:([1-9][0-9]{0,8})\z/D', $match[2], $media) === 1) {
@@ -35,11 +39,18 @@ function renderInlinePart(string $part): string
 function validDocumentLink(string $url): bool
 {
     return preg_match('/\Amedia:[1-9][0-9]{0,8}\z/D', $url) === 1 ||
-        preg_match('~^index\.php\?[a-zA-Z0-9_=&%+.-]+$~D', $url) === 1 ||
+        validPublicDocumentRoute($url) ||
         (filter_var($url, FILTER_VALIDATE_URL) !== false &&
             in_array(parse_url($url, PHP_URL_SCHEME), ['http', 'https'], true) &&
             parse_url($url, PHP_URL_USER) === null) ||
         (str_starts_with($url, 'mailto:') && filter_var(substr($url, 7), FILTER_VALIDATE_EMAIL) !== false);
+}
+
+/** The fixed public route set excludes administration, executable extensions and traversal. */
+function validPublicDocumentRoute(string $url): bool
+{
+    return preg_match('~\A(?:index|structured|topics|chronologie|bilderbibliothek|library|search|contact)\.php(?:\?[a-zA-Z0-9_=&%+.-]+)?(?:\#[a-zA-Z0-9_.:-]+)?\z~D', $url) === 1
+        || preg_match('~\A\#[a-zA-Z0-9_.:-]+\z~D', $url) === 1;
 }
 
 /** The editor accepts only standalone, explicitly typed, same-site raster images. */
@@ -85,8 +96,8 @@ function documentLineBlock(string $line): array
 {
     $block = functionalDocumentBlock($line) ?? documentImageBlock($line);
     if ($block !== null) { return $block; }
-    if (preg_match('/^(#{1,3})[ \t]+(.+)$/u', $line, $match)) {
-        $block = ['kind'=>'heading','level'=>strlen($match[1])+1,'text'=>$match[2]];
+    if (preg_match('/^(#{1,6})[ \t]+(.+)$/u', $line, $match)) {
+        $block = ['kind'=>'heading','level'=>min(6, strlen($match[1])+1),'text'=>$match[2]];
     } elseif (($list = documentListItem($line)) !== null) {
         $block = $list;
     } elseif (str_starts_with($line, '> ')) {
@@ -105,6 +116,9 @@ final class DocumentBlockParser
     private array $pendingLines = [];
     private ?array $codeLines = null;
     private int $heading = 0;
+    private int $deepHeading = 0;
+    private int $lastStandardLevel = 1;
+    private array $deepLevels = [];
 
     public function appendLine(string $line): void
     {
@@ -148,16 +162,38 @@ final class DocumentBlockParser
     private function appendBlock(array $block): void
     {
         $kind = $block['kind'];
+        // Blank separators in imported Markdown lists are still one semantic list.
+        if ($kind === 'blank' && in_array($this->pendingKind, ['ul', 'ol'], true)) { return; }
         if ($this->pendingKind !== $kind) { $this->flushPending(); }
         if (in_array($kind, ['p','ul','ol'], true)) {
             $this->pendingKind = $kind;
             $this->pendingLines[] = $block['text'];
         } elseif ($kind !== 'blank') {
             if ($kind === 'heading') {
-                $block['anchor'] = 'abschnitt-' . ++$this->heading;
+                $block = $this->numberHeading($block);
             }
             $this->blocks[] = $block;
         }
+    }
+
+    /** Extra legacy heading depths never renumber already published section anchors. */
+    private function numberHeading(array $block): array
+    {
+        $level = $block['level'];
+        if ($level <= 4) {
+            $this->lastStandardLevel = $level;
+            $this->deepLevels = [];
+            $block['anchor'] = 'abschnitt-' . ++$this->heading;
+        } else {
+            // Old imported documents often start with #### headings; retain their
+            // hierarchy without jumping from the article title (h1) to h5.
+            $base = $level === 6 && isset($this->deepLevels[5])
+                ? $this->deepLevels[5] : $this->lastStandardLevel;
+            $block['level'] = $this->deepLevels[$level] ??= min($level, $base + 1);
+            if ($level === 5) { unset($this->deepLevels[6]); }
+            $block['anchor'] = 'unterabschnitt-' . ++$this->deepHeading;
+        }
+        return $block;
     }
 
     public function finish(): array

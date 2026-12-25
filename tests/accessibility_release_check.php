@@ -36,6 +36,40 @@ expect(renderBody('<b>Nur Text</b>') === '<p>&lt;b&gt;Nur Text&lt;/b&gt;</p>', '
 expect(renderBody("Einleitung\n" . $fence . "\nOffener Quellblock", 'structured') ===
     '<p>Einleitung</p><pre><code>Offener Quellblock</code></pre>', 'Unclosed code fence changed');
 
+
+// Imported prose, editorial sources and local public links use one safe renderer.
+$legacy = "#### Einleitung\n\n*Quellentitel* und **Hervorhebung**\n\n"
+    . "1. Erste Quelle\n\n2. Zweite Quelle\n\n"
+    . "##### Ergänzung\n\n#### Nächster Abschnitt\n\n# Bestehender Abschnitt\n"
+    . "[Chronologie](structured.php?slug=ereignis#abschnitt-1) · [Themen](topics.php?slug=geschichte)"
+    . " · [Übersicht](chronologie.php) · [Archiv](bilderbibliothek.php?bild=7) · [Sprung](#abschnitt-1)";
+$legacyHtml = renderBody($legacy, 'structured');
+expect(str_contains($legacyHtml, '<h2 id="unterabschnitt-1">Einleitung</h2>') &&
+    str_contains($legacyHtml, '<h3 id="unterabschnitt-2">Ergänzung</h3>') &&
+    str_contains($legacyHtml, '<h2 id="unterabschnitt-3">Nächster Abschnitt</h2>') &&
+    str_contains($legacyHtml, '<h2 id="abschnitt-1">Bestehender Abschnitt</h2>'),
+    'Legacy headings must be readable, hierarchical and preserve older anchor IDs');
+expect(str_contains($legacyHtml, '<em>Quellentitel</em> und <strong>Hervorhebung</strong>') &&
+    str_contains($legacyHtml, '<ol><li>Erste Quelle</li><li>Zweite Quelle</li></ol>'),
+    'Editorial emphasis or imported spaced source list is not formatted');
+expect(str_contains($legacyHtml, '<a href="structured.php?slug=ereignis#abschnitt-1">Chronologie</a>') &&
+    str_contains($legacyHtml, '<a href="topics.php?slug=geschichte">Themen</a>') &&
+    str_contains($legacyHtml, '<a href="chronologie.php">Übersicht</a>') &&
+    str_contains($legacyHtml, '<a href="bilderbibliothek.php?bild=7">Archiv</a>') &&
+    str_contains($legacyHtml, '<a href="#abschnitt-1">Sprung</a>'),
+    'Allowed public CMS links are rendered as text instead of real links');
+expect(str_contains(tableOfContents($legacy, 'structured'), 'href="#unterabschnitt-1"') &&
+    str_contains(tableOfContents($legacy, 'structured'), 'href="#abschnitt-1"'),
+    'Existing and new heading anchors must both appear in contents list');
+expect(renderBody('Besucher*innen und Autor*innen', 'structured') ===
+    '<p>Besucher*innen und Autor*innen</p>', 'Literal gender stars were interpreted as emphasis');
+foreach (['admin.php?bereich=inhalte', '../structured.php?slug=x', '//example.org/x',
+    'javascript:alert', 'data:text/html,test', 'https://user@example.com/test'] as $badHref) {
+    expect(!validDocumentLink($badHref) && !str_contains(inlineText('[Link](' . $badHref . ')'), '<a '),
+        'Unsafe or non-public relative route was rendered: ' . $badHref);
+}
+expect(inlineText('*<script>*') === '<em>&lt;script&gt;</em>', 'Emphasis introduced unsafe raw HTML');
+
 $validHeadings = checkHeadingOrder('<h1>Titel</h1><h2>Kapitel</h2><h3>Abschnitt</h3><h2>Weiteres Kapitel</h2>');
 expect($validHeadings === [], 'Valid heading hierarchy reported a finding');
 
