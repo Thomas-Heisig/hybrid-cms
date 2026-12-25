@@ -43,7 +43,7 @@ function zip(bytes = program, name = 'program.zip') {
 test('checks real SHA-256 against chosen release and never claims installation', async()=>{
     const s = screen();
     await s.read(file(same));
-    assert.match(s.status.textContent,/Programm: gleicher Stand.*Programm-ZIP auswählen/);
+    assert.match(s.status.textContent,/Programm: gleiche Versionsmarke \(installierte Dateien nicht geprüft\).*Programm-ZIP auswählen/);
     await s.program(zip());
     assert.match(s.status.textContent,/SHA-256 stimmt.*Keine Signaturprüfung und keine Installation/);
     const changed = Buffer.from(program); changed[0] ^= 1;
@@ -74,5 +74,5 @@ test('no SHA claim when insecure browser lacks WebCrypto, stale selection ignore
     await s.read(file({...same,commit:'c'.repeat(40)}));
     resolve(JSON.stringify(same));
     await stale;
-    assert.match(s.status.textContent,/Programm: abweichender Stand/);
+    assert.match(s.status.textContent,/Programm: abweichende Versionsmarke/);
 });

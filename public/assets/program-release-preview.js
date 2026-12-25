@@ -14,7 +14,7 @@
 
     function comparison(installed, offered, label) {
         if (!commit.test(installed)) return label + ': installierter Stand nicht aufgezeichnet.';
-        return label + (installed === offered ? ': gleicher Stand.' : ': abweichender Stand.');
+        return label + (installed === offered ? ': gleiche Versionsmarke (installierte Dateien nicht geprüft).' : ': abweichende Versionsmarke.');
     }
 
     function packageRecord(manifest) {
