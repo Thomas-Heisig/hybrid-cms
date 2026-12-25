@@ -15,6 +15,8 @@ final class EditConflictException extends RuntimeException {}
 
 const FORMAT='hybrid-canonical-editorial-store-2';
 const LISTS=['records','versions','relationships','legacy_routes','legacy_redirects','canonical_aliases'];
+const MEDIA_LISTS=['media_records','media_versions','media_files'];
+const MEDIA_FIELDS=['media_meta','media_records','media_versions','media_files'];
 const MAX_BYTES=256*1024*1024;
 
 function encode(mixed $value): string
@@ -86,6 +88,18 @@ function validateState(array $s): void
     if (!is_int($s['next_record_id']??null)||$s['next_record_id']<=max([0,...array_keys($records)])
         ||!is_int($s['next_version_id']??null)||$s['next_version_id']<=max([0,...array_keys($versions)])) {
         throw new LogicException('Canonical allocator would reuse an identity.');
+    }
+    if(array_intersect(MEDIA_FIELDS,array_keys($s))!==[]) {
+        require_once __DIR__.'/canonical-editorial-media.php';
+        \HybridCms\CanonicalEditorialMedia\validate($s);
+    }
+}
+
+function assertMediaBoundaryUnchanged(array $old,array $next):void
+{
+    if(array_intersect(MEDIA_FIELDS,array_merge(array_keys($old),array_keys($next)))!==[]) {
+        require_once __DIR__.'/canonical-editorial-media.php';
+        \HybridCms\CanonicalEditorialMedia\assertUnchanged($old,$next);
     }
 }
 
@@ -298,6 +312,7 @@ final class JsonBackend implements Backend
     {
         return $this->locked(true,function()use($fn):mixed {
             $old=$this->state();$s=$old;$result=$fn($s);
+            assertMediaBoundaryUnchanged($old,$s);
             $previous=keyed($old['versions']);$next=keyed($s['versions']);
             foreach ($previous as $id=>$row) if (!isset($next[$id])||$next[$id]!==$row) throw new LogicException('Canonical revision is immutable.');
             if (array_diff_key(keyed($old['records']),keyed($s['records']))!==[]) throw new LogicException('Canonical hard deletion not implemented.');
@@ -309,6 +324,7 @@ final class JsonBackend implements Backend
 final class SqliteBackend implements Backend
 {
     private PDO $db;
+    private bool $mediaSchema=false;
     public function __construct(private string $file,private bool $new)
     {
         $this->db=new PDO('sqlite:'.$file,null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
@@ -317,10 +333,12 @@ final class SqliteBackend implements Backend
         if (!$new) {
             $tables=$this->db->query("SELECT name FROM sqlite_master WHERE type='table'")->fetchAll(PDO::FETCH_COLUMN);
             sort($tables);$expected=['canonical_aliases','canonical_meta','canonical_records','canonical_redirects','canonical_relations','canonical_versions'];
-            if ($tables!==$expected) { throw new RuntimeException('Not an isolated canonical SQLite schema.'); }
+            $mediaExpected=array_merge($expected,['canonical_media_records','canonical_media_versions','canonical_media_files']);sort($mediaExpected);
+            if($tables===$mediaExpected)$this->mediaSchema=true;
+            elseif($tables!==$expected)throw new RuntimeException('Not an isolated canonical SQLite schema.');
         }
     }
-    private function schema():void
+    private function schema(bool $withMedia):void
     {
         $this->db->exec('CREATE TABLE canonical_meta (id INTEGER PRIMARY KEY CHECK(id=1), payload TEXT NOT NULL)');
         $this->db->exec('CREATE TABLE canonical_records (id INTEGER PRIMARY KEY, slug TEXT UNIQUE NOT NULL, working_version_id INTEGER NOT NULL, published_version_id INTEGER NULL, seq INTEGER NOT NULL, payload TEXT NOT NULL, FOREIGN KEY(working_version_id) REFERENCES canonical_versions(id) DEFERRABLE INITIALLY DEFERRED, FOREIGN KEY(published_version_id) REFERENCES canonical_versions(id) DEFERRABLE INITIALLY DEFERRED)');
@@ -328,13 +346,21 @@ final class SqliteBackend implements Backend
         $this->db->exec('CREATE TABLE canonical_relations (id TEXT PRIMARY KEY, source_id INTEGER NOT NULL, target_id INTEGER NOT NULL, version_id INTEGER NULL, seq INTEGER NOT NULL, payload TEXT NOT NULL, FOREIGN KEY(source_id) REFERENCES canonical_records(id), FOREIGN KEY(target_id) REFERENCES canonical_records(id), FOREIGN KEY(version_id) REFERENCES canonical_versions(id))');
         $this->db->exec('CREATE TABLE canonical_aliases (id TEXT PRIMARY KEY,record_id INTEGER NOT NULL, lane TEXT NOT NULL,seq INTEGER NOT NULL,payload TEXT NOT NULL,FOREIGN KEY(record_id) REFERENCES canonical_records(id))');
         $this->db->exec('CREATE TABLE canonical_redirects (id INTEGER PRIMARY KEY,seq INTEGER NOT NULL,payload TEXT NOT NULL)');
+        if($withMedia){
+            $this->db->exec('CREATE TABLE canonical_media_records (id INTEGER PRIMARY KEY, storage_key TEXT UNIQUE NOT NULL, current_version_id INTEGER NOT NULL, seq INTEGER NOT NULL, payload TEXT NOT NULL, FOREIGN KEY(current_version_id) REFERENCES canonical_media_versions(id) DEFERRABLE INITIALLY DEFERRED)');
+            $this->db->exec('CREATE TABLE canonical_media_versions (id INTEGER PRIMARY KEY, media_id INTEGER NOT NULL, version_number INTEGER NOT NULL, seq INTEGER NOT NULL, payload TEXT NOT NULL, UNIQUE(media_id,version_number), FOREIGN KEY(media_id) REFERENCES canonical_media_records(id) DEFERRABLE INITIALLY DEFERRED)');
+            $this->db->exec('CREATE TABLE canonical_media_files (id TEXT PRIMARY KEY, media_id INTEGER NOT NULL, size INTEGER NOT NULL, sha256 TEXT NOT NULL, seq INTEGER NOT NULL, payload TEXT NOT NULL, FOREIGN KEY(media_id) REFERENCES canonical_media_records(id))');
+            $this->mediaSchema=true;
+        }
     }
     private function state():array
     {
         $raw=$this->db->query('SELECT payload FROM canonical_meta WHERE id=1')->fetchColumn();
         if (!is_string($raw)) { throw new RuntimeException('Canonical SQLite metadata missing.'); }
         $s=decode($raw);
+        if(array_intersect(MEDIA_LISTS,array_keys($s))!==[]||($this->mediaSchema!==array_key_exists('media_meta',$s)))throw new LogicException('Canonical SQLite media state/schema mismatch.');
         $map=['records'=>'canonical_records','versions'=>'canonical_versions','relationships'=>'canonical_relations','legacy_redirects'=>'canonical_redirects'];
+        if($this->mediaSchema)$map+=['media_records'=>'canonical_media_records','media_versions'=>'canonical_media_versions','media_files'=>'canonical_media_files'];
         foreach ($map as $field=>$table) {
             $s[$field]=[];
             foreach ($this->db->query('SELECT * FROM '.$table.' ORDER BY seq')->fetchAll(PDO::FETCH_ASSOC) as $row) {
@@ -343,11 +369,15 @@ final class SqliteBackend implements Backend
                     'records'=>['id'=>'id','slug'=>'canonical_slug','working_version_id'=>'working_version_id','published_version_id'=>'published_version_id'],
                     'versions'=>['id'=>'id','record_id'=>'record_id','number'=>'number'],
                     'relationships'=>['source_id'=>'source_id','target_id'=>'target_id','version_id'=>'version_id'],
+                    'media_records'=>['id'=>'id','storage_key'=>'storage_key','current_version_id'=>'current_version_id'],
+                    'media_versions'=>['id'=>'id','media_id'=>'media_id','version_number'=>'version_number'],
+                    'media_files'=>['id'=>'path','media_id'=>'media_id','size'=>'size','sha256'=>'sha256'],
                     default=>[],
                 };
                 foreach($indexes as $column=>$key) {
                     $value=$row[$column];
-                    if ($value!==null&&$column!=='slug') $value=(int)$value;
+                    $stringIndex=in_array($column,['slug','storage_key','sha256'],true)||($field==='media_files'&&$column==='id');
+                    if ($value!==null&&!$stringIndex) $value=(int)$value;
                     if (($p[$key]??null)!==$value) throw new LogicException('Canonical SQLite index/payload mismatch.');
                 }
                 $s[$field][]=$p;
@@ -388,6 +418,15 @@ final class SqliteBackend implements Backend
             case 'canonical_redirects':
                 foreach ($s['legacy_redirects'] as $i=>$r) $result[$i+1]=[$i+1,$i,encode($r)];
                 break;
+            case 'canonical_media_records':
+                foreach($s['media_records'] as $i=>$r)$result[$r['id']]=[$r['id'],$r['storage_key'],$r['current_version_id'],$i,encode($r)];
+                break;
+            case 'canonical_media_versions':
+                foreach($s['media_versions'] as $i=>$r)$result[$r['id']]=[$r['id'],$r['media_id'],$r['version_number'],$i,encode($r)];
+                break;
+            case 'canonical_media_files':
+                foreach($s['media_files'] as $i=>$r)$result[$r['path']]=[$r['path'],$r['media_id'],$r['size'],$r['sha256'],$i,encode($r)];
+                break;
         }
         return $result;
     }
@@ -399,6 +438,10 @@ final class SqliteBackend implements Backend
             'canonical_relations'=>['id','source_id','target_id','version_id','seq','payload'],
             'canonical_aliases'=>['id','record_id','lane','seq','payload'],
             'canonical_redirects'=>['id','seq','payload']];
+        if($this->mediaSchema)$spec+=['canonical_media_records'=>['id','storage_key','current_version_id','seq','payload'],
+            'canonical_media_versions'=>['id','media_id','version_number','seq','payload'],
+            'canonical_media_files'=>['id','media_id','size','sha256','seq','payload']];
+        if($old!==[])assertMediaBoundaryUnchanged($old,$s);
         foreach ($spec as $table=>$columns) {
             $next=$this->sqlRows($s,$table);$prev=$old===[]?[]:$this->sqlRows($old,$table);
             $removed=array_diff_key($prev,$next);
@@ -410,7 +453,7 @@ final class SqliteBackend implements Backend
             $q=$this->db->prepare('INSERT INTO '.$table.' ('.implode(',',$columns).') VALUES ('.implode(',',array_fill(0,count($columns),'?')).') ON CONFLICT(id) DO UPDATE SET '.$updates);
             foreach ($next as $id=>$row) if (!isset($prev[$id])||$prev[$id]!==$row) $q->execute($row);
         }
-        $meta=array_diff_key($s,array_flip(LISTS));
+        $meta=array_diff_key($s,array_flip(array_merge(LISTS,MEDIA_LISTS)));
         $this->db->prepare('INSERT INTO canonical_meta(id,payload) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload')->execute([encode($meta)]);
     }
     private function transaction(bool $write,callable $fn):mixed
@@ -422,7 +465,7 @@ final class SqliteBackend implements Backend
     public function initialize(array $state):void
     {
         if (!$this->new) { throw new InvalidArgumentException('Canonical SQLite already exists.'); }
-        $this->transaction(true,function()use($state):void {$this->schema();$this->save($state,[]);});
+        $this->transaction(true,function()use($state):void {validateState($state);$this->schema(array_key_exists('media_meta',$state));$this->save($state,[]);});
     }
     public function read():array { return $this->transaction(false,fn():array=>$this->state()); }
     public function change(callable $fn):mixed
