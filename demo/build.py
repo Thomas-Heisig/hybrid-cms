@@ -22,7 +22,7 @@ CSS = ("assets/public.css", "assets/site-design-navigation.css", "assets/article
 RUNTIME = (
     "app/bootstrap.php", "app/theme-templates.php", "app/theme-zeitspuren.php", "app/format.php", "app/article-presentation.php", "app/page-blocks.php", "app/opening-hours.php", "app/visibility.php", "app/content-model.php", "app/chronology.php", "app/subject.php", "app/research.php",
     "app/local-image-paths.php",
-    "app/storage.php", "app/media-storage.php", "app/media.php", "app/library.php",
+    "app/public-read-snapshot.php", "app/storage.php", "app/media-storage.php", "app/media.php", "app/library.php",
     "app/relations.php", "app/plugins.php", "app/design-presets.php", "app/design-expert.php",
     "app/views/design-expert-css.php", "app/starter.php", "app/preview.php", "app/contact-inbox.php", "app/article-feedback.php", "app/workshop.php",
     "app/versions.php", "app/classic-topics.php", "app/classic-pages.php", "app/classic-metadata.php", "app/diff.php", "app/redirects.php",
