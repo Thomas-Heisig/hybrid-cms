@@ -174,6 +174,13 @@ function validateBackup(array $backup, bool $externalMediaFiles = false): array
 {
     $problems = [];
     validateBackupHeader($backup, $problems);
+    validateFullOnlyEditorialScope($backup, $problems);
+    // This core does not yet restore the site-specific editorial/unified
+    // stores. Reject them rather than reporting a lossy restore as success.
+    if (backupEditorialObjectKeys($backup['data'] ?? null) !== []) {
+        addBackupProblem($problems, 'Dieses CMS unterstützt die redaktionellen Zusatzdaten der Quellinstallation noch nicht.',
+            'Eine vollständige Wiederherstellung mit dem kompatiblen Quell-CMS oder der geprüften Datenmigration durchführen.');
+    }
     $content = normalizeBackupList($backup, 'content', 'Die Inhaltsliste fehlt oder ist ungültig.', 'Ein neues konsistentes Backup erzeugen.', $problems);
     $structured = normalizeBackupList($backup, 'structured_content', 'Die Liste strukturierter Inhalte fehlt.', 'Ein neues Backup erzeugen.', $problems);
     $relations = normalizeBackupList($backup, 'structured_relations', 'Die Beziehungsliste fehlt.', 'Beziehungen erneut exportieren.', $problems);
@@ -287,7 +294,12 @@ function exportBackup(\StarterStorage $store, array $options = []): array
         'settings' => $normalized['settings'] ? ['site_name' => $store->name()] : ['site_name' => null],
         'data' => $snapshot,
     ];
-    assertValidBackup($backup);
+    // Validate the unfiltered source as complete before applying the caller's
+    // scope; then validate the selected data separately (including privacy).
+    assertValidBackup(array_replace($backup, [
+        'scope'=>array_fill_keys(array_keys($normalized), true),
+        'settings'=>['site_name'=>$store->name()],
+    ]));
     $backup['data'] = selectBackupData(canonicalBackupData($snapshot), $normalized);
     $backup['counts'] = assertValidBackup($backup)['counts'];
     return $backup;

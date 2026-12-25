@@ -1,0 +1,34 @@
+name: Backup core compatibility and private scope
+on:
+  pull_request:
+    paths:
+      - 'app/backup.php'
+      - 'app/backup-integrity.php'
+      - 'app/backup-zip.php'
+      - 'app/media.php'
+      - 'app/storage.php'
+      - 'tests/backup-core-boundary.py'
+      - '.github/workflows/backup-core-compatibility.yml'
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scope:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [sqlite, json]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: fileinfo, dom, mbstring, pdo_sqlite, gd, zip, exif
+          coverage: none
+      - run: python3 tests/backup-core-boundary.py ${{ matrix.backend }}
