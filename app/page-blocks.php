@@ -4,7 +4,10 @@ declare(strict_types=1);
 namespace HybridCms\PageBlocks;
 
 require_once __DIR__ . '/bootstrap.php';
-require_once __DIR__ . '/page-block-provider.php';
+// Static demo and bounded core updates may intentionally omit this optional capability.
+if (is_file(__DIR__ . '/page-block-provider.php')) {
+    require_once __DIR__ . '/page-block-provider.php';
+}
 if (is_file(__DIR__ . '/opening-hours.php')) {
     require_once __DIR__ . '/opening-hours.php';
 }
@@ -84,7 +87,8 @@ function renderToolLink(array $fields): string
 function values(string $name, mixed $raw): ?array
 {
     if (in_array($name, ['chronology-filter', 'content-filter', 'reusable'], true)) {
-        return projectedBlockFields($name, $raw);
+        return function_exists(__NAMESPACE__ . '\\projectedBlockFields')
+            ? projectedBlockFields($name, $raw) : null;
     }
     if ($name === 'tool-link') {
         return is_array($raw) && count($raw) === 1 && is_string($raw['id'] ?? null)
