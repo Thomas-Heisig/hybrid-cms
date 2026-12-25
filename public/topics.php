@@ -4,6 +4,10 @@ declare(strict_types=1);
 require __DIR__ . '/../app/starter.php';
 require_once __DIR__ . '/../app/relations.php';
 starterHeaders();
+if (function_exists('canonicalTestGuard') && canonicalTestGuard()) {
+    try { canonicalHttpPublic(starterStorage(), 'topics.php'); }
+    catch (Throwable $problem) { starterError($problem); }
+}
 
 try {
     $store = starterStorage();

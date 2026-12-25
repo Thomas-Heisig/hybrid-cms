@@ -4,6 +4,10 @@ declare(strict_types=1);
 require __DIR__ . '/../app/starter.php';
 require_once __DIR__ . '/../app/workshop.php';
 starterHeaders();
+if (function_exists('canonicalTestGuard') && canonicalTestGuard()) {
+    try { canonicalHttpPublic(starterStorage(), 'index.php'); }
+    catch (Throwable $problem) { starterError($problem); }
+}
 
 /** Display only published posts and pages from the stored public revision. */
 function starterClassicPageLinks(StarterStorage $store, array $content): void

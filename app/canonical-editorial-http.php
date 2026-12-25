@@ -1,0 +1,282 @@
+<?php
+declare(strict_types=1);
+
+use HybridCms\CanonicalEditorialStore\EditorialFacade;
+use HybridCms\CanonicalEditorialStore\Store;
+use HybridCms\CanonicalEditorialStore\EditConflictException;
+
+require_once __DIR__.'/canonical-editorial-facade.php';
+
+const CANONICAL_TEST_FLAG = 'CMS_CANONICAL_ISOLATED_TEST';
+
+/** Only the dedicated loopback test router can enter this branch. No HTTP parameter enables it. */
+function canonicalTestGuard(): bool
+{
+    if (getenv(CANONICAL_TEST_FLAG) === false) return false;
+    if (getenv(CANONICAL_TEST_FLAG) !== '1' || PHP_SAPI !== 'cli-server'
+        || !defined('CANONICAL_TEST_ROUTER')
+        || !in_array($_SERVER['SERVER_NAME'] ?? '', ['127.0.0.1','::1'],true)
+        || !in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1','::1'],true)) {
+        http_response_code(503);exit('Die isolierte Prüfinstallation ist nicht freigegeben.');
+    }
+    return true;
+}
+
+/** Legacy storage is exclusively a fresh, empty authentication fixture; never a second editable store. */
+function canonicalTestFacade(StarterStorage $native): EditorialFacade
+{
+    if (!canonicalTestGuard()) throw new LogicException('Canonical HTTP test is not enabled.');
+    if ($native->editorContents()!==[] || $native->structuredItems(false)!==[] || $native->listRedirects()!==[]) {
+        throw new LogicException('The isolated authentication store is not empty.');
+    }
+    $config=starterReadJson(starterPrivateFile('storage.json'),4096);
+    $directory=starterPrivate().DIRECTORY_SEPARATOR.'canonical-isolated';
+    if (!is_dir($directory)||is_link($directory)||realpath($directory)!==$directory) throw new LogicException('Canonical test directory invalid.');
+    $file=$directory.DIRECTORY_SEPARATOR.'test.json';
+    if (!starterRegularLocalFile($file)) throw new LogicException('Canonical test marker absent.');
+    $marker=starterReadJson($file,4096);$driver=$marker['driver']??null;
+    if (($marker['kind']??null)!=='canonical-editorial-http-fixture-v1'
+        ||($marker['installation']??null)!==($config['installation']??null)
+        ||!in_array($driver,['json','sqlite'],true)||($config['driver']??null)!==$driver) {
+        throw new LogicException('Canonical test marker does not match the empty authentication fixture.');
+    }
+    $store=Store::open($driver,$directory.DIRECTORY_SEPARATOR.'editorial.'.$driver);
+    return new EditorialFacade($store);
+}
+
+function canonicalHttpShell(string $title,bool $admin):void
+{
+    $asset=$admin?'assets/admin.css':'assets/public.css';
+    echo '<!doctype html><html lang="de"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+        .'<title>'.h($title).'</title><link rel="stylesheet" href="'.h($asset).'"></head><body>'
+        .'<a href="#main">Zum Inhalt springen</a><header><nav aria-label="Prüfbereich"><a href="index.php">Öffentliche Vorschau</a>';
+    if ($admin) echo ' · <a href="admin.php?bereich=inhalte">Alle Inhalte</a>';
+    echo '</nav></header><main id="main"><p>Isolierte Prüfinstallation · keine produktive Umschaltung</p><h1>'.h($title).'</h1>';
+}
+
+function canonicalHttpEnd():never
+{
+    echo '</main></body></html>';exit;
+}
+
+function canonicalHttpId(mixed $value,bool $allowZero=false):int
+{
+    if (!is_string($value)||!ctype_digit($value)||strlen($value)>18) throw new InvalidArgumentException('Ungültige Kennung.');
+    $id=filter_var($value,FILTER_VALIDATE_INT,['options'=>['min_range'=>$allowZero?0:1]]);
+    if ($id===false) throw new InvalidArgumentException('Ungültige Kennung.');
+    return $id;
+}
+
+function canonicalHttpInput(string $key,int $limit):string
+{
+    $v=$_POST[$key]??null;
+    if (!is_string($v)||strlen($v)>$limit||!mb_check_encoding($v,'UTF-8')) throw new InvalidArgumentException('Ungültiges Eingabefeld.');
+    return $v;
+}
+
+/** Browser rows are global IDs selected from the common index, never unscoped legacy integers. */
+function canonicalHttpRelations():array
+{
+    $targets=$_POST['relation_target']??[];$types=$_POST['relation_type']??[];$details=$_POST['relation_detail']??[];
+    if (!is_array($targets)||!is_array($types)||!is_array($details)||count($targets)>128
+        ||array_keys($targets)!==array_keys($types)||array_keys($targets)!==array_keys($details)) {
+        throw new InvalidArgumentException('Ungültige Beziehungsfelder.');
+    }
+    $out=[];
+    foreach ($targets as $i=>$target) {
+        $type=$types[$i];$detail=$details[$i];
+        if (!is_string($target)||!is_string($type)||!is_string($detail)) throw new InvalidArgumentException('Ungültige Beziehung.');
+        if ($target==='') continue;
+        $edge=['target_id'=>canonicalHttpId($target),'relation'=>$type];
+        if ($detail!=='') $edge['detail']=$detail;
+        $out[]=$edge;
+    }
+    return $out;
+}
+
+function canonicalHttpSave(EditorialFacade $api,int $id,int $expected):int
+{
+    $format=canonicalHttpInput('format',32);
+    if (!in_array($format,['plain','structured'],true)) throw new InvalidArgumentException('Nicht unterstütztes Textformat.');
+    $fields=['role'=>canonicalHttpInput('role',41),'title'=>canonicalHttpInput('title',180),
+        'slug'=>canonicalHttpInput('slug',100),'summary'=>canonicalHttpInput('summary',10000),
+        'body'=>canonicalHttpInput('body',1048576),'format'=>$format];
+    // Layout, media, rights and unknown imported metadata are untouched in this first HTTP slice.
+    return $api->save($id===0?null:$id,$expected,$fields,canonicalHttpRelations(),'owner');
+}
+
+function canonicalHttpLogin(StarterStorage $native):void
+{
+    [$result,$version]=$native->attemptLogin(is_string($_POST['password']??null)?$_POST['password']:'');
+    if ($result==='accepted') {
+        session_regenerate_id(true);
+        $_SESSION=['admin'=>true,'last_activity'=>time(),'password_version'=>$version];
+        redirect('admin.php?bereich=inhalte');
+    }
+    http_response_code($result==='limited'?429:403);
+}
+
+function canonicalHttpAdmin(StarterStorage $native,bool $authenticated):never
+{
+    $api=canonicalTestFacade($native);
+    $method=$_SERVER['REQUEST_METHOD']??'GET';
+    if (!in_array($method,['GET','POST'],true)) {http_response_code(405);exit;}
+    $post=$method==='POST';
+    $error='';
+    if (!$authenticated) {
+        if ($post) {
+            checkCsrf();
+            if (($_POST['action']??null)!=='login') {http_response_code(403);exit('Anmeldung erforderlich.');}
+            canonicalHttpLogin($native);$error='Anmeldung fehlgeschlagen.';
+        }
+        canonicalHttpShell('Redaktion anmelden',true);
+        if ($error!=='') echo '<p role="alert">'.h($error).'</p>';
+        echo '<form method="post" action="admin.php">';
+        starter_action('login');
+        echo '<label>Administrator-Passwort <input type="password" name="password" autocomplete="current-password" required></label><button>Anmelden</button></form>';
+        canonicalHttpEnd();
+    }
+    if ($post) {
+        checkCsrf();
+        $action=$_POST['action']??null;
+        if ($action==='logout') {endSession();redirect('admin.php');}
+        try {
+            if (!in_array($action,['canonical-save','canonical-publish','canonical-withdraw'],true)) {
+                throw new InvalidArgumentException('Dieser alte Schreibweg ist im kanonischen Testbetrieb bewusst gesperrt.');
+            }
+            $id=canonicalHttpId($_POST['id']??null,true);$expected=canonicalHttpId($_POST['expected']??null,true);
+            if ($action==='canonical-save') $id=canonicalHttpSave($api,$id,$expected);
+            else {
+                if ($id===0||$expected===0) throw new InvalidArgumentException('Datensatz und Fassung müssen gespeichert sein.');
+                if ($action==='canonical-publish') $api->publish($id,$expected,'owner');
+                else $api->withdraw($id,$expected,'owner');
+            }
+            redirect('admin.php?bereich=inhalte&eintrag='.$id);
+        } catch (EditConflictException) {
+            http_response_code(409);$error='Eine neuere Fassung existiert. Bitte erneut öffnen und vergleichen.';
+        } catch (InvalidArgumentException $problem) {
+            http_response_code(422);$error=$problem->getMessage();
+        }
+    }
+    try {
+        canonicalHttpRenderEditor($api,$error);
+    } catch (InvalidArgumentException) {
+        http_response_code(404);exit('Inhalt nicht gefunden.');
+    }
+}
+
+function canonicalHttpRenderEditor(EditorialFacade $api,string $error):never
+{
+    $session=null;$id=null;$notFound=false;
+    // Old menu URLs lead to the same list. Only explicitly namespaced old editor links identify an old record.
+    if (isset($_GET['eintrag'])) {
+        $id=canonicalHttpId($_GET['eintrag']);$session=$api->editor($id);$notFound=$session===null;
+    } elseif (isset($_GET['bearbeiten'])&&($_GET['bereich']??null)==='inhalte') {
+        $session=$api->legacyEditor('classic',canonicalHttpId($_GET['bearbeiten']));$notFound=$session===null;
+    }
+    if ($notFound) {http_response_code(404);exit('Inhalt nicht gefunden.');}
+    canonicalHttpShell('Alle Inhalte',true);
+    echo '<form method="post" action="admin.php">';starter_action('logout');echo '<button>Abmelden</button></form>';
+    if ($error!=='') echo '<p role="alert">'.h($error).'</p><p><a href="admin.php?bereich=inhalte">Aktuelle Liste öffnen</a></p>';
+    $all=$api->editorList();
+    $roles=['post','page','topic','category','place','chronology','source','collection','navigation','project','service','reference','chapter'];
+    $labels=['post'=>'Beitrag','page'=>'Seite','topic'=>'Thema','category'=>'Kategorie','place'=>'Ort','chronology'=>'Chronik','source'=>'Quelle',
+        'collection'=>'Sammlung / Übersicht','navigation'=>'Navigation','project'=>'Projekt','service'=>'Leistung','reference'=>'Referenz','chapter'=>'Kapitel'];
+    foreach($all as $row) if (!in_array($row['role'],$roles,true)) $roles[]=$row['role'];
+    $query=is_string($_GET['q']??null)?$_GET['q']:'';
+    $facet=is_string($_GET['rolle']??null)&&$_GET['rolle']!==''?$_GET['rolle']:null;
+    echo '<section><h2>Inhaltsübersicht</h2><form method="get" action="admin.php"><input type="hidden" name="bereich" value="inhalte">'
+        .'<label>Suche <input name="q" value="'.h($query).'"></label><label>Rolle <select name="rolle"><option value="">Alle</option>';
+    foreach($roles as $role) echo '<option value="'.h($role).'"'.($facet===$role?' selected':'').'>'.h($labels[$role]??$role).'</option>';
+    echo '</select></label><button>Filtern</button></form><a href="admin.php?bereich=inhalte&neu=1">Neuen Inhalt erstellen</a><ul>';
+    foreach($api->editorList($facet,$query) as $row) {
+        echo '<li><a href="admin.php?bereich=inhalte&amp;eintrag='.$row['id'].'">'.h($row['title']).'</a> · '.h($labels[$row['role']]??$row['role'])
+            .' · '.($row['published_version_id']===null?'Entwurf':'Öffentliche Fassung vorhanden').'</li>';
+    }
+    echo '</ul></section>';
+    if ($session!==null||isset($_GET['neu'])) canonicalHttpEditorForm($session,$all,$roles,$labels);
+    canonicalHttpEnd();
+}
+
+function canonicalHttpEditorForm(?array $session,array $all,array $roles,array $labels):void
+{
+    $record=$session['record']??[];$fields=$session['working']['payload']['fields']??[];
+    $id=$record['id']??0;$expected=$record['edit_version']??0;
+    echo '<section><h2>'.($id===0?'Neuer Inhalt':'Inhalt bearbeiten').'</h2><form method="post" action="admin.php?bereich=inhalte'.($id?'&amp;eintrag='.$id:'&amp;neu=1').'">';
+    starter_action('canonical-save');
+    echo '<input type="hidden" name="id" value="'.$id.'"><input type="hidden" name="expected" value="'.$expected.'">'
+        .'<label>Inhaltsrolle <select name="role">';
+    foreach($roles as $role) echo '<option value="'.h($role).'"'.(($fields['role']??'post')===$role?' selected':'').'>'.h($labels[$role]??$role).'</option>';
+    echo '</select></label>';
+    foreach(['title'=>'Titel','slug'=>'Adresse'] as $name=>$label) echo '<label>'.h($label).' <input required name="'.h($name).'" value="'.h((string)($name==='slug'?($record['pending_slug']??$record['canonical_slug']??''):($fields[$name]??''))).'"></label>';
+    echo '<label>Zusammenfassung <textarea name="summary" rows="3">'.h((string)($fields['summary']??'')).'</textarea></label>'
+        .'<label>Textformat <select name="format"><option value="plain">Text</option><option value="structured"'.(($fields['format']??'')==='structured'?' selected':'').'>Strukturiert (Quelltext)</option></select></label>'
+        .'<label>Inhalt <textarea name="body" rows="12">'.h((string)($fields['body']??'')).'</textarea></label>';
+    canonicalHttpRelationForm($session['relations']??[],$all,$id);
+    echo '<button>Entwurf speichern</button></form>';
+    if ($id!==0) {
+        foreach(['canonical-publish'=>'Gespeicherte Arbeitsfassung veröffentlichen','canonical-withdraw'=>'Veröffentlichung zurückziehen'] as $action=>$label) {
+            echo '<form method="post" action="admin.php?bereich=inhalte&amp;eintrag='.$id.'">';starter_action($action);
+            echo '<input type="hidden" name="id" value="'.$id.'"><input type="hidden" name="expected" value="'.$expected.'"><button>'.h($label).'</button></form>';
+        }
+        echo '<h3>Veröffentlichte Fassung</h3>';
+        $published=$session['published']['payload']['fields']??null;
+        if ($published!==null) echo '<p>'.h((string)($published['title']??'')).'</p><pre>'.h((string)($published['body']??'')).'</pre>';
+        else echo '<p>Keine öffentliche Fassung.</p>';
+        echo '<h3>Fassungen</h3><ul>';
+        foreach($session['history'] as $v) echo '<li>#'.$v['number'].' · '.h((string)($v['metadata']['event']??'übernommene Fassung')).'</li>';
+        echo '</ul>';
+    }
+    echo '</section>';
+}
+
+function canonicalHttpRelationForm(array $edges,array $all,int $id):void
+{
+    echo '<fieldset><legend>Zuordnungen und Beziehungen</legend><p>Leeres Ziel entfernt die Zuordnung; weitere Zeilen hinzufügen, indem der Entwurf gespeichert und wieder geöffnet wird.</p>';
+    $edges[]=[];
+    foreach($edges as $index=>$edge) {
+        $row=$index+1;$types=['belongsTo','partOf','parent','childOf','linksTo','references','relatedTo'];
+        if(isset($edge['relation'])&&!in_array($edge['relation'],$types,true)) $types[]=$edge['relation'];
+        echo '<div><label>Ziel '.$row.' <select name="relation_target[]"><option value="">Keine Zuordnung</option>';
+        foreach($all as $target) {
+            if ($target['id']===$id) continue;
+            echo '<option value="'.$target['id'].'"'.(($edge['target_id']??null)===$target['id']?' selected':'').'>'.h($target['title'].' · '.$target['role']).'</option>';
+        }
+        echo '</select></label><label>Beziehungsart '.$row.' <select name="relation_type[]">';
+        foreach($types as $type) echo '<option value="'.h($type).'"'.(($edge['relation']??'belongsTo')===$type?' selected':'').'>'.h($type).'</option>';
+        echo '</select></label><label>Zusatz '.$row.' <input name="relation_detail[]" value="'.h((string)($edge['detail']??'')).'"></label></div>';
+    }
+    echo '</fieldset>';
+}
+
+function canonicalHttpPublic(StarterStorage $native,string $entry):never
+{
+    if (!in_array($_SERVER['REQUEST_METHOD']??'GET',['GET','HEAD'],true)) {http_response_code(405);exit;}
+    $api=canonicalTestFacade($native);$query=$_SERVER['QUERY_STRING']??'';
+    $route='/'.$entry.($query!==''?'?'.$query:'');
+    $facet=$entry==='topics.php'?'topic':null;
+    if ($entry==='topics.php'&&preg_match('~\A/topics\.php\?slug=~D',$route)===1) {
+        $route='/structured.php?'.$query;
+    }
+    if ($query==='') {
+        $items=$api->publicList($facet);
+        canonicalHttpShell($facet==='topic'?'Themen':'Veröffentlichte Inhalte',false);
+        canonicalHttpPublicLinks($items);canonicalHttpEnd();
+    }
+    $item=$api->publicRoute($route);
+    if ($item===null||($facet!==null&&!in_array($facet,$item['facets'],true))) {
+        http_response_code(404);canonicalHttpShell('Inhalt nicht gefunden',false);canonicalHttpEnd();
+    }
+    $f=$item['fields'];canonicalHttpShell((string)$f['title'],false);
+    echo '<p>'.h((string)($f['summary']??'')).'</p><article><pre>'.h((string)($f['body']??'')).'</pre></article>'
+        .'<h2>Zugeordnete Inhalte</h2>';
+    canonicalHttpPublicLinks($api->publicList(null,$item['id']));
+    canonicalHttpEnd();
+}
+
+function canonicalHttpPublicLinks(array $items):void
+{
+    echo '<ul>';
+    foreach($items as $item) echo '<li><a href="index.php?inhalt='.rawurlencode($item['fields']['slug']).'">'.h((string)$item['fields']['title']).'</a></li>';
+    echo '</ul>';
+}

@@ -1,0 +1,38 @@
+name: Canonical editorial HTTP (isolated)
+on:
+  push:
+    branches:
+      - 'dot/kanonische-redaktion-http-v2'
+  pull_request:
+    paths:
+      - 'app/canonical-editorial-http.php'
+      - 'app/canonical-editorial-store.php'
+      - 'app/starter.php'
+      - 'public/admin.php'
+      - 'public/index.php'
+      - 'public/structured.php'
+      - 'public/topics.php'
+      - 'bin/canonical-editorial-test-router.php'
+      - 'tests/canonical-editorial-http*'
+      - '.github/workflows/canonical-editorial-http.yml'
+permissions:
+  contents: read
+jobs:
+  http:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, dom, pdo_sqlite, zip
+          coverage: none
+      - name: PHP syntax and real HTTP fixture
+        run: |
+          php -l app/canonical-editorial-http.php
+          php -l bin/canonical-editorial-test-router.php
+          php -l tests/canonical-editorial-http-fixture.php
+          python3 tests/canonical-editorial-http.py
