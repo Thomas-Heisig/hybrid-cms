@@ -39,6 +39,9 @@ function adminNavItems(): array
     if (function_exists('hybridCmsSiteAdminNavItems')) {
         $items = hybridCmsSiteAdminNavItems($items);
     }
+    if (is_file(dirname(__DIR__) . '/config/workshop-tasks.json') && function_exists('starterAuthenticated') && starterAuthenticated()) {
+        $items['workshop'] = ['Themenwerkstatt', 'admin-workshop.php', 'structure'];
+    }
     return $items;
 }
 
@@ -47,7 +50,7 @@ function adminNavGroups(array $items): array
 {
     $groups = [
         'Start' => ['uebersicht'],
-        'Redaktion' => ['inhalte', 'struktur', 'medien', 'kontakt', 'ki', 'ki-local'],
+        'Redaktion' => ['inhalte', 'struktur', 'medien', 'kontakt', 'workshop', 'ki', 'ki-local'],
         'Website' => ['design-presets', 'design', 'website-elements', 'weiterleitungen', 'rechner', 'portfolio'],
         'Betrieb & Sicherheit' => ['betrieb', 'updates', 'inhaltsupdate', 'sicherung', 'pruefung', 'link-audit'],
         'Zugänge & Erweiterungen' => ['cms15', 'dot-zugang', 'erweiterungen'],
@@ -75,6 +78,7 @@ function adminNavDescription(string $key): string
         'struktur' => 'Themen, Kapitel, Quellen und Beziehungen pflegen',
         'medien' => 'Bilder, Dokumente, Audio und Video verwalten',
         'kontakt' => 'Kontakt-Nachrichten und Formular verwalten',
+        'workshop' => 'Rechercheaufgaben, geschützte Einsendungen und Export',
         'ki' => 'Redaktionelle Vorschläge prüfen',
         'ki-local' => 'Lokale Vorschläge erzeugen',
         'design', 'design-presets' => 'Themes, Farben und Typografie einstellen',

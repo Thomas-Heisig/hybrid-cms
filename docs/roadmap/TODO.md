@@ -279,3 +279,8 @@ Konkrete Abnahmekriterien für bestehende Q-15, Q-25, Q-36/37/39/40 und CMS-09/1
 - [ ] Monitoring, Logging, APM und Uptime/SLA etablieren.
 - [x] [Dokumentationsverzeichnis](../README.md) mit [Hilfe](../help/README.md), Website-Vergleich und Roadmap anlegen.
 - [x] Redaktionelle Hilfen, bebilderte Bedienwege, Fehlerdiagnose und Support-/Beitragsleitfäden ausbauen.
+
+## Öffentliche Redaktionswerkstatt
+
+- [x] Aufgaben aus einem optionalen, versionierten Site-Katalog nach Gruppen anzeigen, mit Status, Quellen, aufgabenbezogenem Formular und privaten Dateieinsendungen (JPEG/PNG/WebP/PDF/TXT; max. 10 MiB je Datei). Hauptadministrator prüft, exportiert, markiert und löscht Einsendungen; keine automatische Veröffentlichung und kein Besucherbereich im Git-Inhaltsbestand. [Bedienung und Sicherheitsgrenzen](../features/workshop.md).
+- [ ] Zielinstallation: Upload, Quarantäne, Parken des Eingangs bei Programmupdates, Datenschutzinformation und Export/Verarbeitung lokal im realen Hosting prüfen. Optionaler nächster Ausbau: Aufgaben direkt im CMS anlegen/bearbeiten, geprüfte Zusammenführung mehrerer Einsendungen als redaktioneller Entwurf und Batch-Export.
