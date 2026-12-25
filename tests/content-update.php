@@ -8,6 +8,7 @@ use HybridCms\ContentUpdate\ContentUpdateException;
 use function HybridCms\ContentUpdate\compare;
 use function HybridCms\ContentUpdate\decode;
 use function HybridCms\ContentUpdate\pull;
+use function HybridCms\ContentUpdate\validatedTopicAssignments;
 
 function expect(bool $condition, string $test): void
 {
@@ -41,6 +42,10 @@ rejects(static fn()=>pull(array_replace($config,['path'=>'data/../example.json']
 rejects(static fn()=>pull($config,static fn()=> '{}'),'unequal digest');
 rejects(static fn()=>decode('{"format":"hybrid-cms-content-update-v1","entries":[{"slug":"fixture","status":"published"}]}'), 'publication flags prohibited');
 rejects(static fn()=>decode(json_encode(['format'=>'hybrid-cms-content-update-v1','entries'=>[$entry,$entry]], JSON_THROW_ON_ERROR)), 'duplicate addresses');
+$topics = ['primary'=>'regionalgeschichte','secondary'=>['orte']];
+expect(validatedTopicAssignments([$entry], ['test-site'=>$topics]) === ['test-site'=>$topics], 'topic assignment retained');
+rejects(static fn()=>validatedTopicAssignments([$entry], ['unknown'=>$topics]), 'unrelated topic assignment');
+rejects(static fn()=>validatedTopicAssignments([$entry], ['test-site'=>['primary'=>'x','secondary'=>['x']]]), 'duplicate topic assignment');
 $local = $entry + ['id'=>10,'status'=>'published'];
 $site = ['content'=>[$local],'structured_content'=>[],'redirects'=>[],'working_drafts'=>[['content_id'=>10,'snapshot'=>$entry]]];
 expect(compare([$entry],$site)['counts']['identical'] === 1, 'same content');
