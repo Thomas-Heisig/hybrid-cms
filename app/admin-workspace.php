@@ -30,7 +30,7 @@ function adminWorkspaceSection(array $query, mixed $action): string
         'save-redirect', 'delete-redirect', 'import-redirects' => 'weiterleitungen',
         'export-backup', 'export-editorial-recovery', 'export-media-recovery', 'validate-backup', 'restore-backup',
         'export-zip-backup', 'validate-zip-backup', 'validate-received-archive', 'restore-zip-backup',
-        'download-restore-rollback' => 'sicherung',
+        'download-restore-rollback', 'git-sync-baseline', 'git-sync-export', 'git-sync-plan', 'git-sync-retire' => 'sicherung',
         'install-plugin', 'enable-plugin', 'disable-plugin', 'remove-plugin' => 'erweiterungen',
         'check-update', 'plan-core-patch', 'plan-program-package', 'apply-core-patch', 'rollback-core-patch' => 'updates',
         'stage-content-update-github', 'stage-content-update-manual', 'apply-content-update-github', 'apply-content-update-staged', 'github', 'manual', 'apply-github', 'apply-staged' => 'inhaltsupdate',

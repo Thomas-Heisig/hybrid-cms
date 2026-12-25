@@ -57,3 +57,50 @@ und öffentliche/protected Zustände geprüft und als privater PR mit erwarteter
 Git-Basis zur Freigabe bereitgestellt werden. Dieses Werkzeug schreibt weder Git
 Main noch den Webserver. Ein solcher Plan beweist nicht automatisch Core-Gleichheit
 und ersetzt keine explizite Deploy-Verifikation.
+
+
+## Betreiberoberfläche und CLI-Auftragsdienst
+
+Unter **Sicherung → Git-Abgleich der Redaktion** speichert der angemeldete Hauptadministrator
+mit CSRF-Schutz und ausdrücklicher Bestätigung einen kurzen privaten Auftrag. Es gibt keinen
+HTTP-Hintergrundprozess und keine falsche Erfolgsmeldung für große Archive. Erst die Ausführung
+mit `php bin/git-sync.php work` validiert und erstellt die Sicherung. Der Host-Betreiber kann
+dieses Kommando nach bewusster Einrichtung regelmäßig über den Host-Scheduler ausführen
+(z. B. jede Minute, mit ausreichend PHP-Memory und dem benötigten Medienprofil). Mehrere
+Worker verändern nicht gleichzeitig den Auftrag. `php bin/git-sync.php status` zeigt den
+Status, ohne Medienbytes zu exportieren. Ein unterbrochener Worker wird beim nächsten
+Start als fehlgeschlagen dokumentiert; ein neuer Auftrag erfordert erneute Bestätigung.
+
+Die erste Baseline-Prüfung veröffentlicht und speichert eine Baseline nur, wenn der
+vollständige aktuelle native Snapshot exakt dem angegebenen geprüften Git-Paket entspricht.
+Spätere Exporte verwenden diese fest gespeicherte Baseline. Der lokale Vergleichsplan
+prüft die vollständige Online-Sicherung, behandelt eingegebene Git-Hashes aber ausdrücklich
+als Betreiberangabe. Erst der getrennte FTPS-Vergleich validiert die Git-Objekte unabhängig.
+
+Aufbewahrung: höchstens vier abgeschlossene Generationen, keine automatische Löschung.
+Eine ältere, vollständig validierte Generation mit erfolgreichem Auftragsprotokoll kann
+nach expliziter Bestätigung, dass sie extern übernommen und gesichert wurde, durch einen
+separaten CLI-Auftrag entfernt werden. Die aktuelle, neueste, unbestätigte oder fehlgeschlagene
+Generation bleibt erhalten. Unbekannte Dateien werden niemals gelöscht. Der vollständige
+Prüfnachweis und das Bestätigungsprotokoll bleiben privat bestehen.
+
+## Wiederkehrender privater Git-Vergleich (Vorbereitung, nicht aktiviert)
+
+Die Datei [gandrikesarde-readonly-sync.yml.example](examples/gandrikesarde-readonly-sync.yml.example)
+ist ein **inaktives** Review-Muster für das ausdrücklich autorisierte private
+Heisig-Naturstein-Repository mit vorhandenem `ALFAHOSTING`-Secret. Sie darf erst
+nach geprüftem Deployment und eingerichteter gemeinsamer Baseline, funktionsfähigem
+CLI-Dienst und vorhandenem privatem Outbox-Export als Workflow installiert werden.
+Der Betreiber legt eine fein begrenzte, ausschließlich lesende Berechtigung für das
+private Gandrikesarde-Repository separat als `GANDRIKESARDE_READ_TOKEN` an; keine
+FTP-Zugangsdaten werden kopiert. Die Platzhalter-Tool-Commit-ID ist durch einen
+überprüften vollständigen Hybrid-CMS-Commit zu ersetzen. Der Workflow ist bis zur
+expliziten Konfiguration `GANDRIKESARDE_SYNC_ENABLED=true` deaktiviert, und braucht
+die bestätigten Baseline-/Fingerprint-/Programmvariablen.
+
+Der Workflow nutzt nur zertifikatgeprüftes FTPS und überprüfte, gepinnte neutrale
+Tools. Er gibt ausschließlich Prüfstatus/Fingerprints und eine separat gekennzeichnete
+fest begrenzte Programmdaten-Stichprobe aus. Kein ZIP-Artefakt, keine Zugangsdaten,
+keine Git-/Host-Schreibaktion. Eine Übereinstimmung der Programmdatendatei-Stichprobe
+ist kein Nachweis für sämtliche Dateien einer Installation. Fehlender Export oder
+unbestätigte Baseline führt nicht zu einer Datenübernahme.
