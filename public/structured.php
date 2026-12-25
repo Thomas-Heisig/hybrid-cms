@@ -6,7 +6,10 @@ require_once __DIR__ . '/../app/relations.php';
 require_once __DIR__ . '/../app/library.php';
 starterHeaders();
 if (function_exists('canonicalTestGuard') && canonicalTestGuard()) {
-    try { canonicalHttpPublic(starterStorage(), 'structured.php'); }
+    try {
+        if (canonicalRealRenderRequested()) canonicalActivateRealPublicRender(starterStorage());
+        else canonicalHttpPublic(starterStorage(), 'structured.php');
+    }
     catch (Throwable $problem) { starterError($problem); }
 }
 

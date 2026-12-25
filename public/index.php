@@ -5,7 +5,10 @@ require __DIR__ . '/../app/starter.php';
 require_once __DIR__ . '/../app/workshop.php';
 starterHeaders();
 if (function_exists('canonicalTestGuard') && canonicalTestGuard()) {
-    try { canonicalHttpPublic(starterStorage(), 'index.php'); }
+    try {
+        if (canonicalRealRenderRequested()) canonicalActivateRealPublicRender(starterStorage());
+        else canonicalHttpPublic(starterStorage(), 'index.php');
+    }
     catch (Throwable $problem) { starterError($problem); }
 }
 

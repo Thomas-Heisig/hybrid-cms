@@ -3084,6 +3084,7 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
 
 function starterStorage(): StarterStorage
 {
+    if (function_exists('canonicalRenderStorage') && ($reader=canonicalRenderStorage())!==null) return $reader;
     static $instance = null;
     if ($instance === null) {
         $instance = createStarterStorage();
