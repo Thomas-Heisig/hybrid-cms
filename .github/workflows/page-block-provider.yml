@@ -9,6 +9,8 @@ on:
       - 'app/canonical-editorial-store.php'
       - 'app/editorial-workflow-schema.php'
       - 'tests/page-block-provider.php'
+      - 'tests/page-block-adapter-contract.php'
+      - 'tests/fixtures/page-block-native-adapter.php'
       - '.github/workflows/page-block-provider.yml'
   workflow_dispatch:
 permissions:
@@ -33,3 +35,8 @@ jobs:
           tmp="$(mktemp -d)"
           trap 'rm -rf "$tmp"' EXIT
           php tests/page-block-provider.php "$tmp"
+          mkdir "$tmp/adapter"
+          cp -R app "$tmp/adapter/app"
+          mkdir -p "$tmp/adapter/app/site"
+          cp tests/fixtures/page-block-native-adapter.php "$tmp/adapter/app/site/page-blocks.php"
+          php tests/page-block-adapter-contract.php "$tmp/adapter"
