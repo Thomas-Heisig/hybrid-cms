@@ -8,6 +8,7 @@ require_once __DIR__ . '/../app/diff.php';
 require_once __DIR__ . '/../app/versions.php';
 require_once __DIR__ . '/../app/restore.php';
 require_once __DIR__ . '/../app/backup.php';
+require_once __DIR__ . '/../app/backup-recovery.php';
 require_once __DIR__ . '/../app/backup-resumable.php';
 require_once __DIR__ . '/../app/admin-layout.php';
 require_once __DIR__ . '/../app/admin-workspace.php';
@@ -167,6 +168,22 @@ try {
                 http_response_code(422);
                 $error = $updateResult['error'];
             }
+        } elseif ($action === 'export-editorial-recovery') {
+            if (!($authenticated)) {
+                http_response_code(403);
+                exit('Das Redaktionsdaten-Rettungsinventar ist dem Haupt-Admin-Konto vorbehalten.');
+            }
+            try {
+                $json = \HybridCms\Backup\editorialRecoveryJson($store);
+                header('Content-Type: application/json; charset=UTF-8');
+                header('Content-Disposition: attachment; filename="cms-redaktionsdaten-rettung-' . gmdate('Ymd-His') . '.json"');
+                header('Cache-Control: no-store');
+                echo $json;
+                exit;
+            } catch (Throwable $problem) {
+                http_response_code(503);
+                $error = \HybridCms\Backup\exportFailureMessage($problem, true);
+            }
         } elseif ($action === 'export-backup' && $authenticated) {
             $options = [
                 'contents' => ($_POST['backup_contents'] ?? null) === '1',
@@ -176,29 +193,44 @@ try {
                 'redirects' => ($_POST['backup_redirects'] ?? null) === '1',
                 'settings' => true,
             ];
-            $backup = \HybridCms\Backup\exportBackup($store, $options);
-            $_SESSION['cms06_last_export'] = gmdate('c');
-            header('Content-Type: application/json; charset=UTF-8');
-            header('Content-Disposition: attachment; filename="hybrid-cms-backup-' . gmdate('Ymd-His') . '.json"');
-            header('Cache-Control: no-store');
-            echo json_encode($backup, JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
-            exit;
-        } elseif ($action === 'export-zip-backup' && $authenticated) {
-            $archive = \HybridCms\Backup\createZipBackup($store);
             try {
-                header('Content-Type: application/zip');
-                header('Content-Disposition: attachment; filename="hybrid-cms-vollbackup-' . gmdate('Ymd-His') . '.zip"');
-                header('Content-Length: ' . (string)filesize($archive));
+                $backup = \HybridCms\Backup\exportBackup($store, $options);
+                $json = json_encode($backup, JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
+                $_SESSION['cms06_last_export'] = gmdate('c');
+                header('Content-Type: application/json; charset=UTF-8');
+                header('Content-Disposition: attachment; filename="hybrid-cms-backup-' . gmdate('Ymd-His') . '.json"');
                 header('Cache-Control: no-store');
-                if (readfile($archive) === false) {
-                    error_log('CMS-06-ZIP-Download konnte nicht vollständig ausgegeben werden.');
-                }
-            } finally {
-                if (is_file($archive) && !unlink($archive)) {
-                    error_log('CMS-06-ZIP-Downloaddatei konnte nicht entfernt werden.');
-                }
+                echo $json;
+                exit;
+            } catch (Throwable $problem) {
+                http_response_code(503);
+                $error = \HybridCms\Backup\exportFailureMessage($problem);
             }
-            exit;
+        } elseif ($action === 'export-zip-backup' && $authenticated) {
+            $archive = null;
+            try {
+                $archive = \HybridCms\Backup\createZipBackup($store);
+            } catch (Throwable $problem) {
+                http_response_code(503);
+                $error = \HybridCms\Backup\exportFailureMessage($problem);
+            }
+            // Only begin the download if all validation and staging succeeded.
+            if ($archive !== null) {
+                try {
+                    header('Content-Type: application/zip');
+                    header('Content-Disposition: attachment; filename="hybrid-cms-vollbackup-' . gmdate('Ymd-His') . '.zip"');
+                    header('Content-Length: ' . (string)filesize($archive));
+                    header('Cache-Control: no-store');
+                    if (readfile($archive) === false) {
+                        error_log('CMS-06-ZIP-Download konnte nicht vollständig ausgegeben werden.');
+                    }
+                } finally {
+                    if (is_file($archive) && !unlink($archive)) {
+                        error_log('CMS-06-ZIP-Downloaddatei konnte nicht entfernt werden.');
+                    }
+                }
+                exit;
+            }
         } elseif ($action === 'download-restore-rollback' && $authenticated) {
             $rollback = \HybridCms\Backup\rollbackZipPath();
             $stream = is_file($rollback) ? fopen($rollback, 'rb') : false;
@@ -1120,6 +1152,17 @@ renderStorageSwitchGuide($store->backupStorageName(), $_GET);
 <form method="post" class="admin-form">
 <?php starter_action('export-zip-backup'); ?>
 <div class="admin-form-actions"><button class="admin-button admin-button--primary">Vollbackup als ZIP herunterladen</button></div>
+</form>
+</div>
+</section>
+<section class="admin-card">
+<header class="admin-card-header"><h2>Redaktionsdaten-Rettungsinventar (ohne Medienbytes)</h2></header>
+<div class="admin-card-body">
+<p>Falls ein regulärer Sicherungsexport fehlschlägt, können hier die nativen redaktionellen Datensätze, Fassungen, Entwürfe, Beziehungen, Weiterleitungen und CMS-Medienmetadaten für einen Datenabgleich separat gesichert werden.</p>
+<p class="admin-field-help">Dieses JSON ist ausdrücklich <strong>keine wiederherstellbare Sicherung</strong>. Es wird nicht auf Wiederherstellbarkeit geprüft und enthält keine Medien-Dateibytes, Zugangsdaten, privaten Eingänge oder Erweiterungszustände. Enthaltene redaktionelle Entwürfe und Fassungen sind vertraulich. Bitte die Datei privat aufbewahren und für eine Wiederherstellung weiterhin ein geprüftes vollständiges Backup verwenden.</p>
+<form method="post" class="admin-form">
+<?php starter_action('export-editorial-recovery'); ?>
+<div class="admin-form-actions"><button class="admin-button">Redaktionsdaten-Rettungsinventar herunterladen</button></div>
 </form>
 </div>
 </section>

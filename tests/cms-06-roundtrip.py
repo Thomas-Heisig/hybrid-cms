@@ -120,6 +120,7 @@ def fixture(root, sessions, env, php, password):
         anonymous = Browser(base)
         assert_visible(anonymous)
         assert_scope_exports(admin, anonymous)
+        assert_editorial_recovery(root, env, php, admin, anonymous)
         return admin.editor(editor)["id"]
 
 
@@ -173,6 +174,116 @@ def assert_scope_exports(admin, guest):
     structured = json.loads(admin_export(admin, backup_relations="1", backup_drafts="1", backup_versions="1")[1])["data"]
     check(not structured["content"] and not structured["versions"] and not structured["working_drafts"]
           and len(structured["structured_relations"]) == 3 and len(structured["structured_versions"]) == 7, "Structured-only backup has orphaned classic data")
+
+
+def assert_editorial_recovery(root, env, php, admin, guest):
+    action = "export-editorial-recovery"
+    admin_csrf = get_csrf(admin.request("admin.php"))
+    guest_csrf = get_csrf(guest.request("admin.php"))
+    denied = guest.request("admin.php", {"action": action, "csrf": guest_csrf})
+    check(denied[0] == 403 and "application/json" not in denied[2].get("Content-Type", ""),
+          "Unauthenticated recovery download escaped owner check")
+    denied_csrf = admin.request("admin.php", {"action": action, "csrf": "not-a-session-token"})
+    check(denied_csrf[0] == 403 and "application/json" not in denied_csrf[2].get("Content-Type", ""),
+          "Owner recovery export ignored CSRF")
+    check("attachment" not in admin.request("admin.php?action=" + action)[2].get("Content-Disposition", ""),
+          "Recovery export was callable by GET")
+    expected = raw_recovery_native_snapshot(root, env, php)
+    recovery = admin.request("admin.php", {"action": action, "csrf": admin_csrf})
+    check(recovery[0] == 200 and recovery[2].get("Cache-Control") == "no-store"
+          and "attachment" in recovery[2].get("Content-Disposition", "")
+          and "cms-redaktionsdaten-rettung-" in recovery[2].get("Content-Disposition", ""),
+          "Recovery download lacks protected attachment headers")
+    inventory = json.loads(recovery[1])
+    check(inventory["format"] == "hybrid-cms-editorial-recovery-v1"
+          and inventory["restore_compatible"] is False
+          and inventory["validated_for_restore"] is False
+          and set(inventory) == {"format", "restore_compatible", "validated_for_restore", "exported_at",
+                                 "source_storage", "site_name", "native_inventory", "canonical_inventory",
+                                 "editorial_model"}, "Invalid recovery format")
+    native = inventory["native_inventory"]
+    canonical = expected.get("unified_content")
+    model = expected.get("editorial_model")
+    check(inventory["canonical_inventory"] == (
+        {key: value for key, value in canonical.items() if key in
+         ("schema", "records", "relations", "versions", "aliases")} if isinstance(canonical, dict) else None)
+        and inventory["editorial_model"] == (
+        {key: value for key, value in model.items() if key in
+         ("types", "blocks", "gone_paths")} if isinstance(model, dict) else None),
+        "Recovery lost the canonical editorial projection")
+    expected = {key: value for key, value in expected.items() if key in
+                ("content", "structured_content", "structured_relations", "versions", "working_drafts",
+                 "structured_versions", "redirects", "media_state")}
+    check(native == expected, "Native inventory did not retain the exact stored data and revisions")
+    check(all(marker in recovery[1] for marker in MARKERS)
+          and all(marker not in recovery[1] for marker in
+                  ("PRIVATE_PLUGIN_BACKUP_MARKER", "PRIVATE_CALCULATOR_BACKUP_MARKER",
+                   "password_hash", "database_password", "media_files", "plugin_state", "calculator_state")),
+          "Recovery omitted editorial drafts or included operational state")
+    restore_check = admin.request("admin.php", {"action": "validate-backup", "csrf": admin_csrf,
+                                                 "backup_json": recovery[1]})
+    check(restore_check[0] == 422, "A recovery inventory was accepted as a restorable backup")
+    check(admin.request("admin.php", {"action": "restore-backup", "csrf": admin_csrf,
+                                      "confirm_empty": "1"})[0] == 422,
+          "The rejected recovery inventory was staged for restoration")
+    actual_after = raw_recovery_native_snapshot(root, env, php)
+    check(all(actual_after[key] == value for key, value in expected.items()),
+          "The recovery/validation operation changed native data")
+
+
+def raw_recovery_native_snapshot(root, env, php):
+    return json.loads(cli(root, env, php, ["-r", r'''
+require "app/starter.php";
+echo json_encode(starterStorage()->exportSnapshot(), JSON_THROW_ON_ERROR);
+''']))
+
+
+def assert_recovery_when_media_missing(root, sessions, env, php, password):
+    # Only the temporary fixture is intentionally damaged. Its metadata and
+    # bytes are restored before the test exits.
+    path = root / "synthetic-recovery-media.pdf"
+    bytes_marker = b"%PDF-1.4\n% SYNTHETIC_MEDIA_BYTES_NOT_FOR_RECOVERY_EXPORT\n"
+    path.write_bytes(bytes_marker)
+    result = json.loads(cli(root, env, php, ["-r", r'''
+require "app/starter.php";
+use HybridCms\Media as Media;
+$store = starterStorage();
+$id = Media\storeBytes($store, file_get_contents($argv[1]), "synthetic-recovery-media.pdf",
+    ["revision"=>Media\state($store)["revision"]]);
+$item = Media\item($store, $id);
+echo json_encode(["id"=>$id, "path"=>$item["path"]], JSON_THROW_ON_ERROR);
+''', str(path)]))
+    media_path = root / "var" / result["path"]
+    check(media_path.is_file(), "Synthetic media fixture is missing")
+    lost = root / "synthetic-media-temporarily-missing.pdf"
+    media_path.rename(lost)
+    try:
+        before = raw_recovery_native_snapshot(root, env, php)
+        with serve(root, sessions, env, php, "backup-recovery-missing-file") as url:
+            writer = Browser(url)
+            writer.sign_in(password)
+            csrf = get_csrf(writer.request("admin.php"))
+            for action, extra in [
+                ("export-backup", {"backup_contents":"1", "backup_drafts":"1", "backup_versions":"1",
+                                   "backup_relations":"1", "backup_redirects":"1"}),
+                ("export-zip-backup", {}),
+            ]:
+                response = writer.request("admin.php", {"action":action, "csrf":csrf, **extra})
+                check(response[0] == 503 and "Sicherung konnte nicht erstellt werden" in response[1]
+                      and "attachment" not in response[2].get("Content-Disposition", "")
+                      and str(media_path) not in response[1],
+                      "Broken media no longer produced a safe, specific backup diagnostic")
+            recovery = writer.request("admin.php", {"action":"export-editorial-recovery", "csrf":csrf})
+            check(recovery[0] == 200 and "SYNTHETIC_MEDIA_BYTES_NOT_FOR_RECOVERY_EXPORT" not in recovery[1],
+                  "Recovery tried to read missing media or exported bytes")
+            recovery_data = json.loads(recovery[1])["native_inventory"]
+            check(before["media_state"] == recovery_data["media_state"]
+                  and any(item["id"] == result["id"] for item in recovery_data["media_state"]["items"]),
+                  "Recovery omitted metadata of missing media")
+        check(raw_recovery_native_snapshot(root, env, php) == before,
+              "Backup/recovery failure changed the editorial data")
+    finally:
+        lost.rename(media_path)
 
 
 def assert_portable(backup):
@@ -406,6 +517,7 @@ def exercise(base, env, php, backend):
     # With HTTP stopped, test binary media replacement on the real switched backend.
     assert_binary_zip_roundtrip(root, env, php)
     assert_private_source_zip_roundtrip(root, env, php)
+    assert_recovery_when_media_missing(root, sessions, env, php, original_password)
 
     # Restore a SQL-produced export into JSON and exercise the real admin flow.
     # The target login is intentionally different and must not be changed by import.
