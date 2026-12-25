@@ -545,7 +545,12 @@ function starterEnd(): void
         : '<a href="index.php">Startseite</a><a href="structured.php">Inhalte</a><a href="topics.php">Themen</a><a href="suche">Suche</a>' . $legalLink . $contactLink . '<a href="admin.php">Redaktion</a>';
     starterBreadcrumb($GLOBALS['starterFallbackBreadcrumb'] ?? []);
     \HybridCms\TemplateEngine\end();
-    echo '</main><footer class="starter-footer" data-footer-mode="' . h($footerMode) . '"' . $legacySticky . '><span class="starter-footer-brand">' . h(starterStorage()->name()) . '</span>' . $navigation . \HybridCms\Plugins\renderSlot('public.footer.note') . '<span class="starter-footer-note">Öffentliche Ansicht · Entwürfe bleiben privat</span></footer></body></html>';
+    echo '</main><footer class="starter-footer" data-footer-mode="' . h($footerMode) . '"' . $legacySticky
+        . '><div class="starter-footer-identity"><span class="starter-footer-brand">' . h(starterStorage()->name()) . '</span>'
+        . \HybridCms\Plugins\renderSlot('public.footer.note')
+        . '<span class="starter-footer-note">Öffentliche Ansicht · Entwürfe bleiben privat</span></div>'
+        . '<nav class="starter-footer-navigation" aria-label="Fußzeilennavigation">' . $navigation
+        . '</nav></footer></body></html>';
 }
 
 function starterText(array $input, string $key, int $max): string

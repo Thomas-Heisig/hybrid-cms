@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise the six shared site design families through real PHP and Chromium."""
 import importlib.util
+import json
 import os
 from pathlib import Path
 import shutil
@@ -155,6 +156,36 @@ def check_zeitspuren(browser, base):
             ctx.close()
 
 
+def check_expert_navigation(browser, base):
+    """Use one saved preset at desktop and mobile widths, without JavaScript."""
+    for width in (390, 1440):
+        ctx = browser.new_context(viewport={"width": width, "height": 900}, java_script_enabled=False)
+        try:
+            page = ctx.new_page()
+            page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base + "/") else route.abort())
+            assert page.goto(base + "/", wait_until="load").ok
+            assert page.locator("body[data-design-custom]").count() == 1
+            assert "Verdana" in page.locator("body").evaluate("el => getComputedStyle(el).fontFamily")
+            assert "Palatino" in page.locator("h1").first.evaluate("el => getComputedStyle(el).fontFamily")
+            menu = page.locator("details.site-mobile-menu")
+            desktop = page.locator(".header > .public-nav")
+            if width <= 700:
+                assert desktop.is_visible() and not menu.is_visible()
+                link = desktop.locator("a[href='topics.php']")
+            else:
+                assert menu.is_visible() and not desktop.is_visible()
+                menu.locator("summary").press("Space")
+                assert menu.evaluate("el => el.open")
+                link = menu.locator("a[href='topics.php']")
+                footer = page.locator(".starter-footer-navigation")
+                assert len(footer.evaluate("el => getComputedStyle(el).gridTemplateColumns").split()) == 3
+            assert link.is_visible()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+            link.press("Enter")
+            assert page.url.endswith("topics.php")
+        finally:
+            ctx.close()
+
 def main():
     with tempfile.TemporaryDirectory(prefix="cms-design-familien-") as directory:
         path = Path(directory)
@@ -182,6 +213,15 @@ def main():
                             check(browser, base, design, width, height)
                 with fixture.serve(path, env, "zeitspuren") as base:
                     check_zeitspuren(browser, base)
+                (path / "var" / "design-preset.json").write_text(json.dumps({
+                    "schema": 2, "preset": "standard", "expert": {"standard": {
+                        "enabled": True, "advanced": True, "font": "verdana",
+                        "heading_font": "palatino", "menu_style": "burger",
+                        "mobile_menu": "hidden", "footer_layout": "split", "footer_columns": 3,
+                    }},
+                }), encoding="utf-8")
+                with fixture.serve(path, env, "") as base:
+                    check_expert_navigation(browser, base)
             finally:
                 browser.close()
     print("Six shared design families: 30 PHP/browser cases, with real routes and keyboard navigation.")
