@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require __DIR__ . '/../app/starter.php';
+require_once __DIR__ . '/../app/workshop.php';
 starterHeaders();
 
 /** Display only published posts and pages from the stored public revision. */
@@ -94,6 +95,7 @@ try {
             starterArticle($page);
             \HybridCms\ClassicTopics\renderPublishedTopics($store, $page);
             starterClassicPageLinks($store, $page);
+            \HybridCms\Workshop\renderForPage($page['slug']);
             echo \HybridCms\ArticleFeedback\renderLink('classic', $page['slug']);
         }
     } else {
