@@ -44,11 +44,18 @@ Inhaltstransaktionen unveränderlich; auch ein direkter interner
 
 ## Rechte und Verfügbarkeit
 
-Der interne `Reader` verwendet dieselbe native
-`Media::publiclyAvailable`-Prüfung (einschließlich Workflow-Sichtbarkeit,
-Löschkennzeichen und ungeklärter Archivurheberrechte), nicht eine neue
-abweichende Freigabelogik. Nicht öffentliche, zurückgezogene, gelöschte oder
-zeitlich gesperrte Datensätze bleiben im internen Herkunftsnachweis und
+Der interne `Reader` verlangt die native
+`Media::publiclyAvailable`-Prüfung (Löschkennzeichen, native Sichtbarkeit,
+ungeklärte Archivurheberrechte) **und** den vorhandenen gemeinsamen
+`EditorialWorkflowSchema::visiblePublishedSnapshot`-Prüfvertrag.
+Der geprüfte neutrale Ausgangsstand benutzt nativ noch den
+Publikationsstatus allein. Kanonisch werden restriktive, mehrdeutige,
+ungültige, geplante und abgelaufene Workflow-Metadaten zusätzlich
+fail-closed behandelt, ohne alte Fassung oder Herkunftspin zu verändern.
+Das kann den nativen Sichtbarkeitskreis einschränken, niemals erweitern.
+Die gemeinsame durchgängige Workflow-Writer-/Reader-Integration ist vor
+Produktivumschaltung zusätzlich zu prüfen. Nicht öffentliche, zurückgezogene, gelöschte oder
+vom gemeinsamen Prüfvertrag zeitlich gesperrte Datensätze bleiben im internen Herkunftsnachweis und
 werden nicht öffentlich projiziert. Der öffentliche Metadatenblick
 enthält nur ausdrücklich zugelassene Felder und Kandidatennamen
 zugelassener Original-/Bildvarianten; keine Storage-Keys, privaten Pfade,

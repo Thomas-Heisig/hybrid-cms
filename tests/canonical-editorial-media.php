@@ -59,10 +59,14 @@ $youtube=mediaItem(44,'video/youtube','published');
 $scheduled=mediaItem(50,'application/pdf','published');$scheduled['editorial_publish_at']='2099-01-01T00:00:00Z';
 $expired=mediaItem(51,'application/pdf','published');$expired['editorial_expires_at']='2000-01-01T00:00:00Z';
 $audioMetadata=mediaItem(58,'audio/mpeg','draft'); // metadata only, no audio bytes.
-$items=[$approved,$draft,$unresolved,$withdrawn,$deleted,$youtube,$scheduled,$expired,$audioMetadata];
+$ambiguous=mediaItem(59,'application/pdf','published');$ambiguous['editorial_publish_at']='2026-01-01';
+$review=mediaItem(60,'application/pdf','published');$review['editorial_lifecycle']='review';
+$trashed=mediaItem(61,'application/pdf','published');$trashed['editorial_trashed']='1';
+$validWindow=mediaItem(62,'application/pdf','published');$validWindow['editorial_publish_at']='2000-01-01T00:00:00Z';$validWindow['editorial_expires_at']='2099-01-01T00:00:00Z';
+$items=[$approved,$draft,$unresolved,$withdrawn,$deleted,$youtube,$scheduled,$expired,$audioMetadata,$ambiguous,$review,$trashed,$validWindow];
 $versions=[mediaVersion(2,$prior),mediaVersion(5,$approved),mediaVersion(7,$draft),mediaVersion(9,$unresolved),
     mediaVersion(12,$older),mediaVersion(14,$withdrawn),mediaVersion(17,$oldDeleted),mediaVersion(20,$deleted),
-    mediaVersion(22,$youtube),mediaVersion(24,$scheduled),mediaVersion(26,$expired),mediaVersion(29,$audioMetadata)];
+    mediaVersion(22,$youtube),mediaVersion(24,$scheduled),mediaVersion(26,$expired),mediaVersion(29,$audioMetadata),mediaVersion(30,$ambiguous),mediaVersion(31,$review),mediaVersion(32,$trashed),mediaVersion(33,$validWindow)];
 $nativeMedia=['schema'=>1,'revision'=>42,'next_id'=>70,'next_version_id'=>40,'items'=>$items,'versions'=>$versions];
 $manifest=manifest($items);
 $state=attach($base,$nativeMedia,$manifest);
@@ -87,9 +91,16 @@ rejects(fn()=>attach($base,$wrong,$manifest),'current item must equal native rev
 foreach(['json','sqlite'] as $driver){
     $path=$tmp.'/media-'.$driver.'.'.$driver;$s=Store::restore($driver,$path,$state);$reader=new Reader($s);
     $public=array_column($reader->publicIndex(),null,'id');
-    $expected=array_values(array_filter($items,\HybridCms\Media\publiclyAvailable(...)));
-    check(array_keys($public)===array_column($expected,'id'),'exact native public rights and scheduling gate');
-    foreach([12,18,22,31,50,51,58] as $private)check($reader->publicMetadata($private)===null,'non-public media hidden');
+    $nativeExpected=array_values(array_filter($items,\HybridCms\Media\publiclyAvailable(...)));
+    $expected=array_values(array_filter($items,fn(array $item):bool=>\HybridCms\CanonicalEditorialMedia\publicEligible($item,time())));
+    check(array_keys($public)===array_column($expected,'id')&&array_diff(array_keys($public),array_column($nativeExpected,'id'))===[],'native media gate never widened');
+    foreach([12,18,22,31,50,51,58,59,60,61] as $private)check($reader->publicMetadata($private)===null,'non-public media hidden');
+    // Native H baseline may admit historical workflow metadata; the shared schema
+    // restricts canonical publication without changing the existing pin or source metadata.
+    foreach([$scheduled,$expired,$ambiguous,$review,$trashed,$validWindow] as $dated){
+        check(sameSemantic($reader->editor($dated['id'])['item'],$dated),'workflow metadata exact');
+    }
+    check($reader->publicMetadata(62)!==null,'valid publication interval visible');
     $image=$reader->publicMetadata(7);check(array_column($image['file_candidates'],'name')===['original','thumbnail','medium','large'],'only public file candidate names');
     check(!isset($image['path'],$image['storageKey'],$image['sourceFiles'],$image['sha256'],$image['location']),'public metadata excludes private source/paths/hashes');
     check($reader->publicMetadata(44)['file_candidates']===[],'external video metadata has no native binary');

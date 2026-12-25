@@ -6,6 +6,7 @@ namespace HybridCms\CanonicalEditorialMedia;
 require_once __DIR__.'/canonical-editorial-migration.php';
 require_once __DIR__.'/storage.php';
 require_once __DIR__.'/media.php';
+require_once __DIR__.'/editorial-workflow-schema.php';
 
 use HybridCms\CanonicalEditorialStore\Store;
 use InvalidArgumentException;
@@ -154,6 +155,15 @@ function attach(array $canonical,array $native,array $manifest):array
     return $canonical;
 }
 
+/** Never broaden the native media gate. The shared workflow schema additionally fails closed
+ * for restrictive, invalid or ambiguous scheduling/lifecycle metadata on the current native revision.
+ */
+function publicEligible(array $item,int $asOf):bool
+{
+    return \HybridCms\Media\publiclyAvailable($item)
+        &&\HybridCms\EditorialWorkflowSchema\visiblePublishedSnapshot($item,$asOf);
+}
+
 /** Internal isolated reader. No HTTP, binary reads, publication, upload or deletion. */
 final class Reader
 {
@@ -173,10 +183,10 @@ final class Reader
         }
         return null;
     }
-    private static function publicRecord(array $item,array $fileIndex):?array
+    private static function publicRecord(array $item,array $fileIndex,int $asOf):?array
     {
-        if(!\HybridCms\Media\publiclyAvailable($item))return null;
-        // The native rights/visibility rule remains the single gate. Private source
+        if(!publicEligible($item,$asOf))return null;
+        // Native rights and the shared restrictive workflow predicate are both required. Private source
         // files, storage keys, raw paths, hashes and unpublished metadata never appear.
         $public=array_intersect_key($item,array_flip(['id','mimeType','title','description','altText','creator','license']));
         $candidates=[];
@@ -189,14 +199,14 @@ final class Reader
     }
     public function publicIndex():array
     {
-        [$native,$files]=$this->loaded();$paths=array_column($files,null,'path');$out=[];
-        foreach($native['items'] as $item){$row=self::publicRecord($item,$paths);if($row!==null)$out[]=$row;}
+        [$native,$files]=$this->loaded();$paths=array_column($files,null,'path');$out=[];$asOf=time();
+        foreach($native['items'] as $item){$row=self::publicRecord($item,$paths,$asOf);if($row!==null)$out[]=$row;}
         return $out;
     }
     public function publicMetadata(int $id):?array
     {
         [$native,$files]=$this->loaded();
-        foreach($native['items'] as $item)if($item['id']===$id)return self::publicRecord($item,array_column($files,null,'path'));
+        foreach($native['items'] as $item)if($item['id']===$id)return self::publicRecord($item,array_column($files,null,'path'),time());
         return null;
     }
     /** Count metadata-only historical paths unavailable in the active manifest. */
