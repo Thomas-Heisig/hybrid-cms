@@ -25,7 +25,7 @@
   background:var(--pub-surface); color:var(--pub-ink); min-height:4rem;
 }
 .starter.design-zeitspuren .zeitspuren-brand {display:inline-flex;align-items:center;gap:.45rem;min-height:44px;color:var(--pub-ink);font:700 clamp(1.05rem,2.4vw,1.35rem)/1.2 var(--pub-serif);overflow-wrap:anywhere;}
-.starter.design-zeitspuren .zeitspuren-mark {font-family:var(--pub-font);color:var(--pub-primary);font-size:1.4rem;}
+.starter.design-zeitspuren .zeitspuren-mark {display:block;width:1.55rem;height:1.55rem;flex:none;color:var(--pub-primary);}
 .starter.design-zeitspuren .zeitspuren-header .zeitspuren-desktop {display:flex;flex-wrap:wrap;gap:.2rem .65rem;align-items:center;}
 .starter.design-zeitspuren .zeitspuren-header nav a {color:var(--pub-ink);font-size:.92em;display:inline-flex;align-items:center;min-height:44px;padding:.2rem .35rem;font-weight:650;}
 .starter.design-zeitspuren .zeitspuren-header nav a[aria-current] {text-decoration:underline;text-decoration-thickness:2px;color:var(--pub-primary);}
@@ -36,7 +36,7 @@
 .starter.design-zeitspuren .zeitspuren-index {color:var(--pub-primary);font-size:1.1rem;}
 .starter.design-zeitspuren .zeitspuren-portal {display:grid;grid-template-columns:1fr;gap:clamp(1.2rem,4vw,3rem);}
 .starter.design-zeitspuren .zeitspuren-portal>section:empty {display:none;}
-.starter.design-zeitspuren .zeitspuren-hero {display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);align-items:center;gap:clamp(1.25rem,5vw,4rem);padding:clamp(1rem,4vw,3.8rem);min-width:0;background:var(--pub-surface);border:1px solid var(--pub-line);border-radius:var(--pub-radius);box-shadow:0 16px 42px rgba(38,49,55,.07);}
+.starter.design-zeitspuren .zeitspuren-hero {display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:center;gap:clamp(1.25rem,5vw,4rem);padding:clamp(1rem,4vw,3.8rem);min-width:0;background:var(--pub-surface);border:1px solid var(--pub-line);border-radius:var(--pub-radius);box-shadow:0 16px 42px rgba(38,49,55,.07);}
 .starter.design-zeitspuren .zeitspuren-hero h1 {margin:.3rem 0 1rem;}
 .starter.design-zeitspuren .zeitspuren-hero-copy {min-width:0;}
 .starter.design-zeitspuren .zeitspuren-hero-facts {display:grid;gap:.7rem;margin:0;}
@@ -44,8 +44,11 @@
 .starter.design-zeitspuren .zeitspuren-hero-facts dt {font:600 clamp(2rem,4vw,3.25rem)/1.2 var(--pub-serif);color:var(--pub-primary);min-width:3ch;}
 .starter.design-zeitspuren .zeitspuren-hero-facts dd {margin:0;color:var(--pub-ink);}
 .starter.design-zeitspuren .zeitspuren-hero figure {margin:0;min-width:0;max-width:100%;position:relative;}
-.starter.design-zeitspuren .zeitspuren-hero figure img {display:block;width:100%;height:auto;max-height:34rem;object-fit:contain;background:var(--pub-surface-soft);border-radius:var(--pub-radius-sm);}
-.starter.design-zeitspuren .zeitspuren-hero figcaption {color:var(--pub-muted);background:var(--pub-surface);padding:.5rem .3rem;position:static;}
+.starter.design-zeitspuren .zeitspuren-hero figure img {display:block;width:100%;height:auto;max-height:38rem;object-fit:contain;background:var(--pub-surface-soft);border-radius:var(--pub-radius);}
+.starter.design-zeitspuren .zeitspuren-hero figcaption {display:grid;gap:.3rem;margin-block-start:.65rem;padding:.65rem .8rem;border:1px solid var(--pub-line);border-radius:var(--pub-radius-sm);color:var(--pub-muted);background:var(--pub-primary-soft);position:static;}
+.starter.design-zeitspuren .zeitspuren-hero .zeitspuren-gallery-credit {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.35rem 1rem;font:500 .76rem/1.45 var(--pub-font);color:var(--pub-muted);}
+.starter.design-zeitspuren .zeitspuren-hero .zeitspuren-gallery-links {display:inline-flex;flex-wrap:wrap;gap:.35rem 1rem;}
+.starter.design-zeitspuren .zeitspuren-hero .zeitspuren-gallery-links a {color:var(--pub-primary-dark);font-weight:650;}
 .starter.design-zeitspuren .zeitspuren-actions,.starter.design-zeitspuren .zeitspuren-quicklinks {display:flex;flex-wrap:wrap;gap:.6rem 1rem;align-items:center;}
 .starter.design-zeitspuren .zeitspuren-quicklinks a {display:inline-flex;align-items:center;min-height:44px;padding:.4rem .9rem;border:1px solid var(--pub-line-strong);border-radius:99px;background:var(--pub-surface);}
 .starter.design-zeitspuren .zeitspuren-themes .public-card-grid,.starter.design-zeitspuren .zeitspuren-bento {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(.65rem,2vw,1.2rem);align-items:stretch;}
@@ -62,11 +65,11 @@
 .starter.design-zeitspuren .zeitspuren-time-summary strong {font:600 2rem/1.2 var(--pub-serif);color:var(--pub-primary);}
 .starter.design-zeitspuren .zeitspuren-time-summary span {font-size:.85em;color:var(--pub-muted);}
 .starter.design-zeitspuren .zeitspuren-time-summary p {margin:0;font-size:.9em;}
-.starter.design-zeitspuren .zeitspuren-timeline,.starter.design-zeitspuren .zeitspuren-view--chronology .gandrikesarde-chronology-list {list-style:none;padding-inline-start:1.1rem;margin-block:1.5rem;border-inline-start:2px solid var(--pub-line-strong);display:grid;gap:1.3rem;}
-.starter.design-zeitspuren .zeitspuren-timeline>li,.starter.design-zeitspuren .zeitspuren-view--chronology .gandrikesarde-chronology-list>li {display:grid;grid-template-columns:minmax(5.5rem,9rem) minmax(0,1fr);gap:clamp(.5rem,2vw,1.4rem);padding:0;position:relative;min-width:0;}
-.starter.design-zeitspuren .zeitspuren-timeline>li::before,.starter.design-zeitspuren .zeitspuren-view--chronology .gandrikesarde-chronology-list>li::before {content:"";position:absolute;inset-inline-start:calc(-1.1rem - 6px);inset-block-start:1rem;width:10px;height:10px;background:var(--pub-primary);border-radius:50%;border:1px solid var(--pub-bg);}
-.starter.design-zeitspuren .zeitspuren-timeline :is(time,.zeitspuren-date),.starter.design-zeitspuren .zeitspuren-view--chronology .gandrikesarde-chronology-list>li>time {font-family:var(--pub-serif);font-weight:700;color:var(--pub-primary);overflow-wrap:anywhere;padding-block:.7rem;}
-.starter.design-zeitspuren .zeitspuren-timeline article,.starter.design-zeitspuren .zeitspuren-view--chronology .gandrikesarde-chronology-list>li>article {min-width:0;background:var(--pub-surface);border-radius:var(--pub-radius-sm);border:1px solid var(--pub-line);padding:1rem;}
+.starter.design-zeitspuren .zeitspuren-timeline {list-style:none;padding-inline-start:1.1rem;margin-block:1.5rem;border-inline-start:2px solid var(--pub-line-strong);display:grid;gap:1.3rem;}
+.starter.design-zeitspuren .zeitspuren-timeline>li {display:grid;grid-template-columns:minmax(5.5rem,9rem) minmax(0,1fr);gap:clamp(.5rem,2vw,1.4rem);padding:0;position:relative;min-width:0;}
+.starter.design-zeitspuren .zeitspuren-timeline>li::before {content:"";position:absolute;inset-inline-start:calc(-1.1rem - 6px);inset-block-start:1rem;width:10px;height:10px;background:var(--pub-primary);border-radius:50%;border:1px solid var(--pub-bg);}
+.starter.design-zeitspuren .zeitspuren-timeline :is(time,.zeitspuren-date) {font-family:var(--pub-serif);font-weight:700;color:var(--pub-primary);overflow-wrap:anywhere;padding-block:.7rem;}
+.starter.design-zeitspuren .zeitspuren-timeline article {min-width:0;background:var(--pub-surface);border-radius:var(--pub-radius-sm);border:1px solid var(--pub-line);padding:1rem;}
 .starter.design-zeitspuren .zeitspuren-origin,.starter.design-zeitspuren .zeitspuren-places {padding:1rem;border:1px solid var(--pub-line);border-radius:var(--pub-radius);background:var(--pub-surface);margin-block:1rem;}
 .starter.design-zeitspuren .zeitspuren-origin summary,.starter.design-zeitspuren .zeitspuren-location-list summary {min-height:44px;cursor:pointer;font-weight:700;padding:.4rem 0;}
 .starter.design-zeitspuren .zeitspuren-origin dl {display:grid;grid-template-columns:minmax(7rem,12rem) minmax(0,1fr);gap:.5rem;}
@@ -77,15 +80,16 @@
 .starter.design-zeitspuren .zeitspuren-map text {fill:var(--pub-surface);font:700 14px var(--pub-font);pointer-events:none;}
 .starter.design-zeitspuren .zeitspuren-map a:focus-visible circle {stroke:var(--pub-ink);stroke-width:5px;}
 .starter.design-zeitspuren:not([data-design-custom="true"]) .starter-footer {position:static;inset:auto;max-block-size:none;overflow:visible;}
-.starter.design-zeitspuren .starter-footer {background:var(--pub-sidebar);color:var(--pub-sidebar-ink);padding:1rem;flex-wrap:wrap;}
+.starter.design-zeitspuren .starter-footer {background:var(--pub-sidebar);color:var(--pub-sidebar-ink);padding:.55rem 1rem;flex-wrap:wrap;font-size:.86rem;line-height:1.45;}
 .starter.design-zeitspuren .starter-footer a {color:var(--pub-sidebar-ink);}
+.starter.design-zeitspuren .zeitspuren-context {border-block-end:1px solid var(--pub-line);}
 @media(max-width:900px) {
   .starter.design-zeitspuren .zeitspuren-header .zeitspuren-desktop {display:none;}
   .starter.design-zeitspuren .zeitspuren-menu {display:block;min-width:0;}
   .starter.design-zeitspuren .zeitspuren-menu summary {display:flex;gap:.4rem;align-items:center;min-height:44px;cursor:pointer;padding:0 .55rem;}
   .starter.design-zeitspuren .zeitspuren-menu nav {display:grid;gap:.15rem;position:absolute;inset-inline:1rem;top:100%;padding:.75rem;border-radius:var(--pub-radius-sm);border:1px solid var(--pub-line);background:var(--pub-surface);z-index:20;}
   .starter.design-zeitspuren .zeitspuren-header {position:relative;}
-  .starter.design-zeitspuren .zeitspuren-hero {grid-template-columns:1fr;}
+  .starter.design-zeitspuren .zeitspuren-hero {grid-template-columns:minmax(0,1fr);}
   .starter.design-zeitspuren .zeitspuren-themes .public-card-grid,.starter.design-zeitspuren .zeitspuren-bento {grid-template-columns:repeat(2,minmax(0,1fr));}
 }
 @media(max-width:580px) {
@@ -93,7 +97,7 @@
   .starter.design-zeitspuren .zeitspuren-themes .public-card-grid>li:first-child,.starter.design-zeitspuren .zeitspuren-bento>li:first-child {grid-column:auto;}
   .starter.design-zeitspuren .zeitspuren-time-summary {grid-template-columns:1fr 1fr;}
   .starter.design-zeitspuren .zeitspuren-time-summary p {grid-column:1/-1;}
-  .starter.design-zeitspuren .zeitspuren-timeline>li,.starter.design-zeitspuren .zeitspuren-view--chronology .gandrikesarde-chronology-list>li {grid-template-columns:1fr;gap:.15rem;}
+  .starter.design-zeitspuren .zeitspuren-timeline>li {grid-template-columns:minmax(0,1fr);gap:.15rem;}
   .starter.design-zeitspuren .zeitspuren-origin dl {grid-template-columns:1fr;gap:.2rem;}
 }
 @supports(animation-timeline:view()) {

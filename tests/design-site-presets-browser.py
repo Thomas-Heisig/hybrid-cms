@@ -72,8 +72,21 @@ def check_home(page, base, design, width, height):
     grid_columns = cards.evaluate("el => getComputedStyle(el).gridTemplateColumns").split()
     if width <= 700:
         assert len(grid_columns) == 1
-    elif design in {"standard", "business"}:
+    elif design == "business":
         assert len(grid_columns) == 2
+    elif design == "standard":
+        # Standard uses responsive auto-fit tracks of at least 18rem.
+        # Assert the exact number of occupied tracks, not an old fixed 2-column layout.
+        expected = cards.evaluate("""el => {
+            const style = getComputedStyle(el);
+            const gap = parseFloat(style.columnGap) || 0;
+            const width = el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+            const min = 18 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+            return Math.min(el.querySelectorAll(':scope > li').length,
+                Math.max(1, Math.floor((width + gap + 1) / (min + gap))));
+        }""")
+        occupied = [column for column in grid_columns if float(column.removesuffix("px")) > 0]
+        assert len(occupied) == expected, (width, grid_columns, expected)
     if design == "business":
         assert hero.evaluate("el => parseFloat(getComputedStyle(el).borderInlineStartWidth)") >= 7
     if design == "2027-ng" and width >= 1050:
