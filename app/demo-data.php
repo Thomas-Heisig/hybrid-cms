@@ -110,3 +110,28 @@ function starterLoadDemoData(StarterStorage $store): array
 
     return \HybridCms\Backup\importBackup($store, $backup, ['target_must_be_empty' => true, 'demo_must_be_empty' => true]);
 }
+
+/** Demo-only presentation and action classification; absent in real-site program packages. */
+function starterDemoWorkspaceAction(mixed $action): bool
+{
+    return $action === 'load-demo-data';
+}
+
+function starterRenderDemoWorkspaceCard(StarterStorage $store): void
+{
+    ?>
+<?php if (starterDemoDataIsAvailable($store)): ?>
+<section class="admin-card admin-mt-1">
+<header class="admin-card-header"><h2>Optionale Demo-Daten</h2></header>
+<div class="admin-card-body">
+<p class="admin-note">Für diese leere Testinstallation können drei eindeutig markierte fiktive Beiträge veröffentlicht werden. Nicht für eine echte Website verwenden.</p>
+<form method="post" class="admin-form" action="admin.php">
+    <?php starter_action('load-demo-data'); ?>
+    <label class="admin-checkbox"><input type="checkbox" name="enable_demo_data" value="1" required> Ich möchte die fiktiven Demo-Inhalte jetzt anlegen und veröffentlichen.</label>
+    <button class="admin-button admin-button--primary" type="submit">Demo-Daten anlegen</button>
+</form>
+</div>
+</section>
+<?php endif; ?>
+<?php
+}

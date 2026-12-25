@@ -10,6 +10,8 @@ on:
       - 'public/assets/admin-seo-preview.js'
       - 'public/assets/admin.css'
       - 'tests/admin-workspace-browser.py'
+      - 'tests/admin-workspace-contract.php'
+      - 'tests/fixtures/admin-workspace-adapter.php'
       - '.github/workflows/admin-workspace-browser.yml'
   workflow_dispatch:
 permissions:
@@ -27,6 +29,14 @@ jobs:
           php-version: '8.3'
           extensions: fileinfo, dom, mbstring, pdo_sqlite, gd, zip
           coverage: none
+      - run: |
+          php tests/admin-workspace-contract.php
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          cp -R app "$tmp/app"
+          mkdir -p "$tmp/app/site"
+          cp tests/fixtures/admin-workspace-adapter.php "$tmp/app/site/admin-workspace.php"
+          php tests/admin-workspace-contract.php "$tmp" adapter
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

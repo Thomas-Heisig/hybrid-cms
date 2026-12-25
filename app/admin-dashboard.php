@@ -45,8 +45,8 @@ function adminDashboardWorkspace(array $query = []): void
     );
     ?>
 <section class="admin-stats" aria-label="Kennzahlen">
-<article class="admin-stat"><span class="admin-stat-label">Inhalte gesamt</span><strong class="admin-stat-value"><?= $total ?></strong><span class="admin-stat-hint">Klassisch und strukturiert</span></article>
-<article class="admin-stat admin-stat--success"><span class="admin-stat-label">Veröffentlicht</span><strong class="admin-stat-value"><?= $published ?></strong><span class="admin-stat-hint">Öffentlich sichtbar</span></article>
+<article class="admin-stat"><span class="admin-stat-label">Inhalte gesamt</span><strong class="admin-stat-value"><?= $total ?></strong><span class="admin-stat-hint">Seiten und verknüpfte Datensätze</span></article>
+<article class="admin-stat admin-stat--success"><span class="admin-stat-label">Veröffentlichungsstand</span><strong class="admin-stat-value"><?= $published ?></strong><span class="admin-stat-hint">Publikationsfassung vorhanden</span></article>
 <article class="admin-stat admin-stat--warning"><span class="admin-stat-label">Entwürfe</span><strong class="admin-stat-value"><?= $drafts ?></strong><span class="admin-stat-hint">Arbeitsfassungen, ggf. bereits online</span></article>
 <article class="admin-stat"><span class="admin-stat-label">Fassungen</span><strong class="admin-stat-value"><?= $versionCount ?></strong><span class="admin-stat-hint">Unveränderliche Stände</span></article>
 </section>
@@ -100,7 +100,7 @@ function adminDashboardWorkspace(array $query = []): void
 <header class="admin-card-header"><h2>Redaktioneller Hinweis</h2></header>
 <div class="admin-card-body">
 <p class="admin-note">Entwürfe sind öffentlich nicht erreichbar. Erst das Veröffentlichen macht eine Fassung sichtbar. Beim Veröffentlichen prüft der Freigabecheck die aktuellen Eingaben.</p>
-<p class="admin-note">Strukturierte Inhalte werden getrennt vom Arbeitsentwurf veröffentlicht. Beziehungen bleiben dabei erhalten.</p>
+<p class="admin-note">Arbeitsfassungen und Publikationsfassungen werden getrennt verwaltet. Beziehungen bleiben über die zugehörigen Datensatz-IDs erhalten. Zeitgesteuerte Sichtbarkeit kann vom Veröffentlichungsstand abweichen.</p>
 </div>
 </section>
 

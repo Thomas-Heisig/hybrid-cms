@@ -1,28 +1,57 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/demo-data.php';
+// The site may deliberately ship no demo data module.
+if (is_file(__DIR__ . '/demo-data.php')) {
+    require_once __DIR__ . '/demo-data.php';
+}
 
 require_once __DIR__ . '/calculator.php';
 
+/** Fixed site controller adapter. Its output only chooses an existing workspace;
+ * the entry controller still authenticates, checks roles and validates CSRF.
+ */
+function adminWorkspaceSiteAvailable(): bool
+{
+    $directory = __DIR__ . DIRECTORY_SEPARATOR . 'site';
+    $path = $directory . DIRECTORY_SEPARATOR . 'admin-workspace.php';
+    if (is_link($directory) || is_link($path)) {
+        throw new LogicException('Invalid workspace adapter path.');
+    }
+    if (!is_file($path)) {
+        return false;
+    }
+    require_once $path;
+    if (!function_exists('HybridCms\\Site\\AdminWorkspace\\section')) {
+        throw new LogicException('Invalid workspace adapter.');
+    }
+    return true;
+}
+
+/** One presentation registry, not a second editable menu. */
 function adminWorkspaceLinks(): array
 {
-    return [
-        'uebersicht' => ['Übersicht', 'admin.php', 'Direkt zum passenden Arbeitsbereich.'],
-        'inhalte' => ['Seiten und Beiträge', 'admin.php?bereich=inhalte', 'Klassische Seiten, Beiträge und Projekte mit Vorschau, Freigabe und Fassungsverlauf.'],
-        'struktur' => ['Strukturierte Inhalte', 'admin.php?bereich=struktur', 'Themen, Referenzen, Quellen und weitere verknüpfte Datensätze bearbeiten.'],
-        'weiterleitungen' => ['Weiterleitungen', 'admin.php?bereich=weiterleitungen', 'Alte Adressen pflegen und WordPress-Weiterleitungen importieren.'],
-        'sicherung' => ['Sicherung', 'admin.php?bereich=sicherung', 'Backups exportieren, prüfen und in einer leeren Instanz wiederherstellen.'],
-        'erweiterungen' => ['Erweiterungen', 'admin.php?bereich=erweiterungen', 'Geprüfte Erweiterungen installieren, aktivieren und entfernen.'],
-        'updates' => ['Updates', 'admin.php?bereich=updates', 'Die konfigurierte Update-Quelle prüfen.'],
-        'pruefung' => ['Website prüfen', 'verify-sites.php', 'Die veröffentlichte Website anhand ihrer Zielkonfiguration prüfen.'],
-    ];
+    require_once __DIR__ . '/admin-layout.php';
+    $links = [];
+    foreach (adminNavItems() as $key => [$label, $url, $icon]) {
+        $links[$key] = [$label, $url, adminNavDescription($key)];
+    }
+    return $links;
 }
 
 function adminWorkspaceSection(array $query, mixed $action): string
 {
+    if (adminWorkspaceSiteAvailable()) {
+        $section = \HybridCms\Site\AdminWorkspace\section($query, $action);
+        if (!in_array($section, ['uebersicht','inhalte','struktur','medien','weiterleitungen','betrieb','erweiterungen','kontakt','analytics','design','sicherung','updates','inhaltsupdate','rechner'], true)) {
+            throw new LogicException('Invalid workspace section.');
+        }
+        return $section;
+    }
+    if (function_exists('starterDemoWorkspaceAction') && starterDemoWorkspaceAction($action)) {
+        return 'uebersicht';
+    }
     $fromAction = match ($action) {
-        'load-demo-data' => 'uebersicht',
         'save', 'release-check', 'restore-version', 'duplicate' => 'inhalte',
         'save-structured', 'restore-structured-version', 'publish-structured', 'withdraw-structured' => 'struktur',
         'upload-media', 'create-youtube-media', 'attach-youtube-original', 'save-media', 'publish-media', 'withdraw-media', 'delete-media', 'bulk-update-media' => 'medien',
@@ -60,20 +89,6 @@ require_once __DIR__ . '/admin-dashboard.php';
 function adminWorkspaceOverview(array $query = []): void
 {
     adminDashboardWorkspace($query);
-    $store = starterStorage();
-    ?>
-<?php if (starterDemoDataIsAvailable($store)): ?>
-<section class="admin-card admin-mt-1">
-<header class="admin-card-header"><h2>Optionale Demo-Daten</h2></header>
-<div class="admin-card-body">
-<p class="admin-note">Für diese leere Testinstallation können drei eindeutig markierte fiktive Beiträge veröffentlicht werden. Nicht für eine echte Website verwenden.</p>
-<form method="post" class="admin-form" action="admin.php">
-    <?php starter_action('load-demo-data'); ?>
-    <label class="admin-checkbox"><input type="checkbox" name="enable_demo_data" value="1" required> Ich möchte die fiktiven Demo-Inhalte jetzt anlegen und veröffentlichen.</label>
-    <button class="admin-button admin-button--primary" type="submit">Demo-Daten anlegen</button>
-</form>
-</div>
-</section>
-<?php endif; ?>
-<?php
+    if (adminWorkspaceSiteAvailable() || !function_exists('starterRenderDemoWorkspaceCard')) { return; }
+    starterRenderDemoWorkspaceCard(starterStorage());
 }
