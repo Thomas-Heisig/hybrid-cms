@@ -99,3 +99,7 @@ Datei-Binärprüfung und großer Archive. Historische nicht mehr gespeicherte
 Bytes dürfen nicht als wiederherstellbar behauptet werden. Es gibt keine
 produktive Zweitautorität oder produktive Aktivierung durch dieses
 Inkrement. `cutover_allowed=false`.
+
+### Integrierte Workflow-Abnahme
+
+Auf dem gemeinsam geprüften Stand der redaktionellen Workflow-Fassade werden Entwürfe mit Zeitfenster, getrennte öffentliche Fassung, Konflikte bei veralteten Versionsmarken, ungültige Zeitangaben, geplante und unmittelbar sichtbare Veröffentlichungen sowie Zurückziehen im selben medienbewussten Speicher getestet. Medienhistorie, Dateimanifest und Rechteprojektion bleiben dabei unverändert; die gesamte Sicherung wird über JSON und SQLite erneut geöffnet und wechselweise wiederhergestellt. Das ist weiterhin keine Freigabe zur produktiven Migration.

@@ -5,6 +5,8 @@ on:
   pull_request:
     paths:
       - 'app/canonical-editorial-store.php'
+      - 'app/editorial-workflow-schema.php'
+      - 'tests/canonical-editorial-workflow.php'
       - 'app/canonical-editorial-migration.php'
       - 'tests/canonical-editorial-store.php'
       - '.github/workflows/canonical-editorial-store-prototype.yml'
@@ -27,3 +29,5 @@ jobs:
           php -l app/canonical-editorial-store.php
           mkdir -p "$RUNNER_TEMP/canonical-store"
           php -d memory_limit=1024M tests/canonical-editorial-store.php "$RUNNER_TEMP/canonical-store"
+          php -l tests/canonical-editorial-workflow.php
+          php -d memory_limit=1024M tests/canonical-editorial-workflow.php "$RUNNER_TEMP/canonical-store"

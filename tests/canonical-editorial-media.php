@@ -112,6 +112,26 @@ foreach(['json','sqlite'] as $driver){
     $s->publish($id,$s->editor($id)['record']['edit_version'],'editor');
     check($s->publicBySlug('new-page')['fields']['image']==='media:7','content references stable native media ID');
     check(sameSemantic(nativeMedia($s->backup()),$nativeMedia)&&sameSemantic(nativeManifest($s->backup()),$manifest),'content transaction preserves media boundary');
+    // The same media-aware backend must support the merged editorial workflow.
+    $publishedToken=$s->editor($id)['record']['edit_version'];
+    $s->saveDraft($id,$publishedToken,['title'=>'Scheduled revision'],null,'editor',[
+        'editorial_publish_at'=>'2099-01-01T00:00:00Z','editorial_expires_at'=>'2099-12-31T23:59:59Z']);
+    check($s->publicBySlug('new-page')['fields']['title']==='Page','private scheduled draft does not change public pin');
+    rejects(fn()=>$s->publish($id,$publishedToken,'editor'),'stale publish conflicts in media-aware store');
+    $s->publish($id,$s->editor($id)['record']['edit_version'],'editor');
+    check($s->publicBySlug('new-page')===null,'scheduled published revision hidden');
+    $token=$s->editor($id)['record']['edit_version'];
+    rejects(fn()=>$s->saveDraft($id,$token,['title'=>'Invalid workflow'],null,'editor',['editorial_publish_at'=>'2099-01-01']),'invalid schedule rejected atomically');
+    check($s->editor($id)['record']['edit_version']===$token,'invalid schedule does not change revision token');
+    $s->saveDraft($id,$token,['title'=>'Current revision'],null,'editor',[
+        'editorial_publish_at'=>'2000-01-01T00:00:00Z','editorial_expires_at'=>'2099-12-31T23:59:59Z']);
+    $s->publish($id,$s->editor($id)['record']['edit_version'],'editor');
+    check($s->publicBySlug('new-page')['fields']['title']==='Current revision','valid active window published');
+    $withdrawToken=$s->editor($id)['record']['edit_version'];
+    $s->withdraw($id,$withdrawToken,'editor');
+    check($s->publicBySlug('new-page')===null,'withdrawn content absent without changing media rights');
+    check(sameSemantic($reader->publicIndex(),array_values($public)),'all media visibility unchanged after content workflow');
+    check(sameSemantic(nativeMedia($s->backup()),$nativeMedia)&&sameSemantic(nativeManifest($s->backup()),$manifest),'workflow transactions preserve all media evidence');
     // Simulate an illicit internal write; both backends refuse and roll back.
     $backend=$driver==='json'?new JsonBackend($path,false):new SqliteBackend($path,false);
     rejects(fn()=>$backend->change(function(array &$value):void{$value['media_versions'][0]['snapshot']['license']='tampered';}),'media history cannot be changed');
