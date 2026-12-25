@@ -1,0 +1,40 @@
+# Zielarchitektur: Ein gemeinsamer redaktioneller Inhaltsbestand
+
+**Status: Migrationsplanung und Abnahmevorbereitung. Noch keine Schreibumschaltung.** Das alte `UnifiedContent` synchronisiert eine öffentliche Zusatzprojektion aus zwei nativen Quellen; es ist keine alleinige Schreibbasis. Es wird nicht automatisch aktiviert.
+
+## Stufe 1 – verlustfreier, global identifizierter Migrationsplan
+
+`app/canonical-editorial-migration.php` und `bin/plan-canonical-content.php` lesen ausschließlich einen nativen Sicherungsbestand. Es gibt genau eine Ziel-Record-Liste, eine Versionen-Liste und einen globalen Beziehungsraum. Rollen (Beitrag, Seite, Chronik, Quelle, Kategorie, Thema, Ort, Sammlung, Navigation etc.) sind Metadaten/Facetten und keine getrennten Datenbanken oder Editoren. Die bisherigen Rollen und alle unbekannten Felder werden reversibel beibehalten; die bisherigen Quellsysteme sind ausschließlich Herkunfts- und Adressabbildungen.
+
+Die alten numerischen Namensräume werden durch stabile globale IDs getrennt: klassische ID n → 2n−1, strukturierte ID n → 2n. Dieselbe Regel gilt innerhalb des separaten Versions-ID-Raums. Neue native Datensätze dürfen nach einer tatsächlichen Umschaltung nicht mehr entstehen; die neue Schreibbasis vergibt eigene, transaktional eindeutige IDs. Reihenfolge des alten Exports, Lücken oder gleiche Nummern ändern die Migrations-ID nicht. Globale veröffentlichte Zeiger, alte Versionsmetadaten und Arbeitsfassungen werden geprüft; Beziehungen erhalten globale Ziel-IDs und explizite Arbeits-/Historien-/Veröffentlichungslane. Unaufgelöste Referenzen sind Fehler, keine stillen Löschungen. Vorhandene Redirects werden zusätzlich zur Aliasabbildung unverändert erhalten.
+
+Identische Slugs aus unterschiedlichen alten Routen bleiben **verschiedene Inhaltsidentitäten** mit jeweils ursprünglicher, namensräumlich exakter Adresse. Ein deterministischer alternativer kanonischer Slug wird vergeben, ein privater Hinweis verknüpft mögliche gleiche Themen zur späteren menschlichen redaktionellen Prüfung. Gleiche Titel oder Adressen allein begründen keine Zusammenführung. Nur tatsächlich gepinnte veröffentlichte Fassungen erzeugen öffentliche Aliasadressen; private Entwurfsslugs werden nicht öffentlich. Keine bestehende öffentliche Route wird in dieser Stufe umgestellt.
+
+```sh
+php bin/plan-canonical-content.php /privat/native/backup.json
+# Optional: neue private JSON-Plandatei (nicht im Dokumentenstamm) erzeugen.
+php bin/plan-canonical-content.php /privat/native/backup.json /privat/plan-neu.json
+```
+
+Der Rundlauf rekonstruiert jede native Inhaltszeile, Fassung, Arbeitsfassung, Relation und Weiterleitung semantisch. Die unveränderten ursprünglichen Sicherungsbytes bleiben separat erhalten. Medien, Benutzer, Sitzungen, Schlüssel, Laufzeitdaten und Website-Konfigurationen werden vom Inhaltsplan weder kopiert noch geändert. `cutover_allowed` ist in dieser Stufe immer false, selbst bei grüner Planung.
+
+## Stufen 2–5 – tatsächliche autoritative Schreibbasis und ein Editor
+
+1. **Ein Speichervertrag.** Neue neutrale JSON-/SQLite-/MariaDB-Implementierungen mit einer kanonischen Record-Struktur, einer Versionstabelle, gepinntem Veröffentlichungszeiger, eigenständiger Arbeitsfassung, transaktionaler Änderung und globalen Beziehungen. Das native Altschema bleibt während der Migration nur unveränderte Rückrollquelle. Keine doppelte kanonische JSON/SQL-Quelle und keine Dual-Write-Synchronisation. Rollen und flexible validierte Felder steuern Anzeige und Bearbeitung.
+2. **Universeller Editor.** Eine Inhaltsübersicht/Ein Suchfeld, ein Editor für alle Rollen einschließlich Seiten, Beiträgen, Themen, Kategorien, Chronik, Quellen, Orten, Sammlungen, Navigationseinträgen, Menühierarchie und wiederverwendbaren Blöcken. Die Typwahl steuert passende Felder, Quellen-, Orts- und Mediennachweise, Hierarchien, Beziehungen, Publikations-/Entwurfszustand und Layout. Neue Inhalte haben keine klassische/strukturierte Speicherentscheidung. Explizite Quellen- und Beziehungsfelder dürfen nicht durch pauschale Textmigration verloren gehen. Bestehende Spezialansichten sind nur Leseprojektionen; kein eigenes Schreibmodell. Benutzerrollen, CSRF, Prüfungen, Freigabe und Audit bleiben wirksam.
+3. **Alle Schreib- und Lesepfade.** Adapter für alte Schnittstellen lesen und schreiben ausschließlich über den neuen Speichervertrag; IDs werden über Herkunfts-/Aliasabbildung ermittelt. Admin, MCP/API, Import, Publizieren, Zurückziehen, Wiederherstellen, Papierkorb, Duplikat, Medienzuordnung, Redaktions-/Assistentenworkflow und Navigation/Collection-Editor müssen umgestellt sein. Öffentliche Detailseiten, Themen, Kategorie-/Ortslisten, Chronik, Suche, Menüs, Sitemap, Bibliothek, Theme und Sammlungen lesen nur gepinnte sichtbare Versionen. Projektadapter konfigurieren Darstellung und leiten ihre Listen aus den kanonischen Datensätzen/Hierarchien ab. Keine hardcodierten redaktionellen Kategorien oder Orte ohne überprüfte Migration und anschließende CMS-Steuerbarkeit.
+4. **Portable Sicherungen.** Versionierter kanonischer Backupvertrag, genau eine autoritative Datenlesequelle; alle Revisionen, Arbeitsentwürfe, globale Beziehungen, Route-/Redirectabbildungen, Rollen und benutzerdefinierte Felder. Medien und Dateihashes separat verifiziert; SQLite/JSON/MariaDB-Rundlauf in neuer Installation, >1 GiB Archivtest, keine Zugangsdaten. Altformat-Import ausdrücklich als Migration; parallele private Originalarchive sind Rückrollmaterial und keine aktiven Inhaltsquellen.
+5. **Geschützter Umschaltpunkt.** Ruhender Redaktionsbetrieb, unveränderte Originale plus vollständiger wiederherstellbarer Backupnachweis, alle Abnahmen erfolgreich, expliziter Betreiberstart. Alte native Schreibpfade werden blockiert und nach Abnahme vollständig entfernt; alte Daten nur unverändert privat archiviert. Kein bloßer Flag-Wechsel oder Umschalten einer Zusatzprojektion. Rückrollpfad muss Daten seit Umschaltung ausdrücklich berücksichtigen.
+
+## Abnahme vor Freigabe (alle Punkte zwingend)
+
+- Quell- und Zielbestand entsprechen sich einschließlich aller veröffentlichten Zeiger, Arbeitsfassungen, historischen Metadaten, Inhalte, Referenzen, Aliase und 301-Weiterleitungen; keine stillen Löschungen und keine ungeprüfte Dublettenentscheidung.
+- Eine Schreiboperation für jede Rolle/Hierarchie, Publikation/Entwurf/Abbruch/Wiederherstellung/Löschen und parallele Bearbeitung erhält alle Fassungen und Beziehungen. Neuer Eintrag bekommt eindeutige ID, auch nach Löschung. Kein Nachsync eines zweiten Speichers. Native Schreibpfade lehnen Änderungen nach Cutover ab.
+- Klick-/HTTP-Tests alter Adressen und neue kanonische URLs (einschließlich Kollisionen), ein Menü/ein Editor, API-Suche, Chronik, Themen/Kategorien/Orte, Collections und sämtliche Themes: keine Entwurfs-/Privatdaten, keine fehlenden Inhalte, keine doppelten Einträge. Neue CMS-Orte/Kategorien/Navigation sind ohne PHP-Dateiedit sichtbar und verschiebbar.
+- Vollständige Sicherung und Wiederherstellung auf frischer Instanz für jede unterstützte Speicherart, inkl. Archiv-/historischen Medien, Rechte und Hashprüfung, Rückrollback. Keine realen Zugangsdaten auf Git oder in öffentlichen Tests.
+
+Die vorhandene Projektionsmigration ist bis dahin ausdrücklich **keine Vollmigration und kein Nachweis** dieser Abnahme.
+
+## Bestandsadapter zusätzlich migrieren
+
+Die bisher separat im CMS editierbaren Website-Bausteine und Layout-Seitenzuordnungen sind redaktionelle Daten; ihre Menüs, Hierarchien, Startseiten-/Footer- und Sammlungseinträge müssen in den gemeinsamen Inhalts-/Relationsraum überführt werden. Fest verdrahtete Orts- und Gebäudekategorien oder Slug-Namenslisten in Projektadaptern werden als überprüfbare Kategorie-/Ortsdatensätze importiert, nicht als zweite Vorgabe beibehalten. Die Planung des nativen Backups allein umfasst diese Projekt-Sidecars noch nicht. Nicht als fertig melden, bevor jede Route, Kategorie, jedes Thema und jeder Ort CMS-seitig angelegt, bearbeitet, verknüpft und veröffentlicht/zurückgezogen werden kann.
