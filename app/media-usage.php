@@ -7,9 +7,22 @@ use StarterStorage;
 
 require_once __DIR__ . '/library.php';
 require_once __DIR__ . '/local-image-paths.php';
+require_once __DIR__ . '/public-read-snapshot.php';
 
 /** References emitted by published content, excluding the image archive itself. */
 function publicUsage(StarterStorage $store, array $additional = []): array
+{
+    // Rendering a public usage inventory can resolve hundreds of media links.
+    // Scope the existing rights-checked projection to this read-only operation,
+    // even when launched by an authenticated editor. Never cache file delivery.
+    if (\HybridCms\PublicReads\Snapshot::enabled()) {
+        return collectPublicUsage($store, $additional);
+    }
+    return \HybridCms\PublicReads\Snapshot::duringPublicAudit(
+        static fn(): array => collectPublicUsage($store, $additional));
+}
+
+function collectPublicUsage(StarterStorage $store, array $additional): array
 {
     $ids = $paths = [];
     $record = static function (string $url, string $title, string $source) use (&$ids, &$paths): void {
@@ -57,7 +70,7 @@ function publicUsage(StarterStorage $store, array $additional = []): array
                 : \renderBody($narrative, 'structured'), $item->title, $source);
         }
         if (preg_match('/\Amedia:([1-9][0-9]*)\z/D', $item->image, $match)) {
-            $media = item($store, (int)$match[1], true);
+            $media = publicItem($store, (int)$match[1]);
             if ($media !== null && str_starts_with($media['mimeType'], 'image/')) {
                 $ids[(int)$match[1]][$source] = $item->title;
             }
