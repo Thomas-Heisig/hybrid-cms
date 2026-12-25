@@ -36,10 +36,39 @@ $publicPdf = \HybridCms\Media\storeBytes($store, $pdf, 'freigabe.pdf', ['revisio
     'revision'=>$store->mediaState()['revision'], 'media_id'=>$publicPdf, 'media_version'=>1,
 ], 'publish-media');
 \HybridCms\Media\storeBytes($store, $pdf, 'privates-dokument.pdf', ['revision'=>$store->mediaState()['revision']]);
+
+// Non-musical silent PCM: no recordings or copyrighted content.
+$pcm = str_repeat("\0", 1600);
+$wav = 'RIFF' . pack('V', 36 + strlen($pcm)) . 'WAVEfmt ' .
+    pack('VvvVVvv', 16, 1, 1, 8000, 16000, 2, 16) . 'data' . pack('V', strlen($pcm)) . $pcm;
+$audioCreate = static function(string $name, string $status) use ($store, $wav): int {
+    $id = \HybridCms\Media\storeBytes($store, $wav, $name . '.wav', [
+        'revision'=>$store->mediaState()['revision'], 'creator'=>'Synthetische Testquelle',
+        'license'=>$status === 'review' ? \HybridCms\Media\ARCHIVE_REVIEW_REQUIRED : 'CC0',
+    ]);
+    if (in_array($status, ['published','withdrawn'], true)) {
+        \HybridCms\Media\update($store, ['revision'=>$store->mediaState()['revision'],'media_id'=>$id,'media_version'=>1], 'publish-media');
+        if ($status === 'withdrawn') {
+            \HybridCms\Media\update($store, ['revision'=>$store->mediaState()['revision'],'media_id'=>$id,
+                'media_version'=>\HybridCms\Media\item($store,$id)['version']], 'withdraw-media');
+        }
+    }
+    if ($status === 'review') {
+        try {
+            \HybridCms\Media\update($store, ['revision'=>$store->mediaState()['revision'],'media_id'=>$id,'media_version'=>1], 'publish-media');
+            throw new \LogicException('Ungeklärtes Audio wurde freigegeben');
+        } catch (\InvalidArgumentException $expected) {}
+    }
+    return $id;
+};
+$publicAudio = $audioCreate('Synthetische Stille', 'published');
+$privateAudio = $audioCreate('PRIVATE_AUDIO_DRAFT', 'draft');
+$withdrawnAudio = $audioCreate('PRIVATE_AUDIO_WITHDRAWN', 'withdrawn');
+$reviewAudio = $audioCreate('PRIVATE_AUDIO_RIGHTS', 'review');
 $store->save(0, 1, [
     'slug'=>'medien-freigabe','title'=>'Medien-Freigabe','type'=>'page','status'=>'published',
     'excerpt'=>'Freigabe eines Bildes und eines lokalen Links.',
-    'body_format'=>'structured','body'=>"[Öffentlicher Beitrag](index.php?seite=erste-inhalte)\n\n![Bild](assets/images/beispiel.png)\n\n![Freigegebenes Bild](media:$id)\n\n[Dokument](media:$publicPdf)"
+    'body_format'=>'structured','body'=>"[Öffentlicher Beitrag](index.php?seite=erste-inhalte)\n\n![Bild](assets/images/beispiel.png)\n\n![Freigegebenes Bild](media:$id)\n\n[Dokument](media:$publicPdf)\n\n[Stille als Audiobeispiel](media:$publicAudio)\n\n[Nicht freigegeben](media:$privateAudio)\n\n[Zurückgenommen](media:$withdrawnAudio)\n\n[Rechte offen](media:$reviewAudio)"
 ]);
 // A separate ordinary published page, not a demo-only or private fixture.
 $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
@@ -210,6 +239,17 @@ def test(root, backend):
     assert "media/2-original.pdf" in files
     assert not any(name.startswith("media/3-") for name in files)
     assert 'download="download"' in files["seite-medien-freigabe.html"].decode()
+    audio_page = files["seite-medien-freigabe.html"].decode()
+    assert "Stille als Audiobeispiel" in audio_page
+    assert audio_page.count("Audio nur auf der Website verfügbar.") == 1
+    assert "<audio" not in audio_page and "Audio herunterladen" not in audio_page
+    assert not any(name.endswith((".wav",".mp3",".ogg")) for name in files)
+    assert all(not name.startswith(("media/4-","media/5-","media/6-","media/7-")) for name in files)
+    assert all(b"PRIVATE_AUDIO_" not in content for content in files.values())
+    for identifier in ("4","5","6","7"):
+        response = run("php", str(site / "bin/static-export-source.php"), "media", identifier,
+                       "original", cwd=site, env=env, expected=4)
+        assert not response.stdout
     assert "assets/images/unreferenziert.png" not in files
     assert "thema-geschichte.html" in files and "sammlung-reference-thema-recherche.html" in files
     assert "inhalt-beispielreferenz.html" in files
