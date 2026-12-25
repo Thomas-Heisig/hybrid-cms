@@ -50,8 +50,8 @@ function adminNavGroups(array $items): array
 {
     $groups = [
         'Start' => ['uebersicht'],
-        'Redaktion' => ['inhalte', 'struktur', 'medien', 'kontakt', 'workshop', 'ki', 'ki-local'],
-        'Website' => ['design-presets', 'design', 'website-elements', 'weiterleitungen', 'rechner', 'portfolio'],
+        'Redaktion' => ['inhalte', 'struktur', 'medien', 'rechte', 'kontakt', 'workshop', 'ki', 'ki-local'],
+        'Website' => ['design-presets', 'design', 'website-elements', 'weiterleitungen', 'rechner', 'portfolio', 'analytics'],
         'Betrieb & Sicherheit' => ['betrieb', 'updates', 'inhaltsupdate', 'sicherung', 'pruefung', 'link-audit'],
         'Zugänge & Erweiterungen' => ['cms15', 'dot-zugang', 'erweiterungen'],
     ];
@@ -77,6 +77,8 @@ function adminNavDescription(string $key): string
         'inhalte' => 'Artikel, Seiten, Beiträge und Projekte bearbeiten',
         'struktur' => 'Themen, Kapitel, Quellen und Beziehungen pflegen',
         'medien' => 'Bilder, Dokumente, Audio und Video verwalten',
+        'rechte' => 'Urheber-, Lizenz- und Rechteanfragen intern dokumentieren',
+        'analytics' => 'Semantische Suche, Segmente, Experimente und Analytics verwalten',
         'kontakt' => 'Kontakt-Nachrichten und Formular verwalten',
         'workshop' => 'Rechercheaufgaben, geschützte Einsendungen und Export',
         'ki' => 'Redaktionelle Vorschläge prüfen',
@@ -146,6 +148,8 @@ function adminNavIcon(string $icon): string
         'pages' => '<path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/><path d="M9 13h7M9 17h7"/>',
         'structure' => '<circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="12" cy="18" r="3"/><path d="M8.5 7.5l2.7 8M15.5 7.5l-2.7 8M9 6h6"/>',
         'media' => '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/>',
+        'rights' => '<path d="M12 3l8 4v5c0 5-3.4 8-8 9-4.6-1-8-4-8-9V7z"/><path d="M9 12l2 2 4-5"/>',
+        'analytics' => '<path d="M4 20V4m0 16h16M8 16v-4m4 4V8m4 8V5"/>',
         'contact' => '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
         'redirects' => '<path d="M4 7h11l-3-3M20 17H9l3 3"/><path d="M15 4l3 3-3 3M9 14l-3 3 3 3"/>',
         'backup' => '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',
@@ -187,10 +191,17 @@ function adminAssetUrl(string $asset): string
     return $relative . '?v=' . $suffix;
 }
 
-function adminShellStart(string $title, string $active, string $siteName, ?string $subtitle = null): void
+function adminNavActiveKey(array $items, string $active): string
+{
+    return $active === 'struktur' && !isset($items['struktur']) && isset($items['inhalte'])
+        ? 'inhalte' : $active;
+}
+
+function adminShellStart(string $title, string $active, string $siteName, ?string $subtitle = null, string $bodyClass = ''): void
 {
     $nav = adminNavItems();
     $groups = adminNavGroups($nav);
+    $activeNav = adminNavActiveKey($nav, $active);
     ?>
 <!doctype html>
 <html lang="de">
@@ -198,9 +209,10 @@ function adminShellStart(string $title, string $active, string $siteName, ?strin
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= h($title . ' · ' . $siteName) ?></title>
+<?php if (!function_exists('hybridCmsSiteAdminHead') && is_file(dirname(__DIR__) . '/public/favicon.svg')): ?><link rel="icon" href="favicon.svg" type="image/svg+xml"><?php endif; ?>
 <link rel="stylesheet" href="<?= h(adminAssetUrl('assets/admin.css')) ?>">
 </head>
-<body class="admin-body">
+<body class="admin-body<?= $bodyClass !== '' ? ' ' . h($bodyClass) : '' ?>">
 <a class="admin-skip" href="#admin-main">Zum Arbeitsbereich springen</a>
 <div class="admin-shell">
 <aside class="admin-sidebar" id="admin-sidebar">
@@ -220,12 +232,12 @@ function adminShellStart(string $title, string $active, string $siteName, ?strin
 <h2 class="admin-nav-label"><?= h($group) ?></h2>
 <ul>
 <?php foreach ($entries as $key => [$label, $url, $icon]): ?>
-<li data-admin-nav-entry data-search="<?= h($group . ' ' . $label . ' ' . adminNavDescription($key)) ?>"><a href="<?= h($url) ?>"<?= $key === $active ? ' aria-current="page"' : '' ?>><?= adminNavIcon($icon) ?><span><?= h($label) ?></span></a></li>
+<li data-admin-nav-entry data-search="<?= h($group . ' ' . $label . ' ' . adminNavDescription($key)) ?>"><a href="<?= h($url) ?>"<?= $key === $activeNav ? ' aria-current="page"' : '' ?>><?= adminNavIcon($icon) ?><span><?= h($label) ?></span></a></li>
 <?php endforeach; ?>
 </ul>
 </section>
 <?php endforeach; ?>
-<?php $pluginLinks = \HybridCms\Plugins\adminNavLinks(); ?>
+<?php $pluginLinks = function_exists('starterAuthenticated') && starterAuthenticated() ? \HybridCms\Plugins\adminNavLinks() : []; ?>
 <?php if ($pluginLinks !== []): ?>
 <section class="admin-nav-group" data-admin-nav-group>
 <h2 class="admin-nav-label">Installierte Erweiterungen</h2>
