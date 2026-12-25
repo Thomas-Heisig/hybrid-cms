@@ -26,9 +26,19 @@ body.starter.design-standard {
   padding: clamp(1.25rem, 3.5vw, 2.5rem);
   border: 1px solid var(--pub-line-strong);
 }
-.design-standard .starter-main .public-card-grid > li { box-shadow: none; }
+.design-standard .starter-main .public-card-grid > li { box-shadow: none; height: 100%; }
+.design-standard .starter-main .public-card-image {
+  width: 100%;
+  height: clamp(10rem, 16vw, 14rem);
+  aspect-ratio: auto;
+  object-fit: contain;
+  object-position: center;
+  background: var(--pub-surface-soft);
+}
 @media (min-width: 701px) {
-  .design-standard .starter-main .public-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .design-standard .starter-main .public-card-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  }
 }
 
 body.starter.design-standard .header .public-nav a { min-block-size: 44px; }

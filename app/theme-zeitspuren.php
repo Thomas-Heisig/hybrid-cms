@@ -63,7 +63,7 @@ function label(string $kind): string
 function header(string $name, string $links, bool $sticky): void
 {
     echo '<header class="header zeitspuren-header"' . ($sticky ? ' data-sticky="true"' : '') . '>'
-        . '<a class="brand zeitspuren-brand" href="index.php"><span aria-hidden="true" class="zeitspuren-mark">✳</span>'
+        . '<a class="brand zeitspuren-brand" href="index.php"><svg aria-hidden="true" class="zeitspuren-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3.75h10l4 4v12.5H5z"/><path d="M15 4v4h4M8 12h8M8 16h8"/></svg>'
         . \h($name) . '</a><nav class="public-nav zeitspuren-desktop" aria-label="Öffentliche Bereiche">' . $links
         . '</nav><details class="zeitspuren-menu"><summary><span aria-hidden="true">☰</span> Menü</summary>'
         . '<nav aria-label="Öffentliche Bereiche">' . $links . '</nav></details></header>';
@@ -73,7 +73,7 @@ function openView(string $kind, ?array $content = null): void
 {
     echo '<div class="zeitspuren-view zeitspuren-view--' . \h($kind) . '" data-cms-template="zeitspuren:' . \h($kind) . '">';
     if ($kind !== 'home') {
-        echo '<div class="zeitspuren-context"><span class="zeitspuren-index" aria-hidden="true">✦</span><span>' . \h(label($kind))
+        echo '<div class="zeitspuren-context"><span>' . \h(label($kind))
             . '</span><a href="index.php">Startseite</a></div>';
     }
     if (in_array($kind, ['biography', 'place'], true) && isset($content['body'])
@@ -157,7 +157,7 @@ function neutralHome(\StarterStorage $store, array $pages, array $structured, ar
         },
         static function (): void {
             echo '<h2>Neue Wege durch das Wissen</h2><nav class="zeitspuren-quicklinks" aria-label="Entdeckungswege">'
-                . '<a href="chronologie.php">Zeitreise</a><a href="chronologie.php?kind=place">Orte</a>'
+                . '<a href="chronologie.php">Chronik</a><a href="chronologie.php?kind=place">Orte</a>'
                 . '<a href="structured.php?type=source">Quellen</a><a href="suche">Suche</a></nav>';
         },
     );
@@ -227,7 +227,7 @@ function places(array $entries, bool $browse = false): void
         && ($entry['item']->status ?? null) === \HybridCms\Content\ContentStatus::published));
     if ($places === []) { return; }
     $pins = array_values(array_filter(array_map(verifiedPin(...), $places)));
-    echo '<section class="zeitspuren-places" aria-label="Orte und Karte"><h2>Orte entdecken</h2>';
+    echo '<section class="zeitspuren-places" id="zeitspuren-places" aria-label="Orte und Karte"><h2>Orte entdecken</h2>';
     if ($browse) {
         echo '<form method="get" action="chronologie.php" class="zeitspuren-place-query"><input type="hidden" name="kind" value="place">'
             . '<label>Orte in der Zeitreise suchen <input type="search" name="q" maxlength="160"></label> <button type="submit">Filtern</button></form>';

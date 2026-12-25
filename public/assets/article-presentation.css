@@ -16,6 +16,9 @@
 .starter .cms-reading-layout .article-body .media-figure img {display:block;width:auto;max-width:100%;max-height:min(65vh,36rem);height:auto;object-fit:contain;margin:.25rem auto;background:transparent;}
 .starter .cms-reading-feature figcaption,
 .starter .cms-reading-layout figcaption {margin:.6rem 0 0;font-size:.86rem;line-height:1.5;color:var(--pub-muted);overflow-wrap:anywhere;}
+.starter .article-body .media-audio {display:inline-flex;align-items:center;flex-wrap:wrap;gap:.5rem;max-width:100%;vertical-align:middle;}
+.starter .article-body .media-audio audio {width:min(28rem,100%);max-width:100%;}
+.starter .article-body .media-audio-download {font-size:.9em;white-space:nowrap;}
 .starter .cms-reading-toc {min-width:0;align-self:start;}
 .starter .cms-reading-details {border:1px solid var(--pub-line);border-radius:var(--pub-radius);background:var(--pub-surface);padding:.8rem 1rem;}
 .starter .cms-reading-details summary,
@@ -53,6 +56,8 @@
 .starter :has(> .cms-reading-article) + :is(.article-continue,.article-related,.article-places,.article-sources) {max-width:76rem;margin-inline:auto;}
 .starter .cms-reading-related-card {display:grid!important;grid-template-columns:5rem minmax(0,1fr);align-items:center;gap:.8rem;border:1px solid var(--pub-line);border-radius:var(--pub-radius-sm);min-height:5rem;}
 .starter .cms-reading-related-card img {width:5rem;height:3.75rem;object-fit:contain;margin:0;border-radius:var(--pub-radius-sm);}
+.starter .article-continue .cms-reading-related-card {grid-template-columns:3.5rem minmax(0,1fr);gap:.5rem;min-height:3.5rem;padding:.25rem .35rem;}
+.starter .article-continue .cms-reading-related-card img {width:3.5rem;height:2.625rem;}
 .starter .cms-reading-related-card span {overflow-wrap:anywhere;}
 @media (prefers-reduced-motion:reduce) {html:has(.cms-reading-article) {scroll-behavior:auto;}}
 @media print {.starter .cms-reading-toc {display:none;} .starter .cms-reading-layout {display:block;}}
@@ -71,7 +76,3 @@
 .cms-card-image-note,.public-card-grid > li > a:has(> .public-card-image) .media-credit{font-size:.77rem;line-height:1.35;overflow-wrap:anywhere}
 .public-card-grid > li > a:has(> .public-card-image)>.public-card-link{margin-block-start:auto}
 @media(max-width:600px){.public-card-grid > li > a:has(> .public-card-image){gap:.35rem}}
-
-.starter .article-body .media-audio {display:inline-flex;align-items:center;flex-wrap:wrap;gap:.5rem;max-width:100%;vertical-align:middle;}
-.starter .article-body .media-audio audio {width:min(28rem,100%);max-width:100%;}
-.starter .article-body .media-audio-download {font-size:.9em;}

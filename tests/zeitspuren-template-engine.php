@@ -75,5 +75,13 @@ $provenance = \HybridCms\Chronology\renderProvenance($decoded['meta']);
 checkTemplate(str_contains($provenance, 'Belegter Kartenpunkt') && str_contains($provenance, 'Nicht bestätigt')
     && str_contains($provenance, 'Kartenquelle öffnen'), 'Map and historical evidence not separated');
 ob_start(); \HybridCms\Zeitspuren\places([$entry,$draft]); $html = (string)ob_get_clean();
-checkTemplate(str_contains($html, 'Test &lt;Ort&gt;') && !str_contains($html, 'Test <Ort>') && str_contains($html, 'Alle veröffentlichten Orte (1)'), 'Map labels unsafe or draft appeared');
+checkTemplate(str_contains($html, 'id="zeitspuren-places"') && str_contains($html, 'Test &lt;Ort&gt;')
+    && !str_contains($html, 'Test <Ort>') && str_contains($html, 'Alle veröffentlichten Orte (1)'),
+    'Map anchor missing, labels unsafe or draft appeared');
+
+foreach (['app/theme-zeitspuren.php','public/assets/design-zeitspuren.css','public/assets/design-standard.css','public/assets/article-presentation.css'] as $sharedDesign) {
+    $source=file_get_contents(dirname(__DIR__).'/'.$sharedDesign);
+    checkTemplate(is_string($source) && !str_contains(strtolower($source), 'gandrikesarde'),
+        'Shared design contains a project-specific selector or brand.');
+}
 echo "Zeitspuren template contract, map visibility and escaping passed\n";
