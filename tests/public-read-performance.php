@@ -97,6 +97,24 @@ $start = hrtime(true);
 for ($i = 0; $i < 300; $i++) { $run(); }
 $cached = (hrtime(true) - $start) / 1e6;
 
+// An authenticated media editor uses a narrowly scoped public usage audit.
+require_once __DIR__ . '/../app/media-usage.php';
+$usageBody = '![Public fixture](media:' . $media . ")\n\n![Private fixture](media:" . $hiddenMedia . ')';
+$store->save(0,0,['type'=>'post','status'=>'published','slug'=>'performance-media-usage','title'=>'Public reference',
+    'excerpt'=>'','body'=>$usageBody,'body_format'=>'structured']);
+$store->save(0,0,['type'=>'post','status'=>'draft','slug'=>'performance-hidden-usage','title'=>'Private reference',
+    'excerpt'=>'','body'=>'![Fixture](media:' . $media . ')','body_format'=>'structured']);
+Snapshot::forRequest(true,'GET','/admin.php');
+[$usageIds] = Media\publicUsage($store);
+requirePublicRead(!Snapshot::enabled() && isset($usageIds[$media]['index.php?seite=performance-media-usage'])
+    && !isset($usageIds[$media]['index.php?seite=performance-hidden-usage']) && !isset($usageIds[$hiddenMedia]),
+    'Media usage audit exposed draft or unapproved references, or left a scope active');
+try {
+    Media\publicUsage($store,[['url'=>new stdClass(),'title'=>'Fixture','page'=>'Fixture']]);
+    throw new LogicException('Expected invalid audit reference to fail');
+} catch (TypeError) {}
+requirePublicRead(!Snapshot::enabled(), 'Failed usage audit left a cache active');
+
 // Even an accidental in-process mutation ends the scope. Independent media
 // delivery still calls uncached item()/fileFor() and enforces current rights.
 $store->save($page, 1, array_replace($classic, ['status'=>'published', 'title'=>'Updated page']));
@@ -113,6 +131,8 @@ Media\update($store, ['revision'=>Media\state($store)['revision'], 'media_id'=>$
     'media_version'=>Media\item($store,$media)['version']], 'withdraw-media');
 requirePublicRead(!Snapshot::enabled() && Media\publicItem($store, $media) === null
     && Media\item($store,$media,true) === null, 'Withdrawn media remained public');
+[$afterWithdrawal] = Media\publicUsage($store);
+requirePublicRead(!Snapshot::enabled() && !isset($afterWithdrawal[$media]), 'Media usage remained after a rights withdrawal');
 Snapshot::end();
 
 // Installations using the optional unified projection share the same scope;
