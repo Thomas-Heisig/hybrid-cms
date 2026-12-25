@@ -455,6 +455,9 @@ body.starter :focus-visible{outline:3px solid #b47716;outline-offset:3px}
 .starter-footer a{color:#cdeef2;text-decoration:none;font-weight:600}
 .starter-footer a:hover{color:#fff;text-decoration:underline;text-underline-offset:3px}
 .starter-footer .starter-footer-brand{margin-right:auto;font-weight:650;color:#fff}
+.starter-footer-identity{display:flex;flex-direction:column;gap:.25rem;flex:1;min-width:0}
+.starter-footer-navigation{display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;min-width:0}
+.starter-footer-navigation a{overflow-wrap:anywhere}
 .starter-footer .starter-footer-note{color:var(--pub-sidebar-muted);font-size:12px}
 
 @media(max-width:700px){
