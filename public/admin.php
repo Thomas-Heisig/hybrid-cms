@@ -31,6 +31,9 @@ try {
     $store = starterStorage();
     session_name('STARTERCMS');
     $authenticated = starterAuthenticated();
+    if (function_exists('canonicalTestGuard') && canonicalTestGuard()) {
+        canonicalHttpAdmin($store,$authenticated);
+    }
     $requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/admin.php', PHP_URL_PATH);
     if (is_string($requestPath) && preg_match('~/api/content/(\d+)(?:/versions(?:/(\d+))?(?:/(diff|restore))?)?/?$~D', $requestPath, $apiMatch)) {
         if (!$authenticated) {

@@ -9,6 +9,8 @@ use RuntimeException;
 use InvalidArgumentException;
 use LogicException;
 
+final class EditConflictException extends RuntimeException {}
+
 const FORMAT='hybrid-canonical-editorial-store-2';
 const LISTS=['records','versions','relationships','legacy_routes','legacy_redirects','canonical_aliases'];
 const MAX_BYTES=256*1024*1024;
@@ -517,7 +519,7 @@ final class Store
     private static function position(array $s,int $id,int $expected):int
     {
         foreach ($s['records'] as $index=>$r) if ($r['id']===$id) {
-            if ($r['edit_version']!==$expected) { throw new RuntimeException('Canonical edit conflict.'); }return $index;
+            if ($r['edit_version']!==$expected) { throw new EditConflictException('Canonical edit conflict.'); }return $index;
         }
         throw new InvalidArgumentException('Canonical record absent.');
     }
@@ -607,7 +609,7 @@ final class Store
     {
         return $this->backend->change(function(array &$s)use($id,$expected,$input,$relations,$actor):int{
             if ($id===null) {
-                if ($expected!==0) throw new RuntimeException('Canonical create conflict.');
+                if ($expected!==0) throw new EditConflictException('Canonical create conflict.');
                 $id=$s['next_record_id']++;$address=slug($input['slug']??null);self::allowedSlug($s,$address,$id);
                 $r=['id'=>$id,'origin'=>null,'semantic_role'=>'','semantic_facets'=>[],'canonical_slug'=>$address,'published_version_id'=>null,'working_version_id'=>0,'edit_version'=>0];
                 $payload=['fields'=>[],'extensions'=>[],'source_keys'=>[]];$index=count($s['records']);$relations??=[];
