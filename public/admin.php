@@ -9,6 +9,7 @@ require_once __DIR__ . '/../app/versions.php';
 require_once __DIR__ . '/../app/restore.php';
 require_once __DIR__ . '/../app/backup.php';
 require_once __DIR__ . '/../app/backup-recovery.php';
+require_once __DIR__ . '/../app/backup-media-recovery.php';
 require_once __DIR__ . '/../app/backup-resumable.php';
 require_once __DIR__ . '/../app/admin-layout.php';
 require_once __DIR__ . '/../app/admin-workspace.php';
@@ -167,6 +168,34 @@ try {
             if ($updateResult['status'] !== 'success') {
                 http_response_code(422);
                 $error = $updateResult['error'];
+            }
+        } elseif ($action === 'export-media-recovery') {
+            if (!($authenticated)) {
+                http_response_code(403);
+                exit('Die Medienrettung ist dem Haupt-Admin-Konto vorbehalten.');
+            }
+            $archive = null;
+            try {
+                $archive = \HybridCms\Backup\createMediaRecovery($store, $_POST);
+            } catch (InvalidArgumentException $problem) {
+                http_response_code(422);
+                $error = 'Rettungsabschnitt ungültig oder Medienbestand inzwischen geändert. Bitte Sicherungsseite neu laden.';
+            } catch (Throwable $problem) {
+                http_response_code(503);
+                error_log('CMS-06 Medienrettung: ' . get_class($problem));
+                $error = 'Medienrettungs-ZIP konnte nicht erstellt werden. ZIP-Unterstützung und freien privaten Speicher prüfen. Es wurden keine Inhalte geändert.';
+            }
+            if ($archive !== null) {
+                try {
+                    header('Content-Type: application/zip');
+                    header('Content-Disposition: attachment; filename="cms-medien-rettung-' . (int)$_POST['media_recovery_offset'] . '-' . gmdate('Ymd-His') . '.zip"');
+                    header('Content-Length: ' . (string)filesize($archive));
+                    header('Cache-Control: no-store');
+                    if (readfile($archive) === false) { error_log('CMS-06 Medienrettungsdownload unvollständig.'); }
+                } finally {
+                    if (is_file($archive) && !@unlink($archive)) { error_log('CMS-06 Medienrettungsdownload konnte nicht bereinigt werden.'); }
+                }
+                exit;
             }
         } elseif ($action === 'export-editorial-recovery') {
             if (!($authenticated)) {
@@ -1164,6 +1193,30 @@ renderStorageSwitchGuide($store->backupStorageName(), $_GET);
 <?php starter_action('export-editorial-recovery'); ?>
 <div class="admin-form-actions"><button class="admin-button">Redaktionsdaten-Rettungsinventar herunterladen</button></div>
 </form>
+</div>
+</section>
+<section class="admin-card">
+<header class="admin-card-header"><h2>Medienrettung in Abschnitten (private ZIP-Dateien)</h2></header>
+<div class="admin-card-body">
+<p>Aktuell referenzierte Originale, Bildvarianten und private Quelldateien unverändert in kleinen Abschnitten herunterladen. Jeder Abschnitt enthält eine Pfadliste mit SHA-256, Größe und Fehlerstatus. Gelöschte Medien werden nicht ausgewählt. Dies ist keine Vollsicherung und kein Importformat.</p>
+<p class="admin-field-help">Nur für den vertraulichen Datenabgleich. Nicht öffentlich teilen. Eine vollständige Sicherung bleibt erforderlich. Die ZIP-Datei enthält keine Konten, privaten Nachrichten, Konfiguration oder Erweiterungsdaten.</p>
+<?php
+$mediaRecoveryPlan = null;
+try { $mediaRecoveryPlan = \HybridCms\Backup\mediaRecoveryPlan($store); }
+catch (Throwable $problem) { error_log('CMS-06 Medienrettungsinventar: ' . get_class($problem)); }
+?>
+<?php if ($mediaRecoveryPlan !== null): ?>
+<p><?= count($mediaRecoveryPlan['paths']) ?> eindeutige aktuelle Dateipfade. Bis zu 50 Pfade und 128 MiB je Abschnitt; bei Erreichen des Größenlimits zeigt das Manifest den nächsten Startindex. Beginnen bei Index 0. Die nächsten Abschnitte mit dem im Manifest angegebenen <code>next_offset</code> laden; bei <code>null</code> ist das Ende erreicht.</p>
+<form method="post" class="admin-form">
+<?php starter_action('export-media-recovery'); ?>
+<input type="hidden" name="media_recovery_fingerprint" value="<?= h($mediaRecoveryPlan['fingerprint']) ?>">
+<label>Startindex (0-basiert)<input type="number" name="media_recovery_offset" value="0" min="0" max="<?= max(0, count($mediaRecoveryPlan['paths']) - 1) ?>" required></label>
+<label>Anzahl Pfade<input type="number" name="media_recovery_count" value="20" min="1" max="50" required></label>
+<div class="admin-form-actions"><button class="admin-button">Medienrettungsabschnitt herunterladen</button></div>
+</form>
+<?php else: ?>
+<p class="admin-field-help">Das native Medieninventar konnte nicht gelesen werden; bitte den privaten Datenbestand prüfen.</p>
+<?php endif; ?>
 </div>
 </section>
 <section class="admin-card">
