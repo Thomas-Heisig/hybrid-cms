@@ -139,5 +139,37 @@ if (function_exists('HybridCms\\UnifiedContent\\publicRecords')) {
         'Canonical write left a stale projection');
 }
 
+// A SQL LIMIT counts pinned candidates, not visible results. A hidden
+// candidate between visible ones must not terminate the public cursor.
+// Deliberate inconsistent fixture only: never mutate a real installation.
+Snapshot::end();
+$windowIds=[];
+foreach (['first','hidden','last'] as $suffix) {
+    $id=$store->save(0,0,['type'=>'post','status'=>'published','slug'=>'window-'.$suffix,
+        'title'=>'Window '.$suffix,'body'=>'Fixture','body_format'=>'plain','excerpt'=>'']);
+    $windowIds[$suffix]=$id;
+}
+$cfg=starterReadJson(starterPrivateFile('storage.json'),4096);
+if (($cfg['driver']??null)==='sqlite') {
+    $pdo=starterSqliteConnect();
+    $q=$pdo->prepare('SELECT v.id,v.snapshot FROM content c JOIN cms_content_versions v ON v.id=c.published_version_id WHERE c.id=?');
+    $q->execute([$windowIds['hidden']]);$pin=$q->fetch(PDO::FETCH_ASSOC);
+    if (!is_array($pin)) throw new LogicException('Fixture pin absent');
+    $snapshot=json_decode($pin['snapshot'],true,64,JSON_THROW_ON_ERROR);
+    $snapshot['status']='draft';
+    $q=$pdo->prepare('UPDATE cms_content_versions SET snapshot=? WHERE id=?');
+    $q->execute([json_encode($snapshot,JSON_THROW_ON_ERROR),$pin['id']]);
+} else {
+    $row=$store->editorPage($windowIds['hidden']);
+    $store->save($windowIds['hidden'],(int)$row['version'],array_replace($row,['status'=>'withdrawn']));
+}
+requirePublicRead($store->publicPage('window-hidden')===null,'Hidden pinned candidate leaked');
+foreach ([null,'post'] as $type) {
+    $page=$store->publicContentWindow($windowIds['first']-1,2,$type);
+    requirePublicRead(array_column($page,'id')===[$windowIds['first'],$windowIds['last']],
+        'Hidden pinned candidate caused a short public page');
+    $next=$store->publicContentWindow($windowIds['last'],2,$type);
+    requirePublicRead($next===[],'Public cursor repeated earlier records');
+}
 printf("300 fixture reads uncached %.2f ms, public read scope %.2f ms (informational); deterministic 300 -> 1 loader calls; rights, drafts and writes verified.\n",
     $uncached, $cached);

@@ -1907,7 +1907,7 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
         if ($q->fetchColumn() !== false) { throw new StorageValidationException(STORAGE_ADDRESS_CONFLICT); }
     }
 
-    private function publicRows(string $where, array $parameters, array $keys): array
+    private function publicRows(string $where, array $parameters, array $keys, ?array &$scan = null): array
     {
         $q = $this->pdo->prepare(
             'SELECT c.id,c.slug,c.published_at,v.snapshot FROM content c'
@@ -1919,7 +1919,12 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
         }
         $q->execute();
         $result = [];
+        if ($scan !== null) { $scan = ['count'=>0,'last_id'=>null]; }
         while (($row = $q->fetch()) !== false) {
+            if ($scan !== null) {
+                $scan['count']++;
+                $scan['last_id'] = (int)$row['id'];
+            }
             $snapshot = \HybridCms\Versions\decodeSnapshot($row);
             if (!\HybridCms\Content\isPubliclyVisible($snapshot)) { continue; }
             $result[] = array_intersect_key(array_merge($row, $snapshot), array_flip($keys));
@@ -1966,7 +1971,25 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
             $parameters[] = $type;
         }
         $parameters[] = $limit;
-        return $this->publicRows($where . ' ORDER BY c.id LIMIT ?', $parameters, ['id','slug','type','title','excerpt','classic_topics','classic_parent_pages','editorial_publication_date']);
+        $cursor = $after;
+        $result = [];
+        // Visibility is determined from the pinned revision, including any
+        // editorial policy, not from the native candidate count. Scan bounded
+        // SQL batches until the requested number of genuinely public rows is
+        // available or the database cursor is exhausted.
+        do {
+            $parameters[0] = $cursor;
+            $scan = [];
+            $batch = $this->publicRows($where . ' ORDER BY c.id LIMIT ?', $parameters,
+                ['id','slug','type','title','excerpt','classic_topics','classic_parent_pages','editorial_publication_date'], $scan);
+            $result = array_merge($result, $batch);
+            if (count($result) >= $limit) { return array_slice($result, 0, $limit); }
+            if ($scan['count'] < $limit) { break; }
+            $next = $scan['last_id'];
+            if (!is_int($next) || $next <= $cursor) { throw new StorageException('Öffentlicher Inhaltscursor konnte nicht fortgesetzt werden.'); }
+            $cursor = $next;
+        } while (true);
+        return $result;
     }
 
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
