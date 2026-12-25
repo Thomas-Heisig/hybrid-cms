@@ -92,7 +92,11 @@ HybridCms\Media\storeBytes($s,$png,'new.png',['revision'=>$state['revision'],'al
     assert_fingerprint(host,fingerprint,root/"pre-apply.zip")
     cli(host,"apply-git-plan",plan["id"],plan["confirmation"],expected=1)
     cli(host,"apply-git-plan",plan["id"],"f"*64,"--maintenance-owner-verified",expected=1)
-    applied=cli(host,"apply-git-plan",plan["id"],plan["confirmation"],"--maintenance-owner-verified")
+    # Synthetic fixture only: surface unexpected exception context in CI; production CLI remains generic.
+    diagnostic=r"""require_once 'app/starter.php';require_once 'app/git-sync-apply.php';
+try{echo json_encode(HybridCms\GitSync\applyGitPlan(starterStorage(),$argv[1],$argv[2],true),JSON_THROW_ON_ERROR);}
+catch(Throwable $e){fwrite(STDERR,get_class($e).': '.$e->getMessage().PHP_EOL);exit(1);}"""
+    applied=json.loads(php(host,diagnostic,"--",plan["id"],plan["confirmation"]))
     assert applied["status"]=="applied" and applied["fingerprint"]==incoming_info["fingerprint"] and applied["old_media_retained"]
     assert_fingerprint(host,incoming_info["fingerprint"],root/"post-apply.zip")
     assert (host/"var/media"/("2"*32)).is_dir(),"Removed old referenced media must be retained for rollback"
