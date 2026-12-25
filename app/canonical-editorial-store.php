@@ -5,6 +5,8 @@ namespace HybridCms\CanonicalEditorialStore;
 
 require_once __DIR__.'/canonical-editorial-migration.php';
 require_once __DIR__.'/editorial-workflow-schema.php';
+require_once __DIR__.'/canonical-editorial-comments.php';
+use HybridCms\CanonicalEditorialComments as Comments;
 use HybridCms\EditorialWorkflowSchema as Workflow;
 use PDO;
 use RuntimeException;
@@ -555,7 +557,8 @@ final class Store
         $records??=keyed($s['records']);$versions??=keyed($s['versions']);$r=$records[$id]??null;
         if ($r===null||$r['published_version_id']===null) { return null; }
         $v=$versions[$r['published_version_id']];$f=$v['payload']['fields'];
-        if (!workflowPublic($v['payload'],$asOf??time())) { return null; }
+        // Comments are only projected within a published parent article. They have no standalone public route.
+        if (($f['role']??null)===Comments\ROLE||!workflowPublic($v['payload'],$asOf??time())) { return null; }
         // Only explicitly projected public fields and verified locality metadata, never arbitrary attributes.
         $place=placeFacet($f['attributes']['place']??null);
         $f=array_intersect_key($f,array_flip(['role','title','summary','body','format','layout','image','target']));
@@ -563,6 +566,37 @@ final class Store
         $public=['id'=>$id,'published_version_id'=>$v['id'],'fields'=>$f,'facets'=>self::facets($v['payload'])];
         if ($place!==null) $public['place']=$place;
         return $public;
+    }
+    /** A separate *view* of ordinary canonical published records, not another storage collection.
+     * Each whitelisted comment is scoped to exactly one currently public article identity.
+     */
+    public static function projectCommentsSnapshot(array $s,?int $asOf=null):array
+    {
+        $asOf??=time();$records=keyed($s['records']);$versions=keyed($s['versions']);$edges=[];$result=[];
+        foreach($s['relationships'] as $edge)if($edge['lane']==='published')$edges[$edge['source_id']][]=$edge;
+        foreach($records as $id=>$row){
+            $pin=$row['published_version_id'];
+            if($pin===null)continue;$v=$versions[$pin];$p=$v['payload'];
+            if(($p['fields']['role']??null)!==Comments\ROLE||!workflowPublic($p,$asOf))continue;
+            try{
+                $parent=Comments\parentId($edges[$id]??[]);
+                $item=self::publicRecord($s,$parent,$records,$versions,$asOf);
+                if($item===null||!Comments\articleRole($item['fields']['role']??null))continue;
+                $comment=Comments\displayFields($p);
+            }catch(InvalidArgumentException){continue;}
+            $result[$parent][] = ['record_id'=>$id,'parent_id'=>$parent,'published_version_id'=>$pin,'display'=>$comment];
+        }
+        $counts=[];foreach($result as $comments)foreach($comments as $comment){$key=$comment['display']['id'];$counts[$key]=($counts[$key]??0)+1;}
+        foreach($result as &$comments){
+            // Corrupt/restored duplicate archive IDs never expand the public output.
+            $comments=array_values(array_filter($comments,static fn(array $c):bool=>$counts[$c['display']['id']]===1));
+            usort($comments,static fn(array $a,array $b):int=>$a['display']['id']<=>$b['display']['id']?:$a['record_id']<=>$b['record_id']);
+        }
+        unset($comments);return $result;
+    }
+    public function publicComments(int $parent):array
+    {
+        return self::projectCommentsSnapshot($this->backup())[$parent]??[];
     }
     public function publicBySlug(string $slug):?array { return self::publicSlugFromSnapshot($this->backup(),$slug); }
     public static function publicSlugFromSnapshot(array $s,string $slug,?int $asOf=null):?array
@@ -712,6 +746,7 @@ final class Store
                 $payload=keyed($s['versions'])[$r['working_version_id']]['payload'];
                 $address=slug($input['slug']??($r['pending_slug']??$r['canonical_slug']));self::allowedSlug($s,$address,$id);
             }
+            if(($payload['fields']['role']??null)===Comments\ROLE&&($input['role']??Comments\ROLE)!==Comments\ROLE)throw new InvalidArgumentException('Comment role cannot be converted into a standalone public article.');
             $payload['fields']=self::fields($input,$payload['fields'],$address);
             // Old invalid workflow is preserved on unrelated draft edits; an explicit change must fully validate.
             if ($workflow!==null) $payload=patchWorkflow($payload,$workflow);
@@ -729,6 +764,20 @@ final class Store
             $payload=keyed($s['versions'])[$r['working_version_id']]['payload'];
             $address=$r['pending_slug']??$r['canonical_slug'];self::allowedSlug($s,$address,$id);
             validatedWorkflow($payload);
+            if(($payload['fields']['role']??null)===Comments\ROLE){
+                $display=Comments\displayFields($payload);
+                $versions=keyed($s['versions']);
+                foreach($s['records'] as $other){
+                    if($other['id']===$id||$other['published_version_id']===null)continue;
+                    $otherPayload=$versions[$other['published_version_id']]['payload'];
+                    if(($otherPayload['fields']['role']??null)===Comments\ROLE&&($otherPayload['fields']['attributes']['comment']['archive_id']??null)===$display['id']){
+                        throw new InvalidArgumentException('Duplicate published historical comment identity.');
+                    }
+                }
+                $parent=Comments\parentId(self::editableRelations($s,$r));
+                $item=self::publicRecord($s,$parent);
+                if($item===null||!Comments\articleRole($item['fields']['role']??null))throw new InvalidArgumentException('Comment parent is not a public article.');
+            }
             $fields=self::fields([], $payload['fields'],$address);placeFacet($fields['attributes']['place']??null,true);
             $fields['status']='published';$payload['fields']=$fields;$payload['source_keys']=[];
             // Explicit publication overrides a legacy draft/withdrawal/trash state, never silently schedules it.

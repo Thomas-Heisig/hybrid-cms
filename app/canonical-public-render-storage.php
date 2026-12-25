@@ -24,6 +24,7 @@ final class CanonicalPublicRenderStorage implements StarterStorage
     private array $structuredSlugs=[];
     private array $redirects=[];
     private array $edges=[];
+    private array $comments=[];
     private const NEW_ID_OFFSET=1000000000;
     private const SUMMARY=['id','slug','type','title','excerpt','classic_topics','classic_parent_pages','editorial_publication_date'];
 
@@ -84,6 +85,9 @@ final class CanonicalPublicRenderStorage implements StarterStorage
             if(is_string($redirect['old_path']??null)&&is_string($redirect['new_path']??null))$this->redirects[$redirect['old_path']]=$redirect['new_path'];
         }
         $this->projectRelations($view['relations'],$ids,$groups,$original,$state['legacy_routes']);
+        foreach(Store::projectCommentsSnapshot($state) as $parent=>$comments){
+            if(($groups[$parent]??null)==='classic')$this->comments[$ids[$parent]]=array_column($comments,'display');
+        }
     }
 
     private static function family(string $role,?string $origin):?string
@@ -183,6 +187,9 @@ final class CanonicalPublicRenderStorage implements StarterStorage
         if($slug===null||$path===\HybridCms\Redirects\oldPathForSlug($slug)||$this->publicPage($slug)===null)return null;
         return ['target'=>\HybridCms\Redirects\newPathForSlug($slug),'status'=>301];
     }
+    /** Comments are already scoped to a published article; no private record lookup. */
+    public function publicArchiveComments(string $slug):array
+    {return $this->comments[$this->classicSlugs[$slug]??0]??[];}
     // Binary availability is not yet a verified canonical capability. All media
     // references render as unavailable rather than emitting downloadable URLs.
     public function mediaState():?array{return ['schema'=>1,'revision'=>0,'next_id'=>1,'next_version_id'=>1,'items'=>[],'versions'=>[]];}

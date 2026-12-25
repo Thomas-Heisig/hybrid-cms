@@ -1,0 +1,28 @@
+name: Canonical historical comments (isolated)
+on:
+  push:
+    branches: ['dot/kanonische-archivkommentare']
+  pull_request:
+    paths:
+      - 'app/canonical-editorial-comments.php'
+      - 'app/canonical-editorial-store.php'
+      - 'app/canonical-public-render-storage.php'
+      - 'tests/canonical-editorial-comments.php'
+      - '.github/workflows/canonical-editorial-comments.yml'
+permissions:
+  contents: read
+jobs:
+  comments:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, dom, pdo_sqlite, zip
+          coverage: none
+      - run: |
+          php -l app/canonical-editorial-comments.php
+          mkdir -p "$RUNNER_TEMP/canonical-comments"
+          php tests/canonical-editorial-comments.php "$RUNNER_TEMP/canonical-comments"
