@@ -53,6 +53,10 @@ final class CanonicalPublicRenderStorage implements StarterStorage
             if($family==='classic'){
                 $meta=array_intersect_key($ext,array_fill_keys(['published_at','classic_topics','classic_parent_pages','editorial_publication_date',
                     'editorial_custom_type','editorial_custom_fields','editorial_lifecycle','editorial_publish_at','editorial_expires_at','editorial_trashed'],true));
+                // Native classic first-publication time is an identity-level date;
+                // it is not the latest edit timestamp and must survive later pins.
+                $originalDate=$row['migration_origin_record']['current']['extensions']['published_at']??null;
+                if(is_string($originalDate))$meta['published_at']=$originalDate;
                 $page=$base+['excerpt'=>(string)($f['summary']??''),'body_format'=>(string)($f['format']??'plain')]+$meta+['published_at'=>$date];
                 $this->classic[$compat]=$page;
                 $this->registerSlug($this->classicSlugs,$slug,$compat);
@@ -185,50 +189,50 @@ final class CanonicalPublicRenderStorage implements StarterStorage
     public function pluginState():?array{return null;}
     public function optionalCalculatorState():?array{return null;}
 
-    public function copySwitchAuthenticationTo(StarterStorage $target): void { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function initializeSwitchAuthentication(string $hash, int $failures, int $lockedUntil): void { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function setPassword(string $hash): void { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function attemptLogin(string $password): array { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function editorContents(): array { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function editorPage(int $id): ?array { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function save(int $id, int $version, array $input, string $actor = 'admin'): int { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function createNewContentDrafts(array $proposals, array $topicAssignments = []): array { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function migrateStructured(): void { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function migrateStructuredVersions(): void { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function listStructuredVersions(int $id): array { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function getStructuredVersion(int $id, int $versionId): ?array { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function restoreStructuredAsDraft(int $id, int $versionId, int $expectedVersion): array { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function saveStructuredItem(int $id, int $version, array $input, array $relations): int { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function migrateVersions(): void { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function listVersions(int $contentId): array { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function getVersion(int $contentId, int $versionId): ?array { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function restoreAsDraft(int $contentId, int $versionId, string $userId, int $expectedVersion): array { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function permanentlyDeleteClassic(int $contentId, int $expectedVersion): void { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function permanentlyDeleteStructured(int $contentId, int $expectedVersion): void { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function listRedirects(): array { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function getRedirect(int $id): ?array { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function saveRedirect(int $id, array $input): int { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function deleteRedirect(int $id): void { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function ensureSlugRedirect(string $oldSlug, string $newSlug): bool { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function importRedirectCsv(string $csv): array { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function migrateRedirects(): void { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function exportSnapshot(): array { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function restoreSnapshot(array $backup, array $options): array { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function backupStatus(): array { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function backupStorageName(): string { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function migrateCalculators(): void { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function calculatorState(): array { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function saveCalculatorState(int $expectedRevision, array $definitions): void { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function migrateMedia(): void { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function saveMediaState(int $expectedRevision, array $state): void { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function readMediaUpload(array $file, int $limit): string { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function readMediaFile(string $relative): string { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function mediaFileSize(string $relative): int { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function writeMediaFile(string $relative, string $bytes, bool $allowExisting = false): bool { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function deleteMediaFile(string $relative): void { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function deleteMediaFiles(string $key): void { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function initializePluginState(array $state): bool { throw new StorageException('Canonical render fixture permits public reads only.'); }
-    public function savePluginState(array $state): void { throw new StorageException('Canonical render fixture permits public reads only.'); }
+    public function copySwitchAuthenticationTo(StarterStorage $target): void { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function initializeSwitchAuthentication(string $hash, int $failures, int $lockedUntil): void { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function setPassword(string $hash): void { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function attemptLogin(string $password): array { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function editorContents(): array { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function editorPage(int $id): ?array { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function save(int $id, int $version, array $input, string $actor = 'admin'): int { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function createNewContentDrafts(array $proposals, array $topicAssignments = []): array { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function migrateStructured(): void { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function migrateStructuredVersions(): void { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function listStructuredVersions(int $id): array { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function getStructuredVersion(int $id, int $versionId): ?array { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function restoreStructuredAsDraft(int $id, int $versionId, int $expectedVersion): array { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function saveStructuredItem(int $id, int $version, array $input, array $relations): int { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function migrateVersions(): void { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function listVersions(int $contentId): array { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function getVersion(int $contentId, int $versionId): ?array { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function restoreAsDraft(int $contentId, int $versionId, string $userId, int $expectedVersion): array { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function permanentlyDeleteClassic(int $contentId, int $expectedVersion): void { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function permanentlyDeleteStructured(int $contentId, int $expectedVersion): void { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function listRedirects(): array { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function getRedirect(int $id): ?array { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function saveRedirect(int $id, array $input): int { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function deleteRedirect(int $id): void { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function ensureSlugRedirect(string $oldSlug, string $newSlug): bool { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function importRedirectCsv(string $csv): array { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function migrateRedirects(): void { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function exportSnapshot(): array { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function restoreSnapshot(array $backup, array $options): array { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function backupStatus(): array { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function backupStorageName(): string { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function migrateCalculators(): void { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function calculatorState(): array { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function saveCalculatorState(int $expectedRevision, array $definitions): void { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function migrateMedia(): void { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function saveMediaState(int $expectedRevision, array $state): void { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function readMediaUpload(array $file, int $limit): string { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function readMediaFile(string $relative): string { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function mediaFileSize(string $relative): int { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function writeMediaFile(string $relative, string $bytes, bool $allowExisting = false): bool { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function deleteMediaFile(string $relative): void { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function deleteMediaFiles(string $key): void { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function initializePluginState(array $state): bool { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
+    public function savePluginState(array $state): void { throw new StorageException('Canonical render blocked method: '.__FUNCTION__); }
 }
 
 /** A second explicit fixture flag chooses real renderer instead of the earlier diagnostic HTML. */
@@ -249,6 +253,7 @@ function canonicalActivateRealPublicRender(StarterStorage $native):void
     if(!canonicalRealRenderRequested())throw new LogicException('Canonical render fixture not enabled.');
     $context=canonicalTestContext($native);
     canonicalRenderStorage(new CanonicalPublicRenderStorage($context['store'],$native->name()));
+    canonicalRenderOutputBoundary();
     \HybridCms\PublicReads\Snapshot::forRequest(false,$_SERVER['REQUEST_METHOD']??null,$_SERVER['SCRIPT_NAME']??null);
     if(function_exists('hybridCmsSiteGuardPublicRoute'))hybridCmsSiteGuardPublicRoute();
 }
@@ -261,4 +266,31 @@ function canonicalRenderStorage(?CanonicalPublicRenderStorage $set=null):?Canoni
         $reader=$set;
     }
     return $reader;
+}
+
+/** Do not send partially rendered private/test output if an unsupported path fails. */
+function canonicalRenderOutputBoundary(bool $abort=false):void
+{
+    static $depth=null;
+    if($abort){
+        if($depth===null)return;
+        while(ob_get_level()>$depth)ob_end_clean();
+        $depth=null;return;
+    }
+    if($depth!==null)throw new LogicException('Canonical render output boundary already active.');
+    $depth=ob_get_level();ob_start();
+    register_shutdown_function(static function():void{
+        $last=error_get_last();
+        if($last!==null&&in_array($last['type'],[E_ERROR,E_PARSE,E_CORE_ERROR,E_COMPILE_ERROR,E_USER_ERROR],true)){
+            canonicalRenderOutputBoundary(true);
+            if(!headers_sent()){
+                http_response_code(503);header('Content-Type: text/plain; charset=UTF-8');header('X-Robots-Tag: noindex, nofollow');
+                echo 'Die isolierte Renderprüfung ist nicht verfügbar.';
+            }
+        }
+    });
+}
+function canonicalRenderAbort():void
+{
+    if(canonicalRenderStorage()!==null)canonicalRenderOutputBoundary(true);
 }

@@ -32,6 +32,7 @@ def run(driver):
             assert 'Publik A' in article and 'Alter Beitrag' in article
             assert 'Isolierte Prüfinstallation' not in article and '<pre>Publik A</pre>' not in article
             assert 'cms-reading-article' in article and 'starter-footer' in article
+            assert 'Vorübergehend nicht verfügbar' not in article
             assert headers.get('X-Robots-Tag')=='noindex, nofollow'
             f.request(guest,base,'/media.php?id=1',expected=404)
             login=f.request(owner,base,'/admin.php')[0]

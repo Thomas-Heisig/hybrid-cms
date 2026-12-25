@@ -26,4 +26,6 @@ jobs:
           coverage: none
       - run: |
           php -l app/canonical-public-render-storage.php
+          mkdir -p "$RUNNER_TEMP/canonical-render"
+          php tests/canonical-public-render-storage.php "$RUNNER_TEMP/canonical-render"
           python3 tests/canonical-editorial-render-http.py
