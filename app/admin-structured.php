@@ -101,7 +101,7 @@ function mutate(StarterStorage $store, string $action, array $post, array &$atte
         $draft['chronology_form'] = submittedStructuredBlock($post, 'chronology_', \HybridCms\Chronology\FIELDS);
         // Older forms omit newly introduced metadata. Preserve it only from
         // the exact draft revision being edited; never use a newer snapshot.
-        $missingChronologyFields = array_filter(['subject','verification'],
+        $missingChronologyFields = array_filter(array_merge(['subject','verification'], \HybridCms\Chronology\MAP_FIELDS),
             static fn(string $field): bool => !array_key_exists('chronology_' . $field, $post));
         if ($id > 0 && $missingChronologyFields !== []) {
             $current = $store->structuredItem($id, false);
