@@ -99,6 +99,27 @@ function exactPath(string $expected): bool
     return is_string($actual)&&str_replace('\\','/',$actual)===str_replace('\\','/',$expected);
 }
 
+function nativeFileInventory(string $root,array $expected): void
+{
+    $allowed=['backup.json'=>true,'manifest.json'=>true]+$expected;
+    $directories=[];
+    foreach(array_keys($allowed) as $path){
+        $parent=dirname($path);
+        while($parent!=='.'){$directories[$parent]=true;$parent=dirname($parent);}
+    }
+    $seen=[];
+    $base=str_replace('\\','/',$root).'/';
+    $iterator=new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root,\FilesystemIterator::SKIP_DOTS),\RecursiveIteratorIterator::SELF_FIRST);
+    foreach($iterator as $entry){
+        demand(!$entry->isLink(),'Native Sicherung enthält einen symbolischen Link.');
+        $relative=substr(str_replace('\\','/',$entry->getPathname()),strlen($base));
+        if($entry->isDir()){demand(isset($directories[$relative]),'Nicht freigegebener Ordner im nativen Datenpaket.');continue;}
+        demand($entry->isFile(),'Native Sicherung enthält eine unerwartete Datei.');
+        demand(isset($allowed[$relative])&&!isset($seen[$relative]),'Nicht freigegebene Datei im nativen Datenpaket.');
+        $seen[$relative]=true;
+    }
+    demand(count($seen)===count($allowed),'Natives Paket ist unvollständig.');
+}
 function nativeFingerprint(string $directory): array
 {
     $root=realpath($directory);
@@ -111,6 +132,7 @@ function nativeFingerprint(string $directory): array
     \HybridCms\Backup\assertValidBackup($backup,true);
     demand(($manifest['format']??null)===\HybridCms\Backup\ZIP_BACKUP_FORMAT
         && ($manifest['version']??null)===\HybridCms\Backup\ZIP_BACKUP_VERSION
+        && count($manifest)===5&&array_diff(array_keys($manifest),['format','version','file_count','total_bytes','files'])===[]
         && is_array($manifest['files']??null)&&array_is_list($manifest['files'])
         && ($manifest['file_count']??null)===count($manifest['files'])
         && count($manifest['files'])<=\HybridCms\Backup\ZIP_BACKUP_MAX_ENTRIES-2,
@@ -121,6 +143,7 @@ function nativeFingerprint(string $directory): array
         if($item['deleted'])continue;
         foreach(\HybridCms\Media\itemFilePaths($item) as $path){$expected[$path]=true;}
     }
+    nativeFileInventory($root,$expected);
     $sum=0;
     $fingerprint=canonical($backup,$manifest['files']);
     foreach($manifest['files'] as $file){

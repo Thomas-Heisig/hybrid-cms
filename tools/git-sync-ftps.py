@@ -26,21 +26,24 @@ def remote_json(ftp,path):
     demand(isinstance(value,dict))
     return raw,value
 
+def local_environment():
+    return {key:value for key,value in os.environ.items() if not key.startswith("FTP_") and key!="ALFAHOSTING"}
+
 def git_native_fingerprint(repo, commit, relative, directory, php):
     demand(OID.fullmatch(commit) and re.fullmatch(r"[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*",relative))
-    resolved=subprocess.check_output(["git","-C",str(repo),"rev-parse","--verify",commit+"^{commit}"],text=True).strip()
+    resolved=subprocess.check_output(["git","-C",str(repo),"rev-parse","--verify",commit+"^{commit}"],text=True,env=local_environment()).strip()
     demand(resolved==commit)
     folder=Path(directory)/commit
     folder.mkdir()
     with tempfile.TemporaryFile() as output:
-        subprocess.run(["git","-C",str(repo),"archive",commit,relative],stdout=output,stderr=subprocess.DEVNULL,check=True,timeout=300)
+        subprocess.run(["git","-C",str(repo),"archive",commit,relative],stdout=output,stderr=subprocess.DEVNULL,check=True,timeout=300,env=local_environment())
         output.seek(0)
         with tarfile.open(fileobj=output) as archive:
             members=archive.getmembers()
             demand(all(member.isfile() or member.isdir() for member in members))
             archive.extractall(folder,members=members,filter="data")
     result=subprocess.run([php,str(repo/"bin/git-sync.php"),"fingerprint-native",str(folder/relative)],
-                          stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True,check=True,timeout=900)
+                          stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True,check=True,timeout=900,env=local_environment())
     return json.loads(result.stdout)["fingerprint"]
 
 def program():
@@ -56,7 +59,7 @@ def program():
     demand(re.fullmatch(r"/[A-Za-z0-9][A-Za-z0-9._-]{0,80}",a.root) and ".." not in a.root)
     for value,regex in [(a.baseline_commit,OID),(a.git_commit,OID),(a.baseline_fingerprint,HASH),(a.git_fingerprint,HASH)]:demand(regex.fullmatch(value))
     repo=Path(__file__).resolve().parents[1]
-    demand(subprocess.run(["git","-C",str(repo),"merge-base","--is-ancestor",a.baseline_commit,a.git_commit],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode==0)
+    demand(subprocess.run(["git","-C",str(repo),"merge-base","--is-ancestor",a.baseline_commit,a.git_commit],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,env=local_environment()).returncode==0)
     with tempfile.TemporaryDirectory(prefix="cms-git-baseline-") as baseline_dir:
         baseline_actual=git_native_fingerprint(repo,a.baseline_commit,a.native_path,baseline_dir,a.php)
         git_actual=baseline_actual if a.git_commit==a.baseline_commit else git_native_fingerprint(repo,a.git_commit,a.native_path,baseline_dir,a.php)
@@ -92,7 +95,7 @@ def program():
         # Revalidate using the native CMS archive validator and compare the explicit common baseline.
         cmd=[a.php,str(Path(__file__).resolve().parents[1]/"bin/git-sync.php"),"plan",str(target),str(m),
              a.baseline_commit,a.baseline_fingerprint,a.git_commit,a.git_fingerprint]
-        result=subprocess.run(cmd,capture_output=True,text=True,timeout=900,check=True)
+        result=subprocess.run(cmd,capture_output=True,text=True,timeout=900,check=True,env=local_environment())
         report=json.loads(result.stdout)
         demand(report.get("automatically_apply") is False)
         print(json.dumps(report,indent=2))

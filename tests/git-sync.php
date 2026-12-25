@@ -2,7 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__.'/../app/starter.php';
 require_once __DIR__.'/../app/git-sync.php';
-use function HybridCms\GitSync\{archiveFingerprint,exportSnapshot,verifiedPlan,comparisonPlan,assertEditorialScope};
+use function HybridCms\GitSync\{archiveFingerprint,nativeFingerprint,exportSnapshot,verifiedPlan,comparisonPlan,assertEditorialScope};
 
 function expect(bool $ok,string $label):void{if(!$ok)throw new RuntimeException($label);}
 function rejects(callable $fn):void{try{$fn();}catch(Throwable){return;}throw new RuntimeException('Unexpected acceptance');}
@@ -41,7 +41,18 @@ if($mode==='create'){
     $backup=$zip->getFromName('backup.json');
     expect(!str_contains($backup,'DO_NOT_EXPORT_')&&str_contains($backup,'Private editorial revision'),'Privacy, editorial history');
     expect($zip->locateName('private-inbox-test.json')===false&&$zip->locateName('private-auth-test.json')===false,'No private files');
+    $native=$transfer.'/native-check';
+    mkdir($native,0700);
+    expect($zip->extractTo($native),'Extract own validated fixture');
     $zip->close();
+    expect(nativeFingerprint($native)['fingerprint']===$manifest['fingerprint'],'Unpacked native fingerprint');
+    file_put_contents($native.'/private-extra.json','PRIVATE_SENTINEL');
+    rejects(fn()=>nativeFingerprint($native));
+    unlink($native.'/private-extra.json');
+    if(DIRECTORY_SEPARATOR==='/'&&symlink($native.'/backup.json',$native.'/extra-link')){
+        rejects(fn()=>nativeFingerprint($native));
+        unlink($native.'/extra-link');
+    }
     copy($gen.'/native.zip',$transfer.'/native.zip');
     copy($gen.'/manifest.json',$transfer.'/manifest.json');
     echo "Verified {$driver}: full native package, media hashes, no auth/inbox, conflict/baseline/tamper rejection.\n";
