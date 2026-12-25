@@ -71,3 +71,7 @@
 .cms-card-image-note,.public-card-grid > li > a:has(> .public-card-image) .media-credit{font-size:.77rem;line-height:1.35;overflow-wrap:anywhere}
 .public-card-grid > li > a:has(> .public-card-image)>.public-card-link{margin-block-start:auto}
 @media(max-width:600px){.public-card-grid > li > a:has(> .public-card-image){gap:.35rem}}
+
+.starter .article-body .media-audio {display:inline-flex;align-items:center;flex-wrap:wrap;gap:.5rem;max-width:100%;vertical-align:middle;}
+.starter .article-body .media-audio audio {width:min(28rem,100%);max-width:100%;}
+.starter .article-body .media-audio-download {font-size:.9em;}

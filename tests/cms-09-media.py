@@ -418,7 +418,8 @@ def sample_downloads():
 
 
 def check_download(client, ident, expected, mime, *, method="GET"):
-    status, body, headers = request_bytes(client, f"/media.php?id={ident}", method=method)
+    path = f"/media.php?id={ident}" + ("&download=1" if mime.startswith("audio/") else "")
+    status, body, headers = request_bytes(client, path, method=method)
     check(status == 200 and body == (expected if method == "GET" else b"") and
           headers.get_content_type() == mime and
           headers.get("Content-Length") == str(len(expected)) and
@@ -590,6 +591,53 @@ def extended_download_test(php, directory, home, backend, env, password):
                 "action": "upload-media", "csrf": csrf(editor), "revision": revision(editor),
             }, name, "application/octet-stream", data)
             check(status == 422, f"Mismatched file {name} was accepted.")
+        audio_id = ids["sample.mp3"]
+        audio = downloads["sample.mp3"][0]
+        path = f"/media.php?id={audio_id}"
+        status, body, headers = request_bytes(guest, path)
+        check(status == 200 and body == audio and headers.get_content_type() == "audio/mpeg"
+              and headers.get("Content-Disposition") == "inline" and headers.get("Accept-Ranges") == "bytes",
+              "Published audio did not provide the native playback representation.")
+        for request_range, expected, first, last in (
+            ("bytes=0-3", audio[:4], 0, 3),
+            ("bytes=4-", audio[4:], 4, len(audio)-1),
+            ("bytes=-3", audio[-3:], len(audio)-3, len(audio)-1),
+            ("bytes=0-9999999999999999999999", audio, 0, len(audio)-1),
+        ):
+            status, body, headers = request_bytes(guest, path, headers={"Range":request_range})
+            check(status == 206 and body == expected and headers.get("Content-Length")==str(len(expected))
+                  and headers.get("Content-Range")==f"bytes {first}-{last}/{len(audio)}",
+                  f"Audio range was not exact: {request_range}")
+        for request_range in ("bytes=9-3", "bytes=-0", "bytes=999999999999999999999-", "bytes=0-1,3-4"):
+            status, body, headers = request_bytes(guest, path, headers={"Range":request_range})
+            check(status == 416 and not body and headers.get("Content-Range")==f"bytes */{len(audio)}",
+                  "Invalid or unsupported multi-range was not rejected.")
+        status, body, headers = request_bytes(guest, path, method="HEAD", headers={"Range":"bytes=0-3"})
+        check(status == 200 and not body and headers.get("Content-Length")==str(len(audio)),
+              "HEAD did not retain complete media metadata.")
+        status, body, _ = request_bytes(guest, path, headers={"Range":"bytes=0-3","If-Range":'"old"'})
+        check(status == 200 and body == audio, "If-Range without a validator returned a partial representation.")
+        rendered_audio = run(
+            php, home, "-r",
+            'require "app/starter.php"; echo renderBody("[Synthetic audio](media:" . $argv[1] . ")", "structured");',
+            str(audio_id), env=env,
+        )
+        check(f'<audio controls preload="none" aria-label="Audio abspielen: Synthetic audio">'
+              f'<source src="media.php?id={audio_id}&amp;variant=original" type="audio/mpeg"></audio>' in rendered_audio
+              and f'href="media.php?id={audio_id}&amp;variant=original&amp;download=1" download' in rendered_audio,
+              "Published audio markup omitted the accessible player or explicit attachment link.")
+        perform_action(client, "withdraw-media", audio_id, 2)
+        for hidden_path in (path, path+"&download=1", path+"&preview=1"):
+            check(request_bytes(guest, hidden_path, headers={"Range":"bytes=0-3"})[0]==404,
+                  "A withdrawn/private audio representation was disclosed.")
+        hidden_audio = run(
+            php, home, "-r",
+            'require "app/starter.php"; echo renderBody("[Synthetic audio](media:" . $argv[1] . ")", "structured");',
+            str(audio_id), env=env,
+        )
+        check("<audio" not in hidden_audio and "href=" not in hidden_audio,
+              "Withdrawn audio remained in public markup.")
+        perform_action(client, "publish-media", audio_id, 3)
         ident = ids["sample.csv"]
         render_code = (
             'require "app/starter.php"; echo renderBody("[Laden](media:" . $argv[1] . ")", "structured");'

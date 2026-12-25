@@ -1409,8 +1409,44 @@ function fileLinkMarkup(int $id, string $label, bool $pdfOnly = false): string
     if ($item['mimeType'] === 'video/youtube' && youtubeEmbedUrl($item) !== null) {
         return '<a href="' . \h('https://www.youtube.com/watch?v=' . $item['youtubeId']) . '">' . \h($label) . '</a>';
     }
+    if (str_starts_with($item['mimeType'], 'audio/')) {
+        $playUrl = url($id);
+        return '<span class="media-audio"><span class="media-audio-label">' . \h($label) .
+            '</span> <audio controls preload="none" aria-label="' . \h('Audio abspielen: ' . $label) .
+            '"><source src="' . \h($playUrl) . '" type="' . \h($item['mimeType']) .
+            '"></audio> <a class="media-audio-download" href="' . \h($playUrl . '&download=1') .
+            '" download aria-label="' . \h('Audio herunterladen: ' . $label) . '">Audio herunterladen</a></span>';
+    }
     $title = implode(' · ', array_filter([$item['originalName'], $item['creator'], $item['license']]));
     return '<a href="' . \h(url($id)) . '" title="' . \h($title) . '">' . \h($label) . '</a>';
+}
+
+
+/** A single bounded HTTP byte range; null means that no range was requested. */
+function audioByteRange(?string $header, int $length): array|false|null
+{
+    if ($header === null) { return null; }
+    if ($length < 1 || strlen($header) > 128 ||
+        preg_match('/\Abytes=([0-9]*)-([0-9]*)\z/D', $header, $match) !== 1 ||
+        ($match[1] === '' && $match[2] === '')) {
+        return false;
+    }
+    // Clamp huge decimal values before converting to an integer, even on 32-bit PHP.
+    $bounded = static function(string $value) use ($length): int {
+        $value = ltrim($value, '0');
+        if ($value === '') { return 0; }
+        $limit = (string)$length;
+        if (strlen($value) > strlen($limit) ||
+            (strlen($value) === strlen($limit) && strcmp($value, $limit) > 0)) { return $length; }
+        return (int)$value;
+    };
+    if ($match[1] === '') {
+        $suffix = $bounded($match[2]);
+        return $suffix > 0 ? [$length - $suffix, $length - 1] : false;
+    }
+    $start = $bounded($match[1]);
+    $end = $match[2] === '' ? $length - 1 : min($bounded($match[2]), $length - 1);
+    return $start < $length && $start <= $end ? [$start, $end] : false;
 }
 
 function pdfLinkMarkup(int $id, string $label): string
