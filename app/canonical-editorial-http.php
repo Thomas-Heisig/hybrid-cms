@@ -6,6 +6,7 @@ use HybridCms\CanonicalEditorialStore\Store;
 use HybridCms\CanonicalEditorialStore\EditConflictException;
 
 require_once __DIR__.'/canonical-editorial-facade.php';
+require_once __DIR__.'/canonical-editorial-taxonomy.php';
 
 const CANONICAL_TEST_FLAG = 'CMS_CANONICAL_ISOLATED_TEST';
 
@@ -23,7 +24,7 @@ function canonicalTestGuard(): bool
 }
 
 /** Legacy storage is exclusively a fresh, empty authentication fixture; never a second editable store. */
-/** @return array{api:EditorialFacade,installation:string} */
+/** @return array{api:EditorialFacade,installation:string,store:Store} */
 function canonicalTestContext(StarterStorage $native): array
 {
     if (!canonicalTestGuard()) throw new LogicException('Canonical HTTP test is not enabled.');
@@ -43,7 +44,7 @@ function canonicalTestContext(StarterStorage $native): array
         throw new LogicException('Canonical test marker does not match the empty authentication fixture.');
     }
     $store=Store::open($driver,$directory.DIRECTORY_SEPARATOR.'editorial.'.$driver);
-    return ['api'=>new EditorialFacade($store),'installation'=>$installation];
+    return ['api'=>new EditorialFacade($store),'installation'=>$installation,'store'=>$store];
 }
 
 function canonicalHttpShell(string $title,bool $admin):void
@@ -259,22 +260,54 @@ function canonicalHttpRelationForm(array $edges,array $all):void
     echo '</fieldset>';
 }
 
+/** Optional trusted site policy is a PHP adapter at one fixed private path.
+ * It cannot be uploaded or selected through an HTTP request.
+ */
+function canonicalHttpTaxonomyPolicy(): \HybridCms\CanonicalEditorialStore\TaxonomyPolicy
+{
+    $file=__DIR__.'/site-canonical-taxonomy.php';
+    if(file_exists($file)||is_link($file)){
+        if(!starterRegularLocalFile($file))throw new LogicException('Canonical taxonomy adapter is not a regular local file.');
+        require_once $file;
+        if(!function_exists('hybridCmsCanonicalTaxonomyPolicy'))throw new LogicException('Canonical taxonomy adapter missing policy.');
+        $policy=hybridCmsCanonicalTaxonomyPolicy();
+        if(!$policy instanceof \HybridCms\CanonicalEditorialStore\TaxonomyPolicy)throw new LogicException('Canonical taxonomy adapter has invalid policy.');
+        return $policy;
+    }
+    return new \HybridCms\CanonicalEditorialStore\DefaultTaxonomyPolicy();
+}
+
+function canonicalHttpRenderTaxonomy(array $view):never
+{
+    if($view['kind']==='not_found'){
+        http_response_code(404);canonicalHttpShell('Inhalt nicht gefunden',false);canonicalHttpEnd();
+    }
+    canonicalHttpShell($view['title'],false);
+    if($view['kind']==='detail'){
+        $f=$view['item']['fields'];
+        echo '<p>'.h((string)($f['summary']??'')).'</p><article><pre>'.h((string)($f['body']??'')).'</pre></article>'
+            .'<h2>Zugeordnete Inhalte</h2>';
+    }
+    canonicalHttpPublicLinks($view['items']);
+    foreach($view['virtual_links']??[] as $route=>$title)echo '<p><a href="'.h($route).'">'.h($title).'</a></p>';
+    canonicalHttpEnd();
+}
+
 function canonicalHttpPublic(StarterStorage $native,string $entry):never
 {
     if (!in_array($_SERVER['REQUEST_METHOD']??'GET',['GET','HEAD'],true)) {http_response_code(405);exit;}
-    $api=canonicalTestContext($native)['api'];$query=$_SERVER['QUERY_STRING']??'';
+    $context=canonicalTestContext($native);$api=$context['api'];$query=$_SERVER['QUERY_STRING']??'';
     $route='/'.$entry.($query!==''?'?'.$query:'');
-    $facet=$entry==='topics.php'?'topic':null;
-    if ($entry==='topics.php'&&preg_match('~\A/topics\.php\?slug=~D',$route)===1) {
-        $route='/structured.php?'.$query;
-    }
+    $taxonomy=new \HybridCms\CanonicalEditorialStore\TaxonomyFacade($context['store'],canonicalHttpTaxonomyPolicy());
+    $view=$taxonomy->resolve($route);
+    if($view!==null)canonicalHttpRenderTaxonomy($view);
     if ($query==='') {
-        $items=$api->publicList($facet);
-        canonicalHttpShell($facet==='topic'?'Themen':'Veröffentlichte Inhalte',false);
+        $items=$api->publicList();
+        canonicalHttpShell('Veröffentlichte Inhalte',false);
         canonicalHttpPublicLinks($items);canonicalHttpEnd();
     }
     $item=$api->publicRoute($route);
-    if ($item===null||($facet!==null&&!in_array($facet,$item['facets'],true))) {
+    if ($item===null) {
         http_response_code(404);canonicalHttpShell('Inhalt nicht gefunden',false);canonicalHttpEnd();
     }
     $f=$item['fields'];canonicalHttpShell((string)$f['title'],false);
