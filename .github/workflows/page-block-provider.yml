@@ -1,0 +1,35 @@
+name: Public page-block provider
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/page-blocks.php'
+      - 'app/page-block-provider.php'
+      - 'app/format.php'
+      - 'app/canonical-editorial-store.php'
+      - 'app/editorial-workflow-schema.php'
+      - 'tests/page-block-provider.php'
+      - '.github/workflows/page-block-provider.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  provider:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_sqlite
+          coverage: none
+      - run: |
+          php -l app/page-blocks.php
+          php -l app/page-block-provider.php
+          php -l tests/page-block-provider.php
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          php tests/page-block-provider.php "$tmp"

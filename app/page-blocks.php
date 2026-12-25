@@ -4,6 +4,10 @@ declare(strict_types=1);
 namespace HybridCms\PageBlocks;
 
 require_once __DIR__ . '/bootstrap.php';
+// Static demo and bounded core updates may intentionally omit this optional capability.
+if (is_file(__DIR__ . '/page-block-provider.php')) {
+    require_once __DIR__ . '/page-block-provider.php';
+}
 if (is_file(__DIR__ . '/opening-hours.php')) {
     require_once __DIR__ . '/opening-hours.php';
 }
@@ -15,6 +19,9 @@ const REGISTRY = [
     'source-note' => ['label' => 'Quellenhinweis', 'fields' => ['beleg' => 400, 'hinweis' => 700]],
     'opening-hours' => ['label' => 'Öffnungszeiten und Hinweise'],
     'tool-link' => ['label' => 'Geprüfter Werkzeuglink'],
+    'chronology-filter' => ['label' => 'Chronologie-Filter'],
+    'content-filter' => ['label' => 'Inhaltsfilter'],
+    'reusable' => ['label' => 'Wiederverwendbarer Baustein'],
 ];
 const MAX_LINE_BYTES = 4096;
 
@@ -79,6 +86,10 @@ function renderToolLink(array $fields): string
 
 function values(string $name, mixed $raw): ?array
 {
+    if (in_array($name, ['chronology-filter', 'content-filter', 'reusable'], true)) {
+        return function_exists(__NAMESPACE__ . '\\projectedBlockFields')
+            ? projectedBlockFields($name, $raw) : null;
+    }
     if ($name === 'tool-link') {
         return is_array($raw) && count($raw) === 1 && is_string($raw['id'] ?? null)
             && isset(tools()[$raw['id']]) ? ['id' => $raw['id']] : null;
@@ -152,6 +163,7 @@ function render(string $name, array $raw): string
             ? \HybridCms\OpeningHours\renderArchive($fields)
             : \HybridCms\OpeningHours\render($fields),
         'tool-link' => renderToolLink($fields),
+        'chronology-filter', 'content-filter', 'reusable' => renderProjectedBlock($name, $fields),
         default => '',
     };
 }
