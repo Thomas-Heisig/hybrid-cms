@@ -33,6 +33,7 @@ const MEDIA_FILE_TYPES = [
     'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'webp',
     'application/pdf' => 'pdf', 'audio/mpeg' => 'mp3', 'audio/wav' => 'wav',
     'audio/ogg' => 'ogg', 'video/mp4' => 'mp4', 'video/webm' => 'webm',
+    'video/youtube' => 'youtube',
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx',
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'xlsx',
     'application/vnd.openxmlformats-officedocument.presentationml.presentation' => 'pptx',
@@ -265,7 +266,7 @@ function validateItem(array $item): void
     if (!is_int($item['id'] ?? null) || $item['id'] < 1 ||
         !preg_match('/\A[a-f0-9]{32}\z/D', $item['storageKey']) ||
         !isset(MEDIA_FILE_TYPES[$item['mimeType']]) ||
-        !is_int($item['size'] ?? null) || $item['size'] < 1 || $item['size'] > originalMetadataLimit($item['mimeType']) ||
+        !is_int($item['size'] ?? null) || $item['size'] < 0 || $item['size'] > originalMetadataLimit($item['mimeType']) ||
         !in_array($item['status'] ?? null, ['draft','published'], true) ||
         !is_int($item['version'] ?? null) || $item['version'] < 1 ||
         !is_bool($item['deleted'] ?? null) || !is_array($item['variants'] ?? null)) {
@@ -307,8 +308,22 @@ function validateItem(array $item): void
     validateLegacyArchive($item);
     $extension = MEDIA_FILE_TYPES[$item['mimeType']];
     $image = str_starts_with($item['mimeType'], 'image/');
+    $youtube = $item['mimeType'] === 'video/youtube';
+    if (!$youtube && $item['size'] < 1) {
+        throw new StorageException('CMS-09-Dateigröße ist ungültig.');
+    }
+    if ($youtube && ($item['size'] !== 0 || $item['filename'] !== 'original.youtube' ||
+        $item['path'] !== '' || !is_string($item['youtubeId'] ?? null) ||
+        preg_match('/\A[A-Za-z0-9_-]{11}\z/D', $item['youtubeId']) !== 1)) {
+        throw new StorageException('CMS-09-YouTube-Metadaten sind ungültig.');
+    }
+    if (isset($item['youtubeId']) &&
+        (!is_string($item['youtubeId']) || preg_match('/\A[A-Za-z0-9_-]{11}\z/D', $item['youtubeId']) !== 1 ||
+         !in_array($item['mimeType'], ['video/youtube','video/mp4','video/webm'], true))) {
+        throw new StorageException('CMS-09-YouTube-Kennung ist ungültig.');
+    }
     if ($item['filename'] !== 'original.' . $extension ||
-        $item['path'] !== 'media/' . $item['storageKey'] . '/original.' . $extension) {
+        (!$youtube && $item['path'] !== 'media/' . $item['storageKey'] . '/original.' . $extension)) {
         throw new StorageException('CMS-09-Originalpfad stimmt nicht mit dem Medientyp überein.');
     }
     if (!$image && $item['variants'] !== []) {
@@ -321,7 +336,7 @@ function validateItem(array $item): void
     }
     // Imported legacy publication flags must remain repairable in the private
     // library. The public projection and every new publication enforce rights.
-    safeRelativePath($item['path']);
+    if (!$youtube) { safeRelativePath($item['path']); }
     if ($image && array_diff(array_keys(VARIANT_LIMITS), array_keys($item['variants'])) !== []) {
         throw new StorageException('CMS-09-Bildvarianten fehlen.');
     }
@@ -397,15 +412,190 @@ function safeRelativePath(string $path): string
 
 function itemFilePaths(array $item): array
 {
+    if (($item['mimeType'] ?? null) === 'video/youtube' && ($item['path'] ?? null) === '') {
+        return [];
+    }
     return array_values(array_unique([
         $item['path'], ...array_column($item['variants'], 'path'), ...array_column($item['sourceFiles'] ?? [], 'path'),
     ]));
+}
+
+function youtubeVideoId(mixed $url): string
+{
+    if (!is_string($url) || strlen($url) > 2048) {
+        throw new InvalidArgumentException('Bitte eine gültige YouTube-Adresse eingeben.');
+    }
+    $parts = parse_url(trim($url));
+    if (!is_array($parts) || strtolower($parts['scheme'] ?? '') !== 'https' ||
+        isset($parts['user']) || isset($parts['pass']) ||
+        (isset($parts['port']) && $parts['port'] !== 443)) {
+        throw new InvalidArgumentException('YouTube-Videos müssen über eine HTTPS-Adresse angegeben werden.');
+    }
+    $host = strtolower($parts['host'] ?? '');
+    $path = $parts['path'] ?? '';
+    $id = '';
+    if (in_array($host, ['youtube.com', 'www.youtube.com', 'm.youtube.com'], true) && $path === '/watch') {
+        parse_str($parts['query'] ?? '', $query);
+        $id = is_string($query['v'] ?? null) ? $query['v'] : '';
+    } elseif (in_array($host, ['youtube.com', 'www.youtube.com', 'www.youtube-nocookie.com'], true) &&
+        preg_match('~\A/embed/([A-Za-z0-9_-]{11})\z~D', $path, $match) === 1) {
+        $id = $match[1];
+    } elseif (in_array($host, ['youtu.be', 'www.youtu.be'], true) &&
+        preg_match('~\A/([A-Za-z0-9_-]{11})\z~D', $path, $match) === 1) {
+        $id = $match[1];
+    }
+    if (preg_match('/\A[A-Za-z0-9_-]{11}\z/D', $id) !== 1) {
+        throw new InvalidArgumentException('Die YouTube-Adresse enthält keine gültige Video-ID.');
+    }
+    return $id;
+}
+
+function youtubeEmbedUrl(array $item): ?string
+{
+    $id = $item['youtubeId'] ?? null;
+    return is_string($id) && preg_match('/\A[A-Za-z0-9_-]{11}\z/D', $id) === 1
+        ? 'https://www.youtube-nocookie.com/embed/' . $id . '?rel=0'
+        : null;
+}
+
+function createYoutubeVideo(StarterStorage $store, array $post): int
+{
+    $state = normalizeState(state($store));
+    $expected = filter_var($post['revision'] ?? null, FILTER_VALIDATE_INT);
+    if ($expected === false || $expected !== $state['revision']) {
+        throw new StorageValidationException(\STORAGE_RECORD_REVISION_CONFLICT);
+    }
+    $id = youtubeVideoId($post['video_url'] ?? null);
+    foreach ($state['items'] as $existing) {
+        if (!($existing['deleted'] ?? false) && ($existing['youtubeId'] ?? null) === $id) {
+            throw new InvalidArgumentException('Dieses YouTube-Video ist bereits in der Medienbibliothek vorhanden.');
+        }
+    }
+    $title = validateText($post['title'] ?? null, 'Titel', 180, true);
+    $presentation = postedPresentationFields($post);
+    $key = bin2hex(random_bytes(16));
+    $now = gmdate('c');
+    $item = [
+        'id'=>$state['next_id']++,
+        'storageKey'=>$key,
+        'filename'=>'original.youtube',
+        'originalName'=>'YouTube-' . $id,
+        'mimeType'=>'video/youtube',
+        'size'=>0,
+        'altText'=>'',
+        'creator'=>'',
+        'license'=>'',
+        'path'=>'',
+        'variants'=>[],
+        'youtubeId'=>$id,
+        'title'=>$title,
+        'target_url'=>'https://www.youtube.com/watch?v=' . $id,
+        'status'=>'draft',
+        'deleted'=>false,
+        'version'=>1,
+        'createdAt'=>$now,
+        'updatedAt'=>$now,
+    ];
+    $item = array_replace($item, $presentation);
+    $item['target_url'] = 'https://www.youtube.com/watch?v=' . $id;
+    $state['items'][] = $item;
+    snapshot($state, $item, 'YouTube-Video eingetragen');
+    $store->saveMediaState($expected, $state);
+    return $item['id'];
+}
+
+function attachYoutubeOriginal(StarterStorage $store, array $post, array $file): int
+{
+    $target = youtubeOriginalTarget($store, $post);
+    $size = $file['size'] ?? null;
+    if (!is_int($size) || $size < 1 || $size > uploadLimit()) {
+        throw new InvalidArgumentException('Die Videodatei überschreitet das zulässige Größenlimit.');
+    }
+    assertLargeTransferMemory($size);
+    $bytes = $store->readMediaUpload($file, $size);
+    return saveYoutubeOriginal($store, $target, (string)($file['name'] ?? ''), $bytes);
+}
+
+function attachYoutubeOriginalFromBytes(StarterStorage $store, array $post, string $name, string $bytes): int
+{
+    return saveYoutubeOriginal($store, youtubeOriginalTarget($store, $post), $name, $bytes);
+}
+
+function youtubeOriginalTarget(StarterStorage $store, array $post): array
+{
+    $state = normalizeState(state($store));
+    $expected = filter_var($post['revision'] ?? null, FILTER_VALIDATE_INT);
+    $id = filter_var($post['media_id'] ?? null, FILTER_VALIDATE_INT);
+    $version = filter_var($post['media_version'] ?? null, FILTER_VALIDATE_INT);
+    if ($expected === false || $expected !== $state['revision'] || $id === false || $id < 1 ||
+        $version === false || $version < 1) {
+        throw new StorageValidationException(\STORAGE_RECORD_REVISION_CONFLICT);
+    }
+    $index = null;
+    foreach ($state['items'] as $candidateIndex => $candidate) {
+        if ($candidate['id'] === $id && !($candidate['deleted'] ?? false)) {
+            $index = $candidateIndex;
+            break;
+        }
+    }
+    if ($index === null || $state['items'][$index]['version'] !== $version ||
+        $state['items'][$index]['mimeType'] !== 'video/youtube' ||
+        $state['items'][$index]['status'] !== 'draft') {
+        throw new StorageValidationException(\STORAGE_RECORD_REVISION_CONFLICT);
+    }
+    return ['state'=>$state, 'revision'=>$expected, 'id'=>$id, 'index'=>$index];
+}
+
+function saveYoutubeOriginal(StarterStorage $store, array $target, string $name, string $bytes): int
+{
+    $state = $target['state'];
+    $expected = $target['revision'];
+    $id = $target['id'];
+    $index = $target['index'];
+    if ($bytes === '' || strlen($bytes) > uploadLimit()) {
+        throw new InvalidArgumentException('Die Videodatei überschreitet das zulässige Größenlimit.');
+    }
+    assertLargeTransferMemory(strlen($bytes));
+    $mime = detectedFileType($bytes, $name);
+    if (!in_array($mime, ['video/mp4', 'video/webm'], true)) {
+        throw new InvalidArgumentException('Als Originaldatei sind nur MP4- und WebM-Videos zulässig.');
+    }
+    $safeName = safeOriginalName($name);
+    $existingBytes = currentLibraryBytes($store, $state);
+    if ($existingBytes > libraryLimit() - strlen($bytes)) {
+        throw new InvalidArgumentException('Die Medienbibliothek hat nicht genug freien Speicher.');
+    }
+    $extension = MEDIA_FILE_TYPES[$mime];
+    $path = 'media/' . $state['items'][$index]['storageKey'] . '/original.' . $extension;
+    $store->writeMediaFile($path, $bytes);
+    $item = $state['items'][$index];
+    $item['filename'] = 'original.' . $extension;
+    $item['originalName'] = $safeName;
+    $item['mimeType'] = $mime;
+    $item['size'] = strlen($bytes);
+    $item['path'] = $path;
+    $item['version']++;
+    $item['updatedAt'] = gmdate('c');
+    $state['items'][$index] = $item;
+    snapshot($state, $item, 'Originaldatei ergänzt');
+    try {
+        $store->saveMediaState($expected, $state);
+    } catch (\Throwable $error) {
+        try { $store->deleteMediaFile($path); }
+        catch (\Throwable $cleanupError) {
+            error_log('CMS-09-Originaldatei konnte nach fehlgeschlagenem Speichern nicht entfernt werden: ' .
+                get_class($cleanupError) . ': ' . $cleanupError->getMessage());
+        }
+        throw $error;
+    }
+    return $id;
 }
 
 function allowedMediaFileNames(): array
 {
     $names = [];
     foreach (MEDIA_FILE_TYPES as $mime => $extension) {
+        if ($mime === 'video/youtube') { continue; }
         $names[] = 'original.' . $extension;
         if (str_starts_with($mime, 'image/')) {
             foreach (array_keys(VARIANT_LIMITS) as $variant) {
@@ -1123,7 +1313,9 @@ function update(StarterStorage $store, array $post, string $action): int
     $state['items'][$index] = $item;
     snapshot($state, $item, $summary);
     $store->saveMediaState($expected, $state);
-    if ($action === 'delete-media') { $store->deleteMediaFiles($item['storageKey']); }
+    if ($action === 'delete-media' && itemFilePaths($item) !== []) {
+        $store->deleteMediaFiles($item['storageKey']);
+    }
     return $id;
 }
 
@@ -1136,7 +1328,8 @@ function history(StarterStorage $store, int $id): array
 
 function fileFor(StarterStorage $store, array $item, string $variant, bool $allowDraft = false): ?array
 {
-    if (($item['deleted'] ?? false) || (!$allowDraft && !publiclyAvailable($item))) { return null; }
+    if (($item['deleted'] ?? false) || (!$allowDraft && !publiclyAvailable($item)) ||
+        ($item['mimeType'] === 'video/youtube' && ($item['path'] ?? '') === '')) { return null; }
     $mime = $item['mimeType'];
     if ($variant === 'original') {
         $path = $item['path'];
@@ -1213,6 +1406,9 @@ function fileLinkMarkup(int $id, string $label, bool $pdfOnly = false): string
     $item = publicItem(\starterStorage(), $id);
     if ($item === null || str_starts_with($item['mimeType'], 'image/') ||
         ($pdfOnly && $item['mimeType'] !== 'application/pdf')) { return \h($label); }
+    if ($item['mimeType'] === 'video/youtube' && youtubeEmbedUrl($item) !== null) {
+        return '<a href="' . \h('https://www.youtube.com/watch?v=' . $item['youtubeId']) . '">' . \h($label) . '</a>';
+    }
     $title = implode(' · ', array_filter([$item['originalName'], $item['creator'], $item['license']]));
     return '<a href="' . \h(url($id)) . '" title="' . \h($title) . '">' . \h($label) . '</a>';
 }
@@ -1265,7 +1461,8 @@ function validateFileBundle(array $rawState, array $bundle): void
     foreach ($bundle as $entry) {
         if (!is_array($entry) || !is_string($entry['storage_key'] ?? null) ||
             !isset($active[$entry['storage_key']]) || isset($seen[$entry['storage_key']]) ||
-            !is_array($entry['files'] ?? null) || array_is_list($entry['files'])) {
+            !is_array($entry['files'] ?? null) ||
+            ($entry['files'] !== [] && array_is_list($entry['files']))) {
             throw new InvalidArgumentException('CMS-09-Dateiarchiv ist ungültig.');
         }
         $item = $active[$entry['storage_key']];
@@ -1388,7 +1585,7 @@ function removeStateFiles(StarterStorage $store, array $rawState): array
     $state = normalizeState($rawState);
     $warnings = [];
     foreach ($state['items'] as $item) {
-        if ($item['deleted']) { continue; }
+        if ($item['deleted'] || itemFilePaths($item) === []) { continue; }
         try { $store->deleteMediaFiles($item['storageKey']); }
         catch (\Throwable $error) {
             $warnings[] = 'Alte Mediendatei für Datensatz ' . (int)$item['id'] . ' konnte nicht entfernt werden.';

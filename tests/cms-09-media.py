@@ -760,6 +760,114 @@ if ($item === null || $item["status"] !== "draft" || HybridCms\Media\publicItem(
 ''', str(backup), env=archive)
 
 
+def youtube_video_test(php, directory, backend, env):
+    home = directory / "youtube-media"
+    home.mkdir()
+    make_fixture(php, home, backend, env)
+    password = secrets.token_urlsafe(24)
+    run(php, home, "bin/set-password.php", input_text=f"{password}\n{password}\n", env=env)
+    with serve(php, home, env) as host:
+        client = Client(host)
+        _, login, _ = client.request("/admin.php")
+        status, _, _ = client.request("/admin.php", {
+            "action": "login", "csrf": csrf(login), "password": password,
+        })
+        check(status == 303, "YouTube media fixture login failed.")
+        _, editor, _ = client.request("/admin.php?bereich=medien")
+        check("YouTube-Video einbetten" in editor, "YouTube embed form is missing.")
+        invalid = {
+            "action": "create-youtube-media", "csrf": csrf(editor), "revision": revision(editor),
+            "video_url": "https://example.test/embed/AbCdEf12345", "title": "Invalid source",
+        }
+        check(client.request("/admin.php?bereich=medien", invalid)[0] == 422,
+              "A non-YouTube video URL was accepted.")
+        _, editor, _ = client.request("/admin.php?bereich=medien")
+        fields = {
+            "action": "create-youtube-media", "csrf": csrf(editor), "revision": revision(editor),
+            "video_url": "https://www.youtube.com/embed/AbCdEf12345",
+            "title": "Synthetic video A",
+        }
+        status, _, _ = client.request("/admin.php?bereich=medien", fields)
+        check(status == 303, "YouTube video entry could not be created.")
+        _, editor, headers = client.request("/admin.php?bereich=medien")
+        check("Synthetic video A" in editor
+              and "https://www.youtube-nocookie.com/embed/AbCdEf12345?rel=0" in editor
+              and "Entwurf" in editor
+              and "frame-src 'self' https://www.youtube-nocookie.com" in headers.get("Content-Security-Policy", ""),
+              "YouTube draft, privacy-enhanced embed or admin frame policy is missing.")
+        try:
+            run(php, home, "-r", r'''
+try {
+    require "app/starter.php";
+    require "app/backup.php";
+    require_once "app/media.php";
+    $store = starterStorage();
+    $state = HybridCms\Media\state($store);
+    $files = HybridCms\Media\exportFiles($store, $state);
+    HybridCms\Media\validateFileBundle($state, $files);
+    if (count($files) !== 1 || $files[0]["files"] !== []) {
+        throw new LogicException("URL-only media backup did not retain an empty file bundle.");
+    }
+} catch (Throwable $error) {
+    fwrite(STDOUT, get_class($error) . ": " . $error->getMessage());
+    exit(1);
+}
+''', env=env)
+        except subprocess.CalledProcessError as error:
+            raise AssertionError(error.stdout + error.stderr) from error
+        _, editor, _ = client.request("/admin.php?bereich=medien")
+        second = {
+            "action": "create-youtube-media", "csrf": csrf(editor), "revision": revision(editor),
+            "video_url": "https://youtu.be/ZyXwVu98765", "title": "Synthetic video B",
+        }
+        check(client.request("/admin.php?bereich=medien", second)[0] == 303,
+              "A youtu.be video URL could not be created.")
+        perform_action(client, "publish-media", 2, 1)
+        status, _, headers = request_bytes(client, "/media.php?id=2")
+        check(status == 302 and headers.get("Location") == "https://www.youtube.com/watch?v=ZyXwVu98765",
+              "A published URL-only video did not redirect to its YouTube source.")
+        perform_action(client, "delete-media", 2, 2)
+        _, editor, _ = client.request("/admin.php?bereich=medien")
+        status, _, _ = multipart(client, {
+            "action": "attach-youtube-original", "csrf": csrf(editor), "revision": revision(editor),
+            "media_id": "1", "media_version": "1",
+        }, "original.webm", "video/webm",
+            bytes.fromhex("1a45dfa39f4286810142f7810142f2810442f381084282847765626d"))
+        check(status == 303, "Optional WebM original could not be attached.")
+        status, original, headers = request_bytes(client, "/media.php?id=1&preview=1")
+        check(status == 200 and original.startswith(bytes.fromhex("1a45dfa3"))
+              and headers.get("Content-Type") == "video/webm",
+              "Attached original was not available in the authenticated preview.")
+        _, editor, _ = client.request("/admin.php?bereich=medien")
+        duplicate = {
+            "action": "create-youtube-media", "csrf": csrf(editor), "revision": revision(editor),
+            "video_url": "https://youtu.be/AbCdEf12345", "title": "Duplicate",
+        }
+        check(client.request("/admin.php?bereich=medien", duplicate)[0] == 422,
+              "Duplicate YouTube video was accepted.")
+
+        _, editor, _ = client.request("/admin.php?bereich=medien")
+        third = {
+            "action": "create-youtube-media", "csrf": csrf(editor), "revision": revision(editor),
+            "video_url": "https://youtu.be/QwErTy12345", "title": "Synthetic MP4",
+        }
+        check(client.request("/admin.php?bereich=medien", third)[0] == 303, "MP4 draft not created.")
+        _, editor, _ = client.request("/admin.php?bereich=medien")
+        mp4 = bytes.fromhex("00000018667479706d703432000000006d70343269736f6d")
+        status, _, _ = multipart(client, {
+            "action": "attach-youtube-original", "csrf": csrf(editor), "revision": revision(editor),
+            "media_id": "3", "media_version": "1",
+        }, "original.mp4", "video/mp4", mp4)
+        check(status == 303, "Optional MP4 original could not be attached.")
+        perform_action(client, "publish-media", 3, 2)
+        status, original, headers = request_bytes(client, "/media.php?id=3")
+        check(status == 200 and original == mp4 and headers.get("Content-Type") == "video/mp4",
+              "Published MP4 original changed or redirected externally.")
+
+
+
+
+
 def run_test(backend, php):
     storage_backend = "mysql" if backend == "mariadb" else backend
     env = fixture_env(storage_backend)
@@ -983,6 +1091,7 @@ def run_test(backend, php):
             status, body, _ = request_bytes(restored, "/media.php?id=1&variant=thumbnail")
             check(status == 404 and not body, "Restored withdrawn image became publicly accessible.")
 
+        youtube_video_test(php, Path(directory), target_backend, env)
         extended_download_test(php, Path(directory), home, backend, env, password)
 
         if backend == "json":

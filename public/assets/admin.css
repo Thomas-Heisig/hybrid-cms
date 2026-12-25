@@ -490,3 +490,5 @@ body.admin-body{margin:0;background:var(--admin-bg);color:var(--admin-ink);font-
 
 .admin-option-filter{grid-column:1 / -1;margin:.35rem 0}
 .admin-relation-option[hidden]{display:none}
+
+.admin-media-video-embed{display:block;width:100%;aspect-ratio:16/9;border:0;background:var(--admin-surface-soft)}

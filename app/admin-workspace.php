@@ -25,7 +25,7 @@ function adminWorkspaceSection(array $query, mixed $action): string
         'load-demo-data' => 'uebersicht',
         'save', 'release-check', 'restore-version', 'duplicate' => 'inhalte',
         'save-structured', 'restore-structured-version', 'publish-structured', 'withdraw-structured' => 'struktur',
-        'upload-media', 'save-media', 'publish-media', 'withdraw-media', 'delete-media', 'bulk-update-media' => 'medien',
+        'upload-media', 'create-youtube-media', 'attach-youtube-original', 'save-media', 'publish-media', 'withdraw-media', 'delete-media', 'bulk-update-media' => 'medien',
         'save-calculator', 'preview-calculator', 'delete-calculator' => \HybridCms\Calculator\enabled() ? 'rechner' : null,
         'save-redirect', 'delete-redirect', 'import-redirects' => 'weiterleitungen',
         'export-backup', 'export-editorial-recovery', 'export-media-recovery', 'validate-backup', 'restore-backup',

@@ -32,6 +32,11 @@ try {
         exit;
     }
     $item = \HybridCms\Media\item($store, $id, !$preview);
+    if (!$preview && $item !== null && $item['mimeType'] === 'video/youtube' &&
+        \HybridCms\Media\youtubeEmbedUrl($item) !== null) {
+        header('Location: https://www.youtube.com/watch?v=' . rawurlencode($item['youtubeId']), true, 302);
+        exit;
+    }
     $file = $item === null ? null : \HybridCms\Media\fileFor($store, $item, $variant, $preview);
     if ($file === null) {
         http_response_code(404);
