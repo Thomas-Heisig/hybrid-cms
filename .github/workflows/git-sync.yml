@@ -1,0 +1,46 @@
+name: Native Git sync snapshot and conflict checks
+on:
+  pull_request:
+    paths:
+      - app/git-sync.php
+      - bin/git-sync.php
+      - tools/git-sync-ftps.py
+      - tests/git-sync.php
+      - .github/workflows/git-sync.yml
+  push:
+    branches:
+      - dot/git-sync-outbox
+permissions:
+  contents: read
+jobs:
+  cross-driver:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      matrix:
+        source: [json, sqlite]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: fileinfo, dom, mbstring, pdo_sqlite, zip, gd
+          coverage: none
+      - run: |
+          set -euo pipefail
+          php -l app/git-sync.php
+          php -l bin/git-sync.php
+          python3 -m py_compile tools/git-sync-ftps.py
+          for site in source restore; do
+            mkdir -p "$RUNNER_TEMP/$site/var"
+            cp -R app public config bin tests "$RUNNER_TEMP/$site/"
+          done
+          mkdir -p "$RUNNER_TEMP/transfer"
+          cd "$RUNNER_TEMP/source"
+          php tests/git-sync.php create ${{ matrix.source }} "$RUNNER_TEMP/transfer"
+          cd "$RUNNER_TEMP/restore"
+          if [ "${{ matrix.source }}" = json ]; then target=sqlite; else target=json; fi
+          php tests/git-sync.php restore "$target" "$RUNNER_TEMP/transfer"
+          rm -rf "$RUNNER_TEMP/source" "$RUNNER_TEMP/restore" "$RUNNER_TEMP/transfer"
