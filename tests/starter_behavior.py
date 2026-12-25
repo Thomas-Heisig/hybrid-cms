@@ -365,6 +365,26 @@ def exercise(root, sessions, env, php, backend):
 
         writer = Browser(base)
         writer.sign_in(password)
+        # Production owner sessions are bound to this installation, not merely
+        # to a password version shared by some other copied installation.
+        sid = next(cookie.value for cookie in writer.cookies if cookie.name == "STARTERCMS")
+        session_check = r'''
+session_name('STARTERCMS');
+session_id($argv[1]);
+session_start();
+if (($_SESSION['installation']??null)!==$argv[2]) throw new RuntimeException('Installation binding missing.');
+$_SESSION['installation']=str_repeat($argv[2]===str_repeat('0',32)?'1':'0',32);
+session_write_close();
+'''
+        cli(root, env, php, ["-d", f"session.save_path={sessions}", "-r", session_check,
+                             "--", sid, config["installation"]])
+        foreign = writer.request("admin.php")
+        check(foreign[0] == 200 and 'name="password"' in foreign[1],
+              "A foreign installation's session could access the editor")
+        unauthorized = writer.request("admin.php", save_form({"action": "save", "id": 0, "version": 1,
+                                             "csrf": get_csrf(foreign)}))
+        check(unauthorized[0] == 403, "A foreign installation's session could write")
+        writer.sign_in(password)
         checker_form = writer.request("admin.php?bereich=inhalte")
         check(checker_form[0] == 200 and 'Freigabecheck: Barrierefreiheit' in checker_form[1],
               "Authenticated editor does not show the accessibility release check")

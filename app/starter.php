@@ -106,11 +106,16 @@ function starterAuthenticated(): bool
 {
     startSession();
     if (empty($_SESSION['admin'])) { return false; }
+    $installation = $_SESSION['installation'] ?? null;
+    if (!is_string($installation) || !hash_equals(starterInstallationId(), $installation)) {
+        unset($_SESSION['admin'],$_SESSION['password_version'],$_SESSION['last_activity'],$_SESSION['installation']);
+        return false;
+    }
     $version = starterStorage()->passwordVersion();
     $valid = $version !== '' && (int)($_SESSION['last_activity'] ?? 0) >= time()-3600 &&
         is_string($_SESSION['password_version'] ?? null) && hash_equals($version,$_SESSION['password_version']);
     if (!$valid) {
-        unset($_SESSION['admin'],$_SESSION['password_version'],$_SESSION['last_activity']);
+        unset($_SESSION['admin'],$_SESSION['password_version'],$_SESSION['last_activity'],$_SESSION['installation']);
         return false;
     }
     $_SESSION['last_activity'] = time();
