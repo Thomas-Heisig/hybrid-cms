@@ -28,10 +28,12 @@ final class CanonicalPublicRenderStorage implements StarterStorage
     private const NEW_ID_OFFSET=1000000000;
     private const SUMMARY=['id','slug','type','title','excerpt','classic_topics','classic_parent_pages','editorial_publication_date'];
 
-    public function __construct(Store $store,private string $siteName)
+    public function __construct(Store $store,private string $siteName,?int $asOf=null)
     {
         $state=$store->backup();
-        $view=Store::projectPublicSnapshot($state);
+        // Unix timestamp is UTC; both read projections use the same request instant.
+        $asOf??=time();
+        $view=Store::projectPublicSnapshot($state,$asOf);
         $records=array_column($state['records'],null,'id');
         $versions=array_column($state['versions'],null,'id');
         $ids=[];$groups=[];$original=[];
@@ -85,7 +87,7 @@ final class CanonicalPublicRenderStorage implements StarterStorage
             if(is_string($redirect['old_path']??null)&&is_string($redirect['new_path']??null))$this->redirects[$redirect['old_path']]=$redirect['new_path'];
         }
         $this->projectRelations($view['relations'],$ids,$groups,$original,$state['legacy_routes']);
-        foreach(Store::projectCommentsSnapshot($state) as $parent=>$comments){
+        foreach(Store::projectCommentsSnapshot($state,$asOf) as $parent=>$comments){
             if(($groups[$parent]??null)==='classic')$this->comments[$ids[$parent]]=array_column($comments,'display');
         }
     }

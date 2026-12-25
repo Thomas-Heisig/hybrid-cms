@@ -48,6 +48,17 @@ foreach(['json','sqlite'] as $driver){
     expect($s->publicComments($parent)===[]&&$s->editor($a)!==null,'withdrawn parent hides retained comments');
     $s->publish($parent,version($s,$parent),'owner');
     expect(count($s->publicComments($parent))===2,'republished parent restores approved pins');
+    // The parent and its comments cross a scheduled UTC boundary together in one request snapshot.
+    $boundary='2099-01-01T00:00:00Z';$instant=strtotime($boundary);
+    $s->saveDraft($parent,version($s,$parent),['body'=>'Scheduled article'],null,'owner',['editorial_publish_at'=>$boundary,'editorial_expires_at'=>'']);
+    $s->publish($parent,version($s,$parent),'owner');
+    $before=new CanonicalPublicRenderStorage($s,'Fixture',$instant-1);
+    $at=new CanonicalPublicRenderStorage($s,'Fixture',$instant);
+    expect($before->publicPage('public-parent')===null&&$before->publicArchiveComments('public-parent')===[],'one instant before: parent and comments hidden');
+    expect($at->publicPage('public-parent')!==null&&count($at->publicArchiveComments('public-parent'))===2,'one instant at boundary: parent and comments visible');
+    $s->withdraw($parent,version($s,$parent),'owner');
+    expect($at->publicPage('public-parent')!==null&&count($at->publicArchiveComments('public-parent'))===2,'already acquired public snapshot remains consistent');
+
     $other=$driver==='json'?'sqlite':'json';$copy=Store::restore($other,$temp.'/copy-'.$driver.'.'.$other,$s->backup());
     expect(sameSemantic($copy->backup(),$s->backup())&&sameSemantic($copy->publicComments($parent),$s->publicComments($parent)),'cross-driver comment proof');
     echo "PASS canonical historical comment facet $driver: publish, whitelist, parent, draft, role, duplicates, pingback, restore\n";
