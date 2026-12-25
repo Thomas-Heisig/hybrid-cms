@@ -1,0 +1,31 @@
+name: Canonical actual HTML renderer (isolated)
+on:
+  push:
+    branches: ['dot/kanonische-echte-html-renderer']
+  pull_request:
+    paths:
+      - 'app/canonical-public-render-storage.php'
+      - 'app/canonical-editorial-http.php'
+      - 'app/storage.php'
+      - 'public/index.php'
+      - 'public/structured.php'
+      - 'tests/canonical-editorial-render-http.py'
+      - '.github/workflows/canonical-editorial-render-http.yml'
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, dom, pdo_sqlite, zip
+          coverage: none
+      - run: |
+          php -l app/canonical-public-render-storage.php
+          mkdir -p "$RUNNER_TEMP/canonical-render"
+          php tests/canonical-public-render-storage.php "$RUNNER_TEMP/canonical-render"
+          python3 tests/canonical-editorial-render-http.py

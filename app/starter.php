@@ -578,6 +578,7 @@ function starterText(array $input, string $key, int $max): string
 
 function starterError(Throwable $error): never
 {
+    if (function_exists('canonicalRenderAbort')) canonicalRenderAbort();
     // Do not disclose database paths or exception contents to public visitors.
     error_log('CMS request failed: ' . get_class($error) . ': ' . $error->getMessage());
     http_response_code(503);

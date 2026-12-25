@@ -7,6 +7,7 @@ use HybridCms\CanonicalEditorialStore\EditConflictException;
 
 require_once __DIR__.'/canonical-editorial-facade.php';
 require_once __DIR__.'/canonical-editorial-taxonomy.php';
+require_once __DIR__.'/canonical-public-render-storage.php';
 
 const CANONICAL_TEST_FLAG = 'CMS_CANONICAL_ISOLATED_TEST';
 
