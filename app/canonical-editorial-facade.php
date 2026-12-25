@@ -33,9 +33,9 @@ final class EditorialFacade
     }
 
     /** Common save contract. $expected is the canonical version, not a legacy version number. */
-    public function save(?int $globalId,int $expected,array $fields,?array $relationships,string $actor):int
+    public function save(?int $globalId,int $expected,array $fields,?array $relationships,string $actor,?array $workflow=null):int
     {
-        return $this->store->saveDraft($globalId,$expected,$fields,$relationships,$actor);
+        return $this->store->saveDraft($globalId,$expected,$fields,$relationships,$actor,$workflow);
     }
     public function publish(int $id,int $expected,string $actor):void { $this->store->publish($id,$expected,$actor); }
     public function withdraw(int $id,int $expected,string $actor):void { $this->store->withdraw($id,$expected,$actor); }
@@ -60,21 +60,22 @@ final class EditorialFacade
     }
 
     /** Exact old route or canonical URL. Original route aliases always retain precedence. */
-    public function publicRoute(string $route):?array
+    public function publicRoute(string $route,?array $state=null,?int $asOf=null):?array
     {
+        $state??=$this->store->backup();$asOf??=time();
         if (preg_match('~\A/index\.php\?inhalt=([a-z0-9]+(?:-[a-z0-9]+)*)\z~D',$route,$match)===1) {
-            return $this->store->publicBySlug($match[1]);
+            return Store::publicSlugFromSnapshot($state,$match[1],$asOf);
         }
-        return $this->store->publicByLegacyRoute($route);
+        return Store::publicLegacyRouteFromSnapshot($state,$route,$asOf);
     }
 
     /** A public list/overview is a query, not a second store.
      * Parent/topic/category/place memberships are defined by published relationships.
      * Never returns relation links to private or withdrawn entries.
      */
-    public function publicList(?string $facet=null,?int $relatedTo=null,?string $relation=null):array
+    public function publicList(?string $facet=null,?int $relatedTo=null,?string $relation=null,?array $state=null,?int $asOf=null):array
     {
-        $snapshot=$this->store->publicIndex();$related=[];
+        $snapshot=Store::projectPublicSnapshot($state??$this->store->backup(),$asOf);$related=[];
         if ($relatedTo!==null) {
             foreach ($snapshot['relations'] as $edge) {
                 if ($relation!==null&&$edge['relation']!==$relation) continue;

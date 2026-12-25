@@ -104,8 +104,18 @@ function canonicalHttpSave(EditorialFacade $api,int $id,int $expected):int
     $fields=['role'=>canonicalHttpInput('role',41),'title'=>canonicalHttpInput('title',180),
         'slug'=>canonicalHttpInput('slug',100),'summary'=>canonicalHttpInput('summary',10000),
         'body'=>canonicalHttpInput('body',1048576),'format'=>$format];
-    // Layout, media, rights and unknown imported metadata are untouched in this first HTTP slice.
-    return $api->save($id===0?null:$id,$expected,$fields,canonicalHttpRelations(),'owner');
+    // Only the authenticated, CSRF-checked owner reaches this function.
+    // Older forms omit the marker; their unsubmitted workflow is preserved.
+    $workflow=null;
+    if (array_key_exists('workflow_submitted',$_POST)) {
+        if ($_POST['workflow_submitted']!=='1') throw new InvalidArgumentException('Ungültige Workflowangaben.');
+        $workflow=[
+            'editorial_publish_at'=>canonicalHttpInput('workflow_publish_at',32),
+            'editorial_expires_at'=>canonicalHttpInput('workflow_expires_at',32),
+        ];
+    }
+    // Layout, media, rights and definitions remain unchanged.
+    return $api->save($id===0?null:$id,$expected,$fields,canonicalHttpRelations(),'owner',$workflow);
 }
 
 function canonicalHttpLogin(StarterStorage $native,string $installation):void
@@ -203,7 +213,7 @@ function canonicalHttpRenderEditor(EditorialFacade $api,string $error):never
     $visible=array_filter($all,static fn(array $row):bool=>($facet===null||in_array($facet,$row['facets'],true))&&($query===''||mb_stripos($row['title'].' '.$row['slug'],$query)!==false));
     foreach($visible as $row) {
         echo '<li><a href="admin.php?bereich=inhalte&amp;eintrag='.$row['id'].'">'.h($row['title']).'</a> · '.h($labels[$row['role']]??$row['role'])
-             .' · ID '.$row['id'].' · '.($row['published_version_id']===null?'Entwurf':'Öffentliche Fassung vorhanden').'</li>';
+             .' · ID '.$row['id'].' · '.($row['published_version_id']===null?'Entwurf':'Publikationszeiger vorhanden').'</li>';
     }
     echo '</ul></section>';
     if ($session!==null||isset($_GET['neu'])) canonicalHttpEditorForm($session,$all,$roles,$labels);
@@ -224,6 +234,7 @@ function canonicalHttpEditorForm(?array $session,array $all,array $roles,array $
     echo '<label class="admin-field">Zusammenfassung <textarea name="summary" rows="3">'.h((string)($fields['summary']??'')).'</textarea></label>'
         .'<label class="admin-field">Textformat <select name="format"><option value="plain">Text</option><option value="structured"'.(($fields['format']??'')==='structured'?' selected':'').'>Strukturiert (Quelltext)</option></select></label>'
         .'<label class="admin-field">Inhalt <textarea name="body" rows="12">'.h((string)($fields['body']??'')).'</textarea></label>';
+    canonicalHttpWorkflowForm($session);
     canonicalHttpRelationForm($session['relations']??[],$all);
     echo '<button class="admin-button admin-button--primary">Entwurf speichern</button></form>';
     if ($id!==0) {
@@ -240,6 +251,24 @@ function canonicalHttpEditorForm(?array $session,array $all,array $roles,array $
         echo '</ul>';
     }
     echo '</section>';
+}
+
+/** Owner-only schedule inputs. Unknown custom definitions are never editable here. */
+function canonicalHttpWorkflowForm(?array $session):void
+{
+    $payload=$session['working']['payload']??['fields'=>[],'extensions'=>[]];
+    $meta=$payload['extensions'];
+    try {
+        \HybridCms\CanonicalEditorialStore\validatedWorkflow($payload);
+    } catch (\HybridCms\EditorialWorkflowSchema\WorkflowSchemaException) {
+        echo '<p role="status">Vorhandene Workflowdaten benötigen Prüfung. Der öffentliche Inhalt bleibt ggf. gesperrt. Unbekannte Typdefinitionen werden hier nicht verändert.</p>';
+    }
+    echo '<fieldset><legend>Veröffentlichungszeitraum</legend><p class="admin-field-help">Optionale Zeitgrenzen mit Datum, Uhrzeit und ausdrücklicher Zeitzone, z. B. 2030-01-01T10:00:00+01:00. Erst die ausdrückliche Veröffentlichung der gespeicherten Fassung aktiviert den Zeitraum. Leeres Feld entfernt die Grenze. Ohne Auswahl bleiben vorhandene Werte unverändert.</p><label><input type="checkbox" name="workflow_submitted" value="1"> Zeitgrenzen ausdrücklich ändern</label>';
+    foreach (['publish_at'=>'Veröffentlichbar ab','expires_at'=>'Ablauf (exklusiv)'] as $name=>$label) {
+        $raw=$meta['editorial_'.$name]??'';
+        echo '<label class="admin-field">'.h($label).' <input name="workflow_'.h($name).'" maxlength="32" value="'.h(is_string($raw)?$raw:'').'"></label>';
+    }
+    echo '</fieldset>';
 }
 
 function canonicalHttpRelationForm(array $edges,array $all):void
@@ -299,21 +328,23 @@ function canonicalHttpPublic(StarterStorage $native,string $entry):never
     $context=canonicalTestContext($native);$api=$context['api'];$query=$_SERVER['QUERY_STRING']??'';
     $route='/'.$entry.($query!==''?'?'.$query:'');
     $taxonomy=new \HybridCms\CanonicalEditorialStore\TaxonomyFacade($context['store'],canonicalHttpTaxonomyPolicy());
-    $view=$taxonomy->resolve($route);
+    // One immutable state and clock for detail, overview and relation projection.
+    $state=$context['store']->backup();$asOf=time();
+    $view=$taxonomy->resolve($route,$state,$asOf);
     if($view!==null)canonicalHttpRenderTaxonomy($view);
     if ($query==='') {
-        $items=$api->publicList();
+        $items=$api->publicList(null,null,null,$state,$asOf);
         canonicalHttpShell('Veröffentlichte Inhalte',false);
         canonicalHttpPublicLinks($items);canonicalHttpEnd();
     }
-    $item=$api->publicRoute($route);
+    $item=$api->publicRoute($route,$state,$asOf);
     if ($item===null) {
         http_response_code(404);canonicalHttpShell('Inhalt nicht gefunden',false);canonicalHttpEnd();
     }
     $f=$item['fields'];canonicalHttpShell((string)$f['title'],false);
     echo '<p>'.h((string)($f['summary']??'')).'</p><article><pre>'.h((string)($f['body']??'')).'</pre></article>'
         .'<h2>Zugeordnete Inhalte</h2>';
-    canonicalHttpPublicLinks($api->publicList(null,$item['id']));
+    canonicalHttpPublicLinks($api->publicList(null,$item['id'],null,$state,$asOf));
     canonicalHttpEnd();
 }
 

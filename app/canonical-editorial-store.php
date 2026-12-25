@@ -4,6 +4,8 @@ declare(strict_types=1);
 namespace HybridCms\CanonicalEditorialStore;
 
 require_once __DIR__.'/canonical-editorial-migration.php';
+require_once __DIR__.'/editorial-workflow-schema.php';
+use HybridCms\EditorialWorkflowSchema as Workflow;
 use PDO;
 use RuntimeException;
 use InvalidArgumentException;
@@ -52,7 +54,8 @@ function validateState(array $s): void
     foreach ($versions as $id=>$v) {
         $r=$v['record_id']??null;$number=$v['number']??null;
         if (!is_int($id)||$id<1||!is_int($r)||!isset($records[$r])||!is_int($number)||$number<1
-            ||isset($numbers[$r][$number])||!is_array($v['payload']['fields']??null)) { throw new LogicException('Invalid canonical revision.'); }
+            ||isset($numbers[$r][$number])||!is_array($v['payload']['fields']??null)
+            ||!is_array($v['payload']['extensions']??null)||!is_array($v['payload']['source_keys']??null)) { throw new LogicException('Invalid canonical revision.'); }
         $numbers[$r][$number]=true;
     }
     foreach ($records as $id=>$r) {
@@ -83,6 +86,55 @@ function validateState(array $s): void
     if (!is_int($s['next_record_id']??null)||$s['next_record_id']<=max([0,...array_keys($records)])
         ||!is_int($s['next_version_id']??null)||$s['next_version_id']<=max([0,...array_keys($versions)])) {
         throw new LogicException('Canonical allocator would reuse an identity.');
+    }
+}
+
+/** The existing lossless extension payload is the sole workflow representation. */
+function rawWorkflow(array $payload):array
+{
+    return array_intersect_key($payload['extensions'],array_fill_keys(Workflow\FIELDS,true));
+}
+
+/**
+ * Definitions are not in the isolated store yet. Preserve their legacy raw
+ * values, but do not expose or newly publish a record requiring an unverified
+ * definition. No second interpretation from general editor attributes.
+ */
+function validatedWorkflow(array $payload):array
+{
+    $keys=array_fill_keys(Workflow\FIELDS,true);
+    $fields=$payload['fields'];
+    $attributes=$fields['attributes']??[];
+    if (array_intersect_key($fields,$keys)!==[] || (is_array($attributes)&&array_intersect_key($attributes,$keys)!==[])) {
+        throw new Workflow\WorkflowSchemaException('Workflow metadata must be stored only in revision extensions.');
+    }
+    $meta=Workflow\validate($payload['extensions']);
+    $custom=$meta['editorial_custom_fields']??[];
+    unset($custom[Workflow\RESERVED_MENU_FIELD]);
+    if (($meta['editorial_custom_type']??'')!==''||$custom!==[]) {
+        throw new Workflow\WorkflowSchemaException('Custom field definitions require verified canonical migration.');
+    }
+    return $meta;
+}
+
+function patchWorkflow(array $payload,array $patch):array
+{
+    if (array_diff_key($patch,array_fill_keys(Workflow\FIELDS,true))!==[]) {
+        throw new InvalidArgumentException('Unknown editorial workflow field.');
+    }
+    $payload['extensions']=array_replace($payload['extensions'],$patch);
+    validatedWorkflow($payload);
+    return $payload;
+}
+
+/** Supplemental projection guard: the actual publication pin is still checked by the store. */
+function workflowPublic(array $payload,int $asOf):bool
+{
+    try {
+        $meta=validatedWorkflow($payload);
+        return Workflow\visiblePublishedSnapshot(['status'=>$payload['fields']['status']??null]+$meta,$asOf);
+    } catch (Workflow\WorkflowSchemaException) {
+        return false;
     }
 }
 
@@ -145,7 +197,8 @@ function initialState(array $plan): array
         usort($history,fn(array $a,array $b):int=>$b['number']<=>$a['number']);
         if ($history===[]) { throw new InvalidArgumentException('Migrated record has no revision history.'); }
         $last=$history[0];$desired=$r['working_copy']['payload']??$r['current'];
-        if (!\HybridCms\CanonicalEditorialMigration\sameSemantic($desired['fields'],$last['payload']['fields'])) {
+        if (!\HybridCms\CanonicalEditorialMigration\sameSemantic($desired['fields'],$last['payload']['fields'])
+            ||!\HybridCms\CanonicalEditorialMigration\sameSemantic(rawWorkflow($desired),rawWorkflow($last['payload']))) {
             $number=$last['number']+1;$versionId=$nextVersion++;
             $last=['id'=>$versionId,'record_id'=>$id,'number'=>$number,'origin'=>null,
                 'metadata'=>['event'=>'migration-working-baseline','created_at'=>gmdate('c'),'actor'=>'migration'],
@@ -439,11 +492,11 @@ final class Store
     /** Single snapshot for public detail/list/related views, never the active working role or draft edges. */
     public function publicIndex():array { return self::projectPublicSnapshot($this->backup()); }
     /** Public-only projection of one already acquired canonical state. No second storage read. */
-    public static function projectPublicSnapshot(array $s):array
+    public static function projectPublicSnapshot(array $s,?int $asOf=null):array
     {
-        $records=keyed($s['records']);$versions=keyed($s['versions']);$public=[];
+        $asOf??=time();$records=keyed($s['records']);$versions=keyed($s['versions']);$public=[];
         foreach ($records as $id=>$row) {
-            $view=self::publicRecord($s,$id,$records,$versions);
+            $view=self::publicRecord($s,$id,$records,$versions,$asOf);
             if ($view!==null) $public[$id]=$view;
         }
         $relations=[];
@@ -454,21 +507,12 @@ final class Store
         }
         return ['records'=>array_values($public),'relations'=>$relations];
     }
-    private static function publicRecord(array $s,int $id,?array $records=null,?array $versions=null):?array
+    private static function publicRecord(array $s,int $id,?array $records=null,?array $versions=null,?int $asOf=null):?array
     {
         $records??=keyed($s['records']);$versions??=keyed($s['versions']);$r=$records[$id]??null;
         if ($r===null||$r['published_version_id']===null) { return null; }
-        $v=$versions[$r['published_version_id']];$f=$v['payload']['fields'];$x=$v['payload']['extensions']??[];
-        $life=$x['editorial_lifecycle']??'';
-        if (($f['status']??null)!=='published'||($x['editorial_trashed']??'')==='1'
-            ||($life!==''&&!in_array($life,['published','approved'],true))) { return null; }
-        $now=time();
-        foreach (['editorial_publish_at','editorial_expires_at'] as $key) {
-            $value=$x[$key]??'';
-            if ($value==='') continue;
-            $time=is_string($value)?strtotime($value):false;
-            if ($time===false||($key==='editorial_publish_at'&&$time>$now)||($key==='editorial_expires_at'&&$time<=$now)) { return null; }
-        }
+        $v=$versions[$r['published_version_id']];$f=$v['payload']['fields'];
+        if (!workflowPublic($v['payload'],$asOf??time())) { return null; }
         // Only explicitly projected public fields and verified locality metadata, never arbitrary attributes.
         $place=placeFacet($f['attributes']['place']??null);
         $f=array_intersect_key($f,array_flip(['role','title','summary','body','format','layout','image','target']));
@@ -478,17 +522,18 @@ final class Store
         return $public;
     }
     public function publicBySlug(string $slug):?array { return self::publicSlugFromSnapshot($this->backup(),$slug); }
-    public static function publicSlugFromSnapshot(array $s,string $slug):?array
+    public static function publicSlugFromSnapshot(array $s,string $slug,?int $asOf=null):?array
     {
-        foreach ($s['records'] as $r) if ($r['canonical_slug']===$slug) {return self::publicRecord($s,$r['id']);}
-        foreach ($s['canonical_aliases'] as $a) if ($a['slug']===$slug) {return self::publicRecord($s,$a['record_id']);}
+        $asOf??=time();
+        foreach ($s['records'] as $r) if ($r['canonical_slug']===$slug) {return self::publicRecord($s,$r['id'],null,null,$asOf);}
+        foreach ($s['canonical_aliases'] as $a) if ($a['slug']===$slug) {return self::publicRecord($s,$a['record_id'],null,null,$asOf);}
         return null;
     }
     /** Internal normalized exact alias/redirect lookup; never exposes a private pin or follows external URLs. */
     public function publicByLegacyRoute(string $route):?array { return self::publicLegacyRouteFromSnapshot($this->backup(),$route); }
-    public static function publicLegacyRouteFromSnapshot(array $s,string $route):?array
+    public static function publicLegacyRouteFromSnapshot(array $s,string $route,?int $asOf=null):?array
     {
-        $aliases=keyed($s['legacy_routes'],'legacy_route');$redirects=[];
+        $asOf??=time();$aliases=keyed($s['legacy_routes'],'legacy_route');$redirects=[];
         foreach ($s['legacy_redirects'] as $r) if (is_string($r['old_path']??null)&&is_string($r['new_path']??null)) $redirects[$r['old_path']]=$r['new_path'];
         $seen=[];
         for ($i=0;$i<12;$i++) {
@@ -496,16 +541,16 @@ final class Store
             if (!str_starts_with($route,'/')) $route='/'.$route;
             $route=explode('#',$route,2)[0];
             if (isset($seen[$route])) return null;$seen[$route]=true;
-            if (isset($aliases[$route])) return self::publicRecord($s,$aliases[$route]['record_id']);
+            if (isset($aliases[$route])) return self::publicRecord($s,$aliases[$route]['record_id'],null,null,$asOf);
             if (!isset($redirects[$route])) return null;$route=$redirects[$route];
         }
         return null;
     }
     public function publicPlaces():array
     {
-        $s=$this->backup();$records=keyed($s['records']);$versions=keyed($s['versions']);$out=[];
+        $s=$this->backup();$records=keyed($s['records']);$versions=keyed($s['versions']);$out=[];$asOf=time();
         foreach ($records as $id=>$row) {
-            $public=self::publicRecord($s,$id,$records,$versions);
+            $public=self::publicRecord($s,$id,$records,$versions,$asOf);
             if ($public!==null&&isset($public['place'])) {
                 $out[]=['id'=>$id,'slug'=>$public['fields']['slug'],'title'=>$public['fields']['title'],
                     'published_version_id'=>$public['published_version_id'],'place'=>$public['place']];
@@ -515,9 +560,9 @@ final class Store
     }
     public function publicRelations(int $id):array
     {
-        $s=$this->backup();$records=keyed($s['records']);$versions=keyed($s['versions']);
-        if (self::publicRecord($s,$id,$records,$versions)===null) return [];
-        return array_values(array_filter($s['relationships'],fn(array $r):bool=>$r['source_id']===$id&&$r['lane']==='published'&&self::publicRecord($s,$r['target_id'],$records,$versions)!==null));
+        $s=$this->backup();$records=keyed($s['records']);$versions=keyed($s['versions']);$asOf=time();
+        if (self::publicRecord($s,$id,$records,$versions,$asOf)===null) return [];
+        return array_values(array_filter($s['relationships'],fn(array $r):bool=>$r['source_id']===$id&&$r['lane']==='published'&&self::publicRecord($s,$r['target_id'],$records,$versions,$asOf)!==null));
     }
     private static function position(array $s,int $id,int $expected):int
     {
@@ -535,6 +580,9 @@ final class Store
     {
         $allowed=['role','title','slug','summary','body','format','layout','image','target','attributes'];
         if (array_diff(array_keys($input),$allowed)!==[]) throw new InvalidArgumentException('Unknown editor field.');
+        if (is_array($input['attributes']??null)&&array_intersect_key($input['attributes'],array_fill_keys(Workflow\FIELDS,true))!==[]) {
+            throw new InvalidArgumentException('Use dedicated editorial workflow metadata, not attributes.');
+        }
         // A field-only change must not erase unrelated type-specific attributes.
         if (isset($input['attributes'])&&is_array($input['attributes'])&&is_array($previous['attributes']??null)) {
             $input['attributes']=array_replace($previous['attributes'],$input['attributes']);
@@ -608,9 +656,9 @@ final class Store
         }
     }
     /** One typed-record editor save for any semantic role; no classic/structured writing methods. */
-    public function saveDraft(?int $id,int $expected,array $input,?array $relations,string $actor):int
+    public function saveDraft(?int $id,int $expected,array $input,?array $relations,string $actor,?array $workflow=null):int
     {
-        return $this->backend->change(function(array &$s)use($id,$expected,$input,$relations,$actor):int{
+        return $this->backend->change(function(array &$s)use($id,$expected,$input,$relations,$actor,$workflow):int{
             if ($id===null) {
                 if ($expected!==0) throw new EditConflictException('Canonical create conflict.');
                 $id=$s['next_record_id']++;$address=slug($input['slug']??null);self::allowedSlug($s,$address,$id);
@@ -622,6 +670,8 @@ final class Store
                 $address=slug($input['slug']??($r['pending_slug']??$r['canonical_slug']));self::allowedSlug($s,$address,$id);
             }
             $payload['fields']=self::fields($input,$payload['fields'],$address);
+            // Old invalid workflow is preserved on unrelated draft edits; an explicit change must fully validate.
+            if ($workflow!==null) $payload=patchWorkflow($payload,$workflow);
             // Legacy payload shape is immutable in the migrated revision; new edits use canonical fields.
             $payload['source_keys']=[];$r['pending_slug']=$address;$r['semantic_role']=$payload['fields']['role'];
             $r['semantic_facets']=self::facets($payload);$r['working_relations_defined']=true;
@@ -635,6 +685,7 @@ final class Store
             $index=self::position($s,$id,$expected);$r=$s['records'][$index];
             $payload=keyed($s['versions'])[$r['working_version_id']]['payload'];
             $address=$r['pending_slug']??$r['canonical_slug'];self::allowedSlug($s,$address,$id);
+            validatedWorkflow($payload);
             $fields=self::fields([], $payload['fields'],$address);placeFacet($fields['attributes']['place']??null,true);
             $fields['status']='published';$payload['fields']=$fields;$payload['source_keys']=[];
             // Explicit publication overrides a legacy draft/withdrawal/trash state, never silently schedules it.
