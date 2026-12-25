@@ -128,3 +128,10 @@ wird nicht überschrieben; eine veraltete Bearbeitungsseite kann eine neuere
 Änderung nicht unbemerkt ersetzen. Installationen mit einem vorhandenen
 Gestaltungsadapter verwenden weiter ihre bisherige private Einstellungsdatei.
 Diese Konfiguration separat vom Inhaltsbackup sichern.
+
+
+### Erweiterte Expert-Einstellungen
+
+Fließtext und Überschriften können getrennte, lokale Systemschriftfamilien erhalten; es werden keine externen Schriftdateien geladen. Bestehende Formulare und gespeicherte Einstellungen ohne `heading_font` behalten den bisherigen Wert bzw. verwenden standardmäßig die Fließtext-Schrift. Größen, Kopfbereich, Menü, mobile Navigation, Inhaltsraster und Fußzeilenaufbau sind typisiert und werden im gemeinsamen Renderer ausgegeben. Ein Burger-Menü blendet die normale Linkleiste nur bei vorhandener alternativer Navigation aus. Der ältere Wert `mobile_menu=hidden` bleibt kompatibel: er blendet das Aufklappmenü aus, lässt aber die normalen Navigationslinks sichtbar. Die Layoutausgabe verwendet neutrale Selektoren; Projektadapter können `data-cms-layout-section` an eigenen optionalen Bereichen ergänzen. Inhalte, Datenbank und individuelle Site-Konfiguration sind kein Bestandteil dieses Core-Abgleichs.
+
+Abnahme: `tests/design-expert-model.php` prüft alte Formulare, ungültige Werte und sichere CSS-Ausgabe; `tests/design-site-presets-browser.py` prüft die gespeicherte Typografie und erreichbare Navigation auf Desktop und Mobilgeräten ohne JavaScript.
