@@ -33,7 +33,11 @@ function exportStaticMedia(int $id, string $variant): void
     require_once __DIR__ . '/../app/starter.php';
     $store = starterStorage();
     $item = \HybridCms\Media\publicItem($store, $id);
-    $file = $item === null ? null : \HybridCms\Media\fileFor($store, $item, $variant, false);
+    // Refuse unsupported types before opening their bytes, including audio.
+    if ($item === null || !in_array($item['mimeType'], ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf'], true)) {
+        exit(4);
+    }
+    $file = \HybridCms\Media\fileFor($store, $item, $variant, false);
     if ($file === null) { exit(4); }
     // Preserve only public, static-safe image responses and PDFs in this increment.
     if (!in_array($file['mimeType'], ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf'], true)) {

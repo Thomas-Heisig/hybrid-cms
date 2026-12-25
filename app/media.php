@@ -1416,6 +1416,10 @@ function fileLinkMarkup(int $id, string $label, bool $pdfOnly = false): string
         return '<a href="' . \h('https://www.youtube.com/watch?v=' . $item['youtubeId']) . '">' . \h($label) . '</a>';
     }
     if (str_starts_with($item['mimeType'], 'audio/')) {
+        if (getenv('CMS_STATIC_EXPORT') === '1') {
+            return '<span class="media-audio-offline">' . \h($label)
+                . ' <span class="static-export-note">Audio nur auf der Website verfügbar.</span></span>';
+        }
         $playUrl = url($id);
         return '<span class="media-audio"><span class="media-audio-label">' . \h($label) .
             '</span> <audio controls preload="none" aria-label="' . \h('Audio abspielen: ' . $label) .
