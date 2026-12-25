@@ -1,0 +1,42 @@
+name: Git sync owner admin and scheduled worker
+on:
+  pull_request:
+    paths:
+      - app/git-sync*.php
+      - app/admin-git-sync.php
+      - app/admin-workspace.php
+      - bin/git-sync.php
+      - public/admin.php
+      - tests/git-sync-admin.py
+      - .github/workflows/git-sync-admin.yml
+  push:
+    branches:
+      - dot/git-sync-admin
+permissions:
+  contents: read
+jobs:
+  owner-worker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        storage: [json,sqlite]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: fileinfo, dom, mbstring, pdo_sqlite, zip, gd
+          coverage: none
+      - run: |
+          set -euo pipefail
+          php -l app/git-sync-jobs.php
+          php -l app/admin-git-sync.php
+          php -l public/admin.php
+          php -l bin/git-sync.php
+          mkdir -p "$RUNNER_TEMP/fixture/var"
+          cp -R app public config bin tests "$RUNNER_TEMP/fixture/"
+          cd "$RUNNER_TEMP/fixture"
+          python3 tests/git-sync-admin.py ${{ matrix.storage }}
