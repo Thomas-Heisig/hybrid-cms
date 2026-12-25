@@ -31,8 +31,29 @@ function zipBackupTotalLimit(): int
 
 function zipBackupEntryLimit(): int
 {
-    // Do not increase the standard/32-bit archive limit or any aggregate quota.
-    return max(ZIP_BACKUP_MAX_ENTRY_BYTES, \HybridCms\Media\uploadLimit());
+    // The current core exposes profile-aware upload limits. A legacy site
+    // media implementation retains its existing bound, not an unbounded
+    // compatibility default. Aggregate ZIP/library quotas still apply.
+    $mediaLimit = function_exists('HybridCms\\Media\\uploadLimit')
+        ? \HybridCms\Media\uploadLimit() : \HybridCms\Media\MAX_UPLOAD_BYTES;
+    return max(ZIP_BACKUP_MAX_ENTRY_BYTES, $mediaLimit);
+}
+
+function assertZipMediaReadBudget(int $bytes): void
+{
+    // Do not read an oversized file into memory before checking its length.
+    // The newer media core owns the large-transfer policy; for older sites
+    // use the same finite memory budget, never a permissive fallback.
+    if ($bytes <= 8 * 1024 * 1024) { return; }
+    if (function_exists('HybridCms\\Media\\assertLargeTransferMemory')) {
+        \HybridCms\Media\assertLargeTransferMemory($bytes);
+        return;
+    }
+    $limit = \HybridCms\Media\configuredMemoryLimit();
+    if ($limit === null || $limit < 512 * 1024 * 1024 ||
+        $limit - memory_get_usage(true) < 2 * $bytes + 64 * 1024 * 1024) {
+        throw new BackupFileException('Für große Mediendateien ist ein endliches PHP-memory_limit von mindestens 512 MiB und genügend freier Arbeitsspeicher erforderlich.');
+    }
 }
 
 function ensureZipDiskSpace(int $bytes): void
@@ -98,13 +119,13 @@ function createZipBackup(\StarterStorage $store): string
                     if ($size < 1 || $size > zipBackupEntryLimit()) {
                         throw new BackupFileException('Eine Mediendatei überschreitet das ZIP-Einzeldateilimit.');
                     }
-                    if ($path === $item['path'] && !str_starts_with($item['mimeType'], 'image/')) {
-                        \HybridCms\Media\assertLargeTransferMemory($size);
-                    }
-                    $bytes = $store->readMediaFile($path);
-                    if (strlen($bytes) !== $size ||
-                        $totalBytes > \HybridCms\Media\libraryLimit() - $size ||
+                    if ($totalBytes > \HybridCms\Media\libraryLimit() - $size ||
                         $totalBytes + $size + strlen($backupJson) > zipBackupTotalLimit()) {
+                        throw new BackupFileException('CMS-09-Dateien überschreiten das ZIP-Backup-Limit.');
+                    }
+                    assertZipMediaReadBudget($size);
+                    $bytes = $store->readMediaFile($path);
+                    if (strlen($bytes) !== $size) {
                         throw new BackupFileException('CMS-09-Dateien überschreiten das ZIP-Backup-Limit.');
                     }
                     // ZipArchive holds addFromString payloads until close; spool each bounded file to disk instead.

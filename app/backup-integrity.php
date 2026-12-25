@@ -7,6 +7,9 @@ require_once __DIR__ . '/versions.php';
 require_once __DIR__ . '/redirects.php';
 
 const BACKUP_INVALID_RESTORE = 'Ein vollständiges, unverändertes Backup der Quellinstallation verwenden.';
+// These native editorial objects are not row lists. They may contain full
+// draft/revision material and therefore never belong to a partial export.
+const BACKUP_FULL_ONLY_EDITORIAL_OBJECTS = ['editorial_model','unified_content','unified_migration'];
 
 function backupId(mixed $value): ?int
 {
@@ -109,6 +112,10 @@ function validateBackupHistory(array $content, array $ids, array $versions, arra
 function canonicalBackupData(array $data): array
 {
     foreach ($data as $name => &$rows) {
+        if (in_array($name, BACKUP_FULL_ONLY_EDITORIAL_OBJECTS, true)) {
+            if (is_array($rows)) { ksort($rows); }
+            continue;
+        }
         if ($name === 'media_state') {
             $rows['items'] = array_values($rows['items'] ?? []);
             usort($rows['items'], static fn(array $a, array $b): int => $a['id'] <=> $b['id']);
@@ -164,10 +171,30 @@ function canonicalBackupData(array $data): array
     return $data;
 }
 
+/** A full-only native object cannot be smuggled into a partial import. */
+function backupEditorialObjectKeys(mixed $data): array
+{
+    return is_array($data)
+        ? array_values(array_intersect(BACKUP_FULL_ONLY_EDITORIAL_OBJECTS, array_keys($data))) : [];
+}
+
+function validateFullOnlyEditorialScope(array $backup, array &$problems): void
+{
+    if (backupEditorialObjectKeys($backup['data'] ?? null) === []) { return; }
+    $scope = $backup['scope'] ?? null;
+    $full = array_fill_keys(['contents','drafts','versions','relations','redirects','settings'], true);
+    if (!is_array($scope) || count($scope) !== count($full) || array_diff_key($full, $scope) !== [] ||
+        array_values($scope) !== array_fill(0, count($full), true)) {
+        addBackupProblem($problems, 'Vollständige redaktionelle Zusatzdaten in einem Teilbackup sind nicht zulässig.',
+            BACKUP_INVALID_RESTORE);
+    }
+}
+
 function selectBackupData(array $data, array $scope): array
 {
     if (in_array(false, $scope, true)) {
         unset($data['plugin_state'], $data['calculator_state']);
+        foreach (BACKUP_FULL_ONLY_EDITORIAL_OBJECTS as $name) { unset($data[$name]); }
     }
     if (!$scope['contents']) {
         $data['content'] = $data['versions'] = $data['working_drafts'] = [];
