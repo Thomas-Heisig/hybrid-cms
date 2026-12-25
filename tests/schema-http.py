@@ -542,6 +542,28 @@ def main() -> None:
         run_server(site, dict(env, CMS_PUBLIC_BASE_URL="http://bad.example.test/"), no_metadata)
         identity.unlink()
 
+        # The same adapter decides whether a registered public route is
+        # linked in navigation and in search-engine inventories. Published
+        # records and all other routes remain untouched.
+        hidden = {"topics.php", "structured.php?type=chapter",
+                  "index.php?seite=oeffentlich", "structured.php?slug=oeffentliches-kapitel"}
+        def sitemap_set(base, _home, _headers):
+            status, xml, _ = request(base, "/sitemap.xml")
+            assert status == 200
+            return json.dumps(sorted(node.text for node in ElementTree.fromstring(xml).findall(
+                "{http://www.sitemaps.org/schemas/sitemap/0.9}url/{http://www.sitemaps.org/schemas/sitemap/0.9}loc")))
+        baseline = set(json.loads(run_server(site, dict(env, CMS_PUBLIC_BASE_URL=BASE), sitemap_set)))
+        identity.write_text("""<?php
+function hybridCmsSitePublicRouteHrefVisible(string $href, StarterStorage $store): bool {
+    return !in_array($href, ['topics.php','structured.php?type=chapter',
+        'index.php?seite=oeffentlich','structured.php?slug=oeffentliches-kapitel'], true);
+}
+""", encoding="utf-8")
+        filtered = set(json.loads(run_server(site, dict(env, CMS_PUBLIC_BASE_URL=BASE), sitemap_set)))
+        assert filtered == baseline - {BASE + path for path in hidden}, (baseline, filtered)
+        assert BASE + "index.php?seite=entwurf" not in filtered
+        identity.unlink()
+
         asset_dir = site / "public" / "assets"
         asset_dir.mkdir()
         style = asset_dir / "site.css"
