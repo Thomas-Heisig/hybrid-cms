@@ -16,4 +16,4 @@ Die Werkstatt verwendet HTTPS-Sitzung, CSRF, Honeypot, MIME-/Größenprüfung, n
 
 ## Abnahme
 
-`python3 tests/workshop-http.py` startet eine getrennte Loopback-Testinstanz und prüft aufgabenbezogene Einsendung, CSRF, Dateityp, private Eigentümerdownloads, ZIP, Statuswechsel und Löschung. Die tatsächliche Hostinstallation ist separat abzunehmen.
+`python3 tests/workshop-http.py sqlite` bzw. `python3 tests/workshop-http.py json` startet eine getrennte Loopback-Testinstanz und prüft aufgabenbezogene Einsendung, CSRF, Dateityp, private Eigentümerdownloads, ZIP, Statuswechsel und Löschung. Die tatsächliche Hostinstallation ist separat abzunehmen.

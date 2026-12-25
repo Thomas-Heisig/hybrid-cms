@@ -11,6 +11,9 @@ jobs:
   workshop:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    strategy:
+      matrix:
+        backend: [sqlite, json]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -24,4 +27,4 @@ jobs:
           php -l app/workshop.php
           php -l public/workshop.php
           php -l public/admin-workshop.php
-          python3 tests/workshop-http.py
+          python3 tests/workshop-http.py ${{ matrix.backend }}

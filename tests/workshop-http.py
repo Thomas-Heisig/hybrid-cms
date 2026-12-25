@@ -3,6 +3,8 @@
 from contextlib import contextmanager
 from http.cookiejar import CookieJar
 import io
+import base64
+import sys
 import json
 import os
 from pathlib import Path
@@ -69,9 +71,11 @@ def run():
         env = os.environ.copy()
         for key in ("SITE_DB_PATH","CMS_DB_HOST","CMS_DB_PORT","CMS_DB_NAME","CMS_DB_USER","CMS_DB_PASSWORD","CMS_STORAGE_BACKEND"):
             env.pop(key,None)
+        backend = sys.argv[1] if len(sys.argv) > 1 else 'sqlite'
+        assert backend in ('sqlite','json')
         seed = r"""
 require 'app/starter.php';
-starterSetup('Workshop fixture','sqlite');
+starterSetup('Workshop fixture', $argv[1]);
 $store=starterStorage();
 $store->setPassword(password_hash('workshop-fixture-password', PASSWORD_DEFAULT));
 $page=['title'=>'Werkstatt','slug'=>'workshop-fixture','excerpt'=>'Recherche','body'=>'Mitmachen','type'=>'page','status'=>'draft'];
@@ -79,7 +83,7 @@ $id=$store->save(0,1,$page);
 $page['status']='published';
 $store->save($id,1,$page);
 """
-        result = subprocess.run(["php","-r",seed],cwd=root,env=env,capture_output=True,timeout=30)
+        result = subprocess.run(["php","-r",seed,backend],cwd=root,env=env,capture_output=True,timeout=30)
         assert result.returncode == 0, result.stderr.decode()
         with socket.socket() as sock:
             sock.bind(("127.0.0.1",0))
@@ -135,6 +139,13 @@ $store->save($id,1,$page);
                 with zipfile.ZipFile(io.BytesIO(bundle[2])) as zip:
                     assert json.loads(zip.read("einsendung.json"))["task"]["id"] == "test-1"
                     assert zip.read("original.txt.quarantaene") == SECRET.encode()
+                pixel=base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf5sAAAAASUVORK5CYII=")
+                assert req("/workshop.php",dict(fields,source="Eigene Testaufnahme, Datum bekannt",rights="own"),("foto.png",pixel))[0] == 303
+                photo_state=json.loads((root/"var/workshop-inbox.json").read_text())
+                photo=photo_state["entries"][1]
+                assert photo["file"]["mime"] == "image/png"
+                assert adm(f"/admin-workshop.php?download=file&id={photo['id']}")[2] == pixel
+                assert adm("/admin-workshop.php",{"action":"delete","csrf":csrf(admin),"id":photo["id"],"confirm":"1"})[0] == 303
                 status={"action":"status","csrf":csrf(admin),"task":"test-1","status":"done"}
                 assert adm("/admin-workshop.php",status)[0] == 303
                 assert b"Erledigt" in req("/workshop.php?aufgabe=test-1")[2]
