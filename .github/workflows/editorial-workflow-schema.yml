@@ -1,0 +1,31 @@
+name: Editorial workflow schema
+on:
+  push:
+    paths:
+      - 'app/editorial-workflow-schema.php'
+      - 'tests/editorial-workflow-schema.php'
+      - '.github/workflows/editorial-workflow-schema.yml'
+  pull_request:
+    paths:
+      - 'app/editorial-workflow-schema.php'
+      - 'tests/editorial-workflow-schema.php'
+      - '.github/workflows/editorial-workflow-schema.yml'
+permissions:
+  contents: read
+jobs:
+  schema:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring
+          coverage: none
+      - run: |
+          php -l app/editorial-workflow-schema.php
+          php -l tests/editorial-workflow-schema.php
+          php tests/editorial-workflow-schema.php
