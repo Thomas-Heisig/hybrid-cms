@@ -37,6 +37,20 @@ foreach ([[true, 'GET', '/admin.php'], [false, 'POST', '/index.php'], [false, 'G
     Snapshot::read('test.null', $loader, $first);
 }
 requirePublicRead($loads === 9, 'Unscoped reads must stay fresh');
+// The read-only audit is a separate, bounded scope even in CLI/admin. It
+// must reuse negative and positive lookups and clear them on every exit.
+Snapshot::duringPublicAudit(static function() use ($loader,$first): void {
+    requirePublicRead(Snapshot::enabled(), 'Read-only audit did not establish its scope');
+    for ($i=0;$i<300;$i++) { Snapshot::read('test.null',$loader,$first); }
+});
+requirePublicRead($loads===10 && !Snapshot::enabled(), 'Audit scope leaked or did not reuse reads');
+try {
+    Snapshot::duringPublicAudit(static function(): never { throw new RuntimeException('fixture'); });
+} catch (RuntimeException) {}
+requirePublicRead(!Snapshot::enabled(), 'Exceptional audit left a cache active');
+Snapshot::read('test.null',$loader,$first);
+requirePublicRead($loads===11, 'Read after audit must reload');
+
 
 $store = starterStorage();
 $classic = ['type'=>'page','status'=>'published','slug'=>'performance-public','title'=>'Public page',
