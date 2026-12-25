@@ -57,7 +57,9 @@ foreach(['json','sqlite'] as $driver) {
     $unassigned=$s->saveDraft(null,0,role('page','free','Free',''),[['target_id'=>$topic,'relation'=>'references']],'editor');
     $collection=$s->saveDraft(null,0,role('collection','collection-one','Collection',''),[],'editor');
     $secret=$s->saveDraft(null,0,role('post','secret','Secret',''),[['target_id'=>$topic,'relation'=>'belongsTo']],'editor');
-    foreach([$category,$content,$unassigned,$collection] as $id)$s->publish($id,$s->editor($id)['record']['edit_version'],'editor');
+    $otherRoles=[];
+    foreach(['service','reference','chapter','navigation'] as $role)$otherRoles[]=$s->saveDraft(null,0,role($role,'virtual-'.$role,$role,''),[],'editor');
+    foreach([$category,$content,$unassigned,$collection,...$otherRoles] as $id)$s->publish($id,$s->editor($id)['record']['edit_version'],'editor');
     // Topic -> category is a hierarchy; category members include the child topic, not vice versa.
     $s->saveDraft($topic,$s->editor($topic)['record']['edit_version'],[],[['target_id'=>$category,'relation'=>'belongsTo']],'editor');
     $s->publish($topic,$s->editor($topic)['record']['edit_version'],'editor');
@@ -68,6 +70,7 @@ foreach(['json','sqlite'] as $driver) {
     check(in_array($unassigned,setIds($v['virtual']['/topics.php?view=unassigned']['items']),true),'unassigned ignores non-taxonomy relation');
     check(!in_array($content,setIds($v['virtual']['/topics.php?view=unassigned']['items']),true),'assigned hidden from virtual');
     check(!in_array($secret,setIds($v['virtual']['/topics.php?view=all']['items']),true),'private never virtual');
+    foreach($otherRoles as $id)check(in_array($id,setIds($v['virtual']['/topics.php?view=all']['items']),true),'neutral built-in published role present');
     $custom=new TaxonomyFacade($s,new SyntheticPolicy());$cv=$custom->view();
     check(in_array($collection,setIds($cv['taxonomy']),true),'optional policy adds existing role to taxonomy');
     check(!in_array(1,setIds($cv['virtual']['/topics.php?bucket=content']['items']),true),'policy excludes public opt-out without reading private draft');

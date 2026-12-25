@@ -28,7 +28,7 @@ interface TaxonomyPolicy
 class DefaultTaxonomyPolicy implements TaxonomyPolicy
 {
     public function taxonomyRoles():array{return ['topic','category'];}
-    public function virtualContentRoles():array{return ['page','post','project','place','chronology','source','collection'];}
+    public function virtualContentRoles():array{return ['page','post','project','place','chronology','source','collection','service','reference','chapter','navigation'];}
     public function virtualRoutes():array{return [
         '/topics.php?view=unassigned'=>['kind'=>'unassigned','title'=>'Nicht zugeordnete Inhalte'],
         '/topics.php?view=all'=>['kind'=>'all','title'=>'Alle Inhalte'],
