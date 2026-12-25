@@ -1597,7 +1597,9 @@ function restoreFilesFromDirectory(
                 if (!is_int($size) || $size < 1 || $total > $limit - $size) {
                     throw new InvalidArgumentException('CMS-09-ZIP überschreitet das Medienlimit.');
                 }
-                if ($allowIdenticalExisting || ($relative === $item['path'] && !str_starts_with($item['mimeType'], 'image/'))) {
+                if ($allowIdenticalExisting) {
+                    \HybridCms\Backup\assertZipMediaReadBudget($size);
+                } elseif ($relative === $item['path'] && !str_starts_with($item['mimeType'], 'image/')) {
                     assertLargeTransferMemory($size);
                 }
                 $bytes = file_get_contents($sourcePath);

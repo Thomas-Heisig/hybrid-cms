@@ -20,20 +20,20 @@ def fixture(root,name,driver):
     run(path,"php","bin/setup.php","GitApplyFixture",driver)
     return path
 def export(site,dest):
-    archive=Path(php(site,r"require 'app/starter.php';require 'app/backup-zip.php';echo HybridCms\Backup\createZipBackup(starterStorage());"))
+    archive=Path(php(site,r"require_once 'app/starter.php';require_once 'app/backup-zip.php';echo HybridCms\Backup\createZipBackup(starterStorage());"))
     shutil.copyfile(archive,dest);archive.unlink()
     return cli(site,"fingerprint-zip",dest)
 def import_empty(site,archive):
-    php(site,r"require 'app/starter.php';require 'app/backup-zip.php';HybridCms\Backup\importZipBackup(starterStorage(),$argv[1],false);","--",str(archive))
+    php(site,r"require_once 'app/starter.php';require_once 'app/backup-zip.php';HybridCms\Backup\importZipBackup(starterStorage(),$argv[1],false);","--",str(archive))
 def assert_fingerprint(site,expected,temp):
     assert export(site,temp)["fingerprint"]==expected
 with tempfile.TemporaryDirectory(prefix="git-apply-fixture-") as work:
     root=Path(work);host=fixture(root,"host",DRIVER);git=fixture(root,"git",OTHER);proof_site=fixture(root,"restore",DRIVER)
     run(host,"php","bin/set-password.php",input="Synthetic-apply-owner-123456\nSynthetic-apply-owner-123456\n")
-    password_version=php(host,"require 'app/starter.php';echo starterStorage()->passwordVersion();")
+    password_version=php(host,"require_once 'app/starter.php';echo starterStorage()->passwordVersion();")
     (host/"var/private-inbox-sentinel.txt").write_text("PRIVATE_INBOX_FIXTURE")
     php(host,r"""
-require 'app/starter.php';require 'app/media.php';$s=starterStorage();
+require_once 'app/starter.php';require_once 'app/media.php';$s=starterStorage();
 $s->save(0,0,['title'=>'Fixture','slug'=>'fixture','excerpt'=>'Fixture','body'=>'First','type'=>'page','status'=>'published','body_format'=>'plain']);
 foreach([1,2] as $n){
  $image=imagecreatetruecolor(20,20);imagefilledrectangle($image,0,0,19,19,imagecolorallocate($image,50*$n,100,130));
@@ -42,14 +42,14 @@ foreach([1,2] as $n){
 }
 """)
     baseline_zip=root/"baseline.zip";base_info=export(host,baseline_zip);fingerprint=base_info["fingerprint"]
-    php(host,r"""require 'app/starter.php';require 'app/git-sync-jobs.php';HybridCms\GitSync\queueJob('baseline',['confirmed'=>'1','baseline_commit'=>$argv[1],'baseline_fingerprint'=>$argv[2],'program_commit'=>$argv[3]]);""","--",BASE,fingerprint,PROGRAM)
+    php(host,r"""require_once 'app/starter.php';require_once 'app/git-sync-jobs.php';HybridCms\GitSync\queueJob('baseline',['confirmed'=>'1','baseline_commit'=>$argv[1],'baseline_fingerprint'=>$argv[2],'program_commit'=>$argv[3]]);""","--",BASE,fingerprint,PROGRAM)
     assert cli(host,"work")["status"]=="ready"
     state=cli(host,"status");current=state["current"]
     pointer=json.loads((host/"var/git-sync-outbox/current.json").read_text())
     import_empty(git,baseline_zip)
     assert_fingerprint(git,fingerprint,root/"cross-driver.zip")
     php(git,r"""
-require 'app/starter.php';require 'app/media.php';$s=starterStorage();$p=$s->editorPage(1);
+require_once 'app/starter.php';require_once 'app/media.php';$s=starterStorage();$p=$s->editorPage(1);
 $s->save(1,(int)$p['version'],array_replace($p,['body'=>'Git edition','status'=>'published']));
 $state=HybridCms\Media\state($s);$item=$state['items'][1];
 HybridCms\Media\update($s,['revision'=>$state['revision'],'media_id'=>$item['id'],'media_version'=>$item['version']],'delete-media');
@@ -79,7 +79,7 @@ HybridCms\Media\storeBytes($s,$png,'new.png',['revision'=>$state['revision'],'al
     with zipfile.ZipFile(incoming) as z:
         manifest=json.loads(z.read("manifest.json"))
         new_path=next(x["path"] for x in manifest["files"] if x["path"].startswith("media/"+"3"*32+"/"))
-    php(host,r"require 'app/starter.php';starterStorage()->writeMediaFile($argv[1],'collision');","--",new_path)
+    php(host,r"require_once 'app/starter.php';starterStorage()->writeMediaFile($argv[1],'collision');","--",new_path)
     collision=stage()
     assert collision["status"]=="planned"
     cli(host,"apply-git-plan",collision["id"],collision["confirmation"],"--maintenance-owner-verified",expected=1)
@@ -87,7 +87,7 @@ HybridCms\Media\storeBytes($s,$png,'new.png',['revision'=>$state['revision'],'al
     assert (host/"var"/new_path).read_bytes()==b"collision"
     failed_plan=host/"var/git-sync-apply"/collision["id"]
     assert (failed_plan/"rollback.zip").is_file()
-    php(host,r"require 'app/starter.php';starterStorage()->deleteMediaFile($argv[1]);","--",new_path)
+    php(host,r"require_once 'app/starter.php';starterStorage()->deleteMediaFile($argv[1]);","--",new_path)
     plan=stage()
     assert_fingerprint(host,fingerprint,root/"pre-apply.zip")
     cli(host,"apply-git-plan",plan["id"],plan["confirmation"],expected=1)
@@ -102,16 +102,16 @@ HybridCms\Media\storeBytes($s,$png,'new.png',['revision'=>$state['revision'],'al
     assert rolled["status"]=="rolled_back" and rolled["fingerprint"]==fingerprint
     assert_fingerprint(host,fingerprint,root/"post-rollback.zip")
     assert cli(host,"status")["baseline"]["commit"]==BASE
-    assert php(host,"require 'app/starter.php';echo starterStorage()->passwordVersion();")==password_version
+    assert php(host,"require_once 'app/starter.php';echo starterStorage()->passwordVersion();")==password_version
     assert (host/"var/private-inbox-sentinel.txt").read_text()=="PRIVATE_INBOX_FIXTURE"
     assert (failed_plan/"rollback.zip").is_file(),"Failed proof retained"
     stale=stage()
-    php(host,r"require 'app/starter.php';$s=starterStorage();$p=$s->editorPage(1);$s->save(1,(int)$p['version'],array_replace($p,['body'=>'Concurrent editorial change','status'=>'published']));")
+    php(host,r"require_once 'app/starter.php';$s=starterStorage();$p=$s->editorPage(1);$s->save(1,(int)$p['version'],array_replace($p,['body'=>'Concurrent editorial change','status'=>'published']));")
     cli(host,"apply-git-plan",stale["id"],stale["confirmation"],"--maintenance-owner-verified",expected=1)
-    assert php(host,"require 'app/starter.php';echo starterStorage()->publicPage('fixture')['body'];")=="Concurrent editorial change"
+    assert php(host,"require_once 'app/starter.php';echo starterStorage()->publicPage('fixture')['body'];")=="Concurrent editorial change"
     # Same native path with different digest cannot be approved even before staging.
     php(host,r"""
-require 'app/git-sync-apply.php';
+require_once 'app/git-sync-apply.php';
 $old=['backup'=>['schema_version'=>3,'settings'=>['site_name'=>'a'],'data'=>[]],'files'=>[['path'=>'x','sha256'=>'a','size'=>1]]];
 $new=$old;$new['files'][0]['sha256']='b';
 try{HybridCms\GitSync\checkCompatibleNative($old,$new);throw new LogicException('Collision accepted');}catch(RuntimeException $e){if($e instanceof LogicException)throw $e;}

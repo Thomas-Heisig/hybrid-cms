@@ -40,7 +40,7 @@ function captureCurrent(\StarterStorage $store): array
         $current=$exact['backup'];$current['data']=$after;$current['settings']=['site_name'=>$store->name()];
         demand(hash_equals($exact['info']['fingerprint'],canonical($current,$exact['files'])),'Aktueller Quellstand nicht bestätigt.');
         foreach($exact['files'] as $file){
-            \HybridCms\Media\assertLargeTransferMemory($file['size']);
+            \HybridCms\Backup\assertZipMediaReadBudget($file['size']);
             $bytes=$store->readMediaFile($file['path']);
             demand(strlen($bytes)===$file['size']&&hash_equals($file['sha256'],hash('sha256',$bytes)),
                 'Aktuelle Mediendatei wurde verändert.');
