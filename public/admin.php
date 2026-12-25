@@ -131,7 +131,7 @@ try {
                 $error = 'Die Redaktion muss zunächst eingerichtet werden.';
             } elseif ($result === 'accepted') {
                 session_regenerate_id(true);
-                $_SESSION = ['admin'=>true,'last_activity'=>time(),'password_version'=>$version];
+                $_SESSION = ['admin'=>true,'last_activity'=>time(),'password_version'=>$version,'installation'=>starterInstallationId()];
                 redirect('admin.php');
             } else {
                 $error = 'Anmeldung fehlgeschlagen.';

@@ -3091,13 +3091,25 @@ function starterStorage(): StarterStorage
     return $instance;
 }
 
-function createStarterStorage(): StarterStorage
+function starterStorageConfig(): array
 {
     $config = starterReadJson(starterPrivateFile('storage.json'),4096);
     $installation = $config['installation'] ?? '';
     if (($config['schema'] ?? null) !== 1 || !is_string($installation) || !preg_match('/\A[a-f0-9]{32}\z/D',$installation)) {
         throw new StorageException('Speicher-Konfiguration ungültig.');
     }
+    return $config;
+}
+
+function starterInstallationId(): string
+{
+    return starterStorageConfig()['installation'];
+}
+
+function createStarterStorage(): StarterStorage
+{
+    $config = starterStorageConfig();
+    $installation = $config['installation'];
     $driver = $config['driver'] ?? null;
     if ($driver === 'mysql') {
         $target = starterMysqlTarget();
