@@ -15,7 +15,8 @@ einer fehlerhaft konfigurierten Prüfinstallation.
   desselben Datensatzes: Beitrag, Seite, Thema, Kategorie, Ort, Chronik,
   Quelle, Sammlung/Übersicht, Navigation, Projekt, Leistung, Referenz, Kapitel.
 - Such- und Rollenfilter, neue Inhalte, gemeinsamer Text-/Titel-/Adresseditor
-  sowie zugeordnete globale Inhaltsbeziehungen, gespeicherte öffentliche
+  sowie ein gemeinsames durchsuchbares Feld für globale Inhaltsbeziehungen,
+  gespeicherte öffentliche
   Fassung und Versionsübersicht.
 - Entwurf speichern, gespeicherte Fassung ausdrücklich veröffentlichen,
   Veröffentlichung zurückziehen; veraltete Bearbeitungen erhalten HTTP 409.
@@ -57,6 +58,9 @@ Er prüft die normale native Redaktion ohne Schalter, fehlerhaften
 Prüfmodus ohne Router, Anmeldung/CSRF, alte URLs, Entwurfs-/Publikationsgrenze,
 Rollen und Beziehungen, Versionskonflikt, Rückzug, Abmeldung und
 Sperre alter Writer. Danach müssen beide nativen Inhaltsspeicher leer sein.
+Anschließend werden ausschließlich im temporären Test ein falscher Marker
+und ein absichtlich angelegter Legacy-Datensatz nachgewiesen: beide
+Konstellationen müssen vor jedem redaktionellen Zugriff HTTP 503 liefern.
 
 ## Vor produktiver Migration weiterhin offen
 

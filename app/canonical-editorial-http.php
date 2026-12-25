@@ -48,10 +48,10 @@ function canonicalHttpShell(string $title,bool $admin):void
 {
     $asset=$admin?'assets/admin.css':'assets/public.css';
     echo '<!doctype html><html lang="de"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-        .'<title>'.h($title).'</title><link rel="stylesheet" href="'.h($asset).'"></head><body>'
+        .'<title>'.h($title).'</title><link rel="stylesheet" href="'.h($asset).'"></head><body'.($admin?' class="admin-body"':'').'>'
         .'<a href="#main">Zum Inhalt springen</a><header><nav aria-label="Prüfbereich"><a href="index.php">Öffentliche Vorschau</a>';
     if ($admin) echo ' · <a href="admin.php?bereich=inhalte">Alle Inhalte</a>';
-    echo '</nav></header><main id="main"><p>Isolierte Prüfinstallation · keine produktive Umschaltung</p><h1>'.h($title).'</h1>';
+    echo '</nav></header><main id="main"'.($admin?' class="admin-main"':'').'><p>Isolierte Prüfinstallation · keine produktive Umschaltung</p><h1>'.h($title).'</h1>';
 }
 
 function canonicalHttpEnd():never
@@ -131,9 +131,9 @@ function canonicalHttpAdmin(StarterStorage $native,bool $authenticated):never
         }
         canonicalHttpShell('Redaktion anmelden',true);
         if ($error!=='') echo '<p role="alert">'.h($error).'</p>';
-        echo '<form method="post" action="admin.php">';
+        echo '<form class="admin-form" method="post" action="admin.php">';
         starter_action('login');
-        echo '<label>Administrator-Passwort <input type="password" name="password" autocomplete="current-password" required></label><button>Anmelden</button></form>';
+        echo '<label class="admin-field">Administrator-Passwort <input type="password" name="password" autocomplete="current-password" required></label><button class="admin-button">Anmelden</button></form>';
         canonicalHttpEnd();
     }
     if ($post) {
@@ -176,7 +176,7 @@ function canonicalHttpRenderEditor(EditorialFacade $api,string $error):never
     }
     if ($notFound) {http_response_code(404);exit('Inhalt nicht gefunden.');}
     canonicalHttpShell('Alle Inhalte',true);
-    echo '<form method="post" action="admin.php">';starter_action('logout');echo '<button>Abmelden</button></form>';
+    echo '<form class="admin-form" method="post" action="admin.php">';starter_action('logout');echo '<button class="admin-button">Abmelden</button></form>';
     if ($error!=='') echo '<p role="alert">'.h($error).'</p><p><a href="admin.php?bereich=inhalte">Aktuelle Liste öffnen</a></p>';
     $all=$api->editorList();
     $roles=['post','page','topic','category','place','chronology','source','collection','navigation','project','service','reference','chapter'];
@@ -185,13 +185,14 @@ function canonicalHttpRenderEditor(EditorialFacade $api,string $error):never
     foreach($all as $row) if (!in_array($row['role'],$roles,true)) $roles[]=$row['role'];
     $query=is_string($_GET['q']??null)?$_GET['q']:'';
     $facet=is_string($_GET['rolle']??null)&&$_GET['rolle']!==''?$_GET['rolle']:null;
-    echo '<section><h2>Inhaltsübersicht</h2><form method="get" action="admin.php"><input type="hidden" name="bereich" value="inhalte">'
-        .'<label>Suche <input name="q" value="'.h($query).'"></label><label>Rolle <select name="rolle"><option value="">Alle</option>';
+    echo '<section class="admin-card admin-card-body"><h2>Inhaltsübersicht</h2><form class="admin-form" method="get" action="admin.php"><input type="hidden" name="bereich" value="inhalte">'
+        .'<label class="admin-field">Suche <input name="q" value="'.h($query).'"></label><label class="admin-field">Rolle <select name="rolle"><option value="">Alle</option>';
     foreach($roles as $role) echo '<option value="'.h($role).'"'.($facet===$role?' selected':'').'>'.h($labels[$role]??$role).'</option>';
-    echo '</select></label><button>Filtern</button></form><a href="admin.php?bereich=inhalte&neu=1">Neuen Inhalt erstellen</a><ul>';
-    foreach($api->editorList($facet,$query) as $row) {
+    echo '</select></label><button class="admin-button">Filtern</button></form><a href="admin.php?bereich=inhalte&neu=1">Neuen Inhalt erstellen</a><ul>';
+    $visible=array_filter($all,static fn(array $row):bool=>($facet===null||in_array($facet,$row['facets'],true))&&($query===''||mb_stripos($row['title'].' '.$row['slug'],$query)!==false));
+    foreach($visible as $row) {
         echo '<li><a href="admin.php?bereich=inhalte&amp;eintrag='.$row['id'].'">'.h($row['title']).'</a> · '.h($labels[$row['role']]??$row['role'])
-            .' · '.($row['published_version_id']===null?'Entwurf':'Öffentliche Fassung vorhanden').'</li>';
+             .' · ID '.$row['id'].' · '.($row['published_version_id']===null?'Entwurf':'Öffentliche Fassung vorhanden').'</li>';
     }
     echo '</ul></section>';
     if ($session!==null||isset($_GET['neu'])) canonicalHttpEditorForm($session,$all,$roles,$labels);
@@ -202,22 +203,22 @@ function canonicalHttpEditorForm(?array $session,array $all,array $roles,array $
 {
     $record=$session['record']??[];$fields=$session['working']['payload']['fields']??[];
     $id=$record['id']??0;$expected=$record['edit_version']??0;
-    echo '<section><h2>'.($id===0?'Neuer Inhalt':'Inhalt bearbeiten').'</h2><form method="post" action="admin.php?bereich=inhalte'.($id?'&amp;eintrag='.$id:'&amp;neu=1').'">';
+    echo '<section class="admin-card admin-card-body"><h2>'.($id===0?'Neuer Inhalt':'Inhalt bearbeiten').'</h2><form class="admin-form" method="post" action="admin.php?bereich=inhalte'.($id?'&amp;eintrag='.$id:'&amp;neu=1').'">';
     starter_action('canonical-save');
     echo '<input type="hidden" name="id" value="'.$id.'"><input type="hidden" name="expected" value="'.$expected.'">'
-        .'<label>Inhaltsrolle <select name="role">';
+        .'<label class="admin-field">Inhaltsrolle <select name="role">';
     foreach($roles as $role) echo '<option value="'.h($role).'"'.(($fields['role']??'post')===$role?' selected':'').'>'.h($labels[$role]??$role).'</option>';
     echo '</select></label>';
-    foreach(['title'=>'Titel','slug'=>'Adresse'] as $name=>$label) echo '<label>'.h($label).' <input required name="'.h($name).'" value="'.h((string)($name==='slug'?($record['pending_slug']??$record['canonical_slug']??''):($fields[$name]??''))).'"></label>';
-    echo '<label>Zusammenfassung <textarea name="summary" rows="3">'.h((string)($fields['summary']??'')).'</textarea></label>'
-        .'<label>Textformat <select name="format"><option value="plain">Text</option><option value="structured"'.(($fields['format']??'')==='structured'?' selected':'').'>Strukturiert (Quelltext)</option></select></label>'
-        .'<label>Inhalt <textarea name="body" rows="12">'.h((string)($fields['body']??'')).'</textarea></label>';
-    canonicalHttpRelationForm($session['relations']??[],$all,$id);
-    echo '<button>Entwurf speichern</button></form>';
+    foreach(['title'=>'Titel','slug'=>'Adresse'] as $name=>$label) echo '<label class="admin-field">'.h($label).' <input required name="'.h($name).'" value="'.h((string)($name==='slug'?($record['pending_slug']??$record['canonical_slug']??''):($fields[$name]??''))).'"></label>';
+    echo '<label class="admin-field">Zusammenfassung <textarea name="summary" rows="3">'.h((string)($fields['summary']??'')).'</textarea></label>'
+        .'<label class="admin-field">Textformat <select name="format"><option value="plain">Text</option><option value="structured"'.(($fields['format']??'')==='structured'?' selected':'').'>Strukturiert (Quelltext)</option></select></label>'
+        .'<label class="admin-field">Inhalt <textarea name="body" rows="12">'.h((string)($fields['body']??'')).'</textarea></label>';
+    canonicalHttpRelationForm($session['relations']??[],$all);
+    echo '<button class="admin-button admin-button--primary">Entwurf speichern</button></form>';
     if ($id!==0) {
         foreach(['canonical-publish'=>'Gespeicherte Arbeitsfassung veröffentlichen','canonical-withdraw'=>'Veröffentlichung zurückziehen'] as $action=>$label) {
-            echo '<form method="post" action="admin.php?bereich=inhalte&amp;eintrag='.$id.'">';starter_action($action);
-            echo '<input type="hidden" name="id" value="'.$id.'"><input type="hidden" name="expected" value="'.$expected.'"><button>'.h($label).'</button></form>';
+            echo '<form class="admin-form" method="post" action="admin.php?bereich=inhalte&amp;eintrag='.$id.'">';starter_action($action);
+            echo '<input type="hidden" name="id" value="'.$id.'"><input type="hidden" name="expected" value="'.$expected.'"><button class="admin-button">'.h($label).'</button></form>';
         }
         echo '<h3>Veröffentlichte Fassung</h3>';
         $published=$session['published']['payload']['fields']??null;
@@ -230,21 +231,20 @@ function canonicalHttpEditorForm(?array $session,array $all,array $roles,array $
     echo '</section>';
 }
 
-function canonicalHttpRelationForm(array $edges,array $all,int $id):void
+function canonicalHttpRelationForm(array $edges,array $all):void
 {
-    echo '<fieldset><legend>Zuordnungen und Beziehungen</legend><p>Leeres Ziel entfernt die Zuordnung; weitere Zeilen hinzufügen, indem der Entwurf gespeichert und wieder geöffnet wird.</p>';
+    echo '<fieldset><legend>Zuordnungen und Beziehungen</legend><p class="admin-field-help">Ziel nach Titel, Rolle oder ID suchen. Die ID steht auch in der Inhaltsübersicht. Leeres Ziel entfernt die Zuordnung; weitere Zeilen hinzufügen, indem der Entwurf gespeichert und wieder geöffnet wird.</p><datalist id="canonical-relation-targets">';
+    foreach($all as $target) {
+        echo '<option value="'.$target['id'].'" label="'.h($target['title'].' · '.$target['role']).'"></option>';
+    }
+    echo '</datalist>';
     $edges[]=[];
     foreach($edges as $index=>$edge) {
         $row=$index+1;$types=['belongsTo','partOf','parent','childOf','linksTo','references','relatedTo'];
         if(isset($edge['relation'])&&!in_array($edge['relation'],$types,true)) $types[]=$edge['relation'];
-        echo '<div><label>Ziel '.$row.' <select name="relation_target[]"><option value="">Keine Zuordnung</option>';
-        foreach($all as $target) {
-            if ($target['id']===$id) continue;
-            echo '<option value="'.$target['id'].'"'.(($edge['target_id']??null)===$target['id']?' selected':'').'>'.h($target['title'].' · '.$target['role']).'</option>';
-        }
-        echo '</select></label><label>Beziehungsart '.$row.' <select name="relation_type[]">';
+        echo '<div class="admin-form-grid"><label class="admin-field">Ziel '.$row.' <input name="relation_target[]" list="canonical-relation-targets" value="'.h((string)($edge['target_id']??'')).'" inputmode="numeric"></label><label class="admin-field">Beziehungsart '.$row.' <select name="relation_type[]">';
         foreach($types as $type) echo '<option value="'.h($type).'"'.(($edge['relation']??'belongsTo')===$type?' selected':'').'>'.h($type).'</option>';
-        echo '</select></label><label>Zusatz '.$row.' <input name="relation_detail[]" value="'.h((string)($edge['detail']??'')).'"></label></div>';
+        echo '</select></label><label class="admin-field">Zusatz '.$row.' <input name="relation_detail[]" value="'.h((string)($edge['detail']??'')).'"></label></div>';
     }
     echo '</fieldset>';
 }

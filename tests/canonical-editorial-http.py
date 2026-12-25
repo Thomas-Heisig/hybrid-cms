@@ -132,6 +132,8 @@ def run(driver):
             assert 'Alter Beitrag' in one and 'Altes Thema' in one and 'Alter Beitrag' in two and 'Altes Thema' in two
             old=request(owner,base,'/admin.php?bereich=inhalte&bearbeiten=1')[0]
             assert 'Publik A' in old and 'Inhalt bearbeiten' in old
+            assert 'class="admin-body"' in old and '<datalist id="canonical-relation-targets">' in old
+            assert 'list="canonical-relation-targets"' in old
             assert 'Publik A' in request(guest,base,'/index.php?seite=gleich')[0]
             assert 'Publik B' in request(guest,base,'/structured.php?slug=gleich')[0]
             assert 'Publik B' in request(guest,base,'/topics.php?slug=gleich')[0]
@@ -178,9 +180,21 @@ def run(driver):
                 'require "app/starter.php"; $s=starterStorage(); echo json_encode([count($s->editorContents()),count($s->structuredItems(false)),count($s->listRedirects())]);'],
                 cwd,env)
             assert json.loads(verify)==[0,0,0],verify
+            # A tampered marker must never fall back to the legacy store.
+            marker=cwd/'var'/'canonical-isolated'/'test.json'
+            original=marker.read_bytes();bad=json.loads(original);bad['installation']='0'*32
+            marker.write_text(json.dumps(bad),encoding='utf-8')
+            request(guest,base,'/index.php?seite=gleich',expected=503)
+            request(owner,base,'/admin.php',expected=503)
+            marker.write_bytes(original)
+            assert 'A privater Entwurf' in request(guest,base,'/index.php?seite=gleich')[0]
+            # Nonempty legacy source is explicitly refused before any canonical editing.
+            checked(['php','-r', 'require "app/starter.php"; starterStorage()->save(0,0,["type"=>"post","title"=>"Unexpected native row","slug"=>"native-row","excerpt"=>"","body"=>"Native","status"=>"draft","body_format"=>"plain"]);'],cwd,env)
+            request(guest,base,'/index.php?seite=gleich',expected=503)
+            request(owner,base,'/admin.php',expected=503)
         finally:
             stop(server)
-        print('PASS actual admin.php / public HTTP',driver,'owner auth, CSRF, conflict, role editor, publish/withdraw, old routes, native writes blocked, native store empty')
+        print('PASS actual admin.php / public HTTP',driver,'owner auth, CSRF, conflict, role editor, publish/withdraw, old routes, native writes blocked, native store empty, marker and nonempty source refused')
 
 if __name__=='__main__':
     for driver in ('json','sqlite'):
