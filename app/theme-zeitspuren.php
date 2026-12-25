@@ -176,16 +176,28 @@ function chronologySummary(array $entries): void
         . '</strong><span>ohne Datierung</span></div><p>Ungefähre Datierungen und Überlieferungen bleiben als solche kenntlich. Nur veröffentlichte Einträge.</p></aside>';
 }
 
-/** A precise pin must be explicitly published and marked as verified by the editorial chronology. */
+/** A pin requires published, explicitly verified map evidence independent of historical verification. */
 function verifiedPin(array $entry): ?array
 {
     $meta = $entry['meta'] ?? [];
     $item = $entry['item'] ?? null;
-    if (($meta['kind'] ?? '') !== 'place' || ($meta['verification'] ?? '') !== 'verified' || $item === null
+    if (($meta['kind'] ?? '') !== 'place' || $item === null
         || ($item->status ?? null) !== \HybridCms\Content\ContentStatus::published) {
         return null;
     }
-    // Only explicit map marker coordinates, not map-centre coordinates or addresses.
+    if (\HybridCms\Chronology\hasMapFields($meta)) {
+        try {
+            $checked = \HybridCms\Chronology\normalize($meta);
+        } catch (\InvalidArgumentException) {
+            return null;
+        }
+        if (($checked['map_verification'] ?? '') !== 'verified') { return null; }
+        return ['lat'=>(float)$checked['map_latitude'], 'lon'=>(float)$checked['map_longitude'],
+            'title'=>$item->title, 'slug'=>$item->slug, 'source'=>$checked['map_source_url'],
+            'provenance'=>$checked['map_provenance'], 'license'=>$checked['map_license']];
+    }
+    if (($meta['verification'] ?? '') !== 'verified') { return null; }
+    // Legacy fallback: only explicit map marker coordinates, not map-centre coordinates or addresses.
     $source = (string)($meta['source_url'] ?? '');
     $parts = parse_url($source);
     if (!is_array($parts) || strtolower((string)($parts['scheme'] ?? '')) !== 'https'
@@ -201,7 +213,8 @@ function verifiedPin(array $entry): ?array
         || abs((float)$lat) > 90 || abs((float)$lon) > 180) {
         return null;
     }
-    return ['lat'=>(float)$lat, 'lon'=>(float)$lon, 'title'=>$item->title, 'slug'=>$item->slug, 'source'=>$source];
+    return ['lat'=>(float)$lat, 'lon'=>(float)$lon, 'title'=>$item->title, 'slug'=>$item->slug, 'source'=>$source, 'provenance'=>'Expliziter historisch geprüfter OSM-Kartenmarker',
+        'license'=>'© OpenStreetMap-Mitwirkende; ODbL'];
 }
 
 /**
@@ -237,7 +250,8 @@ function places(array $entries, bool $browse = false): void
         echo '<ol class="zeitspuren-pin-list">';
         foreach ($pins as $pin) {
             echo '<li><a href="structured.php?slug=' . rawurlencode($pin['slug']) . '">' . \h($pin['title']) . '</a>'
-                . ' · <a href="' . \h($pin['source']) . '">Angegebene Kartenquelle</a></li>';
+                . ' · <a href="' . \h($pin['source']) . '" rel="noopener noreferrer">Angegebene Kartenquelle</a>'
+                . ' · ' . \h($pin['provenance']) . ' · ' . \h($pin['license']) . '</li>';
         }
         echo '</ol>';
     } else {

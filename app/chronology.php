@@ -23,6 +23,8 @@ const FIELDS = [
     'kind' => 20, 'subject' => 24, 'event_date' => 32, 'recorded_date' => 10, 'verified_date' => 10,
     'verification' => 12, 'place' => 180, 'source' => 1000, 'source_url' => 2048, 'transmission' => 1500,
     'editorial' => 1500, 'article_slug' => 100,
+    'map_latitude' => 16, 'map_longitude' => 16, 'map_provenance' => 1000,
+    'map_source_url' => 2048, 'map_license' => 400, 'map_verification' => 12, 'map_verified_date' => 10,
 ];
 const LABELS = [
     'kind' => 'Art des Chronologieeintrags',
@@ -37,6 +39,10 @@ const LABELS = [
     'transmission' => 'Überlieferung oder Abschrift',
     'editorial' => 'Redaktionelle Einordnung',
     'article_slug' => 'Adresse des verknüpften Beitrags',
+    'map_latitude' => 'Karten-Breitengrad', 'map_longitude' => 'Karten-Längengrad',
+    'map_provenance' => 'Kartenpunkt: Herkunft und Aussage', 'map_source_url' => 'Karten-Quellenlink',
+    'map_license' => 'Karten-Datenlizenz und Quellenvermerk',
+    'map_verification' => 'Karten-Prüfstatus', 'map_verified_date' => 'Kartenpunkt geprüft am',
 ];
 const SORT_KEYS = [
     'event_desc' => ['event_date', -1], 'event_asc' => ['event_date', 1],
@@ -95,6 +101,45 @@ function validSourceUrl(string $value): bool
         isset($parts['host']) && !isset($parts['user']) && !isset($parts['pass']);
 }
 
+const MAP_FIELDS = ['map_latitude','map_longitude','map_provenance','map_source_url','map_license','map_verification','map_verified_date'];
+
+/** A decimal degree value, not an address or an arbitrary map centre. */
+function validMapCoordinate(string $value, int $bound): bool
+{
+    return preg_match('/\A[+-]?[0-9]{1,3}(?:\.[0-9]{1,10})?\z/D', $value) === 1
+        && is_finite((float)$value) && abs((float)$value) <= $bound;
+}
+
+function hasMapFields(array $meta): bool
+{
+    foreach (MAP_FIELDS as $field) {
+        if (($meta[$field] ?? '') !== '') { return true; }
+    }
+    return false;
+}
+
+/** Map evidence is independent from any historical source or event verification. */
+function validateMapFields(array $meta): void
+{
+    if (!hasMapFields($meta)) { return; }
+    if ($meta['kind'] !== 'place' || !validMapCoordinate($meta['map_latitude'], 90)
+        || !validMapCoordinate($meta['map_longitude'], 180)) {
+        throw new \InvalidArgumentException('Kartenpunkte benötigen einen Ort und ein gültiges Koordinatenpaar in Dezimalgrad.');
+    }
+    foreach (['map_provenance','map_source_url','map_license'] as $required) {
+        if ($meta[$required] === '') {
+            throw new \InvalidArgumentException('Kartenpunkte benötigen Herkunft, Quellenlink und Datenlizenz.');
+        }
+    }
+    if (!validSourceUrl($meta['map_source_url']) || !in_array($meta['map_verification'], ['unreviewed','verified'], true)) {
+        throw new \InvalidArgumentException('Ungültiger Karten-Quellenlink oder Karten-Prüfstatus.');
+    }
+    if (!validDate($meta['map_verified_date'], true)
+        || ($meta['map_verification'] === 'verified' && $meta['map_verified_date'] === '')) {
+        throw new \InvalidArgumentException('Ein geprüfter Kartenpunkt benötigt ein gültiges Prüfdatum.');
+    }
+}
+
 function normalize(array $data): array
 {
     if (array_diff_key($data, FIELDS) !== []) {
@@ -135,6 +180,7 @@ function normalize(array $data): array
         !preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D', $values['article_slug'])) {
         throw new \InvalidArgumentException('Die Beitragsadresse ist ein Slug, keine URL.');
     }
+    validateMapFields($values);
     return $values;
 }
 
@@ -171,8 +217,9 @@ function encode(string $narrative, array $metadata): string
     }
     $metadata = normalize($metadata);
     if ($metadata === []) { return $narrative; }
-    return PREFIX . "\n" . json_encode($metadata, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) .
-        "\n:::\n" . $narrative;
+    $json = json_encode($metadata, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if (strlen($json) > 12000) { throw new \InvalidArgumentException('Chronologieblock ist zu umfangreich.'); }
+    return PREFIX . "\n" . $json . "\n:::\n" . $narrative;
 }
 
 function fieldText(array $meta): string
@@ -356,6 +403,13 @@ function renderProvenance(array $meta): string
     $html .= '</dl>';
     if ($meta['source_url'] !== '') {
         $html .= '<p><a href="' . \h($meta['source_url']) . '" rel="noopener noreferrer">Quellenlink öffnen</a></p>';
+    }
+    if (($meta['map_verification'] ?? '') === 'verified' && hasMapFields($meta)) {
+        $html .= '<h3>Belegter Kartenpunkt</h3><dl><dt>Koordinaten</dt><dd>' . \h($meta['map_latitude']) . '°, '
+            . \h($meta['map_longitude']) . '°</dd><dt>Herkunft und Aussage</dt><dd>' . nl2br(\h($meta['map_provenance']), false)
+            . '</dd><dt>Datenlizenz</dt><dd>' . \h($meta['map_license']) . '</dd><dt>Geprüft am</dt><dd>'
+            . \h($meta['map_verified_date']) . '</dd></dl><p><a href="' . \h($meta['map_source_url'])
+            . '" rel="noopener noreferrer">Kartenquelle öffnen</a></p>';
     }
     return $html . '<p><a href="chronologie.php">Zur Chronologie</a></p></section>';
 }

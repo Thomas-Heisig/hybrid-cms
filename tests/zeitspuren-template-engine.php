@@ -33,6 +33,47 @@ $draft = $entry; $draft['item'] = $make(ContentStatus::draft);
 $uncertain = $entry; $uncertain['meta']['verification'] = 'unverified';
 checkTemplate(\HybridCms\Zeitspuren\verifiedPin($draft) === null, 'Draft pin exposed');
 checkTemplate(\HybridCms\Zeitspuren\verifiedPin($uncertain) === null, 'Unverified pin exposed');
+$placeMeta = [
+    'kind'=>'place','verification'=>'unverified','source'=>'Historische Datierung noch offen',
+    'source_url'=>'https://historical.example.invalid/source',
+    'map_latitude'=>'53.025','map_longitude'=>'8.548','map_provenance'=>'Amtlicher Ortsnamenspunkt <nicht Ortsmitte>',
+    'map_source_url'=>'https://geo.example.invalid/places','map_license'=>'CC BY 4.0 · Quelle <Geo>',
+    'map_verification'=>'verified','map_verified_date'=>'2026-01-01',
+];
+$encoded = \HybridCms\Chronology\encode('Historische Erzählung', $placeMeta);
+$decoded = \HybridCms\Chronology\parse($encoded);
+checkTemplate($decoded['content'] === 'Historische Erzählung' && $decoded['meta']['source'] === $placeMeta['source']
+    && $decoded['meta']['verification'] === 'unverified', 'Map data changed historical metadata');
+$newEntry = ['meta'=>$decoded['meta'],'item'=>$make(ContentStatus::published)];
+$pin = \HybridCms\Zeitspuren\verifiedPin($newEntry);
+checkTemplate($pin !== null && $pin['lat'] === 53.025 && $pin['source'] === $placeMeta['map_source_url']
+    && $pin['license'] === $placeMeta['map_license'], 'Independent verified map point missing');
+foreach ([
+    ['map_latitude'=>'91'], ['map_longitude'=>'-181'], ['map_longitude'=>''],
+    ['map_latitude'=>'1e2'], ['map_source_url'=>'javascript:alert(1)'],
+    ['map_source_url'=>'https://user:pw@example.invalid/'], ['map_license'=>''],
+    ['map_provenance'=>''], ['map_verified_date'=>''], ['map_verified_date'=>'2026-02-31'],
+    ['kind'=>'event'], ['map_verification'=>'']
+] as $patch) {
+    $changed = array_replace($placeMeta, $patch);
+    try {
+        \HybridCms\Chronology\normalize($changed);
+        throw new RuntimeException('Invalid map data accepted');
+    } catch (InvalidArgumentException) {}
+    checkTemplate(\HybridCms\Zeitspuren\verifiedPin(['meta'=>$changed,'item'=>$make(ContentStatus::published)]) === null,
+        'Invalid map data leaked to map');
+}
+$pending = $newEntry;
+$pending['meta']['map_verification'] = 'unreviewed';
+checkTemplate(\HybridCms\Zeitspuren\verifiedPin($pending) === null, 'Unreviewed map point leaked');
+$withdrawn = $newEntry; $withdrawn['item'] = $make(ContentStatus::withdrawn);
+checkTemplate(\HybridCms\Zeitspuren\verifiedPin($withdrawn) === null, 'Withdrawn new map point leaked');
+ob_start(); \HybridCms\Zeitspuren\places([$newEntry]); $newHtml = (string)ob_get_clean();
+checkTemplate(str_contains($newHtml, 'CC BY 4.0') && str_contains($newHtml, 'Quelle &lt;Geo&gt;')
+    && !str_contains($newHtml, '<nicht Ortsmitte>'), 'Map provenance or license missing/unsafe');
+$provenance = \HybridCms\Chronology\renderProvenance($decoded['meta']);
+checkTemplate(str_contains($provenance, 'Belegter Kartenpunkt') && str_contains($provenance, 'Nicht bestätigt')
+    && str_contains($provenance, 'Kartenquelle öffnen'), 'Map and historical evidence not separated');
 ob_start(); \HybridCms\Zeitspuren\places([$entry,$draft]); $html = (string)ob_get_clean();
 checkTemplate(str_contains($html, 'Test &lt;Ort&gt;') && !str_contains($html, 'Test <Ort>') && str_contains($html, 'Alle veröffentlichten Orte (1)'), 'Map labels unsafe or draft appeared');
 echo "Zeitspuren template contract, map visibility and escaping passed\n";

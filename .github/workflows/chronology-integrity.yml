@@ -3,6 +3,8 @@ on:
   push:
     paths:
       - 'app/chronology.php'
+      - 'app/theme-zeitspuren.php'
+      - 'tests/zeitspuren-template-engine.php'
       - 'app/admin-structured.php'
       - 'app/views/admin-structured.php'
       - 'public/assets/public.css'
@@ -11,6 +13,8 @@ on:
   pull_request:
     paths:
       - 'app/chronology.php'
+      - 'app/theme-zeitspuren.php'
+      - 'tests/zeitspuren-template-engine.php'
       - 'app/admin-structured.php'
       - 'app/views/admin-structured.php'
       - 'public/assets/public.css'
@@ -37,3 +41,5 @@ jobs:
           php -l app/admin-structured.php
           php -l app/views/admin-structured.php
           php tests/chronology-integrity.php
+          php -l app/theme-zeitspuren.php
+          php tests/zeitspuren-template-engine.php

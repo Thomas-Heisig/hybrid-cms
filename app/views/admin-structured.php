@@ -202,6 +202,17 @@ Derzeit ist keine Fassung öffentlich.
 <label class="admin-field"><span><?= h(\HybridCms\Chronology\LABELS[$name]) ?></span>
 <textarea name="chronology_<?= h($name) ?>" rows="3" maxlength="<?= \HybridCms\Chronology\FIELDS[$name] ?>"><?= h($chronology[$name]) ?></textarea></label>
 <?php endforeach; ?>
+<p class="admin-field-help">Kartenpunkt (nur Art „Ort“): Koordinaten in Dezimalgrad, mit Herkunft, Quellenlink und Datenlizenz. Eine Ortsnamensposition ist keine garantierte Ortsmitte. Der Karten-Prüfstatus bewertet ausschließlich den Punkt, nicht die historische Datierung.</p>
+<?php foreach (['map_latitude','map_longitude','map_source_url','map_license','map_verified_date'] as $name): ?>
+<label class="admin-field"><span><?= h(\HybridCms\Chronology\LABELS[$name]) ?></span>
+<input name="chronology_<?= h($name) ?>" value="<?= h($chronology[$name]) ?>" maxlength="<?= \HybridCms\Chronology\FIELDS[$name] ?>"<?= in_array($name, ['map_latitude','map_longitude'], true) ? ' inputmode="decimal"' : '' ?>></label>
+<?php endforeach; ?>
+<label class="admin-field"><span><?= h(\HybridCms\Chronology\LABELS['map_provenance']) ?></span><textarea name="chronology_map_provenance" rows="3" maxlength="<?= \HybridCms\Chronology\FIELDS['map_provenance'] ?>"><?= h($chronology['map_provenance']) ?></textarea></label>
+<label class="admin-field"><span><?= h(\HybridCms\Chronology\LABELS['map_verification']) ?></span><select name="chronology_map_verification">
+<?php foreach ([''=>'Kein Kartenpunkt','unreviewed'=>'Noch nicht geprüft','verified'=>'Kartenpunkt geprüft'] as $value => $label): ?>
+<option value="<?= h($value) ?>"<?= $chronology['map_verification'] === $value ? ' selected' : '' ?>><?= h($label) ?></option>
+<?php endforeach; ?>
+</select></label>
 <p class="admin-field-help">„Verknüpfte Inhalte“ und „Zitiert Quelle“ unten für Orte, Ereignisse und strukturierte Beiträge nutzen. Optional auch einen klassischen Beitrag über seinen Slug verknüpfen; die Verknüpfung wird erst sichtbar, wenn dieser Beitrag veröffentlicht ist.</p>
 </fieldset>
 </details>
