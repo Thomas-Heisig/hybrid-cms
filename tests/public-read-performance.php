@@ -161,7 +161,7 @@ if (($cfg['driver']??null)==='sqlite') {
     $q->execute([json_encode($snapshot,JSON_THROW_ON_ERROR),$pin['id']]);
 } else {
     $row=$store->editorPage($windowIds['hidden']);
-    $store->save($windowIds['hidden'],(int)$row['version'],array_replace($row,['status'=>'withdrawn']));
+    $store->save($windowIds['hidden'],(int)$row['version'],array_replace($row,['status'=>'draft','withdraw'=>true]));
 }
 requirePublicRead($store->publicPage('window-hidden')===null,'Hidden pinned candidate leaked');
 foreach ([null,'post'] as $type) {
