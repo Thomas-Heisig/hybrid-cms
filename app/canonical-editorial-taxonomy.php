@@ -85,9 +85,9 @@ final class TaxonomyFacade
         foreach($state['legacy_redirects'] as $r)if(($r['old_path']??null)===$route)return true;
         return false;
     }
-    private function query(array $state):array
+    private function query(array $state,?int $asOf=null):array
     {
-        $snapshot=Store::projectPublicSnapshot($state);
+        $snapshot=Store::projectPublicSnapshot($state,$asOf);
         $public=array_column($snapshot['records'],null,'id');
         $records=array_column($state['records'],null,'id');$versions=array_column($state['versions'],null,'id');
         $taxonomy=[];$members=[];$assigned=[];$virtual=[];
@@ -128,12 +128,12 @@ final class TaxonomyFacade
      * Resolve only taxonomy routes. null leaves ordinary content routes to the
      * existing renderer. An owned but missing taxonomy route returns not_found.
      */
-    public function resolve(string $route):?array
+    public function resolve(string $route,?array $state=null,?int $asOf=null):?array
     {
         if(in_array($route,['/index.php','/structured.php'],true))return null;
-        $state=$this->store->backup();
+        $state??=$this->store->backup();$asOf??=time();
         if($route==='/topics.php'||isset($this->virtualRoutes[$route])){
-            $q=$this->query($state);
+            $q=$this->query($state,$asOf);
         }
         if($route==='/topics.php')return ['kind'=>'index','title'=>'Themen und Kategorien','items'=>array_values($q['taxonomy']),
             'virtual_links'=>array_map(fn(array $v):string=>$v['title'],$q['virtual'])];
@@ -146,12 +146,12 @@ final class TaxonomyFacade
             $lookup='/structured.php?slug='.$m[1];
         }
         if(preg_match('~\A/index\.php\?inhalt=([a-z0-9]+(?:-[a-z0-9]+)*)\z~D',$lookup,$m)===1) {
-            $item=Store::publicSlugFromSnapshot($state,$m[1]);
+            $item=Store::publicSlugFromSnapshot($state,$m[1],$asOf);
         } else {
-            $item=Store::publicLegacyRouteFromSnapshot($state,$lookup);
+            $item=Store::publicLegacyRouteFromSnapshot($state,$lookup,$asOf);
         }
         if($item!==null&&in_array($item['fields']['role']??null,$this->roles,true)){
-            $q=$this->query($state);
+            $q=$this->query($state,$asOf);
             if(!isset($q['taxonomy'][$item['id']]))return $topicRoute?['kind'=>'not_found']:null;
             return ['kind'=>'detail','title'=>$item['fields']['title'],
                 'item'=>$q['taxonomy'][$item['id']],'items'=>array_values($q['members'][$item['id']])];

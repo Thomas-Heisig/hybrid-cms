@@ -181,6 +181,24 @@ def run(driver):
             navigation=request(guest,base,'/index.php?inhalt=neu-navigation')[0]
             assert 'place title' in navigation
             place_form=request(owner,base,'/admin.php?bereich=inhalte&eintrag='+str(ids['place']))[0]
+            assert 'Veröffentlichungszeitraum' in place_form and 'workflow_submitted' in place_form
+            schedule={'role':'place','title':'place title','slug':'neu-place','summary':'Summary place',
+                'body':'Body place <script>private-marker</script>','format':'plain',
+                'relation_target[]':[str(ids['category'])],'relation_type[]':['belongsTo'],'relation_detail[]':[''],
+                'workflow_submitted':'1','workflow_publish_at':'2099-01-01','workflow_expires_at':''}
+            command(owner,base,place_form,'canonical-save',extra=schedule,expected=422)
+            schedule['workflow_publish_at']='2099-01-01T00:00:00Z'
+            scheduled,_,_=command(owner,base,place_form,'canonical-save',extra=schedule)
+            assert 'place title' in request(guest,base,'/index.php?inhalt=neu-place')[0]
+            scheduled,_,_=command(owner,base,scheduled,'canonical-publish')
+            request(guest,base,'/index.php?inhalt=neu-place',expected=404)
+            assert 'place title' not in request(guest,base,'/index.php?inhalt=neu-category')[0]
+            schedule['workflow_publish_at']=''
+            repaired,_,_=command(owner,base,scheduled,'canonical-save',extra=schedule)
+            request(guest,base,'/index.php?inhalt=neu-place',expected=404)
+            place_form,_,_=command(owner,base,repaired,'canonical-publish')
+            assert 'place title' in request(guest,base,'/index.php?inhalt=neu-place')[0]
+            assert 'place title' in request(guest,base,'/index.php?inhalt=neu-category')[0]
             command(owner,base,place_form,'canonical-withdraw')
             request(guest,base,'/index.php?inhalt=neu-place',expected=404)
             assert 'place title' not in request(guest,base,'/index.php?inhalt=neu-category')[0]

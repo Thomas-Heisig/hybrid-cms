@@ -18,6 +18,7 @@ einer fehlerhaft konfigurierten Prüfinstallation.
   sowie ein gemeinsames durchsuchbares Feld für globale Inhaltsbeziehungen,
   gespeicherte öffentliche
   Fassung und Versionsübersicht.
+- Optionaler Veröffentlichungszeitraum mit expliziter Zeitzone; die Auswahl „Zeitgrenzen ausdrücklich ändern“ speichert beide Angaben als Workflowfelder derselben Arbeitsfassung. Ohne Auswahl bleiben auch alte, ungeklärte Werte unverändert. Kein Zeitpunkt allein veröffentlicht einen Entwurf.
 - Entwurf speichern, gespeicherte Fassung ausdrücklich veröffentlichen,
   Veröffentlichung zurückziehen; veraltete Bearbeitungen erhalten HTTP 409.
 - Alte veröffentlichte Adressen werden an die richtige globale Identität
@@ -57,7 +58,7 @@ und SQLite), richtet Testpasswörter ein, erzeugt ausschließlich fiktive
 Inhalte und öffnet einen Loopback-PHP-Server mit den echten Entrypoints.
 Er prüft die normale native Redaktion ohne Schalter, fehlerhaften
 Prüfmodus ohne Router, Anmeldung/CSRF und Abweisung einer absichtlich manipulierten Installations-ID in der serverseitigen Sitzung, alte URLs, Entwurfs-/Publikationsgrenze,
-Rollen und Beziehungen, Versionskonflikt, Rückzug, Abmeldung und
+Rollen und Beziehungen, Versionskonflikt, ungültige Zeiterfassung (422), Zeitgrenzen nur nach expliziter Veröffentlichung, Ausblendung zugehöriger Listen/Relationen, Rückzug, Abmeldung und
 Sperre alter Writer. Danach müssen beide nativen Inhaltsspeicher leer sein.
 Anschließend werden ausschließlich im temporären Test ein falscher Marker
 und ein absichtlich angelegter Legacy-Datensatz nachgewiesen: beide
