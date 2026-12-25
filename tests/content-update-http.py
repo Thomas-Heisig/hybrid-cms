@@ -53,6 +53,14 @@ try {
 if ($before !== $store->exportSnapshot() || $auth !== $store->passwordVersion()) {
     throw new RuntimeException('Invalid second proposal altered the site');
 }
+$topics = ['primary'=>'regionalgeschichte','secondary'=>['orte']];
+try {
+    $store->createNewContentDrafts([$valid], [$valid['slug']=>['primary'=>'x','secondary'=>['x']]]);
+    throw new RuntimeException('Invalid topic assignment accepted');
+} catch (\\HybridCms\\ContentUpdate\\ContentUpdateException $error) {}
+if ($before !== $store->exportSnapshot()) {
+    throw new RuntimeException('Invalid topics altered the site');
+}
 if ($argv[1] === 'sqlite') {
     $pdo = starterSqliteConnect();
     $pdo->exec("CREATE TRIGGER test_insert_fails BEFORE INSERT ON content WHEN NEW.slug = 'zzz-test-failure' BEGIN SELECT RAISE(ABORT, 'test'); END");
@@ -71,6 +79,23 @@ if (isset($pdo)) {
     } finally {
         $pdo->exec('DROP TRIGGER test_insert_fails');
     }
+}
+$topicEntry = array_replace($valid, ['slug'=>'themen-entwurf']);
+$existing = array_replace($valid, ['slug'=>'bestand']);
+$previous = $store->publicPage('bestand');
+$result = $store->createNewContentDrafts([$topicEntry, $existing], [
+    'themen-entwurf'=>$topics, 'bestand'=>$topics,
+]);
+$rows = array_values(array_filter($store->exportSnapshot()['content'],
+    static fn(array $row): bool => $row['slug'] === 'themen-entwurf'));
+if ($result['created'] !== ['themen-entwurf'] || $result['skipped'] !== ['bestand']
+    || count($rows) !== 1 || $store->editorPage((int)$rows[0]['id'])['classic_topics'] !== $topics
+    || $store->publicPage('themen-entwurf') !== null || $store->publicPage('bestand') !== $previous) {
+    throw new RuntimeException('Topic assignment, draft status or conflict handling failed');
+}
+$repeat = $store->createNewContentDrafts([$topicEntry], ['themen-entwurf'=>$topics]);
+if ($repeat['created'] !== [] || $repeat['skipped'] !== ['themen-entwurf']) {
+    throw new RuntimeException('Topic import was not idempotent');
 }
 """
 

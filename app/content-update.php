@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace HybridCms\ContentUpdate;
 
+require_once __DIR__ . '/classic-topics.php';
+
 use Closure;
 use JsonException;
 use RuntimeException;
@@ -146,6 +148,19 @@ function validatedEntries(array $proposals): array
         throw new ContentUpdateException('Die Beiträge überschreiten zusammen 1 MiB.');
     }
     return array_values($entries);
+}
+
+function validatedTopicAssignments(array $entries, array $assignments): array
+{
+    $slugs = array_fill_keys(array_column($entries, 'slug'), true);
+    foreach ($assignments as $slug => $assignment) {
+        $validated = \HybridCms\ClassicTopics\assignment(['classic_topics'=>$assignment]);
+        if (!is_string($slug) || !isset($slugs[$slug]) || $validated === null) {
+            throw new ContentUpdateException('Ungültige Themenzuordnung für den Entwurfsimport.');
+        }
+        $assignments[$slug] = $validated;
+    }
+    return $assignments;
 }
 
 function canonicalEntries(array $entries): string

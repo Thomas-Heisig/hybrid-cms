@@ -202,7 +202,7 @@ interface StarterStorage // NOSONAR - CMS storage contract intentionally exposes
     /** Supply $actor only from a trusted server-side identity, never from content or request data. */
     public function save(int $id, int $version, array $input, string $actor = 'admin'): int;
     /** Create unoccupied classic addresses as drafts in one storage transaction. No existing row is changed. */
-    public function createNewContentDrafts(array $proposals): array;
+    public function createNewContentDrafts(array $proposals, array $topicAssignments = []): array;
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function migrateStructured(): void;
     /** @return list<\HybridCms\Content\StructuredItem> */
@@ -741,11 +741,12 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
     }
 
 
-    public function createNewContentDrafts(array $proposals): array
+    public function createNewContentDrafts(array $proposals, array $topicAssignments = []): array
     {
         require_once __DIR__ . '/content-update.php';
         $drafts = \HybridCms\ContentUpdate\validatedEntries($proposals);
-        return $this->access(true, static function(array &$state) use ($drafts): array {
+        $topics = \HybridCms\ContentUpdate\validatedTopicAssignments($drafts, $topicAssignments);
+        return $this->access(true, static function(array &$state) use ($drafts, $topics): array {
             $versions = array_column($state['cms_versions'], null, 'id');
             $addresses = \HybridCms\ContentUpdate\occupiedSlugs(
                 [$state['content'], $state['structured_content'] ?? [], self::structuredPublishedRows($state)],
@@ -761,7 +762,8 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
             return \HybridCms\ContentUpdate\createOnly(
                 $drafts,
                 $addresses,
-                static function(array $input) use (&$state): int {
+                static function(array $input) use (&$state, $topics): int {
+                    if (isset($topics[$input['slug']])) { $input['classic_topics'] = $topics[$input['slug']]; }
                     return self::createJsonContent($state, $input, 'content-update');
                 },
             );
@@ -2098,11 +2100,12 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
     }
 
 
-    public function createNewContentDrafts(array $proposals): array
+    public function createNewContentDrafts(array $proposals, array $topicAssignments = []): array
     {
         require_once __DIR__ . '/content-update.php';
         $drafts = \HybridCms\ContentUpdate\validatedEntries($proposals);
-        return $this->write(function(array $state) use ($drafts): array {
+        $topics = \HybridCms\ContentUpdate\validatedTopicAssignments($drafts, $topicAssignments);
+        return $this->write(function(array $state) use ($drafts, $topics): array {
             self::requireBackupSchema($state);
             if ((int)$state['schema_version'] < 5) {
                 throw new StorageValidationException(STORAGE_STRUCTURED_MIGRATION_REQUIRED);
@@ -2122,7 +2125,10 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
                 $this->listRedirects(),
             );
             return \HybridCms\ContentUpdate\createOnly(
-                $drafts, $addresses, fn(array $input): int => $this->createSqlContent($input, 'content-update')
+                $drafts, $addresses, function(array $input) use ($topics): int {
+                    if (isset($topics[$input['slug']])) { $input['classic_topics'] = $topics[$input['slug']]; }
+                    return $this->createSqlContent($input, 'content-update');
+                }
             );
         });
     }
