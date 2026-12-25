@@ -104,3 +104,72 @@ fest begrenzte Programmdaten-Stichprobe aus. Kein ZIP-Artefakt, keine Zugangsdat
 keine Git-/Host-Schreibaktion. Eine Übereinstimmung der Programmdatendatei-Stichprobe
 ist kein Nachweis für sämtliche Dateien einer Installation. Fehlender Export oder
 unbestätigte Baseline führt nicht zu einer Datenübernahme.
+
+
+## Git → Website: bewusst geprüfter, identitätserhaltender Übernahmeplan
+
+Nur für einen **privat überprüften** FTPS-Vergleichsbericht mit
+`status: git_changed_only` und `verified_git_objects: true`, der auf der
+tatsächlich bestätigten gemeinsamen Baseline beruht. Der Bericht aus dem
+Browser-Vergleich mit lediglich eingegebenen Git-Hashes reicht ausdrücklich
+nicht. Eine beidseitige Abweichung, fehlende oder veraltete Baseline und
+ein Online-Stand, der nach dem Vergleich verändert wurde, führen zum Abbruch.
+
+1. Das exakte native Voll-ZIP des überprüften privaten Git-Pakets bereitstellen.
+   Nur die native `backup.json`, `manifest.json` und alle darin geprüften
+   `media/...`-Dateien, keine laufende Datenbank, keine Zugangsdaten, keine
+   privaten Leserpost-/Uploaddateien oder Server-Konfiguration. Der
+   Fingerprint muss dem Git-Objektvergleich entsprechen.
+2. In einer **neuen, leeren, nicht angemeldeten** separaten CMS-Instanz mit
+   dem gewünschten Speichertreiber, den erforderlichen Schema-Migrationen
+   und dem geprüften Programmstand:
+   `php bin/git-sync.php prove-restore GitVollbackup.zip --confirm-disposable`
+   als private JSON-Prüfdatei speichern. Der bestehende native Import wird
+   ausgeführt, vollständig wieder exportiert und der Fingerprint aller
+   Datensätze/Fassungen/Medien geprüft. Kein produktives Ziel benutzen.
+3. Auf der tatsächlich administrierten Website die exakte Git-ZIP-Datei,
+   den unabhängigen FTPS-Vergleichsbericht und den Restore-Nachweis privat
+   bereitstellen. Auf dem Host:
+   `php bin/git-sync.php stage-git-apply GitVollbackup.zip Vergleich.json RestoreProof.json`.
+   Dieses Kommando validiert alle Prüfsummen, prüft den aktuellen Online-Export
+   und erzeugt eine **neue überprüfte Vorplanung**, ohne Inhalte zu ändern.
+   Existieren in beiden Ständen gleiche Medienpfade mit verschiedenen Bytes,
+   wird nicht ersetzt. Andere bereits vorhandene private Dateien werden bei
+   der Anwendung ausschließlich byteidentisch wiederverwendet oder die
+   Übernahme wird abgebrochen. Die Planung speichert ausschließlich ein neues
+   privates Eingangs-ZIP sowie die Belege. Ein Studio-/Site-spezifisches
+   Layoutpaket oder Programmupdate ist nicht Bestandteil des nativen ZIPs.
+4. Vor der Anwendung **extern nachweisbar** Schreibzugriff auf die Installation
+   unterbinden (Wartungsfenster; Redaktion, Import/Export-Worker und FTP-Dateiänderungen
+   anhalten). Ohne tatsächlich eingerichtete Wartung nicht anwenden. Es gibt
+   keine automatische Website-Abschaltung und keine geplante Übernahme.
+   Erst nach Prüfung des zurückgegebenen Plan-IDs und Bestätigungshash:
+   `php bin/git-sync.php apply-git-plan PLAN_ID BESTÄTIGUNGSHASH --maintenance-owner-verified`.
+   Der bestehende Backup-Ersatz-Lock, erneut vollständige Vorher-Sicherung
+   und der transaktionale Zielstand-Fingerprint schützen den nativen
+   Datenbank-Commit. Anders als beim üblichen vollständigen Restore werden
+   Medienpfade in diesem streng begrenzten, expliziten Modus **nicht neu
+   vergeben**: identische vorhandene Dateien bleiben; neue werden exklusiv
+   angelegt; widersprechende Bytes werden nicht überschrieben; alte Medienbytes
+   werden für den Rückweg aufbewahrt. Nach Commit wird der komplette
+   Fingerprint erneut geprüft, erst dann die gemeinsame Baseline aktualisiert.
+5. Rückweg im bestätigten Wartungsfenster:
+   `php bin/git-sync.php rollback-git-plan PLAN_ID BESTÄTIGUNGSHASH --maintenance-owner-verified`.
+   Nur wenn der aktuelle Stand noch exakt dem übernommenen Git-Fingerprint
+   entspricht und das aufbewahrte Vorher-ZIP vollständig verifiziert ist,
+   wird der vorige Stand transaktional und identitätserhaltend
+   wiederhergestellt und erneut vollständig geprüft. Spätere Änderungen
+   führen zum Abbruch. Kein automatischer Rollback über zwischenzeitliche
+   Redaktion oder einem unklaren Datenzustand.
+   
+Das Tool bewahrt den Plan, die Git-ZIP-Datei, den Vorher-Stand und die
+Bestätigungen privat und löscht sie **nicht automatisch**; höchstens drei
+Planverzeichnisse werden angelegt, danach ist eine bewusste externe Sicherung
+und Bereinigung erforderlich. Im Fehlerfall (z. B. Stromausfall nach Commit
+vor Rücklesenachweis) verbleibt der vollständige Rückweg. Der Plan darf nicht
+blind wiederholt werden. Die Installation muss dann zunächst auf ihren
+tatsächlichen nativen Fingerprint geprüft werden. Dies ist keine Atomizität
+gegenüber unkontrollierten externen Dateischreibvorgängen: Ohne tatsächlich
+exklusive Wartung, ausreichende Host-Laufzeit und geprüften freien Speicher
+keine produktive Anwendung. Keine rohe SQLite-Kopie, kein automatisches
+Git-/Website-Überschreiben.

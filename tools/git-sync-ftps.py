@@ -125,6 +125,7 @@ def program():
         result=subprocess.run(cmd,capture_output=True,text=True,timeout=900,check=True,env=local_environment())
         report=json.loads(result.stdout)
         demand(report.get("automatically_apply") is False)
+        report.update({"verified_git_objects":True,"online_generation":gen,"online_manifest_sha256":pointer["manifest_sha256"],"online_archive_sha256":manifest["archive_sha256"]})
         if a.program_commit:
             ftp.cwd(a.root);demand(ftp.pwd()==a.root)
             report["program_inventory"]=program_inventory(ftp,repo,a.program_commit)

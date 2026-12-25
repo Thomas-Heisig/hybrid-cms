@@ -1,0 +1,41 @@
+name: Guarded native Git data apply and rollback
+on:
+  pull_request:
+    paths:
+      - app/git-sync-apply.php
+      - app/backup.php
+      - app/backup-zip.php
+      - app/media.php
+      - bin/git-sync.php
+      - tools/git-sync-ftps.py
+      - tests/git-sync-apply.py
+      - .github/workflows/git-sync-apply.yml
+  push:
+    branches:
+      - dot/git-sync-guarded-apply
+permissions:
+  contents: read
+jobs:
+  exact-replacement:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      matrix:
+        storage: [json,sqlite]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: fileinfo, dom, mbstring, pdo_sqlite, zip, gd
+          coverage: none
+      - run: |
+          php -l app/git-sync-apply.php
+          php -l app/backup.php
+          php -l app/backup-zip.php
+          php -l app/media.php
+          php -l bin/git-sync.php
+          python3 -m py_compile tools/git-sync-ftps.py
+          python3 tests/git-sync-apply.py ${{ matrix.storage }}

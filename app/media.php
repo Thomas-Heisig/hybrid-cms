@@ -1568,6 +1568,7 @@ function restoreFilesFromDirectory(
     array $rawState,
     string $directory,
     array $sourceKeysByTarget = [],
+    bool $allowIdenticalExisting = false,
 ): array {
     $state = normalizeState($rawState);
     if (is_link($directory) || !is_dir($directory) || realpath($directory) !== $directory) {
@@ -1596,7 +1597,7 @@ function restoreFilesFromDirectory(
                 if (!is_int($size) || $size < 1 || $total > $limit - $size) {
                     throw new InvalidArgumentException('CMS-09-ZIP überschreitet das Medienlimit.');
                 }
-                if ($relative === $item['path'] && !str_starts_with($item['mimeType'], 'image/')) {
+                if ($allowIdenticalExisting || ($relative === $item['path'] && !str_starts_with($item['mimeType'], 'image/'))) {
                     assertLargeTransferMemory($size);
                 }
                 $bytes = file_get_contents($sourcePath);
@@ -1605,7 +1606,7 @@ function restoreFilesFromDirectory(
                 }
                 $total += $size;
                 $destination = 'media/' . $item['storageKey'] . '/' . $filename;
-                if ($store->writeMediaFile($destination, $bytes)) { $created[] = $destination; }
+                if ($store->writeMediaFile($destination, $bytes, $allowIdenticalExisting)) { $created[] = $destination; }
                 unset($bytes);
             }
         }
