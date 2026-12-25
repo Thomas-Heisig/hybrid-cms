@@ -33,7 +33,11 @@ const COLORS = [
 
 const EXTRA_NUMBERS = [
     'header_padding' => ['Kopfzeile: Innenabstand', 0, 0, 48, 2, 'px'],
+    'header_radius' => ['Kopfzeile: Eckenradius', 0, 0, 32, 2, 'px'],
+    'header_height' => ['Kopfzeile: Mindesthöhe', 0, 0, 120, 2, 'px'],
+    'logo_size' => ['Logo: Schriftgröße', 0, 0, 72, 2, 'px'],
     'nav_gap' => ['Navigation: Abstand', 0, 0, 40, 2, 'px'],
+    'menu_item_padding' => ['Menüeintrag: Innenabstand', 0, 0, 24, 2, 'px'],
     'hero_padding' => ['Startbereich: Innenabstand', 0, 0, 80, 4, 'px'],
     'hero_radius' => ['Startbereich: Ecken', 0, 0, 48, 2, 'px'],
     'section_gap' => ['Startseite: Abschnittsabstand', 0, 0, 80, 4, 'px'],
@@ -42,6 +46,8 @@ const EXTRA_NUMBERS = [
     'image_radius' => ['Bilder: Ecken', 0, 0, 48, 2, 'px'],
     'button_radius' => ['Schaltflächen: Ecken', 0, 0, 32, 2, 'px'],
     'footer_gap' => ['Fußzeile: Elementabstand', 0, 0, 48, 2, 'px'],
+    'footer_columns' => ['Fußzeile: Spalten', 0, 0, 6, 1, ''],
+    'content_padding' => ['Inhalt: Innenabstand', 0, 0, 64, 2, 'px'],
     'letter_spacing' => ['Überschriften: Buchstabenabstand', 0, 0, 3, 1, 'px'],
 ];
 
@@ -70,10 +76,71 @@ const EXTRA_CHOICES = [
     'image_fit' => ['Bilder: Darstellung', 'default', ['default' => 'Standard', 'cover' => 'Fläche füllen', 'contain' => 'Ganzes Bild']],
     'heading_alignment' => ['Überschriften: Ausrichtung', 'default', ['default' => 'Standard', 'left' => 'Links', 'center' => 'Mittig']],
     'hover_effect' => ['Karteneffekt', 'default', ['default' => 'Standard', 'lift' => 'Anheben', 'zoom' => 'Bild vergrößern', 'none' => 'Keine Bewegung']],
+    'menu_style' => ['Menü: Art', 'default', [
+        'default' => 'Standard',
+        'horizontal' => 'Horizontale Leiste',
+        'dropdown' => 'Dropdown-Menü',
+        'segmented' => 'Abgesetzte Menüleiste',
+        'sidebar' => 'Seitliches Menü',
+        'text' => 'Schlichtes Textmenü',
+        'burger' => 'Burger-Menü',
+    ]],
+    'menu_placement' => ['Menü: Platzierung', 'header', [
+        'header' => 'Im Kopfbereich',
+        'left' => 'Links an der Seite',
+        'right' => 'Rechts an der Seite',
+        'bottom' => 'Am unteren Bildschirmrand',
+    ]],
+    'brand_alignment' => ['Marke: Platzierung', 'left', [
+        'left' => 'Links',
+        'center' => 'Mittig',
+        'right' => 'Rechts',
+    ]],
+    'mobile_menu' => ['Mobilmenü', 'default', [
+        'default' => 'Standard',
+        'dropdown' => 'Aufklappmenü',
+        'drawer' => 'Seitliches Einblendmenü',
+        'inline' => 'Menü im Seitenfluss',
+        'hidden' => 'Klassische Menülinks ohne Aufklappmenü',
+    ]],
+    'footer_layout' => ['Fußzeile: Aufbau', 'row', [
+        'row' => 'Nebeneinander',
+        'split' => 'Zweispaltig',
+        'center' => 'Zentriert',
+        'stack' => 'Untereinander',
+    ]],
+    'section_layout' => ['Inhaltsbereiche', 'default', [
+        'default' => 'Standard',
+        'grid' => 'Im Raster',
+        'stack' => 'Untereinander',
+        'wide' => 'Durchgehend breit',
+    ]],
 ];
 
 const CHOICES = [
-    'font' => ['Schriftfamilie', 'sans', ['sans' => 'Serifenlos', 'humanist' => 'Humanistisch', 'serif' => 'Serifen']],
+    'font' => ['Fließtext: Schriftfamilie', 'sans', [
+        'sans' => 'Systemschrift · Serifenlos',
+        'humanist' => 'Segoe UI · Humanistisch',
+        'serif' => 'Georgia · Klassische Serifen',
+        'palatino' => 'Palatino · Elegante Serifen',
+        'cambria' => 'Cambria · Buchserifen',
+        'arial' => 'Arial · Neutral',
+        'verdana' => 'Verdana · Gut lesbar',
+        'trebuchet' => 'Trebuchet · Modern',
+        'times' => 'Times New Roman · Traditionell',
+    ]],
+    'heading_font' => ['Überschriften: Schriftfamilie', 'default', [
+        'default' => 'Wie Fließtext',
+        'sans' => 'Systemschrift · Serifenlos',
+        'humanist' => 'Segoe UI · Humanistisch',
+        'serif' => 'Georgia · Klassische Serifen',
+        'palatino' => 'Palatino · Elegante Serifen',
+        'cambria' => 'Cambria · Buchserifen',
+        'arial' => 'Arial · Neutral',
+        'verdana' => 'Verdana · Gut lesbar',
+        'trebuchet' => 'Trebuchet · Modern',
+        'times' => 'Times New Roman · Traditionell',
+    ]],
     'header' => ['Kopfzeile', 'sticky', ['simple' => 'Mitscrollen', 'sticky' => 'Fest beim Scrollen', 'floating' => 'Schwebend']],
     'cards' => ['Kartenansicht', 'grid', ['grid' => 'Raster', 'list' => 'Liste']],
     'shadow' => ['Kartenschatten', 'soft', ['none' => 'Keiner', 'soft' => 'Dezent', 'strong' => 'Kräftig']],
@@ -143,7 +210,9 @@ function fromInput(array $input, ?array $base = null): array
     $prior = $base === null ? defaults() : normalize($base);
     $preset = ['enabled' => ($input['enabled'] ?? null) === '1'];
     foreach (COLORS + CHOICES as $key => $_) {
-        $preset[$key] = isset(EXTRA_CHOICES[$key]) && !array_key_exists($key, $input)
+        // Heading typography was added after the original forms; keep stored values on omission.
+        $optional = isset(EXTRA_CHOICES[$key]) || $key === 'heading_font';
+        $preset[$key] = $optional && !array_key_exists($key, $input)
             ? $prior[$key] : ($input[$key] ?? null);
     }
     foreach (NUMBERS as $key => $_) {
@@ -164,7 +233,7 @@ function fromInput(array $input, ?array $base = null): array
 function groups(): array
 {
     $typeNumbers = array_intersect_key(NUMBERS, array_flip(['font_size', 'heading_scale', 'line_height', 'letter_spacing']));
-    $typeChoices = array_intersect_key(CHOICES, array_flip(['font', 'heading_alignment']));
+    $typeChoices = array_intersect_key(CHOICES, array_flip(['font', 'heading_font', 'heading_alignment']));
     return [
         'colors' => ['Farben', COLORS, [], []],
         'spacing' => ['Größen und Abstände', [], array_diff_key(NUMBERS, $typeNumbers), []],
