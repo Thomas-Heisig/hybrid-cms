@@ -404,7 +404,51 @@ final class Store
     {
         $s=$this->backup();$r=keyed($s['records'])[$id]??null;
         if ($r===null) { return null; }
-        return ['record'=>$r,'working'=>keyed($s['versions'])[$r['working_version_id']]];
+        return self::editorRecord($s,$r,keyed($s['versions']));
+    }
+    private static function editorRecord(array $s,array $record,array $versions):array
+    {
+        $id=$record['id'];
+        return ['record'=>$record,'working'=>$versions[$record['working_version_id']],
+            'published'=>$record['published_version_id']===null?null:$versions[$record['published_version_id']],
+            'relations'=>self::editableRelations($s,$record),
+            'history'=>array_values(array_filter($versions,fn(array $v):bool=>$v['record_id']===$id))];
+    }
+    /** Origin lookup is only a namespaced alias; no native store read. */
+    public function editorByOrigin(string $namespace,int $nativeId):?array
+    {
+        $id=\HybridCms\CanonicalEditorialMigration\globalId($namespace,$nativeId);
+        $s=$this->backup();$r=keyed($s['records'])[$id]??null;
+        if ($r===null||($r['origin']['namespace']??null)!==$namespace||($r['origin']['id']??null)!==$nativeId) return null;
+        return self::editorRecord($s,$r,keyed($s['versions']));
+    }
+    /** Shared private editor list: one record per identity; the role is a filter, not an editor. */
+    public function editorIndex():array
+    {
+        $s=$this->backup();$versions=keyed($s['versions']);$out=[];
+        foreach ($s['records'] as $r) {
+            $w=$versions[$r['working_version_id']];$f=$w['payload']['fields'];
+            $out[]=['id'=>$r['id'],'edit_version'=>$r['edit_version'],'title'=>$f['title']??'',
+                'slug'=>$r['pending_slug']??$r['canonical_slug'],'role'=>$f['role']??'',
+                'facets'=>self::facets($w['payload']),'published_version_id'=>$r['published_version_id']];
+        }
+        return $out;
+    }
+    /** Single snapshot for public detail/list/related views, never the active working role or draft edges. */
+    public function publicIndex():array
+    {
+        $s=$this->backup();$records=keyed($s['records']);$versions=keyed($s['versions']);$public=[];
+        foreach ($records as $id=>$row) {
+            $view=self::publicRecord($s,$id,$records,$versions);
+            if ($view!==null) $public[$id]=$view;
+        }
+        $relations=[];
+        foreach ($s['relationships'] as $edge) {
+            if ($edge['lane']==='published'&&isset($public[$edge['source_id']],$public[$edge['target_id']])) {
+                $relations[]=array_intersect_key($edge,array_flip(['source_id','target_id','relation','detail']));
+            }
+        }
+        return ['records'=>array_values($public),'relations'=>$relations];
     }
     private static function publicRecord(array $s,int $id,?array $records=null,?array $versions=null):?array
     {
@@ -425,7 +469,7 @@ final class Store
         $place=placeFacet($f['attributes']['place']??null);
         $f=array_intersect_key($f,array_flip(['role','title','summary','body','format','layout','image','target']));
         $f['slug']=$r['canonical_slug'];
-        $public=['id'=>$id,'published_version_id'=>$v['id'],'fields'=>$f];
+        $public=['id'=>$id,'published_version_id'=>$v['id'],'fields'=>$f,'facets'=>self::facets($v['payload'])];
         if ($place!==null) $public['place']=$place;
         return $public;
     }

@@ -1,0 +1,31 @@
+name: Canonical editorial facade (isolated)
+on:
+  push:
+    branches: [main, 'dot/kanonische-redaktionsfassade-v2']
+  pull_request:
+    paths:
+      - 'app/canonical-editorial-facade.php'
+      - 'app/canonical-editorial-store.php'
+      - 'app/canonical-editorial-migration.php'
+      - 'tests/canonical-editorial-facade.php'
+      - '.github/workflows/canonical-editorial-facade.yml'
+permissions:
+  contents: read
+jobs:
+  store:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, dom, pdo_sqlite, zip
+          coverage: none
+      - run: |
+          php -l app/canonical-editorial-facade.php
+          php -l app/canonical-editorial-store.php
+          mkdir -p "$RUNNER_TEMP/canonical-store"
+          php -d memory_limit=1024M tests/canonical-editorial-facade.php "$RUNNER_TEMP/canonical-store"
