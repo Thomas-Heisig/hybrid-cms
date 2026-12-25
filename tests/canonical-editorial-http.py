@@ -49,7 +49,8 @@ def field(html,name):
 
 def serve(cwd, env, isolated_router=True):
     p=port()
-    args=['php','-S','127.0.0.1:'+str(p),'-t','public']
+    sessions=cwd/'sessions';sessions.mkdir(exist_ok=True)
+    args=['php','-d','session.save_path='+str(sessions),'-d','session.serialize_handler=php','-S','127.0.0.1:'+str(p),'-t','public']
     if isolated_router:
         args.append('bin/canonical-editorial-test-router.php')
     process=subprocess.Popen(args,cwd=cwd,env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
@@ -127,6 +128,24 @@ def run(driver):
             request(owner,base,'/admin.php',{'action':'login','password':PASSWORD,'csrf':'wrong'},403)
             home,_,_=request(owner,base,'/admin.php',{'action':'login','password':PASSWORD,'csrf':field(login,'csrf')})
             assert 'Alle Inhalte' in home and 'Alter Beitrag' in home and 'Altes Thema' in home
+            # Session ID binding is server-side; a valid owner login persists the exact
+            # verified installation identity, and a mismatched stored session loses access.
+            sid=next(c.value for handler in owner.handlers if isinstance(handler,urllib.request.HTTPCookieProcessor)
+                     for c in handler.cookiejar if c.name=='STARTERCMS')
+            session_file=cwd/'sessions'/('sess_'+sid)
+            actual_installation=json.loads((cwd/'var'/'storage.json').read_text(encoding='utf-8'))['installation']
+            correct=('installation|s:32:"'+actual_installation+'";').encode()
+            wrong=('installation|s:32:"'+('1'*32 if actual_installation=='0'*32 else '0'*32)+'";').encode()
+            data=session_file.read_bytes();assert correct in data
+            session_file.write_bytes(data.replace(correct,wrong,1))
+            denied=request(owner,base,'/admin.php')[0]
+            assert 'Redaktion anmelden' in denied and 'Alter Beitrag' not in denied
+            request(owner,base,'/admin.php',{'action':'canonical-save','csrf':field(denied,'csrf')},403)
+            home,_,_=request(owner,base,'/admin.php',{'action':'login','password':PASSWORD,'csrf':field(denied,'csrf'),'installation':'request-is-not-trusted'})
+            assert 'Alle Inhalte' in home and 'Alter Beitrag' in home
+            sid=next(c.value for handler in owner.handlers if isinstance(handler,urllib.request.HTTPCookieProcessor)
+                     for c in handler.cookiejar if c.name=='STARTERCMS')
+            assert correct in (cwd/'sessions'/('sess_'+sid)).read_bytes()
             one=request(owner,base,'/admin.php?bereich=inhalte')[0]
             two=request(owner,base,'/admin.php?bereich=struktur')[0]
             assert 'Alter Beitrag' in one and 'Altes Thema' in one and 'Alter Beitrag' in two and 'Altes Thema' in two
@@ -194,7 +213,7 @@ def run(driver):
             request(owner,base,'/admin.php',expected=503)
         finally:
             stop(server)
-        print('PASS actual admin.php / public HTTP',driver,'owner auth, CSRF, conflict, role editor, publish/withdraw, old routes, native writes blocked, native store empty, marker and nonempty source refused')
+        print('PASS actual admin.php / public HTTP',driver,'owner auth, installation-bound session, CSRF, conflict, role editor, publish/withdraw, old routes, native writes blocked, native store empty, marker and nonempty source refused')
 
 if __name__=='__main__':
     for driver in ('json','sqlite'):

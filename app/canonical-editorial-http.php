@@ -23,7 +23,8 @@ function canonicalTestGuard(): bool
 }
 
 /** Legacy storage is exclusively a fresh, empty authentication fixture; never a second editable store. */
-function canonicalTestFacade(StarterStorage $native): EditorialFacade
+/** @return array{api:EditorialFacade,installation:string} */
+function canonicalTestContext(StarterStorage $native): array
 {
     if (!canonicalTestGuard()) throw new LogicException('Canonical HTTP test is not enabled.');
     if ($native->editorContents()!==[] || $native->structuredItems(false)!==[] || $native->listRedirects()!==[]) {
@@ -35,13 +36,14 @@ function canonicalTestFacade(StarterStorage $native): EditorialFacade
     $file=$directory.DIRECTORY_SEPARATOR.'test.json';
     if (!starterRegularLocalFile($file)) throw new LogicException('Canonical test marker absent.');
     $marker=starterReadJson($file,4096);$driver=$marker['driver']??null;
-    if (($marker['kind']??null)!=='canonical-editorial-http-fixture-v1'
-        ||($marker['installation']??null)!==($config['installation']??null)
+    $installation=$config['installation']??null;
+    if (!is_string($installation)||preg_match('/\A[a-f0-9]{32}\z/D',$installation)!==1||($marker['kind']??null)!=='canonical-editorial-http-fixture-v1'
+        ||($marker['installation']??null)!==$installation
         ||!in_array($driver,['json','sqlite'],true)||($config['driver']??null)!==$driver) {
         throw new LogicException('Canonical test marker does not match the empty authentication fixture.');
     }
     $store=Store::open($driver,$directory.DIRECTORY_SEPARATOR.'editorial.'.$driver);
-    return new EditorialFacade($store);
+    return ['api'=>new EditorialFacade($store),'installation'=>$installation];
 }
 
 function canonicalHttpShell(string $title,bool $admin):void
@@ -105,12 +107,12 @@ function canonicalHttpSave(EditorialFacade $api,int $id,int $expected):int
     return $api->save($id===0?null:$id,$expected,$fields,canonicalHttpRelations(),'owner');
 }
 
-function canonicalHttpLogin(StarterStorage $native):void
+function canonicalHttpLogin(StarterStorage $native,string $installation):void
 {
     [$result,$version]=$native->attemptLogin(is_string($_POST['password']??null)?$_POST['password']:'');
     if ($result==='accepted') {
-        session_regenerate_id(true);
-        $_SESSION=['admin'=>true,'last_activity'=>time(),'password_version'=>$version];
+        if (!session_regenerate_id(true)) throw new RuntimeException('Session renewal failed.');
+        $_SESSION=['admin'=>true,'last_activity'=>time(),'password_version'=>$version,'installation'=>$installation];
         redirect('admin.php?bereich=inhalte');
     }
     http_response_code($result==='limited'?429:403);
@@ -118,7 +120,15 @@ function canonicalHttpLogin(StarterStorage $native):void
 
 function canonicalHttpAdmin(StarterStorage $native,bool $authenticated):never
 {
-    $api=canonicalTestFacade($native);
+    $context=canonicalTestContext($native);$api=$context['api'];$installation=$context['installation'];
+    // Bind to the verified server-side installation, even where legacy starterAuthenticated()
+    // does not yet enforce an installation ID. Never trust a request field for this identity.
+    $sessionInstallation=$_SESSION['installation']??null;
+    if (($authenticated||$sessionInstallation!==null)&&(!is_string($sessionInstallation)||!hash_equals($installation,$sessionInstallation))) {
+        $_SESSION=[];
+        if (!session_regenerate_id(true)) throw new RuntimeException('Session renewal failed.');
+        $authenticated=false;
+    }
     $method=$_SERVER['REQUEST_METHOD']??'GET';
     if (!in_array($method,['GET','POST'],true)) {http_response_code(405);exit;}
     $post=$method==='POST';
@@ -127,7 +137,7 @@ function canonicalHttpAdmin(StarterStorage $native,bool $authenticated):never
         if ($post) {
             checkCsrf();
             if (($_POST['action']??null)!=='login') {http_response_code(403);exit('Anmeldung erforderlich.');}
-            canonicalHttpLogin($native);$error='Anmeldung fehlgeschlagen.';
+            canonicalHttpLogin($native,$installation);$error='Anmeldung fehlgeschlagen.';
         }
         canonicalHttpShell('Redaktion anmelden',true);
         if ($error!=='') echo '<p role="alert">'.h($error).'</p>';
@@ -252,7 +262,7 @@ function canonicalHttpRelationForm(array $edges,array $all):void
 function canonicalHttpPublic(StarterStorage $native,string $entry):never
 {
     if (!in_array($_SERVER['REQUEST_METHOD']??'GET',['GET','HEAD'],true)) {http_response_code(405);exit;}
-    $api=canonicalTestFacade($native);$query=$_SERVER['QUERY_STRING']??'';
+    $api=canonicalTestContext($native)['api'];$query=$_SERVER['QUERY_STRING']??'';
     $route='/'.$entry.($query!==''?'?'.$query:'');
     $facet=$entry==='topics.php'?'topic':null;
     if ($entry==='topics.php'&&preg_match('~\A/topics\.php\?slug=~D',$route)===1) {

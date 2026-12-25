@@ -38,7 +38,8 @@ Schalter, keine HTTP-Migration, keinen Download der Datenbank, keinen
 Zugang über eine reguläre Produktions-Webserver-Konfiguration.
 
 Die bestehende Owner-Authentifizierung, Passwortprüfung, Rate-Limit,
-Sitzungserneuerung/-ablauf, CSRF-Prüfung und Abmeldung gelten für
+Sitzungserneuerung/-ablauf und Bindung an die serverseitig geprüfte
+Installations-ID, CSRF-Prüfung und Abmeldung gelten für
 die neue Redaktion. Redaktionskonten/RBAC werden in diesem Inkrement
 nicht erweitert; der Owner ist der einzig zugelassene Bearbeiter.
 Der Prüfmodus nutzt nur escaped Textdarstellung – er publiziert keine
@@ -55,7 +56,7 @@ Der Test erstellt zwei getrennte frische temporäre Installationen (JSON
 und SQLite), richtet Testpasswörter ein, erzeugt ausschließlich fiktive
 Inhalte und öffnet einen Loopback-PHP-Server mit den echten Entrypoints.
 Er prüft die normale native Redaktion ohne Schalter, fehlerhaften
-Prüfmodus ohne Router, Anmeldung/CSRF, alte URLs, Entwurfs-/Publikationsgrenze,
+Prüfmodus ohne Router, Anmeldung/CSRF und Abweisung einer absichtlich manipulierten Installations-ID in der serverseitigen Sitzung, alte URLs, Entwurfs-/Publikationsgrenze,
 Rollen und Beziehungen, Versionskonflikt, Rückzug, Abmeldung und
 Sperre alter Writer. Danach müssen beide nativen Inhaltsspeicher leer sein.
 Anschließend werden ausschließlich im temporären Test ein falscher Marker

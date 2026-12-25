@@ -14,20 +14,33 @@ function publicSitemapAdd(array &$locations, string $url): void
     }
 }
 
+/** Use the same registered-route visibility policy as navigation and breadcrumbs. */
+function publicSitemapAddVisible(array &$locations, StarterStorage $store, string $base, string $url): void
+{
+    if (!str_starts_with($url, $base)) {
+        throw new RuntimeException('Sitemap URL is outside the configured public base.');
+    }
+    $href = substr($url, strlen($base));
+    if (!function_exists('hybridCmsSitePublicRouteHrefVisible') ||
+        hybridCmsSitePublicRouteHrefVisible($href, $store)) {
+        publicSitemapAdd($locations, $url);
+    }
+}
+
 function publicSitemapLocations(StarterStorage $store, string $base): array
 {
     $locations = [$base => true];
     foreach (['suche', 'topics.php', 'structured.php', 'structured.php?type=chapter', 'chronologie.php'] as $route) {
-        publicSitemapAdd($locations, $base . $route);
+        publicSitemapAddVisible($locations, $store, $base, $base . $route);
     }
     $siteRoutes = function_exists('hybridCmsSiteSitemapRoutes') ? hybridCmsSiteSitemapRoutes() : [];
     foreach (array_slice($siteRoutes, 0, 20) as $route) {
         if (is_string($route) && preg_match('/\A[a-z0-9][a-z0-9-]{0,80}\.php\z/D', $route)) {
-            publicSitemapAdd($locations, $base . $route);
+            publicSitemapAddVisible($locations, $store, $base, $base . $route);
         }
     }
     if (starterLegalPages($store) !== []) {
-        publicSitemapAdd($locations, $base . 'rechtliches.php');
+        publicSitemapAddVisible($locations, $store, $base, $base . 'rechtliches.php');
     }
     $cursor = 0;
     do {
@@ -40,7 +53,7 @@ function publicSitemapLocations(StarterStorage $store, string $base): array
             $cursor = $id;
             $entry = starterContentMetadata($base, $published);
             if ($entry !== null) {
-                publicSitemapAdd($locations, $entry[0]);
+                publicSitemapAddVisible($locations, $store, $base, $entry[0]);
             }
         }
     } while (count($batch) === CMS_SITEMAP_BATCH_SIZE);
@@ -48,7 +61,7 @@ function publicSitemapLocations(StarterStorage $store, string $base): array
     foreach ($store->structuredItems(true) as $published) {
         $entry = starterContentMetadata($base, $published->toArray());
         if ($entry !== null) {
-            publicSitemapAdd($locations, $entry[0]);
+            publicSitemapAddVisible($locations, $store, $base, $entry[0]);
         }
     }
     return array_keys($locations);
