@@ -1,0 +1,29 @@
+name: Canonical editorial migration plan (read-only)
+on:
+  push:
+    branches: [main, 'dot/kanonischer-inhaltsmodell-migrationsplan-v2']
+  pull_request:
+    paths:
+      - 'app/canonical-editorial-migration.php'
+      - 'bin/plan-canonical-content.php'
+      - 'tests/canonical-editorial-migration.py'
+      - '.github/workflows/canonical-editorial-migration-plan.yml'
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, dom, pdo_sqlite, zip
+          coverage: none
+      - run: |
+          php -l app/canonical-editorial-migration.php
+          php -l bin/plan-canonical-content.php
+          python3 tests/canonical-editorial-migration.py
