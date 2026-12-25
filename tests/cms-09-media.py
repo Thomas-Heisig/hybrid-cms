@@ -1035,6 +1035,8 @@ def run_test(backend, php):
             )
             check('alt="Fixture image"' in markup and "srcset=" in markup and "media.php?id=" in markup,
                   "Public image markup is missing alt text or responsive variants.")
+            check('width="1" height="1"' in markup,
+                  "Lazy image markup must reserve its validated intrinsic dimensions.")
 
             status, editor, _ = client.request("/admin.php?bereich=medien")
             fields = {

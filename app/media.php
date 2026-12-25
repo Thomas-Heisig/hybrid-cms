@@ -1379,6 +1379,12 @@ function imageMarkup(int $id, string $class = 'public-card-image', bool $decorat
         }
     }
     $html = '<img class="' . \h($class) . '" src="' . \h(url($id, 'medium')) . '"';
+    // Reserve the validated intrinsic aspect ratio before a lazy image loads.
+    $medium = $item['variants']['medium'] ?? null;
+    if (is_array($medium) && is_int($medium['width'] ?? null) && $medium['width'] > 0 &&
+        is_int($medium['height'] ?? null) && $medium['height'] > 0) {
+        $html .= ' width="' . $medium['width'] . '" height="' . $medium['height'] . '"';
+    }
     if ($srcset !== []) { $html .= ' srcset="' . implode(', ', $srcset) . '" sizes="(max-width: 720px) 100vw, 720px"'; }
     $html .= ' alt="' . \h($decorative ? '' : $item['altText']) . '" loading="lazy">';
     return $html;
