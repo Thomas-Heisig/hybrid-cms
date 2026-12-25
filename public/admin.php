@@ -10,6 +10,7 @@ require_once __DIR__ . '/../app/restore.php';
 require_once __DIR__ . '/../app/backup.php';
 require_once __DIR__ . '/../app/backup-recovery.php';
 require_once __DIR__ . '/../app/backup-media-recovery.php';
+require_once __DIR__ . '/../app/admin-git-sync.php';
 require_once __DIR__ . '/../app/backup-resumable.php';
 require_once __DIR__ . '/../app/admin-layout.php';
 require_once __DIR__ . '/../app/admin-workspace.php';
@@ -171,6 +172,18 @@ try {
             if ($updateResult['status'] !== 'success') {
                 http_response_code(422);
                 $error = $updateResult['error'];
+            }
+        } elseif (in_array($action, ['git-sync-baseline','git-sync-export','git-sync-plan','git-sync-retire'], true)) {
+            if (!$authenticated) {
+                http_response_code(403);
+                exit('Der Git-Abgleich ist dem Haupt-Admin-Konto vorbehalten.');
+            }
+            try {
+                \HybridCms\GitSync\queueJob(substr($action,9), $_POST);
+                redirect('admin.php?bereich=sicherung#git-sync');
+            } catch (Throwable $problem) {
+                http_response_code(422);
+                $error = 'Git-Abgleichsauftrag nicht gespeichert. Angaben, Bestätigung und vorhandene Aufträge prüfen.';
             }
         } elseif ($action === 'export-media-recovery') {
             if (!($authenticated)) {
@@ -1174,6 +1187,7 @@ Zurückgezogen <?= (int)$backupStatus['status']['withdrawn'] ?>.</p>
 <?php
 require_once __DIR__ . '/../app/admin-storage.php';
 renderStorageSwitchGuide($store->backupStorageName(), $_GET);
+renderGitSyncAdmin();
 ?>
 <div class="admin-form-grid">
 <section class="admin-card">

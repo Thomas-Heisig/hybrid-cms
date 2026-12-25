@@ -1,0 +1,90 @@
+# REVIEW TEMPLATE ONLY: do not copy into .github/workflows until the host
+# worker, private outbox, exact common baseline and protected source token are reviewed.
+# Intended installation: PRIVATE Thomas-Heisig/heisig-naturstein-de, where ALFAHOSTING already exists.
+name: Gandrikesarde read-only synchronization report
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '35 3 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: gandrikesarde-readonly-sync
+  cancel-in-progress: false
+jobs:
+  compare:
+    if: github.repository == 'Thomas-Heisig/heisig-naturstein-de' && github.ref == 'refs/heads/master' && vars.GANDRIKESARDE_SYNC_ENABLED == 'true' && vars.GANDRIKESARDE_BASELINE_COMMIT != '' && vars.GANDRIKESARDE_BASELINE_FINGERPRINT != '' && vars.GANDRIKESARDE_PROGRAM_COMMIT != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Review-pinned neutral tools
+        uses: actions/checkout@v6
+        with:
+          repository: Thomas-Heisig/hybrid-cms
+          ref: REPLACE_WITH_REVIEWED_HYBRID_CMS_FULL_COMMIT
+          path: tool
+          persist-credentials: false
+      - name: Actual private project data (read-only token)
+        uses: actions/checkout@v6
+        with:
+          repository: Thomas-Heisig/gandrikesarde
+          ref: main
+          token: ${{ secrets.GANDRIKESARDE_READ_TOKEN }}
+          fetch-depth: 0
+          path: project
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: fileinfo, dom, mbstring, pdo_sqlite, zip, gd
+          coverage: none
+      - name: Metadata-only verification of the private native outbox and independent program sample
+        env:
+          ALFAHOSTING: ${{ secrets.ALFAHOSTING }}
+          BASELINE_COMMIT: ${{ vars.GANDRIKESARDE_BASELINE_COMMIT }}
+          BASELINE_FINGERPRINT: ${{ vars.GANDRIKESARDE_BASELINE_FINGERPRINT }}
+          PROGRAM_COMMIT: ${{ vars.GANDRIKESARDE_PROGRAM_COMMIT }}
+          CMS_MEDIA_LIBRARY_PROFILE: archive
+        run: |
+          set -euo pipefail
+          mkdir -p tool/var
+          python3 - <<'PY'
+          import json,os,subprocess,re
+          from pathlib import Path
+          def require(value):
+              if not value: raise ValueError()
+          try:
+              base=os.environ["BASELINE_COMMIT"];fingerprint=os.environ["BASELINE_FINGERPRINT"]
+              prog=os.environ["PROGRAM_COMMIT"]
+              require(re.fullmatch(r"[a-f0-9]{40}",base) and re.fullmatch(r"[a-f0-9]{64}",fingerprint) and re.fullmatch(r"[a-f0-9]{40}",prog))
+              allowed={"FTP_SERVER","FTP_PORT","FTP_USERNAME","FTP_PASSWORD","FTP_SERVER_DIR"}
+              values={}
+              for line in os.environ.pop("ALFAHOSTING","").lstrip("\ufeff").splitlines():
+                  if not line.strip() or line.strip().startswith("#"):continue
+                  key,sep,value=line.partition("=");key=key.strip();value=value.strip()
+                  require(sep and key in allowed and key not in values)
+                  if value[:1] in ("'",'"'):
+                      require(len(value)>=2 and value[-1]==value[0]);value=value[1:-1]
+                  require(value and not value.startswith("HIER_") and all(32<=ord(c)!=127 for c in value))
+                  values[key]=value
+              require(set(values)==allowed)
+              for value in values.values():
+                  print("::add-mask::"+value.replace("%","%25"),flush=True)
+              tool=Path("tool").resolve();project=Path("project").resolve()
+              env={k:v for k,v in os.environ.items() if not k.startswith("FTP_") and k!="ALFAHOSTING"}
+              head=subprocess.check_output(["git","-C",str(project),"rev-parse","HEAD"],text=True,env=env).strip()
+              fp=json.loads(subprocess.check_output(
+                  ["php","-d","memory_limit=1024M",str(tool/"bin/git-sync.php"),"fingerprint-native",str(project/"content/cms/native")],
+                  text=True,env=env,stderr=subprocess.DEVNULL,timeout=300))["fingerprint"]
+              require(re.fullmatch(r"[a-f0-9]{64}",fp))
+              env.update({k:v for k,v in values.items() if k!="FTP_SERVER_DIR"})
+              run=subprocess.run(["python3",str(tool/"tools/git-sync-ftps.py"),"--root","/gandrikesarde.de",
+                  "--baseline-commit",base,"--baseline-fingerprint",fingerprint,"--git-commit",head,"--git-fingerprint",fp,
+                  "--git-repo",str(project),"--program-commit",prog],env=env,capture_output=True,text=True,timeout=1500)
+              require(run.returncode==0)
+              report=json.loads(run.stdout);require(report["automatically_apply"] is False)
+              # Private job log: fingerprints, status and fixed program paths only; no archive artifact.
+              print(json.dumps(report,indent=2))
+          except Exception:
+              raise SystemExit("Read-only verification incomplete; no Git or live changes.")
+          PY

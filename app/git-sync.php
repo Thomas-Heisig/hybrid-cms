@@ -9,6 +9,7 @@ const FORMAT = 'hybrid-cms-git-sync-v1';
 const DATA_KEYS = ['content','structured_content','structured_relations','versions','working_drafts',
     'redirects','structured_versions','media_state','plugin_state','calculator_state'];
 const MAX_POINTER_BYTES = 16384;
+const MAX_GENERATIONS = 4;
 
 function demand(bool $condition, string $reason): void
 {
@@ -181,16 +182,25 @@ function syncDirectory(): string
 }
 
 /** Capture once via the transactional native storage API and validate all bytes before publishing a pointer. */
-function exportSnapshot(\StarterStorage $store, string $baselineCommit, string $baselineHash, string $programCommit): array
+function generationNames(string $directory): array
+{
+    $entries=scandir($directory);
+    demand(is_array($entries),'Privates Exportverzeichnis nicht lesbar.');
+    return array_values(array_filter($entries,static fn(string $name):bool=>preg_match('/\A[a-f0-9]{32}\z/D',$name)===1));
+}
+
+function exportSnapshot(\StarterStorage $store, string $baselineCommit, string $baselineHash, string $programCommit, bool $requireBaselineMatch=false): array
 {
     demand(validCommit($baselineCommit)&&validHash($baselineHash)&&validCommit($programCommit),'Gemeinsame Baseline und Programmcommit erforderlich.');
-    return \starterLocked('git-sync-outbox.lock',LOCK_EX,static function()use($store,$baselineCommit,$baselineHash,$programCommit):array{
+    return \starterLocked('git-sync-outbox.lock',LOCK_EX,static function()use($store,$baselineCommit,$baselineHash,$programCommit,$requireBaselineMatch):array{
         $before=\HybridCms\Backup\canonicalBackupData($store->exportSnapshot());
         assertEditorialScope($before);
         $directory=syncDirectory();
+        demand(count(generationNames($directory))<MAX_GENERATIONS,'Zu viele offene Exportgenerationen. Zuerst eine bestätigte alte Generation prüfen und entfernen.');
         $archive=\HybridCms\Backup\createZipBackup($store);
         try{
             $result=archiveFingerprint($archive);
+            demand(!$requireBaselineMatch||hash_equals($baselineHash,$result['fingerprint']),'Aktuelle Daten stimmen nicht mit der angegebenen Baseline überein.');
             $after=\HybridCms\Backup\canonicalBackupData($store->exportSnapshot());
             assertEditorialScope($after);
             demand($before===$after,'Redaktion wurde während des Exports verändert. Bitte wiederholen.');
