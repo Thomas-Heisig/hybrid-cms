@@ -1,0 +1,65 @@
+name: Public read performance and visibility
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/public-read-snapshot.php'
+      - 'app/starter.php'
+      - 'app/storage.php'
+      - 'app/media.php'
+      - 'app/unified-content.php'
+      - 'app/site/public.php'
+      - 'app/site/image-index.php'
+      - 'tests/public-read-performance.php'
+      - '.github/workflows/public-read-performance.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'app/public-read-snapshot.php'
+      - 'app/starter.php'
+      - 'app/storage.php'
+      - 'app/media.php'
+      - 'app/unified-content.php'
+      - 'app/site/public.php'
+      - 'app/site/image-index.php'
+      - 'tests/public-read-performance.php'
+      - '.github/workflows/public-read-performance.yml'
+permissions:
+  contents: read
+jobs:
+  public-reads:
+    strategy:
+      fail-fast: false
+      matrix:
+        storage: [json, sqlite]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, dom, pdo_sqlite, gd, fileinfo
+          coverage: none
+      - name: Isolierter Lesesnapshot und Widerrufsprüfung
+        env:
+          STORAGE: ${{ matrix.storage }}
+        run: |
+          set -euo pipefail
+          fixture="$(mktemp -d)"
+          cp -a app bin public "$fixture/"
+          mkdir "$fixture/tests"
+          mkdir -m 700 "$fixture/var"
+          cp tests/public-read-performance.php "$fixture/tests/"
+          cd "$fixture"
+          php -l app/public-read-snapshot.php
+          php -l app/starter.php
+          php -l app/storage.php
+          php -l app/media.php
+          php bin/setup.php "Public read fixture" "$STORAGE"
+          php bin/migrate-cms03.php
+          php bin/migrate-cms04-structured.php
+          php bin/migrate-cms09.php
+          php tests/public-read-performance.php

@@ -5,6 +5,7 @@ namespace HybridCms\Media;
 
 require_once __DIR__ . '/local-image-paths.php';
 require_once __DIR__ . '/subject.php';
+require_once __DIR__ . '/public-read-snapshot.php';
 
 use InvalidArgumentException;
 use StarterStorage;
@@ -186,8 +187,14 @@ function item(StarterStorage $store, int $id, bool $publicOnly = false): ?array
 
 function publicItem(StarterStorage $store, int $id): ?array
 {
-    try { return item($store, $id, true); }
-    catch (\Throwable $error) {
+    try {
+        if ($id < 1) { return null; }
+        if (!\HybridCms\PublicReads\Snapshot::enabled()) { return item($store, $id, true); }
+        $items = \HybridCms\PublicReads\Snapshot::read('media.public-item-index',
+            static fn(): array => array_column(state($store)['items'], null, 'id'), $store);
+        $candidate = $items[$id] ?? null;
+        return $candidate !== null && publiclyAvailable($candidate) ? $candidate : null;
+    } catch (\Throwable $error) {
         error_log('CMS-09 media lookup failed: ' . get_class($error) . ': ' . $error->getMessage());
         throw $error;
     }

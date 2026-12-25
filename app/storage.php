@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/public-read-snapshot.php';
 require_once __DIR__ . '/visibility.php';
 require_once __DIR__ . '/content-model.php';
 require_once __DIR__ . '/diff.php';
@@ -478,6 +479,7 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
 
     private function access(bool $write, callable $work): mixed
     {
+        if ($write) { \HybridCms\PublicReads\Snapshot::end(); }
         return starterLocked('content.lock',$write ? LOCK_EX : LOCK_SH,function() use ($write,$work) {
             $path = starterPrivateFile('content.json');
             $state = starterReadJson($path);
@@ -600,17 +602,19 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function publicPage(string $slug): ?array
     {
-        return $this->access(false,static function(array $s) use ($slug): ?array {
-            $versions = array_column($s['cms_versions'], null, 'id');
-            foreach ($s['content'] as $row) {
-                $public = self::publicProjection($row, $versions);
-                if (($public['slug'] ?? null) !== $slug) { continue; }
-                return array_intersect_key($public,array_flip([
-                    'id','type','title','excerpt','body','body_format','published_at','slug','status','classic_topics','classic_parent_pages','editorial_publication_date',
-                ]));
-            }
-            return null;
-        });
+        return \HybridCms\PublicReads\Snapshot::read('storage.public-page:' . $slug, function() use ($slug): ?array {
+            return $this->access(false,static function(array $s) use ($slug): ?array {
+                $versions = array_column($s['cms_versions'], null, 'id');
+                foreach ($s['content'] as $row) {
+                    $public = self::publicProjection($row, $versions);
+                    if (($public['slug'] ?? null) !== $slug) { continue; }
+                    return array_intersect_key($public,array_flip([
+                        'id','type','title','excerpt','body','body_format','published_at','slug','status','classic_topics','classic_parent_pages','editorial_publication_date',
+                    ]));
+                }
+                return null;
+            });
+        }, $this);
     }
 
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
@@ -1300,6 +1304,17 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
 
     public function structuredItems(bool $public, ?\HybridCms\Content\StructuredType $type = null): array
     {
+        if (!$public || !\HybridCms\PublicReads\Snapshot::enabled()) {
+            return $this->loadStructuredItems($public, $type);
+        }
+        $items = \HybridCms\PublicReads\Snapshot::read('storage.public-structured',
+            fn(): array => $this->loadStructuredItems(true, null), $this);
+        return $type === null ? $items : array_values(array_filter($items,
+            static fn(\HybridCms\Content\StructuredItem $item): bool => $item->type === $type));
+    }
+
+    private function loadStructuredItems(bool $public, ?\HybridCms\Content\StructuredType $type): array
+    {
         return $this->access(false, static function(array $s) use ($public, $type): array {
             $rows = $public ? self::structuredPublishedRows($s) : ($s['structured_content'] ?? []);
             if ($type !== null) {
@@ -1813,6 +1828,7 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
 
     private function write(callable $work): mixed
     {
+        \HybridCms\PublicReads\Snapshot::end();
         if ($this->mysql) { $this->pdo->beginTransaction(); }
         else { $this->pdo->exec('BEGIN IMMEDIATE'); }
         try {
@@ -1928,10 +1944,12 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
     public function publicPage(string $slug): ?array
     {
-        $page = $this->publicRows('WHERE ' . $this->publicSlugExpression() . '=? ORDER BY c.id LIMIT 1', [$slug], [
-            'id','type','title','excerpt','body','body_format','published_at','slug','status','classic_topics','classic_parent_pages','editorial_publication_date',
-        ])[0] ?? null;
-        return ($page['slug'] ?? null) === $slug ? $page : null;
+        return \HybridCms\PublicReads\Snapshot::read('storage.public-page:' . $slug, function() use ($slug): ?array {
+            $page = $this->publicRows('WHERE ' . $this->publicSlugExpression() . '=? ORDER BY c.id LIMIT 1', [$slug], [
+                'id','type','title','excerpt','body','body_format','published_at','slug','status','classic_topics','classic_parent_pages','editorial_publication_date',
+            ])[0] ?? null;
+            return ($page['slug'] ?? null) === $slug ? $page : null;
+        }, $this);
     }
 
     // NOSONAR - Storage integration method is covered by backend regression fixtures.
@@ -2785,6 +2803,17 @@ final class StarterSqlStorage implements StarterStorage // NOSONAR - The SQL bac
     }
 
     public function structuredItems(bool $public, ?\HybridCms\Content\StructuredType $type = null): array
+    {
+        if (!$public || !\HybridCms\PublicReads\Snapshot::enabled()) {
+            return $this->loadStructuredItems($public, $type);
+        }
+        $items = \HybridCms\PublicReads\Snapshot::read('storage.public-structured',
+            fn(): array => $this->loadStructuredItems(true, null), $this);
+        return $type === null ? $items : array_values(array_filter($items,
+            static fn(\HybridCms\Content\StructuredItem $item): bool => $item->type === $type));
+    }
+
+    private function loadStructuredItems(bool $public, ?\HybridCms\Content\StructuredType $type): array
     {
         $rows = $this->sqlStructuredRow('', [], $public);
         if ($type !== null) {
