@@ -93,6 +93,12 @@ function archiveFingerprint(string $archive): array
 }
 
 /** An unpacked native package is accepted only with every referenced exact file verified. */
+function exactPath(string $expected): bool
+{
+    $actual=realpath($expected);
+    return is_string($actual)&&str_replace('\\','/',$actual)===str_replace('\\','/',$expected);
+}
+
 function nativeFingerprint(string $directory): array
 {
     $root=realpath($directory);
@@ -121,7 +127,7 @@ function nativeFingerprint(string $directory): array
         $relative=$file['path'];
         $path=$root.'/'.$relative;
         demand(isset($expected[$relative]) && is_file($path) && !is_link($path)
-            && realpath($path)===$path && filesize($path)===$file['size']
+            && exactPath($path) && filesize($path)===$file['size']
             && hash_equals($file['sha256'],hash_file('sha256',$path)?:''),
             'Natives Medienmanifest oder Datei stimmt nicht überein.');
         unset($expected[$relative]);
@@ -136,14 +142,15 @@ function privateDirectory(string $path): void
 {
     if(!is_dir($path)){ $old=umask(0077);try{$ok=mkdir($path,0700);}finally{umask($old);}
         demand($ok,'Privates Exportverzeichnis nicht anlegbar.');}
-    demand(!is_link($path)&&realpath($path)===$path,'Unsicheres privates Exportverzeichnis.');
+    demand(!is_link($path)&&exactPath($path),'Unsicheres privates Exportverzeichnis.');
+    if(DIRECTORY_SEPARATOR==='/'){demand((fileperms($path)&0077)===0,'Exportverzeichnis ist nicht ausreichend privat.');}
 }
 
 function syncDirectory(): string
 {
     $root=\starterPrivate();
     $public=realpath(dirname(__DIR__).'/public');
-    demand(is_string($public)&&$root!==$public&&!str_starts_with($root,$public.DIRECTORY_SEPARATOR),
+    demand(is_string($public)&&$root!==$public&&!str_starts_with(str_replace('\\','/',$root),str_replace('\\','/',$public).'/'),
         'Exportverzeichnis liegt nicht außerhalb des Webroots.');
     $directory=$root.'/git-sync-outbox';
     privateDirectory($directory);

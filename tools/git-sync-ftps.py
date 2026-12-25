@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Read only the private, fixed outbox via certificate-verified FTPS; no Git writes."""
-import argparse, ftplib, hashlib, json, os, re, ssl, subprocess, tempfile, tarfile
+import argparse, ftplib, hashlib, json, os, re, ssl, subprocess, tempfile, tarfile, time
 from pathlib import Path
 
 FORMAT="hybrid-cms-git-sync-v1"
@@ -80,12 +80,12 @@ def program():
         demand(type(size) is int and 0<size<=MAX_ARCHIVE and isinstance(manifest.get("archive_sha256"),str) and HASH.fullmatch(manifest["archive_sha256"]))
         ftp.voidcmd("TYPE I");demand(ftp.size(gen+"/native.zip")==size)
         target=Path(directory)/"native.zip";m=Path(directory)/"manifest.json";m.write_bytes(raw)
-        digest=hashlib.sha256();received=0
+        digest=hashlib.sha256();received=0;deadline=time.monotonic()+900
         fd=os.open(target,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
         with os.fdopen(fd,"wb") as file:
             def consume(chunk):
                 nonlocal received
-                received+=len(chunk);demand(received<=size);digest.update(chunk);file.write(chunk)
+                received+=len(chunk);demand(received<=size and time.monotonic()<=deadline);digest.update(chunk);file.write(chunk)
             ftp.retrbinary("RETR "+gen+"/native.zip",consume,blocksize=65536)
         demand(received==size and digest.hexdigest()==manifest["archive_sha256"])
         demand(read_limited(ftp,"current.json",16384)==pointer_raw and read_limited(ftp,gen+"/manifest.json",16384)==raw)
