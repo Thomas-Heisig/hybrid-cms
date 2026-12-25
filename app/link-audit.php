@@ -12,6 +12,7 @@ use Throwable;
 require_once __DIR__ . '/chronology.php';
 require_once __DIR__ . '/research.php';
 require_once __DIR__ . '/library.php';
+require_once __DIR__ . '/public-read-snapshot.php';
 
 const MAX_SOURCES = 5000;
 const MAX_LINKS = 20000;
@@ -385,6 +386,14 @@ function inspectAnchor(array $route, ?string $fragment, array $sources): array
 
 /** No request input controls site, storage or outbound connections. */
 function audit(StarterStorage $store): array
+{
+    return \HybridCms\PublicReads\Snapshot::duringPublicAudit(
+        static fn(): array => auditProjection($store)
+    );
+}
+
+/** Internal implementation, called only inside the bounded public-read scope. */
+function auditProjection(StarterStorage $store): array
 {
     $base = \starterPublicBaseUrl();
     $inventory = inventory($store);

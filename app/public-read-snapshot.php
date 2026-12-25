@@ -27,6 +27,24 @@ final class Snapshot
         }
     }
 
+    /**
+     * The link audit renders many public sources in one bounded, read-only
+     * operation. Reuse exactly the normal public projections without pretending
+     * the administrative/CLI request is a public HTTP GET, and always clear
+     * the scope even when a renderer throws.
+     */
+    public static function duringPublicAudit(callable $audit): mixed
+    {
+        self::end();
+        self::$enabled = true;
+        self::$byStore = new \WeakMap();
+        try {
+            return $audit();
+        } finally {
+            self::end();
+        }
+    }
+
     public static function enabled(): bool
     {
         return self::$enabled;
