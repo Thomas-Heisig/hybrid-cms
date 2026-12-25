@@ -437,9 +437,11 @@ final class Store
         return $out;
     }
     /** Single snapshot for public detail/list/related views, never the active working role or draft edges. */
-    public function publicIndex():array
+    public function publicIndex():array { return self::projectPublicSnapshot($this->backup()); }
+    /** Public-only projection of one already acquired canonical state. No second storage read. */
+    public static function projectPublicSnapshot(array $s):array
     {
-        $s=$this->backup();$records=keyed($s['records']);$versions=keyed($s['versions']);$public=[];
+        $records=keyed($s['records']);$versions=keyed($s['versions']);$public=[];
         foreach ($records as $id=>$row) {
             $view=self::publicRecord($s,$id,$records,$versions);
             if ($view!==null) $public[$id]=$view;
@@ -475,17 +477,18 @@ final class Store
         if ($place!==null) $public['place']=$place;
         return $public;
     }
-    public function publicBySlug(string $slug):?array
+    public function publicBySlug(string $slug):?array { return self::publicSlugFromSnapshot($this->backup(),$slug); }
+    public static function publicSlugFromSnapshot(array $s,string $slug):?array
     {
-        $s=$this->backup();
         foreach ($s['records'] as $r) if ($r['canonical_slug']===$slug) {return self::publicRecord($s,$r['id']);}
         foreach ($s['canonical_aliases'] as $a) if ($a['slug']===$slug) {return self::publicRecord($s,$a['record_id']);}
         return null;
     }
     /** Internal normalized exact alias/redirect lookup; never exposes a private pin or follows external URLs. */
-    public function publicByLegacyRoute(string $route):?array
+    public function publicByLegacyRoute(string $route):?array { return self::publicLegacyRouteFromSnapshot($this->backup(),$route); }
+    public static function publicLegacyRouteFromSnapshot(array $s,string $route):?array
     {
-        $s=$this->backup();$aliases=keyed($s['legacy_routes'],'legacy_route');$redirects=[];
+        $aliases=keyed($s['legacy_routes'],'legacy_route');$redirects=[];
         foreach ($s['legacy_redirects'] as $r) if (is_string($r['old_path']??null)&&is_string($r['new_path']??null)) $redirects[$r['old_path']]=$r['new_path'];
         $seen=[];
         for ($i=0;$i<12;$i++) {

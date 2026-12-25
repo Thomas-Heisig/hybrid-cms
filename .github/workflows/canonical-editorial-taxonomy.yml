@@ -1,0 +1,33 @@
+name: Canonical taxonomy (isolated)
+on:
+  push:
+    branches: ['dot/kanonische-taxonomie-view-v2']
+  pull_request:
+    paths:
+      - 'app/canonical-editorial-taxonomy.php'
+      - 'app/canonical-editorial-store.php'
+      - 'app/canonical-editorial-http.php'
+      - 'tests/canonical-editorial-taxonomy*'
+      - '.github/workflows/canonical-editorial-taxonomy.yml'
+permissions:
+  contents: read
+jobs:
+  taxonomy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, dom, pdo_sqlite, zip
+          coverage: none
+      - name: Synthetic canonical taxonomy and real HTTP fixture
+        run: |
+          php -l app/canonical-editorial-taxonomy.php
+          php -l app/canonical-editorial-http.php
+          mkdir -p "$RUNNER_TEMP/canonical-taxonomy"
+          php -d memory_limit=1024M tests/canonical-editorial-taxonomy.php "$RUNNER_TEMP/canonical-taxonomy"
+          python3 tests/canonical-editorial-taxonomy-http.py
