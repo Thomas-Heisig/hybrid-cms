@@ -199,6 +199,9 @@ echo starterStorage()->save(0,1,['title'=>'Ordinary draft','slug'=>'ordinary-hid
             owner_match = re.fullmatch(r"admin\.php\?bearbeiten=(\d+)",owner_saved[2].get("Location",""))
             check(owner_saved[0] == 303 and owner_match, "Owner proposal flow regressed")
             owner_id = int(owner_match.group(1))
+            ordinary_row = editor_snapshot(site,env,php,ordinary)
+            ordinary_preview = f"preview.php?id={ordinary}&version={ordinary_row['version']}"
+            check(owner.request(ordinary_preview)[0] == 200, "Owner native preview regressed")
             editor = Browser(origin)
             login(editor,"editor-one",passwords["editor-one"])
             check(editor.request(OWNER_ROUTE)[0] == 403,"Editor sees owner account page")
@@ -212,6 +215,13 @@ echo starterStorage()->save(0,1,['title'=>'Ordinary draft','slug'=>'ordinary-hid
             check(editor.request(LOGIN_ROUTE + f"?entwurf={editor_id}")[0] == 200,"Owner's own receipt unavailable")
             check(editor.request(LOGIN_ROUTE + f"?entwurf={ordinary}")[0] == 404,"Ordinary draft leaked")
             check(editor.request(LOGIN_ROUTE + f"?entwurf={owner_id}")[0] == 404,"Owner proposal leaked to editor")
+            # The neutral CMS-19-only realm is not a general preview permission.
+            check(editor.request(ordinary_preview)[0] == 404, "Delegated editor gained ordinary native preview")
+            check(editor.request(f"preview.php?id={editor_id}&version={first['version']}")[0] == 404,
+                  "Delegated editor gained unrestricted native preview")
+            check(editor.request("preview.php",{"preview":"inputs","csrf":get_csrf(editor.request(LOGIN_ROUTE)),
+                  "title":"Forbidden","body":"UNAUTHORIZED_PREVIEW"} )[0] == 404,
+                  "Delegated editor gained unsaved general preview")
 
             other = Browser(origin)
             login(other,"editor-two",passwords["editor-two"])
@@ -222,6 +232,9 @@ echo starterStorage()->save(0,1,['title'=>'Ordinary draft','slug'=>'ordinary-hid
             reviewer = Browser(origin)
             login(reviewer,"review-one",passwords["review-one"])
             reviewer_page = reviewer.request(LOGIN_ROUTE)
+            check(reviewer.request(ordinary_preview)[0] == 404, "Delegated reviewer gained ordinary native preview")
+            check(reviewer.request(f"preview.php?id={editor_id}&version={first['version']}")[0] == 404,
+                  "Delegated reviewer gained unrestricted native preview")
             check("editor-first" in reviewer_page[1] and "editor-second" in reviewer_page[1]
                   and "owner-proposal" in reviewer_page[1],
                   "Reviewer cannot see accepted proposals")
