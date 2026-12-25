@@ -85,8 +85,8 @@ $cached = (hrtime(true) - $start) / 1e6;
 
 // Even an accidental in-process mutation ends the scope. Independent media
 // delivery still calls uncached item()/fileFor() and enforces current rights.
-$store->save($page, 1, array_replace($classic, ['status'=>'withdrawn']));
-requirePublicRead(!Snapshot::enabled() && $store->publicPage('performance-public') === null,
+$store->save($page, 1, array_replace($classic, ['status'=>'published', 'title'=>'Updated page']));
+requirePublicRead(!Snapshot::enabled() && $store->publicPage('performance-public')['title'] === 'Updated page',
     'Classic write left a stale public projection');
 Snapshot::forRequest(false, 'GET', '/structured.php');
 requirePublicRead(count($store->structuredItems(true)) === 1, 'Topic fixture unavailable');
