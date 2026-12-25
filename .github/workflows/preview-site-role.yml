@@ -1,0 +1,38 @@
+name: Private preview site authorization
+on:
+  pull_request:
+    paths:
+      - 'app/preview.php'
+      - 'app/classic-metadata.php'
+      - 'app/bootstrap.php'
+      - 'app/starter.php'
+      - 'app/editorial-access.php'
+      - 'public/preview.php'
+      - 'tests/preview-site-role.py'
+      - 'tests/cms15-roles-http.py'
+      - 'tests/starter_behavior.py'
+      - '.github/workflows/preview-site-role.yml'
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        backend: [sqlite, json]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: fileinfo, dom, mbstring, pdo_sqlite, gd, zip
+          coverage: none
+      - run: python3 tests/preview-site-role.py ${{ matrix.backend }}
+      - run: python3 tests/cms15-roles-http.py ${{ matrix.backend }}

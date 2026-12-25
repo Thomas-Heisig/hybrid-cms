@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/starter.php';
+require_once __DIR__ . '/classic-metadata.php';
 
 /**
  * Validate the request method and the same password-versioned editor session
@@ -11,7 +12,17 @@ require_once __DIR__ . '/starter.php';
  */
 function isPreviewAuthorized(array $request): bool
 {
-    return in_array($request['method'] ?? null, ['GET','POST'], true) && starterAuthenticated();
+    if (!in_array($request['method'] ?? null, ['GET','POST'], true)) {
+        return false;
+    }
+    if (starterAuthenticated()) { return true; }
+
+    // Only installed program code may opt in to an additional preview realm.
+    // No request value, content, plugin setting or uploaded file chooses it.
+    $adapter = __DIR__ . DIRECTORY_SEPARATOR . 'site' . DIRECTORY_SEPARATOR . 'preview-auth.php';
+    if (!starterRegularLocalFile($adapter)) { return false; }
+    require_once $adapter;
+    return function_exists('hybridCmsSitePreviewAuthorized') && hybridCmsSitePreviewAuthorized() === true;
 }
 
 /**
