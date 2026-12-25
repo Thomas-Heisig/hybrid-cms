@@ -84,11 +84,45 @@ function renderToolLink(array $fields): string
         . \h($tool['href']) . '">' . \h($tool['label']) . '</a></p>';
 }
 
+/** Fixed installation adapter; no editorial input chooses a file or function. */
+function nativeBlockAdapterAvailable(): bool
+{
+    $directory = __DIR__ . DIRECTORY_SEPARATOR . 'site';
+    $path = $directory . DIRECTORY_SEPARATOR . 'page-blocks.php';
+    if (!is_dir($directory) || is_link($directory) || !is_file($path) || is_link($path)) {
+        return false;
+    }
+    require_once $path;
+    return function_exists('HybridCms\Site\PageBlocks\values')
+        && function_exists('HybridCms\Site\PageBlocks\render');
+}
+
+function canonicalBlockScopeActive(): bool
+{
+    return class_exists(PublicBlockScope::class, false) && PublicBlockScope::provider() !== null;
+}
+
+function providerBlockValues(string $name, mixed $raw): ?array
+{
+    // Do not fall back to another data authority if a canonical provider rejects a field.
+    if (canonicalBlockScopeActive()) {
+        return projectedBlockFields($name, $raw);
+    }
+    return nativeBlockAdapterAvailable() ? \HybridCms\Site\PageBlocks\values($name, $raw) : null;
+}
+
+function renderProviderBlock(string $name, array $fields): string
+{
+    if (canonicalBlockScopeActive()) {
+        return renderProjectedBlock($name, $fields);
+    }
+    return nativeBlockAdapterAvailable() ? \HybridCms\Site\PageBlocks\render($name, $fields) : '';
+}
+
 function values(string $name, mixed $raw): ?array
 {
     if (in_array($name, ['chronology-filter', 'content-filter', 'reusable'], true)) {
-        return function_exists(__NAMESPACE__ . '\\projectedBlockFields')
-            ? projectedBlockFields($name, $raw) : null;
+        return providerBlockValues($name, $raw);
     }
     if ($name === 'tool-link') {
         return is_array($raw) && count($raw) === 1 && is_string($raw['id'] ?? null)
@@ -163,7 +197,7 @@ function render(string $name, array $raw): string
             ? \HybridCms\OpeningHours\renderArchive($fields)
             : \HybridCms\OpeningHours\render($fields),
         'tool-link' => renderToolLink($fields),
-        'chronology-filter', 'content-filter', 'reusable' => renderProjectedBlock($name, $fields),
+        'chronology-filter', 'content-filter', 'reusable' => renderProviderBlock($name, $fields),
         default => '',
     };
 }
