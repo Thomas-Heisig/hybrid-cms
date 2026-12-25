@@ -1,0 +1,129 @@
+<?php
+declare(strict_types=1);
+
+if (PHP_SAPI !== 'cli') { exit(1); }
+require __DIR__ . '/../app/starter.php';
+
+use HybridCms\PublicReads\Snapshot;
+use HybridCms\Content\StructuredType;
+use HybridCms\Media as Media;
+
+function requirePublicRead(bool $condition, string $message): void
+{
+    if (!$condition) { throw new LogicException($message); }
+}
+
+// Deterministic work-count regression, independent of host timing/noisy CI.
+$first = new stdClass();
+$other = new stdClass();
+$loads = 0;
+$loader = static function() use (&$loads): ?string { $loads++; return null; };
+Snapshot::forRequest(false, 'GET', '/index.php');
+for ($i = 0; $i < 300; $i++) {
+    requirePublicRead(Snapshot::read('test.null', $loader, $first) === null, 'Null lookup changed');
+}
+requirePublicRead($loads === 1, '300 repeated public lookups must load once');
+Snapshot::read('test.null', $loader, $other);
+Snapshot::read('test.null', $loader);
+Snapshot::read('test.null', $loader);
+requirePublicRead($loads === 3, 'Store isolation or global read key failed');
+Snapshot::forRequest(false, 'HEAD', '/chronologie.php');
+Snapshot::read('test.null', $loader, $first);
+requirePublicRead($loads === 4, 'A new public response must reload');
+foreach ([[true, 'GET', '/admin.php'], [false, 'POST', '/index.php'], [false, 'GET', '/media.php'],
+    [false, 'GET', '/archivbild.php'], [false, 'GET', '/content-api-v1.php']] as $request) {
+    Snapshot::forRequest(...$request);
+    requirePublicRead(!Snapshot::enabled(), 'Admin, mutation, API or protected delivery activated cache');
+    Snapshot::read('test.null', $loader, $first);
+}
+requirePublicRead($loads === 9, 'Unscoped reads must stay fresh');
+
+$store = starterStorage();
+$classic = ['type'=>'page','status'=>'published','slug'=>'performance-public','title'=>'Public page',
+    'excerpt'=>'Summary','body'=>'Public body','body_format'=>'plain'];
+$page = $store->save(0, 0, $classic);
+$store->save(0, 0, array_replace($classic, ['slug'=>'performance-private','status'=>'draft','title'=>'Private marker']));
+$topic = $store->saveStructuredItem(0, 0, [
+    'type'=>'topic','status'=>'published','slug'=>'performance-topic','title'=>'Public topic','summary'=>'','body'=>'',
+], []);
+$store->saveStructuredItem(0, 0, [
+    'type'=>'chapter','status'=>'draft','slug'=>'performance-hidden','title'=>'Private chapter','summary'=>'','body'=>'',
+], []);
+$imageResource = imagecreatetruecolor(8, 8);
+ob_start();
+imagepng($imageResource);
+$image = ob_get_clean();
+if (!is_string($image)) { throw new LogicException('Could not create fixture PNG'); }
+$metadata = ['alt_text'=>'Fixture photo','creator'=>'Fixture author','license'=>'CC0',
+    'revision'=>Media\state($store)['revision']];
+$media = Media\storeBytes($store, $image, 'performance-public.png', $metadata);
+Media\update($store, array_replace($metadata, ['revision'=>Media\state($store)['revision'],
+    'media_id'=>$media, 'media_version'=>Media\item($store, $media)['version']]), 'publish-media');
+$hiddenMedia = Media\storeBytes($store, $image, 'performance-private.png', array_replace($metadata,
+    ['revision'=>Media\state($store)['revision'], 'creator'=>Media\ARCHIVE_REVIEW_REQUIRED,
+    'license'=>Media\ARCHIVE_REVIEW_REQUIRED]));
+
+$run = static function() use ($store, $media, $hiddenMedia, $topic): void {
+    requirePublicRead($store->publicPage('performance-public')['title'] === 'Public page', 'Public page changed');
+    requirePublicRead($store->publicPage('performance-private') === null, 'Private page leaked');
+    $items = $store->structuredItems(true);
+    requirePublicRead(array_column($items, 'id') === [$topic], 'Hidden structured item leaked');
+    requirePublicRead($store->structuredItems(true, StructuredType::topic)[0] === $items[0]
+        || $store->structuredItems(true, StructuredType::topic)[0]->id === $topic, 'Typed projection changed');
+    requirePublicRead($store->structuredItems(true, StructuredType::chapter) === [], 'Private chapter leaked');
+    requirePublicRead(Media\publicItem($store, $media)['id'] === $media, 'Public media lookup changed');
+    requirePublicRead(Media\publicItem($store, $hiddenMedia) === null, 'Unapproved media rights leaked');
+};
+Snapshot::end();
+$start = hrtime(true);
+for ($i = 0; $i < 300; $i++) { $run(); }
+$uncached = (hrtime(true) - $start) / 1e6;
+Snapshot::forRequest(false, 'GET', '/index.php');
+$start = hrtime(true);
+for ($i = 0; $i < 300; $i++) { $run(); }
+$cached = (hrtime(true) - $start) / 1e6;
+
+// Even an accidental in-process mutation ends the scope. Independent media
+// delivery still calls uncached item()/fileFor() and enforces current rights.
+$store->save($page, 1, array_replace($classic, ['status'=>'withdrawn']));
+requirePublicRead(!Snapshot::enabled() && $store->publicPage('performance-public') === null,
+    'Classic write left a stale public projection');
+Snapshot::forRequest(false, 'GET', '/structured.php');
+requirePublicRead(count($store->structuredItems(true)) === 1, 'Topic fixture unavailable');
+$store->saveStructuredItem($topic, 1, ['status'=>'withdrawn'], []);
+requirePublicRead(!Snapshot::enabled() && $store->structuredItems(true) === [],
+    'Structured write left a stale projection');
+Snapshot::forRequest(false, 'GET', '/chronologie.php');
+requirePublicRead(Media\publicItem($store, $media) !== null, 'Media fixture unavailable');
+Media\update($store, ['revision'=>Media\state($store)['revision'], 'media_id'=>$media,
+    'media_version'=>Media\item($store,$media)['version']], 'withdraw-media');
+requirePublicRead(!Snapshot::enabled() && Media\publicItem($store, $media) === null
+    && Media\item($store,$media,true) === null, 'Withdrawn media remained public');
+Snapshot::end();
+
+// Installations using the optional unified projection share the same scope;
+// synthetic data never touches a real site or its version history.
+if (function_exists('HybridCms\\UnifiedContent\\publicRecords')) {
+    $record = ['slug'=>'canonical-public','canonical_id'=>1,'source_system'=>'classic','source_id'=>1,
+        'type'=>'page','title'=>'Public canonical marker','status'=>'published','working_draft'=>['secret'=>'private']];
+    $data = ['schema'=>1,'records'=>[$record, array_replace($record, ['slug'=>'canonical-private','canonical_id'=>2,'status'=>'draft'])],
+        'relations'=>[], 'versions'=>[], 'aliases'=>[]];
+    \HybridCms\UnifiedContent\saveCanonicalDataArray($data);
+    \HybridCms\UnifiedContent\saveState(['records'=>$data['records'], 'counts'=>['classic'=>2,'structured'=>0]]);
+    Snapshot::forRequest(false, 'GET', '/index.php');
+    for ($i = 0; $i < 300; $i++) {
+        $rows = \HybridCms\UnifiedContent\publicRecords();
+        requirePublicRead(count($rows) === 1 && !array_key_exists('working_draft',$rows[0]),
+            'Canonical private content or working draft leaked');
+        requirePublicRead(\HybridCms\UnifiedContent\publicRecordBySlug('canonical-private') === null
+            && count(\HybridCms\UnifiedContent\publicRecords('page')) === 1,
+            'Canonical filtering changed');
+    }
+    $data['records'][0]['status'] = 'withdrawn';
+    \HybridCms\UnifiedContent\saveCanonicalDataArray($data);
+    requirePublicRead(!Snapshot::enabled() && \HybridCms\UnifiedContent\publicRecords() === [],
+        'Canonical write left a stale projection');
+}
+
+printf("300 fixture reads uncached %.2f ms, public read scope %.2f ms (informational); deterministic 300 -> 1 loader calls; rights, drafts and writes verified.\n",
+    $uncached, $cached);

@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/storage.php';
+require_once __DIR__ . '/public-read-snapshot.php';
 require_once __DIR__ . '/media.php';
 require_once __DIR__ . '/format.php';
 require_once __DIR__ . '/article-presentation.php';
@@ -165,6 +166,7 @@ function starterHeaders(bool $admin = false): void
     header('X-Content-Type-Options: nosniff');
     header('Referrer-Policy: strict-origin-when-cross-origin');
     header('Cache-Control: no-store');
+    \HybridCms\PublicReads\Snapshot::forRequest($admin, $_SERVER['REQUEST_METHOD'] ?? null, $_SERVER['SCRIPT_NAME'] ?? null);
     if ($admin) {
         header('X-Robots-Tag: noindex, nofollow');
     } elseif (function_exists('hybridCmsSiteGuardPublicRoute')) {
@@ -362,6 +364,7 @@ function starterPage(
     ?string $designPreviewKey = null,
 ): void
 {
+    if ($isPreview) { \HybridCms\PublicReads\Snapshot::end(); }
     $store = starterStorage();
     $name = $store->name();
     $routeIntro = !$schemaHome && !$isPreview && $schemaContent === null
@@ -551,6 +554,7 @@ function starterEnd(): void
         . '<span class="starter-footer-note">Öffentliche Ansicht · Entwürfe bleiben privat</span></div>'
         . '<nav class="starter-footer-navigation" aria-label="Fußzeilennavigation">' . $navigation
         . '</nav></footer></body></html>';
+    \HybridCms\PublicReads\Snapshot::end();
 }
 
 function starterText(array $input, string $key, int $max): string
