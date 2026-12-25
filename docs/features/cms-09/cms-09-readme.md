@@ -12,6 +12,13 @@ sich Medientyp und Status filtern, Metadaten bearbeiten sowie Dateien
 veröffentlichen, zurückziehen oder löschen. Bildvorschauen in der Redaktion
 erfordern eine Anmeldung.
 
+YouTube-Videos können über **YouTube-Video einbetten** als Medieneintrag
+gespeichert werden. Die Einbettung wird in den geschützten Details über
+`youtube-nocookie.com` angezeigt; das Video wird nicht heruntergeladen und
+der Eintrag bleibt zunächst ein Entwurf. Bei Bedarf kann dort später eine
+MP4- oder WebM-Originaldatei ergänzt werden. Eine veröffentlichte Referenz
+ohne Originaldatei führt zum YouTube-Video.
+
 Ein Bild kann in strukturiertem Inhalt als `media:ID` im Bildfeld und in
 klassischem Inhalt mit `![Alt-Text](media:ID)` referenziert werden. Nicht-Bilddateien
 können mit `[Download](media:ID)` verlinkt werden. Nur veröffentlichte Medien

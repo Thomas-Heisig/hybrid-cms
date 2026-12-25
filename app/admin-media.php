@@ -7,7 +7,7 @@ use InvalidArgumentException;
 use StarterStorage;
 use StorageValidationException;
 
-const ACTIONS = ['upload-media','save-media','publish-media','withdraw-media','delete-media','bulk-update-media'];
+const ACTIONS = ['upload-media','create-youtube-media','attach-youtube-original','save-media','publish-media','withdraw-media','delete-media','bulk-update-media'];
 
 function isAction(mixed $action): bool
 {
@@ -25,6 +25,12 @@ function handleAction(StarterStorage $store, string $action, array $post, array 
             $upload = $files['media_file'] ?? [];
             if (!is_array($upload)) { throw new InvalidArgumentException('Bitte eine Datei auswählen.'); }
             \HybridCms\Media\upload($store, $upload, $post);
+        } elseif ($action === 'create-youtube-media') {
+            \HybridCms\Media\createYoutubeVideo($store, $post);
+        } elseif ($action === 'attach-youtube-original') {
+            $upload = $files['media_file'] ?? [];
+            if (!is_array($upload)) { throw new InvalidArgumentException('Bitte eine Videodatei auswählen.'); }
+            \HybridCms\Media\attachYoutubeOriginal($store, $post, $upload);
         } elseif ($action === 'bulk-update-media') {
             \HybridCms\Media\bulkUpdate($store, $post);
         } elseif (in_array($action, ['save-media','publish-media','save-publish-media','withdraw-media','delete-media'], true)) {
@@ -84,7 +90,7 @@ function matchesMediaFilter(array $item, string $type, string $status, string $c
         return false;
     }
     $searchable = implode(' ', [$item['originalName'], $item['title'] ?? '', $item['description'] ?? '',
-        $item['altText'], $item['creator'], $item['license']]);
+        $item['altText'], $item['creator'], $item['license'], $item['target_url'] ?? '']);
     return $search === '' || mb_stripos($searchable, $search) !== false;
 }
 
@@ -201,7 +207,7 @@ function editor(StarterStorage $store, array $query, array $result): void
 <form method="post" class="admin-form" enctype="multipart/form-data">
 <?php \starter_action('upload-media'); ?>
 <input type="hidden" name="revision" value="<?= (int)$state['revision'] ?>">
-<label class="admin-field"><span>Datei</span><input type="file" name="media_file" accept=".jpeg,<?= \h(implode(',', array_map(static fn(string $extension): string => '.' . $extension, \HybridCms\Media\MEDIA_FILE_TYPES))) ?>" required></label>
+<label class="admin-field"><span>Datei</span><input type="file" name="media_file" accept=".jpeg,<?= \h(implode(',', array_map(static fn(string $extension): string => '.' . $extension, array_filter(\HybridCms\Media\MEDIA_FILE_TYPES, static fn(string $extension): bool => $extension !== 'youtube')))) ?>" required></label>
 <div class="admin-form-grid">
 <label class="admin-field"><span>Titel</span><input name="title" maxlength="180"></label>
 <label class="admin-field"><span>Kategorie</span><select name="category"><?php renderCategoryOptions('uncategorized'); ?></select></label>
@@ -211,6 +217,21 @@ function editor(StarterStorage $store, array $query, array $result): void
 <label class="admin-field admin-field--full"><span>Nutzungsrecht (Bilder)</span><input name="license" maxlength="240"></label>
 </div>
 <div class="admin-form-actions"><button class="admin-button admin-button--primary">Als Entwurf hochladen</button></div>
+</form>
+</div>
+</details>
+<details class="admin-details admin-media-disclosure">
+<summary>YouTube-Video einbetten</summary>
+<div class="admin-card-body">
+<p class="admin-field-help">Speichert den YouTube-Link als privaten Medienentwurf. Die Einbettung verwendet youtube-nocookie.com; es wird kein Video heruntergeladen. Eine lokale MP4- oder WebM-Originaldatei kann später beim Medieneintrag ergänzt werden.</p>
+<form method="post" class="admin-form">
+<?php \starter_action('create-youtube-media'); ?>
+<input type="hidden" name="revision" value="<?= (int)$state['revision'] ?>">
+<label class="admin-field"><span>YouTube-Adresse</span><input type="url" name="video_url" maxlength="2048" required placeholder="https://www.youtube.com/watch?v=…"></label>
+<label class="admin-field"><span>Titel</span><input name="title" maxlength="180" required></label>
+<label class="admin-field"><span>Beschreibung</span><textarea name="description" maxlength="1000"></textarea></label>
+<label class="admin-field"><span>Kategorie</span><select name="category"><?php renderCategoryOptions('uncategorized'); ?></select></label>
+<div class="admin-form-actions"><button class="admin-button admin-button--primary">Als Entwurf speichern</button></div>
 </form>
 </div>
 </details>
@@ -276,7 +297,7 @@ function editor(StarterStorage $store, array $query, array $result): void
     $history = $historyById[$item['id']] ?? [];
 ?>
 <article class="admin-media-card" data-media-search="<?= \h(mb_strtolower(implode(' ', [
-    $displayTitle, $item['originalName'], $item['description'] ?? '', $item['altText'],
+    $displayTitle, $item['originalName'], $item['description'] ?? '', $item['target_url'] ?? '', $item['altText'],
     $item['creator'], $item['license'],
 ]), 'UTF-8')) ?>">
 <label class="admin-field"><span><input form="media-bulk" type="checkbox" name="media_ids[]" value="<?= (int)$item['id'] ?>"> Auswählen: <?= \h($displayTitle) ?></span></label>
@@ -311,7 +332,20 @@ function editor(StarterStorage $store, array $query, array $result): void
 <div class="admin-details-body">
 <?php if (str_starts_with($item['mimeType'], 'image/')) {
     renderMediaInspector((int)$item['id'], $item['altText']);
-} ?>
+} elseif (($embedUrl = \HybridCms\Media\youtubeEmbedUrl($item)) !== null) { ?>
+<p class="admin-field-help">Externer Player: Beim Laden wird eine Verbindung zu YouTube hergestellt.</p>
+<iframe class="admin-media-video-embed" src="<?= \h($embedUrl) ?>" title="<?= \h($displayTitle) ?>" loading="lazy" referrerpolicy="no-referrer" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>
+<?php } ?>
+<?php if ($item['mimeType'] === 'video/youtube' && $item['status'] === 'draft'): ?>
+<form method="post" class="admin-form" enctype="multipart/form-data">
+<?php \starter_action('attach-youtube-original'); ?>
+<input type="hidden" name="revision" value="<?= (int)$state['revision'] ?>">
+<input type="hidden" name="media_id" value="<?= (int)$item['id'] ?>">
+<input type="hidden" name="media_version" value="<?= (int)$item['version'] ?>">
+<label class="admin-field"><span>Optionale Originaldatei (MP4/WebM)</span><input type="file" name="media_file" accept=".mp4,.webm" required></label>
+<button class="admin-button">Originaldatei dazuladen</button>
+</form>
+<?php endif; ?>
 <form method="post" class="admin-form">
 <?php \starter_action('save-media'); ?>
 <input type="hidden" name="revision" value="<?= (int)$state['revision'] ?>">

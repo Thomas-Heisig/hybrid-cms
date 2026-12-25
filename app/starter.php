@@ -162,7 +162,8 @@ function starterSiteFooterMode(): string
 
 function starterHeaders(bool $admin = false): void
 {
-    header("Content-Security-Policy: default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'");
+    $frameSources = $admin ? " frame-src 'self' https://www.youtube-nocookie.com;" : '';
+    header("Content-Security-Policy: default-src 'self';$frameSources base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'");
     header('X-Content-Type-Options: nosniff');
     header('Referrer-Policy: strict-origin-when-cross-origin');
     header('Cache-Control: no-store');

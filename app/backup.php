@@ -420,7 +420,9 @@ function rekeyBackupMedia(array &$data): array
 function rekeyMediaItem(array $item, string $storageKey): array
 {
     $item['storageKey'] = $storageKey;
-    $item['path'] = 'media/' . $storageKey . '/' . basename($item['path']);
+    if ($item['path'] !== '') {
+        $item['path'] = 'media/' . $storageKey . '/' . basename($item['path']);
+    }
     foreach ($item['variants'] as &$variant) {
         $variant['path'] = 'media/' . $storageKey . '/' . basename($variant['path']);
     }
