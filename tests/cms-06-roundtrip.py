@@ -3,6 +3,7 @@
 
 import argparse
 import copy
+import hashlib
 import json
 import os
 import re
@@ -384,7 +385,84 @@ if ($result["counts"]["media"] !== 1 || $new["path"] === $old["path"] ||
         archive_path.unlink()
 
 
-def assert_private_source_zip_roundtrip(root, env, php):
+def assert_media_recovery(root, sessions, env, php, password, fixture):
+    before = raw_recovery_native_snapshot(root, env, php)
+    active = [item for item in before["media_state"]["items"] if not item["deleted"]]
+    paths = sorted({path for item in active for path in
+                    [item["path"]] + [variant["path"] for variant in (item["variants"].values() if isinstance(item["variants"], dict) else item["variants"])]
+                    + [source["path"] for source in item.get("sourceFiles", [])]})
+    check(fixture["source"] in paths and len(paths) >= 5, "Private source fixture incomplete")
+    missing = next(p for p in paths if p.endswith("/thumbnail.png"))
+    missing_file = root / "var" / missing
+    hidden = root / "synthetic-thumbnail-temporarily-missing.png"
+    missing_file.rename(hidden)
+    try:
+        with serve(root, sessions, env, php, "backup-media-recovery") as url:
+            owner = Browser(url)
+            owner.sign_in(password)
+            page = owner.request("admin.php?bereich=sicherung")
+            token = re.search(r'name="media_recovery_fingerprint" value="([a-f0-9]{64})"', page[1])
+            check(token is not None, "Media recovery UI missing from backup workspace")
+            data = {"action":"export-media-recovery", "csrf":get_csrf(page),
+                    "media_recovery_fingerprint":token.group(1),
+                    "media_recovery_offset":"0", "media_recovery_count":"2"}
+            guest = Browser(url)
+            check(raw_post(guest, "admin.php", {**data, "csrf":get_csrf(guest.request("admin.php"))})[0] == 403,
+                  "Guest downloaded private media")
+            check(raw_post(owner, "admin.php", {**data, "csrf":"wrong"})[0] == 403,
+                  "Media recovery ignored CSRF")
+            check("attachment" not in owner.request("admin.php?action=export-media-recovery")[2].get("Content-Disposition", ""),
+                  "Media recovery was callable by GET")
+            check(raw_post(owner, "admin.php", {**data, "media_recovery_fingerprint":"0"*64})[0] == 422,
+                  "Media recovery accepted a stale inventory token")
+            check(raw_post(owner, "admin.php", {**data, "media_recovery_count":"51"})[0] == 422,
+                  "Media recovery accepted an oversized selection")
+            listed = []
+            offset = 0
+            while offset is not None:
+                status, payload, headers = raw_post(owner, "admin.php", {**data, "media_recovery_offset":str(offset)})
+                check(status == 200 and headers.get("Cache-Control") == "no-store"
+                      and "cms-medien-rettung-" in headers.get("Content-Disposition", ""),
+                      "Private media ZIP response missing download protections")
+                with zipfile.ZipFile(BytesIO(payload)) as archive:
+                    names = archive.namelist()
+                    manifest = json.loads(archive.read("media-recovery-manifest.json"))
+                    check(manifest["format"] == "hybrid-cms-media-recovery-v1"
+                          and not manifest["restore_compatible"] and not manifest["validated_for_restore"]
+                          and manifest["inventory_fingerprint"] == token.group(1)
+                          and manifest["total_paths"] == len(paths) and manifest["offset"] == offset,
+                          "Media recovery manifest has an invalid scope or identity")
+                    check(len(manifest["files"]) <= 2, "Batch count ignored")
+                    expected_names = {"media-recovery-manifest.json"}
+                    for item in manifest["files"]:
+                        path = item["path"]
+                        listed.append(path)
+                        if path == missing:
+                            check(item["status"] == "missing" and item["sha256"] is None,
+                                  "Missing media was hidden or claimed to be present")
+                            continue
+                        expected_names.add(path)
+                        content = archive.read(path)
+                        check(item["status"] == "exported" and item["size"] == len(content)
+                              and item["sha256"] == hashlib.sha256(content).hexdigest()
+                              and content == (root / "var" / path).read_bytes(),
+                              "Native media, variant or source bytes changed during rescue")
+                    check(set(names) == expected_names and len(names) == len(expected_names),
+                          "Media package leaked other files or duplicated paths")
+                    offset = manifest["next_offset"]
+                if len(listed) <= 2:
+                    rejected = raw_post(owner, "admin.php",
+                                        {"action":"validate-zip-backup", "csrf":data["csrf"]},
+                                        ("backup_zip_file", "media-rescue.zip", payload))
+                    check(rejected[0] == 422, "Media recovery incorrectly accepted by ZIP restore")
+            check(listed == paths, "Media batches omitted or duplicated paths")
+        check(raw_recovery_native_snapshot(root, env, php) == before,
+              "Media recovery altered editorial or media data")
+    finally:
+        hidden.rename(missing_file)
+
+
+def assert_private_source_zip_roundtrip(root, sessions, env, php, password):
     fixture = json.loads(cli(root, env, php, ["-r", r'''
 require "app/starter.php";
 require "app/backup-zip.php";
@@ -422,6 +500,7 @@ echo json_encode(["archive"=>Backup\createZipBackup($store), "legacy"=>$legacyZi
 ''']))
     archive_path, legacy_path = Path(fixture["archive"]), Path(fixture["legacy"])
     try:
+        assert_media_recovery(root, sessions, env, php, password, fixture)
         with zipfile.ZipFile(archive_path) as archive:
             check(archive.namelist().count(fixture["source"]) == 1, "ZIP must include each source only once.")
             check(archive.read(fixture["source"]) == bytes.fromhex(fixture["bytes"]), "ZIP altered private source bytes.")
@@ -516,7 +595,7 @@ def exercise(base, env, php, backend):
 
     # With HTTP stopped, test binary media replacement on the real switched backend.
     assert_binary_zip_roundtrip(root, env, php)
-    assert_private_source_zip_roundtrip(root, env, php)
+    assert_private_source_zip_roundtrip(root, sessions, env, php, original_password)
     assert_recovery_when_media_missing(root, sessions, env, php, original_password)
 
     # Restore a SQL-produced export into JSON and exercise the real admin flow.
