@@ -6,6 +6,7 @@ namespace HybridCms\Content;
 require_once __DIR__ . '/local-image-paths.php';
 require_once __DIR__ . '/chronology.php';
 require_once __DIR__ . '/research.php';
+require_once __DIR__ . '/editorial-workflow-schema.php';
 
 enum StructuredType: string
 {
@@ -72,6 +73,7 @@ final readonly class StructuredItem
         public ?int $publishedVersionId = null,
         public string $image = '',
         public string $target = '',
+        public array $workflow = [],
     ) {}
 
     /**
@@ -84,6 +86,8 @@ final readonly class StructuredItem
         if ($type === null || $status === null) {
             throw new \UnexpectedValueException('Strukturierter Datensatz hat einen ungültigen Typ oder Status.');
         }
+        // Preserve the pinned workflow metadata in one deterministic order.
+        $workflow = \HybridCms\EditorialWorkflowSchema\snapshotFields($row);
         return new self(
             (int)$row['id'],
             $type,
@@ -98,6 +102,7 @@ final readonly class StructuredItem
             isset($row['published_version_id']) ? (int)$row['published_version_id'] : null,
             (string)($row['image'] ?? ''),
             (string)($row['target'] ?? ''),
+            $workflow,
         );
     }
 
@@ -106,7 +111,7 @@ final readonly class StructuredItem
      */
     public function toArray(): array
     {
-        return [
+        $array = [
             'id' => $this->id,
             'type' => $this->type->value,
             'status' => $this->status->value,
@@ -120,6 +125,7 @@ final readonly class StructuredItem
             'image' => $this->image,
             'target' => $this->target,
         ];
+        return $array + \HybridCms\EditorialWorkflowSchema\snapshotFields($this->workflow);
     }
 }
 
@@ -205,7 +211,19 @@ function normalizeStructuredInput(array $input): array
             \HybridCms\Library\parseLearningChapter($research['content']);
         }
     }
-    return ['type' => $type, 'status' => $status] + $fields;
+    $workflow = \HybridCms\EditorialWorkflowSchema\snapshotFields($input);
+    if ($workflow !== []) {
+        \HybridCms\EditorialWorkflowSchema\validate($workflow);
+        // Existing legacy writers that truly persist these fields opt in in
+        // installed program code. Until a neutral legacy store implements
+        // that contract, do not acknowledge a lossy metadata write.
+        if (!function_exists('HybridCms\\EditorialModel\\nativeStructuredWorkflowSupported')
+            || \HybridCms\EditorialModel\nativeStructuredWorkflowSupported() !== true) {
+            throw new \HybridCms\EditorialWorkflowSchema\WorkflowSchemaException(
+                'Dieser native Speicher unterstützt redaktionelle Workflow-Felder noch nicht. Bitte die geprüfte Datenmigration verwenden.');
+        }
+    }
+    return ['type' => $type, 'status' => $status] + $fields + $workflow;
 }
 
 /** @return array{RelationType, list<mixed>} */
