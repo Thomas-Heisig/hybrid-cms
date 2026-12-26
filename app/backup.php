@@ -6,6 +6,10 @@ namespace HybridCms\Backup;
 require_once __DIR__ . '/backup-integrity.php';
 require_once __DIR__ . '/plugins.php';
 require_once __DIR__ . '/media.php';
+// Only the fixed, deployed site adapter is trusted; no backup-controlled code paths.
+if (is_file(__DIR__ . '/site/backup-capabilities.php')) {
+    require_once __DIR__ . '/site/backup-capabilities.php';
+}
 
 const SCHEMA_VERSION = 3;
 
@@ -170,17 +174,55 @@ function validateBackupRedirects(array $redirects, array &$problems): void
     }
 }
 
+/**
+ * The native backup format admits only these fixed datasets. A trusted site
+ * adapter can validate the existing editorial_model format; it cannot extend
+ * this allowlist or enable a legacy unified authority.
+ */
+const BACKUP_NATIVE_DATASETS = [
+    'content','structured_content','structured_relations','versions','working_drafts',
+    'redirects','structured_versions','plugin_state','calculator_state','media_state','media_files',
+    'editorial_model','unified_content','unified_migration',
+];
+
+function validateBackupDatasets(array $backup, array &$problems): void
+{
+    $data = $backup['data'] ?? null;
+    if (!is_array($data)) { return; }
+    if (array_diff(array_keys($data), BACKUP_NATIVE_DATASETS) !== []) {
+        addBackupProblem($problems, 'Die Sicherung enthält unbekannte Datensätze.', BACKUP_INVALID_RESTORE);
+    }
+    $editorial = backupEditorialObjectKeys($data);
+    if (array_intersect($editorial, ['unified_content','unified_migration']) !== []) {
+        addBackupProblem($problems, 'Die Sicherung enthält einen früheren Unified-Datenstand; eine automatische Wiederherstellung ist nicht sicher.',
+            'Unverändertes Original erhalten und eine geprüfte Offline-Datenmigration durchführen.');
+    }
+    if (!in_array('editorial_model', $editorial, true)) { return; }
+    try {
+        $supported = function_exists('\HybridCms\Site\BackupCapabilities\validateEditorialModel')
+            && \HybridCms\Site\BackupCapabilities\validateEditorialModel($data['editorial_model']);
+    } catch (\Throwable) { $supported = false; }
+    if (!$supported) {
+        addBackupProblem($problems, 'Dieses CMS unterstützt die redaktionellen Zusatzdaten der Quellinstallation nicht oder die Daten sind ungültig.',
+            'Eine vollständige Wiederherstellung mit dem kompatiblen Quell-CMS oder der geprüften Datenmigration durchführen.');
+    }
+}
+
+function assertBackupTargetCapabilities(\StarterStorage $store, array $data): void
+{
+    if (function_exists('\HybridCms\Site\BackupCapabilities\assertRestoreTarget')) {
+        \HybridCms\Site\BackupCapabilities\assertRestoreTarget($store, $data);
+    } elseif (backupEditorialObjectKeys($data) !== []) {
+        throw new BackupTargetException('Die Zielinstallation unterstützt die redaktionellen Zusatzdaten nicht.');
+    }
+}
+
 function validateBackup(array $backup, bool $externalMediaFiles = false): array
 {
     $problems = [];
     validateBackupHeader($backup, $problems);
     validateFullOnlyEditorialScope($backup, $problems);
-    // This core does not yet restore the site-specific editorial/unified
-    // stores. Reject them rather than reporting a lossy restore as success.
-    if (backupEditorialObjectKeys($backup['data'] ?? null) !== []) {
-        addBackupProblem($problems, 'Dieses CMS unterstützt die redaktionellen Zusatzdaten der Quellinstallation noch nicht.',
-            'Eine vollständige Wiederherstellung mit dem kompatiblen Quell-CMS oder der geprüften Datenmigration durchführen.');
-    }
+    validateBackupDatasets($backup, $problems);
     $content = normalizeBackupList($backup, 'content', 'Die Inhaltsliste fehlt oder ist ungültig.', 'Ein neues konsistentes Backup erzeugen.', $problems);
     $structured = normalizeBackupList($backup, 'structured_content', 'Die Liste strukturierter Inhalte fehlt.', 'Ein neues Backup erzeugen.', $problems);
     $relations = normalizeBackupList($backup, 'structured_relations', 'Die Beziehungsliste fehlt.', 'Beziehungen erneut exportieren.', $problems);
@@ -348,9 +390,9 @@ function importBackup(\StarterStorage $store, array $backup, array $options = []
     if (!$replaceExisting && ($options['target_must_be_empty'] ?? true) !== true) {
         throw new BackupTargetException('Die Wiederherstellung benötigt eine bestätigte neue oder leere Zielinstanz.');
     }
-    $backup['data'] = canonicalBackupData(array_intersect_key($backup['data'], array_flip([
-        'content','structured_content','structured_relations','versions','working_drafts','redirects','structured_versions','plugin_state','calculator_state','media_state','media_files',
-    ])));
+    assertBackupTargetCapabilities($store, $backup['data']);
+    // Unknown or unsupported datasets have already failed validation. Never silently drop them.
+    $backup['data'] = canonicalBackupData($backup['data']);
     if ($backup['schema_version'] === 1) {
         $backup['data'] = hydrateLegacyStructuredBackup($backup['data']);
         $backup['schema_version'] = 2;
