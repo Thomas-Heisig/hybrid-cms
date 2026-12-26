@@ -145,8 +145,10 @@ try {
         'heimatatlas' => ['hero_image'=>'siteasset:test-hero.png','logo'=>'siteasset:test-hero.png',
             'timeline_anchors'=>'item-1,item-2,item-3']]]);
     $anchored = atlasRequest($base . 'index.php');
-    atlasExpect(str_contains($anchored, 'class="atlas-timeline"') && str_contains($anchored, 'seite=item-1')
-        && str_contains($anchored, 'seite=item-2') && !str_contains($anchored, 'seite=item-3'),
+    atlasExpect(preg_match('~<div class="atlas-timeline"[^>]*>(.*?)</div>~s', $anchored, $timeline) === 1
+        && preg_match('~seite=item-1(?:&amp;|")~', $timeline[1]) === 1
+        && preg_match('~seite=item-2(?:&amp;|")~', $timeline[1]) === 1
+        && preg_match('~seite=item-3(?:&amp;|")~', $timeline[1]) === 0,
         'Konfigurierte Zeitpunkte müssen veröffentlicht und historisch datiert sein.');
     $chrono = atlasRequest($base . 'index.php?ansicht=chronik');
     atlasExpect(str_contains($chrono,'<h1>Zeitreise</h1>') && str_contains($chrono,'33 Einträge')
