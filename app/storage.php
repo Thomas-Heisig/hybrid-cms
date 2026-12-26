@@ -1083,7 +1083,8 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
             throw new InvalidArgumentException('Beispieldaten dürfen vorhandene Daten nicht ersetzen.');
         }
         $expected = $options['expected_target'] ?? null;
-        return $this->access(true, static function(array &$s) use ($backup, $replaceExisting, $expected): array {
+        $preserveMediaIdentity = ($options['preserve_media_identity'] ?? false) === true;
+        return $this->access(true, static function(array &$s) use ($backup, $replaceExisting, $expected, $preserveMediaIdentity): array {
             if ($expected !== null) {
                 \HybridCms\Backup\assertMatchingRestoreTarget($expected, $s['name'], self::backupSnapshotState($s));
             }
@@ -1101,9 +1102,9 @@ final class StarterJsonStorage implements StarterStorage // NOSONAR - The JSON b
             }
             $data = $backup['data'] ?? [];
             if ($replaceExisting) {
-                $s['cms_plugins'] = ['schema'=>1,'plugins'=>[]];
-                $s['cms_calculators'] = ['revision'=>0,'definitions'=>[]];
-                $s['cms_media'] = ['revision'=>0,'next_id'=>1,'items'=>[],'versions'=>[]];
+                if (!$preserveMediaIdentity || isset($s['cms_plugins'])) { $s['cms_plugins'] = ['schema'=>1,'plugins'=>[]]; }
+                if (!$preserveMediaIdentity || isset($s['cms_calculators'])) { $s['cms_calculators'] = ['revision'=>0,'definitions'=>[]]; }
+                if (!$preserveMediaIdentity || isset($s['cms_media'])) { $s['cms_media'] = ['revision'=>0,'next_id'=>1,'items'=>[],'versions'=>[]]; }
                 $s['structured_relations'] = [];
                 $s['cms_structured_versions'] = [];
             }

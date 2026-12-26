@@ -92,11 +92,7 @@ HybridCms\Media\storeBytes($s,$png,'new.png',['revision'=>$state['revision'],'al
     assert_fingerprint(host,fingerprint,root/"pre-apply.zip")
     cli(host,"apply-git-plan",plan["id"],plan["confirmation"],expected=1)
     cli(host,"apply-git-plan",plan["id"],"f"*64,"--maintenance-owner-verified",expected=1)
-    # Synthetic fixture only: surface unexpected exception context in CI; production CLI remains generic.
-    diagnostic=r"""require_once 'app/starter.php';require_once 'app/git-sync-apply.php';
-try{echo json_encode(HybridCms\GitSync\applyGitPlan(starterStorage(),$argv[1],$argv[2],true),JSON_THROW_ON_ERROR);}
-catch(Throwable $e){fwrite(STDERR,get_class($e).': '.$e->getMessage().PHP_EOL);exit(1);}"""
-    applied=json.loads(php(host,diagnostic,"--",plan["id"],plan["confirmation"]))
+    applied=cli(host,"apply-git-plan",plan["id"],plan["confirmation"],"--maintenance-owner-verified")
     assert applied["status"]=="applied" and applied["fingerprint"]==incoming_info["fingerprint"] and applied["old_media_retained"]
     assert_fingerprint(host,incoming_info["fingerprint"],root/"post-apply.zip")
     assert (host/"var/media"/("2"*32)).is_dir(),"Removed old referenced media must be retained for rollback"
@@ -119,5 +115,12 @@ require_once 'app/git-sync-apply.php';
 $old=['backup'=>['schema_version'=>3,'settings'=>['site_name'=>'a'],'data'=>[]],'files'=>[['path'=>'x','sha256'=>'a','size'=>1]]];
 $new=$old;$new['files'][0]['sha256']='b';
 try{HybridCms\GitSync\checkCompatibleNative($old,$new);throw new LogicException('Collision accepted');}catch(RuntimeException $e){if($e instanceof LogicException)throw $e;}
+""")
+    # Optional storage availability must be established before a replacement.
+    php(host,r"""
+require_once 'app/git-sync-apply.php';
+$old=['backup'=>['schema_version'=>3,'settings'=>['site_name'=>'a'],'data'=>['calculator_state'=>[]]],'files'=>[]];
+$new=$old;$new['backup']['data']['calculator_state']=[['id'=>1,'state'=>['revision'=>0,'definitions'=>[]]]];
+try{HybridCms\GitSync\checkCompatibleNative($old,$new);throw new LogicException('Optional schema difference accepted');}catch(RuntimeException $e){if($e instanceof LogicException)throw $e;}
 """)
     print(f"{DRIVER}: exact cross-driver isolated proof, independent report/ZIP guard, conflict rejection, exclusive media collision rollback, exact successful apply/rollback, auth/inbox preserved, stale editorial guard")

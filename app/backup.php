@@ -361,6 +361,14 @@ function importBackup(\StarterStorage $store, array $backup, array $options = []
             (($backup['data']['calculator_state'] ?? []) !== [] && $store->optionalCalculatorState() === null))) {
         throw new BackupTargetException('Bitte die notwendigen Speicher-Migrationen vor dem Ersetzen ausführen.');
     }
+    if ($preserveMediaIdentity) {
+        $current = $store->exportSnapshot();
+        foreach (['plugin_state','calculator_state','media_state'] as $optional) {
+            if ((!empty($current[$optional])) !== (!empty($backup['data'][$optional]))) {
+                throw new BackupTargetException('Optionale Speicher müssen vor der identitätserhaltenden Übernahme separat übereinstimmen.');
+            }
+        }
+    }
     $sourceMediaKeys = $replaceExisting && !$preserveMediaIdentity ? rekeyBackupMedia($backup['data']) : [];
     assertValidBackup($backup, $externalMediaFiles);
     if (($backup['data']['calculator_state'] ?? []) !== [] && $store->optionalCalculatorState() === null) {

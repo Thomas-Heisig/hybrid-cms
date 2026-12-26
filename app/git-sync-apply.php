@@ -89,6 +89,10 @@ function checkCompatibleNative(array $current,array $incoming): void
         &&$current['backup']['settings']===$incoming['backup']['settings']
         &&array_keys($current['backup']['data'])===array_keys($incoming['backup']['data']),
         'Zielschema oder Installationsname unterscheidet sich; zunächst separat migrieren.');
+    foreach(['plugin_state','calculator_state','media_state'] as $optional){
+        demand((!empty($current['backup']['data'][$optional]))===(!empty($incoming['backup']['data'][$optional])),
+            'Optionale Speicher müssen vor der Übernahme separat übereinstimmen.');
+    }
     $old=array_column($current['files'],null,'path');
     foreach($incoming['files'] as $entry){
         if(!isset($old[$entry['path']]))continue;
