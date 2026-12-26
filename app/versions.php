@@ -5,10 +5,12 @@ namespace HybridCms\Versions;
 
 require_once __DIR__ . '/classic-topics.php';
 require_once __DIR__ . '/classic-metadata.php';
+require_once __DIR__ . '/editorial-workflow-schema.php';
 
 function projectMetadata(array $row, array $snapshot): array
 {
-    return \HybridCms\ClassicMetadata\withEditorialDate(\HybridCms\ClassicTopics\withAssignment($row, $snapshot), $snapshot);
+    $row = \HybridCms\ClassicMetadata\withEditorialDate(\HybridCms\ClassicTopics\withAssignment($row, $snapshot), $snapshot);
+    return \HybridCms\EditorialWorkflowSchema\projectSnapshot($row, $snapshot);
 }
 
 function normalizeSnapshot(array $snapshot): array

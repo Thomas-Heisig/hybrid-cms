@@ -86,6 +86,26 @@ function validateCustomFields(mixed $fields): void
 }
 
 /**
+ * Lossless projection of the six known fields from a stored snapshot.
+ * Keep absent keys absent and preserve historical values exactly; validation
+ * of new authoring and public visibility is a separate, strict operation.
+ * Fixed key order makes SQL/JSON revision comparisons deterministic.
+ */
+function snapshotFields(array $snapshot): array
+{
+    $fields = [];
+    foreach (FIELDS as $key) {
+        if (array_key_exists($key, $snapshot)) { $fields[$key] = $snapshot[$key]; }
+    }
+    return $fields;
+}
+
+function projectSnapshot(array $row, array $snapshot): array
+{
+    return array_diff_key($row, array_fill_keys(FIELDS, true)) + snapshotFields($snapshot);
+}
+
+/**
  * Validate only the six workflow keys without adding defaults or modifying
  * original values. Optional keys absent in legacy histories stay absent.
  * Content type definitions and publication permissions are separate checks.
