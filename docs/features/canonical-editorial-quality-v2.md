@@ -1,0 +1,9 @@
+# Q-06 · Redaktionelle Arbeitsliste (erste isolierte Stufe)
+
+Gehört zum gemeinsamen kanonischen Editor. Ein Beitrag bleibt ein Datensatz und kann unterschiedliche Inhaltsrollen besitzen. Eine fehlende Kurzbeschreibung, ein fehlender Text bei Geschichte/Kapitel oder eine fehlende Zuordnung eines Kapitels zu seinem Werk erzeugt eine **redaktionelle Prüfaufgabe**, nicht einen zweiten Datensatz und keine Veröffentlichungssperre. Die Liste wird aus der aktuellen Arbeitsfassung und ihren Beziehungen erzeugt; eine Korrektur entfernt den Hinweis beim nächsten Abruf. Kein zusätzlicher Speicher, keine Duplikate, keine Änderung an veröffentlichten Fassungen.
+
+Die Owner-Prüfoberfläche im isolierten HTTP-Test bietet „Redaktionelle Arbeitsliste“ unter Alle Inhalte; sie verlinkt auf die vorhandenen globalen Editor-IDs. Gäste sehen keine Aufgaben. Keine öffentlichen HTML-/API-Ausgaben enthalten die Aufgaben. Die Liste zeigt nur grundlegende, nicht blockierende Datenlücken; fachliche Prüfungshistorie, Rollenrechte, Medienrechte und Sicherheit sind getrennte Anforderungen. Nicht als Freigabe ungeklärter Medien interpretieren. Die bestehenden Prüfungen im produktiven Editor bleiben unverändert.
+
+## Abnahme und Grenzen
+
+JSON und SQLite: read-only Projektion, fehlende Felder, Veröffentlichung weiterhin möglich, Arbeitsänderung behebt Aufgaben ohne automatische Veröffentlichung, bestehende Revisionen und Beziehungen bleiben erhalten. HTTP: Owner-Aufruf, Gäste erhalten Login, Aufgaben nie im öffentlichen Inhalt. Der neue Weg bleibt auf den bestehenden isolierten kanonischen Prüfbetrieb beschränkt; keine produktive Umschaltung. Als nächste Schritte folgen die Einbindung in das echte siebenreitrige Popup, strukturierte Metadaten/Quellen und die dauerhafte Prüf-/Erledigungshistorie innerhalb der kanonischen Revision, danach vollständiger Aufruferwechsel. Keine doppelte Produktivdatenhaltung.

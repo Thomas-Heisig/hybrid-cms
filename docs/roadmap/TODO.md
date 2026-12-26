@@ -2,6 +2,8 @@
 
 Stand: 25. Dezember 2026. Abgeleitet aus dem [Website-Vergleich](website-vergleich.md) und dem tatsächlichen Git-Stand. `[x]` bezeichnet den konkret genannten, vorhandenen Umfang, nicht die Vollständigkeit des gesamten Themenbereichs. Der bestehende Funktionskatalog steht weiter unten.
 
+**Q-06-Ergänzung:** [Redaktionelle Arbeitsliste (isolierte erste Stufe)](../features/canonical-editorial-quality-v2.md). Fehlende redaktionelle Angaben als Prüfaufgaben, nicht als Veröffentlichungssperre; technische Integrität und Rechte bleiben getrennt. Der Produktivumbau ist noch offen.
+
 ## Konkrete Funktionen aus dem Website-Vergleich
 
 Diese nummerierten Aufgaben sind die **Umsetzungsreihenfolge**. Der Funktionskatalog darunter bleibt die Übersicht; er ist keine zweite Aufgabenliste. Jede Funktion hat einen prüfbaren Sollzustand. Die Beispiele enthalten keine echten Kunden-, Patienten- oder Spielerdaten.
