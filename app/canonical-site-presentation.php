@@ -66,7 +66,7 @@ function validateValue(array $v,array $state):void
     name($v['site_name']??null);
     $s=$v['skeleton'];
     requireFact(array_diff(array_keys($s),['schema','route_pages','navigation','footer','home'])===[]
-        &&($s['schema']??null)===1&&is_array($s['route_pages']??null)&&($s['navigation']??null)===[]
+        &&($s['schema']??null)===1&&(!array_key_exists('route_pages',$s)||is_array($s['route_pages']))&&($s['navigation']??null)===[]
         &&is_array($s['footer']??null)&&array_diff(array_keys($s['footer']),['note'])===[]
         &&is_array($s['home']??null)&&array_diff(array_keys($s['home']),['copy','hero_slides'])===[]
         &&strlen(json_encode($s,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE))<=65536,'Invalid site settings skeleton.');

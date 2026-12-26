@@ -30,11 +30,16 @@ $website=['schema'=>1,'route_pages'=>[],'navigation'=>['primary'=>[['target'=>'p
 $reader=new PresentationReader($base,time(),$registry);$entries=[];
 foreach(\HybridCms\CanonicalSitePresentation\GROUPS as $group=>[$section,$field])$entries[$group]=$reader->entries($group,$website[$section][$field]);
 $state=attach($base,'Original site',$website,$entries,'2026-01-01T00:00:00Z');
+$withoutBindings=$website;unset($withoutBindings['route_pages']);
+$absent=attach($base,'Original site',$withoutBindings,$entries,'2026-01-01T00:00:00Z');
+must(sameSemantic(published($absent)['website'],$withoutBindings)&&!array_key_exists('route_pages',published($absent)['website']),'default route binding absence not preserved');
 $owner=OwnerAccess::fromVerifiedSession(true,'owner','fixture owner');
 rejects(fn()=>OwnerAccess::fromVerifiedSession(false,'owner','not signed in'));
 rejects(fn()=>OwnerAccess::fromVerifiedSession(true,'editor','ordinary editor'));
 must(count(PresentationReader::links($entries['navigation.primary']))===2&&count(PresentationReader::links($entries['footer.links']))===1,'hidden/unavailable link gate');
 foreach(['json','sqlite'] as $driver){
+    $absentCopy=Store::restore($driver,$tmp.'/settings-absent-'.$driver.'.'.$driver,$absent);
+    must(sameSemantic($absentCopy->backup(),$absent)&&!array_key_exists('route_pages',published($absentCopy->backup())['website']),'absent default binding restore');
     $path=$tmp.'/settings-'.$driver.'.'.$driver;$s=Store::restore($driver,$path,$state);
     $before=$s->backup();$settings=$s->sitePresentationEditor($owner);must($settings['working_id']===1&&$settings['published_id']===1,'initial settings pins');
     must(sameSemantic(published($before),['site_name'=>'Original site','website'=>$website]),'exact source website');
