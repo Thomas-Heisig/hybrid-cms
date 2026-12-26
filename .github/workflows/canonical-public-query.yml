@@ -1,0 +1,35 @@
+name: Canonical public read routes (isolated)
+on:
+  pull_request:
+    paths:
+      - 'app/canonical-public-render-storage.php'
+      - 'app/canonical-editorial-store.php'
+      - 'app/search.php'
+      - 'public/content-api-v1.php'
+      - 'public/structured-content-v1.php'
+      - 'public/search-metadata.php'
+      - 'public/suche.php'
+      - 'public/topics.php'
+      - 'public/structured.php'
+      - 'public/chronologie.php'
+      - 'tests/canonical-public-query-*'
+      - '.github/workflows/canonical-public-query.yml'
+permissions:
+  contents: read
+jobs:
+  public-query:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, dom, pdo_sqlite, gd, fileinfo, zip
+          coverage: none
+      - run: |
+          php -l tests/canonical-public-query-router.php
+          php -l tests/canonical-public-query-fixture.php
+          python3 tests/canonical-public-query-http.py
