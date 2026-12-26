@@ -169,6 +169,39 @@ def check_zeitspuren(browser, base):
             ctx.close()
 
 
+def check_heimatatlas(browser, base):
+    for width in (320, 820, 1586):
+        ctx = browser.new_context(viewport={"width": width, "height": 992},
+                                  java_script_enabled=False, reduced_motion="reduce")
+        try:
+            page = ctx.new_page()
+            page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base + "/") else route.abort())
+            assert page.goto(base + "/", wait_until="load").ok
+            assert page.locator('[data-cms-template="heimatatlas:home"]').count() == 1
+            assert page.locator(".atlas-hero h1").is_visible()
+            assert page.locator(".atlas-recent .public-card-title").count() == 6
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+            if width <= 760:
+                menu = page.locator(".atlas-menu")
+                assert menu.is_visible()
+                menu.locator("summary").press("Space")
+                assert menu.evaluate("el => el.open")
+                menu.get_by_role("link", name="Themen", exact=True).click()
+            else:
+                page.locator(".atlas-desktop").get_by_role("link", name="Themen", exact=True).click()
+            assert page.locator('[data-cms-template="heimatatlas:topics"]').count() == 1
+            assert page.goto(base + "/", wait_until="load").ok
+            page.locator('.atlas-recent a[href^="index.php?seite="]').first.click()
+            assert page.locator('[data-cms-template="heimatatlas:article"]').count() == 1
+            assert page.locator(".atlas-article-main .article-body").inner_text() == "Ein fiktiver Inhalt."
+            assert page.locator(".atlas-article-sources").is_visible()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+            assert "Georgia" in page.locator("h1").first.evaluate("el => getComputedStyle(el).fontFamily")
+            assert page.evaluate("getComputedStyle(document.body).backgroundColor") == "rgb(246, 239, 227)"
+        finally:
+            ctx.close()
+
+
 def check_expert_navigation(browser, base):
     """Use one saved preset at desktop and mobile widths, without JavaScript."""
     for width in (390, 1440):
@@ -226,6 +259,8 @@ def main():
                             check(browser, base, design, width, height)
                 with fixture.serve(path, env, "zeitspuren") as base:
                     check_zeitspuren(browser, base)
+                with fixture.serve(path, env, "heimatatlas") as base:
+                    check_heimatatlas(browser, base)
                 (path / "var" / "design-preset.json").write_text(json.dumps({
                     "schema": 2, "preset": "standard", "expert": {"standard": {
                         "enabled": True, "advanced": True, "font": "verdana",

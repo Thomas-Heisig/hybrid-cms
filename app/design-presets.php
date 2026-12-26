@@ -22,6 +22,7 @@ function presets(): array
         'analogspur' => 'Analogspur · Ruhig und körnig',
         'rahmenmagazin' => 'Rahmenmagazin · Redaktionell und gerahmt',
         'zeitspuren' => 'Zeitspuren · Entdeckungsmagazin und Museum',
+        'heimatatlas' => 'Heimatatlas · Historisches Magazin',
     ];
     $result = [];
     foreach ($labels as $key => $label) {
