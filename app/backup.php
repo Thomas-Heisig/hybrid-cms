@@ -330,12 +330,17 @@ function assertMatchingRestoreTarget(string $expected, string $siteName, array $
 function importBackup(\StarterStorage $store, array $backup, array $options = []): array
 {
     $replaceExisting = ($options['replace_existing'] ?? false) === true;
+    $preserveMediaIdentity = ($options['preserve_media_identity'] ?? false) === true;
     $externalMediaDirectory = $options['external_media_directory'] ?? null;
     if ($externalMediaDirectory !== null &&
         (!is_string($externalMediaDirectory) || $externalMediaDirectory === '')) {
         throw new BackupFileException('Das externe Medienverzeichnis ist ungültig.');
     }
     $externalMediaFiles = is_string($externalMediaDirectory);
+    if ($preserveMediaIdentity && (!$replaceExisting || !$externalMediaFiles ||
+        !is_string($options['expected_target'] ?? null) || !preg_match('/\A[a-f0-9]{64}\z/D',$options['expected_target']))) {
+        throw new BackupTargetException('Identitätserhaltende Übernahme benötigt ein geprüftes vollständiges ZIP und einen erwarteten Zielstand.');
+    }
     if ($replaceExisting && (!$externalMediaFiles || ($options['demo_must_be_empty'] ?? false) === true)) {
         throw new BackupTargetException('Nur eine geprüfte CMS-Vollsicherung darf vorhandene Daten ersetzen.');
     }
@@ -356,7 +361,15 @@ function importBackup(\StarterStorage $store, array $backup, array $options = []
             (($backup['data']['calculator_state'] ?? []) !== [] && $store->optionalCalculatorState() === null))) {
         throw new BackupTargetException('Bitte die notwendigen Speicher-Migrationen vor dem Ersetzen ausführen.');
     }
-    $sourceMediaKeys = $replaceExisting ? rekeyBackupMedia($backup['data']) : [];
+    if ($preserveMediaIdentity) {
+        $current = $store->exportSnapshot();
+        foreach (['plugin_state','calculator_state','media_state'] as $optional) {
+            if ((!empty($current[$optional])) !== (!empty($backup['data'][$optional]))) {
+                throw new BackupTargetException('Optionale Speicher müssen vor der identitätserhaltenden Übernahme separat übereinstimmen.');
+            }
+        }
+    }
+    $sourceMediaKeys = $replaceExisting && !$preserveMediaIdentity ? rekeyBackupMedia($backup['data']) : [];
     assertValidBackup($backup, $externalMediaFiles);
     if (($backup['data']['calculator_state'] ?? []) !== [] && $store->optionalCalculatorState() === null) {
         $store->migrateCalculators();
@@ -370,6 +383,7 @@ function importBackup(\StarterStorage $store, array $backup, array $options = []
                 $backup['data']['media_state'],
                 $externalMediaDirectory,
                 $sourceMediaKeys,
+                $preserveMediaIdentity,
             );
         } else {
             $createdMediaFiles = \HybridCms\Media\restoreFiles(
@@ -385,10 +399,11 @@ function importBackup(\StarterStorage $store, array $backup, array $options = []
         \HybridCms\Media\removeCreatedFiles($store, $createdMediaFiles);
         throw $error;
     }
-    if ($replaceExisting && $previousMediaState !== null) {
+    if ($replaceExisting && !$preserveMediaIdentity && $previousMediaState !== null) {
         $cleanupWarnings = \HybridCms\Media\removeStateFiles($store, $previousMediaState);
         if ($cleanupWarnings !== []) { $result['cleanup_warnings'] = $cleanupWarnings; }
     }
+    if ($preserveMediaIdentity) { $result['retained_previous_media'] = true; }
     return $result;
 }
 

@@ -175,7 +175,7 @@ function createZipBackup(\StarterStorage $store): string
     }
 }
 
-function importZipBackup(\StarterStorage $store, string $archivePath, bool $replaceExisting = false, ?string $expectedTarget = null): array
+function importZipBackup(\StarterStorage $store, string $archivePath, bool $replaceExisting = false, ?string $expectedTarget = null, bool $preserveMediaIdentity = false): array
 {
     $staged = stageZipBackup($archivePath);
     $result = null;
@@ -185,6 +185,7 @@ function importZipBackup(\StarterStorage $store, string $archivePath, bool $repl
             'replace_existing'=>$replaceExisting,
             'external_media_directory'=>$staged['media_directory'],
             'expected_target'=>$expectedTarget,
+            'preserve_media_identity'=>$preserveMediaIdentity,
         ]);
     } catch (\Throwable $error) {
         $failure = $error;
