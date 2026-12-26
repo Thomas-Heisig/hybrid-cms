@@ -17,6 +17,17 @@ if (in_array($path,['/assets/admin.css','/assets/public.css'],true)) {
     $file=$public.$path;
     if (is_file($file)&&!is_link($file)&&realpath($file)===$file) return false;
 }
+if ($path==='/media.php') {
+    // Never execute the native preview/download endpoint in this test router.
+    if(getenv('CMS_CANONICAL_PICTURE_TEST')!=='1'||getenv('CMS_CANONICAL_REAL_RENDER_TEST')!=='1'){
+        http_response_code(404);exit;
+    }
+    $_SERVER['SCRIPT_NAME']='/media.php';
+    require_once dirname(__DIR__).'/app/starter.php';
+    require_once dirname(__DIR__).'/app/canonical-picture-http.php';
+    starterHeaders();
+    canonicalPictureHttp(starterStorage());
+}
 if ($public===false||!in_array($path,['/admin.php','/index.php','/structured.php','/topics.php'],true)) {
     http_response_code(404);exit('Dieser Aufruf ist in der isolierten Prüfinstallation gesperrt.');
 }

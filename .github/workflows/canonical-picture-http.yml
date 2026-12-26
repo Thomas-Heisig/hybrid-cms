@@ -1,0 +1,43 @@
+name: Canonical picture HTTP (isolated)
+on:
+  pull_request:
+    paths:
+      - 'app/canonical-picture-http.php'
+      - 'app/canonical-editorial-pictures.php'
+      - 'app/canonical-public-render-storage.php'
+      - 'app/media.php'
+      - 'bin/canonical-editorial-test-router.php'
+      - 'tests/canonical-picture-http-fixture.php'
+      - 'tests/canonical-picture-http.py'
+      - '.github/workflows/canonical-picture-http.yml'
+permissions:
+  contents: read
+jobs:
+  picture-http:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /app/
+            /bin/
+            /tests/
+            /config/
+            /public/*.php
+            /public/assets/**/*.css
+            /public/assets/**/*.js
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: gd, exif, mbstring, dom, pdo_sqlite, zip
+          coverage: none
+      - run: |
+          php -l app/canonical-picture-http.php
+          php -l app/canonical-editorial-pictures.php
+          php -l app/canonical-public-render-storage.php
+          php -l app/media.php
+          php -l bin/canonical-editorial-test-router.php
+          python3 tests/canonical-picture-http.py

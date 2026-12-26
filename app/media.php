@@ -190,6 +190,7 @@ function publicItem(StarterStorage $store, int $id): ?array
 {
     try {
         if ($id < 1) { return null; }
+        if ($store instanceof \CanonicalPublicRenderStorage) { return $store->publicPictureMetadata($id); }
         if (!\HybridCms\PublicReads\Snapshot::enabled()) { return item($store, $id, true); }
         $items = \HybridCms\PublicReads\Snapshot::read('media.public-item-index',
             static fn(): array => array_column(state($store)['items'], null, 'id'), $store);
