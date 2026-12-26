@@ -6,6 +6,7 @@ import tempfile
 
 from playwright.sync_api import expect, sync_playwright
 from starter_behavior import ROOT, cli, fixture_environment, serve
+from public_css_contract import check_layout_contract
 
 SEED = r"""
 require 'app/starter.php';
@@ -68,6 +69,8 @@ def browser_case(browser, backend):
                 markup = response.text()
                 assert "DRAFT_FIXTURE" not in markup and "PRIVATE_FIXTURE" not in markup
                 assert 'href="structured.php?slug=andere-inhalte"' not in markup
+                assert desktop.locator("body").get_attribute("data-public-density") is None
+                assert desktop.locator(".starter-footer").evaluate("el => getComputedStyle(el).display") == "flex"
                 pane = desktop.locator(".reading-navigation-desktop")
                 expect(pane).to_be_visible()
                 expect(desktop.locator(".reading-navigation-mobile")).to_be_hidden()
@@ -86,6 +89,8 @@ def browser_case(browser, backend):
                 mobile = context.new_page()
                 mobile.set_viewport_size({"width": 320, "height": 760})
                 mobile.goto(route)
+                assert mobile.locator("body").get_attribute("data-public-density") is None
+                assert mobile.locator(".starter-footer").evaluate("el => getComputedStyle(el).display") == "flex"
                 details = mobile.locator(".reading-navigation-mobile")
                 summary = details.locator("summary")
                 expect(summary).to_be_visible()
@@ -124,6 +129,7 @@ if __name__ == "__main__":
         chrome = shutil.which("google-chrome") or shutil.which("chromium")
         browser = pw.chromium.launch(headless=True, **({"executable_path": chrome} if chrome else {}))
         try:
+            check_layout_contract(browser, ROOT / "public/assets/public.css")
             for driver in ("json", "sqlite"):
                 browser_case(browser, driver)
         finally:
