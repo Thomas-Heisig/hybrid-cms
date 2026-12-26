@@ -83,6 +83,7 @@ $source = $root . DIRECTORY_SEPARATOR . 'fixture-source';
 try {
     if (!mkdir($app, 0700) || !mkdir($bin, 0700)
         || !copy(__DIR__ . '/../app/update.php', $app . DIRECTORY_SEPARATOR . 'update.php')
+        || !copy(__DIR__ . '/../app/update-cli.php', $app . DIRECTORY_SEPARATOR . 'update-cli.php')
         || !copy(__DIR__ . '/../app/atomic-core-patch.php', $app . DIRECTORY_SEPARATOR . 'atomic-core-patch.php')
         || !copy(__DIR__ . '/../bin/update.php', $bin . DIRECTORY_SEPARATOR . 'update.php')) {
         throw new RuntimeException('CLI-Fixture konnte nicht vorbereitet werden.');
