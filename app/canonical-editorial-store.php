@@ -6,6 +6,8 @@ namespace HybridCms\CanonicalEditorialStore;
 require_once __DIR__.'/canonical-editorial-migration.php';
 require_once __DIR__.'/editorial-workflow-schema.php';
 require_once __DIR__.'/canonical-editorial-comments.php';
+require_once __DIR__.'/canonical-presentation-facet.php';
+use HybridCms\CanonicalPresentationFacet as Presentation;
 use HybridCms\CanonicalEditorialComments as Comments;
 use HybridCms\EditorialWorkflowSchema as Workflow;
 use PDO;
@@ -60,6 +62,7 @@ function validateState(array $s): void
         if (!is_int($id)||$id<1||!is_int($r)||!isset($records[$r])||!is_int($number)||$number<1
             ||isset($numbers[$r][$number])||!is_array($v['payload']['fields']??null)
             ||!is_array($v['payload']['extensions']??null)||!is_array($v['payload']['source_keys']??null)) { throw new LogicException('Invalid canonical revision.'); }
+        Presentation\fromFields($v['payload']['fields']);
         $numbers[$r][$number]=true;
     }
     foreach ($records as $id=>$r) {
@@ -672,6 +675,11 @@ final class Store
             if (!is_string($f[$key])||strlen($f[$key])>$limit||!mb_check_encoding($f[$key],'UTF-8')) throw new InvalidArgumentException('Invalid canonical text field.');
         }
         if (isset($f['attributes'])&&(!is_array($f['attributes'])||strlen(encode($f['attributes']))>65536)) throw new InvalidArgumentException('Invalid editable metadata.');
+        if(is_array($f['attributes']??null)&&array_key_exists('presentation',$f['attributes'])){
+            $facet=Presentation\validate($f['attributes']['presentation']);
+            if(array_key_exists('layout',$input)&&$input['layout']!==$facet['type'])throw new InvalidArgumentException('Canonical layout marker conflicts with facet.');
+            $f=Presentation\apply($f,$facet);
+        }
         return $f;
     }
     private static function appendRevision(array &$s,array &$r,array $payload,string $event,string $actor):int
@@ -696,6 +704,7 @@ final class Store
         $f=$payload['fields'];$x=$payload['extensions']??[];
         $facets=\HybridCms\CanonicalEditorialMigration\editorialFacets(['type'=>$f['role']??'','body'=>$f['body']??'']+$x);
         if (isset($f['attributes']['place'])) $facets[]='place';
+        if(Presentation\fromFields($f)!==null)$facets[]='presentation';
         return array_values(array_unique($facets));
     }
     private static function setRelations(array &$s,int $source,array $targets,string $lane,int $version):void
@@ -824,6 +833,106 @@ final class Store
             $s['records'][$i]=$r;
         });
     }
+    /** Metadata-only pointer rebind: preserve every relation and current lane.
+     * No graph change, no deduplication and no replacement of historical evidence.
+     */
+    private static function rebindLayoutLane(array &$s,int $id,string $lane,int $version):void
+    {
+        $history=[];
+        foreach($s['relationships'] as &$edge){
+            if($edge['source_id']!==$id||$edge['lane']!==$lane)continue;
+            if(($edge['version_id']??null)!==null){$old=$edge;$old['lane']='history';$history[]=$old;}
+            $edge['version_id']=$version;$new=$edge;$new['lane']='history';$history[]=$new;
+        }unset($edge);
+        foreach($history as $edge)if(!in_array($edge,$s['relationships'],true))$s['relationships'][]=$edge;
+    }
+
+    private static function layoutPayload(array $payload,array $facet):array
+    {
+        $payload['fields']=Presentation\apply($payload['fields'],$facet);
+        $payload['source_keys']=[];return $payload;
+    }
+
+    /**
+     * Reviewed layout-only import in one transaction. Each exact identity and
+     * optimistic version is preflighted; an unpublished record stays unpublished.
+     * Every original title/body/status and distinct working pin is retained.
+     * Internal migration API, not an authenticated public/editor endpoint.
+     */
+    public function migrateLayoutFacets(array $changes,string $actor):int
+    {
+        if(!array_is_list($changes)||count($changes)>1000)throw new InvalidArgumentException('Invalid layout migration batch.');
+        try{return $this->backend->change(function(array &$s)use($changes,$actor):int{
+            $prepared=[];$versions=keyed($s['versions']);
+            foreach($changes as $change){
+                if(!is_array($change)||array_diff(array_keys($change),['id','expected','facet'])!==[]
+                    ||!is_int($change['id']??null)||!is_int($change['expected']??null)||isset($prepared[$change['id']]))
+                    throw new InvalidArgumentException('Invalid or duplicate layout migration identity.');
+                $id=$change['id'];$i=self::position($s,$id,$change['expected']);$r=$s['records'][$i];
+                $facet=Presentation\validate($change['facet']??null);
+                $work=$versions[$r['working_version_id']]['payload'];$pin=$r['published_version_id'];
+                $public=$pin===null?null:$versions[$pin]['payload'];
+                $workNeeded=Presentation\migrationNeeded($work['fields'],$facet);
+                $publicNeeded=$public!==null&&Presentation\migrationNeeded($public['fields'],$facet);
+                $prepared[$id]=[$i,$r,$work,$public,$facet,$workNeeded,$publicNeeded];
+            }
+            $count=0;
+            foreach($prepared as $id=>[$i,$r,$work,$public,$facet,$workNeeded,$publicNeeded]){
+                if(!$workNeeded&&!$publicNeeded)continue;
+                $count++;$shared=$r['working_version_id']===$r['published_version_id'];
+                if($publicNeeded){
+                    $pin=self::appendRevision($s,$r,self::layoutPayload($public,$facet),'migrated_published_layout',$actor);
+                    $r['published_version_id']=$pin;self::rebindLayoutLane($s,$id,'published',$pin);
+                    if($shared)self::rebindLayoutLane($s,$id,'working',$pin);
+                }
+                // appendRevision advances the working pointer; independently
+                // preserve and rebase any former distinct private working copy.
+                if(!$shared&&($workNeeded||$publicNeeded)){
+                    $pin=self::appendRevision($s,$r,self::layoutPayload($work,$facet),'migrated_working_layout',$actor);
+                    self::rebindLayoutLane($s,$id,'working',$pin);
+                }
+                $r['semantic_facets']=array_values(array_unique([...$r['semantic_facets'],'presentation']));
+                $s['records'][$i]=$r;
+            }
+            if($count===0)throw new Presentation\AlreadyEqual('Layout migration already equal.');
+            return $count;
+        });}catch(Presentation\AlreadyEqual){return 0;}
+    }
+
+    /** Layout-only working revision; publishing is a separate optimistic action. */
+    public function saveLayoutDraft(int $id,int $expected,array $raw,string $actor):bool
+    {
+        $facet=Presentation\validate($raw);
+        try{return $this->backend->change(function(array &$s)use($id,$expected,$facet,$actor):bool{
+            $i=self::position($s,$id,$expected);$r=$s['records'][$i];$work=keyed($s['versions'])[$r['working_version_id']]['payload'];
+            if(\HybridCms\CanonicalEditorialMigration\sameSemantic(Presentation\fromFields($work['fields']),$facet))
+                throw new Presentation\AlreadyEqual('Working layout already equal.');
+            $version=self::appendRevision($s,$r,self::layoutPayload($work,$facet),'layout_draft_saved',$actor);
+            self::rebindLayoutLane($s,$id,'working',$version);
+            $r['semantic_facets']=array_values(array_unique([...$r['semantic_facets'],'presentation']));$s['records'][$i]=$r;return true;
+        });}catch(Presentation\AlreadyEqual){return false;}
+    }
+
+    /** Publish only the working layout, never the pending narrative/status. */
+    public function publishLayoutDraft(int $id,int $expected,string $actor):bool
+    {
+        try{return $this->backend->change(function(array &$s)use($id,$expected,$actor):bool{
+            $i=self::position($s,$id,$expected);$r=$s['records'][$i];$versions=keyed($s['versions']);
+            if($r['published_version_id']===null||self::publicRecord($s,$id)===null)
+                throw new InvalidArgumentException('Published page required for layout-only publication.');
+            $work=$versions[$r['working_version_id']]['payload'];$public=$versions[$r['published_version_id']]['payload'];
+            $facet=Presentation\fromFields($work['fields']);
+            if($facet===null)throw new InvalidArgumentException('Working layout facet absent.');
+            if(\HybridCms\CanonicalEditorialMigration\sameSemantic(Presentation\fromFields($public['fields']),$facet))
+                throw new Presentation\AlreadyEqual('Published layout already equal.');
+            $pin=self::appendRevision($s,$r,self::layoutPayload($public,$facet),'layout_published',$actor);
+            $r['published_version_id']=$pin;self::rebindLayoutLane($s,$id,'published',$pin);
+            $version=self::appendRevision($s,$r,self::layoutPayload($work,$facet),'layout_working_rebased',$actor);
+            self::rebindLayoutLane($s,$id,'working',$version);
+            $r['semantic_facets']=array_values(array_unique([...$r['semantic_facets'],'presentation']));$s['records'][$i]=$r;return true;
+        });}catch(Presentation\AlreadyEqual){return false;}
+    }
+
     public function withdraw(int $id,int $expected,string $actor):void
     {
         $this->backend->change(function(array &$s)use($id,$expected,$actor):void {

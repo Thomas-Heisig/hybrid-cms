@@ -1,0 +1,35 @@
+name: Canonical versioned layout facets (isolated)
+on:
+  pull_request:
+    paths:
+      - 'app/canonical-editorial-store.php'
+      - 'app/canonical-presentation-facet.php'
+      - 'app/canonical-editorial-presentation.php'
+      - 'tests/canonical-presentation-facets.php'
+      - '.github/workflows/canonical-presentation-facets.yml'
+permissions:
+  contents: read
+jobs:
+  layout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            app
+            tests
+            config
+          sparse-checkout-cone-mode: true
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, dom, pdo_sqlite, zip
+          coverage: none
+      - run: |
+          php -l app/canonical-editorial-store.php
+          php -l app/canonical-presentation-facet.php
+          php -l app/canonical-editorial-presentation.php
+          mkdir -p "$RUNNER_TEMP/layout-facets"
+          php tests/canonical-presentation-facets.php "$RUNNER_TEMP/layout-facets"

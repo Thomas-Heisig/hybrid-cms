@@ -156,17 +156,20 @@ final class PresentationReader
     }
 
     /** A layout belongs to an existing identity. Unresolved slugs stay reviewable, not deleted. */
+    /** Published layout only; working revision, protected pages and implicit
+     * defaults are not read from any legacy sidecar or alternate data store.
+     */
+    public function publicLayout(string $slug):?array
+    {
+        $identity=$this->identity($slug,['page','post','project']);
+        if($identity['status']!=='public')return null;
+        $record=$this->records[$identity['canonical_id']];
+        return \HybridCms\CanonicalPresentationFacet\fromFields($this->versions[$record['published_version_id']]['payload']['fields']);
+    }
+
     public function layout(string $slug,array $raw):array
     {
-        if(array_diff(array_keys($raw),['type','intro','search','letters','abbreviations','home_gallery_interval'])!==[]
-            ||!is_string($raw['type']??null)||preg_match('/\A[a-z][a-z0-9-]{0,80}\z/D',$raw['type'])!==1
-            ||(isset($raw['intro'])&&(!is_string($raw['intro'])||strlen($raw['intro'])>1000||!mb_check_encoding($raw['intro'],'UTF-8')))){
-            throw new InvalidArgumentException('Invalid layout evidence.');
-        }
-        foreach(['search','letters','abbreviations'] as $key)if(isset($raw[$key])&&!is_bool($raw[$key]))throw new InvalidArgumentException('Invalid layout flag.');
-        if(isset($raw['home_gallery_interval'])&&(!is_int($raw['home_gallery_interval'])||$raw['home_gallery_interval']<5||$raw['home_gallery_interval']>120)){
-            throw new InvalidArgumentException('Invalid home gallery interval.');
-        }
+        $raw=\HybridCms\CanonicalPresentationFacet\validate($raw);
         $identity=$this->identity($slug,['page','post','project']);
         $id=$identity['canonical_id'];
         $classification='unresolved';
