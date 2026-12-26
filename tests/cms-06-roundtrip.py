@@ -417,6 +417,41 @@ def assert_media_recovery(root, sessions, env, php, password, fixture):
                   "Media recovery accepted a stale inventory token")
             check(raw_post(owner, "admin.php", {**data, "media_recovery_count":"51"})[0] == 422,
                   "Media recovery accepted an oversized selection")
+            inspection = {**data, "action":"inspect-media-recovery"}
+            check(raw_post(guest, "admin.php", {**inspection, "csrf":get_csrf(guest.request("admin.php"))})[0] == 403,
+                  "Guest obtained private media inspection")
+            check(raw_post(owner, "admin.php", {**inspection, "csrf":"wrong"})[0] == 403,
+                  "Media inspection ignored CSRF")
+            check(raw_post(owner, "admin.php", {**inspection, "media_recovery_fingerprint":"0"*64})[0] == 422,
+                  "Media inspection accepted changed inventory")
+            check(raw_post(owner, "admin.php", {**inspection, "media_recovery_count":"51"})[0] == 422,
+                  "Media inspection accepted an oversized selection")
+            check("attachment" not in owner.request("admin.php?action=inspect-media-recovery")[2].get("Content-Disposition",""),
+                  "Media inspection was callable by GET")
+            inspected = []
+            inspection_offset = 0
+            while inspection_offset is not None:
+                status, payload, headers = raw_post(owner, "admin.php", {**inspection, "media_recovery_offset":str(inspection_offset)})
+                check(status == 200 and headers.get("Cache-Control") == "no-store"
+                      and "cms-medien-pruefung-" in headers.get("Content-Disposition", ""),
+                      "Private inspection response missing download protections")
+                manifest = json.loads(payload)
+                check(manifest["format"] == "hybrid-cms-media-inspection-v1" and not manifest["restore_compatible"]
+                      and not manifest["validated_for_restore"] and not manifest["full_bytes_verified"]
+                      and manifest["inventory_fingerprint"] == token.group(1)
+                      and manifest["total_paths"] == len(paths) and manifest["offset"] == inspection_offset
+                      and len(manifest["files"]) <= 2, "Media inspection falsely implies full backup or omits scope")
+                for row in manifest["files"]:
+                    check(set(row) == {"path","status","size"}, "Unexpected media inspection field")
+                    p = row["path"]
+                    inspected.append(p)
+                    if p == missing:
+                        check(row["status"] == "missing" and row["size"] is None, "Missing file hidden in inspection")
+                    else:
+                        check(row["status"] == "probe_ok" and row["size"] == (root / "var" / p).stat().st_size,
+                              "Existing media not found by inspection")
+                inspection_offset = manifest["next_offset"]
+            check(inspected == paths, "Media inspection omitted or duplicated paths")
             listed = []
             offset = 0
             while offset is not None:

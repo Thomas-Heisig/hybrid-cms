@@ -196,3 +196,59 @@ function writeMediaRecoveryBatch(\ZipArchive $zip, string $stage, array $plan, i
         'exported_bytes'=>$bytes,'files'=>$files,
     ];
 }
+
+// Readability probe only: never copy, hash, stage, transmit or modify media bytes.
+// A successful first-byte read is NOT evidence that the whole file is intact.
+function inspectRecoveryMedia(string $relative): array
+{
+    $resolved = recoveryMediaPath($relative);
+    if ($resolved['status'] !== 'available') { return ['status'=>$resolved['status'], 'size'=>null]; }
+    $input = @fopen($resolved['file'], 'rb');
+    if ($input === false) { return ['status'=>'unreadable','size'=>null]; }
+    try {
+        $stat = fstat($input);
+        $confirmed = recoveryMediaPath($relative);
+        $current = isset($confirmed['file']) ? @lstat($confirmed['file']) : false;
+        if (!is_array($stat) || !is_array($current) || ($stat['mode'] & 0170000) !== 0100000
+            || $stat['ino'] !== $current['ino'] || $stat['dev'] !== $current['dev']) {
+            return ['status'=>'unsafe','size'=>null];
+        }
+        $size = $stat['size'];
+        if (!is_int($size) || $size < 0) { return ['status'=>'read_error','size'=>null]; }
+        if ($size > 0) {
+            $probe = @fread($input, 1);
+            if (!is_string($probe) || strlen($probe) !== 1) { return ['status'=>'read_error','size'=>$size]; }
+        }
+        $after = fstat($input);
+        if (!is_array($after) || $after['size'] !== $size || $after['mtime'] !== $stat['mtime']
+            || $after['ctime'] !== $stat['ctime']) {
+            return ['status'=>'changed_during_probe','size'=>null];
+        }
+        return ['status'=>'probe_ok','size'=>$size];
+    } finally { fclose($input); }
+}
+
+/** Fixed-plan, owner-only diagnostics without ZIP, staging, or a full media read. */
+function mediaInspectionJson(\StarterStorage $store, array $post): string
+{
+    [$offset,$count,$expected] = mediaRecoverySelection($post);
+    $plan = mediaRecoveryPlan($store);
+    $total = count($plan['paths']);
+    if (!hash_equals($expected, $plan['fingerprint']) || ($total === 0 ? $offset !== 0 : $offset >= $total)) {
+        throw new \InvalidArgumentException('Medienbestand wurde geändert oder Abschnitt liegt außerhalb des Bestands.');
+    }
+    $files = [];
+    foreach (array_slice($plan['paths'], $offset, $count) as $path) {
+        $files[] = ['path'=>$path] + inspectRecoveryMedia($path);
+    }
+    if (!hash_equals($expected, mediaRecoveryPlan($store)['fingerprint'])) {
+        throw new \InvalidArgumentException('Medienbestand wurde inzwischen geändert.');
+    }
+    $next = $offset + count($files);
+    return json_encode([
+        'format'=>'hybrid-cms-media-inspection-v1','restore_compatible'=>false,'validated_for_restore'=>false,
+        'full_bytes_verified'=>false,'exported_at'=>gmdate('c'),'inventory_fingerprint'=>$expected,
+        'total_paths'=>$total,'offset'=>$offset,'requested_count'=>$count,
+        'next_offset'=>$next < $total ? $next : null,'files'=>$files,
+    ], JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
+}
