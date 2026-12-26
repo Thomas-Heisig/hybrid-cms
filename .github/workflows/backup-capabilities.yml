@@ -1,0 +1,41 @@
+name: Native backup capability boundary
+on:
+  pull_request:
+    paths:
+      - app/backup.php
+      - app/site/backup-capabilities.php
+      - app/storage.php
+      - tests/backup-capabilities.py
+      - .github/workflows/backup-capabilities.yml
+  push:
+    branches:
+      - dot/native-backup-capabilities
+permissions:
+  contents: read
+jobs:
+  boundary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        storage: [json,sqlite]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            app
+            public
+            config
+            bin
+            tests
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: fileinfo, dom, mbstring, pdo_sqlite, zip, gd
+          coverage: none
+      - run: |
+          php -l app/backup.php
+          php -l app/storage.php
+          if test -f app/site/backup-capabilities.php; then php -l app/site/backup-capabilities.php; fi
+          python3 tests/backup-capabilities.py ${{ matrix.storage }}
