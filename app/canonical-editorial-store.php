@@ -541,6 +541,34 @@ final class Store
         }
         return $out;
     }
+    /**
+     * Private, derived worklist for incomplete editorial facts on the current working
+     * revision. The list is deliberately not another database or a release gate.
+     * Only the trusted editorial controller may expose it; no public projection calls it.
+     * @return list<array{id:int,edit_version:int,title:string,role:string,tasks:list<string>}>
+     */
+    public function editorialQualityQueue():array
+    {
+        $state=$this->backup();$versions=keyed($state['versions']);$result=[];
+        foreach ($state['records'] as $record) {
+            $fields=$versions[$record['working_version_id']]['payload']['fields'];
+            $role=$fields['role']??'';
+            if (!in_array($role,['post','page','project','chapter','topic','category','place','chronology','source','reference','service','collection'],true)) continue;
+            $tasks=[];
+            if (!is_string($fields['summary']??null)||trim($fields['summary'])==='') $tasks[]='missing_summary';
+            if (in_array($role,['post','chapter'],true)&&(!is_string($fields['body']??null)||trim($fields['body'])==='')) $tasks[]='missing_body';
+            if ($role==='chapter') {
+                $hasParent=false;
+                foreach (self::editableRelations($state,$record) as $edge) {
+                    if (in_array($edge['relation'],['partOf','parent','childOf'],true)) {$hasParent=true;break;}
+                }
+                if (!$hasParent) $tasks[]='missing_chapter_parent';
+            }
+            if ($tasks!==[]) $result[]=['id'=>$record['id'],'edit_version'=>$record['edit_version'],
+                'title'=>(string)($fields['title']??''),'role'=>$role,'tasks'=>$tasks];
+        }
+        return $result;
+    }
     /** Single snapshot for public detail/list/related views, never the active working role or draft edges. */
     public function publicIndex():array { return self::projectPublicSnapshot($this->backup()); }
     /** Public-only projection of one already acquired canonical state. No second storage read. */
