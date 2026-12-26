@@ -380,6 +380,7 @@ document.querySelectorAll('[data-insert-media]').forEach((button) => {
             : `[Datei herunterladen](media:${option.value})`;
         const separator = target.value.length > 0 && !target.value.endsWith('\n') ? '\n' : '';
         target.setRangeText(`${separator}${syntax}\n`, target.selectionStart, target.selectionEnd, 'end');
+        target.dispatchEvent(new Event('input', { bubbles: true }));
         target.focus();
     });
 });
@@ -428,11 +429,59 @@ document.querySelectorAll('[data-page-block-builder]').forEach((builder) => {
             return;
         }
         target.value = value;
+        target.dispatchEvent(new Event('input', { bubbles: true }));
         target.setSelectionRange(value.length, value.length);
         question.value = '';
         answer.value = '';
         feedback.textContent = 'Baustein eingefügt, noch nicht gespeichert.';
         target.focus();
+    });
+});
+
+document.querySelectorAll('[data-page-module-builder]').forEach((builder) => {
+    const form = builder.closest('form');
+    const target = form?.querySelector('#editor-body');
+    const format = form?.querySelector('[name="body_format"]');
+    const feedback = builder.querySelector('[data-page-module-feedback]');
+    if (!(target instanceof HTMLTextAreaElement) || !(format instanceof HTMLSelectElement)
+        || !(feedback instanceof HTMLElement)) {
+        return;
+    }
+
+    builder.querySelectorAll('[data-page-module-insert]').forEach((button) => {
+        if (!(button instanceof HTMLButtonElement)) return;
+        button.addEventListener('click', () => {
+            if (format.value !== 'structured') {
+                feedback.textContent = 'Bitte zuerst strukturierten Text wählen.';
+                format.focus();
+                return;
+            }
+            const name = button.dataset.pageModuleInsert;
+            if (!['chronology-filter', 'content-filter'].includes(name)) {
+                feedback.textContent = 'Dieses Filtermodul ist nicht verfügbar.';
+                return;
+            }
+            const inCodeFence = target.value.split(/\r\n|\r|\n/).reduce(
+                (open, line) => line.trim().startsWith('```') ? !open : open, false
+            );
+            if (inCodeFence) {
+                feedback.textContent = 'Bitte zuerst den offenen Codeblock im Text schließen.';
+                target.focus();
+                return;
+            }
+            const block = `:::block ${name} ${JSON.stringify({ version: '1' })}`;
+            const join = target.value.trim() ? '\n\n' : '';
+            const value = target.value + join + block + '\n';
+            if (target.maxLength > 0 && value.length > target.maxLength) {
+                feedback.textContent = 'Der Text ist zu lang für ein weiteres Filtermodul.';
+                return;
+            }
+            target.value = value;
+            target.dispatchEvent(new Event('input', { bubbles: true }));
+            target.setSelectionRange(value.length, value.length);
+            feedback.textContent = 'Filtermodul eingefügt, noch nicht gespeichert.';
+            target.focus();
+        });
     });
 });
 
@@ -649,6 +698,7 @@ document.querySelectorAll('[data-hours-block-builder]').forEach((builder) => {
             return;
         }
         target.value = value;
+        target.dispatchEvent(new Event('input', { bubbles: true }));
         target.setSelectionRange(value.length, value.length);
         feedback.textContent = 'Öffnungszeiten eingefügt, noch nicht gespeichert.';
         target.focus();
@@ -694,8 +744,256 @@ document.querySelectorAll('[data-tool-link-builder]').forEach((builder) => {
             return;
         }
         target.value = value;
+        target.dispatchEvent(new Event('input', { bubbles: true }));
         target.setSelectionRange(value.length, value.length);
         feedback.textContent = 'Werkzeuglink eingefügt, noch nicht gespeichert.';
+        target.focus();
+    });
+});
+
+const contentEditorDialog = document.querySelector('#content-editor-dialog');
+const contentEditorFrame = contentEditorDialog?.querySelector('#content-editor-frame');
+if (contentEditorDialog instanceof HTMLDialogElement && contentEditorFrame instanceof HTMLIFrameElement) {
+    document.addEventListener('click', (event) => {
+        const link = event.target instanceof Element ? event.target.closest('a[data-content-editor]') : null;
+        if (!(link instanceof HTMLAnchorElement) || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+            return;
+        }
+        event.preventDefault();
+        let target;
+        try { target = new URL(link.href, window.location.href); } catch { return; }
+        // Only the current same-origin administration endpoint is an editor frame.
+        // An external URL or another local route must never be embedded as an editor.
+        if (target.origin !== window.location.origin || target.pathname !== window.location.pathname
+            || target.username || target.password || contentEditorDialog.open) return;
+        contentEditorFrame.src = target.href;
+        contentEditorDialog.showModal();
+    });
+    const closeEditor = () => {
+        const dirty = contentEditorFrame.contentDocument?.querySelector(
+            '[data-admin-dirty-state][data-dirty="1"], [data-popup-secondary-form][data-dirty="1"]'
+        );
+        if (dirty && !window.confirm('Ungespeicherte Änderungen verwerfen und den Editor schließen?')) return;
+        contentEditorDialog.close();
+    };
+    contentEditorDialog.querySelector('[data-content-editor-close]')?.addEventListener('click', closeEditor);
+    contentEditorDialog.addEventListener('cancel', (event) => {
+        event.preventDefault();
+        closeEditor();
+    });
+    contentEditorDialog.addEventListener('close', () => {
+        contentEditorFrame.src = 'about:blank';
+        window.location.reload();
+    });
+}
+
+const popupTabs = document.querySelector('.admin-popup-tabs');
+if (popupTabs instanceof HTMLElement) {
+    const tabs = Array.from(popupTabs.querySelectorAll('button[data-popup-tab]'));
+    const panels = Array.from(document.querySelectorAll('[data-popup-panel], [data-popup-companion]'));
+    const activate = (tab, focus = false) => {
+        if (!(tab instanceof HTMLButtonElement)) return;
+        const name = tab.dataset.popupTab;
+        tabs.forEach((candidate) => {
+            candidate.setAttribute('aria-selected', candidate === tab ? 'true' : 'false');
+            candidate.tabIndex = candidate === tab ? 0 : -1;
+        });
+        panels.forEach((panel) => {
+            if (!(panel instanceof HTMLElement)) return;
+            panel.hidden = (panel.dataset.popupPanel ?? panel.dataset.popupCompanion) !== name;
+            if (!panel.hidden && panel instanceof HTMLDetailsElement) panel.open = true;
+        });
+        document.body.classList.toggle('admin-popup--side-panel', name === 'darstellung' || name === 'status');
+        if (focus) tab.focus();
+    };
+    tabs.forEach((tab, index) => {
+        tab.addEventListener('click', () => activate(tab));
+        tab.addEventListener('keydown', (event) => {
+            const next = event.key === 'ArrowRight' ? (index + 1) % tabs.length
+                : event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length
+                    : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : -1;
+            if (next >= 0) {
+                event.preventDefault();
+                activate(tabs[next], true);
+            }
+        });
+    });
+    document.getElementById('content-editor')?.addEventListener('invalid', (event) => {
+        const panel = event.target instanceof HTMLElement ? event.target.closest('[data-popup-panel]') : null;
+        const tab = tabs.find((candidate) => candidate.dataset.popupTab === panel?.dataset.popupPanel);
+        if (tab) activate(tab);
+    }, true);
+    document.querySelector('a[href="#freigabecheck"]')?.addEventListener('click', () => {
+        activate(tabs.find((tab) => tab.dataset.popupTab === 'status'));
+    });
+    document.body.classList.add('admin-popup--tabs-ready');
+    popupTabs.hidden = false;
+    const initial = document.querySelector('.release-results') ? 'status'
+        : (new URLSearchParams(location.search).has('version_a') ? 'status' : popupTabs.dataset.initialTab);
+    activate(tabs.find((tab) => tab.dataset.popupTab === initial) ?? tabs[0]);
+}
+
+document.querySelectorAll('[data-popup-secondary-form]').forEach((form) => {
+    if (!(form instanceof HTMLFormElement)) return;
+    const snapshot = () => JSON.stringify(Array.from(new FormData(form).entries()));
+    const baseline = snapshot();
+    let submitting = false;
+    const update = () => { form.dataset.dirty = snapshot() === baseline ? '0' : '1'; };
+    form.addEventListener('input', update);
+    form.addEventListener('change', update);
+    form.addEventListener('submit', () => { submitting = true; });
+    window.addEventListener('pageshow', () => { submitting = false; update(); });
+    window.addEventListener('beforeunload', (event) => {
+        if (form.dataset.dirty !== '1' || submitting) return;
+        event.preventDefault();
+        event.returnValue = '';
+    });
+    update();
+});
+
+document.querySelectorAll('[data-editor-tab]').forEach((tab) => {
+    if (!(tab instanceof HTMLButtonElement)) return;
+    tab.addEventListener('click', () => {
+        const name = tab.dataset.editorTab;
+        document.querySelectorAll('[data-editor-tab]').forEach((candidate) => {
+            if (candidate instanceof HTMLButtonElement) {
+                candidate.setAttribute('aria-pressed', candidate === tab ? 'true' : 'false');
+            }
+        });
+        document.querySelectorAll('[data-editor-tab-panel]').forEach((panel) => {
+            if (!(panel instanceof HTMLElement)) return;
+            panel.hidden = panel.dataset.editorTabPanel !== name;
+        });
+        const first = Array.from(document.querySelectorAll('[data-editor-tab-panel]'))
+            .find((panel) => panel.dataset.editorTabPanel === name);
+        if (first instanceof HTMLDetailsElement) first.open = true;
+    });
+});
+
+
+document.querySelectorAll('[data-visual-builder]').forEach((builder) => {
+    const form = builder.closest('form');
+    const target = form?.querySelector('#editor-body');
+    const cards = builder.querySelector('[data-visual-cards]');
+    if (!(target instanceof HTMLTextAreaElement) || !(cards instanceof HTMLElement)) {
+        return;
+    }
+
+    const parse = () => target.value.split(/\n\s*\n/)
+        .map((text) => text.trim())
+        .filter((text) => text !== '')
+        .map((text) => ({
+            type: /^#{1,3}\s/.test(text) ? 'heading' : 'paragraph',
+            text,
+        }));
+    let sections = parse();
+
+    const sync = () => {
+        target.value = sections.map((section) => section.text.trim()).join('\n\n');
+        target.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    const render = () => {
+        cards.replaceChildren();
+        sections.forEach((section, index) => {
+            const card = document.createElement('article');
+            card.className = 'admin-visual-card';
+            const label = document.createElement('label');
+            label.className = 'admin-field';
+            const name = document.createElement('span');
+            name.textContent = section.type === 'heading' ? `Überschrift ${index + 1}` : `Absatz ${index + 1}`;
+            const input = document.createElement(section.type === 'heading' ? 'input' : 'textarea');
+            input.className = section.type === 'heading' ? 'admin-visual-input' : 'admin-visual-textarea';
+            if (input instanceof HTMLTextAreaElement) input.rows = 4;
+            input.value = section.text.replace(/^#{1,3}\s*/, '');
+            input.addEventListener('input', () => {
+                section.text = section.type === 'heading' ? `# ${input.value.trimStart()}` : input.value;
+                sync();
+            });
+            label.append(name, input);
+            const actions = document.createElement('div');
+            actions.className = 'admin-visual-actions';
+            const addMove = (labelText, disabled, onClick) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'admin-button';
+                button.textContent = labelText;
+                button.disabled = disabled;
+                button.addEventListener('click', onClick);
+                actions.appendChild(button);
+            };
+            addMove('Höher', index === 0, () => {
+                [sections[index - 1], sections[index]] = [sections[index], sections[index - 1]];
+                render();
+                sync();
+            });
+            addMove('Tiefer', index === sections.length - 1, () => {
+                [sections[index], sections[index + 1]] = [sections[index + 1], sections[index]];
+                render();
+                sync();
+            });
+            addMove('Entfernen', false, () => {
+                sections.splice(index, 1);
+                render();
+                sync();
+            });
+            card.append(label, actions);
+            cards.appendChild(card);
+        });
+    };
+    target.addEventListener('input', () => {
+        const next = parse();
+        if (next.map((item) => item.text).join('\n') !== sections.map((item) => item.text).join('\n')) {
+            sections = next;
+            render();
+        }
+    });
+    builder.querySelectorAll('[data-visual-add]').forEach((button) => {
+        if (!(button instanceof HTMLButtonElement)) return;
+        button.addEventListener('click', () => {
+            const type = button.dataset.visualAdd === 'heading' ? 'heading' : 'paragraph';
+            sections.push({ type, text: type === 'heading' ? '# Neue Überschrift' : 'Neuer Absatz' });
+            render();
+            sync();
+        });
+    });
+    render();
+});
+
+document.querySelectorAll('[data-reusable-block-builder]').forEach((builder) => {
+    const form = builder.closest('form');
+    const target = form?.querySelector('#editor-body');
+    const format = form?.querySelector('[name="body_format"]');
+    const select = builder.querySelector('[data-reusable-block-id]');
+    const button = builder.querySelector('[data-reusable-block-insert]');
+    const feedback = builder.querySelector('[data-reusable-block-feedback]');
+    if (!(target instanceof HTMLTextAreaElement) || !(format instanceof HTMLSelectElement)
+        || !(select instanceof HTMLSelectElement) || !(button instanceof HTMLButtonElement)
+        || !(feedback instanceof HTMLElement)) {
+        return;
+    }
+    button.disabled = false;
+    select.addEventListener('change', () => { button.disabled = !/^[a-z][a-z0-9-]{0,63}$/.test(select.value); });
+    button.addEventListener('click', () => {
+        if (format.value !== 'structured') {
+            feedback.textContent = 'Bitte zuerst strukturierten Text wählen.';
+            format.focus();
+            return;
+        }
+        if (!/^[a-z][a-z0-9-]{0,63}$/.test(select.value)) {
+            feedback.textContent = 'Bitte zuerst einen Baustein wählen.';
+            select.focus();
+            return;
+        }
+        const join = target.value.trim() ? '\n\n' : '';
+        const value = target.value + join + `:::block reusable ${JSON.stringify({ id: select.value })}\n`;
+        if (target.maxLength > 0 && value.length > target.maxLength) {
+            feedback.textContent = 'Der Text ist zu lang für einen weiteren Baustein.';
+            return;
+        }
+        target.value = value;
+        target.dispatchEvent(new Event('input', { bubbles: true }));
+        target.setSelectionRange(value.length, value.length);
+        feedback.textContent = 'Wiederverwendbarer Baustein eingefügt, noch nicht gespeichert.';
         target.focus();
     });
 });
@@ -792,6 +1090,81 @@ if (editorForm instanceof HTMLFormElement) {
         event.returnValue = '';
     });
     updateDirtyState();
+}
+
+const livePreview = document.querySelector('[data-live-preview]');
+if (livePreview instanceof HTMLDetailsElement && editorForm instanceof HTMLFormElement) {
+    const viewport = livePreview.querySelector('[data-live-preview-viewport]');
+    const frame = livePreview.querySelector('[data-live-preview-frame]');
+    const status = livePreview.querySelector('[data-live-preview-status]');
+    if (viewport instanceof HTMLElement && frame instanceof HTMLIFrameElement && status instanceof HTMLElement) {
+        // srcdoc is untrusted markup for the parent editing document; enforce
+        // an opaque, no-scripts sandbox before assigning the preview.
+        frame.setAttribute('sandbox', '');
+        let timer;
+        let pending;
+        let sequence = 0;
+        const resize = () => viewport.style.setProperty('--live-preview-scale', String(viewport.clientWidth / 1000));
+        if ('ResizeObserver' in window) new ResizeObserver(resize).observe(viewport);
+        window.addEventListener('resize', resize);
+        const refresh = async () => {
+            if (!livePreview.open) return;
+            const current = ++sequence;
+            pending?.abort();
+            pending = new AbortController();
+            const input = new FormData(editorForm);
+            const data = new FormData();
+            ['csrf', 'title', 'slug', 'excerpt', 'body', 'body_format', 'editorial_publication_date']
+                .forEach((name) => {
+                    const value = input.get(name);
+                    if (typeof value === 'string') data.append(name, value);
+                });
+            if (!data.get('csrf')) {
+                frame.removeAttribute('srcdoc');
+                status.textContent = 'Vorschau konnte nicht geladen werden. Bitte Anmeldung und Eingaben prüfen.';
+                return;
+            }
+            data.set('preview', 'inputs');
+            status.textContent = 'Vorschau wird aktualisiert …';
+            try {
+                const endpoint = new URL('preview.php', window.location.href);
+                const response = await fetch(endpoint, {
+                    method: 'POST', body: data, credentials: 'same-origin', redirect: 'error', signal: pending.signal,
+                });
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const html = await response.text();
+                if (current !== sequence || !livePreview.open) return;
+                frame.setAttribute('sandbox', '');
+                frame.srcdoc = html;
+                status.textContent = 'Aktuelle Eingaben; nicht gespeichert.';
+            } catch (error) {
+                if (current !== sequence || error.name === 'AbortError') return;
+                frame.removeAttribute('srcdoc');
+                status.textContent = 'Vorschau konnte nicht geladen werden. Bitte Anmeldung und Eingaben prüfen.';
+            }
+        };
+        const schedule = () => {
+            if (!livePreview.open) return;
+            clearTimeout(timer);
+            ++sequence;
+            pending?.abort();
+            status.textContent = 'Änderungen werden übernommen …';
+            timer = setTimeout(refresh, 700);
+        };
+        editorForm.addEventListener('input', schedule);
+        editorForm.addEventListener('change', schedule);
+        livePreview.addEventListener('toggle', () => {
+            if (livePreview.open) {
+                resize();
+                schedule();
+            } else {
+                ++sequence;
+                clearTimeout(timer);
+                pending?.abort();
+            }
+        });
+        livePreview.open = window.matchMedia('(min-width: 1000px)').matches;
+    }
 }
 
 /* Inline filter and sort for the already rendered content list; the server filter stays intact. */
