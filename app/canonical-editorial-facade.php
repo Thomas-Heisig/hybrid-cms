@@ -32,6 +32,9 @@ final class EditorialFacade
         }));
     }
 
+    /** Read-only owner worklist; editorial gaps never modify publication state. */
+    public function qualityQueue():array { return $this->store->editorialQualityQueue(); }
+
     /** Common save contract. $expected is the canonical version, not a legacy version number. */
     public function save(?int $globalId,int $expected,array $fields,?array $relationships,string $actor,?array $workflow=null):int
     {

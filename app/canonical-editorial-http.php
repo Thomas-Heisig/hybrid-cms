@@ -200,6 +200,11 @@ function canonicalHttpRenderEditor(EditorialFacade $api,string $error):never
     canonicalHttpShell('Alle Inhalte',true);
     echo '<form class="admin-form" method="post" action="admin.php">';starter_action('logout');echo '<button class="admin-button">Abmelden</button></form>';
     if ($error!=='') echo '<p role="alert">'.h($error).'</p><p><a href="admin.php?bereich=inhalte">Aktuelle Liste öffnen</a></p>';
+    echo '<p><a href="admin.php?bereich=inhalte&amp;ansicht=arbeitsliste">Redaktionelle Arbeitsliste</a></p>';
+    if (($_GET['ansicht']??null)==='arbeitsliste') {
+        canonicalHttpQualityQueue($api);
+        canonicalHttpEnd();
+    }
     $all=$api->editorList();
     $roles=['post','page','topic','category','place','chronology','source','collection','navigation','project','service','reference','chapter'];
     $labels=['post'=>'Beitrag','page'=>'Seite','topic'=>'Thema','category'=>'Kategorie','place'=>'Ort','chronology'=>'Chronik','source'=>'Quelle',
@@ -219,6 +224,23 @@ function canonicalHttpRenderEditor(EditorialFacade $api,string $error):never
     echo '</ul></section>';
     if ($session!==null||isset($_GET['neu'])) canonicalHttpEditorForm($session,$all,$roles,$labels);
     canonicalHttpEnd();
+}
+
+/** Owner-only derived task projection, from the same working revisions as the editor. */
+function canonicalHttpQualityQueue(EditorialFacade $api):void
+{
+    $labels=['missing_summary'=>'Kurzbeschreibung ergänzen','missing_body'=>'Beitragstext ergänzen',
+        'missing_chapter_parent'=>'Übergeordnetes Werk zuordnen oder Inhaltstyp prüfen'];
+    $queue=$api->qualityQueue();
+    echo '<section class="admin-card admin-card-body"><h2>Redaktionelle Arbeitsliste</h2>'
+        .'<p>Fehlende redaktionelle Angaben sind Prüfaufgaben, keine Veröffentlichungssperren. Technische und rechtliche Schutzprüfungen bleiben getrennt.</p>'
+        .'<p>'.count($queue).' Inhalte mit offenen Angaben.</p><ul>';
+    foreach ($queue as $row) {
+        echo '<li><a href="admin.php?bereich=inhalte&amp;eintrag='.$row['id'].'">'.h($row['title']).'</a> · '.h($row['role']).'<ul>';
+        foreach ($row['tasks'] as $code) echo '<li data-quality-code="'.h($code).'">'.h($labels[$code]??$code).'</li>';
+        echo '</ul></li>';
+    }
+    echo '</ul></section>';
 }
 
 function canonicalHttpEditorForm(?array $session,array $all,array $roles,array $labels):void

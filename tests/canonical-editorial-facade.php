@@ -52,6 +52,19 @@ foreach(['json','sqlite'] as $driver) {
     check($api->publicList('place',$id,'belongsTo')===[],'published relation removal updates same query');
     $api->withdraw($place,$api->editor($place)['record']['edit_version'],'editor');
     check($api->publicList(null,$place,'linksTo')===[]&&$api->publicRoute('/index.php?inhalt=ort-zwei')===null,'withdrawal hides detail/menu relations');
+    // Missing facts are advisory, tied to the same working revision, not a second store.
+    $gap=$api->save(null,0,role('chapter','probe-kapitel','Fiktives Kapitel',''),null,'editor');
+    $gapVersion=$api->editor($gap)['record']['edit_version'];$before=$s->backup();
+    $find=array_values(array_filter($api->qualityQueue(),fn(array $row):bool=>$row['id']===$gap));
+    check(count($find)===1&&$find[0]['edit_version']===$gapVersion&&$find[0]['tasks']===['missing_summary','missing_body','missing_chapter_parent'],'advisory gaps on one working identity');
+    check(same($before,$s->backup()),'quality queue never writes');
+    $api->publish($gap,$gapVersion,'editor');
+    check($api->publicRoute('/index.php?inhalt=probe-kapitel')['id']===$gap,'missing facts do not stop publication');
+    check(!isset($api->publicRoute('/index.php?inhalt=probe-kapitel')['tasks']),'private tasks not public');
+    $work=$api->save(null,0,role('page','probe-werk','Fiktives Werk','Werktext'),null,'editor');
+    $api->save($gap,$api->editor($gap)['record']['edit_version'],['summary'=>'Zusammenfassung','body'=>'Text'],[['target_id'=>$work,'relation'=>'partOf']],'editor');
+    check(array_filter($api->qualityQueue(),fn(array $row):bool=>$row['id']===$gap)===[],'correcting fields clears derived tasks');
+    check($api->publicRoute('/index.php?inhalt=probe-kapitel')['fields']['body']==='','working remediation does not publish');
     check(\HybridCms\CanonicalEditorialMigration\verifyRoundtrip($native,\HybridCms\CanonicalEditorialStore\migrationEvidence($s->backup())),'legacy archive retained exactly');
     $restored=Store::restore($driver,$tmp.'/facade-restored-'.$driver.'.'.$driver,$s->backup());
     check(same((new EditorialFacade($restored))->publicList(),$api->publicList()),'backup/restore public list exact');

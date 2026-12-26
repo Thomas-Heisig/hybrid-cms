@@ -149,6 +149,19 @@ def run(driver):
             one=request(owner,base,'/admin.php?bereich=inhalte')[0]
             two=request(owner,base,'/admin.php?bereich=struktur')[0]
             assert 'Alter Beitrag' in one and 'Altes Thema' in one and 'Alter Beitrag' in two and 'Altes Thema' in two
+            # The quality list is authenticated, uses global IDs and never exposes task markers publicly.
+            queue_path='/admin.php?bereich=inhalte&ansicht=arbeitsliste'
+            forbidden=request(guest,base,queue_path)[0]
+            assert 'Redaktion anmelden' in forbidden and 'data-quality-code=' not in forbidden
+            fresh=request(owner,base,'/admin.php?bereich=inhalte&neu=1')[0]
+            gap,url,_=command(owner,base,fresh,'canonical-save',extra={'role':'post','title':'Fiktive Luecke','slug':'fiktive-luecke','summary':'','body':'','format':'plain'})
+            queue=request(owner,base,queue_path)[0]
+            assert 'Fiktive Luecke' in queue and 'data-quality-code="missing_summary"' in queue and 'data-quality-code="missing_body"' in queue
+            published_gap,_,_=command(owner,base,gap,'canonical-publish')
+            public_gap=request(guest,base,'/index.php?inhalt=fiktive-luecke')[0]
+            assert 'Fiktive Luecke' in public_gap and 'data-quality-code=' not in public_gap
+            command(owner,base,published_gap,'canonical-save',extra={'role':'post','title':'Fiktive Luecke','slug':'fiktive-luecke','summary':'Kurztext','body':'Inhalt','format':'plain'})
+            assert 'Fiktive Luecke' not in request(owner,base,queue_path)[0]
             old=request(owner,base,'/admin.php?bereich=inhalte&bearbeiten=1')[0]
             assert 'Publik A' in old and 'Inhalt bearbeiten' in old
             assert 'class="admin-body"' in old and '<datalist id="canonical-relation-targets">' in old
