@@ -26,6 +26,8 @@ jobs:
       - name: Test the extension registry
         run: python3 tests/run-plugins.py
 
+      - name: Verify the offline command-line update contract
+        run: python3 tests/update-cli-contract.py --contract core
       - name: Test verified core update and rollback
         run: php tests/update.test.php
       - name: Test one-click core update through the editor

@@ -58,6 +58,8 @@ php bin/update.php --status
 php bin/update.php --rollback <ruecknahme-id>
 ```
 
+Die gemeinsame `bin/update.php` ist nur der CLI-Einstieg. Die feste lokale Freigabe `app/update-cli.php` wählt ausschließlich die bestehenden Core-Befehle; Änderungen an Quelle, Paketgrenzen oder Wiederherstellungsverfahren sind damit nicht verbunden.
+
 Der Plan protokolliert ausschließlich Metadaten der Prüfung, erzeugt die private
 Sperrdatei bei Bedarf und entfernt die temporären Git-Objekte. Datenbank,
 Inhalte, Einstellungen und Rechte werden nicht verändert. Ein geänderter Commit,
