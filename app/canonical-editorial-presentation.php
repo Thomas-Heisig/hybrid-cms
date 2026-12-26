@@ -17,6 +17,7 @@ final class PresentationReader
     private array $public;
     private array $routes = [];
     private array $legacy = [];
+    private array $originAddresses = [];
 
     /**
      * @param array $routeRegistry deployment-owned route definitions; no route
@@ -27,6 +28,15 @@ final class PresentationReader
         $this->records=array_column($state['records'],null,'id');
         $this->versions=array_column($state['versions'],null,'id');
         $this->public=array_column(Store::projectPublicSnapshot($state,$asOf)['records'],null,'id');
+        // Private drafts deliberately have no public route alias. Their exact
+        // retained native origin slug is useful only for the private inventory.
+        foreach($this->records as $id=>$row){
+            $slug=$row['origin_slug']??null;
+            if(($row['origin']['namespace']??null)==='classic'&&is_string($slug)
+                &&preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D',$slug)===1){
+                $this->originAddresses[$slug][$id]=true;
+            }
+        }
         foreach($state['legacy_routes'] as $alias){
             if(str_starts_with($alias['legacy_route'],'/index.php?seite=')){
                 $this->legacy[$alias['legacy_route']][$alias['record_id']]=true;
@@ -51,7 +61,8 @@ final class PresentationReader
         if(preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D',$slug)!==1||strlen($slug)>100){
             throw new InvalidArgumentException('Invalid classic address.');
         }
-        $ids=array_keys($this->legacy['/index.php?seite='.$slug]??[]);
+        $route='/index.php?seite='.$slug;
+        $ids=array_keys(($this->legacy[$route]??[])+($this->originAddresses[$slug]??[]));
         if(count($ids)!==1)return ['status'=>$ids===[]?'unresolved':'ambiguous','canonical_id'=>null,'native_id'=>null,'href'=>null];
         $id=$ids[0];$record=$this->records[$id]??null;
         $origin=$record['origin']??null;
@@ -60,7 +71,8 @@ final class PresentationReader
         }
         $public=$this->public[$id]??null;
         $role=$public['fields']['role']??($record['semantic_role']??'');
-        $status=!in_array($role,$roles,true)?'role_conflict':($public===null?'unpublished':'public');
+        $status=!in_array($role,$roles,true)?'role_conflict':($public===null?'unpublished':
+            (isset($this->legacy[$route][$id])?'public':'unresolved_public_route'));
         return ['status'=>$status,'canonical_id'=>$id,'native_id'=>$origin['id'],
             'href'=>$status==='public'?'index.php?seite='.rawurlencode($slug):null];
     }
