@@ -1,0 +1,28 @@
+name: Canonical verified picture reader (isolated)
+on:
+  pull_request:
+    paths:
+      - 'app/canonical-editorial-pictures.php'
+      - 'tests/canonical-editorial-pictures.php'
+      - '.github/workflows/canonical-editorial-pictures.yml'
+permissions:
+  contents: read
+jobs:
+  pictures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: gd, exif, mbstring, dom, pdo_sqlite, zip
+          coverage: none
+      - name: Synthetic images only
+        run: |
+          php -l app/canonical-editorial-pictures.php
+          php -l tests/canonical-editorial-pictures.php
+          mkdir -p "$RUNNER_TEMP/canonical-pictures"
+          php -d memory_limit=1024M tests/canonical-editorial-pictures.php "$RUNNER_TEMP/canonical-pictures"
