@@ -7,6 +7,8 @@ require_once __DIR__.'/canonical-editorial-migration.php';
 require_once __DIR__.'/editorial-workflow-schema.php';
 require_once __DIR__.'/canonical-editorial-comments.php';
 require_once __DIR__.'/canonical-presentation-facet.php';
+require_once __DIR__.'/canonical-site-presentation.php';
+use HybridCms\CanonicalSitePresentation as SitePresentation;
 use HybridCms\CanonicalPresentationFacet as Presentation;
 use HybridCms\CanonicalEditorialComments as Comments;
 use HybridCms\EditorialWorkflowSchema as Workflow;
@@ -94,6 +96,7 @@ function validateState(array $s): void
         ||!is_int($s['next_version_id']??null)||$s['next_version_id']<=max([0,...array_keys($versions)])) {
         throw new LogicException('Canonical allocator would reuse an identity.');
     }
+    SitePresentation\validateState($s);
     if(array_intersect(MEDIA_FIELDS,array_keys($s))!==[]) {
         require_once __DIR__.'/canonical-editorial-media.php';
         \HybridCms\CanonicalEditorialMedia\validate($s);
@@ -318,6 +321,7 @@ final class JsonBackend implements Backend
         return $this->locked(true,function()use($fn):mixed {
             $old=$this->state();$s=$old;$result=$fn($s);
             assertMediaBoundaryUnchanged($old,$s);
+            SitePresentation\assertTransition($old,$s);
             $previous=keyed($old['versions']);$next=keyed($s['versions']);
             foreach ($previous as $id=>$row) if (!isset($next[$id])||$next[$id]!==$row) throw new LogicException('Canonical revision is immutable.');
             if (array_diff_key(keyed($old['records']),keyed($s['records']))!==[]) throw new LogicException('Canonical hard deletion not implemented.');
@@ -446,7 +450,7 @@ final class SqliteBackend implements Backend
         if($this->mediaSchema)$spec+=['canonical_media_records'=>['id','storage_key','current_version_id','seq','payload'],
             'canonical_media_versions'=>['id','media_id','version_number','seq','payload'],
             'canonical_media_files'=>['id','media_id','size','sha256','seq','payload']];
-        if($old!==[])assertMediaBoundaryUnchanged($old,$s);
+        if($old!==[]){assertMediaBoundaryUnchanged($old,$s);SitePresentation\assertTransition($old,$s);}
         foreach ($spec as $table=>$columns) {
             $next=$this->sqlRows($s,$table);$prev=$old===[]?[]:$this->sqlRows($old,$table);
             $removed=array_diff_key($prev,$next);
@@ -931,6 +935,45 @@ final class Store
             self::rebindLayoutLane($s,$id,'working',$version);
             $r['semantic_facets']=array_values(array_unique([...$r['semantic_facets'],'presentation']));$s['records'][$i]=$r;return true;
         });}catch(Presentation\AlreadyEqual){return false;}
+    }
+
+    /** Internal owner-only settings editor. No generic content identity or public route. */
+    public function sitePresentationEditor(SitePresentation\OwnerAccess $owner):?array
+    {
+        return $this->backup()[SitePresentation\KEY]??null;
+    }
+
+    private static function siteSettingsExpected(array $s,int $expected):array
+    {
+        $settings=$s[SitePresentation\KEY]??null;
+        if(!is_array($settings))throw new InvalidArgumentException('Canonical site settings absent.');
+        if($settings['working_id']!==$expected)throw new EditConflictException('Site settings edit conflict.');
+        return $settings;
+    }
+
+    public function saveSitePresentationDraft(int $expected,array $orders,?string $siteName,SitePresentation\OwnerAccess $owner):bool
+    {
+        try{return $this->backend->change(function(array &$s)use($expected,$orders,$siteName,$owner):bool{
+            $settings=self::siteSettingsExpected($s,$expected);
+            $previous=$settings['versions'][$expected-1]['value'];
+            $value=SitePresentation\reordered($previous,$orders,$siteName);
+            if(\HybridCms\CanonicalEditorialMigration\sameSemantic($previous,$value))throw new SitePresentation\NoChange('Settings already equal.');
+            $id=$settings['next_id']++;
+            $settings['versions'][]=['id'=>$id,'event'=>'draft_saved','actor'=>$owner->actor,'created_at'=>gmdate('c'),'value'=>$value];
+            $settings['working_id']=$id;$s[SitePresentation\KEY]=$settings;return true;
+        });}catch(SitePresentation\NoChange){return false;}
+    }
+
+    public function publishSitePresentation(int $expected,SitePresentation\OwnerAccess $owner):bool
+    {
+        try{return $this->backend->change(function(array &$s)use($expected,$owner):bool{
+            $settings=self::siteSettingsExpected($s,$expected);
+            if($settings['published_id']===$expected)throw new SitePresentation\NoChange('Settings already published.');
+            $id=$settings['next_id']++;
+            $settings['versions'][]=['id'=>$id,'event'=>'published','actor'=>$owner->actor,'created_at'=>gmdate('c'),
+                'value'=>$settings['versions'][$expected-1]['value']];
+            $settings['working_id']=$id;$settings['published_id']=$id;$s[SitePresentation\KEY]=$settings;return true;
+        });}catch(SitePresentation\NoChange){return false;}
     }
 
     public function withdraw(int $id,int $expected,string $actor):void

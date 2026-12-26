@@ -1,0 +1,35 @@
+name: Canonical versioned site presentation (isolated)
+on:
+  pull_request:
+    paths:
+      - 'app/canonical-editorial-store.php'
+      - 'app/canonical-site-presentation.php'
+      - 'app/canonical-public-render-storage.php'
+      - 'tests/canonical-site-presentation.php'
+      - '.github/workflows/canonical-site-presentation.yml'
+permissions:
+  contents: read
+jobs:
+  settings:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            app
+            tests
+            config
+          sparse-checkout-cone-mode: true
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, dom, pdo_sqlite, zip
+          coverage: none
+      - run: |
+          php -l app/canonical-site-presentation.php
+          php -l app/canonical-editorial-store.php
+          php -l app/canonical-public-render-storage.php
+          mkdir -p "$RUNNER_TEMP/site-presentation"
+          php tests/canonical-site-presentation.php "$RUNNER_TEMP/site-presentation"

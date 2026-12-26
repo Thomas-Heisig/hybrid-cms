@@ -27,14 +27,20 @@ final class CanonicalPublicRenderStorage implements StarterStorage
     private array $comments=[];
     private ?\HybridCms\CanonicalEditorialMedia\VerifiedPictures $pictures=null;
     private array $pictureDescriptors=[];
+    private ?array $publishedSitePresentation=null;
     private const NEW_ID_OFFSET=1000000000;
     private const SUMMARY=['id','slug','type','title','excerpt','classic_topics','classic_parent_pages','editorial_publication_date'];
 
-    public function __construct(Store $store,private string $siteName,?int $asOf=null,?string $pictureRoot=null)
+    public function __construct(Store $store,private string $siteName,?int $asOf=null,?string $pictureRoot=null,bool $sitePresentation=false)
     {
         $state=$store->backup();
         // Unix timestamp is UTC; both read projections use the same request instant.
         $asOf??=time();
+        if($sitePresentation){
+            $settings=\HybridCms\CanonicalSitePresentation\published($state);
+            if($settings===null)throw new StorageException('Canonical site presentation is not attached.');
+            $this->publishedSitePresentation=$settings['website'];$this->siteName=$settings['site_name'];
+        }
         if($pictureRoot!==null){
             require_once __DIR__.'/canonical-editorial-pictures.php';
             $this->pictures=new \HybridCms\CanonicalEditorialMedia\VerifiedPictures($store,$pictureRoot,$asOf,
@@ -154,6 +160,7 @@ final class CanonicalPublicRenderStorage implements StarterStorage
     }
 
     public function name():string{return $this->siteName;}
+    public function publicWebsiteSettings():?array{return $this->publishedSitePresentation;}
     public function passwordVersion():string{return '';}
     private function requirePublic(bool $public):void
     {if(!$public)throw new StorageException('Protected reads unavailable in canonical public renderer.');}
@@ -271,13 +278,24 @@ function canonicalRealRenderRequested():bool
 }
 
 /** Only an authenticated empty test-installation marker permits selecting the canonical public reader. */
+/** Additional explicitly isolated published site-settings mode. */
+function canonicalSitePresentationMode():bool
+{
+    $flag=getenv('CMS_CANONICAL_SITE_PRESENTATION_TEST');
+    if($flag===false)return false;
+    if($flag!=='1'||getenv('CMS_CANONICAL_REAL_RENDER_TEST')!=='1'||!canonicalTestGuard()){
+        http_response_code(503);exit;
+    }
+    return true;
+}
+
 function canonicalActivateRealPublicRender(StarterStorage $native):void
 {
     if(!canonicalRealRenderRequested())throw new LogicException('Canonical render fixture not enabled.');
     $context=canonicalTestContext($native);
     require_once __DIR__.'/canonical-picture-http.php';
     $pictureRoot=canonicalPictureMode()?canonicalPictureRoot():null;
-    canonicalRenderStorage(new CanonicalPublicRenderStorage($context['store'],$native->name(),null,$pictureRoot));
+    canonicalRenderStorage(new CanonicalPublicRenderStorage($context['store'],$native->name(),null,$pictureRoot,canonicalSitePresentationMode()));
     canonicalRenderOutputBoundary();
     \HybridCms\PublicReads\Snapshot::forRequest(false,$_SERVER['REQUEST_METHOD']??null,$_SERVER['SCRIPT_NAME']??null);
     if(function_exists('hybridCmsSiteGuardPublicRoute'))hybridCmsSiteGuardPublicRoute();
