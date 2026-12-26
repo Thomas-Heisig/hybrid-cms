@@ -185,6 +185,26 @@ try {
                 http_response_code(422);
                 $error = 'Git-Abgleichsauftrag nicht gespeichert. Angaben, Bestätigung und vorhandene Aufträge prüfen.';
             }
+        } elseif ($action === 'inspect-media-recovery') {
+            if (!($authenticated)) {
+                http_response_code(403);
+                exit('Die Medienprüfung ist dem Haupt-Admin-Konto vorbehalten.');
+            }
+            try {
+                $json = \\HybridCms\\Backup\\mediaInspectionJson($store, $_POST);
+                header('Content-Type: application/json; charset=UTF-8');
+                header('Content-Disposition: attachment; filename="cms-medien-pruefung-' . (int)$_POST['media_recovery_offset'] . '-' . gmdate('Ymd-His') . '.json"');
+                header('Cache-Control: no-store');
+                echo $json;
+                exit;
+            } catch (InvalidArgumentException $problem) {
+                http_response_code(422);
+                $error = 'Prüfabschnitt ungültig oder Medienbestand inzwischen geändert. Bitte Sicherungsseite neu laden.';
+            } catch (Throwable $problem) {
+                http_response_code(503);
+                error_log('CMS-06 Medienprüfung: ' . get_class($problem));
+                $error = 'Medienprüfung konnte nicht abgeschlossen werden. Es wurden keine Inhalte geändert.';
+            }
         } elseif ($action === 'export-media-recovery') {
             if (!($authenticated)) {
                 http_response_code(403);
@@ -1230,6 +1250,14 @@ catch (Throwable $problem) { error_log('CMS-06 Medienrettungsinventar: ' . get_c
 <label>Startindex (0-basiert)<input type="number" name="media_recovery_offset" value="0" min="0" max="<?= max(0, count($mediaRecoveryPlan['paths']) - 1) ?>" required></label>
 <label>Anzahl Pfade<input type="number" name="media_recovery_count" value="20" min="1" max="50" required></label>
 <div class="admin-form-actions"><button class="admin-button">Medienrettungsabschnitt herunterladen</button></div>
+</form>
+<p class="admin-field-help">Bei fehlerhaften Sicherungen zunächst einen kleinen Abschnitt ohne ZIP und ohne Dateibytes prüfen. Der Bericht bestätigt nur die Pfadauflösung, Dateigröße und einen kurzen Leseversuch, nicht den vollständigen Dateiinhalt.</p>
+<form method="post" class="admin-form">
+<?php starter_action('inspect-media-recovery'); ?>
+<input type="hidden" name="media_recovery_fingerprint" value="<?= h($mediaRecoveryPlan['fingerprint']) ?>">
+<label>Prüfung: Startindex (0-basiert)<input type="number" name="media_recovery_offset" value="0" min="0" max="<?= max(0, count($mediaRecoveryPlan['paths']) - 1) ?>" required></label>
+<label>Prüfung: Anzahl Pfade<input type="number" name="media_recovery_count" value="20" min="1" max="50" required></label>
+<div class="admin-form-actions"><button class="admin-button">Medien-Schnellprüfung (JSON)</button></div>
 </form>
 <?php else: ?>
 <p class="admin-field-help">Das native Medieninventar konnte nicht gelesen werden; bitte den privaten Datenbestand prüfen.</p>
