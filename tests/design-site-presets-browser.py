@@ -170,7 +170,7 @@ def check_zeitspuren(browser, base):
 
 
 def check_heimatatlas(browser, base):
-    for width in (320, 820, 1586):
+    for width in (320, 390, 760, 761, 1100, 1101, 1586):
         ctx = browser.new_context(viewport={"width": width, "height": 992},
                                   java_script_enabled=False, reduced_motion="reduce")
         try:
@@ -179,8 +179,16 @@ def check_heimatatlas(browser, base):
             assert page.goto(base + "/", wait_until="load").ok
             assert page.locator('[data-cms-template="heimatatlas:home"]').count() == 1
             assert page.locator(".atlas-hero h1").is_visible()
+            mark=page.locator("img.atlas-mark")
+            assert mark.get_attribute("src") == "assets/design/heimatatlas-bildmarke.webp"
+            assert mark.get_attribute("alt") == "" and mark.evaluate("el => el.complete && el.naturalWidth > 0")
             assert page.locator(".atlas-recent .public-card-title").count() == 6
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+            search = page.locator(".atlas-search button") if width > 1100 else page.locator(".atlas-search-compact")
+            assert search.is_visible()
+            search.focus()
+            assert search.evaluate("el => el === document.activeElement")
+            assert search.bounding_box()["height"] >= 44
             if width <= 760:
                 menu = page.locator(".atlas-menu")
                 assert menu.is_visible()
@@ -190,6 +198,10 @@ def check_heimatatlas(browser, base):
             else:
                 page.locator(".atlas-desktop").get_by_role("link", name="Themen", exact=True).click()
             assert page.locator('[data-cms-template="heimatatlas:topics"]').count() == 1
+            art=page.locator("img.atlas-masthead-engraving")
+            assert art.get_attribute("src") == "assets/design/heimatatlas-landschaft.webp" and art.get_attribute("alt") == ""
+            assert art.is_visible() == (width > 760)
+            if width > 760: assert art.evaluate("el => el.complete && el.naturalWidth > 0")
             assert page.goto(base + "/", wait_until="load").ok
             page.locator('.atlas-recent a[href^="index.php?seite="]').first.click()
             assert page.locator('[data-cms-template="heimatatlas:article"]').count() == 1
