@@ -191,7 +191,7 @@ try {
                 exit('Die Medienprüfung ist dem Haupt-Admin-Konto vorbehalten.');
             }
             try {
-                $json = \\HybridCms\\Backup\\mediaInspectionJson($store, $_POST);
+                $json = \HybridCms\Backup\mediaInspectionJson($store, $_POST);
                 header('Content-Type: application/json; charset=UTF-8');
                 header('Content-Disposition: attachment; filename="cms-medien-pruefung-' . (int)$_POST['media_recovery_offset'] . '-' . gmdate('Ymd-His') . '.json"');
                 header('Cache-Control: no-store');
