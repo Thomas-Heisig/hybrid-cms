@@ -19,6 +19,7 @@ final class VerifiedPictures
     private array $items=[];
     private array $files=[];
     private string $root;
+    private const BYTE_LIMIT=8*1024*1024;
     private const MIME=['image/jpeg','image/png','image/webp'];
     private const VARIANTS=['original','thumbnail','medium','large'];
 
@@ -50,7 +51,7 @@ final class VerifiedPictures
         if($item===null||!in_array($variant,self::VARIANTS,true))return null;
         $path=$variant==='original'?$item['path']:($item['variants'][$variant]['path']??null);
         $file=is_string($path)?($this->files[$path]??null):null;
-        if($file===null||$file['media_id']!==$id||$file['size']>\HybridCms\Media\MAX_UPLOAD_BYTES)return null;
+        if($file===null||$file['media_id']!==$id||$file['size']>min(self::BYTE_LIMIT,\HybridCms\Media\MAX_UPLOAD_BYTES))return null;
         $bytes=$this->verifiedBytes($path,$file);
         if($bytes===null)return null;
         $info=@getimagesizefromstring($bytes);
