@@ -25,14 +25,21 @@ final class CanonicalPublicRenderStorage implements StarterStorage
     private array $redirects=[];
     private array $edges=[];
     private array $comments=[];
+    private ?\HybridCms\CanonicalEditorialMedia\VerifiedPictures $pictures=null;
+    private array $pictureDescriptors=[];
     private const NEW_ID_OFFSET=1000000000;
     private const SUMMARY=['id','slug','type','title','excerpt','classic_topics','classic_parent_pages','editorial_publication_date'];
 
-    public function __construct(Store $store,private string $siteName,?int $asOf=null)
+    public function __construct(Store $store,private string $siteName,?int $asOf=null,?string $pictureRoot=null)
     {
         $state=$store->backup();
         // Unix timestamp is UTC; both read projections use the same request instant.
         $asOf??=time();
+        if($pictureRoot!==null){
+            require_once __DIR__.'/canonical-editorial-pictures.php';
+            $this->pictures=new \HybridCms\CanonicalEditorialMedia\VerifiedPictures($store,$pictureRoot,$asOf,
+                array_intersect_key($state,array_flip(\HybridCms\CanonicalEditorialMedia\FIELDS)));
+        }
         $view=Store::projectPublicSnapshot($state,$asOf);
         $records=array_column($state['records'],null,'id');
         $versions=array_column($state['versions'],null,'id');
@@ -194,6 +201,13 @@ final class CanonicalPublicRenderStorage implements StarterStorage
     {return $this->comments[$this->classicSlugs[$slug]??0]??[];}
     // Binary availability is not yet a verified canonical capability. All media
     // references render as unavailable rather than emitting downloadable URLs.
+    /** Dedicated picture projection; never expose or delegate native mediaState. */
+    public function publicPictureMetadata(int $id):?array
+    {
+        if(!array_key_exists($id,$this->pictureDescriptors))$this->pictureDescriptors[$id]=$this->pictures?->descriptor($id);
+        return $this->pictureDescriptors[$id];
+    }
+
     public function mediaState():?array{return ['schema'=>1,'revision'=>0,'next_id'=>1,'next_version_id'=>1,'items'=>[],'versions'=>[]];}
     public function pluginState():?array{return null;}
     public function optionalCalculatorState():?array{return null;}
@@ -261,7 +275,9 @@ function canonicalActivateRealPublicRender(StarterStorage $native):void
 {
     if(!canonicalRealRenderRequested())throw new LogicException('Canonical render fixture not enabled.');
     $context=canonicalTestContext($native);
-    canonicalRenderStorage(new CanonicalPublicRenderStorage($context['store'],$native->name()));
+    require_once __DIR__.'/canonical-picture-http.php';
+    $pictureRoot=canonicalPictureMode()?canonicalPictureRoot():null;
+    canonicalRenderStorage(new CanonicalPublicRenderStorage($context['store'],$native->name(),null,$pictureRoot));
     canonicalRenderOutputBoundary();
     \HybridCms\PublicReads\Snapshot::forRequest(false,$_SERVER['REQUEST_METHOD']??null,$_SERVER['SCRIPT_NAME']??null);
     if(function_exists('hybridCmsSiteGuardPublicRoute'))hybridCmsSiteGuardPublicRoute();

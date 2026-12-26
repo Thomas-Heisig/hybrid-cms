@@ -23,7 +23,7 @@ final class VerifiedPictures
     private const MIME=['image/jpeg','image/png','image/webp'];
     private const VARIANTS=['original','thumbnail','medium','large'];
 
-    public function __construct(Store $store,string $privateRoot,?int $asOf=null)
+    public function __construct(Store $store,string $privateRoot,?int $asOf=null,array $expectedMediaSnapshot=[])
     {
         $asOf??=time();
         if(is_link($privateRoot)||!is_dir($privateRoot)||realpath($privateRoot)!==$privateRoot){
@@ -31,6 +31,11 @@ final class VerifiedPictures
         }
         $this->root=$privateRoot;
         $state=$store->backup();
+        foreach($expectedMediaSnapshot as $key=>$expected){
+            if(!in_array($key,FIELDS,true)||!array_key_exists($key,$state)||$state[$key]!==$expected){
+                throw new LogicException('Canonical picture snapshot mismatch.');
+            }
+        }
         if(!present($state))throw new LogicException('Canonical picture boundary absent.');
         // Store validates ownership, current pointer and exact native revision.
         $native=nativeMedia($state);
@@ -65,6 +70,23 @@ final class VerifiedPictures
         }catch(\Throwable){return null;}
         return ['mimeType'=>$item['mimeType'],'bytes'=>$public,'id'=>$id,'version'=>$item['version'],
             'variant'=>$variant,'creator'=>$item['creator'],'license'=>$item['license'],'altText'=>$item['altText']];
+    }
+
+    /** Lazy display-only descriptor. Native templates may emit any standard
+     * variant, so all four must pass before exposing this image identity.
+     * No raw/private paths, original filenames or historical metadata.
+     */
+    public function descriptor(int $id):?array
+    {
+        $item=$this->items[$id]??null;
+        if($item===null)return null;
+        foreach(self::VARIANTS as $variant){
+            if($this->picture($id,$variant)===null)return null;
+        }
+        $out=array_intersect_key($item,array_flip(['id','mimeType','title','description','altText','creator','license']));
+        $out['variants']=[];
+        foreach($item['variants'] as $name=>$variant)$out['variants'][$name]=array_intersect_key($variant,array_flip(['name','width','height']));
+        return $out;
     }
 
     private function verifiedBytes(string $relative,array $file):?string
