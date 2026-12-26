@@ -287,7 +287,11 @@ function cmsMcpHandle(string $bytes, array $grant): array
         $result = match ($message->method) {
             'initialize' => cmsMcpInitialize($params),
             'ping' => new stdClass(),
-            'tools/list' => ['tools' => array_values(array_map(static function (array $tool): array {
+            'tools/list' => ['tools' => array_values(array_map(static function (array $tool) use ($grant): array {
+                if (($grant['oauth'] ?? false) === true) {
+                    $tool['securitySchemes'] = [['type' => 'oauth2', 'scopes' => [$tool['scope']]]];
+                    $tool['_meta'] = ['securitySchemes' => $tool['securitySchemes']];
+                }
                 unset($tool['scope']);
                 return $tool;
             }, array_filter(cmsMcpToolCatalog(), static fn(array $tool) => in_array($tool['scope'], $grant['scopes'], true))))],

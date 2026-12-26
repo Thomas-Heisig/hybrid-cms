@@ -42,10 +42,18 @@ keinen stillen Fallback auf die alte Storage-Implementierung.
 python3 tools/check-split-distribution.py ../projekt --core-ref HEAD --project-ref HEAD
 ```
 
-Das Werkzeug vergleicht ausschließlich die Git-Blob-IDs für `core/` und
-die PHP-/CSS-/JS-Programmdateien des Webroots. Projektspezifische
-Fotomontagen und Medien sind nicht Teil dieses Vertrages. Unterschiede
-werden als Fehler gemeldet, nicht automatisch überschrieben.
+Das Werkzeug klassifiziert sämtliche versionierten Dateien unter `core/`
+und `public/`; gemeinsame Pfade werden bytegenau über Git-Blob-ID **und
+Dateimodus** verglichen. Ein zusätzlicher oder fehlender Pfad ist ein
+Fehler. Projektspezifische Webroot-Grafiken müssen einzeln im
+`content-data/site-config/core-adapters.json` des Projekts mit Grund
+aufgeführt sein (`site-artwork`). SVG-Dateien sowie ausdrücklich
+stillgelegte historische Website-CSS-/JS-Dateien (`retired-site-code`)
+benötigen ihre exakte Blob-ID; Änderungen werden abgewiesen. Retired-Code
+darf nicht durch die aktive gemeinsame Distribution referenziert werden.
+Eine Core-Datei darf niemals als Site-Adapter ausgenommen werden. Veraltete
+oder doppelte Ausnahmen sowie unbekannte Dateien sind Fehler. Es gibt keine
+Wildcard-Freigaben und kein stilles Überschreiben.
 
 ## Migrationsgrenze
 

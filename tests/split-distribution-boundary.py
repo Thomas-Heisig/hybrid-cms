@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Strict split distribution boundary and adapter policy regression tests."""
+import importlib.util
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+
+def module(name, file):
+    spec = importlib.util.spec_from_file_location(name, ROOT / "tools" / file)
+    obj = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(obj)
+    return obj
+
+guard = module("guard", "check-split-distribution.py")
+builder = module("builder", "build-split-distribution.py")
+
+def git(root, *args):
+    return subprocess.check_output(["git", "-C", str(root), *args])
+
+def put(root, path, text):
+    file = root / path
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(text, encoding="utf-8")
+
+def commit(root):
+    git(root, "add", ".")
+    git(root, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.test", "commit", "-m", "fixture")
+    return git(root, "rev-parse", "HEAD").decode().strip()
+
+with tempfile.TemporaryDirectory() as work:
+    home = Path(work)
+    upstream, project = home / "upstream", home / "project"
+    for repo in (upstream, project):
+        repo.mkdir()
+        git(repo, "init")
+    # Minimal program set required by the builder; no real user data.
+    required = ("core/app/split-runtime.php", "core/bin/initialize-split-databases.php",
+                "core/database/schema/content-v5.sql", "public/index.php", "public/admin.php", "public/.htaccess")
+    for path in required:
+        put(upstream, "split-distribution/" + path if path.startswith("public/") else path, path)
+        put(project, path, path)
+    put(upstream, "private/state/content.sqlite", "PRIVATE_FIXTURE")
+    put(upstream, "content-data/site-config/site.json", "PRIVATE_CONTENT_FIXTURE")
+    put(upstream, "private/config/secret.json", "PRIVATE_SECRET_FIXTURE")
+    source = commit(upstream)
+    art = "public/assets/site-photo.jpg"
+    retired = "public/assets/site/old.js"
+    put(project, art, "synthetic photo")
+    put(project, retired, "retired")
+    project_head = commit(project)
+    a = guard.manifest(upstream, source, "split-distribution/")
+    b = guard.manifest(project, project_head)
+    assert guard.compare(a, b, {})
+    allowed = {"schema": 1, "adapters": [
+        {"path": art, "kind": "site-artwork", "reason": "Synthetic site fixture"},
+        {"path": retired, "kind": "retired-site-code", "reason": "Inactive legacy fixture",
+         "blob": b[retired].split(":")[1]},
+    ]}
+    put(project, guard.ADAPTER_FILE, json.dumps(allowed))
+    project_head = commit(project)
+    ex = guard.adapters(project, project_head)
+    assert not guard.compare(a, guard.manifest(project, project_head), ex)
+    assert guard.compare(a, dict(b, **{retired: "100644:" + "f" * 40}), ex)
+    assert guard.compare(a, dict(b, **{"public/new.php": "100644:" + "f" * 40}), ex)
+    assert guard.compare(a, {k:v for k,v in b.items() if k != "public/index.php"}, ex)
+    assert guard.compare(a, dict(b, **{"public/index.php": "100644:" + "f" * 40}), ex)
+    # A PHP file may not be disguised as an allowed site artwork adapter.
+    allowed["adapters"].append({"path": "public/new.php", "kind": "site-artwork", "reason": "Invalid fixture"})
+    put(project, guard.ADAPTER_FILE, json.dumps(allowed))
+    project_head = commit(project)
+    try:
+        guard.adapters(project, project_head)
+        raise AssertionError("Executable adapter was accepted")
+    except ValueError:
+        pass
+    builder.ROOT = upstream
+    output = home / "fresh"
+    builder.materialize(output, source, False, False)
+    assert (output / "public/index.php").is_file()
+    assert not list((output / "private/state").iterdir())
+    assert not list((output / "private/config").iterdir())
+    assert not list((output / "content-data/site-config").iterdir())
+    manifest = json.loads((output / "split-program-manifest.json").read_text())
+    assert not any(path.startswith(("private/", "content-data/")) for path in manifest["files"])
+    try:
+        builder.materialize(output, source, False, False)
+        raise AssertionError("Existing instance was overwritten")
+    except ValueError:
+        pass
+    put(upstream, "core/unknown.sqlite", "must be rejected")
+    unsafe = commit(upstream)
+    try:
+        builder.materialize(home / "unsafe", unsafe, False, False)
+        raise AssertionError("Unexpected core data was packaged")
+    except ValueError:
+        pass
+print("Split boundary: explicit adapters, mismatch detection and private-data exclusion passed.")

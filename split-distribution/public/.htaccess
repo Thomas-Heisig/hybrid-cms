@@ -1,5 +1,9 @@
 <IfModule mod_rewrite.c>
     RewriteEngine On
+    RewriteCond %{HTTP:Authorization} ^(.+)$
+    RewriteRule ^mcp\.php$ - [E=HTTP_AUTHORIZATION:%1]
+    RewriteRule ^\.well-known/oauth-protected-resource(?:/mcp\.php)?$ mcp-oauth.php?action=resource [L,QSD]
+    RewriteRule ^\.well-known/oauth-authorization-server$ mcp-oauth.php?action=metadata [L,QSD]
     RewriteRule ^api/health$ live.php [L,QSD]
     RewriteRule ^api/ready$ health.php [L,QSD]
     RewriteCond %{REQUEST_FILENAME} !-f

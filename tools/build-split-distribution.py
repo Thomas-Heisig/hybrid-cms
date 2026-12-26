@@ -20,7 +20,7 @@ def git(*args: str) -> bytes:
 def destination(source: str, include_tests: bool) -> str:
     if re.fullmatch(r"core/(?:app/(?:[A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+\.php|bin/[A-Za-z0-9._-]+\.php|admin/[A-Za-z0-9._-]+\.(?:css|js)|config/plugins/(?:manifests/)?[A-Za-z0-9._-]+\.json|database/schema/[A-Za-z0-9._-]+\.sql|themes/[a-z0-9-]+/(?:manifest\.json|release\.json|theme\.css))", source):
         return source
-    if re.fullmatch(r"split-distribution/public/(?:[A-Za-z0-9_-]+\.php|\.htaccess|assets/[A-Za-z0-9_-]+\.(?:css|js))", source):
+    if re.fullmatch(r"split-distribution/public/(?:[A-Za-z0-9_-]+\.php|\.htaccess|assets/[A-Za-z0-9_-]+\.(?:css|js)|assets/design/heimatatlas-(?:bildmarke|landschaft)\.webp)", source):
         return source.removeprefix("split-distribution/")
     if re.fullmatch(r"split-distribution/tools/(?:build-media-catalog\.php|start-local\.ps1|scheduled-instance-backup\.ps1)", source):
         return source.removeprefix("split-distribution/")
@@ -83,12 +83,15 @@ def materialize(output: Path, ref: str, include_tests: bool, demo: bool) -> None
                 json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         (stage / "release-manifest.json").write_text(json.dumps({
             "coreVersion": None, "coreSourceCommit": commit,
+            "coreSourceRepository": "https://github.com/Thomas-Heisig/hybrid-cms",
             "contentDataVersion": None, "schemaVersion": SCHEMA,
         }, indent=2) + "\n", encoding="utf-8")
         (stage / "split-program-manifest.json").write_text(json.dumps({
             "format": "hybrid-cms-split-program", "source_commit": commit,
             "schema_version": SCHEMA, "files": manifest,
         }, indent=2) + "\n", encoding="utf-8")
+        if output.exists() or output.is_symlink():
+            raise ValueError("Das Ziel wurde während der Paketbildung angelegt; nichts überschrieben.")
         stage.rename(output)
     finally:
         if stage.exists():

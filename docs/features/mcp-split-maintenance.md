@@ -35,7 +35,7 @@ Programm- und Migrationsupdates bleiben beim kontrollierten, geprüften Git-Depl
    bearer_token_env_var = "HYBRID_CMS_MCP_TOKEN"
    ```
 
-   Eine native ChatGPT-/Dot-App benötigt zusätzlich eine dort zugelassene Connector-Registrierung und Authentifizierung; dieser Endpunkt registriert keine App, emuliert kein OAuth und behauptet keine bereits aktive Dot-Verbindung. Eine Connector-Installation und der echte HTTPS-Abnahmetest sind separat mit dem Eigentümer durchzuführen.
+   Eine native ChatGPT-/Dot-App verwendet die zusätzliche OAuth-Option (siehe unten). Eine dort zugelassene Connector-Registrierung, Hosting-Konfiguration und echte HTTPS-Abnahme bleiben separat; dieser Endpunkt registriert keine App und behauptet keine bereits aktive Dot-Verbindung.
 5. Als Erster Test `initialize`, danach `tools/list` und `maintenance_status`: nur gewählte Werkzeuge dürfen erscheinen, anonyme Requests 401. Änderungen erst in einer getrennten Testinstanz testen.
 
 ## Widerruf, Audit und Sicherung
@@ -49,3 +49,27 @@ Der zusätzliche MCP-Audit schreibt nur Werkzeugname und Ereignis-ID, nicht Argu
 `python3 tests/mcp-transport.py` startet eine frische temporäre SQLite-Instanz mit synthetischen Konten, echtem PHP-HTTP, separatem Grantverzeichnis und echten CMS-Funktionen. Prüft Authentifizierung, Protokoll, Origin, Größenlimit, Umfang, Rotation, Revocation, Vorschau, Versionen, Konflikte, unabhängige Freigabe, Publikation und Audit. Niemals mit einer bestehenden Datenbank starten.
 
 Protokollreferenz: https://modelcontextprotocol.io/specification/2025-06-18/basic/transports
+
+## OAuth-Verbindung wie bei Mein Bereich
+
+Für einen ChatGPT-kompatiblen Connector, der keine benutzerdefinierten statischen API-Schlüssel akzeptiert, steht ein zusätzliches OAuth-Verfahren zur Verfügung. Die Autorisierung bleibt getrennt vom CMS-Inhalt und vom manuellen Schlüssel. Sie wird **nicht automatisch aktiviert**. Hostlokale Einstellungen (als tatsächliche PHP-Umgebungsvariablen im Hosting setzen, nicht in Git, öffentliche PHP-Dateien oder Content-Snapshots):
+
+```
+CMS_MCP_OAUTH_ISSUER=https://www.<eigene-domain>
+CMS_MCP_OAUTH_REDIRECT_URI=https://chatgpt.com/connector_platform_oauth_redirect
+CMS_MCP_OAUTH_EDITOR=<separater-aktiver-editor-id>
+CMS_MCP_OAUTH_DB=/privater-ordner/.env.cms-mcp-oauth.sqlite
+CMS_MCP_OAUTH_SCOPES=content:read content:draft content:review maintenance:read
+```
+
+- Den kanonischen HTTPS-Host **genau** verwenden, keine Weiterleitungen oder Host-Header als Issuer. Für einen callback-ID-spezifischen Connector die exakte in ChatGPT angezeigte Adresse `https://chatgpt.com/connector/oauth/<callback_id>` einsetzen. Es gibt keine Wildcards. Die Registrierung akzeptiert ausschließlich die konfigurierte ChatGPT-Rücksprungadresse und Public Clients mit PKCE S256 (keine Client-Secrets, kein beliebiger Redirect).
+- Separates privates Verzeichnis 0700 und SSL/TLS wie oben. Den externen SQLite-Speicher ausdrücklich in `admin-mcp-oauth.php` oder per `php core/bin/manage-mcp-oauth.php init` anlegen. Er gehört niemals in das Git, Programmpaket, den öffentlichen DocumentRoot oder die Instanzsicherung. Unter Windows restriktive ACL einrichten. `CMS_MCP_OAUTH_TEST_LOOPBACK` ist ausschließlich für den lokalen isolierten Testserver; nicht produktiv setzen.
+- OAuth Discovery über `/.well-known/oauth-protected-resource/mcp.php` (Ressource mit genauem Endpunkt) und `/.well-known/oauth-authorization-server` (Issuer). Der Apache-`.htaccess` bindet diese Routen ein und leitet den Authorization-Header für `mcp.php` durch. Der Hoster muss mod_rewrite und die Übergabe an PHP/FastCGI tatsächlich unterstützen. Das ist bei der Live-Abnahme zu prüfen: ohne Anmeldung 401 mit `resource_metadata`, beide Metadata-Dokumente 200 über **den gleichen** HTTPS-Host, danach OAuth-Dialog. Niemals einen Token über eine URL übertragen.
+- ChatGPT-Connector mit dem HTTPS-MCP-Endpunkt konfigurieren. DCR erhält eine zufällige Client-ID; beim OAuth-Dialog im CMS anmelden und nur die gewünschten Rechte ausdrücklich ankreuzen. Ein Admin gibt das fest konfigurierte getrennte Editor-Konto frei, niemals seine eigenen Admin-Rechte. Veröffentlichungsrechte fehlen standardmäßig sowohl in der Hostkonfiguration als auch in der Freigabeauswahl. OAuth-Informationen sind nicht in Inhalt/Programm enthalten.
+- Codes sind maximal fünf Minuten gültig, einmalig und an Client-ID, PKCE-S256-Challenge, Redirect, Ressource und Issuer gebunden. Die Rückkehr bindet `state` und `iss`. Access Tokens gelten höchstens 15 Minuten, Refresh Tokens werden rotiert, alte Access Tokens sofort ungültig; Wiederverwendung des alten Refresh Tokens widerruft die gesamte Familie. Refresh gilt bis zu 30 Tage, maximal 90 Tage Gesamtfreigabe. Danach erneut freigeben. Alle Tokenprüfwerte liegen ausschließlich im externen Speicher; Die Rückkehr ist an die einmalige aktive Admin-Sitzung gebunden. Dort bleiben nur Freigabedaten; der Code wird erst beim finalen Rücksprung erzeugt, niemals im CMS-Sitzungsspeicher gespeichert.
+- Widerruf in `admin-mcp-oauth.php` oder per `php core/bin/manage-mcp-oauth.php revoke-all`; Kennwortwechsel, deaktiviertes Konto oder Änderung der Hostkonfiguration invalidieren die Delegation. Ein Admin kann eine konkrete Freigabe wieder sperren. Falsche oder fremde Redirects, Ressource, Client-ID und Scope-Ausweitungen werden abgelehnt. Kein OAuth-Zugriff auf Kennwörter, Kontenverwaltung, Wiederaufbau, Sicherungen, PHP-Ausführung oder beliebige Programmupdates.
+
+Abnahme: `python3 tests/mcp-oauth.py` verwendet eine frische temporäre Instanz mit externem Tokenspeicher, echten Browser-Consent-HTTP-Aufrufen, lokalen Discovery-Routen, PKCE- und State-/Issuer-Tests, verbotenen Redirects und Ressourcen, Scope-Grenzen, einseitiger Codeverwendung, Rotations-/Replay-/Ablauf- und Widerrufstests. Der lokale PHP-Router simuliert nur die Apache-Well-Known-Routen; ein produktiver HTTPS-/Apache- und ChatGPT-Connectortest bleibt zwingend. Keine produktive Verbindung ohne diese Schritte als fertig markieren.
+
+Spezifikation: https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization
+OpenAI Authentifizierung: https://developers.openai.com/plugins/build/auth

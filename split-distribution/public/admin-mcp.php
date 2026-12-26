@@ -88,7 +88,8 @@ try {
         . h($_SESSION['mcp_setup_nonce']) . '">';
     splitAdminHtmlStart($site, 'MCP-Zugang', $user);
     echo '<h1>MCP-Zugang</h1><p>Begrenzter, widerrufbarer Zugang zur Redaktion und Betriebsprüfung. '
-        . 'Kein Administrator-, Datei- oder Datenbankzugang.</p><p>Endpunkt: <code>mcp.php</code> (HTTPS, JSON-RPC).</p>';
+        . 'Kein Administrator-, Datei- oder Datenbankzugang.</p><p>Endpunkt: <code>mcp.php</code> (HTTPS, JSON-RPC).</p>'
+        . '<p><a href="admin-mcp-oauth.php">OAuth-Verbindungen für ChatGPT</a></p>';
     if (!$pathConfigured) {
         echo '<p role="status">Nicht aktiviert. Der Hosting-Betreiber muss zuerst einen privaten, '
             . 'außerhalb der Instanz liegenden Speicher für <code>CMS_MCP_GRANT_FILE</code> konfigurieren.</p>';

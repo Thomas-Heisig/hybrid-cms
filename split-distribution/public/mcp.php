@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/core/app/split-mcp.php';
+require_once dirname(__DIR__) . '/core/app/split-mcp-oauth.php';
 
 header('Content-Type: application/json; charset=UTF-8');
 header('Cache-Control: no-store');
@@ -30,7 +31,16 @@ try {
     $auth = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
     $grant = cmsMcpAuthenticate(is_string($auth) ? $auth : '');
     if ($grant === null) {
-        header('WWW-Authenticate: Bearer realm="Hybrid CMS"');
+        $grant = cmsMcpOAuthAuthenticate(is_string($auth) ? $auth : '');
+    }
+    if ($grant === null) {
+        $challenge = 'Bearer realm="Hybrid CMS"';
+        $oauth = cmsMcpOAuthConfig();
+        if ($oauth !== null && cmsMcpOAuthRequestHostMatches($oauth) && is_file($oauth['path']) && !is_link($oauth['path'])) {
+            cmsMcpOAuthDatabase($oauth);
+            $challenge .= ', resource_metadata="' . $oauth['issuer'] . '/.well-known/oauth-protected-resource/mcp.php"';
+        }
+        header('WWW-Authenticate: ' . $challenge);
         cmsMcpHttp(401, cmsMcpRpcError(null, -32000, 'Unauthorized.'));
     }
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
@@ -40,6 +50,20 @@ try {
     $version = $_SERVER['HTTP_MCP_PROTOCOL_VERSION'] ?? null;
     if ($version !== null && !in_array($version, CMS_MCP_PROTOCOLS, true)) {
         cmsMcpHttp(400, cmsMcpRpcError(null, -32600, 'Unsupported protocol version.'));
+    }
+    // Streamable HTTP clients advertise JSON and SSE; this stateless server responds with JSON.
+    $accept = $_SERVER['HTTP_ACCEPT'] ?? '*/*';
+    $jsonAccepted = false;
+    if (is_string($accept) && strlen($accept) <= 8192) {
+        foreach (explode(',', $accept) as $range) {
+            if (preg_match('~\A\s*(?:application/json|application/\*|\*/\*)(?:\s*;[^,]*)?\s*\z~iD', $range) === 1
+                && preg_match('~;\s*q\s*=\s*0(?:\.0*)?\s*(?:;|\z)~iD', $range) !== 1) {
+                $jsonAccepted = true;
+            }
+        }
+    }
+    if (!$jsonAccepted) {
+        cmsMcpHttp(406, cmsMcpRpcError(null, -32600, 'application/json response must be acceptable.'));
     }
     $type = $_SERVER['CONTENT_TYPE'] ?? '';
     if (!is_string($type) || preg_match('~\Aapplication/json(?:\s*;.*)?\z~iD', $type) !== 1) {

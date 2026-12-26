@@ -5,6 +5,7 @@ on:
       - 'core/**'
       - 'split-distribution/**'
       - 'tools/**'
+      - 'tests/split-distribution-boundary.py'
       - '.github/workflows/split-distribution.yml'
   pull_request:
   workflow_dispatch:
@@ -25,12 +26,15 @@ jobs:
           coverage: none
       - name: Build isolated split instance
         run: python3 tools/build-split-distribution.py "$RUNNER_TEMP/split-instance" --include-tests
+      - name: Test release and explicit adapter boundary
+        run: python3 tests/split-distribution-boundary.py
       - name: PHP syntax (all program files)
         working-directory: ${{ runner.temp }}/split-instance
         run: find core public tests tools -type f -name '*.php' -print0 | xargs -0 -n1 php -l
       - name: Test schema and type contracts
         working-directory: ${{ runner.temp }}/split-instance
         run: |
+          php tests/plugin-catalog-portability.php
           php tests/content-types.php
           php tests/import-legacy-content.php
           php tests/legacy-merge.php
@@ -48,9 +52,11 @@ jobs:
       - name: Test themes and governance
         working-directory: ${{ runner.temp }}/split-instance
         run: php tests/theme-governance.php
-      - name: Scoped MCP transport and permissions
+      - name: Scoped MCP transport and OAuth consent
         working-directory: ${{ runner.temp }}/split-instance
-        run: python3 tests/mcp-transport.py
+        run: |
+          python3 tests/mcp-transport.py
+          python3 tests/mcp-oauth.py
   php-http:
     runs-on: ubuntu-latest
     strategy:
@@ -98,6 +104,10 @@ jobs:
       - name: Build isolated split instance
         shell: pwsh
         run: python tools/build-split-distribution.py "$env:RUNNER_TEMP/split-instance" --include-tests
+      - name: Verify exact catalog manifest hashes on Windows
+        working-directory: ${{ runner.temp }}/split-instance
+        shell: pwsh
+        run: php tests/plugin-catalog-portability.php
       - name: Test scheduled backup without production state
         working-directory: ${{ runner.temp }}/split-instance
         shell: pwsh
