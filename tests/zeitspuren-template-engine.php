@@ -13,7 +13,7 @@ use HybridCms\Content\StructuredType;
 use HybridCms\Content\ContentStatus;
 
 foreach (\HybridCms\Design\presets() as $key => $preset) {
-    checkTemplate(\HybridCms\TemplateEngine\family($key) === ($key === 'zeitspuren' ? 'zeitspuren' : 'native'), 'Unexpected renderer');
+    checkTemplate(\HybridCms\TemplateEngine\family($key) === (in_array($key, ['zeitspuren','heimatatlas'], true) ? $key : 'native'), 'Unexpected renderer');
 }
 \HybridCms\TemplateEngine\activate('theme-standard design-standard');
 checkTemplate(!\HybridCms\Zeitspuren\active(), 'Existing template changed');
@@ -79,9 +79,23 @@ checkTemplate(str_contains($html, 'id="zeitspuren-places"') && str_contains($htm
     && !str_contains($html, 'Test <Ort>') && str_contains($html, 'Alle veröffentlichten Orte (1)'),
     'Map anchor missing, labels unsafe or draft appeared');
 
-foreach (['app/theme-zeitspuren.php','public/assets/design-zeitspuren.css','public/assets/design-standard.css','public/assets/article-presentation.css'] as $sharedDesign) {
+foreach (['app/theme-heimatatlas.php','public/assets/design-heimatatlas.css','app/theme-zeitspuren.php','public/assets/design-zeitspuren.css','public/assets/design-standard.css','public/assets/article-presentation.css'] as $sharedDesign) {
     $source=file_get_contents(dirname(__DIR__).'/'.$sharedDesign);
     checkTemplate(is_string($source) && !str_contains(strtolower($source), 'gandrikesarde'),
         'Shared design contains a project-specific selector or brand.');
 }
-echo "Zeitspuren template contract, map visibility and escaping passed\n";
+\HybridCms\TemplateEngine\activate('theme-standard design-heimatatlas');
+checkTemplate(\HybridCms\Heimatatlas\active() && !\HybridCms\Zeitspuren\active(), 'Atlas family did not activate independently');
+ob_start();
+\HybridCms\TemplateEngine\header('Test <Atlas>', '<a href="topics.php">Themen</a>', false);
+\HybridCms\TemplateEngine\begin(true, null, 'index.php');
+\HybridCms\Heimatatlas\home(fn()=>print('<h1>Test</h1>'), fn()=>print('A'), fn()=>print('B'), fn()=>print('C'));
+\HybridCms\TemplateEngine\end();
+$atlas = (string)ob_get_clean();
+checkTemplate(str_contains($atlas, 'data-cms-template="heimatatlas:home"') && str_contains($atlas, 'class="atlas-menu"')
+    && str_contains($atlas, 'Test &lt;Atlas&gt;') && !str_contains($atlas, 'Test <Atlas>')
+    && str_contains($atlas, 'class="atlas-hero"'), 'Atlas header, mobile navigation, home slots or escaping');
+checkTemplate(\HybridCms\Heimatatlas\viewKind(false, ['type'=>'source'], 'structured.php') === 'source', 'Atlas role dispatch missing');
+\HybridCms\TemplateEngine\activate('design-standard');
+checkTemplate(!\HybridCms\Heimatatlas\active() && !\HybridCms\Zeitspuren\active(), 'Atlas altered other design');
+echo "Zeitspuren and Heimatatlas template contracts, map visibility and escaping passed\n";

@@ -117,6 +117,11 @@ try {
             static fn(\HybridCms\Content\StructuredItem $item): bool => $item->type !== \HybridCms\Content\StructuredType::topic,
         ));
         starterPage('Willkommen', schemaHome: true);
+        if (\HybridCms\Heimatatlas\active()) {
+            \HybridCms\Heimatatlas\neutralHome($store, $pages, $structured, $topics);
+            starterEnd();
+            return;
+        }
         if (\HybridCms\Zeitspuren\active()) {
             \HybridCms\Zeitspuren\neutralHome($store, $pages, $structured, $topics);
             starterEnd();

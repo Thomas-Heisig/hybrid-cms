@@ -93,6 +93,10 @@ function cmsReadingNarrative(string $body, string $format, bool $promoteFeature 
 
 function cmsReadingArticle(array $page, string $extraImage = '', string $eyebrow = ''): void
 {
+    if (function_exists('HybridCms\\Heimatatlas\\active') && \HybridCms\Heimatatlas\active()) {
+        \HybridCms\Heimatatlas\article($page, $extraImage, $eyebrow);
+        return;
+    }
     echo '<article><div class="cms-reading-article">';
     cmsReadingHeader($page, $eyebrow);
     if ($extraImage !== '') {
