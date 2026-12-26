@@ -26,8 +26,23 @@ function viewKind(bool $home, ?array $content, string $script): string
 }
 
 /** Neutral line-art brand mark, not a depiction of an actual historic site. */
+/** These two fixed, decorative program assets are not editorial media or source photos. */
+function decorativeAsset(string $name): ?array
+{
+    $sizes = ['heimatatlas-bildmarke.webp'=>[240,106],'heimatatlas-landschaft.webp'=>[1024,234]];
+    if (!isset($sizes[$name]) || !function_exists('starterRegularLocalFile')) { return null; }
+    $relative = 'assets/design/' . $name;
+    if (!\starterRegularLocalFile(dirname(__DIR__) . '/public/' . $relative)) { return null; }
+    return ['src'=>$relative,'width'=>$sizes[$name][0],'height'=>$sizes[$name][1]];
+}
+
 function mark(): string
 {
+    $mark = decorativeAsset('heimatatlas-bildmarke.webp');
+    if ($mark !== null) {
+        return '<img class="atlas-mark" src="' . \h($mark['src']) . '" width="' . $mark['width']
+            . '" height="' . $mark['height'] . '" alt="" aria-hidden="true" decoding="async">';
+    }
     return '<svg class="atlas-mark" viewBox="0 0 84 44" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
         . '<path d="M3 39h78M16 38V16m-7 11 7-5 8 6M16 15C4 18 2 7 11 7 12-1 24 2 24 10 34 9 35 22 24 23M37 38V22l12-10 12 10v16M49 12V5m-6 7h12M45 38v-9h8v9M34 22l15-12 15 12M62 38V27l8-6 8 6v11M68 38v-7h4v7"/>'
         . '</svg>';
@@ -37,7 +52,7 @@ function mark(): string
 function header(string $name, string $links, bool $sticky): void
 {
     echo '<header class="header atlas-header"' . ($sticky ? ' data-sticky="true"' : '') . '>'
-        . '<a class="brand atlas-brand" href="index.php">' . mark() . '<span>' . \h($name) . '</span></a>'
+        . '<a class="brand atlas-brand" href="index.php">' . '<span class="atlas-brand-emblem">' . mark() . '</span><span class="atlas-brand-name">' . \h($name) . '</span></a>'
         . '<nav class="public-nav atlas-desktop" aria-label="Öffentliche Bereiche">' . $links . '</nav>'
         . '<details class="atlas-menu"><summary><span aria-hidden="true">☰</span> Menü</summary>'
         . '<nav aria-label="Öffentliche Bereiche">' . $links . '</nav></details>'
@@ -52,12 +67,22 @@ function searchForm(): string
     return '<form class="atlas-search" action="suche" method="get" role="search">'
         . '<label for="atlas-site-search" class="atlas-visually-hidden">Website durchsuchen</label>'
         . '<input id="atlas-site-search" name="q" type="search" maxlength="160" placeholder="Website durchsuchen …">'
-        . '<button type="submit" aria-label="Suchen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button></form>';
+        . '<button type="submit" aria-label="Suchen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button></form>'
+        . '<a class="atlas-search-compact" href="suche" aria-label="Suche öffnen">'
+        . '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></a>';
 }
 
 function openView(string $kind): void
 {
-    echo '<div class="atlas-view atlas-view--' . \h($kind) . '" data-cms-template="heimatatlas:' . \h($kind) . '">';
+    $diagnostic = getenv('CMS_STATIC_EXPORT') === '1' ? '' : ' data-cms-template="heimatatlas:' . \h($kind) . '"';
+    echo '<div class="atlas-view atlas-view--' . \h($kind) . '"' . $diagnostic . '>';
+    if (in_array($kind, ['topics','topic','category','chronology','archive','collections','workshop','search','source','collection'], true)) {
+        $landscape = decorativeAsset('heimatatlas-landschaft.webp');
+        if ($landscape !== null) {
+            echo '<img class="atlas-masthead-engraving" src="' . \h($landscape['src']) . '" width="' . $landscape['width']
+                . '" height="' . $landscape['height'] . '" alt="" aria-hidden="true" decoding="async">';
+        }
+    }
 }
 
 function closeView(): void

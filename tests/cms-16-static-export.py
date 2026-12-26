@@ -217,6 +217,27 @@ def test(root, backend):
         secret = env["CMS_DB_PASSWORD"].encode()
         assert all(secret not in data for data in files.values()), "SQL credentials in output."
     assert storage_snapshot(site, backend, env) == snapshot, "Export changed the source datastore."
+    # A narrowly authorized neutral program asset is not an editorial image-root expansion.
+    for name in ("heimatatlas-bildmarke.webp", "heimatatlas-landschaft.webp"):
+        source_path = "assets/design/" + name
+        response = subprocess.run(["php", str(site / "bin/static-export-source.php"), "local-image", source_path],
+                                  cwd=site, env=env, capture_output=True, check=True)
+        assert response.stdout.startswith(b"image/webp\nRIFF")
+    unrelated = site / "public/assets/design/not-approved.webp"
+    unrelated.write_bytes((site / "public/assets/design/heimatatlas-bildmarke.webp").read_bytes())
+    denied = subprocess.run(["php", str(site / "bin/static-export-source.php"), "local-image", "assets/design/not-approved.webp"],
+                            cwd=site, env=env, capture_output=True)
+    assert denied.returncode == 3 and denied.stdout == b""
+    if backend == "json":
+        atlas_target = root / "atlas"
+        run("python3", str(site / "bin/export-static.py"), "--output", str(atlas_target), "--public-base-url", BASE,
+            cwd=site, env=dict(env, CMS_DESIGN_PRESET="heimatatlas"))
+        atlas_home = (atlas_target / "index.html").read_text()
+        assert 'src="assets/design/heimatatlas-bildmarke.webp"' in atlas_home
+        assert (atlas_target / "assets/design/heimatatlas-landschaft.webp").is_file()
+        assert not (atlas_target / "assets/design/not-approved.webp").exists()
+        assert storage_snapshot(site, backend, env) == snapshot
+
     # Real CMS-16 export for every backend: stable local-time weekly plan,
     # explicit lunch gap and review date, with no frozen current state.
     hours = files["seite-regulaere-zeiten.html"].decode("utf-8")

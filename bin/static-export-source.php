@@ -49,7 +49,9 @@ function exportStaticMedia(int $id, string $variant): void
 function exportStaticLocalImage(string $relative): void
 {
     require_once __DIR__ . '/../app/starter.php';
-    if (!\HybridCms\LocalImages\accepts($relative)) { exit(3); }
+    // Only the two neutral, decorative program assets, never another image directory.
+    $decorative = in_array($relative, ['assets/design/heimatatlas-bildmarke.webp','assets/design/heimatatlas-landschaft.webp'], true);
+    if (!$decorative && !\HybridCms\LocalImages\accepts($relative)) { exit(3); }
     $expectedRoot = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'public';
     $root = realpath($expectedRoot);
     if ($root === false || $root !== $expectedRoot || is_link($expectedRoot)) { exit(3); }
