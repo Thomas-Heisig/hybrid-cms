@@ -74,7 +74,8 @@ function searchForm(): string
 
 function openView(string $kind): void
 {
-    echo '<div class="atlas-view atlas-view--' . \h($kind) . '" data-cms-template="heimatatlas:' . \h($kind) . '">';
+    $diagnostic = getenv('CMS_STATIC_EXPORT') === '1' ? '' : ' data-cms-template="heimatatlas:' . \h($kind) . '"';
+    echo '<div class="atlas-view atlas-view--' . \h($kind) . '"' . $diagnostic . '>';
     if (in_array($kind, ['topics','topic','category','chronology','archive','collections','workshop','search','source','collection'], true)) {
         $landscape = decorativeAsset('heimatatlas-landschaft.webp');
         if ($landscape !== null) {
