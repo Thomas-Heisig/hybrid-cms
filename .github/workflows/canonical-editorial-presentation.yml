@@ -1,0 +1,29 @@
+name: Canonical presentation inventory (isolated)
+on:
+  pull_request:
+    paths:
+      - 'app/canonical-editorial-presentation.php'
+      - 'app/canonical-editorial-store.php'
+      - 'tests/canonical-editorial-presentation.php'
+      - '.github/workflows/canonical-editorial-presentation.yml'
+permissions:
+  contents: read
+jobs:
+  presentation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_sqlite
+          coverage: none
+      - run: |
+          php -l app/canonical-editorial-presentation.php
+          php -l tests/canonical-editorial-presentation.php
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          php tests/canonical-editorial-presentation.php "$tmp"
