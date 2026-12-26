@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "id": "beispiel-navigation",
+  "name": "Beispielnavigation",
+  "version": "1.0.0",
+  "description": "Ergänzt einen gepflegten HTTPS-Link in der Redaktionsseitenleiste.",
+  "author": "Hybrid CMS",
+  "license": "MIT",
+  "capabilities": ["admin.nav-link"],
+  "settings": {
+    "admin.nav-link": {
+      "label": "Beispiel-Link",
+      "url": "https://example.org/"
+    }
+  }
+}

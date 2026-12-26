@@ -8,6 +8,10 @@ Ein schlankes PHP-CMS für eigenständige Websites. Redaktion und öffentliche H
 
 **[Öffentliche Demo mit fiktiven Inhalten öffnen](https://thomas-heisig.github.io/hybrid-cms/)** · [Lokaler Start](#lokaler-start) · [Speicherwahl](#speicherwahl-bei-einer-neuen-installation)
 
+## Neue Split-Distribution (Integrationsstand)
+
+Der gemeinsame neutrale Split-Core liegt in `core/`; die zugehörigen HTTP-Einstiege und ausgelieferten Programmassets liegen unter `split-distribution/public/`. Die [Split-Distribution und Migrationsgrenze](docs/architecture/split-distribution.md) beschreibt den isolierten Testbetrieb und den exakten Abgleich mit einem Projekt. Die bestehende Demo und die alte Distribution bleiben bis zur nachgewiesenen Migration kompatibel. Kein produktiver Cutover und keine Übernahme echter Website-Daten.
+
 ## Was heute funktioniert
 
 - Seiten, Beiträge und Projekte als Entwurf speichern, veröffentlichen und zurückziehen. [Geschützte Vorschau](docs/features/cms-01/cms-01-readme.md) für gespeicherte Entwürfe und ungespeicherte Eingaben.

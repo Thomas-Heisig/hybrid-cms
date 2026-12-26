@@ -1,0 +1,68 @@
+<?php
+declare(strict_types=1);
+
+require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'app'
+    . DIRECTORY_SEPARATOR . 'split-runtime.php';
+
+try {
+    splitSecurityHeaders(true);
+    $site = splitSiteInstance();
+    $user = splitCurrentUser();
+    if ($user === null) {
+        redirect('login.php');
+    }
+    if ($user['role_key'] !== 'admin') {
+        http_response_code(403);
+        exit('Nur Admins dürfen die Sicherungsanleitung einsehen.');
+    }
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
+        http_response_code(405);
+        header('Allow: GET');
+        exit;
+    }
+    splitHtmlStart($site, 'Sicherung und Wiederherstellung', true);
+    echo '<h1>Sicherung und Wiederherstellung</h1>'
+        . '<p>Diese Seite ist eine Anleitung. Sie erstellt, prüft oder verändert keine Sicherung.</p>'
+        . '<p class="admin-process-steps">Schreibprozesse stoppen · extern sichern · Kopie prüfen · Wiederherstellung separat testen</p>'
+        . '<details class="admin-compact-create" open><summary>Manuelle Gesamtsicherung</summary><div class="admin-compact-body"><ol>'
+        . '<li>Webserver und sämtliche anderen Schreibprozesse dieser Instanz stoppen.</li>'
+        . '<li>Den gesamten Instanzordner einschließlich Core, Inhaltsdaten, privaten Konfigurationen, '
+        . 'Laufzeitdaten und Release-Manifest auf ein externes, verschlüsseltes Ziel kopieren. '
+        . 'SQLite-Dateien und gegebenenfalls vorhandene WAL- und SHM-Dateien gehören zusammen.</li>'
+        . '<li>Die Kopie auf Vollständigkeit prüfen und das externe Sicherungsziel schützen. '
+        . 'Keine Sicherung innerhalb der Instanz oder im Webroot ablegen.</li>'
+        . '<li>Die Schreibprozesse erst nach Abschluss des Kopierens wieder starten.</li></ol>'
+        . '<p>Das Werkzeug <code>php core/bin/create-instance-backup.php &lt;Instanz-Root&gt; '
+        . '&lt;neues-Sicherungsverzeichnis&gt; --confirm-stopped --confirm-encrypted-storage '
+        . '--confirm-private-target</code> kopiert in ein neues Ziel und führt anschließend den Vergleich aus. '
+        . 'Es stoppt keine Prozesse und prüft keine Verschlüsselung '
+        . 'oder Zugriffsrechte. Ein unvollständiges Ziel bei Fehlern bleibt zur gesonderten Prüfung erhalten.</p>'
+        . '<p>Ein lesendes CLI-Werkzeug kann die Kopie bei gestoppten Schreibprozessen mit der Instanz '
+        . 'vergleichen: <code>php core/bin/verify-instance-backup.php &lt;Instanz-Root&gt; '
+        . '&lt;Sicherungskopie&gt; --confirm-stopped --confirm-encrypted-storage</code>. '
+        . 'Es prüft weder Verschlüsselung noch Wiederherstellbarkeit; die Bestätigungen und '
+        . 'die Wiederherstellungsprüfung bleiben Aufgabe des Betreibers.</p></div></details>'
+        . '<details class="admin-compact-create"><summary>Wiederherstellung prüfen</summary><div class="admin-compact-body"><ol>'
+        . '<li>Die Sicherung zunächst in ein separates privates Verzeichnis außerhalb des Webroots kopieren.</li>'
+        . '<li>Konfiguration, Datenbanken, Mediendateien und Anwendung in dieser isolierten Kopie prüfen.</li>'
+        . '<li>Die laufende Instanz nicht ungeprüft überschreiben; einen Austausch nur nach erfolgreicher Prüfung '
+        . 'und bei gestoppten Schreibprozessen durchführen.</li></ol>'
+        . '<p>Für die isolierte Offline-Testkopie gibt es die Teilprüfung '
+        . '<code>php core/bin/check-restored-instance.php &lt;laufende-Instanz&gt; &lt;isolierte-Testkopie&gt; '
+        . '--confirm-isolated-copy --confirm-offline</code>. Sie prüft ausgewählte SQLite-Datenbanken und '
+        . 'die Instanzkonfiguration. Für Website-Bausteine zählt sie vorhandene, gelöschte und fehlende Inhaltsziele '
+        . 'sowie vorhandene und fehlende Kartenmedien. Vorhandensein bedeutet nicht Veröffentlichung oder Rechtefreigabe. '
+        . 'Plugin- und Rechnerzustände werden geprüft und gezählt, Plugin-Manifeste dabei aber nicht verglichen. '
+        . 'Offene Verweise und ungeprüfte aktive Plugin-Manifeste erscheinen als Warnungen. '
+        . 'Sie ersetzt keinen Anwendungstest und keine Prüfung der Mediendateien oder Rechte. '
+        . 'Nicht auf der laufenden Instanz oder dem einzigen Backup ausführen.</p></div></details>'
+        . '<details class="admin-compact-create"><summary>Zeitgesteuerte Windows-Sicherungen</summary><div class="admin-compact-body">'
+        . '<p>Für optionale zeitgesteuerte Windows-Sicherungen steht '
+        . '<code>tools/scheduled-instance-backup.ps1</code> bereit. Sie erfordern einen vom Betreiber '
+        . 'eingerichteten und getesteten Wartungs-Hook, der alle Schreibprozesse anhält und den '
+        . 'Offline-Zustand absichert. Ohne diesen Hook ist kein sicherer Zeitplan möglich; Einzelheiten '
+        . 'stehen in der Betriebsanleitung. Ein automatischer Austausch der laufenden Instanz ist nicht vorhanden.</p></div></details>';
+    splitHtmlEnd('', true);
+} catch (Throwable $error) {
+    splitHttpError($error);
+}

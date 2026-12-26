@@ -1,0 +1,104 @@
+name: Neutral split CMS distribution
+on:
+  push:
+    paths:
+      - 'core/**'
+      - 'split-distribution/**'
+      - 'tools/**'
+      - '.github/workflows/split-distribution.yml'
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  php-syntax-and-schema:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite, sqlite3, mbstring, gd, dom, zip, fileinfo, curl
+          coverage: none
+      - name: Build isolated split instance
+        run: python3 tools/build-split-distribution.py "$RUNNER_TEMP/split-instance" --include-tests
+      - name: PHP syntax (all program files)
+        working-directory: ${{ runner.temp }}/split-instance
+        run: find core public tests tools -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Test schema and type contracts
+        working-directory: ${{ runner.temp }}/split-instance
+        run: |
+          php tests/content-types.php
+          php tests/import-legacy-content.php
+          php tests/legacy-merge.php
+      - name: Test verified backup and restore
+        working-directory: ${{ runner.temp }}/split-instance
+        run: |
+          php tests/verify-instance-backup.php
+          php tests/check-restored-instance.php
+      - name: Test media catalog and safe delivery
+        working-directory: ${{ runner.temp }}/split-instance
+        run: |
+          php tests/media-catalog.php
+          php tests/import-media-catalog.php
+          php tests/split-media-catalog.php
+      - name: Test themes and governance
+        working-directory: ${{ runner.temp }}/split-instance
+        run: php tests/theme-governance.php
+      - name: Scoped MCP transport and permissions
+        working-directory: ${{ runner.temp }}/split-instance
+        run: python3 tests/mcp-transport.py
+  php-http:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [split-runtime.php, overview.php, backend-page-tabs.php]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite, sqlite3, mbstring, gd, dom, zip, fileinfo, curl
+          coverage: none
+      - name: Build isolated split instance
+        run: python3 tools/build-split-distribution.py "$RUNNER_TEMP/split-instance" --include-tests
+      - name: HTTP and application integration fixture
+        working-directory: ${{ runner.temp }}/split-instance
+        run: php tests/${{ matrix.suite }}
+  admin-js:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Build isolated split instance
+        run: python3 tools/build-split-distribution.py "$RUNNER_TEMP/split-instance" --include-tests
+      - working-directory: ${{ runner.temp }}/split-instance
+        run: node --test tests/*.cjs tests/*.js
+  backup-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite, sqlite3, mbstring, gd, dom, zip, fileinfo, curl
+          coverage: none
+      - name: Build isolated split instance
+        shell: pwsh
+        run: python tools/build-split-distribution.py "$env:RUNNER_TEMP/split-instance" --include-tests
+      - name: Test scheduled backup without production state
+        working-directory: ${{ runner.temp }}/split-instance
+        shell: pwsh
+        run: ./tests/scheduled-instance-backup.ps1

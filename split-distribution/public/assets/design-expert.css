@@ -1,0 +1,72 @@
+/* Hybrid CMS theme: expert. Local system fonts; no site-specific content. */
+body.starter.design-expert {
+  --pub-bg: #f1f3f5;
+  --pub-surface: #ffffff;
+  --pub-surface-soft: #e9eff3;
+  --pub-ink: #202d37;
+  --pub-muted: #42545f;
+  --pub-line: #c6d1da;
+  --pub-line-strong: #8b9ca8;
+  --pub-primary: #225e73;
+  --pub-primary-dark: #174758;
+  --pub-primary-soft: #e5f1f4;
+  --pub-sidebar: #16313d;
+  --pub-sidebar-ink: #edf5f7;
+  --pub-sidebar-muted: #c4dbe3;
+  --pub-accent: #d0e7ed;
+  --pub-radius: 10px;
+  --pub-radius-sm: 7px;
+}
+
+.design-expert .starter-main { width: min(calc(100% - 2rem), 74rem); }
+.design-expert .public-hero {
+  border: 1px solid var(--pub-line-strong);
+  background: var(--pub-surface);
+  color: var(--pub-ink);
+}
+.design-expert .public-hero h1 { color: var(--pub-ink); }
+.design-expert .public-hero p { color: var(--pub-muted); }
+.design-expert .public-hero .public-hero-meta {
+  padding: .65rem;
+  border: 1px solid var(--pub-line-strong);
+  border-radius: var(--pub-radius-sm);
+  background: var(--pub-surface-soft);
+}
+.design-expert .public-hero .public-hero-meta span {
+  border: 1px solid var(--pub-line-strong);
+  border-radius: var(--pub-radius-sm);
+  background: var(--pub-surface);
+  color: var(--pub-primary-dark);
+  font-variant-numeric: tabular-nums;
+}
+.design-expert .starter-main .public-card-grid { gap: .75rem; }
+.design-expert .starter-main .public-card-grid > li { box-shadow: none; }
+.design-expert .starter-main .public-card-grid > li > a { padding: .9rem 1rem; }
+@media (min-width: 901px) {
+  .design-expert .public-hero:has(> .public-hero-meta):not(:has(> .public-hero-media)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(12rem, .7fr);
+    gap: .35rem 1.5rem;
+    align-items: start;
+  }
+  .design-expert .public-hero > :is(h1, p) { grid-column: 1; }
+  .design-expert .public-hero > .public-hero-meta {
+    grid-area: 1 / 2 / span 3;
+    margin: 0;
+  }
+}
+
+body.starter.design-expert .header .public-nav a { min-block-size: 44px; }
+body.starter.design-expert :is(.header, .starter-main, .starter-footer) :focus-visible {
+  outline: 3px solid var(--pub-primary);
+  outline-offset: 3px;
+}
+body.starter.design-expert .public-card-grid a:focus-visible { outline-offset: -4px; }
+body.starter.design-expert .starter-footer :focus-visible { outline-color: var(--pub-accent); }
+@media (max-width: 700px), (max-height: 36rem) {
+  body.starter.design-expert .starter-footer[data-footer-mode] { position: static; }
+  body.starter.design-expert[data-footer-mode="fixed"] .starter-main { padding-bottom: 3rem; }
+}
+@media (forced-colors: active) {
+  body.starter.design-expert :is(.header, .starter-main, .starter-footer) :focus-visible { outline-color: Highlight; }
+}

@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "plugins": [
+    {
+      "version": "1.0.0",
+      "sha256": "ddf65ec29313495f9583accb503b48c9e98ff8c26e9cbeff4cffadc35abc64fe",
+      "author": "Hybrid CMS",
+      "description": "Zeigt einen gepflegten Hinweis im öffentlichen Inhalt und einen Zusatz im Fußbereich.",
+      "manifest": "manifests/beispiel-hinweis.json",
+      "name": "Beispielhinweis",
+      "id": "beispiel-hinweis",
+      "license": "MIT"
+    },
+    {
+      "id": "beispiel-navigation",
+      "version": "1.0.0",
+      "name": "Beispielnavigation",
+      "description": "Ergänzt einen gepflegten HTTPS-Link in der Redaktionsseitenleiste.",
+      "author": "Hybrid CMS",
+      "license": "MIT",
+      "manifest": "manifests/beispiel-navigation.json",
+      "sha256": "28b621f7bbcf59791dcccab62a14dff9199e0af7bf8ba0f6666589d8eb2325a8"
+    },
+    {
+      "id": "beispiel-api-info",
+      "version": "1.0.0",
+      "name": "Beispiel API-Information",
+      "description": "Stellt eine deklarative öffentliche Information über die Plugin-API bereit.",
+      "author": "Hybrid CMS",
+      "license": "MIT",
+      "manifest": "manifests/beispiel-api-info.json",
+      "sha256": "6d45a65d5150801fb1b2fc26c6956adfaf1e97e2f733a23df50bf43eb547e8c5"
+    }
+  ]
+}

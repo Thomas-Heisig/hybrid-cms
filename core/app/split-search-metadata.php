@@ -1,0 +1,230 @@
+<?php
+declare(strict_types=1);
+
+function splitPublicBaseUrl(): ?string
+{
+    $site = splitSiteConfig();
+    if (!array_key_exists('public_base_url', $site)) {
+        return null;
+    }
+    $base = $site['public_base_url'];
+    if (!is_string($base) || strlen($base) > 2048
+        || preg_match('~\Ahttps://([a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)(?::([0-9]{1,5}))?'
+            . '(/(?:[A-Za-z0-9_-]+/)*)\z~D', $base, $match) !== 1) {
+        throw new SplitRuntimeException('Die öffentliche Basisadresse ist ungültig.');
+    }
+    if (strlen($match[1]) > 253) {
+        throw new SplitRuntimeException('Der Host der öffentlichen Basisadresse ist zu lang.');
+    }
+    foreach (explode('.', $match[1]) as $label) {
+        if (strlen($label) > 63 || preg_match('/\A[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\z/D', $label) !== 1) {
+            throw new SplitRuntimeException('Der Host der öffentlichen Basisadresse ist ungültig.');
+        }
+    }
+    if (isset($match[2]) && $match[2] !== '' && ((int) $match[2] < 1 || (int) $match[2] > 65535)) {
+        throw new SplitRuntimeException('Der Port der öffentlichen Basisadresse ist ungültig.');
+    }
+    return $base;
+}
+
+function splitPublishedSeoMetadata(string $base, array $page): array
+{
+    $slug = $page['slug'] ?? null;
+    $title = $page['title'] ?? null;
+    $summary = $page['summary'] ?? '';
+    $language = $page['language'] ?? null;
+    $role = $page['role_key'] ?? null;
+    if (!is_string($slug) || preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D', $slug) !== 1
+        || !is_string($title) || !is_string($summary) || !is_string($role)
+        || !is_string($language) || preg_match('/\A[a-z]{2}(?:-[A-Z]{2})?\z/D', $language) !== 1) {
+        throw new SplitRuntimeException('Die veröffentlichten SEO-Daten sind ungültig.');
+    }
+    $url = $base . 'index.php?seite=' . rawurlencode($slug);
+    $article = $role === 'post';
+    $structured = [
+        '@context' => 'https://schema.org',
+        '@type' => $article ? 'Article' : 'WebPage',
+        'url' => $url,
+        'inLanguage' => $language,
+        $article ? 'headline' : 'name' => $title,
+    ];
+    if (trim($summary) !== '') {
+        $structured['description'] = $summary;
+    }
+    $image = null;
+    foreach ($page['public_media'] ?? [] as $media) {
+        if (($media['usage_role'] ?? null) !== 'cover') {
+            continue;
+        }
+        if (!is_string($media['media_id'] ?? null)
+            || preg_match('/\A[a-f0-9]{32}\z/D', $media['media_id']) !== 1
+            || !is_string($media['file_id'] ?? null)
+            || preg_match('/\A[a-f0-9]{64}\z/D', $media['file_id']) !== 1) {
+            error_log('Ungültige Kennung eines öffentlichen SEO-Titelbilds.');
+            continue;
+        }
+        $image = [
+            'url' => $base . 'media.php?id=' . rawurlencode($media['media_id'])
+                . '&file=' . rawurlencode($media['file_id']),
+            'alt' => is_string($media['alt_text'] ?? null) && $media['alt_text'] !== ''
+                ? $media['alt_text'] : (is_string($media['title'] ?? null) ? $media['title'] : ''),
+        ];
+        $structured['image'] = $image['url'];
+        break;
+    }
+    return [
+        'url' => $url,
+        'title' => $title,
+        'description' => $summary,
+        'type' => $article ? 'article' : 'website',
+        'image' => $image,
+        'json' => splitEncodeSeoJson($structured),
+    ];
+}
+
+function splitHomeSeoMetadata(string $base, array $site): array
+{
+    $name = $site['site_name'] ?? null;
+    if (!is_string($name) || trim($name) === '') {
+        throw new SplitRuntimeException('Der Website-Name für die SEO-Daten ist ungültig.');
+    }
+    return [
+        'url' => $base,
+        'title' => $name,
+        'description' => '',
+        'type' => 'website',
+        'json' => splitEncodeSeoJson([
+            '@context' => 'https://schema.org',
+            '@type' => 'WebSite',
+            'name' => $name,
+            'url' => $base,
+        ]),
+    ];
+}
+
+function splitEncodeSeoJson(array $structured): string
+{
+    return json_encode($structured, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+        | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+}
+
+function splitPublishedSeoAlternates(
+    PDO $database,
+    string $siteId,
+    string $base,
+    array $page,
+    array $publishedPages,
+    array $translations
+): array {
+    if (count($translations) > 64) {
+        error_log('Zu viele öffentliche Übersetzungen für SEO: ' . $page['content_id']);
+        return [];
+    }
+    $alternates = [];
+    foreach ($translations as $translation) {
+        if (!is_string($translation['slug']) || preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D', $translation['slug']) !== 1) {
+            error_log('Ungültige Adresse einer öffentlichen Übersetzung: ' . $translation['content_id']);
+            continue;
+        }
+        $reverse = splitPublishedTranslationLinks($database, $siteId, $translation, $publishedPages);
+        if (count($reverse) > 64) {
+            error_log('Zu viele öffentliche Übersetzungen für SEO: ' . $translation['content_id']);
+            continue;
+        }
+        if (!in_array($page['content_id'], array_column($reverse, 'content_id'), true)) {
+            continue;
+        }
+        $alternates[$translation['language']] = $base . 'index.php?seite=' . rawurlencode($translation['slug']);
+    }
+    if ($alternates === []) {
+        return [];
+    }
+    $alternates[$page['language']] = $base . 'index.php?seite=' . rawurlencode($page['slug']);
+    ksort($alternates);
+    return $alternates;
+}
+
+function splitPublishedSeoHtml(array $metadata): string
+{
+    $description = trim($metadata['description']) === '' ? ''
+        : '<meta property="og:description" content="' . h($metadata['description']) . '">'
+            . '<meta name="twitter:description" content="' . h($metadata['description']) . '">';
+    $alternates = '';
+    foreach ($metadata['alternates'] ?? [] as $language => $url) {
+        $alternates .= '<link rel="alternate" hreflang="' . h($language) . '" href="' . h($url) . '">';
+    }
+    $image = '';
+    if (isset($metadata['image'])) {
+        $image = '<meta property="og:image" content="' . h($metadata['image']['url']) . '">'
+            . '<meta name="twitter:image" content="' . h($metadata['image']['url']) . '">'
+            . ($metadata['image']['alt'] === '' ? '' : '<meta property="og:image:alt" content="'
+                . h($metadata['image']['alt']) . '"><meta name="twitter:image:alt" content="'
+                . h($metadata['image']['alt']) . '">');
+    }
+    return '<link rel="canonical" href="' . h($metadata['url']) . '">'
+        . $alternates
+        . '<meta property="og:url" content="' . h($metadata['url']) . '">'
+        . '<meta property="og:type" content="' . h($metadata['type']) . '">'
+        . '<meta property="og:title" content="' . h($metadata['title']) . '">'
+        . '<meta name="twitter:card" content="summary">'
+        . '<meta name="twitter:title" content="' . h($metadata['title']) . '">'
+        . $description . $image
+        . '<script type="application/ld+json">' . $metadata['json'] . '</script>';
+}
+
+function splitSitemapXml(string $base): string
+{
+    $now = gmdate('Y-m-d\TH:i:s\Z');
+    $query = splitContentDatabase()->prepare(
+        'SELECT v.slug FROM content_publications p '
+        . 'JOIN content_versions v ON v.site_id = p.site_id AND v.version_id = p.version_id '
+        . 'AND v.content_id = p.content_id '
+        . 'JOIN content_items i ON i.site_id = p.site_id AND i.content_id = p.content_id AND i.deleted_at IS NULL '
+        . "WHERE p.site_id = :site AND v.lifecycle = 'published' "
+        . 'AND COALESCE(p.published_at, p.scheduled_at) <= :now '
+        . 'AND (p.expires_at IS NULL OR p.expires_at > :expiry) '
+        . 'AND p.version_id = (SELECT p2.version_id FROM content_publications p2 '
+        . 'JOIN content_versions v2 ON v2.site_id = p2.site_id AND v2.version_id = p2.version_id '
+        . 'AND v2.content_id = p2.content_id '
+        . "WHERE p2.site_id = p.site_id AND p2.content_id = p.content_id AND v2.lifecycle = 'published' "
+        . 'AND COALESCE(p2.published_at, p2.scheduled_at) <= :inner_now '
+        . 'AND (p2.expires_at IS NULL OR p2.expires_at > :inner_expiry) '
+        . 'ORDER BY COALESCE(p2.published_at, p2.scheduled_at) DESC, v2.version_no DESC LIMIT 1) '
+        . 'ORDER BY v.content_id LIMIT 50001'
+    );
+    $query->execute(['site' => splitSiteConfig()['site_id'], 'now' => $now, 'expiry' => $now,
+        'inner_now' => $now, 'inner_expiry' => $now]);
+    $locations = [$base => true, $base . 'suche.php' => true];
+    $count = 0;
+    while (($slug = $query->fetchColumn()) !== false) {
+        $count++;
+        if ($count > 49998) {
+            throw new SplitRuntimeException('Die Sitemap überschreitet das URL-Limit.');
+        }
+        if (!is_string($slug) || preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D', $slug) !== 1) {
+            throw new SplitRuntimeException('Eine veröffentlichte Inhaltsadresse ist für die Sitemap ungültig.');
+        }
+        $locations[$base . 'index.php?seite=' . rawurlencode($slug)] = true;
+    }
+    $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+        . "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
+    foreach (array_keys($locations) as $location) {
+        $xml .= '<url><loc>' . htmlspecialchars($location, ENT_QUOTES | ENT_XML1, 'UTF-8') . "</loc></url>\n";
+    }
+    $xml .= "</urlset>\n";
+    if (strlen($xml) > 52428800) {
+        throw new SplitRuntimeException('Die Sitemap überschreitet das Größenlimit.');
+    }
+    return $xml;
+}
+
+function splitRobotsText(string $base): string
+{
+    $path = parse_url($base, PHP_URL_PATH);
+    if (!is_string($path)) {
+        throw new SplitRuntimeException('Der Pfad der öffentlichen Basisadresse ist ungültig.');
+    }
+    return "User-agent: *\nDisallow: " . $path . "admin\nDisallow: " . $path
+        . "api-admin.php\nDisallow: " . $path . "preview.php\nDisallow: " . $path
+        . "login.php\nDisallow: " . $path . "logout.php\nSitemap: " . $base . "sitemap.xml\n";
+}

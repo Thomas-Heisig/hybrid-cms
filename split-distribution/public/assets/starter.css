@@ -1,0 +1,57 @@
+.starter .header{min-height:4rem;padding:1rem clamp(1rem,5vw,4rem);border-bottom:1px solid var(--line)}
+.starter-main,.starter-footer{width:min(calc(100% - 2rem),65ch);margin-inline:auto}
+.starter-main{padding:clamp(2rem,7vw,5rem) 0}
+.starter h1{font-size:clamp(2rem,7vw,4rem);overflow-wrap:anywhere}
+.starter h2{font-size:clamp(1.35rem,4vw,2rem)}
+.starter a{text-decoration:underline;text-underline-offset:.14em}
+.starter :focus-visible{outline:3px solid #185463;outline-offset:3px}
+.starter-form{display:grid;gap:1rem;margin-block:1.5rem}
+.starter-form label{display:grid;gap:.3rem}
+.starter-form :is(input,textarea,select,button){border:1px solid #68605a;padding:.7rem;border-radius:.2rem;background:#fff;color:#282823}
+.starter-form button{justify-self:start;background:#403d34;color:white}
+.starter-list li{margin-block:1rem}
+.starter-footer{border-top:1px solid var(--line);padding-block:1.25rem}
+.preview-link{display:inline-block;padding:.65rem .85rem;border:1px solid #185463;border-radius:.2rem}
+.preview-banner{margin-block:0 1.5rem;padding:1rem;border:2px solid #684500;background:#fff3cd;color:#3f2d00;font-weight:700}
+.release-check{margin-block:3rem;padding-block:1.5rem;border-top:2px solid var(--line)}
+.release-manual-tests{display:grid;gap:.75rem;padding:1rem;border:1px solid #68605a}
+.starter-form .release-manual-tests label{display:flex;align-items:flex-start;gap:.65rem}
+.starter-form .release-manual-tests input{width:1.1rem;height:1.1rem;flex:none;margin:.15rem 0 0;padding:0}
+.release-findings,.release-images{padding-inline-start:1.5rem}
+.release-findings>li,.release-images>li{margin-block:1rem}
+.release-severity{display:inline-block;margin-inline-end:.4rem;padding:.15rem .45rem;border:1px solid currentColor;border-radius:.25rem;font-size:.85em;font-weight:700}
+.release-severity--error{color:#8a1c16}
+.release-severity--warning{color:#684500}
+.release-severity--info{color:#185463}
+.release-findings p{margin-block:.35rem}
+.release-images code{display:block;overflow-wrap:anywhere}
+.release-preview{display:grid;gap:1rem;padding:1rem;border:1px solid #68605a;background:#fff;overflow-wrap:anywhere}
+.release-preview img{max-width:100%;height:auto}
+.release-image-card{margin:0;padding:.75rem;border:1px solid #68605a}
+.release-image-placeholder{display:grid;min-height:5rem;place-items:center;background:#f0eee9;color:#282823}
+.structured-editor{margin-block:3rem;padding-block:1.5rem;border-top:2px solid var(--line)}
+.relation-picker{display:grid;gap:.65rem;padding:1rem;border:1px solid #68605a}
+.starter-form .relation-option{display:flex;align-items:flex-start;gap:.65rem}
+.starter-form .relation-option input{width:1.1rem;height:1.1rem;flex:none;margin:.15rem 0 0;padding:0}
+.starter .article-body img{display:block;max-width:100%;height:auto}
+.starter #editor-text-help{overflow-wrap:anywhere}
+.starter-form :is(input,textarea,select){min-width:0}
+
+/* Task navigation and overview for the administration workspace. */
+.admin-workspace-nav ul,.admin-workspace-grid{display:grid;list-style:none;padding:0;gap:.65rem}
+.admin-workspace-nav ul{grid-template-columns:repeat(auto-fit,minmax(min(100%,9.25rem),1fr))}
+.admin-workspace-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));margin-block:1rem 2rem}
+.admin-workspace-nav a,.admin-workspace-grid a{display:block;color:inherit;background:#fff;border:1px solid #68605a;border-radius:.375rem;padding:.65rem;overflow-wrap:anywhere}
+.admin-workspace-grid a{height:100%;padding:1rem}
+.admin-workspace-grid span{display:block;font-size:.95rem;margin-top:.25rem}
+.admin-workspace-nav [aria-current=page]{background:#153f49;color:#fff;text-decoration-thickness:2px}
+.admin-logout{display:flex;justify-content:flex-end;margin-block:.6rem 1.25rem}
+.admin-logout button{padding:.35rem .65rem}
+.version-history{margin-block:1rem;border:1px solid #68605a;padding:.7rem;border-radius:.375rem}
+.version-history summary{cursor:pointer;font-weight:600}
+
+/* Keep labels and revision comparisons inside the narrow editor column. */
+.structured-editor :is(fieldset,details,.version-compare-text){min-inline-size:0;max-inline-size:100%}
+.structured-editor .starter-form .relation-option{display:grid;grid-template-columns:1.1rem minmax(0,1fr)}
+.structured-editor .relation-option-copy,.structured-editor .version-compare-text{min-inline-size:0;overflow-wrap:anywhere}
+.structured-editor .relation-option-copy strong{display:block;margin-block-start:.2rem}

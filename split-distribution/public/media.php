@@ -1,0 +1,116 @@
+<?php
+declare(strict_types=1);
+
+require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'app'
+    . DIRECTORY_SEPARATOR . 'split-runtime.php';
+require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'app'
+    . DIRECTORY_SEPARATOR . 'split-media-catalog.php';
+
+try {
+    $site = splitSiteInstance();
+    $mediaId = $_GET['id'] ?? null;
+    $fileId = $_GET['file'] ?? null;
+    if (!is_string($mediaId) || !is_string($fileId)) {
+        http_response_code(404);
+        exit;
+    }
+    $record = splitPublicMediaRecord(splitContentDatabase(), $site['site_id'], $mediaId, $fileId);
+    if (!is_array($record)) {
+        http_response_code(404);
+        exit;
+    }
+    if (!is_int($record['byte_size']) || $record['byte_size'] < 1
+        || $record['byte_size'] > SPLIT_MEDIA_PREVIEW_LIMIT
+        || !is_string($record['checksum'])
+        || preg_match('/\A[a-f0-9]{64}\z/D', $record['checksum']) !== 1) {
+        throw new SplitMediaIntegrityException('Die Mediendatei enthält ungültige Integritätsdaten.');
+    }
+    $path = splitMediaFilePath(splitRuntimeRoot(), $record['storage_key']);
+    if (!is_file($path) || !is_readable($path)) {
+        throw new SplitMediaIntegrityException('Die Mediendatei fehlt.');
+    }
+    $bytes = @file_get_contents($path, false, null, 0, SPLIT_MEDIA_PREVIEW_LIMIT + 1);
+    if ($bytes === false || strlen($bytes) !== $record['byte_size']
+        || !hash_equals($record['checksum'], hash('sha256', $bytes))
+        || (new finfo(FILEINFO_MIME_TYPE))->buffer($bytes) !== $record['mime_type']) {
+        throw new SplitMediaIntegrityException('Die Mediendatei stimmt nicht mit dem Katalog überein.');
+    }
+    if (in_array($record['mime_type'], ['audio/mpeg', 'video/mp4', 'application/pdf'], true)) {
+        require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'app'
+            . DIRECTORY_SEPARATOR . 'split-media-upload.php';
+        if (splitValidateUploadedMedia($bytes) !== $record['mime_type']) {
+            throw new SplitMediaIntegrityException('Der Dateityp ist ungültig.');
+        }
+        header("Content-Security-Policy: default-src 'none'; sandbox");
+        header('X-Content-Type-Options: nosniff');
+        header('Referrer-Policy: no-referrer');
+        header('Cache-Control: no-store');
+        header('Content-Type: ' . $record['mime_type']);
+        if ($record['mime_type'] === 'application/pdf') {
+            header('Content-Disposition: attachment; filename="dokument.pdf"');
+        } else {
+            header('Accept-Ranges: bytes');
+            $range = $_SERVER['HTTP_RANGE'] ?? null;
+            if ($range !== null) {
+                $length = strlen($bytes);
+                if (!is_string($range) || preg_match('/\Abytes=([0-9]{0,10})-([0-9]{0,10})\z/D', $range, $matches) !== 1
+                    || ($matches[1] === '' && $matches[2] === '')) {
+                    http_response_code(416);
+                    header('Content-Range: bytes */' . $length);
+                    exit;
+                }
+                $start = $matches[1] === '' ? max(0, $length - (int) $matches[2]) : (int) $matches[1];
+                $end = $matches[1] === '' || $matches[2] === '' ? $length - 1 : min($length - 1, (int) $matches[2]);
+                if ($start >= $length || $end < $start || ($matches[1] === '' && (int) $matches[2] === 0)) {
+                    http_response_code(416);
+                    header('Content-Range: bytes */' . $length);
+                    exit;
+                }
+                http_response_code(206);
+                header('Content-Range: bytes ' . $start . '-' . $end . '/' . $length);
+                $bytes = substr($bytes, $start, $end - $start + 1);
+            }
+        }
+        header('Content-Length: ' . strlen($bytes));
+        echo $bytes;
+        exit;
+    }
+    $imageInfo = @getimagesizefromstring($bytes);
+    if (!is_array($imageInfo) || ($imageInfo['mime'] ?? null) !== $record['mime_type']
+        || ($imageInfo[0] ?? 0) < 1 || ($imageInfo[1] ?? 0) < 1
+        || $imageInfo[0] > 8000 || $imageInfo[1] > 8000
+        || $imageInfo[0] * $imageInfo[1] > 20000000) {
+        throw new SplitMediaIntegrityException('Die Bildabmessungen sind ungültig oder zu groß.');
+    }
+    if (!function_exists('imagecreatefromstring') || !function_exists('imagepng')) {
+        throw new SplitRuntimeException('Die Bildverarbeitung ist nicht verfügbar.');
+    }
+    $image = @imagecreatefromstring($bytes);
+    if (!$image instanceof GdImage) {
+        throw new SplitMediaIntegrityException('Die Mediendatei ist kein unterstütztes Bild.');
+    }
+    ob_start();
+    try {
+        if (!@imagepng($image, null, 6)) {
+            throw new SplitRuntimeException('Das Bild konnte nicht sicher verarbeitet werden.');
+        }
+        $output = ob_get_contents();
+        if (!is_string($output)) {
+            throw new SplitRuntimeException('Das Bild konnte nicht sicher verarbeitet werden.');
+        }
+    } finally {
+        ob_end_clean();
+        imagedestroy($image);
+    }
+    header("Content-Security-Policy: default-src 'none'; sandbox");
+    header('X-Content-Type-Options: nosniff');
+    header('Referrer-Policy: no-referrer');
+    header('Cache-Control: no-store');
+    header('Content-Type: image/png');
+    header('Content-Length: ' . strlen($output));
+    echo $output;
+} catch (InvalidArgumentException) {
+    http_response_code(404);
+} catch (Throwable $error) {
+    splitHttpError($error);
+}

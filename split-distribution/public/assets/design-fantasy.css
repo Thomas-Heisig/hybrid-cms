@@ -1,0 +1,76 @@
+/* Hybrid CMS theme: fantasy. Local system fonts; no site-specific content. */
+body.starter.design-fantasy {
+  --pub-bg: #f0eadc;
+  --pub-surface: #fffaf0;
+  --pub-surface-soft: #eee5d3;
+  --pub-ink: #292b21;
+  --pub-muted: #5b5546;
+  --pub-line: #d7c9ae;
+  --pub-line-strong: #b6a581;
+  --pub-primary: #325849;
+  --pub-primary-dark: #1b3c30;
+  --pub-primary-soft: #e3ebdf;
+  --pub-sidebar: #172a22;
+  --pub-sidebar-ink: #fbf1db;
+  --pub-sidebar-muted: #ddcba6;
+  --pub-accent: #dfc391;
+  --pub-radius: 6px;
+  --pub-radius-sm: 3px;
+  background-image: radial-gradient(ellipse at 50% 0, #fff8eb, transparent 62rem);
+}
+
+body.starter.design-fantasy > .header {
+  background: var(--pub-sidebar);
+  border-bottom-color: #9c845b;
+}
+body.starter.design-fantasy .header :is(.brand, .public-nav > a:not(.public-nav-admin)) {
+  color: var(--pub-sidebar-ink);
+}
+body.starter.design-fantasy .header .public-nav > a:not(.public-nav-admin):is(:hover, [aria-current="page"]) {
+  background: #335347;
+  color: #fff8eb;
+}
+body.starter.design-fantasy .header .site-mobile-menu > summary {
+  background: #335347;
+  color: #fff8eb;
+  border-color: #9c845b;
+}
+body.starter.design-fantasy .header .site-mobile-menu > .site-mobile-links {
+  background: var(--pub-sidebar);
+  border-color: #9c845b;
+}
+body.starter.design-fantasy .header .site-mobile-links a { color: var(--pub-sidebar-ink); }
+body.starter.design-fantasy .header .site-mobile-links a:is(:hover, [aria-current="page"]) {
+  background: #335347;
+  color: #fff8eb;
+}
+.design-fantasy .header .brand { font-family: var(--pub-serif); font-size: 1.3rem; }
+.design-fantasy .header .brand::before { background: #325849; box-shadow: inset 0 0 0 2px var(--pub-accent); }
+.design-fantasy .public-hero {
+  padding: clamp(1.5rem, 5vw, 4rem);
+  background: linear-gradient(120deg, #172a22, #295045);
+  border: 1px solid #8e815d;
+}
+.design-fantasy .public-hero h1 {
+  font-size: clamp(2.15rem, 6vw, 4.25rem);
+  text-wrap: balance;
+}
+.design-fantasy .starter-main .public-card-grid > li {
+  border-block-start: 3px solid #a68c5e;
+}
+
+body.starter.design-fantasy .header .public-nav a { min-block-size: 44px; }
+body.starter.design-fantasy :is(.header, .starter-main, .starter-footer) :focus-visible {
+  outline: 3px solid var(--pub-primary);
+  outline-offset: 3px;
+}
+body.starter.design-fantasy .public-card-grid a:focus-visible { outline-offset: -4px; }
+body.starter.design-fantasy .starter-footer :focus-visible { outline-color: var(--pub-accent); }
+body.starter.design-fantasy :is(.header, .public-hero) :focus-visible { outline-color: var(--pub-accent); }
+@media (max-width: 700px), (max-height: 36rem) {
+  body.starter.design-fantasy .starter-footer[data-footer-mode] { position: static; }
+  body.starter.design-fantasy[data-footer-mode="fixed"] .starter-main { padding-bottom: 3rem; }
+}
+@media (forced-colors: active) {
+  body.starter.design-fantasy :is(.header, .starter-main, .starter-footer) :focus-visible { outline-color: Highlight; }
+}

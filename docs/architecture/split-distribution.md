@@ -1,0 +1,61 @@
+# Split-CMS: gemeinsame neutrale Programmbasis
+
+Der neue SQLite-Split-Betrieb (CMS-Schema 1, Inhalts-Schema 5) wird unter
+`core/` weiterentwickelt. Die neutralen HTTP-Einstiege und ausgelieferten
+CSS-/JS-Dateien liegen während der Integration unter
+`split-distribution/public/`. Die ältere Distribution in `app/`, `bin/`
+und `public/` bleibt vorläufig für vorhandene Installationen und ihre
+Regressionsprüfungen erhalten. Dies ist **kein produktiver Wechsel** der
+bisherigen Distribution und keine zweite Datenquelle einer Split-Instanz.
+
+## Neue, getrennte Instanz erstellen
+
+```sh
+python3 tools/build-split-distribution.py ../cms-split-test --demo
+cd ../cms-split-test
+php core/bin/initialize-split-databases.php .
+php core/bin/initialize-site.php
+# CMS_BOOTSTRAP_PASSWORD aus einem privaten, temporären Secret setzen,
+# dann ein lokales Administratorkonto mit core/bin/bootstrap-admin.php anlegen.
+php -S 127.0.0.1:8080 -t public
+```
+
+Der Builder verlangt einen neuen Ordner außerhalb des Repositorys. Er liest
+nur ausdrücklich erlaubte, reguläre Git-Programmblobs, prüft deren Identität
+und erstellt ein SHA-256-Programmmanifest. Er liest und kopiert weder
+Projektinhalte noch aktive Datenbanken, Sicherungen oder Zugangsdaten.
+`--demo` erzeugt ausschließlich eine neutrale Site-Konfiguration; keine
+Benutzer oder Inhalte. `--include-tests` kopiert zusätzlich die synthetischen
+Regressionstests. Der Webserver muss ausschließlich `public/` ausliefern.
+
+Für eine produktive Installation werden die Projektkonfiguration und
+Medien in `content-data/` separat übernommen. `private/config/` und
+`private/state/` sind instanzspezifisch und niemals Release-Artefakte.
+Eine aktive Instanz hat zwei klar getrennte Datenbanken: CMS-Konten,
+Betriebszustand und Audit in `cms.sqlite`; Inhaltsidentitäten, Fassungen,
+Veröffentlichungen, Beziehungen und Medien in `content.sqlite`. Es gibt
+keinen stillen Fallback auf die alte Storage-Implementierung.
+
+## Abgleich mit einem Projekt
+
+```sh
+python3 tools/check-split-distribution.py ../projekt --core-ref HEAD --project-ref HEAD
+```
+
+Das Werkzeug vergleicht ausschließlich die Git-Blob-IDs für `core/` und
+die PHP-/CSS-/JS-Programmdateien des Webroots. Projektspezifische
+Fotomontagen und Medien sind nicht Teil dieses Vertrages. Unterschiede
+werden als Fehler gemeldet, nicht automatisch überschrieben.
+
+## Migrationsgrenze
+
+Die alten Tests bleiben aktiv. Die Split-Tests umfassen isolierte SQLite-
+Migrationen, editorielle Zustandsübergänge, Rechte und Medien, gesicherte
+Vorschau, REST-/HTTP-Zugriff, Themes, Sicherung und Wiederherstellung sowie
+Admin-JavaScript. Eine erfolgreiche Testinstanz allein bescheinigt keinen
+verlustfreien Produktivwechsel. Vor dem Auslaufen des alten Layouts sind
+insbesondere JSON-/MariaDB-Bestandsübernahme, der bisherige statische Export,
+vollständiges Core-Update und Rollback, große Sicherungsimporte, die alte
+Canonical-API und siteübergreifende Betriebsfunktionen einzeln nachzuweisen.
+Eine reale Inhalte-/Medienübernahme benötigt zusätzlich einen validierten
+Projektbestand sowie eine extern geprüfte Rücksicherung.
