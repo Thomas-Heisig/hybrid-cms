@@ -670,3 +670,14 @@ body.starter :focus-visible{outline:3px solid #b47716;outline-offset:3px}
 .public-contact-form label{font-weight:600}
 .public-contact-form button{background:var(--pub-primary);color:var(--pub-surface);cursor:pointer;min-height:44px}
 .public-contact-form :focus-visible{outline:3px solid var(--pub-primary);outline-offset:3px}
+
+/* Editable, one-level navigation shared by all themes. Native details remain keyboard-operable. */
+.starter .header .website-nav-group{position:relative;min-width:0}
+.starter .header .website-nav-group summary{cursor:pointer;padding:.45rem .75rem;white-space:nowrap;font-size:13px;font-weight:600;list-style:none}
+.starter .header .website-nav-group summary::-webkit-details-marker{display:none}
+.starter .header .website-nav-group summary::after{content:"▾";margin-inline-start:.35em}
+.starter .header .website-nav-group[open] summary::after{content:"▴"}
+.starter .header .website-nav-group>div{position:absolute;inset:auto 0 auto auto;z-index:25;min-width:13rem;max-width:min(23rem,85vw);padding:.35rem;background:var(--pub-surface);border:1px solid var(--pub-line);box-shadow:var(--pub-shadow)}
+.starter .header .website-nav-group>div a{display:block;white-space:normal;overflow-wrap:anywhere}
+.starter .header .website-nav-group summary:focus-visible{outline:2px solid var(--pub-primary);outline-offset:3px}
+@media(max-width:760px){.starter .header .website-nav-group>div{position:static;box-shadow:none}}

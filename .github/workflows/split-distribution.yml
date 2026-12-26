@@ -51,7 +51,9 @@ jobs:
           php tests/split-media-catalog.php
       - name: Test themes and governance
         working-directory: ${{ runner.temp }}/split-instance
-        run: php tests/theme-governance.php
+        run: |
+          php tests/theme-governance.php
+          php tests/atlas-theme.php
       - name: Scoped MCP transport and OAuth consent
         working-directory: ${{ runner.temp }}/split-instance
         run: |

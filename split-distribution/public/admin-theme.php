@@ -187,7 +187,7 @@ try {
             'brand' => ['Marke und Symbole', ['logo', 'favicon']],
             'home' => ['Startseite', ['hero_image', 'hero_label', 'hero_title', 'hero_intro',
                 'hero_button', 'home_layout']],
-            'regions' => ['Regionen', ['hero', 'discover', 'recent', 'discover_title', 'recent_title']],
+            'regions' => ['Regionen', ['hero', 'discover', 'recent', 'discover_title', 'recent_title', 'source_link_label', 'timeline_anchors']],
             'language' => ['Sprache', ['language_selector', 'language_default']],
             'illustrations' => ['Übersichten & Bilder', ['places_title', 'place_art', 'story_art', 'landscape_art',
                 'placeholder_1', 'placeholder_2', 'placeholder_3']]];

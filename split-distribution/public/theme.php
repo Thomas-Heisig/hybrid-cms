@@ -49,7 +49,9 @@ try {
         . (($settings['logo'] ?? '') !== '' && ($settings['logo'] ?? '') !== 'none' ? 'body.starter.design-' . $id
             . ' .header .brand::before { display: none; } body.starter.design-' . $id
             . ' .site-logo { width: auto; height: 2.5rem; max-width: 7rem; object-fit: contain; }' . "\n" : '')
-        . ($width === 'wide' ? 'body.starter.design-' . $id . ' .starter-main { width: min(calc(100% - 2rem), 1280px); max-width: 1280px; }' . "\n" : '')
+        . ($width === 'wide' ? 'body.starter.design-' . $id . ' .starter-main { width: min(calc(100% - ' 
+            . ($id === 'heimatatlas' ? 'max(2rem, 4.8vw)), 1510px); max-width:1510px' : '2rem), 1280px); max-width:1280px')
+            . '; }' . "\n" : '')
         . ($header === 'compact' ? 'body.starter.design-' . $id . ' > .header { min-height: 3rem; padding-top: .35rem; padding-bottom: .35rem; }' . "\n" : '')
         . ($headerPosition === 'sticky' ? 'body.starter.design-' . $id . ' > .header { position: sticky; top: 0; z-index: 20; }' . "\n" : '')
         . ($navigationAlignment === 'center'

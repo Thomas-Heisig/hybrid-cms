@@ -47,11 +47,14 @@ function splitWebsiteElementsValidate(mixed $value): array
         }
         foreach ($value[$field] as $entry) {
             $card = in_array($field, ['home_cards', 'archive_cards'], true);
-            if (!is_array($entry) || count($entry) !== ($card ? 3 : 2) || !is_string($entry['label'] ?? null)
+            if (!is_array($entry)
+                || array_diff(array_keys($entry), $card ? ['label', 'target', 'media_id']
+                    : ($field === 'navigation' ? ['label', 'target', 'parent'] : ['label', 'target'])) !== []
+                || !is_string($entry['label'] ?? null)
                 || trim($entry['label']) === '' || strlen($entry['label']) > 400
                 || !mb_check_encoding($entry['label'], 'UTF-8')
                 || !is_string($entry['target'] ?? null)
-                || preg_match('/\A(?:route:(?:home|search|editor|contact|image-library|places|chronology|topics|posts|all-content)|content:[a-f0-9]{32})\z/D', $entry['target']) !== 1) {
+                || preg_match('/\A(?:route:(?:home|search|editor|contact|image-library|places|chronology|topics|posts|sources|collections|all-content)|content:[a-f0-9]{32})\z/D', $entry['target']) !== 1) {
                 throw new InvalidArgumentException('Ein Website-Link ist ungültig.');
             }
             if ($card && (!str_starts_with($entry['target'], 'content:')
@@ -59,6 +62,21 @@ function splitWebsiteElementsValidate(mixed $value): array
                 || ($entry['media_id'] !== '' && preg_match('/\A[a-f0-9]{32}\z/D', $entry['media_id']) !== 1))) {
                 throw new InvalidArgumentException('Startseitenkarten müssen auf Inhalte zeigen.');
             }
+        }
+    }
+    // Navigation remains one editable list. Optional parent targets attach children to an
+    // existing top-level link; nesting, cycles and ambiguous parent targets are invalid.
+    $roots = [];
+    foreach ($value['navigation'] as $entry) {
+        if (!array_key_exists('parent', $entry) || $entry['parent'] === '') {
+            $roots[$entry['target']] = ($roots[$entry['target']] ?? 0) + 1;
+        }
+    }
+    foreach ($value['navigation'] as $entry) {
+        $parent = $entry['parent'] ?? '';
+        if (!is_string($parent) || (array_key_exists('parent', $entry) && $entry['parent'] === null)
+            || ($parent !== '' && ($parent === $entry['target'] || ($roots[$parent] ?? 0) !== 1))) {
+            throw new InvalidArgumentException('Untermenüs benötigen genau einen übergeordneten Hauptmenü-Link.');
         }
     }
     return $value;
@@ -188,16 +206,25 @@ function splitWebsiteElementsPublic(): ?array
     $routes = ['route:home' => 'index.php', 'route:search' => 'suche.php', 'route:editor' => 'admin.php',
         'route:image-library' => 'bilderbibliothek.php', 'route:places' => 'index.php?ansicht=orte',
         'route:chronology' => 'index.php?ansicht=chronik', 'route:topics' => 'index.php?ansicht=themen',
-        'route:posts' => 'index.php?ansicht=beitraege', 'route:all-content' => 'index.php?ansicht=alle'];
+        'route:posts' => 'index.php?ansicht=beitraege',
+        'route:sources' => 'index.php?ansicht=quellen', 'route:collections' => 'index.php?ansicht=sammlungen', 'route:all-content' => 'index.php?ansicht=alle'];
     if (in_array('route:contact', array_column(array_merge($elements['navigation'], $elements['footer_links']), 'target'), true)) {
         require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-contact.php';
-        if (splitContactEnabled(splitContactDatabase(false), $elements['site_id'])) {
-            $routes['route:contact'] = 'contact.php';
+        try {
+            if (splitContactEnabled(splitContactDatabase(false), $elements['site_id'])) {
+                $routes['route:contact'] = 'contact.php';
+            }
+        } catch (SplitRuntimeException | PDOException $error) {
+            error_log('Contact link unavailable: ' . $error->getMessage());
         }
     }
     $pages = [];
     $pageData = [];
-    foreach (splitPublishedPages() as $page) {
+    $contentTargets = array_filter(array_column(array_merge($elements['navigation'], $elements['footer_links'],
+        $elements['home_cards'], $elements['archive_cards']), 'target'),
+        static fn(string $target): bool => str_starts_with($target, 'content:'));
+    $contentIds = array_values(array_unique(array_map(static fn(string $target): string => substr($target, 8), $contentTargets)));
+    foreach ($contentIds === [] ? [] : splitPublishedPages(contentIds: $contentIds) as $page) {
         $key = 'content:' . $page['content_id'];
         $pages[$key] = 'index.php?seite=' . rawurlencode($page['slug']);
         $pageData[$key] = $page;
@@ -207,7 +234,14 @@ function splitWebsiteElementsPublic(): ?array
         $links = [];
         foreach ($elements[$field] as $entry) {
             if (isset($targets[$entry['target']])) {
-                $links[] = ['label' => $entry['label'], 'href' => $targets[$entry['target']]];
+                $link = ['label' => $entry['label'], 'href' => $targets[$entry['target']]];
+                if ($field === 'navigation') {
+                    // Resolve only published parents; an otherwise valid child remains reachable
+                    // as a top-level link when its parent is withdrawn.
+                    $parent = $entry['parent'] ?? '';
+                    $link['parent_href'] = $targets[$parent] ?? '';
+                }
+                $links[] = $link;
             }
         }
         $elements[$field] = $links;
@@ -256,4 +290,66 @@ function splitWebsiteLegacyElements(): ?array
         throw new SplitRuntimeException('Die alten Website-Bausteine sind ungültig.');
     }
     return $data;
+}
+
+/** Render one level of CMS-configured navigation. Parent links remain clickable
+ * inside their native keyboard-operable disclosure; hidden content is never linked. */
+function splitWebsiteNavigationHtml(array $links, bool $separateSearch = false): string
+{
+    $children = [];
+    $roots = [];
+    foreach ($links as $link) {
+        if (($link['parent_href'] ?? '') === '') {
+            $roots[$link['href']] = true;
+        }
+    }
+    foreach ($links as $link) {
+        $parent = $link['parent_href'] ?? '';
+        if ($parent !== '' && isset($roots[$parent])) {
+            $children[$parent][] = $link;
+        }
+    }
+    $html = '';
+    foreach ($links as $link) {
+        $parent = $link['parent_href'] ?? '';
+        if (($parent !== '' && isset($roots[$parent]))
+            || ($separateSearch && $link['href'] === 'suche.php' && $parent === '')) {
+            continue;
+        }
+        $entry = splitWebsiteNavigationLink($link);
+        if (!isset($children[$link['href']])) {
+            $html .= $entry;
+            continue;
+        }
+        $html .= '<details class="website-nav-group"><summary>' . h($link['label']) . '</summary><div>'
+            . $entry;
+        foreach ($children[$link['href']] as $child) {
+            $html .= splitWebsiteNavigationLink($child);
+        }
+        $html .= '</div></details>';
+    }
+    return $html;
+}
+
+function splitWebsiteNavigationLink(array $link): string
+{
+    $script = basename((string) ($_SERVER['SCRIPT_NAME'] ?? ''));
+    $href = $link['href'];
+    $parts = parse_url($href);
+    $active = is_array($parts) && ($parts['path'] ?? '') === $script;
+    if ($active && $script === 'index.php') {
+        parse_str($parts['query'] ?? '', $target);
+        foreach (['seite', 'ansicht'] as $parameter) {
+            if (($target[$parameter] ?? null) !== ($_GET[$parameter] ?? null)) {
+                $active = false;
+            }
+        }
+    }
+    $language = $_GET['sprache'] ?? null;
+    if (str_starts_with($href, 'index.php?ansicht=') && is_string($language)
+        && ($language === '' || preg_match('/\A[a-z]{2}(?:-[A-Z]{2})?\z/D', $language) === 1)) {
+        $href .= '&sprache=' . rawurlencode($language);
+    }
+    return '<a href="' . h($href) . '"' . ($active ? ' aria-current="page"' : '') . '>'
+        . h($link['label']) . '</a>';
 }

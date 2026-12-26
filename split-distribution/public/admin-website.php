@@ -5,7 +5,7 @@ require_once dirname(__DIR__) . '/core/app/split-runtime.php';
 require_once dirname(__DIR__) . '/core/app/split-website-elements.php';
 require_once dirname(__DIR__) . '/core/app/split-search-metadata.php';
 
-function websiteRows(mixed $raw, bool $cards = false): array
+function websiteRows(mixed $raw, bool $cards = false, bool $navigation = false): array
 {
     if (!is_array($raw) || count($raw) > 12) {
         throw new InvalidArgumentException('Ungültige Linkliste.');
@@ -18,15 +18,19 @@ function websiteRows(mixed $raw, bool $cards = false): array
         $label = trim($row['label']);
         $target = $row['target'];
         $mediaId = $cards ? ($row['media_id'] ?? null) : '';
-        if (!is_string($mediaId)) {
+        $parent = $navigation ? ($row['parent'] ?? '') : '';
+        if (!is_string($mediaId) || !is_string($parent)) {
             throw new InvalidArgumentException('Ungültiges Kartenbild.');
         }
-        if ($label === '' && $target === '' && $mediaId === '') {
+        if ($label === '' && $target === '' && $mediaId === '' && $parent === '') {
             continue;
         }
         $entry = ['label' => $label, 'target' => $target];
         if ($cards) {
             $entry['media_id'] = $mediaId;
+        }
+        if ($navigation && $parent !== '') {
+            $entry['parent'] = $parent;
         }
         $rows[] = $entry;
     }
@@ -40,7 +44,7 @@ function websiteRowInputs(string $field, array $rows, array $targets, array $med
         'home_cards' => 'Hauptthemen', 'archive_cards' => 'Weitere Sammlungen',
     };
     $description = match ($field) {
-        'navigation' => 'Je Eintrag Beschriftung und Ziel; die Reihenfolge entspricht dem Hauptmenü.',
+        'navigation' => 'Beschriftung und Ziel wählen; optional ein bestehendes Hauptmenü-Ziel als übergeordneten Link wählen. Untermenüs können nicht weiter verschachtelt werden.',
         'footer_links' => 'Je Eintrag Beschriftung und Ziel; die Reihenfolge entspricht der Fußzeile.',
         'home_cards' => 'Je Karte Beschriftung, Ziel und optionales Bild.',
         'archive_cards' => 'Je Karte Beschriftung, Ziel und optionales Bild.',
@@ -69,6 +73,20 @@ function websiteRowInputs(string $field, array $rows, array $targets, array $med
                 . h($name) . '</option>';
         }
         echo '</select></div>';
+        if ($field === 'navigation') {
+            $parent = is_string($row['parent'] ?? null) ? $row['parent'] : '';
+            echo '<div class="website-field"><label for="' . h($id) . '-parent">Übergeordnetes Ziel</label>'
+                . '<select id="' . h($id) . '-parent" name="navigation[' . $index . '][parent]">'
+                . '<option value="">Hauptmenü</option>';
+            if ($parent !== '' && !isset($targets[$parent])) {
+                echo '<option value="' . h($parent) . '" selected>Nicht öffentlich verfügbar: ' . h($parent) . '</option>';
+            }
+            foreach ($targets as $key => $name) {
+                echo '<option value="' . h($key) . '"' . ($key === $parent ? ' selected' : '') . '>'
+                    . h($name) . '</option>';
+            }
+            echo '</select></div>';
+        }
         if (in_array($field, ['home_cards', 'archive_cards'], true)) {
             $mediaId = is_string($row['media_id'] ?? null) ? $row['media_id'] : '';
             echo '<div class="website-field"><label class="cms-visually-hidden" for="' . h($id) . '-media">Kartenbild ' . ($index + 1) . '</label>'
@@ -223,7 +241,7 @@ try {
                 }
                 $updated = ['schema_version' => 1, 'site_id' => $site['site_id'],
                     'enabled' => $_POST['enabled'] === '1',
-                    'navigation' => websiteRows($_POST['navigation'] ?? null),
+                    'navigation' => websiteRows($_POST['navigation'] ?? null, false, true),
                     'footer_links' => websiteRows($_POST['footer_links'] ?? null),
                     'footer_note' => trim($_POST['footer_note']),
                     'home_enabled' => $_POST['home_enabled'] === '1',
@@ -245,7 +263,8 @@ try {
     $targets = ['route:home' => 'Startseite', 'route:search' => 'Suche',
         'route:editor' => 'Redaktion', 'route:contact' => 'Kontakt (nur wenn aktiviert)',
         'route:image-library' => 'Bildarchiv', 'route:places' => 'Orte', 'route:chronology' => 'Zeitreise',
-        'route:topics' => 'Themen', 'route:posts' => 'Beiträge', 'route:all-content' => 'Alle Inhalte'];
+        'route:topics' => 'Themen', 'route:posts' => 'Beiträge', 'route:sources' => 'Quellen',
+        'route:collections' => 'Sammlungen', 'route:all-content' => 'Alle Inhalte'];
     $mediaTargets = [];
     foreach ($published as $page) {
         $targets['content:' . $page['content_id']] = $page['title'] . ' · ' . $page['slug'];

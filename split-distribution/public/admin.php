@@ -268,7 +268,7 @@ try {
                     $roleKey,
                     $fieldValues,
                     $mediaIds,
-                    array_key_exists('event_date', $_POST) ? splitText($_POST, 'event_date', 10) : null,
+                    array_key_exists('event_date', $_POST) ? splitText($_POST, 'event_date', 32) : null,
                     $topicIds,
                     array_key_exists('body_format', $_POST) ? splitText($_POST, 'body_format', 10) : 'plain',
                     array_key_exists('cover_media_id', $_POST) ? splitText($_POST, 'cover_media_id', 32) : null
@@ -352,7 +352,7 @@ try {
                     $fieldValues,
                     $mediaIds,
                     ($_POST['resolve_legacy_merge'] ?? null) === '1',
-                    array_key_exists('event_date', $_POST) ? splitText($_POST, 'event_date', 10) : null,
+                    array_key_exists('event_date', $_POST) ? splitText($_POST, 'event_date', 32) : null,
                     $topicIds,
                     array_key_exists('body_format', $_POST) ? splitText($_POST, 'body_format', 10) : null,
                     $coverMediaId === '__keep' ? null : $coverMediaId
@@ -827,8 +827,8 @@ try {
         if ($editing['role_key'] === 'chronology') {
             $eventDate = is_string($editInput['event_date'] ?? null) ? $editInput['event_date']
                 : ($editing['type_metadata']->chronology_event_date ?? '');
-            echo '<label for="event-date">Ereignisdatum (JJJJ oder JJJJ-MM-TT)</label>'
-                . '<input id="event-date" name="event_date" maxlength="10" value="' . h($eventDate) . '">';
+            echo '<label for="event-date">Ereignisdatum (z. B. 0860, um 860, im 19. Jahrhundert oder JJJJ-MM-TT)</label>'
+                . '<input id="event-date" name="event_date" maxlength="32" value="' . h($eventDate) . '">';
         }
         echo splitTopicSelect($availableTopics, $editTopicInput, $editing['content_id']);
         foreach ($legacyDrafts as $legacyDraft) {
@@ -1361,8 +1361,8 @@ try {
         . '<p>Strukturierter Text unterstützt unter anderem Überschriften und geprüfte Funktionsblöcke.</p>'
         . '<label for="body">Inhalt</label><textarea id="body" name="body" rows="12" maxlength="200000"></textarea></div>'
         . '<div data-cms-tab="Zusatzangaben">'
-        . '<label for="new-event-date">Ereignisdatum für Chronikeinträge (JJJJ oder JJJJ-MM-TT)</label>'
-        . '<input id="new-event-date" name="event_date" maxlength="10">'
+        . '<label for="new-event-date">Ereignisdatum für Chronikeinträge (z. B. 0860, um 860 oder JJJJ-MM-TT)</label>'
+        . '<input id="new-event-date" name="event_date" maxlength="32">'
         . splitTopicSelect($availableTopics, [], null);
     if ($availableMedia !== []) {
         echo '<label for="new-media">Medien (Mehrfachauswahl)</label>'

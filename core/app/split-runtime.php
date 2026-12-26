@@ -192,7 +192,8 @@ function splitPublishedPages(
     ?string $type = null,
     string $sort = 'published_desc',
     ?string $language = null,
-    ?callable $queryObserver = null
+    ?callable $queryObserver = null,
+    ?array $contentIds = null
 ): array {
     if (($limit !== null && ($limit < 1 || $limit > 101)) || $offset < 0
         || ($limit === null && $offset !== 0)
@@ -201,6 +202,17 @@ function splitPublishedPages(
         || !in_array($sort, ['published_desc', 'published_asc', 'title_asc', 'title_desc'], true)
         || ($language !== null && preg_match('/\A[a-z]{2}(?:-[A-Z]{2})?\z/D', $language) !== 1)) {
         throw new InvalidArgumentException('Ungültige Seitennavigation.');
+    }
+    if ($contentIds !== null) {
+        if (!array_is_list($contentIds) || count($contentIds) > 48 || $contentIds === []) {
+            throw new InvalidArgumentException('Ungültige Inhaltsauswahl.');
+        }
+        foreach ($contentIds as $id) {
+            if (!is_string($id) || preg_match('/\A[a-f0-9]{32}\z/D', $id) !== 1) {
+                throw new InvalidArgumentException('Ungültige Inhaltskennung.');
+            }
+        }
+        $contentIds = array_values(array_unique($contentIds));
     }
     $siteId = splitSiteConfig()['site_id'];
     $now = gmdate('Y-m-d\TH:i:s\Z');
@@ -238,6 +250,15 @@ SQL;
         'now_inner' => $now,
         'now_inner_expiry' => $now,
     ];
+    if ($contentIds !== null) {
+        $selection = [];
+        foreach ($contentIds as $index => $id) {
+            $key = 'selected_content_' . $index;
+            $selection[] = ':' . $key;
+            $parameters[$key] = $id;
+        }
+        $sql .= ' AND v.content_id IN (' . implode(', ', $selection) . ')';
+    }
     if ($slug !== null) {
         $sql .= ' AND v.slug = :slug';
         $parameters['slug'] = $slug;
@@ -644,11 +665,17 @@ function splitHtmlStart(
     $elements = splitWebsiteElementsPublic();
     $navigation = '<a href="index.php">Startseite</a><a href="suche.php">Suche</a>'
         . '<a href="admin.php">Redaktion</a>';
+    $atlasSearch = false;
     if ($elements !== null) {
-        $navigation = '';
-        foreach ($elements['navigation'] as $link) {
-            $navigation .= '<a href="' . h($link['href']) . '">' . h($link['label']) . '</a>';
+        if ($theme === 'heimatatlas') {
+            foreach ($elements['navigation'] as $link) {
+                if ($link['href'] === 'suche.php' && ($link['parent_href'] ?? '') === '') {
+                    $atlasSearch = true;
+                    break;
+                }
+            }
         }
+        $navigation = splitWebsiteNavigationHtml($elements['navigation'], $atlasSearch);
     }
     $logo = '';
     $favicon = '';
@@ -682,7 +709,22 @@ function splitHtmlStart(
                 $navigation .= '<a href="index.php?ansicht=' . $view . '"'
                     . (($_GET['ansicht'] ?? null) === $view ? ' aria-current="page"' : '') . '>' . $label . '</a>';
             }
-            $navigation .= '<a href="bilderbibliothek.php">Quellen &amp; Medien</a><a href="suche.php">Suche</a>';
+            $navigation .= '<a href="bilderbibliothek.php">Quellen &amp; Medien</a>';
+            $atlasSearch = true;
+        }
+    }
+    $navigationHtml = '<nav class="public-nav" aria-label="Hauptmenü">' . $navigation . '</nav>';
+    if ($theme === 'heimatatlas') {
+        // Separate native mobile disclosure avoids inaccessible CSS-only hidden navigation.
+        $navigationHtml = '<div class="atlas-desktop-menu">' . $navigationHtml . '</div>'
+            . '<details class="atlas-mobile-menu"><summary>Menü</summary><nav aria-label="Hauptmenü">'
+            . $navigation . '</nav></details>';
+        if ($atlasSearch) {
+            $navigationHtml .= '<form class="atlas-header-search" action="suche.php" method="get" role="search">'
+                . '<label for="atlas-search-query"><span aria-hidden="true">⌕</span><span class="atlas-sr-only">Website durchsuchen</span></label>'
+                . '<input id="atlas-search-query" type="search" name="q" maxlength="128" placeholder="Website durchsuchen …">'
+                . '<button type="submit" class="atlas-sr-only">Suchen</button></form>'
+                . '<a class="atlas-mobile-search" href="suche.php" aria-label="Website durchsuchen">⌕</a>';
         }
     }
     $themeStylesheet = $theme === null ? '' : '<link rel="stylesheet" href="theme.php'
@@ -703,9 +745,9 @@ function splitHtmlStart(
         . '<link rel="stylesheet" href="assets/public.css"><link rel="stylesheet" href="assets/style.css">'
         . $themeStylesheet . ($preview === null ? '' : '<script src="assets/theme-preview.js" defer></script>')
         . '</head><body class="' . h($bodyClass) . '">'
+        . '<a class="skip" href="#inhalt">Zum Inhalt springen</a>'
         . '<header class="header"><a class="brand" href="index.php">' . $logo . h($site['site_name']) . '</a>'
-        . '<nav class="public-nav" aria-label="Hauptmenü">' . $navigation
-        . '</nav></header><main id="inhalt" class="starter-main">'
+        . $navigationHtml . '</header><main id="inhalt" class="starter-main">'
         . ($preview === null ? '' : '<p role="status">Theme-Vorschau · Nicht aktiviert. '
             . '<a href="admin-theme.php">Zur Theme-Verwaltung</a></p>'
             . '<noscript><p>Für die Navigation innerhalb der Vorschau ist JavaScript erforderlich.</p></noscript>');

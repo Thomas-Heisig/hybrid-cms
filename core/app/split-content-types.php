@@ -39,7 +39,7 @@ function splitMissingRequiredFieldLabels(array $fields, bool $includeSensitive =
 function splitPublicOverviewTypes(): array
 {
     return ['beitraege' => 'post', 'chronik' => 'chronology', 'orte' => 'place',
-        'themen' => 'topic', 'alle' => ''];
+        'themen' => 'topic', 'quellen' => 'source', 'sammlungen' => 'collection', 'alle' => ''];
 }
 
 function splitContentMetadata(
@@ -59,10 +59,9 @@ function splitContentMetadata(
     }
     if ($eventDate !== null) {
         $eventDate = trim($eventDate);
-        if ($eventDate !== '' && (preg_match('/\A([0-9]{4})(?:-([0-9]{2})-([0-9]{2}))?\z/D', $eventDate, $parts) !== 1
-            || (int) $parts[1] < 1
-            || (isset($parts[2]) && !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])))) {
-            throw new InvalidArgumentException('Das Ereignisdatum muss ein Jahr oder ein gültiges Datum JJJJ-MM-TT sein.');
+        require_once __DIR__ . '/chronology.php';
+        if (!\HybridCms\Chronology\validEventDate($eventDate)) {
+            throw new InvalidArgumentException('Ungültiges Ereignisdatum. Erlaubt sind z. B. 0860, 2024-06-02, um 860 oder im 19. Jahrhundert.');
         }
         $metadata->chronology_event_date = $eventDate;
     }
