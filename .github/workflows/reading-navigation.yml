@@ -10,6 +10,7 @@ on:
       - 'public/structured.php'
       - 'public/assets/public.css'
       - 'tests/reading-navigation-browser.py'
+      - 'tests/public_css_contract.py'
   workflow_dispatch:
 permissions:
   contents: read

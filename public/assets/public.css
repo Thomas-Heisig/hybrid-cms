@@ -192,6 +192,7 @@ body.starter :focus-visible{outline:3px solid #b47716;outline-offset:3px}
   background:var(--pub-surface-soft);
 }
 .starter .contents-nav ol{margin:.45rem 0 0;padding-inline-start:1.35rem}
+:where(body[data-public-density="compact"]).starter .contents-nav ol{padding-inline-start:0;list-style:none}
 .starter .contents-nav a{overflow-wrap:anywhere}
 .starter .article-body img{display:block;max-width:100%;height:auto}
 .starter .article-body a{text-decoration:underline}
@@ -341,6 +342,114 @@ body.starter :focus-visible{outline:3px solid #b47716;outline-offset:3px}
 .public-section ul a:hover{background:var(--pub-surface-soft);color:var(--pub-primary-dark)}
 .public-section p{color:var(--pub-muted);margin:0}
 
+/* Optional compact document layout; a site adapter opts in with the body attribute.
+   :where() keeps the established theme specificity and cascade unchanged. */
+:where(body[data-public-density="compact"]) .article-chronology{
+  margin-top:1.25rem;
+  padding:.9rem 1rem;
+}
+:where(body[data-public-density="compact"]) .article-chronology h2{
+  margin-bottom:.65rem;
+  font-size:1.35rem;
+}
+:where(body[data-public-density="compact"]) .article-chronology ul{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:.25rem .75rem;
+}
+:where(body[data-public-density="compact"]) .article-chronology li{
+  min-width:0;
+  display:grid;
+  grid-template-columns:7.5rem minmax(0,1fr);
+  align-items:center;
+  border-bottom:1px solid var(--pub-line);
+}
+:where(body[data-public-density="compact"]) .article-chronology li:last-child,
+:where(body[data-public-density="compact"]) .article-chronology li:nth-last-child(2):nth-child(odd){border-bottom:0}
+:where(body[data-public-density="compact"]) .article-chronology time{
+  color:var(--pub-muted);
+  font-size:.82rem;
+  font-weight:700;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
+:where(body[data-public-density="compact"]) .article-chronology ul a{
+  min-width:0;
+  display:block;
+  padding:.42rem .25rem;
+  line-height:1.35;
+  justify-content:initial;
+  overflow-wrap:anywhere;
+  font-size:.92rem;
+}
+
+:where(body[data-public-density="compact"]) .article-continue,
+:where(body[data-public-density="compact"]) .article-related,
+:where(body[data-public-density="compact"]) .article-places,
+:where(body[data-public-density="compact"]) .article-sources{
+  margin-top:.75rem;
+  padding:.75rem .9rem;
+  box-shadow:none;
+}
+:where(body[data-public-density="compact"]) .article-continue h2,
+:where(body[data-public-density="compact"]) .article-related h2,
+:where(body[data-public-density="compact"]) .article-places h2,
+:where(body[data-public-density="compact"]) .article-sources h2{
+  margin-bottom:.45rem;
+  font-size:1.25rem;
+  line-height:1.25;
+}
+:where(body[data-public-density="compact"]) .article-continue ul,
+:where(body[data-public-density="compact"]) .article-related ul,
+:where(body[data-public-density="compact"]) .article-places ul{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:.25rem .5rem;
+}
+:where(body[data-public-density="compact"]) .article-continue ul a,
+:where(body[data-public-density="compact"]) .article-related ul a,
+:where(body[data-public-density="compact"]) .article-places ul a{
+  min-height:0;
+  padding:.38rem .45rem;
+  line-height:1.35;
+  font-size:.9rem;
+}
+:where(body[data-public-density="compact"]) .article-continue{margin-top:.55rem;padding:.55rem .7rem}
+:where(body[data-public-density="compact"]) .article-continue h2{margin-bottom:.3rem;font-size:1.1rem}
+:where(body[data-public-density="compact"]) .article-continue ul{grid-template-columns:repeat(3,minmax(0,1fr));gap:.2rem .35rem}
+:where(body[data-public-density="compact"]) .article-continue ul a{padding:.3rem .35rem;line-height:1.25;font-size:.84rem}
+:where(body[data-public-density="compact"]) .article-sources h3{
+  margin:.65rem 0 .35rem;
+  font-size:1rem;
+  line-height:1.35;
+}
+:where(body[data-public-density="compact"]) .article-sources ul{
+  gap:.15rem;
+}
+:where(body[data-public-density="compact"]) .article-sources ul a,
+:where(body[data-public-density="compact"]) .article-sources ul li{
+  padding:.25rem .35rem;
+  line-height:1.4;
+  font-size:.88rem;
+}
+:where(body[data-public-density="compact"]) .article-sources ul a{
+  display:inline;
+}
+:where(body[data-public-density="compact"]) .article-continue,
+:where(body[data-public-density="compact"]) .article-related,
+:where(body[data-public-density="compact"]) .article-chronology,
+:where(body[data-public-density="compact"]) .article-places,
+:where(body[data-public-density="compact"]) .article-sources{
+  width:100%;
+  box-sizing:border-box;
+}
+@media(max-width:760px){
+  :where(body[data-public-density="compact"]) .article-chronology ul{grid-template-columns:1fr}
+  :where(body[data-public-density="compact"]) .article-chronology li:nth-last-child(2):nth-child(odd){border-bottom:1px solid var(--pub-line)}
+  :where(body[data-public-density="compact"]) .article-chronology li:last-child{border-bottom:0}
+  :where(body[data-public-density="compact"]) .article-continue ul,
+  :where(body[data-public-density="compact"]) .article-related ul,
+  :where(body[data-public-density="compact"]) .article-places ul{grid-template-columns:1fr}
+}
+
 /* Badges, buttons and empty states, shared with the backend vocabulary. */
 .public-badge{
   display:inline-flex;
@@ -434,15 +543,23 @@ body.starter :focus-visible{outline:3px solid #b47716;outline-offset:3px}
   z-index:20;
   width:100%;
   margin:0;
-  padding:1.5rem clamp(1rem,5vw,3.5rem) 2rem;
   background:var(--pub-sidebar);
   color:var(--pub-sidebar-ink);
   border-top:0;
-  display:flex;
   align-items:center;
+  font-size:13px;
+}
+:where(body:not([data-public-density="compact"])) .starter-footer{
+  padding:1.5rem clamp(1rem,5vw,3.5rem) 2rem;
+  display:flex;
   gap:1.25rem;
   flex-wrap:wrap;
-  font-size:13px;
+}
+:where(body[data-public-density="compact"]) .starter-footer{
+  padding:.9rem clamp(1rem,5vw,3.5rem);
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+  gap:1rem;
 }
 .starter-footer[data-sticky="true"],.starter-footer[data-footer-mode="sticky"]{position:sticky;bottom:0}
 /* At high zoom or in short windows keep the requested fixed footer in normal flow.
@@ -454,17 +571,21 @@ body.starter :focus-visible{outline:3px solid #b47716;outline-offset:3px}
 }
 .starter-footer a{color:#cdeef2;text-decoration:none;font-weight:600}
 .starter-footer a:hover{color:#fff;text-decoration:underline;text-underline-offset:3px}
-.starter-footer .starter-footer-brand{margin-right:auto;font-weight:650;color:#fff}
-.starter-footer-identity{display:flex;flex-direction:column;gap:.25rem;flex:1;min-width:0}
-.starter-footer-navigation{display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;min-width:0}
-.starter-footer-navigation a{overflow-wrap:anywhere}
+.starter-footer .starter-footer-brand{font-weight:650;color:#fff}
+:where(body:not([data-public-density="compact"])) .starter-footer .starter-footer-brand{margin-right:auto}
+:where(body:not([data-public-density="compact"])) .starter-footer-identity{display:flex;flex-direction:column;gap:.25rem;flex:1;min-width:0}
+:where(body:not([data-public-density="compact"])) .starter-footer-navigation{display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;min-width:0}
+:where(body:not([data-public-density="compact"])) .starter-footer-navigation a{overflow-wrap:anywhere}
+:where(body[data-public-density="compact"]) .starter-footer-identity{grid-column:2;display:flex;align-items:center;justify-content:center;gap:.45rem;white-space:nowrap}
+:where(body[data-public-density="compact"]) .starter-footer-navigation{grid-column:3;justify-self:end;display:flex;align-items:center;justify-content:flex-end;gap:.8rem;white-space:nowrap}
 .starter-footer .starter-footer-note{color:var(--pub-sidebar-muted);font-size:12px}
 
 @media(max-width:700px){
   .starter .header .public-nav{margin-left:0;width:100%}
   .starter .header .brand::after{display:none}
   .public-card-grid{grid-template-columns:1fr}
-  .starter-footer{flex-direction:column;align-items:flex-start;gap:.5rem}
+  :where(body:not([data-public-density="compact"])) .starter-footer{flex-direction:column;align-items:flex-start;gap:.5rem}
+  :where(body[data-public-density="compact"]) .starter-footer{display:grid;grid-template-columns:minmax(0,1fr);gap:.15rem}
 }
 @media(prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
@@ -493,6 +614,11 @@ body.starter :focus-visible{outline:3px solid #b47716;outline-offset:3px}
 .public-breadcrumb li+li::before{content:"›";margin-right:.55rem;color:var(--pub-line-strong)}
 .public-breadcrumb a{color:var(--pub-primary);text-decoration:none;font-weight:650}
 .public-breadcrumb a:hover{text-decoration:underline;text-underline-offset:3px}
+:where(body[data-public-density="compact"]) .starter-footer .public-breadcrumb{grid-column:1;grid-row:1;min-width:0;margin:0}
+:where(body[data-public-density="compact"]) .starter-footer .public-breadcrumb ol{flex-wrap:nowrap;overflow-x:auto;white-space:nowrap}
+:where(body[data-public-density="compact"]) .starter-footer .public-breadcrumb ol{color:var(--pub-sidebar-muted)}
+:where(body[data-public-density="compact"]) .starter-footer .public-breadcrumb li+li::before{color:var(--pub-sidebar-muted)}
+:where(body[data-public-density="compact"]) .starter-footer .public-breadcrumb a{color:inherit}
 .public-collection-links{display:flex;flex-wrap:wrap;gap:.5rem;margin:.75rem 0 1.25rem}
 .public-collection-links a{display:inline-flex;align-items:center;min-height:44px;padding:.45rem .75rem;border:1px solid var(--pub-line);border-radius:var(--pub-radius-sm);background:var(--pub-surface);text-decoration:none;font-size:13px;font-weight:650}
 .public-collection-links a:hover{border-color:var(--pub-primary);color:var(--pub-primary-dark)}
@@ -518,6 +644,7 @@ body.starter :focus-visible{outline:3px solid #b47716;outline-offset:3px}
 .starter .reading-navigation-mobile-content{max-block-size:min(42vh,22rem);overflow:auto;padding-inline:.35rem}
 .starter .reading-navigation-label{font-size:.875rem;font-weight:650;margin:.75rem 0 .15rem}
 .starter .reading-navigation :is(ul,ol){margin:.2rem 0;padding-inline-start:1.2rem}
+:where(body[data-public-density="compact"]).starter .reading-navigation :is(ul,ol){padding-inline-start:0;list-style:none}
 .starter .reading-navigation li{margin:.25rem 0}
 .starter .reading-navigation a{display:inline-block;min-height:24px;padding:.12rem .08rem}
 .starter .reading-navigation a[aria-current="page"]{font-weight:750;color:var(--pub-ink);text-decoration-thickness:.15em}
