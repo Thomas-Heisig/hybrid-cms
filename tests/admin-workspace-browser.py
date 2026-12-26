@@ -7,6 +7,7 @@ import tempfile
 
 from playwright.sync_api import expect, sync_playwright
 from starter_behavior import ROOT, cli, fixture_environment, serve
+from admin_asset_contract import check_shared_assets
 
 PASSWORD = "synthetic-admin-workspace-password"
 SEED = """
@@ -47,6 +48,7 @@ def run(browser, driver):
         cli(root, env, "php", ["bin/set-password.php"], f"{PASSWORD}\n{PASSWORD}\n")
         cli(root, env, "php", ["-r", SEED])
         with serve(root, sessions, env, "php", "admin-workspace") as base:
+            check_shared_assets(browser, base)
             page = browser.new_page(viewport={"width": 390, "height": 844})
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
