@@ -121,7 +121,7 @@ try {
         'admin-content.php?' . http_build_query(array_merge($preset, $changes), '', '&', PHP_QUERY_RFC3986);
     $weekStart = (new DateTimeImmutable('monday this week'))->format('Y-m-d');
     $today = (new DateTimeImmutable('today'))->format('Y-m-d');
-    $publicViews = array_flip(splitPublicOverviewTypes());
+    $publicViews = array_flip(array_diff_key(splitPublicOverviewTypes(), ['sagen' => true]));
     $publicQuery = isset($publicViews[$input['typ']]) ? ['ansicht' => $publicViews[$input['typ']]] : null;
     if ($publicQuery !== null && ($input['sprache'] === ''
         || preg_match('/\A[a-z]{2}(?:-[A-Z]{2})?\z/D', $input['sprache']) === 1)) {

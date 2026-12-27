@@ -265,7 +265,7 @@ try {
         'route:editor' => 'Redaktion', 'route:contact' => 'Kontakt (nur wenn aktiviert)',
         'route:image-library' => 'Bildarchiv', 'route:places' => 'Orte', 'route:chronology' => 'Zeitreise',
         'route:topics' => 'Themen', 'route:all-topics' => 'Alle Themen',
-        'route:posts' => 'Beiträge', 'route:latest-posts' => 'Neueste Beiträge',
+        'route:legends' => 'Sagen und Märchen', 'route:posts' => 'Geschichten', 'route:latest-posts' => 'Neueste Beiträge',
         'route:all-posts' => 'Alle Beiträge', 'route:journeys' => 'Themenreisen',
         'route:sources' => 'Quellenhinweise', 'route:source-references' => 'Quellenhinweise',
         'route:collections' => 'Bibliothek', 'route:places-map' => 'Karte',

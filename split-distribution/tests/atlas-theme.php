@@ -135,6 +135,10 @@ try {
         $setMetadata->execute([$buildingMetadata, $house]);
     }
     $setMetadata = null;
+    $legendPost = $add('Probeüberlieferung', 'post', '');
+    $legendSlug = 'item-' . $i;
+    $db->prepare('UPDATE content_versions SET body_format = ?, body_json = ? WHERE version_id = ?')
+        ->execute(['structured', json_encode("# Erste Erzählung\n\nText\n\n# Zweite Erzählung\n\nText", JSON_THROW_ON_ERROR), $legendPost]);
     foreach ([
         ['place', 'ortskategorie', 'text', 'Kategorie', true, false],
         ['place', 'latitude', 'number', 'Breitengrad', true, false],
@@ -142,6 +146,7 @@ try {
         ['place', 'adresse', 'text', 'Adresse', true, false],
         ['place', 'ortsteil', 'text', 'Ortsteil', false, true],
         ['post', 'ortskategorie', 'text', 'Kategorie', true, false],
+        ['post', 'inhaltsart', 'text', 'Einordnung', true, false],
         ['post', 'latitude', 'number', 'Breitengrad', false, true],
         ['post', 'longitude', 'number', 'Längengrad', true, false],
         ['chronology', 'chronology_kind', 'text', 'Art', true, false],
@@ -157,6 +162,7 @@ try {
         [$place, 'ortskategorie', 'Höfe & Güter'], [$place, 'latitude', 53.0], [$place, 'longitude', 8.5],
         [$place, 'adresse', 'Am Testweg 5'], [$place, 'ortsteil', 'Vertraulicher Ort'], [$building, 'ortskategorie', 'Mühlen'],
         [$building, 'latitude', 53.1], [$building, 'longitude', 8.6],
+        [$legendPost, 'inhaltsart', 'Sage, Legende oder literarische Nacherzählung'],
         [$newer, 'chronology_kind', 'event'], [$newer, 'chronology_verification', 'verified'],
         [$newer, 'chronology_source', 'Geheime Quelle'],
         [$buildingsTopic, 'themenreise', true], [$familyTopic, 'themenreise', false],
@@ -240,23 +246,25 @@ try {
     $anchored = atlasRequest($base . 'index.php');
     atlasExpect(preg_match('~<div class="atlas-timeline"[^>]*>(.*?)</div>~s', $anchored, $timeline) === 1
         && preg_match('~seite=item-1(?:&amp;|")~', $timeline[1]) === 1
-        && preg_match('~seite=item-2(?:&amp;|")~', $timeline[1]) === 1
+        && preg_match('~seite=item-2(?:&amp;|")~', $timeline[1]) === 0
         && preg_match('~seite=item-3(?:&amp;|")~', $timeline[1]) === 0,
         'Konfigurierte Zeitpunkte müssen veröffentlicht und historisch datiert sein.');
     $chrono = atlasRequest($base . 'index.php?ansicht=chronik');
-    atlasExpect(str_contains($chrono,'<h1>Chronologie und Quellen</h1>') && str_contains($chrono,'33 Einträge')
-        && str_contains($chrono,'32 mit Datierung') && str_contains($chrono,'1 ohne Datierung')
+    atlasExpect(str_contains($chrono,'<h1>Chronologie und Quellen</h1>') && str_contains($chrono,'32 Einträge')
+        && str_contains($chrono,'31 mit Datierung') && str_contains($chrono,'1 ohne Datierung')
         && str_contains($chrono,'atlas-chronicle-milestones') && str_contains($chrono,'Quellengeprüft')
         && str_contains($chrono,'Testdorf') && str_contains($chrono,'Öffentliche Quelle')
         && !str_contains($chrono,'Nicht mehr veröffentlichte Quelle')
-        && strpos($chrono,'Alte Spur') < strpos($chrono,'Jahrhundert')
+        && str_contains($chrono,'Alte Spur') && !str_contains($chrono,'>Jahrhundert</a>')
         && str_contains($chrono,'Seite 1 von 2') && !str_contains($chrono,'Nicht veröffentlichtes Geheimnis')
         && !str_contains($chrono,'Unbekannter Zeitpunkt'), 'Zeitreise nicht chronologisch oder paginiert.');
     $filtered = atlasRequest($base . 'index.php?ansicht=chronik&jahr=1850');
-    atlasExpect(str_contains($filtered,'1 Eintrag') && str_contains($filtered,'Jahrhundert')
+    atlasExpect(str_contains($filtered,'0 Einträge in der Auswahl') && !str_contains($filtered,'>Jahrhundert</a>')
         && !str_contains($filtered,'>Alte Spur</a></h2>'), 'Jahresfilter berücksichtigt Jahrhundert nicht korrekt.');
     $second = atlasRequest($base . 'index.php?ansicht=chronik&sort=chronology_desc&page=2');
     atlasExpect(str_contains($second,'Unbekannter Zeitpunkt') && str_contains($second,'Seite 2 von 2'), 'Unbekannte Datierung nicht zuletzt.');
+    $legendYear = atlasRequest($base . 'index.php?ansicht=chronik&jahr=1850&art=legend');
+    atlasExpect(str_contains($legendYear,'1 Eintrag in der Auswahl') && str_contains($legendYear,'Jahrhundert'), 'Überlieferungsjahr bleibt auffindbar.');
     $range = atlasRequest($base . 'index.php?ansicht=chronik&von=1800&bis=1899&art=legend');
     atlasExpect(str_contains($range, '1 Eintrag in der Auswahl') && str_contains($range, 'Jahrhundert')
         && !str_contains($range, 'Nicht mehr veröffentlichte Quelle'), 'Zeitraum oder Artfilter fehlerhaft.');
@@ -351,6 +359,15 @@ try {
     atlasExpect(str_contains($storiesPage, 'Seite 2 von 4') && substr_count($storiesPage, '<article') === 7
         && str_contains($storiesPage, 'Testhaus 16') && !str_contains($storiesPage, 'Testhaus 1</a>'),
         'Geschichten-Seitenwechsel oder Sortierung fehlerhaft.');
+    $loreListing = atlasRequest($base . 'index.php?ansicht=sagen&q=Probe');
+    $historicListing = atlasRequest($base . 'index.php?ansicht=beitraege&q=Probe');
+    atlasExpect(str_contains($loreListing, 'Probeüberlieferung') && str_contains($loreListing, 'kein historischer Tatsachenbeleg')
+        && !str_contains($historicListing, 'Probeüberlieferung'), 'Sagen und Geschichten werden vermischt.');
+    $loreDetail = atlasRequest($base . 'index.php?seite=' . $legendSlug);
+    atlasExpect(str_contains($loreDetail, 'class="atlas-reading-grid"') && str_contains($loreDetail, 'class="atlas-reading-toc"')
+        && str_contains($loreDetail, 'href="#abschnitt-2"') && str_contains($loreDetail, 'id="abschnitt-2"')
+        && str_contains($loreDetail, 'class="atlas-reading-context"') && str_contains($loreDetail, 'kein Beleg dafür'),
+        'Einheitliches Detailtemplate, Abschnittslinks und Quellenlage fehlen.');
     $noStories = atlasRequest($base . 'index.php?ansicht=beitraege&q=Verborgene');
     atlasExpect(str_contains($noStories, '0 veröffentlichte Beiträge') && str_contains($noStories, 'Alle anzeigen')
         && !str_contains($noStories, 'Verborgene Mühle'), 'Leere Geschichtenübersicht zeigt private Inhalte.');

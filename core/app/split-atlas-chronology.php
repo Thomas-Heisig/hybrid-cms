@@ -122,6 +122,11 @@ function splitRenderAtlasChronology(array $pages, ?string $language): void
         $event['chronology_details'] = splitAtlasChronologyDetails($event);
     }
     unset($event);
+    $legendOnly = ($_GET['art'] ?? '') === 'legend';
+    $loreCount = count(array_filter($events, static fn(array $item): bool => ($item['chronology_details']['kind'] ?? '') === 'legend'));
+    $events = array_values(array_filter($events, static fn(array $item): bool => (($item['chronology_details']['kind'] ?? '') === 'legend') === $legendOnly));
+    $verifiedCount = count(array_filter($events, static fn(array $item): bool =>
+        ($item['chronology_details']['verification'] ?? '') === 'verified'));
     $dated = array_values(array_filter($events, static fn(array $item): bool =>
         \HybridCms\Chronology\eventDateYears($item['event_date']) !== null));
     usort($dated, static fn(array $a, array $b): int => splitAtlasEventDateCompare($a, $b));
@@ -165,9 +170,11 @@ function splitRenderAtlasChronology(array $pages, ?string $language): void
 
     echo '<section class="atlas-chronicle"><header class="atlas-chronicle-hero">'
         . '<p class="atlas-eyebrow">Zeitreise durch die Geschichte</p><h1>Chronologie und Quellen</h1>'
-        . '<p class="atlas-chronicle-intro">Ereignisse, Orte und Überlieferungen – mit Quellen und redaktioneller Einordnung.</p>'
+        . '<p class="atlas-chronicle-intro">' . ($legendOnly ? 'Sagenüberlieferung: Dokumentation von Erzählungen, keine historischen Ereignisse.' : 'Historische Ereignisse und Orte im vorhandenen Quellenstand. Nicht geprüfte Angaben sind ausdrücklich gekennzeichnet.') . '</p>'
+        . '<nav class="atlas-lane-switch" aria-label="Chronologie und Überlieferung"><a href="index.php?ansicht=chronik"' . (!$legendOnly ? ' aria-current="page"' : '') . '>Historische Chronik</a><a href="index.php?ansicht=chronik&amp;bestaetigt=1">Quellengeprüft</a><a href="index.php?ansicht=sagen">Sagen und Märchen (' . $loreCount . ' Chroniküberlieferungen)</a></nav>'
         . '<p class="atlas-chronicle-stats"><strong>' . count($events) . ' Einträge</strong><span>'
-        . count($dated) . ' mit Datierung</span><span>' . (count($events) - count($dated)) . ' ohne Datierung</span></p></header>';
+        . count($dated) . ' mit Datierung</span><span>' . (count($events) - count($dated)) . ' ohne Datierung</span><span>'
+        . $verifiedCount . ' quellengeprüft</span><span>' . (count($events) - $verifiedCount) . ' Prüfung offen oder unbestätigt</span></p></header>';
     echo '<form method="get" action="index.php" class="atlas-chronicle-form"><input type="hidden" name="ansicht" value="chronik">';
     if ($language !== null || array_key_exists('sprache', $_GET)) {
         echo '<input type="hidden" name="sprache" value="' . h($language ?? '') . '">';

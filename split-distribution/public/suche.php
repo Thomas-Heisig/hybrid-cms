@@ -7,6 +7,8 @@ require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARAT
     . DIRECTORY_SEPARATOR . 'chronology.php';
 require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'app'
     . DIRECTORY_SEPARATOR . 'split-atlas-places.php';
+require_once dirname(__DIR__) . '/core/app/split-atlas-chronology.php';
+require_once dirname(__DIR__) . '/core/app/split-atlas-editorial.php';
 
 try {
     splitSecurityHeaders();
@@ -202,6 +204,9 @@ try {
             }
             $role = $item['role_key'] === 'place' || isset($placeIds[$item['content_id']])
                 ? 'Ort' : ($roleLabels[$item['role_key']] ?? ucfirst($item['role_key']));
+            if (in_array($item['role_key'], ['post', 'chronology'], true)) {
+                $role = splitAtlasEditorialLabel($item, $allPages);
+            }
             echo '<li><article lang="' . h($item['language']) . '" dir="auto"><h2><a href="index.php?seite='
                 . rawurlencode($item['slug']) . '">' . h($item['title']) . '</a></h2><p>' . h($role) . '</p>';
             if (is_string($item['summary']) && $item['summary'] !== '') {

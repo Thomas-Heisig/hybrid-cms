@@ -38,7 +38,7 @@ function splitMissingRequiredFieldLabels(array $fields, bool $includeSensitive =
 
 function splitPublicOverviewTypes(): array
 {
-    return ['beitraege' => 'post', 'chronik' => 'chronology', 'orte' => 'place',
+    return ['beitraege' => 'post', 'sagen' => 'post', 'chronik' => 'chronology', 'orte' => 'place',
         'themen' => 'topic', 'quellen' => 'source', 'sammlungen' => 'collection', 'alle' => ''];
 }
 
