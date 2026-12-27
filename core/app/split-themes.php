@@ -94,6 +94,11 @@ function splitThemeAtlasSchema(): array
         'stories' => 'Geschichten', 'legends' => 'Sagen und Märchen', 'sources' => 'Quellen und Belege',
         'collections' => 'Sammlungen'];
     $settings = [
+        'topics_workshop' => ['label' => 'Themenübersicht: Mitmachwerkstatt anzeigen', 'type' => 'choice',
+            'default' => 'off', 'choices' => ['off' => 'Aus', 'on' => 'An']],
+        'topics_workshop_title' => ['label' => 'Mitmachwerkstatt: Kartentitel', 'type' => 'text', 'default' => 'Themenwerkstatt'],
+        'topics_workshop_intro' => ['label' => 'Mitmachwerkstatt: Kurzbeschreibung', 'type' => 'text',
+            'default' => 'Gemeinsam forschen, Hinweise und Quellen beitragen.'],
         'home_layout' => ['label' => 'Startseitenkarten', 'type' => 'choice', 'default' => 'grid',
             'choices' => ['grid' => 'Kachelraster', 'list' => 'Kompakte Liste']],
         'image_tone' => ['label' => 'Bildstimmung (nur Darstellung, Original bleibt unverändert)', 'type' => 'choice',

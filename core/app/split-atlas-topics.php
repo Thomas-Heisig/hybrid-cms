@@ -26,6 +26,10 @@ function splitRenderAtlasTopics(array $pages, ?string $language): void
             }
         }
     }
+    $workshopTitle = $settings['topics_workshop_title'] ?? 'Themenwerkstatt';
+    $workshopIntro = $settings['topics_workshop_intro'] ?? 'Gemeinsam forschen, Hinweise und Quellen beitragen.';
+    $workshopVisible = ($settings['topics_workshop'] ?? 'off') === 'on'
+        && ($query === '' || mb_stripos($workshopTitle . ' ' . $workshopIntro, $query, 0, 'UTF-8') !== false);
     $featuredId = null;
     foreach ($topics as $topic) {
         if (splitAtlasTopicFeaturedFlag($topic) === true) {
@@ -84,12 +88,12 @@ function splitRenderAtlasTopics(array $pages, ?string $language): void
     }
     echo '</select><button type="submit">Suchen</button><a href="' . h($allUrl) . '">Alle Seiten A–Z</a>'
         . '<a href="' . h($searchUrl) . '">Website-Suche</a></form>';
-    if ($items === []) {
+    if ($items === [] && !$workshopVisible) {
         echo '<p>Keine passenden veröffentlichten Themen gefunden. <a href="'
             . h(splitAtlasOverviewHref('themen', $language, '', $sort, '', '', 1)) . '">Alle Themen anzeigen</a></p></section>';
         return;
     }
-    $lastPage = (int) ceil(count($items) / 24);
+    $lastPage = max(1, (int) ceil(count($items) / 24));
     if ($requestedPage > $lastPage) {
         echo '<p>Diese Ergebnisseite ist nicht verfügbar. <a href="'
             . h(splitAtlasOverviewHref('themen', $language, $query, $sort, '', '', 1)) . '">Zur ersten Seite</a></p></section>';
@@ -112,6 +116,14 @@ function splitRenderAtlasTopics(array $pages, ?string $language): void
             echo '<p>' . h($item['summary']) . '</p>';
         }
         echo '</div></article></li>';
+    }
+    if ($workshopVisible && $requestedPage === 1) {
+        echo '<li><article class="atlas-topics-card atlas-topics-workshop"><figure><a class="atlas-preview-image-link" href="workshop.php" aria-label="'
+            . h($workshopTitle) . '"><svg viewBox="0 0 160 85" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2">'
+            . '<path d="M22 18h48q8 0 10 8v46q-5-7-13-7H22zM138 18H90q-8 0-10 8v46q5-7 13-7h45zM36 32h24M36 43h24M100 32h24M100 43h24"/>'
+            . '<path d="m109 60 32-32 6 6-32 32-10 4z"/></svg></a><figcaption>Mitmachen</figcaption></figure>'
+            . '<div><h2><a href="workshop.php">' . h($workshopTitle) . '</a></h2><p class="atlas-topics-count">Offene Redaktion</p><p>'
+            . h($workshopIntro) . '</p></div></article></li>';
     }
     echo '</ul>';
     if ($featuredOnPage !== null) {

@@ -202,8 +202,6 @@ body.starter.design-heimatatlas .header .brand .atlas-logo{width:auto;max-width:
 .design-heimatatlas .atlas-topics-feature figure{position:relative;isolation:isolate;min-width:0;margin:0;padding:.55rem;filter:drop-shadow(0 2px 2px rgba(62,45,25,.35));transform:rotate(-1deg);}
 .design-heimatatlas .atlas-topics-feature figure::before{content:"";position:absolute;z-index:-1;inset:0;background:#e9ddc9;clip-path:polygon(1% 2%,3% 1%,5% 1.8%,7% .6%,9% 1.4%,11% .4%,13% 1.5%,15% .8%,17% 1.5%,19% .4%,21% 1.3%,23% .6%,25% 1.7%,27% .5%,29% 1.2%,31% .4%,33% 1.5%,35% .6%,37% 1.3%,39% .3%,41% 1.4%,43% .7%,45% 1.6%,47% .4%,49% 1.2%,51% .6%,53% 1.5%,55% .4%,57% 1.3%,59% .7%,61% 1.6%,63% .4%,65% 1.2%,67% .5%,69% 1.5%,71% .6%,73% 1.3%,75% .4%,77% 1.6%,79% .7%,81% 1.4%,83% .5%,85% 1.5%,87% .6%,89% 1.3%,91% .4%,93% 1.5%,95% .7%,97% 1.6%,99% 1%,99.5% 5%,99% 9%,99.7% 13%,99% 17%,99.6% 21%,99% 25%,99.7% 29%,99% 33%,99.6% 37%,99% 41%,99.7% 45%,99% 49%,99.6% 53%,99% 57%,99.7% 61%,99% 65%,99.6% 69%,99% 73%,99.7% 77%,99% 81%,99.6% 85%,99% 89%,99.7% 93%,99% 98%,97% 99%,95% 98.3%,93% 99.5%,91% 98.6%,89% 99.4%,87% 98.5%,85% 99.3%,83% 98.4%,81% 99.5%,79% 98.6%,77% 99.4%,75% 98.3%,73% 99.3%,71% 98.5%,69% 99.5%,67% 98.6%,65% 99.3%,63% 98.4%,61% 99.5%,59% 98.5%,57% 99.3%,55% 98.4%,53% 99.5%,51% 98.6%,49% 99.3%,47% 98.5%,45% 99.5%,43% 98.4%,41% 99.3%,39% 98.5%,37% 99.5%,35% 98.6%,33% 99.3%,31% 98.4%,29% 99.5%,27% 98.5%,25% 99.3%,23% 98.4%,21% 99.5%,19% 98.6%,17% 99.3%,15% 98.5%,13% 99.5%,11% 98.4%,9% 99.3%,7% 98.5%,5% 99.4%,3% 98.4%,1% 99%,.5% 95%,1% 91%,.3% 87%,1% 83%,.4% 79%,1% 75%,.3% 71%,1% 67%,.4% 63%,1% 59%,.3% 55%,1% 51%,.4% 47%,1% 43%,.3% 39%,1% 35%,.4% 31%,1% 27%,.3% 23%,1% 19%,.4% 15%,1% 11%,.3% 7%);}
 .design-heimatatlas .atlas-topics-feature img{width:100%;height:8rem;object-fit:cover;display:block;}
-.design-heimatatlas .atlas-topics-feature img[src*="file=b5d09151c94de021ac6a5e0a9acbd0aceaa82415bfef2f8b633810aace9f3fce"]{object-view-box:inset(24% 25%);}
-@supports not (object-view-box:inset(24% 25%)){.design-heimatatlas .atlas-topics-feature img[src*="file=b5d09151c94de021ac6a5e0a9acbd0aceaa82415bfef2f8b633810aace9f3fce"]{transform:scale(2);clip-path:inset(25%);}}
 .design-heimatatlas:is(.atlas-topics-feature,.atlas-stories-feature) figure .atlas-feature-credit{position:absolute;z-index:1;inset:auto .55rem .55rem;padding:0;}
 .design-heimatatlas .atlas-feature-credit label{display:block;cursor:pointer;}
 .design-heimatatlas .atlas-feature-credit input{position:absolute;opacity:0;}
@@ -1059,3 +1057,22 @@ body.starter.design-heimatatlas .header{gap:clamp(.65rem,1.3vw,1.4rem);overflow:
 .design-heimatatlas .atlas-search-disclosure .atlas-header-search button{position:static;width:auto;height:auto;clip:auto;padding:.6rem .75rem;white-space:nowrap;background:var(--pub-primary);color:var(--pub-surface);border:0;border-radius:3px;font:600 .85rem/1.3 system-ui,sans-serif;cursor:pointer;}
 @media(min-width:1101px) and (max-width:1500px){body.starter.design-heimatatlas .header .brand{font-size:clamp(1.35rem,1.8vw,1.85rem);flex-shrink:0;}.design-heimatatlas .header .public-nav a,.design-heimatatlas .header .website-nav-group summary{font-size:clamp(.87rem,1.1vw,1.05rem);}}
 @media(max-width:1100px){.design-heimatatlas .atlas-search-disclosure{display:block;}.design-heimatatlas .atlas-search-disclosure[open] .atlas-header-search{display:flex;}}
+
+/* The interactive historical anchors are the Zeitreise illustration itself. */
+.design-heimatatlas .atlas-discover-grid .atlas-card>figure{grid-template-rows:var(--discover-image-height) 2.15rem;}
+.design-heimatatlas .atlas-discover-grid .atlas-card>figure>.atlas-timeline-illustration{box-sizing:border-box;display:grid;align-content:center;justify-items:center;width:100%;height:100%;padding:.4rem;background:color-mix(in srgb,var(--pub-bg) 92%,var(--pub-primary));min-width:0;}
+.design-heimatatlas .atlas-discover-grid .atlas-timeline-illustration .atlas-timeline{width:100%;margin:0;max-width:23rem;align-self:center;}
+.design-heimatatlas .atlas-discover-grid .atlas-timeline-illustration .atlas-timeline small{font-size:clamp(.65rem,.7vw,.8rem);line-height:1.15;}
+.design-heimatatlas .atlas-discover-grid .atlas-card>figure figcaption{height:2.15rem;overflow:hidden;}
+.design-heimatatlas .atlas-discover-grid .atlas-image-credit span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.design-heimatatlas .atlas-discover-grid .atlas-image-credit a{flex-shrink:0;}
+
+/* Themen entdecken: original proportions, quiet framed thumbnails and soft side transitions. */
+.design-heimatatlas .atlas-topics-card figure,.design-heimatatlas .atlas-topics-feature figure{background:transparent;overflow:visible;}
+.design-heimatatlas .atlas-topics-card figure>.atlas-preview-image-link,.design-heimatatlas .atlas-topics-feature figure>.atlas-preview-image-link{display:block;width:100%;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--pub-surface) 92%,var(--pub-primary)) 15%,color-mix(in srgb,var(--pub-surface) 92%,var(--pub-primary)) 85%,transparent);}
+.design-heimatatlas .atlas-topics-card img,.design-heimatatlas .atlas-topics-feature img{width:100%;height:clamp(7.25rem,10vw,9rem);object-fit:contain;object-position:center;object-view-box:initial;transform:none;clip-path:none;mask-image:linear-gradient(to right,transparent 0%,#000 5%,#000 95%,transparent 100%);}
+.design-heimatatlas .atlas-topics-feature img{height:clamp(8rem,11vw,10rem);}
+@media(max-width:540px){.design-heimatatlas .atlas-topics-card img{height:7.25rem;}}
+
+.design-heimatatlas .atlas-topics-workshop figure>.atlas-preview-image-link{display:grid;place-items:center;height:clamp(7.25rem,10vw,9rem);}
+.design-heimatatlas .atlas-topics-workshop svg{width:min(90%,12rem);height:80%;color:var(--pub-primary);opacity:.75;}

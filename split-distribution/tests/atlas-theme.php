@@ -252,7 +252,7 @@ try {
     $home = atlasRequest($base . 'index.php');
     atlasExpect(preg_match('~<ul class="atlas-grid atlas-discover-grid">(.*?)</ul>~s', $home, $discover) === 1
         && substr_count($discover[1], '<li><article') === 4
-        && substr_count($discover[1], 'class="atlas-preview-image-link"') === 4,
+        && substr_count($discover[1], 'class="atlas-preview-image-link"') === 4 && substr_count($discover[1], 'class="atlas-timeline"') === 1 && str_contains($discover[1], 'class="atlas-timeline-illustration"'),
         'Vier direkt anklickbare Spurensuche-Einstiege erwartet.');
     atlasExpect(preg_match('~<ul class="atlas-grid atlas-recent-grid">(.*?)</ul>~s', $home, $recent) === 1
         && substr_count($recent[1], '<li><article') === 3

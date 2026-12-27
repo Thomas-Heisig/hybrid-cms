@@ -1150,18 +1150,16 @@ function splitRenderAtlasHome(array $site, array $pages, string $languageQuery):
                 $page['role_key'] === $role && ($role === 'post' ? splitAtlasIsLore($page, $pages) === ($key === 'legends') : ($role !== 'chronology' || !splitAtlasIsLore($page, $pages)))));
             echo '<li><article class="atlas-card atlas-feature">';
             if ($key === 'chronology') {
-                echo '<figure class="atlas-discover-timeline"><a class="atlas-preview-image-link" href="' . h($href)
-                    . '" aria-label="Zur Zeitreise"><svg viewBox="0 0 160 85" aria-hidden="true"><path d="M14 44H146" stroke="currentColor" stroke-width="2" fill="none"/>'
-                    . '<g fill="currentColor"><circle cx="23" cy="44" r="4"/><circle cx="58" cy="44" r="4"/><circle cx="99" cy="44" r="4"/><circle cx="137" cy="44" r="4"/></g></svg></a><figcaption>Historische Zeitpunkte</figcaption></figure>';
+                echo '<figure class="atlas-discover-timeline"><div class="atlas-timeline-illustration">';
+                splitRenderAtlasTimeline($matches, $languageQuery, $settings['timeline_anchors'] ?? '');
+                echo '</div><figcaption><a class="atlas-preview-image-link" href="' . h($href)
+                    . '">Zeitreise öffnen</a></figcaption></figure>';
             } else {
                 $art = splitRenderAtlasIllustration($artValue, $pages, $href, compactCredit: true);
                 echo $art !== '' ? $art : splitAtlasCardPlaceholder($href);
             }
             echo '<div class="atlas-card-copy"><h3><a href="' . h($href) . '">' . h($label) . '</a></h3><p>'
                 . h($description) . '</p><p class="atlas-count">' . (count($matches) === 0 ? 'Keine passenden Inhalte veröffentlicht' : count($matches) . ' veröffentlichte Einträge') . '</p>';
-            if ($key === 'chronology') {
-                splitRenderAtlasTimeline($matches, $languageQuery, $settings['timeline_anchors'] ?? '');
-            }
             echo '</div></article></li>';
             $shown++;
         }
