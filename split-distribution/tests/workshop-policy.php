@@ -38,4 +38,19 @@ $links = splitWorkshopRouteLinks(['location' => 'Ring 14'], '27777 Ganderkesee')
 checkWorkshop($links['map'] === 'https://www.openstreetmap.org/search?query=Ring%2014%2C%2027777%20Ganderkesee'
     && str_ends_with($links['route'], 'Ring%2014%2C%2027777%20Ganderkesee'), 'Route location not encoded.');
 checkWorkshop(splitWorkshopRouteLinks(['location' => ''], '27777 Ganderkesee') === [], 'Missing location invented.');
-echo "Workshop policy and route tests passed.\n";
+$targetA = str_repeat('a', 32);
+$targetB = str_repeat('b', 32);
+$catalogTask = ['id' => 'example', 'related_content_id' => $targetA];
+$emptyState = ['links' => []];
+$explicitState = ['links' => ['example' => $targetB]];
+checkWorkshop(splitWorkshopTargetId($catalogTask, $emptyState) === $targetA, 'Catalog target not offered.');
+checkWorkshop(splitWorkshopTargetId($catalogTask, $explicitState) === $targetB, 'Explicit target not preferred.');
+checkWorkshop(splitWorkshopPublishedTarget($catalogTask, $emptyState, static fn() => []) === null,
+    'Unpublished or unlisted target exposed.');
+checkWorkshop(splitWorkshopPublishedTarget($catalogTask, $explicitState, static fn(string $id) => [
+    ['content_id' => $id, 'slug' => 'target', 'title' => 'Example']
+]) === ['content_id' => $targetB, 'slug' => 'target', 'title' => 'Example'], 'Published target missing.');
+checkWorkshop(splitWorkshopPublishedTarget($catalogTask, $emptyState, static fn() => [
+    ['content_id' => $targetB, 'slug' => 'wrong', 'title' => 'Other']
+]) === null, 'Mismatched identity exposed.');
+echo "Workshop policy, route and publication target tests passed.\n";

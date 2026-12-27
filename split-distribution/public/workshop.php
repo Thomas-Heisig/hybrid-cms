@@ -232,6 +232,12 @@ try {
             if ($task['source'] !== '') {
                 echo '<p class="workshop-source"><strong>Quellenhinweis:</strong> <a href="' . h($task['source']) . '" target="_blank" rel="noopener noreferrer">Quelle öffnen</a></p>';
             }
+            $target = splitWorkshopPublishedTarget($task, $state);
+            if ($target !== null) {
+                echo '<p class="workshop-source"><strong>Vorhandener Beitrag:</strong> <a href="index.php?seite='
+                    . rawurlencode($target['slug']) . '">' . h($target['title']) . '</a>. '
+                    . 'Die Rechercheaufgabe gilt damit nicht automatisch als erledigt.</p>';
+            }
             if (($_SESSION['split_workshop_sent'] ?? null) === $selectedId) {
                 echo '<p role="status" class="workshop-success">Die Einsendung wurde zur privaten Prüfung gespeichert.</p>';
                 unset($_SESSION['split_workshop_sent']);

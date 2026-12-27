@@ -17,3 +17,7 @@ Die Werkstatt verwendet HTTPS-Sitzung, CSRF, Honeypot, MIME-/Größenprüfung, n
 ## Abnahme
 
 `python3 tests/workshop-http.py sqlite` bzw. `python3 tests/workshop-http.py json` startet eine getrennte Loopback-Testinstanz und prüft aufgabenbezogene Einsendung, CSRF, Dateityp, private Eigentümerdownloads, ZIP, Statuswechsel und Löschung. Die tatsächliche Hostinstallation ist separat abzunehmen.
+
+## Split-CMS: vorhandene Inhalte zur Rechercheaufgabe
+
+Der optionale Katalogschlüssel related_content_id bezeichnet eine stabile, 32-stellige CMS-Inhalts-ID. Ein explizit gespeicherter Zuordnungswert im Adminbereich hat Vorrang. Die öffentliche Aufgabendetailseite zeigt den Beitrag ausschließlich über die bestehende veröffentlichte Projektion (keine Entwürfe, zurückgezogenen, abgelaufenen oder ungelisteten Inhalte); der Link ändert weder den Aufgabenstatus noch die redaktionelle Freigabe. Im Admin wird der Katalogverweis als Vorschlag angezeigt und kann als Zuordnung gespeichert oder geändert werden. Unbekannte IDs werden nicht als öffentliche Inhalte angezeigt. Der Split-Katalog liegt in content-data/config/workshop-tasks.json. Betriebsdaten und private Einsendungen bleiben davon getrennt.

@@ -55,6 +55,10 @@ function splitWorkshopCatalog(): ?array
             || parse_url($task['source'], PHP_URL_SCHEME) !== 'https')) {
             throw new SplitRuntimeException('Der Werkstattkatalog enthält eine ungültige Quellenadresse.');
         }
+        if (array_key_exists('related_content_id', $task)
+            && (!is_string($task['related_content_id']) || preg_match('/\A[a-f0-9]{32}\z/D', $task['related_content_id']) !== 1)) {
+            throw new SplitRuntimeException('Die Inhaltskennung der Werkstattaufgabe ist ungültig.');
+        }
         $tasks[$task['id']] = $task;
     }
     return ['page_slug' => $data['page_slug'], 'title' => $data['title'], 'intro' => $data['intro'],
@@ -118,6 +122,29 @@ function splitWorkshopState(string $siteId): array
         }
     }
     return $state;
+}
+
+/** A catalog link only proposes an existing identity; an explicit editorial assignment takes precedence. */
+function splitWorkshopTargetId(array $task, array $state): string
+{
+    $id = $state['links'][$task['id']] ?? $task['related_content_id'] ?? '';
+    return is_string($id) && preg_match('/\A[a-f0-9]{32}\z/D', $id) === 1 ? $id : '';
+}
+
+/** Use the same public projection as normal pages, including withdrawal, embargo and unlisted guards. */
+function splitWorkshopPublishedTarget(array $task, array $state, ?callable $readPublished = null): ?array
+{
+    $id = splitWorkshopTargetId($task, $state);
+    if ($id === '') {
+        return null;
+    }
+    $readPublished ??= static fn(string $identity): array => splitPublishedPages(contentIds: [$identity]);
+    $rows = $readPublished($id);
+    if (count($rows) !== 1 || ($rows[0]['content_id'] ?? '') !== $id
+        || !splitWorkshopKey($rows[0]['slug'] ?? null)) {
+        return null;
+    }
+    return ['content_id' => $id, 'slug' => $rows[0]['slug'], 'title' => $rows[0]['title']];
 }
 
 function splitWorkshopRevision(array $state): string

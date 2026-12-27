@@ -271,6 +271,7 @@ try {
         $id = $task['id'];
         $status = $state['statuses'][$id] ?? 'open';
         $contentId = $state['links'][$id] ?? '';
+        $catalogTarget = $contentId === '' ? splitWorkshopTargetId($task, $state) : '';
         echo '<details class="workshop-task"><summary><span class="workshop-task-title"><strong>' . h($task['title'])
             . '</strong><small>' . h($task['location']) . ' · ' . h($task['kind']) . ' · ' . h($task['group'])
             . '</small></span><span class="workshop-badge workshop-badge--' . h($status) . '">'
@@ -284,6 +285,9 @@ try {
             echo '<p><a href="admin.php?bearbeiten=' . rawurlencode($contentId) . '">Zugeordneten Inhalt öffnen</a></p>';
         } elseif ($contentId !== '') {
             echo '<p role="alert">Der zugeordnete Inhalt ist nicht mehr verfügbar.</p>';
+        } elseif ($catalogTarget !== '') {
+            echo '<p>Katalogverweis: <a href="admin.php?bearbeiten=' . rawurlencode($catalogTarget)
+                . '">Vorhandenen Inhalt prüfen</a>. Die Zuordnung ist noch nicht redaktionell bestätigt.</p>';
         }
         echo '<form class="workshop-task-form" method="post"><input type="hidden" name="csrf" value="' . h(csrfToken()) . '">'
             . '<input type="hidden" name="action" value="task">'
@@ -297,7 +301,7 @@ try {
         }
         echo '</select></div><div><label for="content-' . h($id) . '">Inhalts-ID (optional)</label><input id="content-'
             . h($id) . '" name="content_id" maxlength="32" pattern="[a-f0-9]{32}" list="workshop-content-targets" value="'
-            . h($contentId) . '" placeholder="ID auswählen oder eintragen"></div>'
+            . h($contentId !== '' ? $contentId : $catalogTarget) . '" placeholder="ID auswählen oder eintragen"></div>'
             . '<button>Aufgabe speichern</button></form>'
             . '<p class="workshop-form-help">Bis zu 101 veröffentlichte Inhalte werden vorgeschlagen; '
             . 'andere vorhandene Inhalte können per ID zugeordnet werden. '
