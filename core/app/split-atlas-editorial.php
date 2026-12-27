@@ -58,11 +58,127 @@ function splitAtlasArticleHeadings(array $page): array
         static fn(array $block): bool => $block['kind'] === 'heading'));
 }
 
-function splitAtlasArticleJumpLinks(array $page): string
+/** Public-only supplementary image lane: explicit inline media and cover always win. */
+function splitAtlasSupplementalImages(array $media, array $inlineMedia, ?string $coverId): array
+{
+    $seenMedia = [];
+    $seenFiles = [];
+    foreach ($inlineMedia as $item) {
+        $seenMedia[$item['media_id']] = true;
+        $seenFiles[$item['file_id']] = true;
+    }
+    if ($coverId !== null) {
+        $seenMedia[$coverId] = true;
+        foreach ($media as $item) {
+            if ($item['media_id'] === $coverId) {
+                $seenFiles[$item['file_id']] = true;
+            }
+        }
+    }
+    $result = [];
+    foreach ($media as $item) {
+        if (isset($seenMedia[$item['media_id']]) || isset($seenFiles[$item['file_id']])) {
+            continue;
+        }
+        $seenMedia[$item['media_id']] = true;
+        $seenFiles[$item['file_id']] = true;
+        $result[] = $item;
+    }
+    return $result;
+}
+
+/** Only attachments already approved by splitPublishedMediaUsages enter this renderer. */
+function splitAtlasAttachmentGroups(array $attachments, bool $atlas = true): array
+{
+    $unique = [];
+    foreach ($attachments as $attachment) {
+        if (!in_array($attachment['mime_type'] ?? '', ['audio/mpeg', 'video/mp4', 'application/pdf'], true)
+            || !is_string($attachment['media_id'] ?? null) || !is_string($attachment['file_id'] ?? null)
+            || preg_match('/\A[a-f0-9]{32}\z/D', $attachment['media_id']) !== 1
+            || preg_match('/\A[a-f0-9]{64}\z/D', $attachment['file_id']) !== 1) {
+            continue;
+        }
+        $anchor = $attachment['block_id'] ?? '';
+        $attachment['block_id'] = is_string($anchor) && preg_match('/\Aabschnitt-[1-9][0-9]*\z/D', $anchor) === 1
+            ? $anchor : '';
+        $key = $attachment['file_id'];
+        // Explicit editorial placement wins if the same file is also attached without an anchor.
+        if (!isset($unique[$key]) || ($unique[$key]['block_id'] === '' && $attachment['block_id'] !== '')) {
+            $unique[$key] = $attachment;
+        }
+    }
+    $groups = [];
+    foreach ($unique as $attachment) {
+        $url = 'media.php?id=' . rawurlencode($attachment['media_id']) . '&amp;file=' . rawurlencode($attachment['file_id']);
+        $details = 'bilderbibliothek.php?id=' . rawurlencode($attachment['media_id']) . '&amp;file=' . rawurlencode($attachment['file_id']);
+        $title = is_string($attachment['title'] ?? null) && trim($attachment['title']) !== ''
+            ? trim($attachment['title']) : 'Mediendatei';
+        if (!$atlas) {
+            $player = '<figure><figcaption>' . h($title) . ' · <a href="' . $details
+                . '">Mediendetails und Quellenangaben</a></figcaption>';
+            $player .= match ($attachment['mime_type']) {
+                'audio/mpeg' => '<audio controls preload="none" src="' . $url . '">Audio wird nicht unterstützt.</audio>',
+                'video/mp4' => '<video controls playsinline preload="none" src="' . $url . '">Video wird nicht unterstützt.</video>',
+                default => '<a href="' . $url . '">PDF herunterladen</a>',
+            };
+            $groups[$attachment['block_id']][] = $player . '</figure>';
+            continue;
+        }
+        $typeLabel = match ($attachment['mime_type']) {
+            'audio/mpeg' => 'Audio',
+            'video/mp4' => 'Video',
+            default => 'PDF-Dokument',
+        };
+        $player = '<figure class="atlas-media-player"><figcaption><span class="atlas-media-kind">' . $typeLabel
+            . '</span><strong>' . h($title) . '</strong></figcaption>';
+        if ($attachment['mime_type'] === 'audio/mpeg') {
+            $player .= '<audio controls preload="none" aria-label="' . h('Audio: ' . $title)
+                . '" src="' . $url . '">Audio wird nicht unterstützt.</audio>';
+        } elseif ($attachment['mime_type'] === 'video/mp4') {
+            $player .= '<video controls playsinline preload="none" aria-label="' . h('Video: ' . $title)
+                . '" src="' . $url . '">Video wird nicht unterstützt.</video>';
+        }
+        $player .= '<div class="atlas-media-links"><a href="' . $url . '">'
+            . ($attachment['mime_type'] === 'application/pdf' ? 'PDF herunterladen' : 'Datei öffnen')
+            . '</a><a href="' . $details . '">Mediendetails und Quellenangaben</a></div></figure>';
+        $groups[$attachment['block_id']][] = $player;
+    }
+    return $groups;
+}
+
+function splitAtlasReadingImageRail(array $images): string
+{
+    if ($images === []) {
+        return '';
+    }
+    $html = '<details class="atlas-media-rail-detail" id="atlas-abbildungen" data-atlas-desktop-open>'
+        . '<summary><span>Weitere Abbildungen</span><span class="atlas-media-count">' . count($images)
+        . '</span></summary><div class="atlas-media-rail-images">';
+    foreach ($images as $image) {
+        $html .= splitRenderPublicMedia($image, compactCredit: true, readingImage: true);
+    }
+    return $html . '</div></details>';
+}
+
+function splitAtlasReadingAttachmentRail(array $players, string $sectionId): string
+{
+    if ($players === []) {
+        return '';
+    }
+    return '<section class="atlas-media-rail-attachments"' . ($sectionId !== '' ? ' id="' . h($sectionId) . '"' : '')
+        . ' aria-label="Ergänzende Medien"><h2>Audio, Video und Dokumente</h2>'
+        . '<p>Medien zum Beitrag direkt ansehen oder anhören.</p>' . implode('', $players) . '</section>';
+}
+
+function splitAtlasArticleJumpLinks(array $page, bool $hasImages = false, bool $hasAttachments = false): string
 {
     $count = count(splitAtlasArticleHeadings($page));
-    return '<nav class="atlas-article-jumps" aria-label="Inhaltsnavigation">' . ($count > 0 ? '<span>' . $count . ' Abschnitte</span>' : '')
-        . '<a href="#atlas-quellenlage">Quellenlage ansehen</a></nav>';
+    return '<nav class="atlas-article-jumps" aria-label="Inhaltsnavigation">'
+        . ($count >= 2 ? '<a href="#atlas-inhaltsverzeichnis">Inhaltsverzeichnis (' . $count . ' Abschnitte)</a>'
+            : ($count > 0 ? '<span>' . $count . ' Abschnitt</span>' : ''))
+        . '<a href="#atlas-quellenlage">Quellenlage ansehen</a>'
+        . ($hasImages ? '<a href="#atlas-abbildungen">Weitere Abbildungen</a>' : '')
+        . ($hasAttachments ? '<a href="#medienwiedergabe">Medien zum Beitrag</a>' : '') . '</nav>';
 }
 
 function splitAtlasArticleToc(array $page): string
@@ -78,7 +194,7 @@ function splitAtlasArticleToc(array $page): string
     return $html . '</ol></nav>';
 }
 
-function splitAtlasArticleContext(array $page, array $pages): string
+function splitAtlasArticleContext(array $page, array $pages, array $images = [], array $players = [], string $sectionId = ''): string
 {
     $lore = splitAtlasIsLore($page, $pages);
     $html = '<aside class="atlas-reading-context" id="atlas-quellenlage" aria-label="Einordnung und Quellen"><section class="atlas-context-card'
@@ -120,14 +236,23 @@ function splitAtlasArticleContext(array $page, array $pages): string
     } elseif (in_array($page['role_key'], ['post', 'place', 'chronology'], true)) {
         $html .= '<p class="atlas-context-note">Quellenangaben im Text beachten. Keine gesonderten bestätigten CMS-Quellenverknüpfungen hinterlegt.</p>';
     }
+    $html .= splitAtlasReadingImageRail($images) . splitAtlasReadingAttachmentRail($players, $sectionId)
+        . '<a class="atlas-back-to-article" href="#atlas-leseanfang">Zum Artikelanfang ↑</a>';
     return $html . '</aside>';
 }
 
-function splitAtlasStartReading(array $page): string
+function splitAtlasStartReading(array $page, array $images = []): string
 {
     $toc = splitAtlasArticleToc($page);
-    return '<div class="atlas-reading-grid' . ($toc === '' ? ' atlas-reading-no-toc' : '') . '">'
-        . $toc . '<div class="atlas-reading-body">';
+    $left = $toc === '' ? '' : '<aside class="atlas-reading-left" aria-label="Inhaltsnavigation und Abbildungen">'
+        . '<details class="atlas-media-rail-detail atlas-toc-detail" id="atlas-inhaltsverzeichnis" data-atlas-desktop-open>'
+        . '<summary><span>Inhaltsverzeichnis</span><span class="atlas-media-count">'
+        . count(splitAtlasArticleHeadings($page)) . '</span></summary>' . $toc . '</details>'
+        . splitAtlasReadingImageRail($images) . '</aside>';
+    return '<link rel="stylesheet" href="assets/atlas-reading-media.css">'
+        . '<script src="assets/atlas-reading-media.js" defer></script>'
+        . '<div class="atlas-reading-grid' . ($toc === '' ? ' atlas-reading-no-toc' : '') . '">'
+        . $left . '<div class="atlas-reading-body">';
 }
 
 /** A short visual selection is derived from the author's existing dated chronology list. */

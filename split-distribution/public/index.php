@@ -219,9 +219,21 @@ try {
                 . '<a href="' . splitAtlasHomeHref($languageQuery) . '">Startseite</a> / '
                 . splitAtlasBreadcrumb($page, $pages, $languageQuery) . '</nav>';
         }
+        $inlineMedia = splitInlineLegacyMedia(splitContentDatabase(), $site['site_id'], $page['body_json'],
+            $page['body_format'], $page['public_media']);
+        $bibliographyPage = ($page['page_layout']['type'] ?? '') === 'bibliografie';
+        $coverId = $themeId === 'heimatatlas' && ($bibliographyPage
+            || in_array($page['role_key'], ['post', 'place', 'chronology', 'chapter', 'source'], true))
+            ? ($page['public_media'][0]['media_id'] ?? null) : null;
+        $readingImages = $themeId === 'heimatatlas'
+            ? splitAtlasSupplementalImages($page['public_media'], $inlineMedia, $coverId) : [];
+        $hasReadingToc = $themeId === 'heimatatlas' && count(splitAtlasArticleHeadings($page)) >= 2;
+        $leftImages = $hasReadingToc ? $readingImages : [];
+        $rightImages = $hasReadingToc ? [] : $readingImages;
+        $attachmentGroups = splitAtlasAttachmentGroups($page['public_attachments'], $themeId === 'heimatatlas');
         echo '<article' . ($themeId === 'heimatatlas' ? ' class="atlas-article"' : '')
             . ' lang="' . h($page['language']) . '" dir="auto">'
-            . ($themeId === 'heimatatlas' ? splitAtlasStartReading($page) . '<header class="atlas-article-header"><p class="atlas-eyebrow">'
+            . ($themeId === 'heimatatlas' ? splitAtlasStartReading($page, $leftImages) . '<header class="atlas-article-header" id="atlas-leseanfang"><p class="atlas-eyebrow">'
                 . h(splitAtlasEditorialLabel($page, $pages)) . '</p>' : '')
             . '<h1>' . h($page['title']) . '</h1>';
         if ($themeId === 'heimatatlas' && $page['role_key'] === 'chronology' && $page['event_date'] !== '') {
@@ -244,10 +256,9 @@ try {
             echo '<p class="lead">' . h($layoutLead) . '</p>';
         }
         if ($themeId === 'heimatatlas') {
-            echo splitAtlasArticleJumpLinks($page) . '</header>';
+            echo splitAtlasArticleJumpLinks($page, $readingImages !== [], $attachmentGroups !== []) . '</header>';
         }
-        $inlineMedia = splitInlineLegacyMedia(splitContentDatabase(), $site['site_id'], $page['body_json'],
-            $page['body_format'], $page['public_media']);
+
         if (splitInlineGalleryItems($page['body_json'], $page['body_format'], $inlineMedia) !== []) {
             echo '<p><a href="gallery.php?seite=' . rawurlencode($page['slug']) . '">Bilder dieser Seite ansehen</a></p>';
         }
@@ -258,10 +269,7 @@ try {
             unset($inlineItem);
         }
         $inlineIds = array_fill_keys(array_column($inlineMedia, 'media_id'), true);
-        $coverId = null;
         $readingCover = '';
-        $readingImages = [];
-        $bibliographyPage = ($page['page_layout']['type'] ?? '') === 'bibliografie';
         if ($themeId === 'heimatatlas' && $bibliographyPage) {
             // Bibliographies are document indexes, not illustrated longreads.
             $coverId = $page['public_media'][0]['media_id'] ?? null;
@@ -273,7 +281,7 @@ try {
                 $readingCover = '<div class="atlas-reading-cover" id="atlas-title-image">'
                     . splitRenderPublicMedia($cover, compactCredit: true, readingImage: true) . '</div>';
                 foreach ($inlineMedia as &$inlineItem) {
-                    if ($inlineItem['media_id'] === $coverId) {
+                    if ($inlineItem['media_id'] === $coverId || $inlineItem['file_id'] === $cover['file_id']) {
                         $inlineItem['atlas_cover_shown'] = true;
                     }
                 }
@@ -286,7 +294,7 @@ try {
         foreach ($page['public_media'] as $media) {
             if ($media['media_id'] !== $coverId && !isset($inlineIds[$media['media_id']])) {
                 if ($themeId === 'heimatatlas') {
-                    $readingImages[] = splitRenderPublicMedia($media, readingImage: true);
+                    // Unplaced, rights-cleared images are rendered once in a supplementary rail.
                     continue;
                 }
                 echo splitRenderPublicMedia($media, readingImage: $themeId === 'heimatatlas')
@@ -295,24 +303,6 @@ try {
                      . '">Bilddetails und Quellenangaben</a></p>');
             }
         }
-        $attachmentGroups = [];
-        foreach ($page['public_attachments'] as $attachment) {
-            $url = 'media.php?id=' . rawurlencode($attachment['media_id']) . '&amp;file=' . rawurlencode($attachment['file_id']);
-            $player = '<figure><figcaption>' . h($attachment['title'] ?: 'Mediendatei') . ' · <a href="bilderbibliothek.php?id='
-                . rawurlencode($attachment['media_id']) . '&amp;file=' . rawurlencode($attachment['file_id'])
-                . '">Mediendetails und Quellenangaben</a></figcaption>';
-            if ($attachment['mime_type'] === 'audio/mpeg') {
-                $player .= '<audio controls preload="none" src="' . $url . '">Audio wird nicht unterstützt.</audio>';
-            } elseif ($attachment['mime_type'] === 'video/mp4') {
-                $player .= '<video controls playsinline preload="none" src="' . $url . '">Video wird nicht unterstützt.</video>';
-            } else {
-                $player .= '<a href="' . $url . '">PDF herunterladen</a>';
-            }
-            $player .= '</figure>';
-            $anchor = $attachment['block_id'] ?? '';
-            $attachmentGroups[is_string($anchor) && preg_match('/\Aabschnitt-[1-9][0-9]*\z/D', $anchor) === 1 ? $anchor : ''][] = $player;
-        }
-
         if ($themeId !== 'heimatatlas') {
             echo splitRenderPublicFields($page['public_fields']);
         }
@@ -348,14 +338,11 @@ try {
             }
         }
         echo $themeId === 'heimatatlas' ? '<div class="atlas-article-flow">' . $renderedBody . '</div>' : $renderedBody;
-        if ($remainingAttachments !== []) {
+        if ($themeId !== 'heimatatlas' && $remainingAttachments !== []) {
             echo '<section class="atlas-article-media"' . ($mediaSectionId !== '' ? ' id="' . $mediaSectionId . '"' : '')
                 . '><h2>Audio, Video und Dokumente</h2>' . implode('', $remainingAttachments) . '</section>';
         }
-        if ($readingImages !== []) {
-            echo '<section class="atlas-reading-gallery"><h2>Weitere Abbildungen</h2><div>'
-                . implode('', $readingImages) . '</div></section>';
-        }
+
         try {
             $workshopCatalog = splitWorkshopCatalog();
             if ($workshopCatalog !== null && $page['slug'] === $workshopCatalog['page_slug']
@@ -366,7 +353,7 @@ try {
             error_log('Workshop link unavailable: ' . $error->getMessage());
         }
         if ($themeId === 'heimatatlas') {
-            echo '</div>' . splitAtlasArticleContext($page, $pages) . '</div>';
+            echo '</div>' . splitAtlasArticleContext($page, $pages, $rightImages, $remainingAttachments, $mediaSectionId) . '</div>';
         } else {
             echo splitRenderPublicEvidence($page['public_evidence']);
         }

@@ -1088,3 +1088,13 @@ body.starter.design-heimatatlas .header{gap:clamp(.65rem,1.3vw,1.4rem);overflow:
 
 .design-heimatatlas .atlas-topics-workshop figure>.atlas-preview-image-link{display:grid;place-items:center;height:clamp(7.25rem,10vw,9rem);}
 .design-heimatatlas .atlas-topics-workshop svg{width:min(90%,12rem);height:80%;color:var(--pub-primary);opacity:.75;}
+
+/* Heimatatlas: native, contrast-aware scrolling; preserve keyboard/browser controls. */
+html:has(body.design-heimatatlas),body.design-heimatatlas{scrollbar-color:#506d55 #e9e1d4;scrollbar-width:auto;scrollbar-gutter:stable}
+html:has(body.design-heimatatlas)::-webkit-scrollbar{width:14px;height:14px}
+html:has(body.design-heimatatlas)::-webkit-scrollbar-track{background:#e9e1d4}
+html:has(body.design-heimatatlas)::-webkit-scrollbar-thumb{background:#506d55;border:3px solid #e9e1d4;border-radius:10px}
+html:has(body.design-heimatatlas)::-webkit-scrollbar-thumb:hover{background:#31583c}
+@media(prefers-reduced-motion:no-preference){html:has(body.design-heimatatlas){scroll-behavior:smooth}}
+@media(prefers-reduced-motion:reduce){html:has(body.design-heimatatlas){scroll-behavior:auto}}
+@media(forced-colors:active){html:has(body.design-heimatatlas),body.design-heimatatlas{scrollbar-color:auto}}
