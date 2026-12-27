@@ -131,7 +131,8 @@ try {
         $translations = splitPublishedTranslationLinks(splitContentDatabase(), $site['site_id'], $page, $translationPages);
     }
     $seoMetadata = null;
-    if (is_array($page) && !$unlisted && $themePreview === null) {
+    $filteredSeo = splitSeoRequestFiltered($_GET);
+    if (is_array($page) && !$unlisted && !$filteredSeo && $themePreview === null) {
         $publicBase = splitPublicBaseUrl();
         if ($publicBase !== null) {
             $seoMetadata = splitPublishedSeoMetadata($publicBase, $page);
@@ -139,15 +140,19 @@ try {
                 splitContentDatabase(), $site['site_id'], $publicBase, $page, $translationPages, $translations
             );
         }
-    } elseif ($page === null && $slug === null && $view === null && !$explicitLanguage && $themePreview === null) {
+    } elseif ($page === null && $slug === null && !$invalidAtlasOverview && !$filteredSeo && $themePreview === null) {
         $publicBase = splitPublicBaseUrl();
         if ($publicBase !== null) {
-            $seoMetadata = splitHomeSeoMetadata($publicBase, $site);
+            $seoMetadata = splitSeoLandingMetadata(
+                $publicBase, $site, $view, $language, $themeSettings['hero_intro'] ?? null
+            );
         }
     }
     splitSecurityHeaders();
-    if ($unlisted) {
+    if ($unlisted || $themePreview !== null) {
         header('X-Robots-Tag: noindex, nofollow');
+    } elseif ($filteredSeo || $invalidAtlasOverview) {
+        header('X-Robots-Tag: noindex, follow');
     }
     splitHtmlStart(
         $site,
@@ -156,9 +161,10 @@ try {
             'quellen' => 'Quellen', 'sammlungen' => 'Sammlungen', 'alle' => 'Alle Inhalte',
             default => 'Startseite',
         },
-        description: is_array($page) && is_string($page['summary']) ? $page['summary'] : null,
+        description: is_array($page) && is_string($page['summary']) ? $page['summary']
+            : ($seoMetadata['description'] ?? null),
         seoMetadata: $seoMetadata,
-        noindex: $unlisted
+        noindex: $unlisted || $themePreview !== null
     );
     echo splitPluginSlot($plugins, 'public.main.before');
     $languageQuery = $language === null
@@ -436,8 +442,7 @@ try {
     $footerLinks = $themeId === 'heimatatlas' ? (splitWebsiteElementsPublic()['footer_links'] ?? []) : [];
     $footerHrefs = array_column($footerLinks, 'href');
     try {
-        $contactDatabase = splitContactDatabase(false);
-        if (splitContactEnabled($contactDatabase, $site['site_id'])) {
+        if (splitContactPublicLinkAvailable($site['site_id'])) {
             if ($themeId !== 'heimatatlas') {
                 echo '<p><a href="contact.php">Kontakt</a></p>';
             } elseif (!in_array('contact.php', $footerHrefs, true)) {

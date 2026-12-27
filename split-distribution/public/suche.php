@@ -9,9 +9,11 @@ require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARAT
     . DIRECTORY_SEPARATOR . 'split-atlas-places.php';
 require_once dirname(__DIR__) . '/core/app/split-atlas-chronology.php';
 require_once dirname(__DIR__) . '/core/app/split-atlas-editorial.php';
+require_once dirname(__DIR__) . '/core/app/split-public-search.php';
 
 try {
     splitSecurityHeaders();
+    header('X-Robots-Tag: noindex, follow');
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
         http_response_code(405);
         header('Allow: GET');
@@ -72,11 +74,17 @@ try {
         'topic' => 'Themen',
         'source' => 'Quellen',
         'collection' => 'Bibliothek',
+        'reference' => 'Referenzen',
+        'chapter' => 'Kapitel',
+        'project' => 'Projekte',
+        'service' => 'Leistungen',
+        'category' => 'Kategorien',
+        'navigation' => 'Navigation',
     ];
     $types = ['all' => 'Alle Bereiche', 'places' => 'Orte und Gebäude', 'media' => 'Bilder und Medien'];
     foreach ($allPages as $item) {
         if ($item['role_key'] !== 'place') {
-            $types[$item['role_key']] ??= $roleLabels[$item['role_key']] ?? ucfirst($item['role_key']);
+            $types[$item['role_key']] ??= $roleLabels[$item['role_key']] ?? splitContentTypeLabel($item['role_key']);
         }
     }
     if (!isset($types[$type])) {
@@ -151,6 +159,7 @@ try {
             }
         }
     }
+    $results = splitRankPublicSearchResults($results, $search);
     $searchParams = ['q' => $search, 'typ' => $type, 'thema' => $topicId, 'von' => $from, 'bis' => $to];
     $number = (int) $page;
     $skip = ($number - 1) * 24;
@@ -161,8 +170,8 @@ try {
     }
 
     splitHtmlStart($site, 'Suche');
-    echo '<h1>Suche</h1><form class="public-search" method="get" role="search">'
-        . '<label for="q">Suchbegriff</label><input id="q" name="q" maxlength="128" value="' . h($search) . '">'
+    echo '<h1>Suche</h1><form class="public-search" method="get" role="search" aria-label="Erweiterte Suche">'
+        . '<label for="q">Suchbegriff</label><input type="search" id="q" name="q" maxlength="128" value="' . h($search) . '">'
         . '<label for="typ">Bereich</label><select id="typ" name="typ">';
     foreach ($types as $typeValue => $typeLabel) {
         echo '<option value="' . h($typeValue) . '"' . ($type === $typeValue ? ' selected' : '') . '>'
@@ -203,7 +212,7 @@ try {
                 continue;
             }
             $role = $item['role_key'] === 'place' || isset($placeIds[$item['content_id']])
-                ? 'Ort' : ($roleLabels[$item['role_key']] ?? ucfirst($item['role_key']));
+                ? 'Ort' : ($roleLabels[$item['role_key']] ?? splitContentTypeLabel($item['role_key']));
             if (in_array($item['role_key'], ['post', 'chronology'], true)) {
                 $role = splitAtlasEditorialLabel($item, $allPages);
             }
@@ -229,7 +238,11 @@ try {
         }
         echo '</nav>';
     }
-    splitHtmlEnd();
+    $theme = splitThemePreview()['id'] ?? splitThemeSelection();
+    $breadcrumb = $theme === 'heimatatlas'
+        ? '<nav class="atlas-breadcrumb" aria-label="Brotkrumennavigation"><a href="index.php">Startseite</a> / <span aria-current="page">Suche</span></nav>'
+        : '';
+    splitHtmlEnd(breadcrumb: $breadcrumb);
 } catch (Throwable $error) {
     splitHttpError($error);
 }

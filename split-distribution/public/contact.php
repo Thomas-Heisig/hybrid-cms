@@ -7,15 +7,29 @@ require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARAT
 try {
     splitSecurityHeaders(true);
     $site = splitSiteInstance();
-    $database = splitContactDatabase(false);
-    if ($database === null || !splitContactEnabled($database, $site['site_id'])) {
-        http_response_code(404);
-        exit('Das Kontaktformular ist nicht verfügbar.');
-    }
     $method = $_SERVER['REQUEST_METHOD'] ?? '';
     if (!in_array($method, ['GET', 'POST'], true)) {
         http_response_code(405);
         header('Allow: GET, POST');
+        exit;
+    }
+    $database = splitContactPublicDatabase($site['site_id']);
+    if ($database === null) {
+        if ($method === 'POST') {
+            http_response_code(403);
+            exit('Das Kontaktformular ist nicht verfügbar.');
+        }
+        splitHtmlStart($site, 'Kontakt');
+        echo '<h1>Kontakt</h1><p>Das Kontaktformular ist derzeit nicht verfügbar.</p>';
+        $contactHref = splitPublicLegalHref('contact');
+        if ($contactHref !== null) {
+            $email = splitPublicLegalEmail();
+            if ($email !== null) {
+                echo '<p>E-Mail: <a href="mailto:' . h($email) . '">' . h($email) . '</a></p>';
+            }
+            echo '<p><a href="' . h($contactHref) . '">Veröffentlichte Kontaktinformationen der Redaktion</a></p>';
+        }
+        splitHtmlEnd();
         exit;
     }
     $themePreview = splitThemePreview();

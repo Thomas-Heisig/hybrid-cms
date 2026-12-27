@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-runtime.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'contact-inbox.php';
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-public-legal.php';
 
 const SPLIT_CONTACT_MESSAGE_LIMIT = 500;
 const SPLIT_CONTACT_SITE_LIMIT = 60;
@@ -95,6 +96,23 @@ function splitContactEnabled(?PDO $database, string $siteId): bool
         throw new SplitRuntimeException('Die Kontakteinstellung ist ungültig.');
     }
     return (int) $value === 1;
+}
+
+/** Public access fails closed for submission but permits a published contact-information fallback. */
+function splitContactPublicDatabase(string $siteId): ?PDO
+{
+    try {
+        $database = splitContactDatabase(false);
+        return splitContactEnabled($database, $siteId) ? $database : null;
+    } catch (SplitRuntimeException | PDOException $error) {
+        error_log('Contact form unavailable: ' . $error->getMessage());
+        return null;
+    }
+}
+
+function splitContactPublicLinkAvailable(string $siteId): bool
+{
+    return splitContactPublicDatabase($siteId) !== null || splitPublicLegalHref('contact') !== null;
 }
 
 function splitContactSetEnabled(bool $enabled, bool $expected, string $actorId): void

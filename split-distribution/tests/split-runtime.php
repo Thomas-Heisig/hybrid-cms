@@ -12,6 +12,8 @@ if (($argv[1] ?? null) === '--attachment-child') {
     exit(0);
 }
 
+runCommand([PHP_BINARY, __DIR__ . '/split-public-search.php']);
+
 $temporaryRoot = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'hybrid-cms-split-runtime-' . bin2hex(random_bytes(8));
 $state = $temporaryRoot . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR . 'state';
 $siteConfig = $temporaryRoot . DIRECTORY_SEPARATOR . 'content-data' . DIRECTORY_SEPARATOR . 'site-config';
@@ -335,30 +337,44 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
         expect(str_contains(($http_response_header ?? [])[0] ?? '', '503'),
             'Eine ungültige öffentliche Basisadresse wurde für SEO-Daten akzeptiert.');
         $siteConfigData['public_base_url'] = 'https://example.test/unterseite/';
+        $siteConfigData['site_description'] = 'Geprüfte öffentliche Beschreibung.';
         file_put_contents($siteConfigFile, json_encode($siteConfigData, JSON_THROW_ON_ERROR));
         $metadataOptions = $publicOptions;
         $metadataOptions['http']['header'] = 'Host: attacker.invalid';
         $seoHome = file_get_contents($seoHomeUrl, false, stream_context_create($metadataOptions));
         expect(is_string($seoHome) && str_contains($seoHome, '<link rel="canonical" href="https://example.test/unterseite/">')
             && !str_contains($seoHome, 'attacker.invalid')
+            && str_contains($seoHome, '<meta name="description" content="Geprüfte öffentliche Beschreibung.">')
             && preg_match('~<script type="application/ld\+json">(.*?)</script>~s', $seoHome, $homeSeoJson) === 1,
             'Die Startseite enthält keine korrekten SEO-Daten.');
         $homeSeo = json_decode($homeSeoJson[1], true, 16, JSON_THROW_ON_ERROR);
         expect(($homeSeo['@type'] ?? null) === 'WebSite' && ($homeSeo['name'] ?? null) === 'Runtime Test'
             && ($homeSeo['url'] ?? null) === 'https://example.test/unterseite/',
             'Die strukturierten Daten der Startseite sind ungültig.');
-        foreach (['?sprache=de', '?ansicht=alle'] as $filteredQuery) {
+        $defaultHome = file_get_contents($seoHomeUrl . '?sprache=de', false, stream_context_create($publicOptions));
+        expect(is_string($defaultHome) && str_contains($defaultHome, 'rel="canonical" href="https://example.test/unterseite/"'),
+            'Die explizite Standardsprache erhielt keine kanonische Startseitenadresse.');
+        $overviewSeo = file_get_contents($seoHomeUrl . '?ansicht=alle&sprache=de', false, stream_context_create($metadataOptions));
+        expect(is_string($overviewSeo)
+            && str_contains($overviewSeo, 'rel="canonical" href="https://example.test/unterseite/index.php?ansicht=alle"')
+            && str_contains($overviewSeo, '<meta name="description"')
+            && str_contains($overviewSeo, '"@type":"CollectionPage"') && !str_contains($overviewSeo, 'attacker.invalid'),
+            'Die Übersichtsseite erhielt keine eigenständigen kanonischen Metadaten.');
+        foreach (['?q=test', '?ansicht=alle&q=test', '?ansicht=alle&page=2'] as $filteredQuery) {
             $filteredHome = file_get_contents($seoHomeUrl . $filteredQuery, false, stream_context_create($publicOptions));
             expect(is_string($filteredHome) && !str_contains($filteredHome, 'rel="canonical"')
-                && !str_contains($filteredHome, 'application/ld+json'),
-                'Eine gefilterte Ansicht erhielt die SEO-Daten der Startseite.');
+                && !str_contains($filteredHome, 'application/ld+json')
+                && stripos(implode("\n", $http_response_header ?? []), 'X-Robots-Tag: noindex, follow') !== false,
+                'Eine gefilterte Ansicht erhielt indexierbare SEO-Daten.');
         }
         $sitemap = file_get_contents($metadataUrl . '?document=sitemap', false, stream_context_create($metadataOptions));
         $sitemapHeaders = implode("\n", $http_response_header ?? []);
         expect(str_contains($sitemapHeaders, '200') && is_string($sitemap)
             && stripos($sitemapHeaders, 'application/xml') !== false
             && str_contains($sitemap, '<loc>https://example.test/unterseite/index.php?seite=testseite</loc>')
-            && str_contains($sitemap, '<loc>https://example.test/unterseite/suche.php</loc>')
+            && !str_contains($sitemap, 'suche.php')
+            && str_contains($sitemap, '<loc>https://example.test/unterseite/index.php?ansicht=alle</loc>')
+            && !str_contains($sitemap, 'ansicht=orte')
             && !str_contains($sitemap, 'redaktionsentwurf') && !str_contains($sitemap, 'attacker.invalid'),
             'Die Sitemap enthält falsche Adressen oder unveröffentlichte Inhalte.');
         $sitemapDocument = new DOMDocument();
@@ -2440,9 +2456,18 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
             'ignore_errors' => true, 'follow_location' => 0, 'timeout' => 5,
             'header' => 'Cookie: PHPSESSID=contacttest',
         ]];
-        file_get_contents($contactUrl, false, stream_context_create($contactPublicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '404'),
-            'Das deaktivierte Kontaktformular war öffentlich erreichbar.');
+        $contactFallback = file_get_contents($contactUrl, false, stream_context_create($contactPublicOptions));
+        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($contactFallback)
+            && str_contains($contactFallback, 'Das Kontaktformular ist derzeit nicht verfügbar')
+            && !str_contains($contactFallback, 'name="message"'),
+            'Die deaktivierte Kontaktseite zeigt kein sicheres Formular-Fallback.');
+        $disabledContactPost = $contactPublicOptions;
+        $disabledContactPost['http']['method'] = 'POST';
+        $disabledContactPost['http']['content'] = 'message=Test';
+        $disabledContactPost['http']['header'] .= "\r\nContent-Type: application/x-www-form-urlencoded";
+        file_get_contents($contactUrl, false, stream_context_create($disabledContactPost));
+        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
+            'Das deaktivierte Kontaktformular akzeptiert eine Nachricht.');
         $contactAdminOptions = ['http' => [
             'ignore_errors' => true, 'follow_location' => 0, 'timeout' => 5,
             'header' => 'Cookie: PHPSESSID=historytesteditor',
@@ -2528,9 +2553,11 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
             'Das Kontaktformular konnte nicht deaktiviert werden.');
         $contactPublicOptions['http']['method'] = 'GET';
         unset($contactPublicOptions['http']['content']);
-        file_get_contents($contactUrl, false, stream_context_create($contactPublicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '404'),
-            'Das deaktivierte Kontaktformular blieb erreichbar.');
+        $contactFallback = file_get_contents($contactUrl, false, stream_context_create($contactPublicOptions));
+        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($contactFallback)
+            && !str_contains($contactFallback, 'name="message"')
+            && str_contains($contactFallback, 'Das Kontaktformular ist derzeit nicht verfügbar'),
+            'Die deaktivierte Kontaktseite bietet kein sicheres Fallback.');
 
         $url = 'http://127.0.0.1:' . $port . '/admin.php?versionen=' . $versions[0]['content_id']
             . '&version_a=' . $versions[0]['version_id'] . '&version_b=' . $versions[1]['version_id'];
@@ -3917,6 +3944,48 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
         $ownHeaders = implode("\n", $http_response_header ?? []);
         expect(str_contains($ownHeaders, '303') && stripos($ownHeaders, 'Location: login.php?password=changed') !== false,
             'Die eigene Kennwortänderung erforderte keine erneute Anmeldung.');
+
+        // Isolated fixture: the fallback may expose only an explicitly published contact link.
+        $legalSite = $content->query('SELECT site_id FROM content_items LIMIT 1')->fetchColumn();
+        $nowLegal = gmdate('Y-m-d\TH:i:s\Z', time() - 10);
+        $legalItem = $content->prepare('INSERT INTO content_items (site_id, content_id, created_at) VALUES (?, ?, ?)');
+        $legalVersion = $content->prepare(
+            'INSERT INTO content_versions (site_id, version_id, content_id, version_no, role_key, template_key, title, '
+            . 'slug, language, body_format, body_json, metadata_json, lifecycle, schema_version, created_at) '
+            . "VALUES (?, ?, ?, 1, 'page', 'default', ?, ?, 'de', 'plain', ?, '{}', ?, 1, ?)"
+        );
+        $legalPublish = $content->prepare(
+            'INSERT INTO content_publications (site_id, content_id, version_id, published_at, route) VALUES (?, ?, ?, ?, ?)'
+        );
+        foreach ([
+            ['impressum', 'Impressum', "E-Mail: [redaktion@example.test](mailto:redaktion@example.test)\r\n\r\nWeitere Angaben", 'published'],
+            ['datenschutzerklaerung', 'Datenschutz', 'Test Datenschutz', 'published'],
+            ['kontakt', 'Privater Entwurf', 'E-Mail: [privat@example.test](mailto:privat@example.test)', 'draft'],
+        ] as [$legalSlug, $legalTitle, $legalBody, $legalStatus]) {
+            $legalId = bin2hex(random_bytes(16));
+            $legalVersionId = bin2hex(random_bytes(16));
+            $legalItem->execute([$legalSite, $legalId, $nowLegal]);
+            $legalVersion->execute([$legalSite, $legalVersionId, $legalId, $legalTitle, $legalSlug,
+                json_encode($legalBody, JSON_THROW_ON_ERROR), $legalStatus, $nowLegal]);
+            if ($legalStatus === 'published') {
+                $legalPublish->execute([$legalSite, $legalId, $legalVersionId, $nowLegal, '/' . $legalSlug]);
+            }
+        }
+        $legalFallback = file_get_contents($contactUrl, false, stream_context_create($contactPublicOptions));
+        expect(is_string($legalFallback) && str_contains($legalFallback, 'href="mailto:redaktion@example.test"')
+            && str_contains($legalFallback, 'href="index.php?seite=impressum"')
+            && !str_contains($legalFallback, 'privat@example.test') && !str_contains($legalFallback, 'name="message"'),
+            'Der sichere Kontaktfallback verbindet keine veröffentlichte Kontaktadresse.');
+        expect(is_string(file_get_contents('http://127.0.0.1:' . $port . '/index.php'))
+            && str_contains((string) file_get_contents('http://127.0.0.1:' . $port . '/index.php'), 'href="contact.php"'),
+            'Der veröffentlichte Kontaktfallback wird nicht verlinkt.');
+        $inboxDb = new PDO('sqlite:' . $inboxPath);
+        $inboxDb->exec('UPDATE workshop_settings SET enabled = 1');
+        $legalWorkshop = file_get_contents($publicWorkshop . '?aufgabe=aufgabe-zwei', false,
+            stream_context_create(['http' => ['timeout' => 5]]));
+        expect(is_string($legalWorkshop) && str_contains($legalWorkshop, 'href="index.php?seite=datenschutzerklaerung"')
+            && str_contains($legalWorkshop, 'Datenschutzerklärung zur Verarbeitung Ihrer Einsendung'),
+            'Der direkte Datenschutzhinweis fehlt im Werkstattformular.');
     } finally {
         proc_terminate($server);
         proc_close($server);

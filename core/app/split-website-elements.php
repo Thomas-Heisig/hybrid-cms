@@ -223,7 +223,7 @@ function splitWebsiteElementsPublic(): ?array
     if (in_array('route:contact', array_column(array_merge($elements['navigation'], $elements['footer_links']), 'target'), true)) {
         require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-contact.php';
         try {
-            if (splitContactEnabled(splitContactDatabase(false), $elements['site_id'])) {
+            if (splitContactPublicLinkAvailable($elements['site_id'])) {
                 $routes['route:contact'] = 'contact.php';
             }
         } catch (SplitRuntimeException | PDOException $error) {

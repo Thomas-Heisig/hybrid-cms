@@ -82,24 +82,71 @@ function splitPublishedSeoMetadata(string $base, array $page): array
     ];
 }
 
-function splitHomeSeoMetadata(string $base, array $site): array
+/** Canonical routes are based on configured HTTPS origin, never the incoming Host header. */
+function splitSeoLandingUrl(string $base, ?string $view, array $site, ?string $language): string
 {
-    $name = $site['site_name'] ?? null;
-    if (!is_string($name) || trim($name) === '') {
-        throw new SplitRuntimeException('Der Website-Name für die SEO-Daten ist ungültig.');
+    $params = $view === null ? [] : ['ansicht' => $view];
+    if ($language !== null && $language !== $site['language']) {
+        $params['sprache'] = $language;
+    }
+    return $params === [] ? $base : $base . 'index.php?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986);
+}
+
+function splitSeoLandingMetadata(string $base, array $site, ?string $view, ?string $language, ?string $introduction = null): array
+{
+    $name = $site['site_name'];
+    $labels = [
+        'orte' => ['Orte', 'Orte und Bauwerke entdecken'],
+        'chronik' => ['Chronik', 'Datierte Ereignisse in zeitlicher Folge'],
+        'themen' => ['Themen', 'Themen und zugehörige Inhalte entdecken'],
+        'beitraege' => ['Geschichten', 'Veröffentlichte Beiträge und Geschichten'],
+        'sagen' => ['Sagen und Märchen', 'Sagen, Märchen und Überlieferungen'],
+        'quellen' => ['Quellen', 'Quellen und Nachweise zu veröffentlichten Inhalten'],
+        'sammlungen' => ['Sammlungen', 'Thematisch zusammengestellte Inhalte'],
+        'alle' => ['Alle Inhalte', 'Übersicht der veröffentlichten Inhalte'],
+    ];
+    $description = $site['site_description'] ?? $introduction ?? '';
+    if (!is_string($description) || !mb_check_encoding($description, 'UTF-8')) {
+        $description = '';
+    }
+    $description = mb_strimwidth(trim(strip_tags($description)), 0, 320, '…', 'UTF-8');
+    $title = $name;
+    if ($view !== null) {
+        [$label, $description] = $labels[$view];
+        $title = $label . ' · ' . $name;
+        $description .= ' auf ' . $name . '.';
+    }
+    $url = splitSeoLandingUrl($base, $view, $site, $language);
+    $structured = [
+        '@context' => 'https://schema.org',
+        '@type' => $view === null ? 'WebSite' : 'CollectionPage',
+        'name' => $title,
+        'url' => $url,
+        'inLanguage' => $language ?? $site['language'],
+    ];
+    if ($description !== '') {
+        $structured['description'] = $description;
     }
     return [
-        'url' => $base,
-        'title' => $name,
-        'description' => '',
+        'url' => $url,
+        'title' => $title,
+        'description' => $description,
         'type' => 'website',
-        'json' => splitEncodeSeoJson([
-            '@context' => 'https://schema.org',
-            '@type' => 'WebSite',
-            'name' => $name,
-            'url' => $base,
-        ]),
+        'json' => splitEncodeSeoJson($structured),
     ];
+}
+
+function splitSeoRequestFiltered(array $parameters): bool
+{
+    // Query parameters other than route/language represent a filter, preview,
+    // pagination, or duplicate variant and must not become indexed URLs.
+    return array_diff(array_keys($parameters), ['seite', 'ansicht', 'sprache']) !== [];
+}
+
+
+function splitHomeSeoMetadata(string $base, array $site): array
+{
+    return splitSeoLandingMetadata($base, $site, null, null);
 }
 
 function splitEncodeSeoJson(array $structured): string
@@ -176,7 +223,7 @@ function splitSitemapXml(string $base): string
 {
     $now = gmdate('Y-m-d\TH:i:s\Z');
     $query = splitContentDatabase()->prepare(
-        'SELECT v.slug FROM content_publications p '
+        'SELECT v.slug, v.role_key FROM content_publications p '
         . 'JOIN content_versions v ON v.site_id = p.site_id AND v.version_id = p.version_id '
         . 'AND v.content_id = p.content_id '
         . 'JOIN content_items i ON i.site_id = p.site_id AND i.content_id = p.content_id AND i.deleted_at IS NULL '
@@ -195,17 +242,28 @@ function splitSitemapXml(string $base): string
     );
     $query->execute(['site' => splitSiteConfig()['site_id'], 'now' => $now, 'expiry' => $now,
         'inner_now' => $now, 'inner_expiry' => $now]);
-    $locations = [$base => true, $base . 'suche.php' => true];
+    $locations = [$base => true];
+    $roles = [];
     $count = 0;
-    while (($slug = $query->fetchColumn()) !== false) {
+    while (($row = $query->fetch(PDO::FETCH_ASSOC)) !== false) {
+        $slug = $row['slug'];
+        $roles[$row['role_key']] = true;
         $count++;
-        if ($count > 49998) {
+        if ($count > 49999) {
             throw new SplitRuntimeException('Die Sitemap überschreitet das URL-Limit.');
         }
         if (!is_string($slug) || preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D', $slug) !== 1) {
             throw new SplitRuntimeException('Eine veröffentlichte Inhaltsadresse ist für die Sitemap ungültig.');
         }
         $locations[$base . 'index.php?seite=' . rawurlencode($slug)] = true;
+    }
+    foreach (splitPublicOverviewTypes() as $view => $role) {
+        if (($role === '' && $count > 0) || isset($roles[$role])) {
+            $locations[splitSeoLandingUrl($base, $view, splitSiteConfig(), null)] = true;
+        }
+    }
+    if (count($locations) > 50000) {
+        throw new SplitRuntimeException('Die Sitemap überschreitet das URL-Limit.');
     }
     $xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
         . "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";

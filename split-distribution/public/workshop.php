@@ -5,6 +5,8 @@ require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARAT
     . DIRECTORY_SEPARATOR . 'split-runtime.php';
 require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'app'
     . DIRECTORY_SEPARATOR . 'split-workshop-inbox.php';
+require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'app'
+    . DIRECTORY_SEPARATOR . 'split-public-legal.php';
 
 function renderWorkshopRouteActions(array $task, string $region): string
 {
@@ -257,6 +259,8 @@ try {
                     . '<label>Öffentlicher Urhebername (bei Namensnennung)<input name="credit_name" maxlength="80"></label>'
                     . '<label class="workshop-consent"><input type="checkbox" name="publication_permission" value="1"> Optional: Ich bin zur Freigabe berechtigt und gestatte die unentgeltliche, nicht ausschließliche Nutzung auf dieser Website einschließlich üblicher redaktioneller Bearbeitung. Mein Urheberrecht und Rechte Dritter bleiben unberührt.</label></fieldset>'
                     . '<label class="workshop-consent"><input type="checkbox" name="consent" value="1" required> Ich übermittle die Angaben zur privaten redaktionellen Prüfung.</label>'
+                    . (($privacyHref = splitPublicLegalHref('privacy')) === null ? ''
+                        : '<p><a href="' . h($privacyHref) . '">Datenschutzerklärung zur Verarbeitung Ihrer Einsendung</a></p>')
                     . '<button type="submit">An die Redaktion senden</button>'
                     . '<p class="workshop-private-note">Einsendungen werden privat redaktionell geprüft. Sie werden nicht automatisch veröffentlicht.</p></form>';
             }
