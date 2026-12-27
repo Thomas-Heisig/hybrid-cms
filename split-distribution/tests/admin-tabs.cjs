@@ -53,7 +53,7 @@ function panel(label, active = false) {
   return element;
 }
 
-function setup(complexList = false, hash = '', pageSize = '') {
+function setup(complexList = false, hash = '', pageSize = '', serverPaginated = false, itemCount = 12) {
   const first = panel('Grunddaten', true);
   const second = panel('Inhalt');
   const field = new Element('input');
@@ -65,7 +65,8 @@ function setup(complexList = false, hash = '', pageSize = '') {
 
   const container = new Element('ul');
   container.dataset.cmsPageSize = pageSize;
-  const items = Array.from({ length: 12 }, (_, i) => new Element('li', `Eintrag ${i + 1}`));
+  if (serverPaginated) container.dataset.cmsServerPaginated = '';
+  const items = Array.from({ length: itemCount }, (_, i) => new Element('li', `Eintrag ${i + 1}`));
   if (complexList) {
     items[0].querySelectorAll = (selector) => selector === 'input:not([type="hidden"]), textarea, select'
       ? [new Element('input'), new Element('input'), new Element('input')] : [];
@@ -159,4 +160,15 @@ test('configured page size and reordered rows remain consistent across pages', (
   controls.children[3].dispatch('click');
   assert.equal(items[4].hidden, false);
   assert.equal(items[5].hidden, true);
+});
+
+
+test('server-paginated contents keep all 50 results visible without duplicate controls', () => {
+  const { items, container, controls } = setup(false, '', '', true, 50);
+  assert.equal(items.filter((item) => !item.hidden).length, 50);
+  assert.equal(controls, container);
+  const admin = fs.readFileSync(path.join(__dirname, '..', 'public', 'admin.php'), 'utf8');
+  const review = fs.readFileSync(path.join(__dirname, '..', 'public', 'admin-review.php'), 'utf8');
+  assert.match(admin, /<ul class="content-list" data-cms-server-paginated>/);
+  assert.match(review, /<ul class="content-list" data-cms-server-paginated>/);
 });

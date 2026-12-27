@@ -632,7 +632,7 @@ try {
         . '<section class="editor-overview" aria-label="Editorübersicht">'
         . '<article><span>Gefundene Inhalte</span><strong>' . $listing['total'] . '</strong></article>'
         . '<article><span>Aktuelle Seite</span><strong>' . $listing['page'] . ' / ' . $listing['pages'] . '</strong></article>'
-        . '<article><span>Einträge pro Seite</span><strong>50</strong></article>'
+        . '<article><span>Einträge auf dieser Seite</span><strong>' . count($items) . ' / ' . SPLIT_CONTENT_PAGE_SIZE . '</strong></article>'
         . '<article><span>Ansicht</span><strong>Inhalte</strong></article>'
         . '</section>';
     if ($pluginWarning !== '') {
@@ -1409,11 +1409,11 @@ try {
             . h(splitContentTypeLabel($role)) . '</option>';
     }
     echo '</select>'
-        . '<button type="submit">Suchen</button></form><p>' . $listing['total'] . ' Treffer</p>';
+        . '<button type="submit">Suchen</button></form><p>' . $listing['total'] . ' Treffer · ' . count($items) . ' Einträge auf dieser Seite</p>';
     if ($items === []) {
         echo '<p>Keine Inhalte auf dieser Seite gefunden.</p>';
     } else {
-        echo '<ul class="content-list">';
+        echo '<ul class="content-list" data-cms-server-paginated>';
         foreach ($items as $item) {
             echo '<li><article><h3>' . h($item['title']) . '</h3><p>'
                 . h($item['slug']) . ' · ' . h(splitContentTypeLabel($item['role_key']))

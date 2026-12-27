@@ -284,6 +284,8 @@
 
   const listGroups = [];
   document.querySelectorAll('[data-cms-paginate], .cms-main ul.content-list').forEach((container) => {
+    // Server already selected the page; never hide a second subset in the browser.
+    if (container.dataset.cmsServerPaginated !== undefined) return;
     let items = Array.from(container.children);
     const configuredSize = Number(container.dataset.cmsPageSize);
     const pageSize = Number.isInteger(configuredSize) && configuredSize > 0 ? configuredSize

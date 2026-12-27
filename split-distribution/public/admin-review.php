@@ -91,7 +91,7 @@ try {
     if ($list['items'] === []) {
         echo '<p>Keine passenden Inhalte gefunden.</p>';
     } else {
-        echo '<ul class="content-list">';
+        echo '<ul class="content-list" data-cms-server-paginated>';
         foreach ($list['items'] as $item) {
             echo '<li><article><h2>' . h($item['title']) . '</h2><p>'
                 . h($item['slug']) . ' · Fassung ' . (int) $item['version_no']

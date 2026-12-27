@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+const SPLIT_CONTENT_PAGE_SIZE = 50;
+
 function splitListContent(PDO $database, string $siteId, string $search, int $page, string $role = ''): array
 {
     if (strlen($search) > 128 || !mb_check_encoding($search, 'UTF-8') || $page < 1 || $page > 1000000
@@ -36,8 +38,8 @@ function splitListContent(PDO $database, string $siteId, string $search, int $pa
     foreach ($parameters as $key => $value) {
         $query->bindValue(':' . $key, $value, PDO::PARAM_STR);
     }
-    $query->bindValue(':limit', 50, PDO::PARAM_INT);
-    $query->bindValue(':offset', ($page - 1) * 50, PDO::PARAM_INT);
+    $query->bindValue(':limit', SPLIT_CONTENT_PAGE_SIZE, PDO::PARAM_INT);
+    $query->bindValue(':offset', ($page - 1) * SPLIT_CONTENT_PAGE_SIZE, PDO::PARAM_INT);
     $query->execute();
-    return ['items' => $query->fetchAll(), 'total' => $total, 'page' => $page, 'pages' => max(1, (int) ceil($total / 50))];
+    return ['items' => $query->fetchAll(), 'total' => $total, 'page' => $page, 'pages' => max(1, (int) ceil($total / SPLIT_CONTENT_PAGE_SIZE))];
 }
