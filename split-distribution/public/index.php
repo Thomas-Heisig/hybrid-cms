@@ -262,7 +262,12 @@ try {
         $coverId = null;
         $readingCover = '';
         $readingImages = [];
-        if ($themeId === 'heimatatlas' && in_array($page['role_key'], ['post', 'place', 'chronology', 'chapter', 'source'], true)) {
+        $bibliographyPage = ($page['page_layout']['type'] ?? '') === 'bibliografie';
+        if ($themeId === 'heimatatlas' && $bibliographyPage) {
+            // Bibliographies are document indexes, not illustrated longreads.
+            $coverId = $page['public_media'][0]['media_id'] ?? null;
+        }
+        if ($themeId === 'heimatatlas' && !$bibliographyPage && in_array($page['role_key'], ['post', 'place', 'chronology', 'chapter', 'source'], true)) {
             $cover = $page['public_media'][0] ?? null;
             if (is_array($cover)) {
                 $coverId = $cover['media_id'];
@@ -556,6 +561,10 @@ function splitRenderAtlasOverview(string $view, array $pages, ?string $language)
 {
     if ($view === 'quellen' && ($_GET['darstellung'] ?? '') === 'nachweise') {
         splitRenderAtlasSourceReferences($pages, $language);
+        return;
+    }
+    if ($view === 'quellen') {
+        splitRenderAtlasSourcesLanding($pages, $language);
         return;
     }
     $settings = splitThemeEffectiveSettings('heimatatlas');

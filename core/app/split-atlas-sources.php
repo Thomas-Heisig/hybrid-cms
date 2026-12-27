@@ -64,6 +64,85 @@ function splitRenderAtlasSourceDirectory(array $pages, array $languageParams, st
     echo '</div></section>';
 }
 
+function splitRenderAtlasSourcesLanding(array $pages, ?string $language): void
+{
+    $query = trim($_GET['q'] ?? '');
+    $topic = $_GET['thema'] ?? '';
+    $languageParams = $language !== null || array_key_exists('sprache', $_GET) ? ['sprache' => $language ?? ''] : [];
+    $groups = [];
+    $count = 0;
+    $topics = [];
+    foreach ($pages as $source) {
+        if ($source['role_key'] === 'topic') {
+            $topics[$source['content_id']] = $source['title'];
+        }
+        if ($source['role_key'] !== 'source' || ($topic !== '' && !in_array($topic, $source['topic_ids'], true))) {
+            continue;
+        }
+        $provider = splitAtlasSourceField($source, 'source_provider') ?: 'Weitere Literatur und Sammlungen';
+        $text = $source['title'] . ' ' . ($source['summary'] ?? '') . ' ' . $provider . ' ' . splitAtlasSourceOriginalUrl($source);
+        if ($query !== '' && mb_stripos($text, $query, 0, 'UTF-8') === false) {
+            continue;
+        }
+        $groups[$provider][] = $source;
+        $count++;
+    }
+    ksort($groups, SORT_NATURAL | SORT_FLAG_CASE);
+    echo '<section class="atlas-source-landing"><header class="atlas-catalog-hero"><p class="atlas-eyebrow">Wissen und Herkunft</p>'
+        . '<h1>Quellen und Belege</h1><p class="atlas-listing-intro">Originale entdecken, historische Aussagen nachvollziehen und '
+        . 'die Menschen hinter den Sammlungen kennenlernen.</p></header><nav class="atlas-source-entrypoints" aria-label="Quellenbereiche">';
+    $links = [
+        ['index.php?' . http_build_query(['ansicht' => 'quellen', 'darstellung' => 'nachweise'] + $languageParams), 'Nachweise', 'Welcher Beitrag verweist auf welche Quelle?'],
+        ['bilderbibliothek.php', 'Bild- und Medienarchiv', 'Originalbilder, Ton, Video und Bildrechte.'],
+        ['index.php?' . http_build_query(['ansicht' => 'sammlungen'] + $languageParams), 'Sammlungen', 'Zusammenhängende historische Bestände erkunden.'],
+    ];
+    foreach ($pages as $source) {
+        if ($source['role_key'] === 'source' && ($source['page_layout']['type'] ?? '') === 'bibliografie') {
+            $href = 'index.php?' . http_build_query(['seite' => $source['slug']] + $languageParams);
+            echo '<a class="atlas-bibliography-entry" href="' . h($href) . '"><svg viewBox="0 0 120 78" aria-hidden="true">'
+                . '<path d="M60 18C45 7 28 8 11 15v49c17-7 34-8 49 1c15-9 32-8 49-1V15c-17-7-34-8-49 3z" fill="#e9ddc9" stroke="currentColor" stroke-width="2"/>'
+                . '<path d="M60 18v47M20 24c12-4 23-3 32 2M20 33c12-4 23-3 32 2M20 42c12-4 23-3 32 2M68 26c10-5 21-6 33-2M68 35c10-5 21-6 33-2M68 44c10-5 21-6 33-2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>'
+                . '</svg><strong>' . h($source['title']) . '</strong><span>Literatur nach Autorinnen und Autoren erkunden.</span></a>';
+            break;
+        }
+    }
+    foreach ($links as [$href, $label, $description]) {
+        echo '<a href="' . h($href) . '"><strong>' . h($label) . '</strong><span>' . h($description) . '</span></a>';
+    }
+    echo '</nav><form class="atlas-source-search" method="get" action="index.php"><input type="hidden" name="ansicht" value="quellen">';
+    if ($languageParams !== []) { echo '<input type="hidden" name="sprache" value="' . h($languageParams['sprache']) . '">'; }
+    echo '<label>Quellen suchen <input type="search" name="q" maxlength="128" value="' . h($query) . '"></label>';
+    if ($topic !== '') {
+        echo '<input type="hidden" name="thema" value="' . h($topic) . '">';
+    }
+    echo '<button>Finden</button></form><h2>Quellengeber und Bestände <small>' . $count . ' Quellen</small></h2>';
+    if ($groups === []) {
+        echo '<p>Keine passenden Quellen gefunden.</p></section>';
+        return;
+    }
+    echo '<div class="atlas-source-groups">';
+    foreach ($groups as $provider => $entries) {
+        usort($entries, static fn(array $a, array $b): int => strnatcasecmp($a['title'], $b['title']));
+        echo '<details class="atlas-source-group"' . (count($entries) <= 2 || $query !== '' ? ' open' : '') . '><summary>'
+            . '<strong>' . h($provider) . '</strong><span>' . count($entries) . (count($entries) === 1 ? ' Quelle' : ' Quellen')
+            . '</span></summary><ul>';
+        foreach ($entries as $source) {
+            $url = splitAtlasSourceOriginalUrl($source);
+            $href = 'index.php?' . http_build_query(['seite' => $source['slug']] + $languageParams, '', '&', PHP_QUERY_RFC3986);
+            echo '<li><a href="' . h($href) . '">' . h($source['title']) . '</a>';
+            if ($url !== '') {
+                echo ' <a class="atlas-source-original" href="' . h($url) . '" rel="noopener noreferrer">Originalquelle</a>';
+            }
+            if (($source['summary'] ?? '') !== '') { echo '<p>' . h($source['summary']) . '</p>'; }
+            $status = splitAtlasSourceField($source, 'source_status');
+            if ($status !== '') { echo '<small>' . h($status) . '</small>'; }
+            echo '</li>';
+        }
+        echo '</ul></details>';
+    }
+    echo '</div></section>';
+}
+
 /** Existing public cites relations are useful references, not verified evidence. */
 function splitAtlasAdditionalCitations(array $pages): array
 {
