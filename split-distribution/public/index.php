@@ -225,8 +225,9 @@ try {
             }
             echo '</ul></nav>';
         }
-        if (is_string($page['summary']) && $page['summary'] !== '') {
-            echo '<p class="lead">' . h($page['summary']) . '</p>';
+        $layoutLead = splitContentLayoutLead($page['summary'], $page['page_layout']);
+        if ($layoutLead !== '') {
+            echo '<p class="lead">' . h($layoutLead) . '</p>';
         }
         $inlineMedia = splitInlineLegacyMedia(splitContentDatabase(), $site['site_id'], $page['body_json'],
             $page['body_format'], $page['public_media']);
@@ -252,7 +253,7 @@ try {
             echo '</figure>';
         }
         echo splitRenderPublicFields($page['public_fields']);
-        echo splitRenderBody($page['body_json'], $page['body_format'], $inlineMedia);
+        echo splitRenderContentLayoutBody($page['body_json'], $page['body_format'], $page['page_layout'], $inlineMedia);
         try {
             $workshopCatalog = splitWorkshopCatalog();
             if ($workshopCatalog !== null && $page['slug'] === $workshopCatalog['page_slug']

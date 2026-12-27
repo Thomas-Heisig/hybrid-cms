@@ -5,6 +5,7 @@ require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/split-themes.php';
 require_once __DIR__ . '/split-media-metadata.php';
 require_once __DIR__ . '/split-content-types.php';
+require_once __DIR__ . '/split-content-layout.php';
 
 const SPLIT_PUBLIC_MEDIA_LIMIT = 20971520;
 
@@ -316,6 +317,7 @@ SQL;
         }
         $page['event_date'] = $metadata->chronology_event_date ?? '';
         $page['topic_ids'] = splitContentTopicIds($database, $siteId, $page['content_id'], $page['metadata_json']);
+        $page['page_layout'] = splitContentLayoutPublic($page['metadata_json']);
         unset($page['metadata_json']);
     }
     unset($page);
@@ -2667,7 +2669,7 @@ function splitPublishDraft(string $contentId, string $userId, int $expectedVersi
             'route' => '/' . $latest['slug'],
         ]);
         splitCopyContentFieldValues($database, $siteId, $latest['version_id'], $versionId);
-        splitCopyContentMediaUsages($database, $siteId, $contentId, $latest['version_id'], $versionId);
+        splitCopyContentMediaUsagesExactly($database, $siteId, $contentId, $latest['version_id'], $versionId);
         $database->commit();
     } catch (Throwable $exception) {
         if ($database->inTransaction()) {

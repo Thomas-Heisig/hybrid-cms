@@ -15,7 +15,7 @@ function splitCompareContentVersions(
         }
     }
     $query = $database->prepare(
-        'SELECT v.version_no, v.title, v.slug, v.summary, v.role_key, v.language, v.body_format, v.body_json '
+        'SELECT v.version_no, v.title, v.slug, v.summary, v.role_key, v.language, v.body_format, v.body_json, v.metadata_json '
         . 'FROM content_versions v JOIN content_items i ON i.site_id = v.site_id AND i.content_id = v.content_id '
         . 'WHERE v.site_id = :site_id AND v.content_id = :content_id AND v.version_id = :version_id '
         . 'AND i.deleted_at IS NULL'
@@ -44,6 +44,13 @@ function splitCompareContentVersions(
         if ($before !== $after) {
             $changes[] = ['label' => $label, 'before' => $before, 'after' => $after];
         }
+    }
+    $layoutBefore = splitContentLayoutPublic($versions[0]['metadata_json']);
+    $layoutAfter = splitContentLayoutPublic($versions[1]['metadata_json']);
+    if ($layoutBefore !== $layoutAfter) {
+        $changes[] = ['label' => 'Seitendarstellung',
+            'before' => json_encode($layoutBefore, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR),
+            'after' => json_encode($layoutAfter, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR)];
     }
     $fieldQuery = $database->prepare(
         'SELECT f.field_key, f.value_json, f.value_status, f.source_content_id, d.label, d.sensitive '

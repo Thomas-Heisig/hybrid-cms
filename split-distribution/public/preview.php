@@ -26,7 +26,7 @@ try {
         exit('Die Fassung wurde nicht gefunden.');
     }
     $query = splitContentDatabase()->prepare(
-        'SELECT v.title, v.summary, v.body_json, v.body_format, v.role_key, v.version_no, v.lifecycle '
+        'SELECT v.title, v.summary, v.body_json, v.body_format, v.role_key, v.version_no, v.lifecycle, v.metadata_json '
         . 'FROM content_versions v JOIN content_items i ON i.site_id = v.site_id AND i.content_id = v.content_id '
         . 'WHERE v.site_id = :site AND v.content_id = :content AND v.version_id = :version AND i.deleted_at IS NULL'
     );
@@ -58,9 +58,11 @@ try {
         echo '<p><a href="admin.php?bearbeiten=' . rawurlencode($contentId) . '">Zur Bearbeitung</a> · '
             . '<a href="admin.php?versionen=' . rawurlencode($contentId) . '">Zum Fassungsverlauf</a></p>';
     }
-    echo '<article><h1>' . h($version['title']) . '</h1>';
-    if (is_string($version['summary']) && $version['summary'] !== '') {
-        echo '<p class="lead">' . h($version['summary']) . '</p>';
+    $layout = splitContentLayoutPublic($version['metadata_json']);
+    echo '<article data-content-layout="' . h($layout['type'] ?? 'standard') . '"><h1>' . h($version['title']) . '</h1>';
+    $layoutLead = splitContentLayoutLead($version['summary'], $layout);
+    if ($layoutLead !== '') {
+        echo '<p class="lead">' . h($layoutLead) . '</p>';
     }
     $previewMedia = [];
     $previewUrls = [];
@@ -97,7 +99,7 @@ try {
             ? '<p role="status">Verknüpfte Originalmedien sind für den lesenden Prüfzugang nicht verfügbar.</p>'
             : '<p role="status">Nicht alle verknüpften Medien sind für die öffentliche Ausgabe freigegeben oder verfügbar.</p>';
     }
-    echo splitRenderPublicFields($fields) . splitRenderBody($version['body_json'], $version['body_format'], $inlineMedia)
+    echo splitRenderPublicFields($fields) . splitRenderContentLayoutBody($version['body_json'], $version['body_format'], $layout, $inlineMedia)
         . splitRenderPublicEvidence($evidence) . '</article>';
     splitHtmlEnd();
 } catch (Throwable $error) {

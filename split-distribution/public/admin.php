@@ -295,6 +295,16 @@ try {
                 splitChangeDraftLanguage($contentId, (int) $versionNo, $language, $user['user_id']);
                 redirect('admin.php?bearbeiten=' . rawurlencode($contentId) . '&language=changed#editor');
             }
+            if ($action === 'save-page-layout') {
+                $contentId = $_POST['content_id'] ?? null;
+                $versionNo = filter_var($_POST['version_no'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+                $layoutInput = $_POST['layout'] ?? null;
+                if (!is_string($contentId) || $versionNo === false || !is_array($layoutInput)) {
+                    throw new InvalidArgumentException('Inhaltskennung, Fassung oder Darstellung ist ungültig.');
+                }
+                splitSaveContentLayoutDraft($contentId, (int) $versionNo, $layoutInput, $user['user_id']);
+                redirect('admin.php?bearbeiten=' . rawurlencode($contentId) . '&layout=changed#page-layout');
+            }
             if ($action === 'save-draft') {
                 $contentId = $_POST['content_id'] ?? null;
                 $versionNo = filter_var(
@@ -1011,6 +1021,9 @@ try {
         }
         echo '</select><button type="submit">Typ als Entwurf ändern</button>'
             . '<p>Bitte zuerst Änderungen im Editor speichern. Die bisherige Fassung bleibt erhalten.</p></form>';
+        if (in_array($editing['lifecycle'], ['draft', 'published'], true)) {
+            echo splitContentLayoutForm($editing, ($_GET['layout'] ?? null) === 'changed');
+        }
         if ($editing['lifecycle'] === 'draft') {
             echo '<form method="post" action="admin.php?bearbeiten=' . rawurlencode($editing['content_id'])
                 . '#editor" data-confirm="Nicht gespeicherte Änderungen gehen verloren. Sprache ändern?">'

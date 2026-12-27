@@ -36,6 +36,7 @@ jobs:
         run: |
           php tests/plugin-catalog-portability.php
           php tests/content-types.php
+          php tests/content-layout.php
           php tests/import-legacy-content.php
           php tests/legacy-merge.php
       - name: Test verified backup and restore

@@ -13,6 +13,10 @@ Kompatibilitätsdokumentation bestehen.
   Inhaltstyp sowie getrennte Arbeits- und Veröffentlichungsfassungen.
   Änderungen an einem Entwurf verändern den öffentlichen Inhalt nicht.
   Frühere Fassungen bleiben nachvollziehbar.
+- **Seitendarstellung:** [Layout einer Inhaltsfassung](../features/content-layout.md)
+  bearbeiten, einschließlich Leseseite, Übersicht und Bibliografie mit Suche
+  und Buchstabenregister. Unbekannte ältere Layoutwerte bleiben erhalten;
+  Gestaltung ändert weder Rolle noch globales Theme und wird mit der Fassung versioniert.
 - **Verknüpfungen:** Themenzugehörigkeit, verwandte Inhalte und Quellen
   als Beziehungen zu konkreten CMS-Inhalten erfassen; bisherige native
   Typen `belongsTo`, `relatedTo` und `cites` behalten ihre Bedeutung.

@@ -14,6 +14,7 @@ bleiben kompatibel und werden erst nach bewiesener Übernahme abgelöst.
 - [x] Strikter Git-Dateiabgleich einschließlich expliziter Site-Adapter und regressionsgeprüfter Katalog-Manifeste; Programm-ZIP aus exakt festgelegter öffentlicher Core-Quelle mit Positivliste und geprüftem Archivmanifest.
 - [x] Isolierte Split-Tests auf Linux und Windows; Redaktion, Medien, Sicherung, Themes und OAuth/MCP mit Rollen und Widerruf.
 - [x] Heimatatlas-Template mit redaktioneller Navigation, historischer Zeitreise und belegbezogenen Übersichten.
+- [x] Versionsgebundene Inhaltsdarstellung im gemeinsamen Editor: Standard, Leseseite, Übersicht und Bibliografie mit optionalem Register/Suche; historische Layoutwerte und exakte Medienverwendungen bleiben erhalten.
 - [ ] Legacy-Distribution vollständig auf den Split-Core umstellen und die bisherige JSON-/MariaDB-Speicherwahl migrationssicher übertragen.
 - [ ] Split-kompatiblen, reproduzierbaren Produktions-Export und verifizierte Core-Release-/Rollback-Pakete mit einfacher Aktualisierung anbieten; derzeit frischer geprüfter Instanzaufbau und Programm-ZIP ohne Inplace-Aktualisierung.
 - [ ] Große Bestandssicherungen in eine vorhandene Instanz ausschließlich nach externer verifizierter Rücksicherung und transaktionalem Umschaltverfahren zurückspielen; privaten Betriebszustand getrennt halten.
