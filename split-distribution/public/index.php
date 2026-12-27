@@ -821,7 +821,7 @@ function splitRenderAtlasOverview(string $view, array $pages, ?string $language)
     echo '</section>';
 }
 
-function splitRenderAtlasIllustration(string $value, array $pages, ?string $href = null): string
+function splitRenderAtlasIllustration(string $value, array $pages, ?string $href = null, bool $compactCredit = false): string
 {
     if ($value === '' || $value === 'none') {
         return '';
@@ -838,7 +838,7 @@ function splitRenderAtlasIllustration(string $value, array $pages, ?string $href
     foreach ($pages as $page) {
         foreach ($page['public_media'] as $image) {
             if ($image['media_id'] === $value) {
-                return splitRenderPublicMedia($image, previewHref: $href);
+                return splitRenderPublicMedia($image, compactCredit: $compactCredit, previewHref: $href);
             }
         }
     }
@@ -1152,9 +1152,9 @@ function splitRenderAtlasHome(array $site, array $pages, string $languageQuery):
             if ($key === 'chronology') {
                 echo '<figure class="atlas-discover-timeline"><a class="atlas-preview-image-link" href="' . h($href)
                     . '" aria-label="Zur Zeitreise"><svg viewBox="0 0 160 85" aria-hidden="true"><path d="M14 44H146" stroke="currentColor" stroke-width="2" fill="none"/>'
-                    . '<g fill="currentColor"><circle cx="23" cy="44" r="4"/><circle cx="58" cy="44" r="4"/><circle cx="99" cy="44" r="4"/><circle cx="137" cy="44" r="4"/></g></svg></a></figure>';
+                    . '<g fill="currentColor"><circle cx="23" cy="44" r="4"/><circle cx="58" cy="44" r="4"/><circle cx="99" cy="44" r="4"/><circle cx="137" cy="44" r="4"/></g></svg></a><figcaption>Historische Zeitpunkte</figcaption></figure>';
             } else {
-                $art = splitRenderAtlasIllustration($artValue, $pages, $href);
+                $art = splitRenderAtlasIllustration($artValue, $pages, $href, compactCredit: true);
                 echo $art !== '' ? $art : splitAtlasCardPlaceholder($href);
             }
             echo '<div class="atlas-card-copy"><h3><a href="' . h($href) . '">' . h($label) . '</a></h3><p>'
@@ -1223,7 +1223,7 @@ function splitRenderAtlasConfiguredCards(array $cards, string $languageQuery = '
         } else {
             echo splitAtlasCardPlaceholder($href);
         }
-        echo '<div><h3>' . h($card['label']) . '</h3>';
+        echo '<div class="atlas-card-copy"><h3><a href="' . h($href) . '">' . h($card['label']) . '</a></h3>';
         if (is_string($card['summary']) && $card['summary'] !== '') {
             echo '<p>' . h($card['summary']) . '</p>';
         }

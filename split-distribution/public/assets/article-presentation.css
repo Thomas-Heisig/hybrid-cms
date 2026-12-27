@@ -76,3 +76,7 @@
 .cms-card-image-note,.public-card-grid > li > a:has(> .public-card-image) .media-credit{font-size:.77rem;line-height:1.35;overflow-wrap:anywhere}
 .public-card-grid > li > a:has(> .public-card-image)>.public-card-link{margin-block-start:auto}
 @media(max-width:600px){.public-card-grid > li > a:has(> .public-card-image){gap:.35rem}}
+
+/* Small byline only; provenance and licence are on the accessible media detail page. */
+figure .atlas-image-credit{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:.2rem .55rem;font:.72rem/1.35 system-ui,sans-serif;padding:.2rem 0;color:var(--pub-muted,#5e5e5e);}
+figure .atlas-image-credit a{font:inherit;text-decoration:underline;text-underline-offset:.16em;}

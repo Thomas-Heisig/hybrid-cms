@@ -60,14 +60,16 @@ try {
         'Das bereits gezeigte Titelbild darf nicht nochmals als Inline-Bild erscheinen.');
     $creditMedia = ['media_id' => 'test', 'file_id' => 'test', 'alt_text' => 'Foto',
         'title' => 'Foto & Familie', 'creator' => 'Urheber', 'license' => 'Quelle'];
-    $hoverCredit = splitRenderPublicMedia($creditMedia, hoverCredit: true);
-    atlasExpect(str_contains($hoverCredit, 'class="atlas-feature-credit"')
-        && str_contains($hoverCredit, 'type="checkbox"') && str_contains($hoverCredit, 'Foto &amp; Familie')
-        && str_contains($hoverCredit, 'Urheber') && str_contains($hoverCredit, 'Quelle'),
-        'Bildnachweis für das Einleitungsbild fehlt oder ist nicht bedienbar.');
-    atlasExpect(str_contains(splitRenderPublicMedia($creditMedia, compactCredit: true), '<details>')
-        && !str_contains(splitRenderPublicMedia($creditMedia), 'atlas-feature-credit'),
-        'Andere Bildnachweise dürfen nicht verändert werden.');
+    foreach ([splitRenderPublicMedia($creditMedia, hoverCredit: true), splitRenderPublicMedia($creditMedia, compactCredit: true), splitRenderPublicMedia($creditMedia)] as $shortCredit) {
+        atlasExpect(str_contains($shortCredit, 'class="atlas-image-credit"') && str_contains($shortCredit, 'Urheber: Urheber')
+            && str_contains($shortCredit, 'bilderbibliothek.php?id=test&amp;file=test')
+            && !str_contains($shortCredit, 'Foto &amp; Familie') && !str_contains($shortCredit, 'type="checkbox"'),
+            'Kurze Urheberzeile und erreichbare Bildquelle fehlen.');
+    }
+    $unknownCredit = splitRenderPublicMedia(array_replace($creditMedia, ['creator' => 'Fotograf/in nicht angegeben; Bildquelle: Archiv']));
+    atlasExpect(str_contains($unknownCredit, 'Urheber unbekannt') && !str_contains($unknownCredit, 'Archiv'),
+        'Unbekannte Urheber dürfen keine langen Herkunftstexte im Bildrahmen erzeugen.');
+
     $cms = new PDO('sqlite:' . $state . '/cms.sqlite');
     $actor = (string) $cms->query("SELECT user_id FROM cms_users WHERE login_name='atlas-admin'")->fetchColumn();
     $cms = null;
@@ -260,7 +262,7 @@ try {
         'Drei zuletzt bearbeitete veröffentlichte Beiträge mit anklickbaren Bildern erwartet.');
     atlasExpect(str_contains($home,'Geschichte. Sagen. Heimat.') && str_contains($home,'class="atlas-home"')
         && str_contains($home,'class="website-nav-group"') && str_contains($home,'class="atlas-mobile-menu"')
-        && str_contains($home,'class="atlas-header-search"') && str_contains($home,'<span>Suche</span>')
+        && str_contains($home,'class="atlas-header-search"') && str_contains($home,'class="atlas-search-disclosure"') && str_contains($home,'aria-label="Suche öffnen"')
         && str_contains($home,'workshop.php?ansicht=reisen') && str_contains($home,'theme-asset.php?name=test-hero.png')
         && str_contains($home,'index.php?ansicht=quellen&amp;darstellung=nachweise')
         && str_contains($home,'Illustration · Gestaltungsvorlage') && str_contains($home,'ansicht=chronik&amp;jahr=860')
@@ -420,8 +422,9 @@ try {
         && !str_contains($noStories, 'Verborgene Mühle'), 'Leere Geschichtenübersicht zeigt private Inhalte.');
     $credit = splitRenderPublicMedia(['media_id'=>'1', 'file_id'=>'2', 'title'=>'Testbild',
         'creator'=>'Urheber', 'license'=>'CC BY 4.0', 'alt_text'=>'Test'], compactCredit: true);
-    atlasExpect(str_contains($credit, '<summary>Bildnachweis</summary>') && str_contains($credit, 'Urheber · CC BY 4.0'),
-        'Bildnachweise müssen in kompakten Karten zugänglich bleiben.');
+    atlasExpect(str_contains($credit, 'Urheber: Urheber') && str_contains($credit, 'Bildquelle')
+        && !str_contains($credit, 'CC BY 4.0'),
+        'Die kurze Urheberzeile muss zur vollständigen Bildquelle führen.');
     atlasRequest($base . 'chronologie.php?event_year=1850',301);
     atlasExpect(str_contains(atlasRequest($base . 'index.php?ansicht=quellen'),'<h1>Quellen und Belege</h1>')
         && str_contains(atlasRequest($base . 'index.php?ansicht=sammlungen'),'<h1>Sammlungen</h1>'), 'Neue Sammlungs- oder Quellenübersicht fehlt.');

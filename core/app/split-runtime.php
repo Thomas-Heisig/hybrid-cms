@@ -577,27 +577,19 @@ function splitRenderPublicMedia(array $media, ?string $url = null, bool $decorat
         ? '<figure class="atlas-reading-image"><a class="atlas-image-zoom" href="' . h($url)
             . '" aria-label="Bild größer anzeigen: ' . h($alt) . '">' . $image . '</a>'
         : '<figure>' . $image;
-    $attribution = array_filter(
-        [$media['title'], $media['creator'], $media['license']],
-        static fn(mixed $value): bool => is_string($value) && $value !== ''
-    );
-    if ($attribution !== []) {
-        $credit = h(implode(' · ', $attribution));
-        if ($hoverCredit) {
-            $html .= '<figcaption class="atlas-feature-credit"><label><input type="checkbox">'
-                . '<span class="atlas-feature-credit-toggle">Bildnachweis</span>'
-                . '<span class="atlas-feature-credit-text">' . $credit . '</span></label></figcaption>';
-        } else {
-            $html .= $compactCredit
-                ? '<figcaption><details><summary>Bildnachweis</summary>' . $credit . '</details></figcaption>'
-                : '<figcaption>' . $credit . '</figcaption>';
-        }
+    // The full title, origin, licence and source stay on the linked media detail page.
+    $creator = is_string($media['creator'] ?? null) ? trim($media['creator']) : '';
+    $unknown = $creator === '' || preg_match('/\A(?:unbekannt|(?:urheber|fotograf(?:\/in)?|verfasser)\s*(?:\/in)?\s*(?:nicht\s+(?:angegeben|ausgewiesen|bekannt)|unbekannt))/iu', $creator) === 1;
+    if (!$unknown) {
+        $creator = trim(explode(';', $creator, 2)[0]);
+        $creator = preg_replace('~\s*/\s*Wikimedia Commons\z~iu', '', $creator) ?? $creator;
     }
-    if ($readingImage) {
-        $html .= '<div class="atlas-image-actions"><span>Bild zum Vergrößern anklicken</span> · <a href="bilderbibliothek.php?id='
-            . rawurlencode($media['media_id']) . '&amp;file=' . rawurlencode($media['file_id'])
-            . '">Bilddetails und Quelle</a></div>';
-    }
+    $sourceHref = 'bilderbibliothek.php?id=' . rawurlencode($media['media_id'])
+        . '&file=' . rawurlencode($media['file_id']);
+    $html .= '<figcaption class="atlas-image-credit"><span>'
+        . h($unknown ? 'Urheber unbekannt' : 'Urheber: ' . $creator)
+        . '</span><a href="' . h($sourceHref) . '" aria-label="Bildquelle, Lizenz und weitere Angaben">Bildquelle</a></figcaption>';
+
     return $html . '</figure>';
 }
 
@@ -777,12 +769,13 @@ function splitHtmlStart(
             . '<details class="atlas-mobile-menu"><summary>Menü</summary><nav aria-label="Hauptmenü">'
              . $mobileNavigation . '</nav></details>';
         if ($atlasSearch) {
-            $navigationHtml .= '<form class="atlas-header-search" action="suche.php" method="get" role="search">'
-                . '<label for="atlas-search-query"><span aria-hidden="true">⌕</span><span>Suche</span>'
-                . '<span class="atlas-sr-only">Website durchsuchen</span></label>'
+            $navigationHtml .= '<details class="atlas-search-disclosure"><summary aria-label="Suche öffnen">'
+                . '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>'
+                . '<span class="atlas-sr-only">Suche</span></summary>'
+                . '<form class="atlas-header-search" action="suche.php" method="get" role="search">'
+                . '<label for="atlas-search-query" class="atlas-sr-only">Website durchsuchen</label>'
                 . '<input id="atlas-search-query" type="search" name="q" maxlength="128" placeholder="Website durchsuchen …">'
-                . '<button type="submit" class="atlas-sr-only">Suchen</button></form>'
-                . '<a class="atlas-mobile-search" href="suche.php">Suche</a>';
+                . '<button type="submit">Suchen</button></form></details>';
         }
     }
     $themeStylesheet = $theme === null ? '' : '<link rel="stylesheet" href="theme.php'
