@@ -111,8 +111,7 @@ function splitRenderAtlasTopics(array $pages, ?string $language): void
         if (is_string($item['summary']) && $item['summary'] !== '') {
             echo '<p>' . h($item['summary']) . '</p>';
         }
-        echo '<a class="atlas-topics-link" href="index.php?seite=' . rawurlencode($item['slug']) . h($languageQuery)
-            . '">Thema ansehen <span aria-hidden="true">→</span></a></div></article></li>';
+        echo '</div></article></li>';
     }
     echo '</ul>';
     if ($featuredOnPage !== null) {
@@ -151,6 +150,6 @@ function splitRenderAtlasTopicImage(array $topic, array $settings, array $pages,
     if (isset($topic['public_media'][0])) {
         echo splitRenderPublicMedia($topic['public_media'][0], compactCredit: true, hoverCredit: $hoverCredit);
     } else {
-        echo splitRenderAtlasIllustration($settings['placeholder_1'] ?? '', $pages);
+        echo splitAtlasCardPlaceholder();
     }
 }

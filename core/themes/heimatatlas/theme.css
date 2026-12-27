@@ -904,3 +904,34 @@ body.starter.design-heimatatlas .starter-main:has(.workshop-page){
 .design-heimatatlas .atlas-reading-body .atlas-reading-milestones h2{border:0;font-size:1.25rem;margin:0;padding:0;}
 .design-heimatatlas .atlas-reading-milestones>div>a,.design-heimatatlas .atlas-reading-milestones small{font:.83rem/1.45 system-ui,sans-serif;}
 .design-heimatatlas .atlas-reading-milestones .atlas-related-timeline{margin:.8rem 0 .45rem;}
+
+/* One visual route from the landing page to the editorial detail. */
+.design-heimatatlas .atlas-overview-breadcrumb{padding:.35rem 0 .75rem;margin:0;font:1rem/1.5 Georgia,serif;}
+.design-heimatatlas .atlas-breadcrumb span[aria-current="page"]{color:var(--pub-ink);}
+.design-heimatatlas #spurensuche{scroll-margin-top:5rem;}
+.design-heimatatlas .atlas-home-secondary{display:flex;flex-wrap:wrap;gap:.5rem 1.35rem;margin:.75rem 0 1rem;padding:.65rem .85rem;border-top:1px solid var(--pub-line-strong);font:600 .94rem/1.5 Georgia,serif;}
+.design-heimatatlas .atlas-home-secondary a,.design-heimatatlas .atlas-card-arrow{color:var(--pub-primary);}
+.design-heimatatlas .atlas-card-placeholder{display:flex!important;flex-direction:column;justify-content:center;align-items:center;min-height:8.5rem;margin:0;padding:.6rem;box-sizing:border-box;border:1px dashed var(--pub-line-strong);background:var(--pub-surface);text-align:center;}
+.design-heimatatlas .atlas-card-placeholder>div{color:var(--pub-primary);font:2rem/1.15 Georgia,serif;}
+.design-heimatatlas .atlas-card-placeholder figcaption{color:var(--pub-ink);font:.75rem/1.4 system-ui,sans-serif;max-width:22ch;margin:.4rem auto;}
+.design-heimatatlas .atlas-stories-feature .atlas-card-placeholder{min-height:8.5rem;}
+.design-heimatatlas .atlas-related-card .atlas-card-placeholder{border-width:0 0 1px;border-style:solid;}
+.design-heimatatlas .atlas-editor-link{font:.8rem/1.5 system-ui,sans-serif;margin:1.6rem 0 .25rem;color:var(--pub-muted, var(--pub-ink));text-align:right;}
+.design-heimatatlas .atlas-inline-cover-reference{font:.83rem/1.4 system-ui,sans-serif;}
+.design-heimatatlas .atlas-topic-lanes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:1rem;}
+.design-heimatatlas .atlas-topic-lane{border:1px solid var(--pub-line-strong);background:var(--pub-surface);padding:1rem;min-width:0;}
+.design-heimatatlas .atlas-topic-lane h3{margin:0 0 .5rem;font:600 1.25rem/1.3 Georgia,serif;color:var(--pub-primary);}
+.design-heimatatlas .atlas-topic-lane h3 small{font:.8rem/1.4 system-ui,sans-serif;margin-left:.5rem;}
+.design-heimatatlas .atlas-topic-lane ul{padding-left:1.2rem;margin:0;}
+.design-heimatatlas .atlas-topic-lane li{margin:.45rem 0;overflow-wrap:anywhere;}
+@media(max-width:720px){.design-heimatatlas .atlas-home-secondary{flex-direction:column;gap:.5rem;}.design-heimatatlas .atlas-editor-link{text-align:left;}.design-heimatatlas .atlas-card-placeholder{min-height:6rem;}}
+
+.design-heimatatlas .atlas-more-relations{margin:.75rem 0 0;padding:.6rem 0;border-top:1px solid var(--pub-line);font:.9rem/1.5 system-ui,sans-serif;}
+.design-heimatatlas .atlas-more-relations summary{color:var(--pub-primary);font-weight:600;cursor:pointer;}
+.design-heimatatlas .atlas-more-relations ul{columns:2;column-gap:1.75rem;}
+.design-heimatatlas .atlas-more-relations li{break-inside:avoid;overflow-wrap:anywhere;}
+@media(max-width:720px){.design-heimatatlas .atlas-more-relations ul{columns:1;}}
+
+.design-heimatatlas .atlas-places-list-mode{grid-template-columns:minmax(0,1fr);gap:.65rem;}
+.design-heimatatlas .atlas-places-list-mode .atlas-places-filters fieldset{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.35rem .85rem;}
+.design-heimatatlas .atlas-places-list-mode .atlas-places-filters fieldset>p{grid-column:1/-1;margin:.25rem 0;}

@@ -179,6 +179,7 @@ function splitRenderAtlasPlaces(array $pages, ?string $language): void
             return $rank($a) <=> $rank($b) ?: strcmp($a['title'], $b['title']);
         });
     }
+    $languageQuery = $language === null ? (array_key_exists('sprache', $_GET) ? '&amp;sprache=' : '') : '&amp;sprache=' . rawurlencode($language);
     $countLabel = count($items) . (count($items) === 1 ? ' Ort oder Bauwerk' : ' Orte und Bauwerke');
 
     echo '<section class="atlas-places"><form method="get" action="index.php">'
@@ -194,7 +195,8 @@ function splitRenderAtlasPlaces(array $pages, ?string $language): void
         . '<input id="places-search" type="search" name="q" maxlength="128" value="' . h($query)
         . '" placeholder="Ort oder Bauwerk suchen"><button type="submit">Suchen</button></div></header>'
         . '<h2 class="atlas-section-title atlas-places-count">' . $countLabel . '</h2>'
-        . '<div class="atlas-places-layout"><aside class="atlas-places-filters"><fieldset><legend>Orte filtern</legend>'
+        . '<div class="atlas-places-layout' . ($display === 'liste' ? ' atlas-places-list-mode' : '')
+        . '"><aside class="atlas-places-filters"><fieldset><legend>Orte filtern</legend>'
         . '<p>Ohne Auswahl werden alle Kategorien angezeigt.</p>';
     foreach ($categoryCounts as $category => $count) {
         $category = (string) $category;
@@ -220,9 +222,6 @@ function splitRenderAtlasPlaces(array $pages, ?string $language): void
     echo '</nav>';
     if ($display === 'karte') {
         splitRenderAtlasPlacesMap($items);
-    } else {
-        echo '<div class="atlas-places-map atlas-places-preview"><p>' . $countLabel
-            . '</p><a href="#orte-ergebnisse">Zur Ergebnisliste</a></div>';
     }
     echo '</div></div><div class="atlas-places-results-header" id="orte-ergebnisse"><h2>Orte und Bauwerke</h2>'
         . '<label for="places-sort">Sortieren</label><select id="places-sort" name="sort">';
@@ -248,10 +247,10 @@ function splitRenderAtlasPlaces(array $pages, ?string $language): void
         if (isset($item['public_media'][0])) {
             echo splitRenderPublicMedia($item['public_media'][0]);
         } else {
-            echo splitRenderAtlasIllustration($settings['placeholder_1'] ?? '', $pages);
+            echo splitAtlasCardPlaceholder();
         }
         echo '<div><p class="atlas-places-badge">' . h(splitAtlasPlaceCategory($item)) . '</p><h3><a href="index.php?seite='
-            . rawurlencode($item['slug']) . '">' . h($item['title']) . '</a></h3>';
+            . rawurlencode($item['slug']) . $languageQuery . '">' . h($item['title']) . '</a></h3>';
         if (is_string($item['summary']) && $item['summary'] !== '') {
             echo '<p>' . h($item['summary']) . '</p>';
         }

@@ -168,10 +168,15 @@ function splitRenderAtlasChronology(array $pages, ?string $language): void
         $items = array_reverse($items);
     }
 
+    $languageQuery = $language === null ? (array_key_exists('sprache', $_GET) ? '&amp;sprache=' : '') : '&amp;sprache=' . rawurlencode($language);
     echo '<section class="atlas-chronicle"><header class="atlas-chronicle-hero">'
         . '<p class="atlas-eyebrow">Zeitreise durch die Geschichte</p><h1>Chronologie und Quellen</h1>'
         . '<p class="atlas-chronicle-intro">' . ($legendOnly ? 'Sagenüberlieferung: Dokumentation von Erzählungen, keine historischen Ereignisse.' : 'Historische Ereignisse und Orte im vorhandenen Quellenstand. Nicht geprüfte Angaben sind ausdrücklich gekennzeichnet.') . '</p>'
-        . '<nav class="atlas-lane-switch" aria-label="Chronologie und Überlieferung"><a href="index.php?ansicht=chronik"' . (!$legendOnly ? ' aria-current="page"' : '') . '>Historische Chronik</a><a href="index.php?ansicht=chronik&amp;bestaetigt=1">Quellengeprüft</a><a href="index.php?ansicht=sagen">Sagen und Märchen (' . $loreCount . ' Chroniküberlieferungen)</a></nav>'
+        . '<nav class="atlas-lane-switch" aria-label="Chronologie und Überlieferung"><a href="index.php?ansicht=chronik' . $languageQuery . '"'
+        . (!$legendOnly && $filters['bestaetigt'] !== '1' ? ' aria-current="page"' : '') . '>Historische Chronik</a>'
+        . '<a href="index.php?ansicht=chronik&amp;bestaetigt=1' . $languageQuery . '"'
+        . (!$legendOnly && $filters['bestaetigt'] === '1' ? ' aria-current="page"' : '') . '>Quellengeprüft</a>'
+        . '<a href="index.php?ansicht=sagen' . $languageQuery . '">Sagen und Märchen (' . $loreCount . ' Chroniküberlieferungen)</a></nav>'
         . '<p class="atlas-chronicle-stats"><strong>' . count($events) . ' Einträge</strong><span>'
         . count($dated) . ' mit Datierung</span><span>' . (count($events) - count($dated)) . ' ohne Datierung</span><span>'
         . $verifiedCount . ' quellengeprüft</span><span>' . (count($events) - $verifiedCount) . ' Prüfung offen oder unbestätigt</span></p></header>';
@@ -285,7 +290,7 @@ function splitRenderAtlasChronology(array $pages, ?string $language): void
             echo '<span class="atlas-chronicle-status">' . h(\HybridCms\Chronology\VERIFICATION_STATUSES[$status]) . '</span> ';
         }
         echo '<span>' . h($precision) . '</span></p><h2><a href="index.php?seite='
-            . rawurlencode($item['slug']) . '">' . h($item['title']) . '</a></h2>';
+            . rawurlencode($item['slug']) . $languageQuery . '">' . h($item['title']) . '</a></h2>';
         if (($details['place'] ?? '') !== '') {
             echo '<p class="atlas-chronicle-place">' . h($details['place']) . '</p>';
         }
@@ -299,8 +304,7 @@ function splitRenderAtlasChronology(array $pages, ?string $language): void
             echo '<p class="atlas-chronicle-source"><strong>Quelle:</strong> <a href="index.php?seite='
                 . rawurlencode($source['source_slug']) . '">' . h($source['source_title']) . '</a></p>';
         }
-        echo '</div><a class="atlas-chronicle-open" href="index.php?seite=' . rawurlencode($item['slug'])
-            . '">Eintrag ansehen <span aria-hidden="true">→</span></a></article></li>';
+        echo '</div></article></li>';
     }
     echo '</ol>';
     if ($lastPage > 1) {

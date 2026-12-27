@@ -51,12 +51,20 @@ function splitRenderStructuredBody(string $text, array $inlineMedia = []): strin
                 break;
             case 'image':
                 $media = $inlineMedia['local:' . $block['src']] ?? null;
+                if (is_array($media) && ($media['atlas_cover_shown'] ?? false)) {
+                    $html .= '<p class="atlas-inline-cover-reference"><a href="#atlas-title-image">Abbildung siehe Titelbild</a></p>';
+                    break;
+                }
                 $html .= is_array($media)
                     ? splitRenderPublicMedia($media, $media['inline_url'], $block['purpose'] === 'decorative')
                     : '<p>Bildverweis noch nicht freigegeben.</p>';
                 break;
             case 'media-image':
                 $media = $inlineMedia[(string) $block['media_id']] ?? null;
+                if (is_array($media) && ($media['atlas_cover_shown'] ?? false)) {
+                    $html .= '<p class="atlas-inline-cover-reference"><a href="#atlas-title-image">Abbildung siehe Titelbild</a></p>';
+                    break;
+                }
                 $html .= is_array($media)
                     ? splitRenderPublicMedia($media, $media['inline_url'], $block['decorative'])
                     : '<p>Bildverweis noch nicht freigegeben.</p>';

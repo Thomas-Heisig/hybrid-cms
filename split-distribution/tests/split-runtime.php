@@ -3239,7 +3239,8 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
         $allListing = file_get_contents($atlasUrl . '&ansicht=beitraege&sprache=', false, stream_context_create($browserOptions));
         expect(is_string($allListing) && preg_match('~<ul class="content-list atlas-listing-results">(.*?)</ul>~s', $allListing, $languageList) === 1
             && str_contains($languageList[1], 'seite=testseite') && str_contains($languageList[1], 'seite=api-test')
-            && str_contains($allListing, 'ansicht=chronik&amp;sprache=')
+            && str_contains($allListing, 'href="index.php?sprache="')
+            && str_contains($allListing, 'ansicht=sagen&amp;sprache=')
             && str_contains($allListing, 'admin-content.php?typ=post&amp;sprache='),
             'Die explizite Auswahl aller Sprachen wird nicht beibehalten.');
         $filteredListing = file_get_contents($atlasUrl . '&ansicht=beitraege&sprache=&q=API&sort=title',

@@ -54,6 +54,10 @@ try {
     require_once $project . '/core/app/split-runtime.php';
     require_once $project . '/core/app/split-website-elements.php';
     require_once $project . '/core/app/split-atlas-chronology.php';
+    require_once $project . '/core/app/split-format.php';
+    $coverReference = splitRenderStructuredBody('![Archivbild](media:1)', ['1' => ['atlas_cover_shown' => true]]);
+    atlasExpect(str_contains($coverReference, 'href="#atlas-title-image"') && !str_contains($coverReference, '<img'),
+        'Das bereits gezeigte Titelbild darf nicht nochmals als Inline-Bild erscheinen.');
     $creditMedia = ['media_id' => 'test', 'file_id' => 'test', 'alt_text' => 'Foto',
         'title' => 'Foto & Familie', 'creator' => 'Urheber', 'license' => 'Quelle'];
     $hoverCredit = splitRenderPublicMedia($creditMedia, hoverCredit: true);
@@ -130,6 +134,12 @@ try {
     $setMetadata = $db->prepare('UPDATE content_versions SET metadata_json = ? WHERE version_id = ?');
     $setMetadata->execute([$buildingMetadata, $building]);
     $setMetadata->execute([$buildingMetadata, $privateBuilding]);
+    $relate = $db->prepare('INSERT INTO content_relations (site_id,relation_id,from_content_id,to_content_id,relation_type,sort_order,created_at) VALUES (?,?,?,?,?,?,?)');
+    foreach ([$source,$place,$old,$privateBuilding] as $target) {
+        $relate->execute(['atlas-test',bin2hex(random_bytes(16)),$building,$target,'relatedTo',0,'2024-01-01T10:00:00Z']);
+    }
+    unset($relate);
+
     for ($number = 1; $number <= 25; $number++) {
         $house = $add('Testhaus ' . $number, 'post', '');
         $setMetadata->execute([$buildingMetadata, $house]);
@@ -198,14 +208,13 @@ try {
         ['label'=>'Themenreisen','target'=>'route:journeys','parent'=>'route:topics'],
     ];
     atlasExpect(splitWebsiteElementsValidate($elements) === $elements, 'Navigation mit Untermenüs nicht roundtrip-fähig.');
-    $siteNavigation = $elements;
-    for ($i = count($siteNavigation['navigation']); $i < 27; $i++) {
-        $siteNavigation['navigation'][] = ['label' => 'Test-Unterseite ' . $i,
-            'target' => 'content:' . sprintf('%032x', $i + 1000), 'parent' => 'route:topics'];
-    }
+    $siteNavigation = json_decode(file_get_contents($project . '/content-data/site-config/website-elements.json'),
+        true, 32, JSON_THROW_ON_ERROR);
+    $siteNavigation['site_id'] = 'atlas-test';
     $siteNavigation = splitWebsiteElementsValidate($siteNavigation);
-    atlasExpect(count($siteNavigation['navigation']) === 27,
-        'Vollständige Navigation muss innerhalb der Menügrenze validieren.');
+    atlasExpect(count($siteNavigation['navigation']) === 27
+        && !in_array('Themenwerkstatt', array_column($siteNavigation['navigation'], 'label'), true),
+        'Vollständige Navigation muss innerhalb der Menügrenze validieren und interne Werkzeuge auslassen.');
     foreach (['route:missing', 'route:topics', 'content:' . $draft, ['route:places']] as $bad) {
         $invalid = $elements;
         $invalid['navigation'][2]['parent'] = $bad;
@@ -306,8 +315,8 @@ try {
         'ansicht' => 'orte', 'kategorie' => ['Mühlen'], 'q' => 'Mühle', 'darstellung' => 'liste',
     ]));
     atlasExpect(str_contains($placesList, 'aria-current="page">Liste</a>')
-        && str_contains($placesList, 'class="atlas-places-map atlas-places-preview"')
-        && str_contains($placesList, 'Zur Ergebnisliste') && substr_count($placesList, 'Wassermühle') === 1
+        && !str_contains($placesList, 'atlas-places-preview')
+        && str_contains($placesList, 'id="orte-ergebnisse"') && substr_count($placesList, 'Wassermühle') === 1
         && !str_contains($placesList, 'Noch keine Kartenpunkte verfügbar'),
         'Listenansicht mit erhaltenem Filter funktioniert nicht.');
     $secondPlaces = atlasRequest($base . 'index.php?' . http_build_query([
@@ -368,6 +377,23 @@ try {
         && str_contains($loreDetail, 'href="#abschnitt-2"') && str_contains($loreDetail, 'id="abschnitt-2"')
         && str_contains($loreDetail, 'class="atlas-reading-context"') && str_contains($loreDetail, 'kein Beleg dafür'),
         'Einheitliches Detailtemplate, Abschnittslinks und Quellenlage fehlen.');
+    atlasExpect(str_contains($home, 'href="#spurensuche"') && str_contains($home, 'id="spurensuche"'),
+        'Die Hauptaktion soll zur Übersicht der Einstiege führen.');
+    atlasExpect(str_contains($stories, 'atlas-overview-breadcrumb') && str_contains($stories, 'class="atlas-card-placeholder"')
+        && !str_contains($stories, 'class="atlas-stories-read"') && str_contains($stories, 'ansicht=sagen&amp;sprache=de'),
+        'Leserführung, eindeutige Kartenziele und passende Platzhalter fehlen.');
+    $buildingSlug = 'item-' . hexdec($building);
+    $buildingDetail = atlasRequest($base . 'index.php?seite=' . $buildingSlug . '&sprache=de');
+    atlasExpect(str_contains($buildingDetail, 'Verknüpfte Quellen') && str_contains($buildingDetail, 'Orte in diesem Inhalt')
+        && str_contains($buildingDetail, 'Verknüpfte Zeitreise') && str_contains($buildingDetail, 'ansicht=beitraege&amp;sprache=de')
+        && substr_count($buildingDetail, 'href="index.php?seite=' . $sourceSlug . '&amp;sprache=de"') === 1
+        && !str_contains($buildingDetail, 'Verborgene Mühle'),
+        'Echte CMS-Beziehungen müssen ohne Dubletten und Entwürfe erscheinen.');
+    $topicDetail = atlasRequest($base . 'index.php?seite=orte&sprache=de');
+    atlasExpect(str_contains($topicDetail, 'atlas-topic-lanes') && str_contains($topicDetail, 'Alle Inhalte dieses Themas')
+        && str_contains($topicDetail, 'ansicht=beitraege&amp;thema=' . $buildingsTopic . '&amp;sprache=de')
+        && !str_contains($topicDetail, 'Verborgene Mühle'),
+        'Themenseiten sollen gegliederte, vollständige Weiterwege anbieten.');
     $noStories = atlasRequest($base . 'index.php?ansicht=beitraege&q=Verborgene');
     atlasExpect(str_contains($noStories, '0 veröffentlichte Beiträge') && str_contains($noStories, 'Alle anzeigen')
         && !str_contains($noStories, 'Verborgene Mühle'), 'Leere Geschichtenübersicht zeigt private Inhalte.');
