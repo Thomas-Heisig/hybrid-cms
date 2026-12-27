@@ -30,6 +30,33 @@ function splitRuntimeRoot(): string
     return $root;
 }
 
+/**
+ * PDO SQLite authorizes ATTACH during SQL preparation under open_basedir.
+ * Only fixed instance databases are eligible; a quoted literal preserves that check.
+ */
+function splitAttachStateDatabase(PDO $database, string $alias): void
+{
+    $filename = match ($alias) {
+        'content_db' => 'content.sqlite',
+        'editorial_workflow' => 'editorial-workflow.sqlite',
+        'content_trash_db' => 'content-trash.sqlite',
+        default => throw new InvalidArgumentException('Unbekannte Datenbankverbindung.'),
+    };
+    $state = splitRuntimeRoot() . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR . 'state';
+    $path = $state . DIRECTORY_SEPARATOR . $filename;
+    $canonicalState = realpath($state);
+    $canonicalPath = realpath($path);
+    if ($canonicalState === false || is_link($state) || $canonicalPath === false
+        || is_link($path) || !is_file($canonicalPath) || dirname($canonicalPath) !== $canonicalState) {
+        throw new SplitRuntimeException('Die benötigte Instanzdatenbank ist nicht verfügbar.');
+    }
+    $quoted = $database->quote($canonicalPath, PDO::PARAM_STR);
+    if ($quoted === false) {
+        throw new SplitRuntimeException('Die Instanzdatenbank konnte nicht verbunden werden.');
+    }
+    $database->exec('ATTACH DATABASE ' . $quoted . ' AS ' . $alias);
+}
+
 function splitSiteConfig(): array
 {
     static $config = null;

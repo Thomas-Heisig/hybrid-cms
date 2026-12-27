@@ -7,6 +7,11 @@ if (($argv[1] ?? null) === '--child') {
     exit(0);
 }
 
+if (($argv[1] ?? null) === '--attachment-child') {
+    verifyRestrictedAttachments($argv[2] ?? '', $argv[3] ?? '');
+    exit(0);
+}
+
 $temporaryRoot = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'hybrid-cms-split-runtime-' . bin2hex(random_bytes(8));
 $state = $temporaryRoot . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR . 'state';
 $siteConfig = $temporaryRoot . DIRECTORY_SEPARATOR . 'content-data' . DIRECTORY_SEPARATOR . 'site-config';
@@ -81,11 +86,52 @@ try {
     ]);
     runCommand([PHP_BINARY, __FILE__, '--child', $projectRoot]);
     verifyHistoryHttp($temporaryRoot, $projectRoot);
+    $attachmentRoot = $temporaryRoot . DIRECTORY_SEPARATOR . "attach-check's";
+    mkdir($attachmentRoot . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR . 'state', 0700, true);
+    runCommand([PHP_BINARY, __FILE__, '--attachment-child', $projectRoot, $attachmentRoot]);
+    runCommand([PHP_BINARY, __DIR__ . DIRECTORY_SEPARATOR . 'split-workflow-diagnostics.php']);
     fwrite(STDOUT, "Split-Runtime-Tests bestanden.\n");
 } finally {
     putenv($previousRoot === false ? 'CMS_INSTANCE_ROOT' : 'CMS_INSTANCE_ROOT=' . $previousRoot);
     putenv($previousPassword === false ? 'CMS_BOOTSTRAP_PASSWORD' : 'CMS_BOOTSTRAP_PASSWORD=' . $previousPassword);
     removeTestDirectory($temporaryRoot);
+}
+
+/** Exercise real attachment paths in a separate PHP process with filesystem restrictions. */
+function verifyRestrictedAttachments(string $projectRoot, string $root): void
+{
+    ini_set('open_basedir', $projectRoot . PATH_SEPARATOR . $root);
+    expect(ini_get('open_basedir') !== '', 'Der Test muss die Hosting-Beschränkung aktivieren.');
+    putenv('CMS_INSTANCE_ROOT=' . $root);
+    require_once $projectRoot . '/core/app/split-runtime.php';
+    require_once $projectRoot . '/core/app/split-editorial-workflow.php';
+    require_once $projectRoot . '/core/app/split-content-trash.php';
+    $state = $root . '/private/state';
+    $db = new PDO('sqlite:' . $state . '/content.sqlite', null, null, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+    ]);
+    $db->exec('CREATE TABLE test_content (id INTEGER); INSERT INTO test_content VALUES (1)');
+    $workflow = splitWorkflowDatabase();
+    expect((int) $workflow->query('SELECT COUNT(*) FROM content_db.test_content')->fetchColumn() === 1,
+        'Workflow konnte die Inhaltsdatenbank unter open_basedir nicht verbinden.');
+    splitWorkflowAttachForPublication($db);
+    expect((int) $db->query('PRAGMA editorial_workflow.user_version')->fetchColumn() === 4,
+        'Publikationsschutz konnte die Workflow-Datenbank unter open_basedir nicht verbinden.');
+    expect(splitAttachContentTrash($db), 'Papierkorb konnte unter open_basedir nicht verbunden werden.');
+    $db->exec('BEGIN IMMEDIATE');
+    $db->exec('INSERT INTO test_content VALUES (2)');
+    $db->exec("INSERT INTO content_trash_db.content_trash VALUES ('test', 'item', 'version', 'now', 'actor')");
+    $db->exec('ROLLBACK');
+    expect((int) $db->query('SELECT COUNT(*) FROM test_content')->fetchColumn() === 1
+        && (int) $db->query('SELECT COUNT(*) FROM content_trash_db.content_trash')->fetchColumn() === 0,
+        'Datenbankübergreifende Transaktion wurde nicht vollständig zurückgerollt.');
+    try {
+        splitAttachStateDatabase($db, "content_db; SELECT 1");
+        throw new RuntimeException('Frei wählbarer Datenbankalias wurde nicht abgewiesen.');
+    } catch (InvalidArgumentException $expected) {
+        // Only the three fixed aliases are supported.
+    }
 }
 
 function verifyHistoryHttp(string $root, string $projectRoot): void

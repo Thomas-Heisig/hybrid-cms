@@ -49,8 +49,6 @@ function splitContentTrashDatabase(bool $create): ?PDO
 
 function splitAttachContentTrash(PDO $db, bool $create = true): bool
 {
-    $path = splitRuntimeRoot() . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR . 'state'
-        . DIRECTORY_SEPARATOR . 'content-trash.sqlite';
     $attached = false;
     foreach ($db->query('PRAGMA database_list')->fetchAll() as $database) {
         if ($database['name'] === 'content_trash_db') {
@@ -64,8 +62,7 @@ function splitAttachContentTrash(PDO $db, bool $create = true): bool
             return false;
         }
         $trash = null;
-        $statement = $db->prepare('ATTACH DATABASE :path AS content_trash_db');
-        $statement->execute(['path' => $path]);
+        splitAttachStateDatabase($db, 'content_trash_db');
     }
     $mainMode = strtolower((string) $db->query('PRAGMA main.journal_mode')->fetchColumn());
     $trashMode = strtolower((string) $db->query('PRAGMA content_trash_db.journal_mode')->fetchColumn());

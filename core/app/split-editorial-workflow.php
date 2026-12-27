@@ -80,6 +80,8 @@ function splitWorkflowSqliteError(Throwable $error, ?int $version = null): ?arra
             'Kurz warten, laufende Speicherung beenden und erneut laden. Keine Datenbankdatei entfernen.'),
         3, 8, 10, 14 => splitWorkflowIssue('storage-access', $version, 'SQLite konnte auf die redaktionelle Datenbank nicht ordnungsgemäß zugreifen.',
             'Lese- und Schreibrechte der Datei und ihres Laufzeitverzeichnisses prüfen; danach erneut laden.'),
+        23 => splitWorkflowIssue('database-authorization', $version, 'Die SQLite-Verbindung wurde durch PHP oder die Hosting-Richtlinie abgewiesen.',
+            'Core aktualisieren und die erlaubten Instanzpfade prüfen. Die Datenbankdateien unverändert lassen.'),
         11, 26 => splitWorkflowIssue('database-damaged', $version, 'SQLite meldet eine beschädigte oder falsche Datenbankdatei.',
             'Vor weiteren Eingriffen den bestehenden Datenbestand sichern und die Wiederherstellung kontrolliert prüfen.'),
         default => null,
@@ -265,8 +267,7 @@ function splitWorkflowDatabase(): PDO
             throw $error;
         }
     }
-    $attach = $connection->prepare('ATTACH DATABASE :path AS content_db');
-    $attach->execute(['path' => $content]);
+    splitAttachStateDatabase($connection, 'content_db');
     $database = $connection;
     return $database;
 }
@@ -283,8 +284,7 @@ function splitWorkflowAttachForPublication(PDO $database): void
     if (is_link($path) || !is_file($path)) {
         throw new SplitRuntimeException('Die Datenbank für den Redaktionsablauf ist nicht verfügbar.');
     }
-    $attach = $database->prepare('ATTACH DATABASE :path AS editorial_workflow');
-    $attach->execute(['path' => $path]);
+    splitAttachStateDatabase($database, 'editorial_workflow');
     $attached = true;
 }
 
