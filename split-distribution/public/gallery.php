@@ -21,7 +21,7 @@ try {
         exit('Die Galerieadresse ist ungültig.');
     }
     $site = splitSiteInstance();
-    $pages = splitPublishedPages($slug);
+    $pages = splitPublishedPages($slug, includeUnlisted: true);
     if (count($pages) !== 1) {
         http_response_code(404);
         exit('Diese Seite ist nicht verfügbar.');
@@ -43,7 +43,11 @@ try {
         http_response_code(404);
         exit('Diese Galerieseite ist nicht verfügbar.');
     }
-    splitHtmlStart($site, 'Bilder: ' . $source['title']);
+    $unlisted = !empty($source['public_unlisted']);
+    if ($unlisted) {
+        header('X-Robots-Tag: noindex, nofollow');
+    }
+    splitHtmlStart($site, 'Bilder: ' . $source['title'], noindex: $unlisted);
     echo '<h1>Bilder: ' . h($source['title']) . '</h1><p><a href="index.php?seite='
         . rawurlencode($slug) . '">Zurück zum Inhalt</a></p>'
         . '<form method="get" role="search"><input type="hidden" name="seite" value="' . h($slug) . '">'

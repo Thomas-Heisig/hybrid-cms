@@ -222,9 +222,10 @@ function splitPublishedPages(
     string $sort = 'published_desc',
     ?string $language = null,
     ?callable $queryObserver = null,
-    ?array $contentIds = null
+    ?array $contentIds = null,
+    bool $includeUnlisted = false
 ): array {
-    if (($limit !== null && ($limit < 1 || $limit > 101)) || $offset < 0
+    if (($includeUnlisted && $slug === null) || ($limit !== null && ($limit < 1 || $limit > 101)) || $offset < 0
         || ($limit === null && $offset !== 0)
         || ($search !== null && (strlen($search) > 128 || !mb_check_encoding($search, 'UTF-8')))
         || ($type !== null && preg_match('/\A[a-z][a-z0-9_-]{0,63}\z/D', $type) !== 1)
@@ -291,6 +292,10 @@ SQL;
         'now_inner' => $now,
         'now_inner_expiry' => $now,
     ];
+    // Restrict only after selecting the current publication: never expose an older listed revision.
+    if (!$includeUnlisted) {
+        $sql .= " AND COALESCE(json_type(v.metadata_json, '$.public_unlisted'), '') <> 'true'";
+    }
     if ($contentIds !== null) {
         $selection = [];
         foreach ($contentIds as $index => $id) {
@@ -355,6 +360,7 @@ SQL;
             && !is_string($metadata->chronology_event_date))) {
             throw new SplitRuntimeException('Die veröffentlichten Inhaltsmetadaten sind ungültig.');
         }
+        $page['public_unlisted'] = ($metadata->public_unlisted ?? false) === true;
         $page['event_date'] = $metadata->chronology_event_date ?? '';
         $page['chronology_details'] = [];
         if ($page['role_key'] === 'chronology' && ($metadata->native_chronology ?? null) instanceof stdClass) {
@@ -437,6 +443,7 @@ function splitPublicEvidenceQuery(PDO $database): PDOStatement
         . 'AND COALESCE(p2.published_at, p2.scheduled_at) <= :now '
         . 'AND (p2.expires_at IS NULL OR p2.expires_at > :expiry) '
         . 'ORDER BY COALESCE(p2.published_at, p2.scheduled_at) DESC, v2.version_no DESC LIMIT 1) '
+        . "AND COALESCE(json_type(v.metadata_json, '$.public_unlisted'), '') <> 'true' "
         . 'WHERE e.site_id = :site_id AND e.content_id = :content_id AND e.review_status = :review_status '
         . 'ORDER BY e.block_id, e.evidence_id'
     );
@@ -731,7 +738,8 @@ function splitHtmlStart(
     bool $admin = false,
     bool $guest = false,
     ?string $description = null,
-    ?array $seoMetadata = null
+    ?array $seoMetadata = null,
+    bool $noindex = false
 ): void
 {
     if ($admin) {
@@ -825,6 +833,7 @@ function splitHtmlStart(
     }
     echo '<!doctype html><html lang="' . h($site['language']) . '"><head><meta charset="utf-8">'
         . '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        . ($noindex ? '<meta name="robots" content="noindex, nofollow">' : '')
         . '<title>' . h($title . ' · ' . $site['site_name']) . '</title>'
         . $favicon
         . ($description !== null && trim($description) !== ''

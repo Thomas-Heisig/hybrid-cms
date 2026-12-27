@@ -190,6 +190,7 @@ function splitSitemapXml(string $base): string
         . 'AND COALESCE(p2.published_at, p2.scheduled_at) <= :inner_now '
         . 'AND (p2.expires_at IS NULL OR p2.expires_at > :inner_expiry) '
         . 'ORDER BY COALESCE(p2.published_at, p2.scheduled_at) DESC, v2.version_no DESC LIMIT 1) '
+        . "AND COALESCE(json_type(v.metadata_json, '$.public_unlisted'), '') <> 'true' "
         . 'ORDER BY v.content_id LIMIT 50001'
     );
     $query->execute(['site' => splitSiteConfig()['site_id'], 'now' => $now, 'expiry' => $now,

@@ -393,6 +393,42 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
             && ($seoData['headline'] ?? $seoData['name'] ?? null) === $publishedVersion['title']
             && ($seoData['description'] ?? null) === $publishedVersion['summary'],
             'Die SEO-Daten entsprechen nicht der veröffentlichten Fassung.');
+        // Temporarily mark only the active publication unlisted, leaving older revisions untouched.
+        $metadataRead = $content->prepare('SELECT metadata_json FROM content_versions WHERE version_id = ?');
+        $metadataRead->execute([$publishedVersion['version_id']]);
+        $originalMetadata = $metadataRead->fetchColumn();
+        $metadataRead->closeCursor();
+        $metadataUpdate = $content->prepare('UPDATE content_versions SET metadata_json = ? WHERE version_id = ?');
+        $unlistedMetadata = json_decode($originalMetadata, false, 64, JSON_THROW_ON_ERROR);
+        $unlistedMetadata->public_unlisted = true;
+        $metadataUpdate->execute([json_encode($unlistedMetadata, JSON_THROW_ON_ERROR), $publishedVersion['version_id']]);
+        try {
+            $hidden = file_get_contents($seoPageUrl . '&sprache=de', false, stream_context_create($publicOptions));
+            $hiddenHeaders = implode("\n", $http_response_header ?? []);
+            expect(str_contains($hiddenHeaders, '200') && stripos($hiddenHeaders, 'X-Robots-Tag: noindex, nofollow') !== false
+                && is_string($hidden) && str_contains($hidden, '<meta name="robots" content="noindex, nofollow">')
+                && !str_contains($hidden, 'application/ld+json') && !str_contains($hidden, 'rel="canonical"'),
+                'Unlisted page must remain directly readable without indexable metadata.');
+            foreach (['/index.php?ansicht=alle', '/suche.php?q=testseite',
+                '/search-metadata.php?document=sitemap'] as $listing) {
+                $listed = file_get_contents('http://127.0.0.1:' . $port . $listing,
+                    false, stream_context_create($publicOptions));
+                expect(is_string($listed) && !str_contains($listed, 'seite=testseite'),
+                    'Unlisted publication exposed by public discovery: ' . $listing);
+            }
+            $listedApi = file_get_contents('http://127.0.0.1:' . $port . '/api.php',
+                false, stream_context_create($publicOptions));
+            $apiData = json_decode($listedApi, true, 64, JSON_THROW_ON_ERROR);
+            expect(str_contains(($http_response_header ?? [])[0] ?? '', '200')
+                && !in_array('testseite', array_column($apiData['data'], 'slug'), true),
+                'Unlisted publication exposed by the public API listing.');
+            file_get_contents('http://127.0.0.1:' . $port . '/api.php?slug=testseite',
+                false, stream_context_create($publicOptions));
+            expect(str_contains(($http_response_header ?? [])[0] ?? '', '404'),
+                'Unlisted publication must not be delivered by the public API.');
+        } finally {
+            $metadataUpdate->execute([$originalMetadata, $publishedVersion['version_id']]);
+        }
         $seoMediaFixture = $content->prepare('SELECT rights_status, alt_text FROM media_assets WHERE media_id = ?');
         $seoMediaFixture->execute([$mediaId]);
         $seoMediaOriginal = $seoMediaFixture->fetch(PDO::FETCH_ASSOC);

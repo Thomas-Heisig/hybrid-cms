@@ -115,9 +115,15 @@ try {
             }
         }
         if ($page === null) {
+            // Unlisted publications remain reachable only through their exact address.
+            $direct = splitPublishedPages(slug: $slug, language: $language, includeUnlisted: true);
+            $page = $direct[0] ?? null;
+        }
+        if ($page === null) {
             http_response_code(404);
         }
     }
+    $unlisted = is_array($page) && !empty($page['public_unlisted']);
     $translations = [];
     $translationPages = [];
     if (is_array($page)) {
@@ -125,7 +131,7 @@ try {
         $translations = splitPublishedTranslationLinks(splitContentDatabase(), $site['site_id'], $page, $translationPages);
     }
     $seoMetadata = null;
-    if (is_array($page) && $themePreview === null) {
+    if (is_array($page) && !$unlisted && $themePreview === null) {
         $publicBase = splitPublicBaseUrl();
         if ($publicBase !== null) {
             $seoMetadata = splitPublishedSeoMetadata($publicBase, $page);
@@ -140,6 +146,9 @@ try {
         }
     }
     splitSecurityHeaders();
+    if ($unlisted) {
+        header('X-Robots-Tag: noindex, nofollow');
+    }
     splitHtmlStart(
         $site,
         is_array($page) ? $page['title'] : match ($view) {
@@ -148,7 +157,8 @@ try {
             default => 'Startseite',
         },
         description: is_array($page) && is_string($page['summary']) ? $page['summary'] : null,
-        seoMetadata: $seoMetadata
+        seoMetadata: $seoMetadata,
+        noindex: $unlisted
     );
     echo splitPluginSlot($plugins, 'public.main.before');
     $languageQuery = $language === null
