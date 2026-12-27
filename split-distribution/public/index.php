@@ -268,20 +268,22 @@ try {
                     . '">Bilddetails und Quellenangaben</a></p>';
             }
         }
+        if ($page['public_attachments'] !== []) { echo '<section class="atlas-article-media" id="medienwiedergabe"><h2>Audio, Video und Dokumente</h2>'; }
         foreach ($page['public_attachments'] as $attachment) {
             $url = 'media.php?id=' . rawurlencode($attachment['media_id']) . '&amp;file=' . rawurlencode($attachment['file_id']);
             echo '<figure><figcaption>' . h($attachment['title'] ?: 'Mediendatei') . ' · <a href="bilderbibliothek.php?id='
                 . rawurlencode($attachment['media_id']) . '&amp;file=' . rawurlencode($attachment['file_id'])
                 . '">Mediendetails und Quellenangaben</a></figcaption>';
             if ($attachment['mime_type'] === 'audio/mpeg') {
-                echo '<audio controls preload="metadata" src="' . $url . '">Audio wird nicht unterstützt.</audio>';
+                echo '<audio controls preload="none" src="' . $url . '">Audio wird nicht unterstützt.</audio>';
             } elseif ($attachment['mime_type'] === 'video/mp4') {
-                echo '<video controls preload="metadata" src="' . $url . '">Video wird nicht unterstützt.</video>';
+                echo '<video controls playsinline preload="none" src="' . $url . '">Video wird nicht unterstützt.</video>';
             } else {
                 echo '<a href="' . $url . '">PDF herunterladen</a>';
             }
             echo '</figure>';
         }
+        if ($page['public_attachments'] !== []) { echo '</section>'; }
         if ($themeId !== 'heimatatlas') {
             echo splitRenderPublicFields($page['public_fields']);
         }
@@ -779,8 +781,13 @@ function splitAtlasHeroCredit(string $value, array $pages): string
 
 function splitRenderAtlasRelated(array $page, array $pages): void
 {
-    if ($page['topic_ids'] === []) {
-        return;
+    $linked = [];
+    preg_match_all('~index\.php\?seite=([a-z0-9-]+)~', splitPlainBody($page['body_json'], 200000), $matches);
+    $links = array_fill_keys($matches[1], true);
+    foreach ($pages as $item) {
+        if ($item['content_id'] !== $page['content_id'] && isset($links[$item['slug']])) {
+            $linked[$item['content_id']] = $item;
+        }
     }
     $topics = array_values(array_filter($pages, static fn(array $item): bool =>
         $item['role_key'] === 'topic' && in_array($item['content_id'], $page['topic_ids'], true)));
@@ -791,14 +798,60 @@ function splitRenderAtlasRelated(array $page, array $pages): void
         }
         echo '</ul></section>';
     }
-    $related = array_slice(array_values(array_filter($pages, static fn(array $item): bool =>
-        $item['content_id'] !== $page['content_id'] && $item['role_key'] !== 'topic'
-        && array_intersect($page['topic_ids'], $item['topic_ids']) !== [])), 0, 3);
-    if ($related !== []) {
-        echo '<section class="atlas-related"><h2>Weitere Inhalte zum Thema</h2>';
-        splitRenderTypeListing($related);
+    $places = array_values(array_filter($linked, static fn(array $item): bool => $item['role_key'] === 'place'));
+    $sources = array_values(array_filter($linked, static fn(array $item): bool => $item['role_key'] === 'source'));
+    if ($places !== [] || $sources !== []) {
+        echo '<section class="atlas-linked-groups" aria-label="Verknüpfte Orte und Quellen">';
+        foreach ([['Orte in diesem Inhalt', $places], ['Verknüpfte Quellen', $sources]] as [$label, $items]) {
+            if ($items === []) { continue; }
+            echo '<div><h2>' . $label . '</h2><ul>';
+            foreach ($items as $item) {
+                echo '<li><a href="index.php?seite=' . rawurlencode($item['slug']) . '">' . h($item['title']) . '</a></li>';
+            }
+            echo '</ul></div>';
+        }
         echo '</section>';
     }
+    $chronology = array_values(array_filter($linked, static fn(array $item): bool =>
+        $item['role_key'] === 'chronology' && !splitAtlasIsLore($item) && $item['event_date'] !== ''));
+    if ($chronology !== []) {
+        usort($chronology, 'splitAtlasEventDateCompare');
+        echo '<section class="atlas-related"><h2>Verknüpfte Zeitreise</h2><ol class="atlas-related-timeline">';
+        foreach ($chronology as $item) {
+            echo '<li><a href="index.php?seite=' . rawurlencode($item['slug']) . '"><strong>'
+                . h(splitAtlasChronologyDate($item['event_date'])) . '</strong><span>' . h($item['title'])
+                . '</span><small>' . h(splitAtlasEditorialLabel($item)) . '</small></a></li>';
+        }
+        echo '</ol></section>';
+    }
+    $related = array_filter($linked, static fn(array $item): bool => !in_array($item['role_key'], ['place','source','chronology','topic'], true));
+    foreach ($pages as $item) {
+        if (count($related) >= 6) { break; }
+        if ($item['content_id'] === $page['content_id'] || isset($linked[$item['content_id']])
+            || $item['role_key'] === 'topic' || array_intersect($page['topic_ids'], $item['topic_ids']) === []
+            || ($item['role_key'] === 'post' && splitAtlasIsLore($item, $pages) !== splitAtlasIsLore($page, $pages))) {
+            continue;
+        }
+        $related[$item['content_id']] = $item;
+    }
+    if ($related === []) { return; }
+    echo '<section class="atlas-related"><h2>Weitere Inhalte zum Thema</h2><ul class="atlas-related-grid">';
+    foreach (array_slice($related, 0, 6) as $item) {
+        $url = 'index.php?seite=' . rawurlencode($item['slug']);
+        echo '<li><article class="atlas-related-card">';
+        if (isset($item['public_media'][0])) {
+            echo splitRenderPublicMedia($item['public_media'][0], compactCredit: true);
+        } else {
+            echo '<div class="atlas-related-card-placeholder" aria-hidden="true">▧</div>';
+        }
+        echo '<div class="atlas-related-card-copy"><p class="atlas-eyebrow">' . h(splitAtlasEditorialLabel($item, $pages))
+            . '</p><h3><a href="' . h($url) . '">' . h($item['title']) . '</a></h3>';
+        if ($item['summary'] !== '') {
+            echo '<p>' . h(mb_strimwidth($item['summary'], 0, 220, '…', 'UTF-8')) . '</p>';
+        }
+        echo '<a class="atlas-related-read" href="' . h($url) . '" aria-label="' . h($item['title'] . ' weiterlesen') . '">Weiterlesen →</a></div></article></li>';
+    }
+    echo '</ul></section>';
 }
 
 function splitRenderAtlasTimeline(array $events, string $languageQuery, string $configuredAnchors = ''): void

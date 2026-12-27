@@ -867,3 +867,34 @@ body.starter.design-heimatatlas .starter-main:has(.workshop-page){
 .design-heimatatlas .atlas-reading-toc li>a{line-height:1.35;padding:.25rem .45rem;}
 .design-heimatatlas .atlas-article-header h1{font-size:clamp(1.95rem,2.7vw,2.6rem);}
 .design-heimatatlas .atlas-reading-body h2{font-weight:bold;}
+
+/* Fluid shell and consistent linked-content cards on large and small screens. */
+.design-heimatatlas .starter-main{width:100%;max-width:none;padding-inline:clamp(1rem,2.4vw,3rem);}
+.design-heimatatlas .atlas-reading-grid{grid-template-columns:minmax(0,20%) minmax(0,1fr) minmax(0,23%);}
+.design-heimatatlas .atlas-reading-no-toc{grid-template-columns:minmax(0,1fr) minmax(0,23%);}
+.design-heimatatlas .atlas-reading-body>p,.design-heimatatlas .atlas-reading-body>ul,.design-heimatatlas .atlas-reading-body>ol{max-width:95ch;}
+.design-heimatatlas .atlas-reading-body .atlas-article-header h1{max-width:none;}
+.design-heimatatlas .atlas-related{margin:1.75rem 0;border-top:1px solid var(--pub-line-strong);padding-top:1.1rem;}
+.design-heimatatlas .atlas-related>h2,.design-heimatatlas .atlas-linked-groups h2{color:var(--pub-primary);font:bold clamp(1.3rem,2vw,1.65rem)/1.2 Georgia,serif;}
+.design-heimatatlas .atlas-related-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:1rem;margin:0;padding:0;list-style:none;}
+.design-heimatatlas .atlas-related-card{display:flex;flex-direction:column;border:1px solid var(--pub-line-strong);background:var(--pub-surface);height:100%;min-width:0;}
+.design-heimatatlas .atlas-related-card figure{margin:0;border-bottom:1px solid var(--pub-line);}
+.design-heimatatlas .atlas-related-card img{display:block;width:100%;height:10rem;object-fit:cover;}
+.design-heimatatlas .atlas-related-card-placeholder{display:grid;place-items:center;min-height:8rem;background:#e8e2d7;color:#81796b;font-size:2rem;}
+.design-heimatatlas .atlas-related-card-copy{display:flex;flex-direction:column;flex:1;padding:.9rem 1rem;}
+.design-heimatatlas .atlas-related-card-copy h3{margin:.25rem 0 .45rem;font:bold 1.25rem/1.26 Georgia,serif;overflow-wrap:anywhere;}
+.design-heimatatlas .atlas-related-card-copy p:not(.atlas-eyebrow){font:1rem/1.5 Georgia,serif;margin:.25rem 0 .7rem;}
+.design-heimatatlas .atlas-related-read{align-self:flex-start;margin-top:auto;padding-top:.45rem;color:var(--pub-primary);font:bold 1rem Georgia,serif;}
+.design-heimatatlas .atlas-linked-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:1rem;border-block:1px solid var(--pub-line-strong);padding:.9rem 0;margin-top:1.4rem;}
+.design-heimatatlas .atlas-linked-groups ul{list-style:none;padding:0;margin:.4rem 0;}
+.design-heimatatlas .atlas-linked-groups li{margin:.35rem 0;}
+.design-heimatatlas .atlas-related-timeline{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:1.1rem;list-style:none;padding:.9rem 0;margin:0;border-top:2px solid #925126;}
+.design-heimatatlas .atlas-related-timeline li>a{display:flex;flex-direction:column;gap:.3rem;position:relative;text-decoration:none;}
+.design-heimatatlas .atlas-related-timeline li>a:before{content:"";position:absolute;top:-1.25rem;left:1rem;background:var(--pub-bg);width:.7rem;height:.7rem;border:2px solid #925126;border-radius:100%;}
+.design-heimatatlas .atlas-related-timeline strong{color:#925126;}
+.design-heimatatlas .atlas-related-timeline small{font:.75rem/1.4 system-ui,sans-serif;}
+.design-heimatatlas .atlas-article-media{margin:1.15rem 0;border-top:1px solid var(--pub-line-strong);}
+.design-heimatatlas .atlas-article-media audio,.design-heimatatlas .atlas-article-media video{display:block;width:100%;max-width:100%;margin:.5rem auto;accent-color:var(--pub-primary);}
+.design-heimatatlas .atlas-article-media video{max-height:34rem;background:#151515;}
+@media(max-width:1100px){.design-heimatatlas .atlas-reading-grid,.design-heimatatlas .atlas-reading-no-toc{grid-template-columns:minmax(0,1fr) minmax(0,16rem);}}
+@media(max-width:720px){.design-heimatatlas .atlas-reading-grid,.design-heimatatlas .atlas-reading-no-toc{grid-template-columns:minmax(0,1fr);}.design-heimatatlas .atlas-related-timeline{display:flex;flex-direction:column;border-top:0;border-left:2px solid #925126;padding-left:1rem;}.design-heimatatlas .atlas-related-timeline li>a:before{top:.2rem;left:-1.45rem;}}

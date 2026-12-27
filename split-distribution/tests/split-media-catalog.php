@@ -1082,6 +1082,45 @@ try {
     }
     [$code] = mediaCommand($recovery);
     mediaExpect($code === 0, 'Wiederherstellungsprüfung unterstützt die neuen Dateitypen nicht.');
+    // The existing archive contains MP4 originals larger than the image/upload preview limit.
+    // Use deliberately synthetic padded test data and request only a small byte range.
+    $largeId = bin2hex(random_bytes(16));
+    $largeFile = hash('sha256', 'large-video-fixture-' . $largeId);
+    $largeStorage = 'media/' . $largeId . '/original.mp4';
+    $largeDirectory = $root . '/content-data/content/cms/native/media/' . $largeId;
+    mediaExpect(mkdir($largeDirectory, 0700, true), 'Große Medienfixture konnte nicht angelegt werden.');
+    $largePath = $largeDirectory . '/original.mp4';
+    $sample = file_get_contents(__DIR__ . '/fixtures/theme-test-video.mp4');
+    $padding = 21 * 1024 * 1024;
+    $testFile = fopen($largePath, 'wb');
+    fwrite($testFile, $sample . pack('N', $padding + 8) . 'free');
+    for ($i = 0; $i < 21; $i++) { fwrite($testFile, str_repeat("\0", 1024 * 1024)); }
+    fclose($testFile);
+    $size = filesize($largePath); $hash = hash_file('sha256', $largePath);
+    $contentDb = new PDO('sqlite:' . $root . '/private/state/content.sqlite');
+    $contentDb->prepare("INSERT INTO media_assets (site_id,media_id,storage_key,media_type,mime_type,checksum,title,rights_status,created_at,status,deleted,metadata_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+        ->execute(['test-site',$largeId,$largeStorage,'video','video/mp4',$hash,'Großer Film','approved',gmdate('Y-m-d\TH:i:s\Z'),'active',0,'{}']);
+    $contentDb->prepare('INSERT INTO media_files (site_id,file_id,media_id,variant_key,storage_key,mime_type,byte_size,checksum) VALUES (?,?,?,?,?,?,?,?)')
+        ->execute(['test-site',$largeFile,$largeId,'original',$largeStorage,'video/mp4',$size,$hash]);
+    $largeUrl = '/media.php?id=' . $largeId . '&file=' . $largeFile;
+    [, $headers] = $http($largeUrl);
+    mediaExpect(str_contains($headers[0], '404'), 'Großer unverknüpfter Film war öffentlich.');
+    $contentDb->prepare("INSERT INTO content_media_usages (site_id,usage_id,media_id,content_id,version_id,sort_order) VALUES (?,?,?,?,?,?)")
+        ->execute(['test-site',bin2hex(random_bytes(16)),$largeId,$contentId,$versionId,99]);
+    $contentDb = null;
+    $context = stream_context_create(['http' => ['ignore_errors' => true, 'header' => 'Range: bytes=-16']]);
+    $partial = file_get_contents('http://127.0.0.1:' . $port . $largeUrl, false, $context);
+    mediaExpect(str_contains(($http_response_header ?? [])[0] ?? '', '206') && $partial === str_repeat("\0", 16),
+        'Großer MP4-Originalbereich wurde nicht gestreamt.');
+    $context = stream_context_create(['http' => ['ignore_errors' => true, 'method' => 'HEAD']]);
+    $headerBody = file_get_contents('http://127.0.0.1:' . $port . $largeUrl, false, $context);
+    mediaExpect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && $headerBody === ''
+        && str_contains(implode("\n", $http_response_header ?? []), 'Content-Length: ' . $size),
+        'HEAD für großes Video wurde nicht korrekt beantwortet.');
+    [$body, $headers] = $http('/index.php?seite=testseite');
+    mediaExpect(str_contains($headers[0], '200') && str_contains((string) $body, 'Großer Film')
+        && str_contains((string) $body, '<video controls'), 'Großer Film fehlt im Beitrag.');
+
 
     $purgeIds = [];
     foreach (['purge-eins.png', 'purge-zwei.png'] as $name) {

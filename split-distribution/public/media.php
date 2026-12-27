@@ -5,6 +5,7 @@ require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARAT
     . DIRECTORY_SEPARATOR . 'split-runtime.php';
 require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'app'
     . DIRECTORY_SEPARATOR . 'split-media-catalog.php';
+require_once dirname(__DIR__) . '/core/app/split-public-av.php';
 
 try {
     $site = splitSiteInstance();
@@ -18,6 +19,9 @@ try {
     if (!is_array($record)) {
         http_response_code(404);
         exit;
+    }
+    if (in_array($record['mime_type'], ['audio/mpeg','video/mp4'], true)) {
+        splitServePublicAv(splitMediaFilePath(splitRuntimeRoot(), $record['storage_key']), $record);
     }
     if (!is_int($record['byte_size']) || $record['byte_size'] < 1
         || $record['byte_size'] > SPLIT_MEDIA_PREVIEW_LIMIT

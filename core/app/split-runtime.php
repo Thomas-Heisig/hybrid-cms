@@ -8,6 +8,7 @@ require_once __DIR__ . '/split-content-types.php';
 require_once __DIR__ . '/split-content-layout.php';
 
 const SPLIT_PUBLIC_MEDIA_LIMIT = 20971520;
+const SPLIT_PUBLIC_AV_LIMIT = 104857600;
 
 final class SplitRuntimeException extends RuntimeException
 {
@@ -1577,7 +1578,7 @@ function splitPublishedMediaUsages(PDO $database, string $siteId, string $versio
         . 'SELECT f2.file_id FROM media_files f2 WHERE f2.site_id = a.site_id '
         . 'AND f2.media_id = a.media_id AND f2.variant_key = :variant_key '
         . 'AND f2.mime_type IN (' . $mimeTypes . ') '
-        . 'AND f2.byte_size BETWEEN 1 AND :max_size ORDER BY f2.file_id LIMIT 1) '
+        . 'AND f2.byte_size BETWEEN 1 AND CASE WHEN f2.mime_type IN (\'audio/mpeg\', \'video/mp4\') THEN :av_max_size ELSE :max_size END ORDER BY f2.file_id LIMIT 1) '
         . 'WHERE u.site_id = :site_id AND u.version_id = :version_id '
         . 'AND a.status = :asset_status AND a.deleted = 0 AND a.rights_status = :rights_status '
         . 'ORDER BY u.sort_order, u.usage_id'
@@ -1587,6 +1588,7 @@ function splitPublishedMediaUsages(PDO $database, string $siteId, string $versio
         'version_id' => $versionId,
         'variant_key' => 'original',
         'max_size' => SPLIT_PUBLIC_MEDIA_LIMIT,
+        'av_max_size' => SPLIT_PUBLIC_AV_LIMIT,
         'asset_status' => 'active',
         'rights_status' => 'approved',
     ]);
@@ -1638,7 +1640,7 @@ function splitPublicMediaRecord(PDO $database, string $siteId, string $mediaId, 
         . 'AND a.status = :asset_status AND a.deleted = 0 AND a.rights_status = :rights_status '
         . 'AND f.mime_type IN (\'image/jpeg\', \'image/png\', \'image/gif\', \'image/webp\', '
         . '\'audio/mpeg\', \'video/mp4\', \'application/pdf\') '
-        . 'AND f.byte_size BETWEEN 1 AND :max_size '
+        . 'AND f.byte_size BETWEEN 1 AND CASE WHEN f.mime_type IN (\'audio/mpeg\', \'video/mp4\') THEN :av_max_size ELSE :max_size END '
         . 'AND EXISTS ('
         . 'SELECT 1 FROM content_media_usages u '
         . 'JOIN content_publications p ON p.site_id = u.site_id AND p.content_id = u.content_id '
@@ -1667,6 +1669,7 @@ function splitPublicMediaRecord(PDO $database, string $siteId, string $mediaId, 
         'asset_status' => 'active',
         'rights_status' => 'approved',
         'max_size' => SPLIT_PUBLIC_MEDIA_LIMIT,
+        'av_max_size' => SPLIT_PUBLIC_AV_LIMIT,
         'lifecycle' => 'published',
         'published_before' => $now,
         'not_expired' => $now,
