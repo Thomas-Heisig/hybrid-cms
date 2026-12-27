@@ -42,8 +42,9 @@ function splitWebsiteElementsValidate(mixed $value): array
         }
     }
     foreach (['navigation', 'footer_links', 'home_cards', 'archive_cards'] as $field) {
-        if (!is_array($value[$field] ?? null) || !array_is_list($value[$field]) || count($value[$field]) > 12) {
-            throw new InvalidArgumentException('Eine Linkliste ist ungültig oder enthält mehr als 12 Einträge.');
+        $limit = $field === 'navigation' ? 40 : 20;
+        if (!is_array($value[$field] ?? null) || !array_is_list($value[$field]) || count($value[$field]) > $limit) {
+            throw new InvalidArgumentException('Eine Linkliste ist ungültig oder enthält zu viele Einträge.');
         }
         foreach ($value[$field] as $entry) {
             $card = in_array($field, ['home_cards', 'archive_cards'], true);
@@ -54,7 +55,7 @@ function splitWebsiteElementsValidate(mixed $value): array
                 || trim($entry['label']) === '' || strlen($entry['label']) > 400
                 || !mb_check_encoding($entry['label'], 'UTF-8')
                 || !is_string($entry['target'] ?? null)
-                || preg_match('/\A(?:route:(?:home|search|editor|contact|image-library|places|chronology|topics|posts|sources|collections|all-content)|content:[a-f0-9]{32})\z/D', $entry['target']) !== 1) {
+                || preg_match('/\A(?:route:(?:home|search|editor|contact|image-library|places|places-map|chronology|chronology-index|chronology-events|topics|all-topics|posts|latest-posts|all-posts|journeys|sources|source-references|collections|all-content|workshop)|content:[a-f0-9]{32})\z/D', $entry['target']) !== 1) {
                 throw new InvalidArgumentException('Ein Website-Link ist ungültig.');
             }
             if ($card && (!str_starts_with($entry['target'], 'content:')
@@ -204,10 +205,20 @@ function splitWebsiteElementsPublic(): ?array
         return null;
     }
     $routes = ['route:home' => 'index.php', 'route:search' => 'suche.php', 'route:editor' => 'admin.php',
+        'route:workshop' => 'workshop.php', 'route:journeys' => 'workshop.php?ansicht=reisen',
         'route:image-library' => 'bilderbibliothek.php', 'route:places' => 'index.php?ansicht=orte',
-        'route:chronology' => 'index.php?ansicht=chronik', 'route:topics' => 'index.php?ansicht=themen',
+        'route:places-map' => 'index.php?ansicht=orte&darstellung=karte',
+        'route:chronology' => 'index.php?ansicht=chronik',
+        'route:chronology-index' => 'index.php?ansicht=chronik',
+        'route:chronology-events' => 'index.php?ansicht=chronik',
+        'route:topics' => 'index.php?ansicht=themen',
+        'route:all-topics' => 'index.php?ansicht=themen',
         'route:posts' => 'index.php?ansicht=beitraege',
-        'route:sources' => 'index.php?ansicht=quellen', 'route:collections' => 'index.php?ansicht=sammlungen', 'route:all-content' => 'index.php?ansicht=alle'];
+        'route:latest-posts' => 'index.php?ansicht=beitraege&sort=recent',
+        'route:all-posts' => 'index.php?ansicht=beitraege&sort=title',
+        'route:sources' => 'index.php?ansicht=quellen',
+        'route:source-references' => 'index.php?ansicht=quellen&darstellung=nachweise',
+        'route:collections' => 'index.php?ansicht=sammlungen', 'route:all-content' => 'index.php?ansicht=alle'];
     if (in_array('route:contact', array_column(array_merge($elements['navigation'], $elements['footer_links']), 'target'), true)) {
         require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-contact.php';
         try {

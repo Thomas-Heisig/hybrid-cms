@@ -160,7 +160,7 @@ try {
     checkNodes($xpath, '//*[@id="website-bearbeiten"]//*[@data-cms-tabs="Website-Bausteine"]', 1, 'Verschachtelte Formularregister');
     checkNodes($xpath, '//*[@id="website-bearbeiten"]//form[@data-website-form and input[@name="action" and @value="save"]]',
         1, 'Bearbeitungsfunktionen am Speicherformular');
-    checkNodes($xpath, '//*[@id="website-bearbeiten"]//*[@data-website-row]', 48, 'Alle Einträge ohne JavaScript verfügbar');
+    checkNodes($xpath, '//*[@id="website-bearbeiten"]//*[@data-website-row]', 100, 'Alle Einträge ohne JavaScript verfügbar');
     checkNodes($xpath, '//*[@id="website-bearbeiten"]//*[@data-cms-paginate and @data-cms-page-size="5"]',
         4, 'Kompakte Eintragsseiten');
     checkNodes($xpath, '//*[@data-cms-tabs="Startseitenkarten"]/*[@data-cms-tab]', 2, 'Startseitenkarten in Registern');

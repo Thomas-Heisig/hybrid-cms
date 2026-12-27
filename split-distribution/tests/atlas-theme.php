@@ -54,6 +54,16 @@ try {
     require_once $project . '/core/app/split-runtime.php';
     require_once $project . '/core/app/split-website-elements.php';
     require_once $project . '/core/app/split-atlas-chronology.php';
+    $creditMedia = ['media_id' => 'test', 'file_id' => 'test', 'alt_text' => 'Foto',
+        'title' => 'Foto & Familie', 'creator' => 'Urheber', 'license' => 'Quelle'];
+    $hoverCredit = splitRenderPublicMedia($creditMedia, hoverCredit: true);
+    atlasExpect(str_contains($hoverCredit, 'class="atlas-feature-credit"')
+        && str_contains($hoverCredit, 'type="checkbox"') && str_contains($hoverCredit, 'Foto &amp; Familie')
+        && str_contains($hoverCredit, 'Urheber') && str_contains($hoverCredit, 'Quelle'),
+        'Bildnachweis für das Einleitungsbild fehlt oder ist nicht bedienbar.');
+    atlasExpect(str_contains(splitRenderPublicMedia($creditMedia, compactCredit: true), '<details>')
+        && !str_contains(splitRenderPublicMedia($creditMedia), 'atlas-feature-credit'),
+        'Andere Bildnachweise dürfen nicht verändert werden.');
     $cms = new PDO('sqlite:' . $state . '/cms.sqlite');
     $actor = (string) $cms->query("SELECT user_id FROM cms_users WHERE login_name='atlas-admin'")->fetchColumn();
     $cms = null;
@@ -79,11 +89,81 @@ try {
     $century = $add('Jahrhundert','chronology','im 19. Jahrhundert');
     $add('Unbekannter Zeitpunkt','chronology','');
     $draft = $add('Nicht veröffentlichtes Geheimnis','chronology','1940',false);
-    for ($year=1911; $year<=1940; $year++) { $add('Ereignis ' . $year,'chronology',(string) $year); }
+    for ($year=1911; $year<=1940; $year++) {
+        $eventId = $add('Ereignis ' . $year,'chronology',(string) $year);
+        if ($year === 1911) { $newer = $eventId; }
+    }
+    $db->prepare('UPDATE content_versions SET metadata_json = ?, body_format = ?, body_json = ? WHERE version_id = ?')
+        ->execute([json_encode(['chronology_event_date' => 'um 860', 'native_chronology' => [
+            'kind' => 'event', 'verification' => 'verified', 'place' => 'Testdorf', 'source' => 'Öffentliche Quelle',
+        ]], JSON_THROW_ON_ERROR), 'structured', json_encode("Text\n\n**Ort:** Testdorf\n\n**Quelle:** Öffentliche Quelle",
+            JSON_THROW_ON_ERROR), $old]);
+    $db->prepare('UPDATE content_versions SET metadata_json = ? WHERE version_id = ?')
+        ->execute([json_encode(['chronology_event_date' => 'im 19. Jahrhundert', 'native_chronology' => [
+            'kind' => 'legend', 'verification' => 'unverified', 'source' => 'Nicht mehr veröffentlichte Quelle',
+        ]], JSON_THROW_ON_ERROR), $century]);
     $place = $add('Dorf','place','');
-    $add('Quelle','source','');
+    $source = $add('Quelle','source','');
+    $evidenceId = splitAddEvidenceLink($db, 'atlas-test', $place, $source, null, 'cites', 'S. 7');
+    $db->prepare('UPDATE evidence_links SET review_status = ? WHERE site_id = ? AND evidence_id = ?')
+        ->execute(['verified', 'atlas-test', $evidenceId]);
+    splitAddEvidenceLink($db, 'atlas-test', $old, $source, null, 'mentions', 'Ungeprüfter Hinweis');
+    $slugQuery = $db->prepare('SELECT slug FROM content_versions WHERE site_id = ? AND content_id = ?');
+    $slugQuery->execute(['atlas-test', $place]);
+    $placeSlug = $slugQuery->fetchColumn();
+    $slugQuery->closeCursor();
+    $slugQuery->execute(['atlas-test', $source]);
+    $sourceSlug = $slugQuery->fetchColumn();
+    $slugQuery->closeCursor();
+    unset($slugQuery);
     $add('Sammlung','collection','');
     $add('Erinnerungen','post','');
+    $buildingsTopic = $add('Gebäude und Einzelorte', 'topic', '');
+    $db->prepare('UPDATE content_versions SET slug = ? WHERE version_id = ?')->execute(['orte', $buildingsTopic]);
+    $familyTopic = $add('Familiengeschichten', 'topic', '');
+    $db->prepare('UPDATE content_versions SET slug = ? WHERE version_id = ?')->execute(['familiengeschichten', $familyTopic]);
+    $add('Privates Thema', 'topic', '', false);
+    for ($number = 1; $number <= 25; $number++) { $add('Beispielthema ' . $number, 'topic', ''); }
+    $building = $add('Wassermühle', 'post', '');
+    $privateBuilding = $add('Verborgene Mühle', 'post', '', false);
+    $buildingMetadata = json_encode(['editorial_topic_ids' => [$buildingsTopic]], JSON_THROW_ON_ERROR);
+    $setMetadata = $db->prepare('UPDATE content_versions SET metadata_json = ? WHERE version_id = ?');
+    $setMetadata->execute([$buildingMetadata, $building]);
+    $setMetadata->execute([$buildingMetadata, $privateBuilding]);
+    for ($number = 1; $number <= 25; $number++) {
+        $house = $add('Testhaus ' . $number, 'post', '');
+        $setMetadata->execute([$buildingMetadata, $house]);
+    }
+    $setMetadata = null;
+    foreach ([
+        ['place', 'ortskategorie', 'text', 'Kategorie', true, false],
+        ['place', 'latitude', 'number', 'Breitengrad', true, false],
+        ['place', 'longitude', 'number', 'Längengrad', true, false],
+        ['place', 'adresse', 'text', 'Adresse', true, false],
+        ['place', 'ortsteil', 'text', 'Ortsteil', false, true],
+        ['post', 'ortskategorie', 'text', 'Kategorie', true, false],
+        ['post', 'latitude', 'number', 'Breitengrad', false, true],
+        ['post', 'longitude', 'number', 'Längengrad', true, false],
+        ['chronology', 'chronology_kind', 'text', 'Art', true, false],
+        ['chronology', 'chronology_verification', 'text', 'Prüfstatus', true, false],
+        ['chronology', 'chronology_source', 'text', 'Quelle', false, true],
+        ['topic', 'themenreise', 'boolean', 'Als Themenreise hervorheben', true, false],
+    ] as [$role, $key, $type, $label, $public, $sensitive]) {
+        splitUpsertContentFieldDefinition($db, 'atlas-test', $role, $key, $type, $label, $public, $sensitive, 'optional');
+    }
+    $field = $db->prepare('INSERT INTO content_field_values (site_id, version_id, field_key, value_json, value_status) '
+        . 'VALUES (?, ?, ?, ?, ?)');
+    foreach ([
+        [$place, 'ortskategorie', 'Höfe & Güter'], [$place, 'latitude', 53.0], [$place, 'longitude', 8.5],
+        [$place, 'adresse', 'Am Testweg 5'], [$place, 'ortsteil', 'Vertraulicher Ort'], [$building, 'ortskategorie', 'Mühlen'],
+        [$building, 'latitude', 53.1], [$building, 'longitude', 8.6],
+        [$newer, 'chronology_kind', 'event'], [$newer, 'chronology_verification', 'verified'],
+        [$newer, 'chronology_source', 'Geheime Quelle'],
+        [$buildingsTopic, 'themenreise', true], [$familyTopic, 'themenreise', false],
+    ] as [$id, $key, $value]) {
+        $field->execute(['atlas-test', $id, $key, json_encode($value, JSON_THROW_ON_ERROR), 'provided']);
+    }
+    $field = null;
     atlasExpect(json_decode(splitContentMetadata($db, 'atlas-test', $old, '{}', 'um 860', null), true)
         ['chronology_event_date'] === 'um 860', 'Ungefähres Originaldatum nicht editorfähig.');
     try {
@@ -102,13 +182,24 @@ try {
     $elements['navigation'] = [
         ['label'=>'Orte','target'=>'route:places'],
         ['label'=>'Zeitreise','target'=>'route:chronology'],
+        ['label'=>'Themen','target'=>'route:topics'],
         ['label'=>'Dorf','target'=>'content:' . $place,'parent'=>'route:places'],
         ['label'=>'Privates Ziel','target'=>'content:' . $draft,'parent'=>'route:places'],
         ['label'=>'Quellen','target'=>'route:sources'],
+        ['label'=>'Quellenhinweise','target'=>'route:source-references','parent'=>'route:sources'],
         ['label'=>'Sammlungen','target'=>'route:collections'],
         ['label'=>'Suche','target'=>'route:search'],
+        ['label'=>'Themenreisen','target'=>'route:journeys','parent'=>'route:topics'],
     ];
     atlasExpect(splitWebsiteElementsValidate($elements) === $elements, 'Navigation mit Untermenüs nicht roundtrip-fähig.');
+    $siteNavigation = $elements;
+    for ($i = count($siteNavigation['navigation']); $i < 27; $i++) {
+        $siteNavigation['navigation'][] = ['label' => 'Test-Unterseite ' . $i,
+            'target' => 'content:' . sprintf('%032x', $i + 1000), 'parent' => 'route:topics'];
+    }
+    $siteNavigation = splitWebsiteElementsValidate($siteNavigation);
+    atlasExpect(count($siteNavigation['navigation']) === 27,
+        'Vollständige Navigation muss innerhalb der Menügrenze validieren.');
     foreach (['route:missing', 'route:topics', 'content:' . $draft, ['route:places']] as $bad) {
         $invalid = $elements;
         $invalid['navigation'][2]['parent'] = $bad;
@@ -137,7 +228,9 @@ try {
     $home = atlasRequest($base . 'index.php');
     atlasExpect(str_contains($home,'Geschichte. Sagen. Heimat.') && str_contains($home,'class="atlas-home"')
         && str_contains($home,'class="website-nav-group"') && str_contains($home,'class="atlas-mobile-menu"')
-        && str_contains($home,'class="atlas-header-search"') && str_contains($home,'theme-asset.php?name=test-hero.png')
+        && str_contains($home,'class="atlas-header-search"') && str_contains($home,'<span>Suche</span>')
+        && str_contains($home,'workshop.php?ansicht=reisen') && str_contains($home,'theme-asset.php?name=test-hero.png')
+        && str_contains($home,'index.php?ansicht=quellen&amp;darstellung=nachweise')
         && str_contains($home,'Illustration · Gestaltungsvorlage') && str_contains($home,'ansicht=chronik&amp;jahr=860')
         && str_contains($home,'Erinnerungen') && !str_contains($home,'Privates Ziel')
         && !str_contains($home,'Nicht veröffentlichtes Geheimnis'), 'Startseite, Menü oder Sichtbarkeitsgrenze fehlerhaft.');
@@ -151,21 +244,150 @@ try {
         && preg_match('~seite=item-3(?:&amp;|")~', $timeline[1]) === 0,
         'Konfigurierte Zeitpunkte müssen veröffentlicht und historisch datiert sein.');
     $chrono = atlasRequest($base . 'index.php?ansicht=chronik');
-    atlasExpect(str_contains($chrono,'<h1>Zeitreise</h1>') && str_contains($chrono,'33 Einträge')
+    atlasExpect(str_contains($chrono,'<h1>Chronologie und Quellen</h1>') && str_contains($chrono,'33 Einträge')
+        && str_contains($chrono,'32 mit Datierung') && str_contains($chrono,'1 ohne Datierung')
+        && str_contains($chrono,'atlas-chronicle-milestones') && str_contains($chrono,'Quellengeprüft')
+        && str_contains($chrono,'Testdorf') && str_contains($chrono,'Öffentliche Quelle')
+        && !str_contains($chrono,'Nicht mehr veröffentlichte Quelle')
         && strpos($chrono,'Alte Spur') < strpos($chrono,'Jahrhundert')
         && str_contains($chrono,'Seite 1 von 2') && !str_contains($chrono,'Nicht veröffentlichtes Geheimnis')
         && !str_contains($chrono,'Unbekannter Zeitpunkt'), 'Zeitreise nicht chronologisch oder paginiert.');
     $filtered = atlasRequest($base . 'index.php?ansicht=chronik&jahr=1850');
     atlasExpect(str_contains($filtered,'1 Eintrag') && str_contains($filtered,'Jahrhundert')
-        && !str_contains($filtered,'Alte Spur'), 'Jahresfilter berücksichtigt Jahrhundert nicht korrekt.');
+        && !str_contains($filtered,'>Alte Spur</a></h2>'), 'Jahresfilter berücksichtigt Jahrhundert nicht korrekt.');
     $second = atlasRequest($base . 'index.php?ansicht=chronik&sort=chronology_desc&page=2');
     atlasExpect(str_contains($second,'Unbekannter Zeitpunkt') && str_contains($second,'Seite 2 von 2'), 'Unbekannte Datierung nicht zuletzt.');
+    $range = atlasRequest($base . 'index.php?ansicht=chronik&von=1800&bis=1899&art=legend');
+    atlasExpect(str_contains($range, '1 Eintrag in der Auswahl') && str_contains($range, 'Jahrhundert')
+        && !str_contains($range, 'Nicht mehr veröffentlichte Quelle'), 'Zeitraum oder Artfilter fehlerhaft.');
+    $confirmed = atlasRequest($base . 'index.php?ansicht=chronik&von=1800&bis=1899&bestaetigt=1');
+    atlasExpect(str_contains($confirmed, '0 Einträge in der Auswahl'), 'Nicht bestätigte Einträge wurden nicht ausgeblendet.');
+    $edited = atlasRequest($base . 'index.php?ansicht=chronik&q=1911&art=event&bestaetigt=1');
+    atlasExpect(str_contains($edited, '1 Eintrag in der Auswahl') && str_contains($edited, 'Quellengeprüft')
+        && !str_contains($edited, 'Geheime Quelle'), 'Öffentliche CMS-Felder oder vertrauliche Quellen fehlerhaft.');
+    $privateChronologySearch = atlasRequest($base . 'index.php?ansicht=chronik&q=Geheime%20Quelle');
+    atlasExpect(str_contains($privateChronologySearch, '0 Einträge in der Auswahl'),
+        'Vertrauliche Chronologiequellen dürfen nicht durchsuchbar sein.');
+    $rangeSecond = atlasRequest($base . 'index.php?ansicht=chronik&von=1900&bis=1940&page=2');
+    atlasExpect(str_contains($rangeSecond, 'Seite 2 von 2') && str_contains($rangeSecond, 'von=1900')
+        && !str_contains($rangeSecond, 'Unbekannter Zeitpunkt'), 'Zeitraumfilter oder Seitenwechsel fehlerhaft.');
+    atlasRequest($base . 'index.php?ansicht=chronik&von=1900&bis=1800',400);
+    atlasRequest($base . 'index.php?ansicht=chronik&art=unbekannt',400);
+    atlasRequest($base . 'index.php?ansicht=chronik&bestaetigt%5B%5D=1',400);
     atlasRequest($base . 'index.php?ansicht=chronik&jahr[]=1850',400);
     atlasRequest($base . 'index.php?ansicht=chronik&page=0',400);
     atlasRequest($base . 'index.php?ansicht=orte&jahr=1900',400);
+    $places = atlasRequest($base . 'index.php?ansicht=orte');
+    atlasExpect(str_contains($places, '27 Orte und Bauwerke') && str_contains($places, 'Seite 1 von 2')
+        && str_contains($places, '1 von 27 Einträgen mit öffentlich freigegebenen Koordinaten')
+        && !str_contains($places, 'Verborgene Mühle') && !str_contains($places, 'Vertraulicher Ort')
+        && !str_contains($places, '>Erinnerungen</a>'), 'Ortsübersicht oder Freigabegrenze fehlerhaft.');
+    $addressSearch = atlasRequest($base . 'index.php?ansicht=orte&q=Testweg');
+    atlasExpect(str_contains($addressSearch, '1 Ort oder Bauwerk') && str_contains($addressSearch, 'Am Testweg 5'),
+        'Öffentliche Adresse wird nicht durchsucht.');
+    $privateSearch = atlasRequest($base . 'index.php?ansicht=orte&q=Vertraulicher');
+    atlasExpect(str_contains($privateSearch, '0 Orte und Bauwerke') && !str_contains($privateSearch, 'Vertraulicher Ort'),
+        'Vertrauliche Ortsfelder dürfen nicht durchsuchbar sein.');
+    $filteredPlaces = atlasRequest($base . 'index.php?' . http_build_query([
+        'ansicht' => 'orte', 'kategorie' => ['Mühlen'], 'q' => 'Mühle', 'sort' => 'title',
+    ]));
+    atlasExpect(str_contains($filteredPlaces, '1 Ort oder Bauwerk') && str_contains($filteredPlaces, 'Wassermühle')
+        && !str_contains($filteredPlaces, '>Dorf</a></h3>') && str_contains($filteredPlaces, 'Noch keine Kartenpunkte verfügbar'),
+        'Kategoriesuche oder Schutz nicht freigegebener Koordinaten fehlerhaft.');
+    $placesList = atlasRequest($base . 'index.php?' . http_build_query([
+        'ansicht' => 'orte', 'kategorie' => ['Mühlen'], 'q' => 'Mühle', 'darstellung' => 'liste',
+    ]));
+    atlasExpect(str_contains($placesList, 'aria-current="page">Liste</a>')
+        && str_contains($placesList, 'class="atlas-places-map atlas-places-preview"')
+        && str_contains($placesList, 'Zur Ergebnisliste') && substr_count($placesList, 'Wassermühle') === 1
+        && !str_contains($placesList, 'Noch keine Kartenpunkte verfügbar'),
+        'Listenansicht mit erhaltenem Filter funktioniert nicht.');
+    $secondPlaces = atlasRequest($base . 'index.php?' . http_build_query([
+        'ansicht' => 'orte', 'kategorie' => ['Gebäude und Einzelorte'], 'page' => 2,
+    ]));
+    atlasExpect(str_contains($secondPlaces, '25 Orte und Bauwerke') && str_contains($secondPlaces, 'Seite 2 von 2')
+        && str_contains($secondPlaces, 'kategorie%5B0%5D=Geb%C3%A4ude%20und%20Einzelorte'),
+        'Kategoriefilter wurde beim Seitenwechsel nicht erhalten.');
+    atlasRequest($base . 'index.php?ansicht=orte&kategorie=unbekannt', 400);
+    atlasRequest($base . 'index.php?ansicht=orte&kategorie%5B%5D=unbekannt', 400);
+    atlasRequest($base . 'index.php?ansicht=orte&darstellung%5B%5D=karte', 400);
+    $topics = atlasRequest($base . 'index.php?ansicht=themen');
+    atlasExpect(str_contains($topics, '27 Themen') && str_contains($topics, 'atlas-topics-grid')
+        && str_contains($topics, 'Seite 1 von 2') && !str_contains($topics, 'Privates Thema'),
+        'Themenübersicht oder Veröffentlichungsgrenze fehlerhaft.');
+    $buildingTopic = atlasRequest($base . 'index.php?ansicht=themen&q=Geb%C3%A4ude');
+    atlasExpect(str_contains($buildingTopic, '1 Thema') && str_contains($buildingTopic, '26 Inhalte')
+        && str_contains($buildingTopic, 'atlas-topics-feature') && str_contains($buildingTopic, 'Gebäude und Einzelorte')
+        && str_contains($buildingTopic, 'Thema – keine konkrete Veranstaltung')
+        && !str_contains($buildingTopic, 'Privates Thema'),
+        'Themenreise oder Anzahl veröffentlichter Inhalte fehlerhaft.');
+    $topicEdit = new PDO('sqlite:' . $state . '/content.sqlite');
+    $topicEdit->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $topicEdit->prepare('UPDATE content_field_values SET value_json = ? WHERE site_id = ? AND version_id = ? AND field_key = ?')
+        ->execute(['false', 'atlas-test', $buildingsTopic, 'themenreise']);
+    $topicEdit = null;
+    $family = atlasRequest($base . 'index.php?ansicht=themen&q=Familiengeschichten');
+    atlasExpect(str_contains($family, 'atlas-topics-card') && !str_contains($family, 'atlas-topics-feature'),
+        'Eine deaktivierte Themenreise darf nicht hervorgehoben werden.');
+    $topicSearchPage = atlasRequest($base . 'index.php?ansicht=themen&q=Beispielthema&sort=title&page=2');
+    atlasExpect(str_contains($topicSearchPage, '25 Themen') && str_contains($topicSearchPage, 'Seite 2 von 2')
+        && str_contains($topicSearchPage, 'q=Beispielthema'), 'Themensuche oder Seitenwechsel fehlerhaft.');
+    $noTopics = atlasRequest($base . 'index.php?ansicht=themen&q=Privates');
+    atlasExpect(str_contains($noTopics, '0 Themen') && !str_contains($noTopics, 'Privates Thema'),
+        'Nicht veröffentlichte Themen dürfen nicht erscheinen.');
+    $stories = atlasRequest($base . 'index.php?' . http_build_query([
+        'ansicht' => 'beitraege', 'thema' => $buildingsTopic, 'q' => 'Testhaus', 'sort' => 'title', 'sprache' => 'de',
+    ]));
+    atlasExpect(str_contains($stories, '<h1>Beiträge und Erzählungen</h1>')
+        && str_contains($stories, '25 veröffentlichte Beiträge') && str_contains($stories, 'atlas-stories-feature')
+        && substr_count($stories, '<article') === 7 && str_contains($stories, 'Veröffentlicht: 01.01.2024')
+        && str_contains($stories, 'aria-current="true"') && str_contains($stories, 'q=Testhaus')
+        && str_contains($stories, 'thema=' . $buildingsTopic) && str_contains($stories, 'sprache=de')
+        && !str_contains($stories, 'Verborgene Mühle'),
+        'Geschichtenübersicht, Themenfilter, Datum oder Veröffentlichungsgrenze fehlerhaft.');
+    $storiesPage = atlasRequest($base . 'index.php?' . http_build_query([
+        'ansicht' => 'beitraege', 'thema' => $buildingsTopic, 'q' => 'Testhaus', 'sort' => 'title', 'page' => 2,
+    ]));
+    atlasExpect(str_contains($storiesPage, 'Seite 2 von 4') && substr_count($storiesPage, '<article') === 7
+        && str_contains($storiesPage, 'Testhaus 16') && !str_contains($storiesPage, 'Testhaus 1</a>'),
+        'Geschichten-Seitenwechsel oder Sortierung fehlerhaft.');
+    $noStories = atlasRequest($base . 'index.php?ansicht=beitraege&q=Verborgene');
+    atlasExpect(str_contains($noStories, '0 veröffentlichte Beiträge') && str_contains($noStories, 'Alle anzeigen')
+        && !str_contains($noStories, 'Verborgene Mühle'), 'Leere Geschichtenübersicht zeigt private Inhalte.');
+    $credit = splitRenderPublicMedia(['media_id'=>'1', 'file_id'=>'2', 'title'=>'Testbild',
+        'creator'=>'Urheber', 'license'=>'CC BY 4.0', 'alt_text'=>'Test'], compactCredit: true);
+    atlasExpect(str_contains($credit, '<summary>Bildnachweis</summary>') && str_contains($credit, 'Urheber · CC BY 4.0'),
+        'Bildnachweise müssen in kompakten Karten zugänglich bleiben.');
     atlasRequest($base . 'chronologie.php?event_year=1850',301);
     atlasExpect(str_contains(atlasRequest($base . 'index.php?ansicht=quellen'),'<h1>Quellen und Belege</h1>')
         && str_contains(atlasRequest($base . 'index.php?ansicht=sammlungen'),'<h1>Sammlungen</h1>'), 'Neue Sammlungs- oder Quellenübersicht fehlt.');
+    $sourceReferences = atlasRequest($base . 'index.php?ansicht=quellen&darstellung=nachweise');
+    atlasExpect(str_contains($sourceReferences, '<h1>Quellenhinweise</h1>')
+        && str_contains($sourceReferences, 'Zitiert · Quelle:')
+        && str_contains($sourceReferences, 'S. 7')
+        && str_contains($sourceReferences, 'index.php?seite=' . $placeSlug)
+        && str_contains($sourceReferences, 'index.php?seite=' . $sourceSlug)
+        && !str_contains($sourceReferences, 'Ungeprüfter Hinweis'),
+        'Quellenhinweise müssen geprüfte Inhalte mit Quelle verknüpfen und Ungeprüftes ausblenden.');
+    $sourceReferenceFilter = atlasRequest($base
+        . 'index.php?ansicht=quellen&darstellung=nachweise&beziehung=cites&q=S.%207');
+    atlasExpect(str_contains($sourceReferenceFilter, '1 Quellenhinweis')
+        && str_contains($sourceReferenceFilter, 'S. 7')
+        && str_contains($sourceReferenceFilter, 'value="cites" selected'),
+        'Beziehungsart- und Textfilter für Quellenhinweise funktionieren nicht.');
+    atlasRequest($base . 'index.php?ansicht=quellen&darstellung=unbekannt', 400);
+    atlasRequest($base . 'index.php?ansicht=quellen&darstellung=nachweise&beziehung%5B%5D=cites', 400);
+    $allContents = atlasRequest($base . 'index.php?ansicht=alle&typ=post&sort=title&sprache=de&page=2');
+    atlasExpect(str_contains($allContents, 'atlas-catalog-alle') && str_contains($allContents, 'Seite 2 von 2')
+        && str_contains($allContents, 'typ=post') && str_contains($allContents, 'sprache=de')
+        && !str_contains($allContents, 'Verborgene Mühle') && !str_contains($allContents, 'Privates Thema'),
+        'Inhaltstypfilter, Seitenwechsel oder Veröffentlichungsgrenze fehlerhaft.');
+    $noCollections = atlasRequest($base . 'index.php?ansicht=sammlungen&q=unbekannt&sprache=de');
+    atlasExpect(str_contains($noCollections, 'atlas-catalog-sammlungen') && str_contains($noCollections, '0 Einträge')
+        && str_contains($noCollections, 'Alle anzeigen') && str_contains($noCollections, 'sprache=de'),
+        'Leere Sammlungsübersicht oder Filterrücksetzung fehlerhaft.');
+    atlasRequest($base . 'index.php?ansicht=alle&typ=unbekannt', 400);
+    atlasRequest($base . 'index.php?ansicht=alle&typ%5B%5D=post', 400);
     $detail = atlasRequest($base . 'index.php?seite=item-1');
     atlasExpect(str_contains($detail,'Startseite</a> / <a href="index.php?ansicht=chronik">Zeitreise</a>')
         && str_contains($detail,'um 860') && str_contains($detail,'Ungefähre Datierung'), 'Detailansicht und Breadcrumb fehlerhaft.');

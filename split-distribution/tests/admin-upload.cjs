@@ -18,7 +18,8 @@ function setup() {
   };
   const label = { textContent: '' };
   const form = {
-    action: 'http://localhost/admin-media.php',
+    action: { name: 'action', value: 'upload' },
+    getAttribute(name) { return name === 'action' ? 'admin-media.php' : null; },
     querySelector(selector) {
       return { progress, '[data-upload-status]': status, 'button[type="submit"]': button,
         'input[type="file"]': input, '[data-upload-label]': label }[selector];
@@ -70,6 +71,7 @@ test('upload shows transfer progress and waits for server confirmation', () => {
   assert.equal(page.button.disabled, true);
   assert.equal(page.progress.hidden, false);
   assert.deepEqual(request.header, ['X-CMS-Upload-Progress', '1']);
+  assert.equal(request.url, 'admin-media.php');
   assert.equal(request.data.file.filename, 'eins.png');
   request.upload.events.progress({ lengthComputable: true, loaded: 1, total: 2 });
   assert.equal(page.progress.value, 13);
@@ -86,7 +88,7 @@ test('upload shows transfer progress and waits for server confirmation', () => {
   assert.equal(page.progress.value, 50);
   second.status = 204;
   second.events.load();
-  assert.equal(page.window.destination, page.form.action);
+  assert.equal(page.window.destination, 'admin-media.php');
 });
 
 test('unconfirmed and interrupted uploads warn before retrying', () => {

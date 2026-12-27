@@ -7,8 +7,8 @@ require_once dirname(__DIR__) . '/core/app/split-search-metadata.php';
 
 function websiteRows(mixed $raw, bool $cards = false, bool $navigation = false): array
 {
-    if (!is_array($raw) || count($raw) > 12) {
-        throw new InvalidArgumentException('Ungültige Linkliste.');
+    if (!is_array($raw) || count($raw) > ($navigation ? 40 : 20)) {
+        throw new InvalidArgumentException('Ungültige Linkliste oder zu viele Einträge.');
     }
     $rows = [];
     foreach ($raw as $row) {
@@ -51,7 +51,8 @@ function websiteRowInputs(string $field, array $rows, array $targets, array $med
     };
     echo '<fieldset class="website-link-fieldset"><legend>' . h($legend) . '</legend>'
         . '<p class="website-field-help">' . h($description) . '</p><div data-cms-paginate data-cms-page-size="5">';
-    for ($index = 0; $index < 12; $index++) {
+    $rowLimit = $field === 'navigation' ? 40 : 20;
+    for ($index = 0; $index < $rowLimit; $index++) {
         $row = $rows[$index] ?? ['label' => '', 'target' => ''];
         $label = is_string($row['label'] ?? null) ? $row['label'] : '';
         $target = is_string($row['target'] ?? null) ? $row['target'] : '';
@@ -145,7 +146,7 @@ function websiteLegacyProposal(array $legacy, array $published): array
                 ['route:home', 'route:search', 'route:editor', 'route:contact', 'route:image-library'], true)) {
                 $target = '';
             }
-            if ($target === '' || count($values[$field]) >= 12) {
+            if ($target === '' || count($values[$field]) >= ($field === 'navigation' ? 40 : 20)) {
                 $skipped++;
                 continue;
             }
@@ -218,7 +219,7 @@ try {
         } elseif ($action === 'save') {
             foreach (['navigation', 'footer_links', 'home_cards', 'archive_cards'] as $field) {
                 if (is_array($_POST[$field] ?? null)) {
-                    $values[$field] = array_slice($_POST[$field], 0, 12);
+                    $values[$field] = array_slice($_POST[$field], 0, $field === 'navigation' ? 40 : 20);
                 }
             }
             foreach (['footer_note', 'home_heading', 'archive_heading'] as $field) {
@@ -263,8 +264,13 @@ try {
     $targets = ['route:home' => 'Startseite', 'route:search' => 'Suche',
         'route:editor' => 'Redaktion', 'route:contact' => 'Kontakt (nur wenn aktiviert)',
         'route:image-library' => 'Bildarchiv', 'route:places' => 'Orte', 'route:chronology' => 'Zeitreise',
-        'route:topics' => 'Themen', 'route:posts' => 'Beiträge', 'route:sources' => 'Quellen',
-        'route:collections' => 'Sammlungen', 'route:all-content' => 'Alle Inhalte'];
+        'route:topics' => 'Themen', 'route:all-topics' => 'Alle Themen',
+        'route:posts' => 'Beiträge', 'route:latest-posts' => 'Neueste Beiträge',
+        'route:all-posts' => 'Alle Beiträge', 'route:journeys' => 'Themenreisen',
+        'route:sources' => 'Quellenhinweise', 'route:source-references' => 'Quellenhinweise',
+        'route:collections' => 'Bibliothek', 'route:places-map' => 'Karte',
+        'route:chronology-index' => 'Chronologie', 'route:chronology-events' => 'Ereignisse und Überlieferungen',
+        'route:all-content' => 'Alle Inhalte'];
     $mediaTargets = [];
     foreach ($published as $page) {
         $targets['content:' . $page['content_id']] = $page['title'] . ' · ' . $page['slug'];

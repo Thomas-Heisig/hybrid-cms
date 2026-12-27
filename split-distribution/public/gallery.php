@@ -54,7 +54,10 @@ try {
     } else {
         echo '<ul class="public-gallery">';
         foreach (array_slice($items, ($number - 1) * 24, 24) as $media) {
-            echo '<li>' . splitRenderPublicMedia($media, $media['inline_url']) . '</li>';
+            echo '<li>' . splitRenderPublicMedia($media, $media['inline_url'])
+                . '<p class="media-credit"><a href="bilderbibliothek.php?id='
+                . rawurlencode($media['media_id']) . '&amp;file=' . rawurlencode($media['file_id'])
+                . '">Bilddetails und Quellenangaben</a></p></li>';
         }
         echo '</ul>';
     }

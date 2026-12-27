@@ -16,6 +16,9 @@ require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARAT
 require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'app'
     . DIRECTORY_SEPARATOR . 'split-search-metadata.php';
 require_once dirname(__DIR__) . '/core/app/split-atlas-chronology.php';
+require_once dirname(__DIR__) . '/core/app/split-atlas-places.php';
+require_once dirname(__DIR__) . '/core/app/split-atlas-topics.php';
+require_once dirname(__DIR__) . '/core/app/split-atlas-sources.php';
 
 try {
     $site = splitSiteInstance();
@@ -180,12 +183,18 @@ try {
             . '<input id="content-language" name="sprache" value="' . h($language ?? '') . '" '
             . 'pattern="[a-z]{2}(-[A-Z]{2})?" maxlength="5"> <button>Filtern</button></form>';
     }
-    if ($themeId === 'heimatatlas' && ($view !== null || $slug !== null)
+    if ($themeId === 'heimatatlas' && (($view !== null && !in_array($view, ['orte', 'chronik', 'themen', 'beitraege', 'alle', 'sammlungen'], true)) || $slug !== null)
         && !in_array($atlasSettings['landscape_art'] ?? '', ['', 'none'], true)) {
         echo '<div class="atlas-illustration" aria-hidden="true"></div>';
     }
     if ($invalidAtlasOverview) {
         echo '<h1>Ungültige Übersicht</h1><p>Bitte Suchbegriff und Filter prüfen.</p>';
+    } elseif ($themeId === 'heimatatlas' && $view === 'orte') {
+        splitRenderAtlasPlaces($pages, $language);
+    } elseif ($themeId === 'heimatatlas' && $view === 'chronik') {
+        splitRenderAtlasChronology($pages, $language);
+    } elseif ($themeId === 'heimatatlas' && $view === 'themen') {
+        splitRenderAtlasTopics($pages, $language);
     } elseif ($themeId === 'heimatatlas' && $view !== null) {
         splitRenderAtlasOverview($view, $pages, $language);
     } elseif (in_array($view, ['orte', 'themen', 'quellen', 'sammlungen'], true)) {
@@ -237,12 +246,17 @@ try {
         $inlineIds = array_fill_keys(array_column($inlineMedia, 'media_id'), true);
         foreach ($page['public_media'] as $media) {
             if (!isset($inlineIds[$media['media_id']])) {
-                echo splitRenderPublicMedia($media);
+                echo splitRenderPublicMedia($media)
+                    . '<p class="media-credit"><a href="bilderbibliothek.php?id='
+                    . rawurlencode($media['media_id']) . '&amp;file=' . rawurlencode($media['file_id'])
+                    . '">Bilddetails und Quellenangaben</a></p>';
             }
         }
         foreach ($page['public_attachments'] as $attachment) {
             $url = 'media.php?id=' . rawurlencode($attachment['media_id']) . '&amp;file=' . rawurlencode($attachment['file_id']);
-            echo '<figure><figcaption>' . h($attachment['title'] ?: 'Mediendatei') . '</figcaption>';
+            echo '<figure><figcaption>' . h($attachment['title'] ?: 'Mediendatei') . ' · <a href="bilderbibliothek.php?id='
+                . rawurlencode($attachment['media_id']) . '&amp;file=' . rawurlencode($attachment['file_id'])
+                . '">Mediendetails und Quellenangaben</a></figcaption>';
             if ($attachment['mime_type'] === 'audio/mpeg') {
                 echo '<audio controls preload="metadata" src="' . $url . '">Audio wird nicht unterstützt.</audio>';
             } elseif ($attachment['mime_type'] === 'video/mp4') {
@@ -406,26 +420,43 @@ function splitAtlasBreadcrumb(array $page): string
 function splitAtlasOverviewParametersValid(string $view, array $pages): bool
 {
     $query = $_GET['q'] ?? '';
-    $sort = $_GET['sort'] ?? ($view === 'chronik' ? 'chronology' : 'recent');
+    $sort = $_GET['sort'] ?? ($view === 'chronik' ? 'chronology' : ($view === 'orte' ? 'relevance' : 'recent'));
     $topic = $_GET['thema'] ?? '';
     $year = $_GET['jahr'] ?? '';
     $page = $_GET['page'] ?? '1';
+    $type = $_GET['typ'] ?? '';
     $topics = array_column(array_filter($pages, static fn(array $item): bool => $item['role_key'] === 'topic'), 'content_id');
     return is_string($query) && strlen($query) <= 128 && mb_check_encoding($query, 'UTF-8')
         && is_string($sort) && in_array($sort, $view === 'chronik'
-            ? ['recent', 'oldest', 'title', 'chronology', 'chronology_desc'] : ['recent', 'oldest', 'title'], true)
+            ? ['recent', 'oldest', 'title', 'chronology', 'chronology_desc']
+            : ($view === 'orte' ? ['recent', 'oldest', 'title', 'relevance'] : ['recent', 'oldest', 'title']), true)
         && splitAtlasYearParameter($year) && ($view === 'chronik' || $year === '') && splitAtlasPageParameter($page)
-        && is_string($topic) && ($topic === '' || ($view !== 'themen' && in_array($topic, $topics, true)));
+        && is_string($topic) && ($topic === '' || ($view !== 'themen' && in_array($topic, $topics, true)))
+        && ($view !== 'alle' || (is_string($type) && ($type === ''
+            || in_array($type, array_column($pages, 'role_key'), true))))
+        && ($view !== 'chronik' || splitAtlasChronologyParametersValid())
+        && ($view !== 'orte' || (splitAtlasPlacesCategoriesValid($pages, $_GET['kategorie'] ?? [])
+            && is_string($_GET['darstellung'] ?? 'karte')
+            && in_array($_GET['darstellung'] ?? 'karte', ['karte', 'liste'], true)))
+        && ($view === 'orte' || !array_key_exists('darstellung', $_GET)
+            || ($view === 'quellen' && is_string($_GET['darstellung']) && $_GET['darstellung'] === 'nachweise'))
+        && ($view !== 'quellen' || !array_key_exists('beziehung', $_GET)
+            || (is_string($_GET['beziehung'])
+                && preg_match('/\A[a-z][a-z0-9_-]{0,63}\z/D', $_GET['beziehung']) === 1));
 }
 
 function splitRenderAtlasOverview(string $view, array $pages, ?string $language): void
 {
+    if ($view === 'quellen' && ($_GET['darstellung'] ?? '') === 'nachweise') {
+        splitRenderAtlasSourceReferences($pages, $language);
+        return;
+    }
     $settings = splitThemeEffectiveSettings('heimatatlas');
     $views = [
         'orte' => ['place', $settings['places_title'] ?? 'Orte entdecken', 'Orte und Bauwerke mit Geschichte entdecken.'],
         'chronik' => ['chronology', 'Zeitreise', 'Ereignisse und Überlieferungen der Region in zeitlicher Folge erkunden.'],
         'themen' => ['topic', 'Themen entdecken', 'Geschichte und Orte thematisch erschließen.'],
-        'beitraege' => ['post', 'Geschichten', 'Ortsgeschichte, Kultur und Lebenswege entdecken.'],
+        'beitraege' => ['post', 'Beiträge und Erzählungen', 'Ortsgeschichte, Kultur und Lebenswege – mit Quellen und klarer Einordnung.'],
         'quellen' => ['source', 'Quellen und Belege', 'Veröffentlichte Quellen und Belege entdecken.'],
         'sammlungen' => ['collection', 'Sammlungen', 'Zusammengehörige veröffentlichte Inhalte entdecken.'],
         'alle' => [null, 'Alle Inhalte', 'Alle veröffentlichten Inhalte dieser Website entdecken.'],
@@ -436,15 +467,24 @@ function splitRenderAtlasOverview(string $view, array $pages, ?string $language)
     $topic = $_GET['thema'] ?? '';
     $year = $_GET['jahr'] ?? '';
     $requestedPage = (int) ($_GET['page'] ?? '1');
+    $catalog = in_array($view, ['alle', 'sammlungen'], true);
+    $stories = $view === 'beitraege';
+    $type = $view === 'alle' ? ($_GET['typ'] ?? '') : '';
     $topics = [];
+    $types = [];
     foreach ($pages as $item) {
         if ($item['role_key'] === 'topic') {
             $topics[$item['content_id']] = $item['title'];
         }
+        if ($view === 'alle') {
+            $types[$item['role_key']] = splitContentTypeLabel($item['role_key']);
+        }
     }
+    asort($types, SORT_NATURAL | SORT_FLAG_CASE);
     $query = trim($query);
-    $items = array_values(array_filter($pages, static function (array $item) use ($role, $query, $topic, $year): bool {
+    $items = array_values(array_filter($pages, static function (array $item) use ($role, $query, $topic, $year, $type): bool {
         if (($role !== null && $item['role_key'] !== $role)
+            || ($type !== '' && $item['role_key'] !== $type)
             || ($topic !== '' && !in_array($topic, $item['topic_ids'], true))
             || ($year !== '' && !\HybridCms\Chronology\eventDateIncludesYear($item['event_date'], (int) $year))) {
             return false;
@@ -461,15 +501,36 @@ function splitRenderAtlasOverview(string $view, array $pages, ?string $language)
     } elseif ($sort === 'oldest') {
         $items = array_reverse($items);
     }
-    echo '<section class="atlas-listing"><p class="atlas-eyebrow">Geschichte entdecken</p><h1>'
-        . h($heading) . '</h1><p class="atlas-listing-intro">' . h($intro) . '</p>'
-        . '<form class="atlas-listing-filter" method="get" action="index.php"><input type="hidden" name="ansicht" value="'
+    $languageQuery = $language === null
+        ? (array_key_exists('sprache', $_GET) ? '&sprache=' : '')
+        : '&sprache=' . rawurlencode($language);
+    echo '<section class="atlas-listing' . ($catalog ? ' atlas-catalog atlas-catalog-' . h($view) : '')
+        . ($stories ? ' atlas-stories' : '') . '">';
+    if ($catalog || $stories) {
+        echo '<header class="atlas-catalog-hero">';
+    }
+    echo '<p class="atlas-eyebrow">' . ($stories ? 'Geschichten aus der Region'
+            : ($view === 'sammlungen' ? 'Geschichte bewahren' : 'Geschichte entdecken'))
+        . '</p><h1>' . h($heading) . '</h1><p class="atlas-listing-intro">' . h($intro) . '</p>';
+    if ($stories) {
+        echo '<p class="atlas-stories-count">' . count($items)
+            . (count($items) === 1 ? ' veröffentlichter Beitrag' : ' veröffentlichte Beiträge') . '</p>';
+    }
+    if ($catalog || $stories) {
+        echo '</header>';
+    }
+    echo '<form class="atlas-listing-filter" method="get" action="index.php"><input type="hidden" name="ansicht" value="'
         . h($view) . '">';
     if ($language !== null || array_key_exists('sprache', $_GET)) {
         echo '<input type="hidden" name="sprache" value="' . h($language ?? '') . '">';
     }
-    echo '<label>Durchsuchen <input name="q" maxlength="128" value="' . h($query) . '"></label>'
-        . '<label>Sortieren <select name="sort">';
+    if ($stories && $topic !== '') {
+        echo '<input type="hidden" name="thema" value="' . h($topic) . '">';
+    }
+    echo '<label>' . ($stories ? '<span class="atlas-sr-only">Beiträge durchsuchen</span>' : 'Durchsuchen')
+        . ' <input' . ($catalog || $stories ? ' type="search"' : '') . ' name="q" maxlength="128"'
+        . ($stories ? ' placeholder="Beiträge durchsuchen"' : '') . ' value="' . h($query) . '"></label>'
+        . '<label>' . ($stories ? '<span class="atlas-sr-only">Sortieren</span>' : 'Sortieren') . ' <select name="sort">';
     $sorts = ['recent' => 'Neueste zuerst', 'oldest' => 'Älteste zuerst', 'title' => 'Titel A–Z'];
     if ($view === 'chronik') {
         $sorts = ['chronology' => 'Ereignisdatum aufsteigend', 'chronology_desc' => 'Ereignisdatum absteigend'] + $sorts;
@@ -478,7 +539,14 @@ function splitRenderAtlasOverview(string $view, array $pages, ?string $language)
         echo '<option value="' . h($value) . '"' . ($sort === $value ? ' selected' : '') . '>' . h($label) . '</option>';
     }
     echo '</select></label>';
-    if ($view !== 'themen' && $topics !== []) {
+    if ($view === 'alle' && $types !== []) {
+        echo '<label>Inhaltstyp <select name="typ"><option value="">Alle Inhaltstypen</option>';
+        foreach ($types as $key => $label) {
+            echo '<option value="' . h($key) . '"' . ($type === $key ? ' selected' : '') . '>' . h($label) . '</option>';
+        }
+        echo '</select></label>';
+    }
+    if ($view !== 'themen' && !$stories && $topics !== []) {
         echo '<label>Thema <select name="thema"><option value="">Alle Themen</option>';
         foreach ($topics as $id => $label) {
             echo '<option value="' . h($id) . '"' . ($topic === $id ? ' selected' : '') . '>' . h($label) . '</option>';
@@ -489,24 +557,65 @@ function splitRenderAtlasOverview(string $view, array $pages, ?string $language)
         echo '<label>Historisches Jahr <input name="jahr" inputmode="numeric" pattern="[1-9][0-9]{0,3}"'
             . ' maxlength="4" placeholder="z. B. 1900" value="' . h($year) . '"></label>';
     }
-    echo '<button>Filtern</button></form><p class="atlas-listing-count">' . count($items) . ' '
+    echo '<button>Filtern</button>';
+    if (($catalog || $stories) && ($query !== '' || $type !== '' || $topic !== '' || $sort !== 'recent')) {
+        echo '<a class="atlas-catalog-reset" href="'
+            . h(splitAtlasOverviewHref($view, $language, '', 'recent', '', '', 1)) . '">Filter zurücksetzen</a>';
+    }
+    echo '</form>';
+    if ($stories && $topics !== []) {
+        echo '<nav class="atlas-stories-topics" aria-label="Beiträge nach Thema filtern"><a href="'
+            . h(splitAtlasOverviewHref($view, $language, $query, $sort, '', '', 1)) . '"'
+            . ($topic === '' ? ' aria-current="true"' : '') . '>Alle Themen</a>';
+        $topicIndex = 0;
+        $moreOpen = $topic !== '' && !array_key_exists($topic, array_slice($topics, 0, 6, true));
+        foreach ($topics as $id => $label) {
+            if ($topicIndex++ === 6) {
+                echo '<details' . ($moreOpen ? ' open' : '') . '><summary>Weitere Themen</summary><div>';
+            }
+            echo '<a href="' . h(splitAtlasOverviewHref($view, $language, $query, $sort, $id, '', 1)) . '"'
+                . ($topic === $id ? ' aria-current="true"' : '') . '>' . h($label) . '</a>';
+        }
+        if ($topicIndex > 6) {
+            echo '</div></details>';
+        }
+        echo '</nav>';
+    }
+    if ($catalog) {
+        $otherView = $view === 'alle' ? 'sammlungen' : 'alle';
+        echo '<div class="atlas-catalog-results-heading"><p class="atlas-listing-count">' . count($items) . ' '
+            . (count($items) === 1 ? 'Eintrag' : 'Einträge') . '</p><nav aria-label="Weitere Übersichten">'
+            . '<a href="' . h('index.php?ansicht=' . $otherView . $languageQuery) . '">'
+            . ($view === 'alle' ? 'Sammlungen' : 'Alle Inhalte') . '</a>'
+            . '<a href="' . h('index.php?ansicht=themen' . $languageQuery) . '">Themen entdecken</a></nav></div>';
+    } elseif (!$stories) {
+        echo '<p class="atlas-listing-count">' . count($items) . ' '
         . (count($items) === 1 ? 'Eintrag' : 'Einträge') . '</p>';
+    }
     if ($items === []) {
-        echo '<p>Keine passenden veröffentlichten Inhalte vorhanden.</p></section>';
+        echo '<p>Keine passenden veröffentlichten Inhalte vorhanden.';
+        if ($catalog || $stories) {
+            echo ' <a href="' . h(splitAtlasOverviewHref($view, $language, '', 'recent', '', '', 1))
+                . '">Alle anzeigen</a>';
+        }
+        echo '</p></section>';
         return;
     }
-    $pageSize = 24;
+    $pageSize = $stories ? 7 : 24;
     $lastPage = (int) ceil(count($items) / $pageSize);
     if ($requestedPage > $lastPage) {
         echo '<p>Diese Ergebnisseite ist nicht verfügbar. <a href="'
-            . h(splitAtlasOverviewHref($view, $language, $query, $sort, $topic, $year, 1)) . '">Zur ersten Seite</a></p></section>';
+            . h(splitAtlasOverviewHref($view, $language, $query, $sort, $topic, $year, 1, $type)) . '">Zur ersten Seite</a></p></section>';
         return;
     }
     echo '<ul class="content-list atlas-listing-results' . ($view === 'chronik' ? ' atlas-chronology' : '') . '">';
-    foreach (array_slice($items, ($requestedPage - 1) * $pageSize, $pageSize) as $item) {
-        echo '<li><article lang="' . h($item['language']) . '" dir="auto">';
+    foreach (array_slice($items, ($requestedPage - 1) * $pageSize, $pageSize) as $index => $item) {
+        $featuredStory = $stories && $index === 0;
+        echo '<li><article' . ($featuredStory ? ' class="atlas-stories-feature"' : '')
+            . ' lang="' . h($item['language']) . '" dir="auto">';
         if (isset($item['public_media'][0])) {
-            echo splitRenderPublicMedia($item['public_media'][0]);
+            echo splitRenderPublicMedia($item['public_media'][0], compactCredit: $catalog || $stories,
+                hoverCredit: $featuredStory);
         } else {
             echo splitRenderAtlasIllustration($settings['placeholder_1'] ?? '', $pages);
         }
@@ -517,12 +626,49 @@ function splitRenderAtlasOverview(string $view, array $pages, ?string $language)
         if ($view === 'chronik') {
             echo '<p class="atlas-entry-meta">' . h($item['event_date'] === '' ? 'Ohne Ereignisdatum' : $item['event_date']) . '</p>';
         }
-        echo '<h2><a href="index.php?seite=' . rawurlencode($item['slug']) . '">' . h($item['title']) . '</a></h2>';
+        if ($stories && is_string($item['published_at'])
+            && preg_match('/\A([0-9]{4})-([0-9]{2})-([0-9]{2})T/', $item['published_at'], $date) === 1
+            && checkdate((int) $date[2], (int) $date[3], (int) $date[1])) {
+            echo '<time class="atlas-stories-date" datetime="' . h($date[1] . '-' . $date[2] . '-' . $date[3])
+                . '">Veröffentlicht: ' . h($date[3] . '.' . $date[2] . '.' . $date[1]) . '</time>';
+        }
+        $itemUrl = 'index.php?seite=' . rawurlencode($item['slug']) . (($catalog || $stories) ? $languageQuery : '');
+        echo '<h2><a href="' . h($itemUrl) . '">' . h($item['title']) . '</a></h2>';
         if (is_string($item['summary']) && $item['summary'] !== '') {
-            echo '<p>' . h($item['summary']) . '</p>';
+            echo '<p' . ($stories ? ' class="atlas-story-summary"' : '') . '>' . h($item['summary']) . '</p>';
         }
         if ($item['public_evidence'] !== []) {
             echo '<p class="atlas-entry-meta">' . count($item['public_evidence']) . ' Quellenbezüge</p>';
+        }
+        if ($stories) {
+            $storyTopics = array_values(array_filter(array_unique($item['topic_ids']),
+                static fn(string $id): bool => isset($topics[$id])));
+            if ($storyTopics !== []) {
+                echo '<div class="atlas-stories-tags">';
+                foreach ($storyTopics as $topicIndex => $id) {
+                    if (!$featuredStory && $topicIndex === 1) {
+                        echo '<details class="atlas-stories-more-tags"><summary>+'
+                            . (count($storyTopics) - 1) . (count($storyTopics) === 2 ? ' Thema' : ' Themen')
+                            . '</summary><div>';
+                    }
+                    echo '<a href="' . h(splitAtlasOverviewHref($view, $language, $query, $sort, $id, '', 1))
+                        . '">' . h($topics[$id]) . '</a>';
+                }
+                if (!$featuredStory && count($storyTopics) > 1) {
+                    echo '</div></details>';
+                }
+                echo '</div>';
+            }
+            if ($featuredStory) {
+                echo '<a class="atlas-stories-read" href="' . h($itemUrl) . '" aria-label="'
+                    . h('Beitrag ' . $item['title'] . ' lesen') . '">Beitrag lesen <span aria-hidden="true">→</span></a>';
+            }
+        }
+        if ($catalog) {
+            echo '<a class="atlas-catalog-link" href="' . h($itemUrl) . '" aria-label="'
+                . h(($view === 'sammlungen' ? 'Sammlung ' : 'Inhalt ') . $item['title'] . ' ansehen') . '">'
+                . ($view === 'sammlungen' ? 'Sammlung ansehen' : 'Inhalt ansehen')
+                . ' <span aria-hidden="true">→</span></a>';
         }
         echo '</div></article></li>';
     }
@@ -530,12 +676,31 @@ function splitRenderAtlasOverview(string $view, array $pages, ?string $language)
     if ($lastPage > 1) {
         echo '<nav class="atlas-pagination" aria-label="Ergebnisseiten">';
         if ($requestedPage > 1) {
-            echo '<a href="' . h(splitAtlasOverviewHref($view, $language, $query, $sort, $topic, $year, $requestedPage - 1))
+            echo '<a href="' . h(splitAtlasOverviewHref($view, $language, $query, $sort, $topic, $year, $requestedPage - 1, $type))
                 . '">← Zurück</a>';
         }
-        echo '<span>Seite ' . $requestedPage . ' von ' . $lastPage . '</span>';
+        if ($stories) {
+            echo '<span class="atlas-sr-only">Seite ' . $requestedPage . ' von ' . $lastPage . '</span>';
+            $pageNumbers = array_unique([1, $lastPage, ...range(max(1, $requestedPage - 2), min($lastPage, $requestedPage + 2))]);
+            sort($pageNumbers);
+            $previous = 0;
+            foreach ($pageNumbers as $number) {
+                if ($previous !== 0 && $number > $previous + 1) {
+                    echo '<span aria-hidden="true">…</span>';
+                }
+                if ($number === $requestedPage) {
+                    echo '<span class="atlas-stories-current-page" aria-current="page">' . $number . '</span>';
+                } else {
+                    echo '<a href="' . h(splitAtlasOverviewHref($view, $language, $query, $sort, $topic, $year, $number))
+                        . '" aria-label="Seite ' . $number . '">' . $number . '</a>';
+                }
+                $previous = $number;
+            }
+        } else {
+            echo '<span>Seite ' . $requestedPage . ' von ' . $lastPage . '</span>';
+        }
         if ($requestedPage < $lastPage) {
-            echo '<a href="' . h(splitAtlasOverviewHref($view, $language, $query, $sort, $topic, $year, $requestedPage + 1))
+            echo '<a href="' . h(splitAtlasOverviewHref($view, $language, $query, $sort, $topic, $year, $requestedPage + 1, $type))
                 . '">Weiter →</a>';
         }
         echo '</nav>';

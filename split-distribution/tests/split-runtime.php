@@ -537,11 +537,50 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
         $gallery = file_get_contents($galleryUrl . '?q=testseite', false, stream_context_create($publicOptions));
         expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($gallery)
             && substr_count($gallery, 'media.php?id=' . $mediaId . '&amp;file=') === 1
+            && str_contains($gallery, 'bilderbibliothek.php?id=' . $mediaId . '&amp;file=')
             && str_contains($gallery, 'index.php?seite=testseite'),
             'Das Bildarchiv zeigt ein freigegebenes Bild oder seine Zuordnung nicht korrekt.');
+        $mediaDetail = file_get_contents($galleryUrl . '?id=' . $mediaId . '&file=' . str_repeat('d', 64),
+            false, stream_context_create($publicOptions));
+        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($mediaDetail)
+            && str_contains($mediaDetail, 'Originaldatei öffnen')
+            && str_contains($mediaDetail, 'Verwendung im Archiv')
+            && str_contains($mediaDetail, 'index.php?seite=testseite'),
+            'Die freigegebene Medien-Detailansicht oder ihre Archivverknüpfung fehlt.');
+        $mediaSourcePage = file_get_contents('http://127.0.0.1:' . $port . '/index.php?seite=testseite',
+            false, stream_context_create($publicOptions));
+        expect(is_string($mediaSourcePage)
+            && str_contains($mediaSourcePage, 'bilderbibliothek.php?id=' . $mediaId . '&amp;file='),
+            'Die Medien-Detailseite ist vom zugehörigen Inhalt aus nicht erreichbar.');
+        file_get_contents($galleryUrl . '?id=' . $mediaId . '&file=' . str_repeat('e', 64),
+            false, stream_context_create($publicOptions));
+        expect(str_contains(($http_response_header ?? [])[0] ?? '', '404'),
+            'Die Medien-Detailansicht gab eine nicht verwendete Datei frei.');
+        $siteSearchUrl = 'http://127.0.0.1:' . $port . '/suche.php';
+        $mediaSearch = file_get_contents($siteSearchUrl . '?q=testseite&typ=media',
+            false, stream_context_create($publicOptions));
+        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($mediaSearch)
+            && str_contains($mediaSearch, 'bilderbibliothek.php?id=' . $mediaId . '&amp;file=')
+            && str_contains($mediaSearch, 'Medium ·'),
+            'Die bereichsübergreifende Suche findet freigegebene Medien nicht.');
+        $pageSearch = file_get_contents($siteSearchUrl . '?q=testseite',
+            false, stream_context_create($publicOptions));
+        expect(is_string($pageSearch) && str_contains($pageSearch, 'index.php?seite=testseite')
+            && str_contains($pageSearch, 'name="thema"') && str_contains($pageSearch, 'name="von"'),
+            'Die Suche findet veröffentlichte Seiten nicht oder zeigt ihre Filter nicht.');
+        foreach (['?typ[]=media', '?thema[]=abc', '?von=3000&bis=1000'] as $invalidSiteSearch) {
+            file_get_contents($siteSearchUrl . $invalidSiteSearch, false, stream_context_create($publicOptions));
+            expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
+                'Die Suche akzeptierte ungültige Filter.');
+        }
         foreach (['?q[]=x', '?page=0', '?page=20002'] as $invalidGallery) {
             file_get_contents($galleryUrl . $invalidGallery, false, stream_context_create($publicOptions));
             expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'), 'Das Bildarchiv akzeptierte eine ungültige Suche.');
+        }
+        foreach (['?id[]=x&file=x', '?id=' . $mediaId, '?id=' . $mediaId . '&file=invalid'] as $invalidMediaDetail) {
+            file_get_contents($galleryUrl . $invalidMediaDetail, false, stream_context_create($publicOptions));
+            expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
+                'Die Medien-Detailansicht akzeptierte ungültige Kennungen.');
         }
         $galleryPost = $publicOptions;
         $galleryPost['http']['method'] = 'POST';
@@ -718,7 +757,7 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
             && !str_contains($searchBody, 'redaktionsentwurf'),
             'Die Suche zeigt veröffentlichte Inhalte falsch an.');
         $searchBody = file_get_contents($searchUrl . '?q=redaktionsentwurf', false, stream_context_create($publicOptions));
-        expect(is_string($searchBody) && str_contains($searchBody, 'Keine veröffentlichten Inhalte')
+        expect(is_string($searchBody) && str_contains($searchBody, 'Keine passenden veröffentlichten Inhalte oder freigegebenen Medien gefunden.')
             && !str_contains($searchBody, 'index.php?seite=redaktionsentwurf'),
             'Die öffentliche Suche zeigte einen Entwurf.');
         $searchBody = file_get_contents($searchUrl . '?q=%3Cscript%3E', false, stream_context_create($publicOptions));
@@ -1424,9 +1463,17 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
             'ignore_errors' => true, 'follow_location' => 0, 'timeout' => 5,
             'header' => 'Cookie: PHPSESSID=workshopvisitor',
         ]];
-        file_get_contents($publicWorkshop, false, stream_context_create($visitorOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '404'),
-            'Der Werkstatteingang war vor der Aktivierung öffentlich.');
+        $disabledWorkshop = file_get_contents($publicWorkshop . '?aufgabe=aufgabe-zwei', false, stream_context_create($visitorOptions));
+        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($disabledWorkshop)
+            && str_contains($disabledWorkshop, 'Einsendungen werden derzeit nicht angenommen')
+            && !str_contains($disabledWorkshop, 'name="attachment"'),
+            'Deaktivierter Werkstatteingang muss lesbar bleiben, aber ohne Einsendeformular.');
+        $disabledPost = $visitorOptions;
+        $disabledPost['http']['method'] = 'POST';
+        $disabledPost['http']['header'] .= "\r\nContent-Type: application/x-www-form-urlencoded";
+        $disabledPost['http']['content'] = http_build_query(['task' => 'aufgabe-zwei']);
+        file_get_contents($publicWorkshop, false, stream_context_create($disabledPost));
+        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'), 'Deaktivierter Eingang akzeptiert Einsendungen.');
         $publishedWorkshopPage = 'http://127.0.0.1:' . $port . '/index.php?seite=testseite';
         $publishedBody = file_get_contents($publishedWorkshopPage, false, stream_context_create($visitorOptions));
         expect(!str_contains((string) $publishedBody, 'href="workshop.php"'), 'Die deaktivierte Werkstatt wurde verlinkt.');
@@ -1597,8 +1644,11 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
         expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'), 'Der Werkstatteingang konnte nicht deaktiviert werden.');
         $visitorOptions['http']['method'] = 'GET';
         unset($visitorOptions['http']['content']);
-        file_get_contents($publicWorkshop, false, stream_context_create($visitorOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '404'), 'Der deaktivierte Werkstatteingang blieb öffentlich.');
+        $disabledWorkshop = file_get_contents($publicWorkshop . '?aufgabe=aufgabe-zwei', false, stream_context_create($visitorOptions));
+        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($disabledWorkshop)
+            && !str_contains($disabledWorkshop, 'name="attachment"'), 'Der deaktivierte Eingang zeigte ein Einsendeformular.');
+        file_get_contents($publicWorkshop, false, stream_context_create($disabledPost));
+        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'), 'Deaktivierter Eingang akzeptiert Einsendungen.');
         $rateInsert = null;
         $entriesQuery = null;
         $inboxDb = null;
@@ -2705,6 +2755,7 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
         $gallery = file_get_contents($galleryUrl, false, stream_context_create($publicOptions));
         expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($gallery)
             && substr_count($gallery, 'media.php?id=' . $mediaId . '&amp;file=' . str_repeat('d', 64)) === 1
+            && str_contains($gallery, 'bilderbibliothek.php?id=' . $mediaId . '&amp;file=' . str_repeat('d', 64))
             && !str_contains($gallery, 'media:999') && str_contains($gallery, 'Zurück zum Inhalt'),
             'Die Bilderübersicht zeigt freigegebene oder nicht zugeordnete Bilder falsch.');
         $emptyGallery = file_get_contents($galleryUrl . '&q=nicht-vorhanden', false, stream_context_create($publicOptions));
@@ -3144,7 +3195,7 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
             && str_contains($atlasBody, 'Geschichte. Sagen. Heimat.')
             && str_contains($atlasBody, 'Auf Spurensuche')
             && !str_contains($atlasBody, 'assets/heimatatlas-logo.jpg')
-            && !str_contains($atlasBody, 'Beispielort')
+            && !str_contains($atlasBody, 'Ganderkesee')
             && !str_contains($atlasBody, 'id="content-language"'),
             'Die Heimatatlas-Vorschau zeigt die Standardregionen nicht.');
         $allTypes = file_get_contents($atlasUrl . '&ansicht=alle', false, stream_context_create($options));
@@ -3196,7 +3247,7 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
         expect(is_string($filteredListing)
             && preg_match('~<ul class="content-list atlas-listing-results">(.*?)</ul>~s', $filteredListing, $languageList) === 1
             && str_contains($languageList[1], 'seite=api-test') && !str_contains($languageList[1], 'seite=testseite')
-            && str_contains($filteredListing, '1 Eintrag'),
+            && str_contains($filteredListing, '1 veröffentlichter Beitrag'),
             'Die Suche in der Heimatatlas-Übersicht filtert oder zählt Inhalte nicht korrekt.');
         $invalidListingOptions = $browserOptions;
         $invalidListingOptions['http']['ignore_errors'] = true;
@@ -3269,7 +3320,7 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
         }
         $customPlaces = file_get_contents($atlasUrl . '&ansicht=orte', false, stream_context_create($options));
         expect(is_string($customPlaces) && str_contains($customPlaces, '<h1>Orte vor Ort</h1>')
-            && str_contains($customPlaces, 'atlas-illustration'),
+            && str_contains($customPlaces, 'atlas-places-hero'),
             'Die Website-Vorgaben für Ortsübersicht und Illustration fehlen.');
         $atlasForm = file_get_contents('http://127.0.0.1:' . $port . '/admin-theme.php?configure=heimatatlas',
             false, stream_context_create($options));

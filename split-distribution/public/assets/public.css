@@ -65,6 +65,14 @@ body.starter :focus-visible{outline:3px solid #b47716;outline-offset:3px}
 .public-gallery figure{margin:0}
 .public-gallery img{width:100%;height:auto}
 .public-gallery figcaption{overflow-wrap:anywhere}
+.atlas-media-detail{max-width:70rem;margin-inline:auto}
+.atlas-media-detail>figure{margin:1.25rem 0}
+.atlas-media-detail>figure img{display:block;width:auto;max-width:100%;max-height:70vh;margin-inline:auto;object-fit:contain}
+.atlas-media-detail dl{display:grid;grid-template-columns:minmax(7rem,12rem) minmax(0,1fr);gap:.35rem .8rem}
+.atlas-media-detail dt{font-weight:700}
+.atlas-media-detail dd{margin:0;overflow-wrap:anywhere}
+.atlas-media-player{margin:1.5rem 0}
+.atlas-media-player :is(audio,video){display:block;width:min(100%,55rem);max-height:70vh}
 
 /* Header: same dark sidebar tone as the backend brand, light surface bar. */
 .starter .header{

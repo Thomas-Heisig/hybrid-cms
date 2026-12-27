@@ -363,6 +363,8 @@
   const upload = document.querySelector('[data-media-upload]');
   if (upload && typeof XMLHttpRequest !== 'undefined' && typeof FormData !== 'undefined'
       && typeof FormData.prototype.set === 'function') {
+    // The form contains a hidden input named action, which shadows HTMLFormElement.action.
+    const endpoint = upload.getAttribute('action');
     const progress = upload.querySelector('progress');
     const status = upload.querySelector('[data-upload-status]');
     const button = upload.querySelector('button[type="submit"]');
@@ -398,7 +400,7 @@
         data.set('image', file, file.name);
         const request = new XMLHttpRequest();
         status.textContent = `Datei ${completed + 1} von ${files.length} wird übertragen …`;
-        request.open('POST', upload.action);
+        request.open('POST', endpoint);
         request.setRequestHeader('X-CMS-Upload-Progress', '1');
         request.upload.addEventListener('progress', (update) => {
           if (update.lengthComputable && update.total > 0) {
@@ -423,7 +425,7 @@
           } else {
             uploading = false;
             status.textContent = 'Alle Dateien gespeichert. Der Medienkatalog wird aktualisiert …';
-            window.location.assign(upload.action);
+            window.location.assign(endpoint);
           }
         });
         request.addEventListener('error', () => fail('Verbindung unterbrochen.'));

@@ -17,8 +17,8 @@ try {
         exit;
     }
     $catalog = splitThemeCatalog();
-    $style = file_get_contents($catalog[$id]['stylesheet'], false, null, 0, 65537);
-    if ($style === false || strlen($style) > 65536) {
+    $style = file_get_contents($catalog[$id]['stylesheet'], false, null, 0, 131073);
+    if ($style === false || strlen($style) > 131072) {
         throw new SplitRuntimeException('Das Theme-Stylesheet ist nicht lesbar oder zu groß.');
     }
     header('Content-Type: text/css; charset=UTF-8');

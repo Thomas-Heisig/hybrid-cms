@@ -27,7 +27,7 @@ function splitThemeCatalog(): array
         }
         $bytes = file_get_contents($manifestPath, false, null, 0, 16385);
         $styleSize = filesize($stylePath);
-        if ($bytes === false || strlen($bytes) > 16384 || $styleSize === false || $styleSize > 65536) {
+        if ($bytes === false || strlen($bytes) > 16384 || $styleSize === false || $styleSize > 131072) {
             throw new SplitRuntimeException('Ein Core-Theme-Paket ist nicht lesbar oder zu groß.');
         }
         $manifest = json_decode($bytes, true, 16, JSON_THROW_ON_ERROR);

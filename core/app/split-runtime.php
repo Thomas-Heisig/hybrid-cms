@@ -316,6 +316,23 @@ SQL;
             throw new SplitRuntimeException('Die veröffentlichten Inhaltsmetadaten sind ungültig.');
         }
         $page['event_date'] = $metadata->chronology_event_date ?? '';
+        $page['chronology_details'] = [];
+        if ($page['role_key'] === 'chronology' && ($metadata->native_chronology ?? null) instanceof stdClass) {
+            $native = $metadata->native_chronology;
+            foreach (['kind', 'verification'] as $key) {
+                if (is_string($native->$key ?? null)) {
+                    $page['chronology_details'][$key] = $native->$key;
+                }
+            }
+            $body = json_decode($page['body_json'], true, 64, JSON_THROW_ON_ERROR);
+            foreach (['place' => 'Ort', 'source' => 'Quelle'] as $key => $label) {
+                if ($page['body_format'] === 'structured' && is_string($body)
+                    && is_string($native->$key ?? null) && trim($native->$key) !== ''
+                    && str_contains($body, '**' . $label . ':** ' . $native->$key)) {
+                    $page['chronology_details'][$key] = $native->$key;
+                }
+            }
+        }
         $page['topic_ids'] = splitContentTopicIds($database, $siteId, $page['content_id'], $page['metadata_json']);
         $page['page_layout'] = splitContentLayoutPublic($page['metadata_json']);
         unset($page['metadata_json']);
@@ -532,7 +549,7 @@ function splitSecurityHeaders(bool $admin = false): void
     header('Content-Type: text/html; charset=UTF-8');
 }
 
-function splitRenderPublicMedia(array $media, ?string $url = null, bool $decorative = false): string
+function splitRenderPublicMedia(array $media, ?string $url = null, bool $decorative = false, bool $compactCredit = false, bool $hoverCredit = false): string
 {
     $url ??= 'media.php?id=' . rawurlencode($media['media_id']) . '&file=' . rawurlencode($media['file_id']);
     $alt = $decorative ? '' : (is_string($media['alt_text']) && $media['alt_text'] !== ''
@@ -543,7 +560,16 @@ function splitRenderPublicMedia(array $media, ?string $url = null, bool $decorat
         static fn(mixed $value): bool => is_string($value) && $value !== ''
     );
     if ($attribution !== []) {
-        $html .= '<figcaption>' . h(implode(' · ', $attribution)) . '</figcaption>';
+        $credit = h(implode(' · ', $attribution));
+        if ($hoverCredit) {
+            $html .= '<figcaption class="atlas-feature-credit"><label><input type="checkbox">'
+                . '<span class="atlas-feature-credit-toggle">Bildnachweis</span>'
+                . '<span class="atlas-feature-credit-text">' . $credit . '</span></label></figcaption>';
+        } else {
+            $html .= $compactCredit
+                ? '<figcaption><details><summary>Bildnachweis</summary>' . $credit . '</details></figcaption>'
+                : '<figcaption>' . $credit . '</figcaption>';
+        }
     }
     return $html . '</figure>';
 }
@@ -723,10 +749,11 @@ function splitHtmlStart(
             . $navigation . '</nav></details>';
         if ($atlasSearch) {
             $navigationHtml .= '<form class="atlas-header-search" action="suche.php" method="get" role="search">'
-                . '<label for="atlas-search-query"><span aria-hidden="true">⌕</span><span class="atlas-sr-only">Website durchsuchen</span></label>'
+                . '<label for="atlas-search-query"><span aria-hidden="true">⌕</span><span>Suche</span>'
+                . '<span class="atlas-sr-only">Website durchsuchen</span></label>'
                 . '<input id="atlas-search-query" type="search" name="q" maxlength="128" placeholder="Website durchsuchen …">'
                 . '<button type="submit" class="atlas-sr-only">Suchen</button></form>'
-                . '<a class="atlas-mobile-search" href="suche.php" aria-label="Website durchsuchen">⌕</a>';
+                . '<a class="atlas-mobile-search" href="suche.php">Suche</a>';
         }
     }
     $themeStylesheet = $theme === null ? '' : '<link rel="stylesheet" href="theme.php'

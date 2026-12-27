@@ -568,3 +568,16 @@ body.admin-popup{font-size:16px;line-height:1.45}
 .admin-option-filter{grid-column:1 / -1;margin:.35rem 0}
 .admin-relation-option[hidden]{display:none}
 .admin-media-video-embed{display:block;width:100%;aspect-ratio:16/9;border:0;background:var(--admin-surface-soft)}
+
+/* Keep workspace pages fluid while allowing dense data to scroll inside its panel. */
+.admin-main{max-width:none;min-width:0}
+.admin-main>*{min-width:0}
+.admin-table-wrap{width:100%;max-width:100%}
+@media(max-width:900px){
+  .admin-recent-filter{grid-template-columns:minmax(0,1fr)}
+  .admin-content-list--hierarchy .admin-content-row{grid-template-columns:minmax(0,1fr) auto}
+}
+@media(max-width:680px){
+  .admin-table{min-width:640px}
+  .admin-table-actions{justify-content:flex-start}
+}
