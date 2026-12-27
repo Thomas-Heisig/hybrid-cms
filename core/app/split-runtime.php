@@ -850,10 +850,20 @@ function splitHtmlStart(
         . $seoHtml
         . '<link rel="stylesheet" href="assets/public.css"><link rel="stylesheet" href="assets/style.css">'
         . $themeStylesheet . ($preview === null ? '' : '<script src="assets/theme-preview.js" defer></script>')
+        . '<link rel="stylesheet" href="assets/reader-preferences.css"><script src="assets/reader-preferences.js" defer></script>'
         . '</head><body class="' . h($bodyClass) . '">'
         . '<a class="skip" href="#inhalt">Zum Inhalt springen</a>'
         . '<header class="header"><a class="brand" href="index.php">' . $logo . h($site['site_name']) . '</a>'
-        . $navigationHtml . '</header><main id="inhalt" class="starter-main">'
+        . $navigationHtml . '</header>'
+        . '<details class="reader-preferences" data-reader-preferences data-reader-site="' . h($site['site_id']) . '" hidden>'
+        . '<summary>Lesedarstellung</summary><div class="reader-fields">'
+        . '<label for="reader-size">Schriftgröße<select id="reader-size" name="reader_size">'
+        . '<option value="100">Standard (100 %)</option><option value="125">Größer (125 %)</option><option value="150">Sehr groß (150 %)</option></select></label>'
+        . '<label for="reader-contrast">Kontrast<select id="reader-contrast" name="reader_contrast">'
+        . '<option value="normal">Designstandard</option><option value="high">Hoher Kontrast</option></select></label>'
+        . '<button type="button" data-reader-reset>Zurücksetzen</button>'
+        . '<p class="reader-note">Ihre Auswahl bleibt nur in diesem Browser gespeichert; die Website-Gestaltung wird nicht geändert.</p>'
+        . '<p data-reader-status role="status" aria-live="polite"></p></div></details><main id="inhalt" class="starter-main">'
         . ($preview === null ? '' : '<p role="status">Theme-Vorschau · Nicht aktiviert. '
             . '<a href="admin-theme.php">Zur Theme-Verwaltung</a></p>'
             . '<noscript><p>Für die Navigation innerhalb der Vorschau ist JavaScript erforderlich.</p></noscript>');
