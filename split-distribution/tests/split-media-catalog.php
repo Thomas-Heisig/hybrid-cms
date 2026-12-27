@@ -12,6 +12,22 @@ function mediaExpect(bool $condition, string $message): void
     }
 }
 
+$photoReview = ['rights_status' => 'approved', 'catalog_snapshot' => ['legacy_record' => [
+    'photoDisplay' => 'night', 'photoLocation' => ['public' => true, 'address' => 'Öffentlicher Ort',
+        'precision' => 'Ungefähr', 'latitude' => 53.0, 'longitude' => 8.0,
+        'source' => 'https://example.org/map', 'license' => 'Beispiel'],
+]]];
+mediaExpect(splitPublicPhotoDisplay($photoReview) === 'cms-photo-night', 'Fotodarstellung nicht übernommen.');
+mediaExpect(splitPublicPhotoLocation($photoReview)['latitude'] === 53.0, 'Öffentlicher Aufnahmeort fehlt.');
+$photoReview['catalog_snapshot']['legacy_record']['photoLocation']['public'] = false;
+mediaExpect(splitPublicPhotoLocation($photoReview) === null, 'Privater Aufnahmeort wurde ausgegeben.');
+$photoReview['catalog_snapshot']['legacy_record']['photoLocation']['public'] = true;
+$photoReview['catalog_snapshot']['legacy_record']['photoLocation']['latitude'] = 999;
+mediaExpect(splitPublicPhotoLocation($photoReview) === null, 'Ungültige Koordinate wurde ausgegeben.');
+$photoReview['rights_status'] = 'restricted';
+mediaExpect(splitPublicPhotoDisplay($photoReview) === '' && splitPublicPhotoLocation($photoReview) === null,
+    'Gesperrtes Medium gibt Metadaten aus.');
+
 function mediaReject(callable $operation, string $message): void
 {
     try {

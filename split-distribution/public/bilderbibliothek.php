@@ -99,6 +99,19 @@ try {
             && in_array(parse_url($sourceUrl, PHP_URL_SCHEME), ['http', 'https'], true)) {
             echo '<p><a href="' . h($sourceUrl) . '" rel="noopener noreferrer">Originalquelle und Lizenznachweis</a></p>';
         }
+        $location = splitPublicPhotoLocation($review);
+        if ($location !== null) {
+            echo '<section><h2>Aufnahmeort</h2><p>' . h($location['address']) . '<br>'
+                . h(number_format(abs((float) $location['latitude']), 5, ',', '') . '° '
+                    . ($location['latitude'] < 0 ? 'S' : 'N') . ' / '
+                    . number_format(abs((float) $location['longitude']), 5, ',', '') . '° '
+                    . ($location['longitude'] < 0 ? 'W' : 'E'))
+                . '</p><p>' . h($location['precision']) . '</p><p><a href="' . h($location['source'])
+                . '" rel="noopener noreferrer">' . h('Kartenquelle: ' . $location['license']) . '</a></p></section>';
+        }
+        if (splitPublicPhotoDisplay($review) !== '') {
+            echo '<p>Ansicht mit korrigierter Helligkeit und Kontrast; Originaldatei unverändert.</p>';
+        }
         echo '<p><a class="public-button" href="' . h($mediaUrl) . '">Originaldatei öffnen</a></p>'
             . '<section><h2>Verwendung im Archiv</h2><ul>';
         foreach ($sources as $slug => $sourceTitle) {

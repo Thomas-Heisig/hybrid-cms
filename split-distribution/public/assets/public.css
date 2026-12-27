@@ -725,3 +725,7 @@ body.starter :focus-visible{outline:3px solid #b47716;outline-offset:3px}
 .content-bibliography [data-bibliography-group] { scroll-margin-block-start: 1rem; }
 .content-bibliography [data-bibliography-entry] p { overflow-wrap: anywhere; }
 .content-bibliography .bibliography-holding { padding-inline-start: .65rem; border-inline-start: 2px solid currentColor; }
+
+/* Non-destructive exposure corrections on explicitly selected documentary photos. */
+img.cms-photo-night { filter: brightness(1.48) contrast(1.04) saturate(.93) !important; }
+img.cms-photo-detail { filter: brightness(1.13) contrast(1.04) saturate(.95) !important; }

@@ -296,3 +296,44 @@ function splitSaveMediaMetadata(
             [], gmdate('Y-m-d\TH:i:s\Z'));
     });
 }
+
+/** Only explicitly public locations on rights-cleared photos may be shown. */
+function splitPublicPhotoLocation(?array $review): ?array
+{
+    $location = $review['catalog_snapshot']['legacy_record']['photoLocation'] ?? null;
+    if (($review['rights_status'] ?? null) !== 'approved' || !is_array($location)
+        || ($location['public'] ?? false) !== true) {
+        return null;
+    }
+    foreach (['address', 'precision', 'source', 'license'] as $key) {
+        if (!is_string($location[$key] ?? null) || trim($location[$key]) === ''
+            || strlen($location[$key]) > 2000 || !mb_check_encoding($location[$key], 'UTF-8')) {
+            return null;
+        }
+    }
+    $latitude = $location['latitude'] ?? null;
+    $longitude = $location['longitude'] ?? null;
+    if ((!is_int($latitude) && !is_float($latitude)) || (!is_int($longitude) && !is_float($longitude))
+        || !is_finite((float) $latitude) || !is_finite((float) $longitude)
+        || abs($latitude) > 90 || abs($longitude) > 180
+        || filter_var($location['source'], FILTER_VALIDATE_URL) === false
+        || parse_url($location['source'], PHP_URL_SCHEME) !== 'https') {
+        return null;
+    }
+    return ['address' => $location['address'], 'precision' => $location['precision'],
+        'latitude' => $latitude, 'longitude' => $longitude, 'source' => $location['source'],
+        'license' => $location['license']];
+}
+
+/** Non-destructive display correction using allow-listed presentation profiles. */
+function splitPublicPhotoDisplay(?array $review): string
+{
+    if (($review['rights_status'] ?? null) !== 'approved') {
+        return '';
+    }
+    return match ($review['catalog_snapshot']['legacy_record']['photoDisplay'] ?? null) {
+        'night' => 'cms-photo-night',
+        'detail' => 'cms-photo-detail',
+        default => '',
+    };
+}

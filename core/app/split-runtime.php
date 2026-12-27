@@ -601,7 +601,16 @@ function splitRenderPublicMedia(array $media, ?string $url = null, bool $decorat
     $url ??= 'media.php?id=' . rawurlencode($media['media_id']) . '&file=' . rawurlencode($media['file_id']);
     $alt = $decorative ? '' : (is_string($media['alt_text']) && $media['alt_text'] !== ''
         ? $media['alt_text'] : (is_string($media['title']) ? $media['title'] : ''));
-    $image = '<img src="' . h($url) . '" alt="' . h($alt) . '" loading="lazy">';
+    $photoClass = '';
+    if (str_starts_with((string) ($media['storage_key'] ?? ''), 'uploads/')) {
+        try {
+            $photoClass = splitPublicPhotoDisplay(splitMediaReview(splitSiteInstance()['site_id'], $media['media_id']));
+        } catch (Throwable) {
+            // Presentation may fail independently; the existing rights gate remains authoritative.
+        }
+    }
+    $image = '<img src="' . h($url) . '" alt="' . h($alt) . '" loading="lazy"'
+        . ($photoClass === '' ? '' : ' class="' . h($photoClass) . '"') . '>';
     $readingImage = $readingImage && !$decorative;
     if (!$readingImage && $previewHref !== null) {
         $image = '<a class="atlas-preview-image-link" href="' . h($previewHref)
