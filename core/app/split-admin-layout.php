@@ -88,11 +88,27 @@ function splitAdminNavigation(array $user): string
 
 function splitAdminHtmlStart(array $site, string $title, ?array $user): void
 {
+    $faviconHtml = '';
+    try {
+        $theme = splitThemeSelection();
+        if ($theme !== null) {
+            $value = splitThemeEffectiveSettings($theme)['favicon'] ?? '';
+            if ($value !== '' && $value !== 'none') {
+                $pages = str_starts_with($value, 'asset:') || str_starts_with($value, 'siteasset:')
+                    ? [] : splitPublishedPages();
+                $url = splitThemeMediaUrl($value, $pages);
+                if ($url !== null) { $faviconHtml = '<link rel="icon" href="' . h($url) . '">'; }
+            }
+        }
+    } catch (Throwable $error) {
+        // A missing theme asset must never prevent access to the administration.
+        error_log('Favicon nicht verfügbar: ' . $error->getMessage());
+    }
     echo '<!doctype html><html lang="' . h($site['language']) . '"><head><meta charset="utf-8">'
         . '<meta name="viewport" content="width=device-width, initial-scale=1">'
         . '<meta name="robots" content="noindex,nofollow"><meta name="color-scheme" content="light dark">'
         . '<title>' . h($title . ' · ' . $site['site_name']) . '</title>'
-        . '<link rel="stylesheet" href="admin-assets.php?file=css">'
+        . $faviconHtml . '<link rel="stylesheet" href="admin-assets.php?file=css">'
         . ($title === 'Themes' && $user !== null ? '<link rel="stylesheet" href="assets/admin-themes.css">' : '')
         . '<script src="admin-assets.php?file=js" defer></script></head>'
         . '<body class="cms-admin' . ($user === null ? ' cms-guest' : '') . '">'

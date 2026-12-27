@@ -283,9 +283,9 @@ function splitRenderAtlasPlaces(array $pages, ?string $language): void
     foreach (array_slice($items, ($requestedPage - 1) * $pageSize, $pageSize) as $item) {
         echo '<li><article lang="' . h($item['language']) . '" dir="auto">';
         if (isset($item['public_media'][0])) {
-            echo splitRenderPublicMedia($item['public_media'][0]);
+            echo splitRenderPublicMedia($item['public_media'][0], compactCredit: true, previewHref: splitAtlasLinkHref('index.php?seite=' . rawurlencode($item['slug']), $languageQuery));
         } else {
-            echo splitAtlasCardPlaceholder();
+            echo splitAtlasCardPlaceholder(splitAtlasLinkHref('index.php?seite=' . rawurlencode($item['slug']), $languageQuery));
         }
         echo '<div><p class="atlas-places-badge">' . h(splitAtlasPlaceCategory($item)) . '</p><h3><a href="index.php?seite='
             . rawurlencode($item['slug']) . $languageQuery . '">' . h($item['title']) . '</a></h3>';

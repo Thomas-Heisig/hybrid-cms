@@ -90,10 +90,21 @@ function splitThemeSharedSchema(): array
 
 function splitThemeAtlasSchema(): array
 {
-    return [
+    $choices = ['places' => 'Orte und Bauwerke', 'chronology' => 'Zeitreise', 'topics' => 'Themen',
+        'stories' => 'Geschichten', 'legends' => 'Sagen und Märchen', 'sources' => 'Quellen und Belege',
+        'collections' => 'Sammlungen'];
+    $settings = [
         'home_layout' => ['label' => 'Startseitenkarten', 'type' => 'choice', 'default' => 'grid',
             'choices' => ['grid' => 'Kachelraster', 'list' => 'Kompakte Liste']],
+        'image_tone' => ['label' => 'Bildstimmung (nur Darstellung, Original bleibt unverändert)', 'type' => 'choice',
+            'default' => 'warm', 'choices' => ['original' => 'Originalfarben', 'warm' => 'Warmes, ruhiges Papier',
+                'muted' => 'Dezent entsättigt', 'sepia' => 'Historischer Sepiaton']],
     ];
+    foreach (['places', 'chronology', 'topics', 'stories'] as $index => $default) {
+        $settings['discover_slot_' . ($index + 1)] = ['label' => 'Spurensuche: Einstieg ' . ($index + 1),
+            'type' => 'choice', 'default' => $default, 'choices' => $choices];
+    }
+    return $settings;
 }
 
 function splitThemeReadRelease(string $path, string $installedVersion): array

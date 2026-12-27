@@ -244,6 +244,18 @@ WHERE p.site_id = :site_outer
       LIMIT 1
   )
 SQL;
+    $database = splitContentDatabase();
+    // Older fixture and legacy schemas may lack the revision timestamp.
+    static $revisionTimeColumns = null;
+    $revisionTimeColumns ??= new WeakMap();
+    if (!isset($revisionTimeColumns[$database])) {
+        $revisionTimeColumns[$database] = $database->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'sqlite'
+            || in_array('created_at', array_column($database->query('PRAGMA table_info(content_versions)')
+                ->fetchAll(PDO::FETCH_ASSOC), 'name'), true);
+    }
+    $modified = $revisionTimeColumns[$database] ? 'COALESCE(v.created_at, p.published_at, p.scheduled_at)'
+        : 'COALESCE(p.published_at, p.scheduled_at)';
+    $sql = str_replace('p.published_at, p.route', 'p.published_at, p.route, ' . $modified . ' AS modified_at', $sql);
     $parameters = [
         'site_outer' => $siteId,
         'now_outer' => $now,
@@ -550,13 +562,17 @@ function splitSecurityHeaders(bool $admin = false): void
     header('Content-Type: text/html; charset=UTF-8');
 }
 
-function splitRenderPublicMedia(array $media, ?string $url = null, bool $decorative = false, bool $compactCredit = false, bool $hoverCredit = false, bool $readingImage = false): string
+function splitRenderPublicMedia(array $media, ?string $url = null, bool $decorative = false, bool $compactCredit = false, bool $hoverCredit = false, bool $readingImage = false, ?string $previewHref = null): string
 {
     $url ??= 'media.php?id=' . rawurlencode($media['media_id']) . '&file=' . rawurlencode($media['file_id']);
     $alt = $decorative ? '' : (is_string($media['alt_text']) && $media['alt_text'] !== ''
         ? $media['alt_text'] : (is_string($media['title']) ? $media['title'] : ''));
     $image = '<img src="' . h($url) . '" alt="' . h($alt) . '" loading="lazy">';
     $readingImage = $readingImage && !$decorative;
+    if (!$readingImage && $previewHref !== null) {
+        $image = '<a class="atlas-preview-image-link" href="' . h($previewHref)
+            . '" aria-label="' . h($alt !== '' ? $alt . ' – zum Beitrag' : 'Zum Beitrag') . '">' . $image . '</a>';
+    }
     $html = $readingImage
         ? '<figure class="atlas-reading-image"><a class="atlas-image-zoom" href="' . h($url)
             . '" aria-label="Bild größer anzeigen: ' . h($alt) . '">' . $image . '</a>'

@@ -104,7 +104,7 @@ function splitRenderAtlasTopics(array $pages, ?string $language): void
             continue;
         }
         echo '<li><article class="atlas-topics-card" lang="' . h($item['language']) . '" dir="auto">';
-        splitRenderAtlasTopicImage($item, $settings, $pages);
+        splitRenderAtlasTopicImage($item, $settings, $pages, languageQuery: $languageQuery);
         echo '<div><h2><a href="index.php?seite=' . rawurlencode($item['slug']) . h($languageQuery) . '">'
             . h($item['title']) . '</a></h2><p class="atlas-topics-count">' . $counts[$item['content_id']]
             . ($counts[$item['content_id']] === 1 ? ' Inhalt' : ' Inhalte') . '</p>';
@@ -116,7 +116,7 @@ function splitRenderAtlasTopics(array $pages, ?string $language): void
     echo '</ul>';
     if ($featuredOnPage !== null) {
         echo '<section class="atlas-topics-feature" lang="' . h($featuredOnPage['language']) . '" dir="auto">';
-        splitRenderAtlasTopicImage($featuredOnPage, $settings, $pages, true);
+        splitRenderAtlasTopicImage($featuredOnPage, $settings, $pages, true, $languageQuery);
         $count = $counts[$featuredOnPage['content_id']];
         echo '<div class="atlas-topics-feature-copy"><p class="atlas-eyebrow">Themenreisen</p>'
             . '<div class="atlas-topics-feature-heading"><h2>' . h($featuredOnPage['title'])
@@ -145,11 +145,12 @@ function splitRenderAtlasTopics(array $pages, ?string $language): void
     echo '</section>';
 }
 
-function splitRenderAtlasTopicImage(array $topic, array $settings, array $pages, bool $hoverCredit = false): void
+function splitRenderAtlasTopicImage(array $topic, array $settings, array $pages, bool $hoverCredit = false, string $languageQuery = ""): void
 {
+    $href = splitAtlasLinkHref('index.php?seite=' . rawurlencode($topic['slug']), $languageQuery);
     if (isset($topic['public_media'][0])) {
-        echo splitRenderPublicMedia($topic['public_media'][0], compactCredit: true, hoverCredit: $hoverCredit);
+        echo splitRenderPublicMedia($topic['public_media'][0], compactCredit: true, hoverCredit: $hoverCredit, previewHref: $href);
     } else {
-        echo splitAtlasCardPlaceholder();
+        echo splitAtlasCardPlaceholder($href);
     }
 }

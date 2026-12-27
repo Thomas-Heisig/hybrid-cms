@@ -242,7 +242,22 @@ try {
     }
     atlasExpect($ready, 'Testserver nicht bereit.');
     $base = 'http://127.0.0.1:' . $port . '/';
+    // Publication date remains unchanged; the visible revision timestamp drives the three recent slots.
+    $editDb = new PDO('sqlite:' . $state . '/content.sqlite');
+    $editDb->prepare('UPDATE content_versions SET created_at=? WHERE version_id=?')
+        ->execute(['2024-12-01T10:00:00Z', $building]);
+    $editDb = null;
     $home = atlasRequest($base . 'index.php');
+    atlasExpect(preg_match('~<ul class="atlas-grid atlas-discover-grid">(.*?)</ul>~s', $home, $discover) === 1
+        && substr_count($discover[1], '<li><article') === 4
+        && substr_count($discover[1], 'class="atlas-preview-image-link"') === 4,
+        'Vier direkt anklickbare Spurensuche-Einstiege erwartet.');
+    atlasExpect(preg_match('~<ul class="atlas-grid atlas-recent-grid">(.*?)</ul>~s', $home, $recent) === 1
+        && substr_count($recent[1], '<li><article') === 3
+        && str_contains($recent[1], 'Bearbeitet am 01.12.2024')
+        && strpos($recent[1], 'Wassermühle') < strpos($recent[1], '</article>')
+        && substr_count($recent[1], 'class="atlas-preview-image-link"') === 3,
+        'Drei zuletzt bearbeitete veröffentlichte Beiträge mit anklickbaren Bildern erwartet.');
     atlasExpect(str_contains($home,'Geschichte. Sagen. Heimat.') && str_contains($home,'class="atlas-home"')
         && str_contains($home,'class="website-nav-group"') && str_contains($home,'class="atlas-mobile-menu"')
         && str_contains($home,'class="atlas-header-search"') && str_contains($home,'<span>Suche</span>')
@@ -253,8 +268,12 @@ try {
         && !str_contains($home,'Nicht veröffentlichtes Geheimnis'), 'Startseite, Menü oder Sichtbarkeitsgrenze fehlerhaft.');
     atlasJson($config . '/theme-settings.json', ['schema_version'=>1,'site_id'=>'atlas-test','themes'=>[
         'heimatatlas' => ['hero_image'=>'siteasset:test-hero.png','logo'=>'siteasset:test-hero.png',
-            'timeline_anchors'=>'item-1,item-2,item-3']]]);
+            'timeline_anchors'=>'item-1,item-2,item-3','discover_slot_1'=>'sources','image_tone'=>'original']]]);
     $anchored = atlasRequest($base . 'index.php');
+    atlasExpect(preg_match('~<ul class="atlas-grid atlas-discover-grid">(.*?)</ul>~s', $anchored, $customDiscover) === 1
+        && str_contains(substr($customDiscover[1], 0, (int) strpos($customDiscover[1], '</article>')), 'ansicht=quellen')
+        && str_contains(atlasRequest($base . 'theme.php'), '--atlas-image-tone: none'),
+        'Konfigurierbare Einstiege und deaktivierbarer Bildfilter erwartet.');
     atlasExpect(preg_match('~<div class="atlas-timeline"[^>]*>(.*?)</div>~s', $anchored, $timeline) === 1
         && preg_match('~seite=item-1(?:&amp;|")~', $timeline[1]) === 1
         && preg_match('~seite=item-2(?:&amp;|")~', $timeline[1]) === 0

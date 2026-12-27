@@ -3207,7 +3207,7 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
             && str_contains($allTypesOtherTheme, 'seite=testseite'),
             'Die Übersicht aller Inhaltstypen ist vom Theme abhängig.');
         $emptyAtlas = file_get_contents($atlasUrl . '&sprache=fr', false, stream_context_create($options));
-        expect(is_string($emptyAtlas) && substr_count($emptyAtlas, 'class="atlas-card atlas-feature"') === 3
+        expect(is_string($emptyAtlas) && substr_count($emptyAtlas, 'class="atlas-card atlas-feature"') === 4
             && !str_contains($emptyAtlas, 'assets/heimatatlas-orte.jpg')
             && str_contains($emptyAtlas, 'Keine passenden Inhalte veröffentlicht'),
             'Heimatatlas zeigt bei fehlenden Inhalten keine ehrlichen Rubrikkarten.');

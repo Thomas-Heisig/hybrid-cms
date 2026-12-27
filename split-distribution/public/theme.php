@@ -82,6 +82,13 @@ try {
                 . ' body.starter.design-' . $id . ' .content-list article:hover, body.starter.design-' . $id
                 . ' .atlas-card:hover { transform: translateY(-2px); box-shadow: 0 7px 20px rgba(0,0,0,.12); } }' . "\n" : '');
     if ($id === 'heimatatlas') {
+        $tone = match ($settings['image_tone'] ?? 'warm') {
+            'original' => 'none',
+            'muted' => 'saturate(.55) contrast(.94)',
+            'sepia' => 'sepia(.52) saturate(.72) contrast(.91)',
+            default => 'sepia(.18) saturate(.72) contrast(.92)',
+        };
+        echo 'body.starter.design-heimatatlas { --atlas-image-tone: ' . $tone . "; }\n";
         $pages = null;
         foreach (['hero_image' => '--atlas-hero-image', 'landscape_art' => '--atlas-landscape-image'] as $key => $property) {
             $value = $settings[$key] ?? '';
