@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "beispiel-hinweis",
+  "name": "Beispielhinweis",
+  "version": "1.0.0",
+  "description": "Zeigt einen gepflegten Hinweis im öffentlichen Inhalt und einen Zusatz im Fußbereich.",
+  "author": "Hybrid CMS",
+  "license": "MIT",
+  "capabilities": ["public.notice", "public.footer-note"],
+  "settings": {
+    "public.notice": {
+      "text": "Dies ist ein Beispielhinweis des CMS."
+    },
+    "public.footer-note": {
+      "text": "Beispiel für einen Fußbereich-Hinweis."
+    }
+  }
+}

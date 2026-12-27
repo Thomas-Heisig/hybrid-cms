@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "id": "beispiel-api-info",
+  "name": "Beispiel API-Information",
+  "version": "1.0.0",
+  "description": "Stellt eine deklarative öffentliche Information über die Plugin-API bereit.",
+  "author": "Hybrid CMS",
+  "license": "MIT",
+  "capabilities": ["public.api-info"],
+  "settings": {
+    "public.api-info": {
+      "title": "Beispielinformation",
+      "text": "Diese Information stammt aus einem aktivierten Plugin."
+    }
+  }
+}

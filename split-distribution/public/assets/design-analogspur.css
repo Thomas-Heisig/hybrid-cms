@@ -1,0 +1,82 @@
+/* An analogue frame: static bands on the border only, never on readable content. */
+body.starter.design-analogspur {
+  --pub-bg: #f5f2e9;
+  --pub-surface: #fffcf5;
+  --pub-surface-soft: #eeeadd;
+  --pub-ink: #212e2a;
+  --pub-muted: #44534b;
+  --pub-line: #d2cdbc;
+  --pub-line-strong: #6c8176;
+  --pub-primary: #345b4d;
+  --pub-primary-dark: #24453a;
+  --pub-primary-soft: #eeeadd;
+  --pub-sidebar: #263e36;
+  --pub-sidebar-ink: #f1ede0;
+  --pub-sidebar-muted: #ddd6c2;
+  --pub-accent: #e6bb89;
+  --pub-shadow: 0 2px 0 #ded7c3;
+  --pub-radius: 8px;
+  --pub-radius-sm: 5px;
+  font-size: 1rem;
+}
+.design-analogspur .header .public-nav a,
+.design-analogspur :is(.public-button, .public-search button, .calculator-form button) {
+  min-block-size: 44px;
+}
+.design-analogspur .public-hero .public-hero-meta span {
+  color: var(--pub-ink);
+  background: var(--pub-accent);
+  border-color: var(--pub-accent);
+}
+body.starter.design-analogspur :focus-visible {
+  outline: 3px solid var(--pub-primary);
+  outline-offset: 3px;
+}
+body.starter.design-analogspur :is(.starter-footer, .public-hero) :focus-visible {
+  outline-color: currentColor;
+}
+.design-analogspur .public-card-grid > li:focus-within {
+  outline: 3px solid var(--pub-primary);
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  body.starter.design-analogspur :focus-visible,
+  body.starter.design-analogspur :is(.starter-footer, .public-hero) :focus-visible,
+  body.starter.design-analogspur .public-card-grid > li:focus-within {
+    outline-color: Highlight;
+  }
+}
+
+.design-analogspur .starter-main {
+  width: min(calc(100% - 2rem), 70rem);
+}
+.design-analogspur :is(.public-hero, .public-section) {
+  border: 1px solid var(--pub-line-strong);
+  border-block-start-width: 5px;
+}
+.design-analogspur .public-hero {
+  border-block-start-color: var(--pub-accent);
+}
+@media (forced-colors: none) {
+  .design-analogspur .public-hero {
+    border-image: repeating-linear-gradient(
+      90deg, #e6bb89 0 9px, #c99f78 9px 10px, #e6bb89 10px 24px, #b58c69 24px 25px
+    ) 1 0 0;
+  }
+}
+.design-analogspur :is(.eyebrow, .public-hero-meta, .public-badge) {
+  font-family: var(--pub-mono);
+  letter-spacing: .04em;
+}
+.design-analogspur .public-card-title {
+  text-decoration-thickness: .075em;
+}
+
+/* Keep reading and keyboard targets clear when window height is limited. */
+@media (max-width: 700px), (max-height: 43.75rem) {
+  .design-analogspur .starter-footer {
+    position: static;
+    max-block-size: none;
+    overflow: visible;
+  }
+}

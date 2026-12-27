@@ -5,6 +5,8 @@ Die zentrale Dokumentation liegt in thematischen Unterordnern. Die [Repository-R
 ## Start
 
 - [Hilfe für Redaktion und Betrieb](help/README.md)
+- [Split-CMS: Architektur, Distribution und Abgleich](architecture/split-distribution.md)
+- [Split-CMS: Redaktion und Wartung](help/split-redaktion.md)
 - [Redaktioneller Leitfaden](help/redaktion.md)
 - [Fehlerdiagnose und Support](help/fehlerdiagnose.md)
 - [Beitragsleitfaden](help/beitragen.md)

@@ -1,0 +1,99 @@
+<?php
+declare(strict_types=1);
+
+require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'app'
+    . DIRECTORY_SEPARATOR . 'split-runtime.php';
+
+try {
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
+        http_response_code(405);
+        header('Allow: GET');
+        exit;
+    }
+    $preview = splitThemePreview();
+    $id = $preview['id'] ?? splitThemeSelection();
+    if ($id === null) {
+        http_response_code(404);
+        exit;
+    }
+    $catalog = splitThemeCatalog();
+    $style = file_get_contents($catalog[$id]['stylesheet'], false, null, 0, 65537);
+    if ($style === false || strlen($style) > 65536) {
+        throw new SplitRuntimeException('Das Theme-Stylesheet ist nicht lesbar oder zu groß.');
+    }
+    header('Content-Type: text/css; charset=UTF-8');
+    header('X-Content-Type-Options: nosniff');
+    header('Cache-Control: no-store');
+    $settings = splitThemeSettings()[$id] ?? [];
+    $schema = $catalog[$id]['config_schema'];
+    $accent = $settings['accent'] ?? $schema['accent']['default'];
+    $background = $settings['background'] ?? $schema['background']['default'];
+    $font = $settings['font'] ?? $schema['font']['default'];
+    $width = $settings['width'] ?? $schema['width']['default'];
+    $header = $settings['header'] ?? $schema['header']['default'];
+    $headerPosition = $settings['header_position'] ?? 'normal';
+    $navigationAlignment = $settings['navigation_alignment'] ?? 'right';
+    $navigationStyle = $settings['navigation_style'] ?? 'plain';
+    $footerLayout = $settings['footer_layout'] ?? 'standard';
+    $boxStyle = $settings['box_style'] ?? 'theme';
+    $imageStyle = $settings['image_style'] ?? 'theme';
+    $sectionSpacing = $settings['section_spacing'] ?? 'standard';
+    $homeLayout = $settings['home_layout'] ?? 'grid';
+    $animation = $settings['animation'] ?? 'off';
+    echo $style . "\nbody.starter.design-" . $id . " { --pub-primary: " . $accent
+        . "; --pub-bg: " . $background
+        . "; --pub-font: " . ($font === 'serif' ? 'Georgia, serif' : 'system-ui, sans-serif')
+        . "; --site-nav-radius: " . ($navigationStyle === 'pills' ? '999px' : '0')
+        . "; --site-image-radius: " . ($imageStyle === 'rounded' ? '12px' : ($imageStyle === 'square' ? '0' : ''))
+        . "; }\n"
+        . (($settings['logo'] ?? '') !== '' && ($settings['logo'] ?? '') !== 'none' ? 'body.starter.design-' . $id
+            . ' .header .brand::before { display: none; } body.starter.design-' . $id
+            . ' .site-logo { width: auto; height: 2.5rem; max-width: 7rem; object-fit: contain; }' . "\n" : '')
+        . ($width === 'wide' ? 'body.starter.design-' . $id . ' .starter-main { width: min(calc(100% - ' 
+            . ($id === 'heimatatlas' ? 'max(2rem, 4.8vw)), 1510px); max-width: 1510px' : '2rem), 1280px); max-width: 1280px')
+            . '; }' . "\n" : '')
+        . ($header === 'compact' ? 'body.starter.design-' . $id . ' > .header { min-height: 3rem; padding-top: .35rem; padding-bottom: .35rem; }' . "\n" : '')
+        . ($headerPosition === 'sticky' ? 'body.starter.design-' . $id . ' > .header { position: sticky; top: 0; z-index: 20; }' . "\n" : '')
+        . ($navigationAlignment === 'center'
+            ? 'body.starter.design-' . $id . ' > .header { justify-content: center; flex-wrap: wrap; } body.starter.design-' . $id . ' .public-nav { margin-left: 0; }' . "\n"
+            : ($navigationAlignment === 'left'
+                ? 'body.starter.design-' . $id . ' .public-nav { margin-left: 0; margin-right: auto; }' . "\n" : ''))
+        . ($navigationStyle === 'pills'
+            ? 'body.starter.design-' . $id . ' .public-nav a { padding: .35rem .65rem; border-radius: 999px; }' . "\n"
+            : ($navigationStyle === 'underline'
+                ? 'body.starter.design-' . $id . ' .public-nav a { border-radius: 0; text-decoration: underline; text-underline-offset: .35em; }' . "\n" : ''))
+        . ($footerLayout === 'compact'
+            ? 'body.starter.design-' . $id . ' > .starter-footer { padding-block: .55rem; gap: .5rem; }' . "\n" : '')
+        . ($sectionSpacing === 'compact'
+            ? 'body.starter.design-' . $id . ' .atlas-home { gap: .7rem; } body.starter.design-' . $id . ' .atlas-grid { gap: .55rem; }' . "\n"
+            : ($sectionSpacing === 'airy'
+                ? 'body.starter.design-' . $id . ' .atlas-home { gap: 2rem; } body.starter.design-' . $id . ' .atlas-grid { gap: 1.5rem; }' . "\n" : ''))
+        . ($id === 'heimatatlas' && $homeLayout === 'list'
+            ? 'body.starter.design-heimatatlas .atlas-home .atlas-grid { grid-template-columns: 1fr; }' . "\n" : '')
+        . ($boxStyle === 'outlined'
+            ? 'body.starter.design-' . $id . ' .content-list article, body.starter.design-' . $id . ' .atlas-card { border: 1px solid var(--pub-primary); box-shadow: none; }' . "\n"
+            : ($boxStyle === 'soft'
+                ? 'body.starter.design-' . $id . ' .content-list article, body.starter.design-' . $id . ' .atlas-card { border: 0; border-radius: 14px; background: color-mix(in srgb, var(--pub-primary) 7%, var(--pub-surface, white)); box-shadow: 0 4px 18px rgba(0,0,0,.08); }' . "\n" : ''))
+        . ($imageStyle !== 'theme'
+            ? 'body.starter.design-' . $id . ' .content-list img, body.starter.design-' . $id . ' .atlas-card img { border-radius: var(--site-image-radius); }' . "\n" : '')
+        . ($animation === 'subtle'
+            ? '@media (prefers-reduced-motion: no-preference) { body.starter.design-' . $id
+                . ' .content-list article, body.starter.design-' . $id . ' .atlas-card { transition: transform .18s ease, box-shadow .18s ease; }'
+                . ' body.starter.design-' . $id . ' .content-list article:hover, body.starter.design-' . $id
+                . ' .atlas-card:hover { transform: translateY(-2px); box-shadow: 0 7px 20px rgba(0,0,0,.12); } }' . "\n" : '');
+    if ($id === 'heimatatlas') {
+        $pages = null;
+        foreach (['hero_image' => '--atlas-hero-image', 'landscape_art' => '--atlas-landscape-image'] as $key => $property) {
+            $value = $settings[$key] ?? '';
+            if ($value !== '' && $value !== 'none' && !str_starts_with($value, 'asset:')
+                && !str_starts_with($value, 'siteasset:')) {
+                $pages ??= splitPublishedPages();
+            }
+            $imageUrl = splitThemeMediaUrl($value, $pages ?? []);
+            echo 'body.starter.design-heimatatlas { ' . $property . ': '
+                . ($imageUrl === null ? 'none' : 'url("' . $imageUrl . '")') . "; }\n";
+        }
+    }
+} catch (Throwable $error) {
+    splitHttpError($error);
+}

@@ -1,0 +1,44 @@
+/* CLR: analytic typography, clear data surfaces, no web-font dependency. */
+body.starter.design-klartext{
+  --pub-bg:#f3f6fa;
+  --pub-surface:#fff;
+  --pub-surface-soft:#eef3f8;
+  --pub-ink:#172638;
+  --pub-muted:#46596c;
+  --pub-line:#d8e2eb;
+  --pub-line-strong:#b7c8d7;
+  --pub-primary:#244e70;
+  --pub-primary-dark:#193751;
+  --pub-primary-soft:#e5eff8;
+  --pub-sidebar:#183550;
+  --pub-sidebar-ink:#eef5fc;
+  --pub-sidebar-muted:#bdcfe0;
+  --pub-radius:12px;
+  --pub-font:Arial,Helvetica,sans-serif;
+  --pub-serif:Georgia,"Times New Roman",serif;
+  font-size:16px;
+}
+.design-klartext .starter-main{width:min(calc(100% - 2rem),77.5rem)}
+.design-klartext .public-hero-meta,.design-klartext .calculator-table,.design-klartext .calculator-result{font-variant-numeric:tabular-nums}
+.design-klartext .calculator-table th{background:var(--pub-primary-soft);color:var(--pub-ink)}
+.design-klartext .calculator-result,.design-klartext .public-section{background:var(--pub-surface)}
+.design-klartext .public-hero-meta span{color:var(--pub-ink);background:var(--pub-primary-soft);border-color:var(--pub-line-strong)}
+.design-klartext .header .public-nav a{min-block-size:44px}
+@media(min-width:54rem){
+  .design-klartext .public-hero{
+    display:grid;
+    grid-template-columns:minmax(0,51fr) minmax(0,49fr);
+    gap:.4rem clamp(1.5rem,5vw,4rem);
+  }
+  .design-klartext .public-hero>p,.design-klartext .public-hero>h1{grid-column:1}
+  .design-klartext .public-hero>.public-hero-meta{
+    grid-column:2;grid-row:1 / span 3;align-self:stretch;
+    margin:0;padding:1rem;align-items:center;align-content:center;
+    border-radius:var(--pub-radius-sm);background:var(--pub-surface);
+  }
+}
+
+/* On narrow or short screens a sticky footer can cover tap targets. */
+@media(max-width:700px), (max-height:36rem){
+  .starter.design-klartext .starter-footer[data-footer-mode]{position:static}
+}

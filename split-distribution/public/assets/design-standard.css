@@ -1,0 +1,57 @@
+/* Hybrid CMS theme: standard. Local system fonts; no site-specific content. */
+body.starter.design-standard {
+  --pub-bg: #f6f3eb;
+  --pub-surface: #fffdf8;
+  --pub-surface-soft: #efede5;
+  --pub-ink: #27332d;
+  --pub-muted: #49584f;
+  --pub-line: #ddd9ce;
+  --pub-line-strong: #a9b0a1;
+  --pub-primary: #395c4b;
+  --pub-primary-dark: #2a4639;
+  --pub-primary-soft: #e5eee7;
+  --pub-sidebar: #2d4037;
+  --pub-sidebar-ink: #f7faf4;
+  --pub-sidebar-muted: #d4e4d7;
+  --pub-accent: #dfebd8;
+  --pub-radius: 10px;
+  --pub-radius-sm: 7px;
+}
+
+.design-standard .starter-main {
+  width: min(calc(100% - 2rem), 68rem);
+}
+.design-standard .header .brand::before { border-radius: 50%; }
+.design-standard .public-hero {
+  padding: clamp(1.25rem, 3.5vw, 2.5rem);
+  border: 1px solid var(--pub-line-strong);
+}
+.design-standard .starter-main .public-card-grid > li { box-shadow: none; height: 100%; }
+.design-standard .starter-main .public-card-image {
+  width: 100%;
+  height: clamp(10rem, 16vw, 14rem);
+  aspect-ratio: auto;
+  object-fit: contain;
+  object-position: center;
+  background: var(--pub-surface-soft);
+}
+@media (min-width: 701px) {
+  .design-standard .starter-main .public-card-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  }
+}
+
+body.starter.design-standard .header .public-nav a { min-block-size: 44px; }
+body.starter.design-standard :is(.header, .starter-main, .starter-footer) :focus-visible {
+  outline: 3px solid var(--pub-primary);
+  outline-offset: 3px;
+}
+body.starter.design-standard .public-card-grid a:focus-visible { outline-offset: -4px; }
+body.starter.design-standard .starter-footer :focus-visible { outline-color: var(--pub-accent); }
+@media (max-width: 700px), (max-height: 36rem) {
+  body.starter.design-standard .starter-footer[data-footer-mode] { position: static; }
+  body.starter.design-standard[data-footer-mode="fixed"] .starter-main { padding-bottom: 3rem; }
+}
+@media (forced-colors: active) {
+  body.starter.design-standard :is(.header, .starter-main, .starter-footer) :focus-visible { outline-color: Highlight; }
+}

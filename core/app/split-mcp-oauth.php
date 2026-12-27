@@ -1,0 +1,440 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/split-mcp-grant.php';
+
+final class CmsMcpOAuthError extends RuntimeException
+{
+    public function __construct(public readonly string $oauthError, public readonly int $httpStatus = 400)
+    {
+        parent::__construct($oauthError);
+    }
+}
+
+/** Explicit host configuration. No inferred Host header, no automatic OAuth activation. */
+function cmsMcpOAuthConfig(): ?array
+{
+    $issuer = getenv('CMS_MCP_OAUTH_ISSUER');
+    $path = getenv('CMS_MCP_OAUTH_DB');
+    $redirect = getenv('CMS_MCP_OAUTH_REDIRECT_URI');
+    $actor = getenv('CMS_MCP_OAUTH_EDITOR');
+    if ($issuer === false || $issuer === '' || $path === false || $path === ''
+        || $redirect === false || $redirect === '' || $actor === false || $actor === '') {
+        return null;
+    }
+    $local = in_array(PHP_SAPI, ['cli', 'cli-server'], true) && getenv('CMS_MCP_OAUTH_TEST_LOOPBACK') === '1'
+        && preg_match('~\Ahttp://127\.0\.0\.1:[1-9][0-9]{0,4}\z~D', $issuer) === 1;
+    if ((!$local && preg_match('~\Ahttps://[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\z~D', $issuer) !== 1)
+        || preg_match('~\Ahttps://chatgpt\.com/(?:connector_platform_oauth_redirect|connector/oauth/[a-zA-Z0-9_-]{1,200})\z~D', $redirect) !== 1
+        || preg_match('/\A[a-f0-9]{32}\z/D', $actor) !== 1) {
+        throw new RuntimeException('Invalid OAuth host configuration.');
+    }
+    $dir = dirname($path);
+    $resolved = realpath($dir);
+    $root = splitRuntimeRoot();
+    $norm = static fn(string $value): string => PHP_OS_FAMILY === 'Windows'
+        ? strtolower(str_replace('/', '\\', rtrim($value, '/\\'))) : rtrim($value, '/');
+    if ($resolved === false || !is_dir($resolved) || is_link($dir) || $norm($resolved) !== $norm($dir)
+        || basename($path) !== '.env.cms-mcp-oauth.sqlite' || $norm($resolved) === $norm($root)
+        || str_starts_with($norm($resolved), $norm($root) . DIRECTORY_SEPARATOR)
+        || (PHP_OS_FAMILY !== 'Windows' && (fileperms($resolved) & 0077) !== 0)) {
+        throw new RuntimeException('OAuth store must be private and outside the instance.');
+    }
+    $scopes = getenv('CMS_MCP_OAUTH_SCOPES');
+    $allowed = $scopes === false || $scopes === ''
+        ? ['content:read', 'content:draft', 'content:review', 'maintenance:read'] : explode(' ', trim($scopes));
+    cmsMcpValidateScopes($allowed);
+    return ['issuer' => $issuer, 'resource' => $issuer . '/mcp.php', 'redirect' => $redirect, 'actor' => $actor,
+        'scopes' => $allowed, 'path' => $resolved . DIRECTORY_SEPARATOR . basename($path)];
+}
+
+/** Validate the actual HTTP Host against the explicit issuer, never infer authority from a header. */
+function cmsMcpOAuthRequestHostMatches(array $config): bool
+{
+    $parts = parse_url($config['issuer']);
+    $expected = $parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : '');
+    $actual = $_SERVER['HTTP_HOST'] ?? '';
+    return is_string($actual) && $actual === $expected;
+}
+
+/** Initialization is explicit, never triggered by a public request. */
+function cmsMcpOAuthDatabase(array $config, bool $initialize = false): PDO
+{
+    $path = $config['path'];
+    if (is_link($path) || (file_exists($path) && (!is_file($path)
+        || (PHP_OS_FAMILY !== 'Windows' && (fileperms($path) & 0077) !== 0)))) {
+        throw new RuntimeException('OAuth store is not private.');
+    }
+    $isNew = !file_exists($path);
+    if ($isNew && !$initialize) {
+        throw new RuntimeException('OAuth store has not been initialized.');
+    }
+    $mask = umask(0077);
+    try {
+        $db = new PDO('sqlite:' . $path, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+        $db->exec('PRAGMA foreign_keys=ON');
+        $db->exec('PRAGMA busy_timeout=5000');
+        if ($isNew) {
+            if (!chmod($path, 0600)) {
+                throw new RuntimeException('OAuth store cannot be secured.');
+            }
+            $db->beginTransaction();
+            $db->exec('CREATE TABLE oauth_clients (client_id TEXT PRIMARY KEY, name TEXT NOT NULL, redirect_uri TEXT NOT NULL, '
+                . 'scope_json TEXT NOT NULL, created INTEGER NOT NULL)');
+            $db->exec('CREATE TABLE oauth_grants (grant_id TEXT PRIMARY KEY, client_id TEXT NOT NULL REFERENCES oauth_clients(client_id), '
+                . 'site_id TEXT NOT NULL, actor TEXT NOT NULL, password_version TEXT NOT NULL, issuer TEXT NOT NULL, resource TEXT NOT NULL, '
+                . 'redirect_uri TEXT NOT NULL, scope_json TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL, revoked INTEGER)');
+            $db->exec('CREATE TABLE oauth_codes (digest TEXT PRIMARY KEY, grant_id TEXT NOT NULL REFERENCES oauth_grants(grant_id), '
+                . 'challenge TEXT NOT NULL, expires INTEGER NOT NULL, used INTEGER)');
+            $db->exec('CREATE TABLE oauth_access (digest TEXT PRIMARY KEY, grant_id TEXT NOT NULL REFERENCES oauth_grants(grant_id), expires INTEGER NOT NULL)');
+            $db->exec('CREATE TABLE oauth_refresh (digest TEXT PRIMARY KEY, grant_id TEXT NOT NULL REFERENCES oauth_grants(grant_id), expires INTEGER NOT NULL, spent INTEGER)');
+            $db->exec('PRAGMA user_version=1');
+            $db->commit();
+        }
+        if ((int) $db->query('PRAGMA user_version')->fetchColumn() !== 1) {
+            throw new RuntimeException('OAuth store version not supported.');
+        }
+        return $db;
+    } finally {
+        umask($mask);
+    }
+}
+
+function cmsMcpOAuthScope(string $value, array $maximum): array
+{
+    $scopes = explode(' ', trim($value));
+    try {
+        cmsMcpValidateScopes($scopes);
+    } catch (InvalidArgumentException) {
+        throw new CmsMcpOAuthError('invalid_scope');
+    }
+    if (array_diff($scopes, $maximum) !== []) {
+        throw new CmsMcpOAuthError('invalid_scope');
+    }
+    return $scopes;
+}
+
+function cmsMcpOAuthStoredScopes(string $json): array
+{
+    $scopes = json_decode($json, true, 6, JSON_THROW_ON_ERROR);
+    if (!is_array($scopes)) {
+        throw new RuntimeException('Invalid OAuth scope record.');
+    }
+    cmsMcpValidateScopes($scopes);
+    return $scopes;
+}
+
+function cmsMcpOAuthMetadata(array $config, bool $resource): array
+{
+    $issuer = $config['issuer'];
+    if ($resource) {
+        return ['resource' => $config['resource'], 'authorization_servers' => [$issuer],
+            'bearer_methods_supported' => ['header'], 'scopes_supported' => $config['scopes']];
+    }
+    $base = $issuer . '/mcp-oauth.php?action=';
+    return ['issuer' => $issuer, 'authorization_endpoint' => $base . 'authorize',
+        'token_endpoint' => $base . 'token', 'registration_endpoint' => $base . 'register',
+        'revocation_endpoint' => $base . 'revoke', 'response_types_supported' => ['code'],
+        'grant_types_supported' => ['authorization_code', 'refresh_token'],
+        'token_endpoint_auth_methods_supported' => ['none'], 'code_challenge_methods_supported' => ['S256'],
+        'authorization_response_iss_parameter_supported' => true, 'scopes_supported' => $config['scopes']];
+}
+
+/** DCR is permitted only for the exact preconfigured ChatGPT callback and public clients with PKCE. */
+function cmsMcpOAuthRegister(array $config, array $data): array
+{
+    $name = $data['client_name'] ?? 'MCP client';
+    if (($data['redirect_uris'] ?? null) !== [$config['redirect']]
+        || ($data['token_endpoint_auth_method'] ?? 'none') !== 'none'
+        || ($data['response_types'] ?? ['code']) !== ['code']
+        || !is_string($name) || trim($name) === '' || strlen($name) > 160 || !mb_check_encoding($name, 'UTF-8')) {
+        throw new CmsMcpOAuthError('invalid_client_metadata');
+    }
+    $grantTypes = $data['grant_types'] ?? ['authorization_code', 'refresh_token'];
+    if (!is_array($grantTypes) || !array_is_list($grantTypes)
+        || !in_array('authorization_code', $grantTypes, true)
+        || array_filter($grantTypes, static fn($type) => !is_string($type) || !in_array($type, ['authorization_code', 'refresh_token'], true)) !== []) {
+        throw new CmsMcpOAuthError('invalid_client_metadata');
+    }
+    $scope = $data['scope'] ?? implode(' ', $config['scopes']);
+    if (!is_string($scope)) {
+        throw new CmsMcpOAuthError('invalid_scope');
+    }
+    $scopes = cmsMcpOAuthScope($scope, $config['scopes']);
+    $db = cmsMcpOAuthDatabase($config);
+    $now = time();
+    $db->exec('BEGIN IMMEDIATE');
+    try {
+        // Bound storage and registration attempts even if a public endpoint is abused.
+        foreach (['oauth_codes', 'oauth_access', 'oauth_refresh'] as $table) {
+            $prune = $db->prepare('DELETE FROM ' . $table . ' WHERE grant_id IN (SELECT grant_id FROM oauth_grants WHERE expires < :cutoff)');
+            $prune->execute(['cutoff' => $now - 86400]);
+        }
+        $prune = $db->prepare('DELETE FROM oauth_grants WHERE expires < :cutoff');
+        $prune->execute(['cutoff' => $now - 86400]);
+        $prune = $db->prepare('DELETE FROM oauth_clients WHERE created < :cutoff '
+            . 'AND NOT EXISTS (SELECT 1 FROM oauth_grants g WHERE g.client_id=oauth_clients.client_id)');
+        $prune->execute(['cutoff' => $now - 86400]);
+        $recent = $db->prepare('SELECT COUNT(*) FROM oauth_clients WHERE created > :cutoff');
+        $recent->execute(['cutoff' => $now - 600]);
+        if ((int) $recent->fetchColumn() >= 20 || (int) $db->query('SELECT COUNT(*) FROM oauth_clients')->fetchColumn() >= 100) {
+            throw new CmsMcpOAuthError('temporarily_unavailable', 429);
+        }
+        $id = 'hcms-client-' . bin2hex(random_bytes(24));
+        $insert = $db->prepare('INSERT INTO oauth_clients VALUES (?, ?, ?, ?, ?)');
+        $insert->execute([$id, trim($name), $config['redirect'], json_encode($scopes, JSON_THROW_ON_ERROR), $now]);
+        $db->exec('COMMIT');
+    } catch (Throwable $error) {
+        $db->exec('ROLLBACK');
+        throw $error;
+    }
+    return ['client_id' => $id, 'client_id_issued_at' => $now, 'client_name' => trim($name),
+        'redirect_uris' => [$config['redirect']], 'token_endpoint_auth_method' => 'none',
+        'grant_types' => ['authorization_code', 'refresh_token'], 'response_types' => ['code'],
+        'scope' => implode(' ', $scopes)];
+}
+
+function cmsMcpOAuthAuthorizeRequest(array $config, array $input): array
+{
+    foreach (['client_id','redirect_uri','response_type','code_challenge','code_challenge_method','resource','state','scope'] as $field) {
+        if (!is_string($input[$field] ?? null)) {
+            throw new CmsMcpOAuthError('invalid_request');
+        }
+    }
+    if ($input['response_type'] !== 'code' || $input['redirect_uri'] !== $config['redirect']
+        || $input['resource'] !== $config['resource'] || $input['code_challenge_method'] !== 'S256'
+        || preg_match('/\A[A-Za-z0-9_-]{43}\z/D', $input['code_challenge']) !== 1
+        || strlen($input['state']) > 1024 || $input['state'] === ''
+        || preg_match('/\A[\x21-\x7E]+\z/D', $input['state']) !== 1
+        || preg_match('/\Ahcms-client-[a-f0-9]{48}\z/D', $input['client_id']) !== 1) {
+        throw new CmsMcpOAuthError('invalid_request');
+    }
+    $db = cmsMcpOAuthDatabase($config);
+    $query = $db->prepare('SELECT * FROM oauth_clients WHERE client_id=? AND redirect_uri=?');
+    $query->execute([$input['client_id'], $config['redirect']]);
+    $client = $query->fetch();
+    if (!is_array($client)) {
+        throw new CmsMcpOAuthError('invalid_client');
+    }
+    $maximum = array_intersect(cmsMcpOAuthStoredScopes($client['scope_json']), $config['scopes']);
+    $scopes = cmsMcpOAuthScope($input['scope'], $maximum);
+    return ['client_id' => $input['client_id'], 'client_name' => $client['name'],
+        'redirect_uri' => $config['redirect'], 'challenge' => $input['code_challenge'], 'resource' => $config['resource'],
+        'state' => $input['state'], 'scopes' => $scopes];
+}
+
+function cmsMcpOAuthGrantValid(array $config, array $grant): bool
+{
+    if ($grant['revoked'] !== null || (int) $grant['expires'] <= time()
+        || $grant['issuer'] !== $config['issuer'] || $grant['resource'] !== $config['resource']
+        || $grant['redirect_uri'] !== $config['redirect'] || $grant['actor'] !== $config['actor']
+        || $grant['site_id'] !== splitSiteInstance()['site_id']
+        || array_diff(cmsMcpOAuthStoredScopes($grant['scope_json']), $config['scopes']) !== []) {
+        return false;
+    }
+    $version = cmsMcpEditorPasswordVersion($grant['site_id'], $grant['actor']);
+    return $version !== null && hash_equals($grant['password_version'], $version);
+}
+
+function cmsMcpOAuthValidateSelection(array $config, array $request, array $selected): void
+{
+    try {
+        cmsMcpValidateScopes($selected);
+    } catch (InvalidArgumentException) {
+        throw new CmsMcpOAuthError('invalid_scope');
+    }
+    if (array_diff($selected, $request['scopes']) !== [] || array_diff($selected, $config['scopes']) !== []
+        || $request['resource'] !== $config['resource'] || $request['redirect_uri'] !== $config['redirect']) {
+        throw new CmsMcpOAuthError('invalid_scope');
+    }
+}
+
+/** Browser consent must be bound to the admin session before invoking this function. */
+function cmsMcpOAuthConsent(array $config, array $request, array $selected, string $admin): string
+{
+    cmsMcpOAuthValidateSelection($config, $request, $selected);
+    $site = splitSiteInstance()['site_id'];
+    $cms = splitCmsDatabase();
+    splitAssertAdminActor($cms, $site, $admin);
+    $version = cmsMcpEditorPasswordVersion($site, $config['actor']);
+    if ($version === null) {
+        throw new CmsMcpOAuthError('access_denied');
+    }
+    $db = cmsMcpOAuthDatabase($config);
+    $grant = bin2hex(random_bytes(16));
+    $code = 'hcms-code-' . bin2hex(random_bytes(32));
+    $now = time();
+    splitRecordAudit($cms, $site, $admin, 'mcp.oauth_consent_requested', 'mcp_oauth_grant', $grant,
+        ['scopes' => $selected, 'actor' => $config['actor']], gmdate('Y-m-d\TH:i:s\Z'));
+    $db->exec('BEGIN IMMEDIATE');
+    try {
+        // Reconnecting one client replaces its previous consent; never expands it.
+        $revoke = $db->prepare('UPDATE oauth_grants SET revoked=? WHERE client_id=? AND site_id=? AND revoked IS NULL');
+        $revoke->execute([$now, $request['client_id'], $site]);
+        $insert = $db->prepare('INSERT INTO oauth_grants VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)');
+        $insert->execute([$grant, $request['client_id'], $site, $config['actor'], $version, $config['issuer'],
+            $config['resource'], $config['redirect'], json_encode($selected, JSON_THROW_ON_ERROR), $now, $now + 90 * 86400]);
+        $insert = $db->prepare('INSERT INTO oauth_codes VALUES (?, ?, ?, ?, NULL)');
+        $insert->execute([hash('sha256', $code), $grant, $request['challenge'], $now + 300]);
+        $db->exec('COMMIT');
+    } catch (Throwable $error) {
+        $db->exec('ROLLBACK');
+        throw $error;
+    }
+    try {
+        splitRecordAudit($cms, $site, $admin, 'mcp.oauth_consent_granted', 'mcp_oauth_grant', $grant,
+            ['scopes' => $selected, 'actor' => $config['actor']], gmdate('Y-m-d\TH:i:s\Z'));
+    } catch (Throwable $error) {
+        // The pre-action audit is already recorded; do not throw away the generated code
+        // or silently issue a second consent if the completion audit cannot be saved.
+        error_log('MCP OAuth consent completion audit failed: ' . get_class($error));
+    }
+    return $code;
+}
+
+function cmsMcpOAuthTokenPair(PDO $db, array $grant): array
+{
+    $access = 'hcms-at-' . bin2hex(random_bytes(32));
+    $refresh = 'hcms-rt-' . bin2hex(random_bytes(32));
+    $now = time();
+    $expires = min($now + 900, (int) $grant['expires']);
+    $db->prepare('INSERT INTO oauth_access VALUES (?, ?, ?)')->execute([hash('sha256', $access), $grant['grant_id'], $expires]);
+    $db->prepare('INSERT INTO oauth_refresh VALUES (?, ?, ?, NULL)')
+        ->execute([hash('sha256', $refresh), $grant['grant_id'], min($now + 30 * 86400, (int) $grant['expires'])]);
+    return ['access_token' => $access, 'token_type' => 'Bearer', 'expires_in' => $expires - $now,
+        'refresh_token' => $refresh, 'scope' => implode(' ', cmsMcpOAuthStoredScopes($grant['scope_json']))];
+}
+
+function cmsMcpOAuthExchange(array $config, array $input): array
+{
+    $client = $input['client_id'] ?? '';
+    $resource = $input['resource'] ?? '';
+    if (!is_string($client) || preg_match('/\Ahcms-client-[a-f0-9]{48}\z/D', $client) !== 1
+        || $resource !== $config['resource']) {
+        throw new CmsMcpOAuthError('invalid_request');
+    }
+    $db = cmsMcpOAuthDatabase($config);
+    $now = time();
+    $type = $input['grant_type'] ?? '';
+    $db->exec('BEGIN IMMEDIATE');
+    $open = true;
+    try {
+        if ($type === 'authorization_code') {
+            $code = $input['code'] ?? '';
+            $verifier = $input['code_verifier'] ?? '';
+            if (!is_string($code) || preg_match('/\Ahcms-code-[a-f0-9]{64}\z/D', $code) !== 1
+                || !is_string($verifier) || preg_match('/\A[A-Za-z0-9._~-]{43,128}\z/D', $verifier) !== 1
+                || ($input['redirect_uri'] ?? null) !== $config['redirect']) {
+                throw new CmsMcpOAuthError('invalid_grant');
+            }
+            $digest = hash('sha256', $code);
+            $query = $db->prepare('SELECT c.challenge,c.expires AS code_expires,c.used,g.* FROM oauth_codes c '
+                . 'JOIN oauth_grants g ON g.grant_id=c.grant_id WHERE c.digest=? AND g.client_id=?');
+            $query->execute([$digest, $client]);
+            $grant = $query->fetch();
+            $challenge = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
+            if (!is_array($grant) || $grant['used'] !== null || (int) $grant['code_expires'] <= $now
+                || !hash_equals($grant['challenge'], $challenge) || !cmsMcpOAuthGrantValid($config, $grant)) {
+                throw new CmsMcpOAuthError('invalid_grant');
+            }
+            $db->prepare('UPDATE oauth_codes SET used=? WHERE digest=?')->execute([$now, $digest]);
+        } elseif ($type === 'refresh_token') {
+            $refresh = $input['refresh_token'] ?? '';
+            if (!is_string($refresh) || preg_match('/\Ahcms-rt-[a-f0-9]{64}\z/D', $refresh) !== 1) {
+                throw new CmsMcpOAuthError('invalid_grant');
+            }
+            $digest = hash('sha256', $refresh);
+            $query = $db->prepare('SELECT r.expires AS refresh_expires,r.spent,g.* FROM oauth_refresh r '
+                . 'JOIN oauth_grants g ON g.grant_id=r.grant_id WHERE r.digest=? AND g.client_id=?');
+            $query->execute([$digest, $client]);
+            $grant = $query->fetch();
+            if (!is_array($grant) || !cmsMcpOAuthGrantValid($config, $grant)) {
+                throw new CmsMcpOAuthError('invalid_grant');
+            }
+            if ($grant['spent'] !== null) {
+                // A replay of a rotated refresh token revokes the whole token family.
+                $db->prepare('UPDATE oauth_grants SET revoked=? WHERE grant_id=?')->execute([$now, $grant['grant_id']]);
+                $db->exec('COMMIT');
+                $open = false;
+                throw new CmsMcpOAuthError('invalid_grant');
+            }
+            if ((int) $grant['refresh_expires'] <= $now) {
+                throw new CmsMcpOAuthError('invalid_grant');
+            }
+            if (isset($input['scope'])) {
+                $requested = cmsMcpOAuthScope($input['scope'], cmsMcpOAuthStoredScopes($grant['scope_json']));
+                if (array_diff(cmsMcpOAuthStoredScopes($grant['scope_json']), $requested) !== []) {
+                    throw new CmsMcpOAuthError('invalid_scope');
+                }
+            }
+            $db->prepare('UPDATE oauth_refresh SET spent=? WHERE digest=?')->execute([$now, $digest]);
+            // Replaced access tokens are invalid immediately, not just at timeout.
+            $db->prepare('DELETE FROM oauth_access WHERE grant_id=?')->execute([$grant['grant_id']]);
+        } else {
+            throw new CmsMcpOAuthError('unsupported_grant_type');
+        }
+        $response = cmsMcpOAuthTokenPair($db, $grant);
+        $db->exec('COMMIT');
+        $open = false;
+        return $response;
+    } finally {
+        if ($open) {
+            $db->exec('ROLLBACK');
+        }
+    }
+}
+
+function cmsMcpOAuthAuthenticate(string $authorization): ?array
+{
+    if (preg_match('/\ABearer (hcms-at-[a-f0-9]{64})\z/D', $authorization, $match) !== 1) {
+        return null;
+    }
+    $config = cmsMcpOAuthConfig();
+    if ($config === null || !cmsMcpOAuthRequestHostMatches($config)) {
+        return null;
+    }
+    $db = cmsMcpOAuthDatabase($config);
+    $query = $db->prepare('SELECT a.expires AS token_expires,g.* FROM oauth_access a '
+        . 'JOIN oauth_grants g ON g.grant_id=a.grant_id WHERE a.digest=?');
+    $query->execute([hash('sha256', $match[1])]);
+    $grant = $query->fetch();
+    if (!is_array($grant) || (int) $grant['token_expires'] <= time() || !cmsMcpOAuthGrantValid($config, $grant)) {
+        return null;
+    }
+    return ['site' => $grant['site_id'], 'actor' => $grant['actor'], 'scopes' => cmsMcpOAuthStoredScopes($grant['scope_json']),
+        'oauth' => true];
+}
+
+function cmsMcpOAuthRevoke(array $config, string $client, string $token): void
+{
+    if (preg_match('/\Ahcms-client-[a-f0-9]{48}\z/D', $client) !== 1
+        || preg_match('/\Ahcms-(?:at|rt)-[a-f0-9]{64}\z/D', $token) !== 1) {
+        return; // RFC 7009: do not disclose token existence.
+    }
+    $db = cmsMcpOAuthDatabase($config);
+    $table = str_starts_with($token, 'hcms-at-') ? 'oauth_access' : 'oauth_refresh';
+    $query = $db->prepare('UPDATE oauth_grants SET revoked=? WHERE client_id=? AND grant_id IN '
+        . '(SELECT grant_id FROM ' . $table . ' WHERE digest=?) AND resource=? AND issuer=?');
+    $query->execute([time(), $client, hash('sha256', $token), $config['resource'], $config['issuer']]);
+}
+
+function cmsMcpOAuthRevokeAdmin(array $config, string $admin, string $grantId): void
+{
+    $site = splitSiteInstance()['site_id'];
+    splitAssertAdminActor(splitCmsDatabase(), $site, $admin);
+    $db = cmsMcpOAuthDatabase($config);
+    if (preg_match('/\A[a-f0-9]{32}\z/D', $grantId) !== 1) {
+        throw new InvalidArgumentException('Invalid grant ID.');
+    }
+    splitRecordAudit(splitCmsDatabase(), $site, $admin, 'mcp.oauth_revoke_requested', 'mcp_oauth_grant',
+        $grantId, [], gmdate('Y-m-d\TH:i:s\Z'));
+    $query = $db->prepare('UPDATE oauth_grants SET revoked=? WHERE grant_id=? AND site_id=? AND revoked IS NULL');
+    $query->execute([time(), $grantId, $site]);
+    try {
+        splitRecordAudit(splitCmsDatabase(), $site, $admin, 'mcp.oauth_revoked', 'mcp_oauth_grant',
+            $grantId, [], gmdate('Y-m-d\TH:i:s\Z'));
+    } catch (Throwable $error) {
+        error_log('MCP OAuth revocation completion audit failed: ' . get_class($error));
+    }
+}

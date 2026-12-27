@@ -1,0 +1,10 @@
+body.starter.design-klar {
+  --pub-bg: #f3f6f7;
+  --pub-surface: #fff;
+  --pub-ink: #172a32;
+  --pub-primary: #155e75;
+  --pub-primary-dark: #104555;
+}
+.design-klar .starter-main { max-width: 1080px; }
+.design-klar .content-list article { background: white; border: 1px solid #dce5e8; border-radius: 12px; padding: 1.3rem; }
+.design-klar .header { box-shadow: 0 2px 12px rgba(20, 45, 54, .06); }

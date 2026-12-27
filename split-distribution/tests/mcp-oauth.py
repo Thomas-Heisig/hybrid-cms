@@ -1,0 +1,272 @@
+#!/usr/bin/env python3
+"""Real HTTP OAuth test using an isolated, external grant database and synthetic CMS accounts."""
+import base64
+import hashlib
+import json
+import os
+import pathlib
+import re
+import socket
+import sqlite3
+import subprocess
+import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+PROJECT = pathlib.Path(__file__).resolve().parents[1]
+PHP = os.environ.get("PHP_BINARY", "php")
+REDIRECT = "https://chatgpt.com/connector_platform_oauth_redirect"
+
+
+def require(condition, message):
+    if not condition:
+        raise AssertionError(message)
+
+
+def php(args, env):
+    return subprocess.run([PHP, *args], env=env, check=True, capture_output=True, text=True).stdout.strip()
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+with tempfile.TemporaryDirectory(prefix="cms-oauth-") as work:
+    private = pathlib.Path(work)
+    root = private / "instance"
+    config = root / "content-data" / "site-config"
+    config.mkdir(parents=True)
+    (root / "private" / "state").mkdir(parents=True)
+    (config / "site.json").write_text(json.dumps({
+        "schema_version": 1, "site_id": "oauth-test", "site_key": "oauth-test",
+        "site_name": "OAuth Test", "language": "de"
+    }), encoding="utf-8")
+    grant_dir = private / "oauth"
+    grant_dir.mkdir(mode=0o700)
+    oauth_db = grant_dir / ".env.cms-mcp-oauth.sqlite"
+    sessions = private / "sessions"
+    sessions.mkdir(mode=0o700)
+    env = dict(os.environ, CMS_INSTANCE_ROOT=str(root), CMS_BOOTSTRAP_PASSWORD="Isolated-Admin-Password-Only-Test")
+    bins = PROJECT / "core" / "bin"
+    php([str(bins / "initialize-split-databases.php"), str(root)], env)
+    php([str(bins / "initialize-site.php")], env)
+    php([str(bins / "bootstrap-admin.php"), "oauth-admin", "Admin"], env)
+    cms = root / "private" / "state" / "cms.sqlite"
+    with sqlite3.connect(cms) as db:
+        admin = db.execute("SELECT user_id FROM cms_users WHERE login_name='oauth-admin'").fetchone()[0]
+    runtime = PROJECT / "core" / "app" / "split-runtime.php"
+    editor = php(["-r", "require $argv[1]; echo splitCreateUser('oauth-editor','Editor','',"
+                  "'Isolated-Editor-Password-Only-Test','editor',$argv[2]);", str(runtime), admin], env)
+    for uid, name in [(admin, "oauth-fixture-admin"), (editor, "oauth-fixture-editor")]:
+        php(["-d", f"session.save_path={sessions}", "-r", "require $argv[1]; session_id($argv[2]); session_start(); "
+             "$q=splitCmsDatabase()->prepare('SELECT password_hash FROM cms_users WHERE user_id = ?'); "
+             "$q->execute([$argv[3]]); $_SESSION=['split_admin_user_id'=>$argv[3], "
+             "'split_password_version'=>hash('sha256',$q->fetchColumn()),'split_last_activity'=>time(),"
+             "'csrf'=>str_repeat('b',64)];session_write_close();", str(runtime), name, uid], env)
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    issuer = f"http://127.0.0.1:{port}"
+    resource = issuer + "/mcp.php"
+    env.update(CMS_MCP_OAUTH_ISSUER=issuer, CMS_MCP_OAUTH_DB=str(oauth_db),
+               CMS_MCP_OAUTH_REDIRECT_URI=REDIRECT, CMS_MCP_OAUTH_EDITOR=editor,
+               CMS_MCP_OAUTH_TEST_LOOPBACK="1", CMS_MCP_OAUTH_SCOPES="content:read content:draft maintenance:read")
+    php([str(bins / "manage-mcp-oauth.php"), "init"], env)
+    server = subprocess.Popen([PHP, "-d", f"session.save_path={sessions}", "-S", f"127.0.0.1:{port}",
+        "-t", str(PROJECT / "public"), str(PROJECT / "tests" / "mcp-oauth-router.php")],
+        env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    opener = urllib.request.build_opener(NoRedirect())
+    try:
+        def http(path, body=None, json_body=None, session=None, token=None, extra=None):
+            headers = dict(extra or {})
+            if session:
+                headers["Cookie"] = "PHPSESSID=" + session
+            if token:
+                headers["Authorization"] = "Bearer " + token
+            data = None
+            if body is not None:
+                data = urllib.parse.urlencode(body, doseq=True).encode()
+                headers["Content-Type"] = "application/x-www-form-urlencoded"
+            if json_body is not None:
+                data = json.dumps(json_body).encode()
+                headers["Content-Type"] = "application/json"
+            req = urllib.request.Request(issuer + path, data=data, headers=headers)
+            try:
+                response = opener.open(req, timeout=20)
+            except urllib.error.HTTPError as error:
+                response = error
+            with response:
+                raw = response.read().decode()
+                return response.status, raw, response.headers
+
+        def exchange(client_id, **kwargs):
+            status, raw, _ = http("/mcp-oauth.php?action=token",
+                                  body={"client_id": client_id, "resource": resource, **kwargs})
+            return status, json.loads(raw)
+
+        def rpc(token, method, params=None, extra=None):
+            status, raw, headers = http("/mcp.php", token=token,
+                json_body={"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}},
+                extra={"Accept": "application/json, text/event-stream", **(extra or {})})
+            return status, json.loads(raw), headers
+
+        for _ in range(80):
+            try:
+                status, _, _ = http("/.well-known/oauth-authorization-server")
+                require(status == 200, "authorization metadata unavailable")
+                break
+            except urllib.error.URLError:
+                time.sleep(0.1)
+        else:
+            raise AssertionError("OAuth test server unreachable")
+        _, raw, _ = http("/.well-known/oauth-authorization-server")
+        metadata = json.loads(raw)
+        require(metadata["issuer"] == issuer and metadata["code_challenge_methods_supported"] == ["S256"]
+                and metadata["authorization_response_iss_parameter_supported"], "OAuth metadata invalid")
+        _, raw, _ = http("/.well-known/oauth-protected-resource/mcp.php")
+        discovered = json.loads(raw)
+        require(discovered["resource"] == resource and discovered["authorization_servers"] == [issuer],
+                "resource discovery mismatch")
+        status, _, hdr = rpc(None, "ping")
+        require(status == 401 and f'resource_metadata="{issuer}/.well-known/oauth-protected-resource/mcp.php"' in hdr["WWW-Authenticate"],
+                "MCP OAuth challenge missing")
+        dcr = {"client_name": "Test connector", "redirect_uris": [REDIRECT],
+               "token_endpoint_auth_method": "none", "response_types": ["code"],
+               "grant_types": ["authorization_code", "refresh_token"], "scope": "content:read content:draft"}
+        require(http("/mcp-oauth.php?action=register", json_body=dict(dcr, redirect_uris=["https://evil.example/"]))[0] == 400,
+                "arbitrary DCR redirect accepted")
+        require(http("/mcp-oauth.php?action=register", json_body=dict(dcr, token_endpoint_auth_method="client_secret_post"))[0] == 400,
+                "unsupported DCR authentication accepted")
+        require(http("/mcp-oauth.php?action=register", json_body=dict(dcr, scope="content:publish"))[0] == 400,
+                "DCR scope escalation")
+        status, raw, _ = http("/mcp-oauth.php?action=register", json_body=dcr)
+        require(status == 201, "DCR failed")
+        client = json.loads(raw)["client_id"]
+        verifier = "v" * 64
+        challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+        fields = {"action": "authorize", "client_id": client, "redirect_uri": REDIRECT, "response_type": "code",
+                  "code_challenge": challenge, "code_challenge_method": "S256", "resource": resource,
+                  "state": "opaque-state-for-fixture", "scope": "content:read content:draft"}
+
+        def authorize_url(**override):
+            return "/mcp-oauth.php?" + urllib.parse.urlencode({**fields, **override})
+
+        for bad in [{"redirect_uri": "https://evil.example/"}, {"resource": issuer + "/wrong"},
+                    {"code_challenge_method": "plain"}, {"scope": "content:publish"}]:
+            require(http(authorize_url(**bad), session="oauth-fixture-admin")[0] == 400,
+                    "invalid authorization request accepted")
+        status, raw, _ = http(authorize_url(), extra={"Sec-Fetch-Site": "cross-site"})
+        require(status == 200 and "Weiter zur Freigabe" in raw, "strict session cross-site continuation")
+        status, raw, _ = http(authorize_url(), session="oauth-fixture-editor")
+        require(status == 200 and "Admin-Anmeldung erforderlich" in raw, "editor allowed consent")
+
+        def consent(selected, decision="allow", bad_csrf=False):
+            status, page, _ = http(authorize_url(), session="oauth-fixture-admin")
+            require(status == 200, "authorize consent page")
+            nonce = re.search(r'name="nonce" value="([a-f0-9]{64})"', page).group(1)
+            data = {"csrf": "wrong" if bad_csrf else "b" * 64, "nonce": nonce, "decision": decision,
+                    "scopes[]": selected}
+            status, page, _ = http("/mcp-oauth.php?action=authorize", body=data, session="oauth-fixture-admin")
+            if status != 200:
+                return status, {}
+            complete = re.search(r'href="(mcp-oauth.php\?action=complete&amp;nonce=[a-f0-9]{64})"', page).group(1)
+            status, _, hdr = http("/" + complete.replace("&amp;", "&"), session="oauth-fixture-admin")
+            require(status == 303, "OAuth continuation did not redirect")
+            target = urllib.parse.urlsplit(hdr["Location"])
+            require(target.scheme + "://" + target.netloc + target.path == REDIRECT, "callback destination mismatch")
+            values = urllib.parse.parse_qs(target.query)
+            require(values["iss"] == [issuer] and values["state"] == [fields["state"]],
+                    "issuer or state not echoed")
+            require(http("/" + complete.replace("&amp;", "&"), session="oauth-fixture-admin")[0] == 400,
+                    "continuation replay accepted")
+            if "code" in values:
+                require(values["code"][0].encode() not in (sessions / "sess_oauth-fixture-admin").read_bytes(),
+                        "raw OAuth code persisted in CMS session")
+            return status, values
+
+        require(consent(["content:read"], bad_csrf=True)[0] == 403, "CSRF not checked")
+        require(consent(["content:publish"])[0] == 400, "consent scope escalation")
+        require(consent([], "deny")[1]["error"] == ["access_denied"], "OAuth denial response")
+        _, expired_code = consent(["content:read"])
+        with sqlite3.connect(oauth_db) as db:
+            db.execute("UPDATE oauth_codes SET expires=1 WHERE used IS NULL")
+        require(exchange(client, grant_type="authorization_code", code=expired_code["code"][0],
+                         code_verifier=verifier, redirect_uri=REDIRECT)[0] == 400, "expired code accepted")
+        status, answer = consent(["content:read", "content:draft"])
+        require(status == 303, "consent failed")
+        code = answer["code"][0]
+        token_request = {"grant_type": "authorization_code", "code": code, "code_verifier": verifier,
+                         "redirect_uri": REDIRECT}
+        require(exchange(client, **dict(token_request, code_verifier="w" * 64))[0] == 400, "PKCE bypass")
+        require(exchange(client, **dict(token_request, redirect_uri="https://evil.example/"))[0] == 400, "exchange redirect mismatch")
+        require(exchange(client, **dict(token_request, resource=issuer + "/wrong"))[0] == 400, "exchange resource mismatch")
+        require(exchange("hcms-client-" + "0" * 48, **token_request)[0] == 400, "exchange wrong client")
+        status, pair = exchange(client, **token_request)
+        require(status == 200 and pair["scope"] == "content:read content:draft"
+                and 0 < pair["expires_in"] <= 900, "token grant failed")
+        require(exchange(client, **token_request)[0] == 400, "authorization code replay")
+        access, refresh = pair["access_token"], pair["refresh_token"]
+        require(access.encode() not in oauth_db.read_bytes() and refresh.encode() not in oauth_db.read_bytes()
+                and code.encode() not in oauth_db.read_bytes(), "plaintext credentials stored")
+        status, answer, _ = rpc(access, "tools/list")
+        tools = {t["name"]: t for t in answer["result"]["tools"]}
+        require(status == 200 and "content_create_draft" in tools and "content_publish" not in tools
+                and tools["content_create_draft"]["_meta"]["securitySchemes"][0]["scopes"] == ["content:draft"],
+                "OAuth tool scopes not enforced")
+        require(rpc(access, "ping", extra={"Accept": "text/event-stream"})[0] == 406, "wrong response media accepted")
+        require(rpc(access, "ping", extra={"Origin": "https://evil.example"})[0] == 403, "browser origin bypass")
+        require(rpc(access, "ping", extra={"Host": "wrong.example"})[0] in (401, 403), "wrong host accepted")
+        status, response, _ = rpc(access, "tools/call", {"name": "content_create_draft", "arguments": {
+            "title": "OAuth draft", "slug": "oauth-draft", "summary": "Test", "body": "Entwurf"}})
+        require(status == 200 and not response["result"]["isError"], "native OAuth draft edit failed")
+        require("error" in rpc(access, "tools/call", {"name": "content_publish", "arguments": {}})[1],
+                "OAuth scope publishes")
+        with sqlite3.connect(oauth_db) as db:
+            db.execute("UPDATE oauth_grants SET site_id='wrong-site' WHERE revoked IS NULL")
+        require(rpc(access, "ping")[0] == 401, "OAuth access cross site")
+        with sqlite3.connect(oauth_db) as db:
+            db.execute("UPDATE oauth_grants SET site_id='oauth-test' WHERE revoked IS NULL")
+        require(exchange(client, grant_type="refresh_token", refresh_token=refresh, scope="content:publish")[0] == 400,
+                "refresh scope escalation")
+        status, rotated = exchange(client, grant_type="refresh_token", refresh_token=refresh)
+        require(status == 200 and rotated["refresh_token"] != refresh and rotated["access_token"] != access,
+                "refresh rotation failed")
+        require(rpc(access, "ping")[0] == 401 and rpc(rotated["access_token"], "ping")[0] == 200, "rotation access invalidation")
+        require(exchange(client, grant_type="refresh_token", refresh_token=refresh)[0] == 400, "refresh replay accepted")
+        require(rpc(rotated["access_token"], "ping")[0] == 401, "refresh replay did not revoke token family")
+        # New explicit consent replaces the old token family.
+        _, answer = consent(["content:read"])
+        status, pair = exchange(client, **dict(token_request, code=answer["code"][0]))
+        require(status == 200, "new consent failed")
+        with sqlite3.connect(oauth_db) as db:
+            db.execute("UPDATE oauth_access SET expires = 1")
+        require(rpc(pair["access_token"], "ping")[0] == 401, "expired access accepted")
+        with sqlite3.connect(oauth_db) as db:
+            db.execute("UPDATE oauth_refresh SET expires = 1")
+        require(exchange(client, grant_type="refresh_token", refresh_token=pair["refresh_token"])[0] == 400,
+                "expired refresh accepted")
+        _, answer = consent(["content:read"])
+        status, pair = exchange(client, **dict(token_request, code=answer["code"][0]))
+        require(status == 200, "second new consent failed")
+        status, page, _ = http("/admin-mcp-oauth.php", session="oauth-fixture-admin")
+        require(status == 200 and "Test connector" in page, "admin OAuth grants unavailable")
+        nonce = re.search(r'name="nonce" value="([a-f0-9]{64})"', page).group(1)
+        with sqlite3.connect(oauth_db) as db:
+            grant_id = db.execute("SELECT grant_id FROM oauth_grants WHERE revoked IS NULL").fetchone()[0]
+        status, _, _ = http("/admin-mcp-oauth.php", body={"csrf": "b" * 64, "nonce": nonce, "confirm": "1",
+            "action": "revoke", "grant": grant_id}, session="oauth-fixture-admin")
+        require(status == 303 and rpc(pair["access_token"], "ping")[0] == 401, "admin revocation failed")
+        with sqlite3.connect(cms) as db:
+            require(db.execute("SELECT COUNT(*) FROM cms_audit_events WHERE action='mcp.oauth_consent_requested'").fetchone()[0] >= 3,
+                    "OAuth consent audit missing")
+        print("OAuth discovery, exact callback, DCR, consent/PKCE/state/issuer, scoped MCP, expiry, refresh replay and revocation tests passed.")
+    finally:
+        server.terminate()
+        try:
+            server.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            server.kill()
+            server.wait()

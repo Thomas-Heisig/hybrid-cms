@@ -1,0 +1,85 @@
+/* Soft retro-web surfaces, fixed decorations and familiar system typography. */
+body.starter.design-pixelgarten {
+  --pub-bg: #fff6fc;
+  --pub-surface: #fffbff;
+  --pub-surface-soft: #f5eefe;
+  --pub-ink: #301e43;
+  --pub-muted: #514365;
+  --pub-line: #d9c6ed;
+  --pub-line-strong: #886ea6;
+  --pub-primary: #663382;
+  --pub-primary-dark: #4d226a;
+  --pub-primary-soft: #f5eefe;
+  --pub-sidebar: #413257;
+  --pub-sidebar-ink: #f8eef9;
+  --pub-sidebar-muted: #e6d3fc;
+  --pub-accent: #f8c5e1;
+  --pub-shadow: 0 3px 0 #e4d4ed;
+  --pub-radius: 22px;
+  --pub-radius-sm: 12px;
+  font-size: 1rem;
+}
+.design-pixelgarten .header .public-nav a,
+.design-pixelgarten :is(.public-button, .public-search button, .calculator-form button) {
+  min-block-size: 44px;
+}
+.design-pixelgarten .public-hero .public-hero-meta span {
+  color: var(--pub-ink);
+  background: var(--pub-accent);
+  border-color: var(--pub-accent);
+}
+body.starter.design-pixelgarten :focus-visible {
+  outline: 3px solid var(--pub-primary);
+  outline-offset: 3px;
+}
+body.starter.design-pixelgarten :is(.starter-footer, .public-hero) :focus-visible {
+  outline-color: currentColor;
+}
+.design-pixelgarten .public-card-grid > li:focus-within {
+  outline: 3px solid var(--pub-primary);
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  body.starter.design-pixelgarten :focus-visible,
+  body.starter.design-pixelgarten :is(.starter-footer, .public-hero) :focus-visible,
+  body.starter.design-pixelgarten .public-card-grid > li:focus-within {
+    outline-color: Highlight;
+  }
+}
+
+.design-pixelgarten .starter-main {
+  width: min(calc(100% - 2rem), 69rem);
+}
+.design-pixelgarten .header {
+  border-block-end: 2px solid var(--pub-line-strong);
+}
+.design-pixelgarten .header .brand::before {
+  border-radius: 12px 12px 5px 12px;
+}
+.design-pixelgarten .public-hero {
+  border: 2px solid var(--pub-line-strong);
+}
+.design-pixelgarten .public-hero h1 {
+  font-size: clamp(2rem, 5vw, 3.75rem);
+}
+.design-pixelgarten .public-card-grid > li {
+  border-block-start: 4px solid var(--pub-line-strong);
+}
+.design-pixelgarten .public-card-grid > li:nth-child(3n + 2) {
+  background: #f5eefe;
+}
+.design-pixelgarten .public-card-grid > li:nth-child(3n) {
+  background: #fff0f8;
+}
+.design-pixelgarten .public-card-image {
+  border-radius: 16px 16px 8px 8px;
+}
+
+/* Keep reading and keyboard targets clear when window height is limited. */
+@media (max-width: 700px), (max-height: 43.75rem) {
+  .design-pixelgarten .starter-footer {
+    position: static;
+    max-block-size: none;
+    overflow: visible;
+  }
+}

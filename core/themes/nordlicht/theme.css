@@ -1,0 +1,12 @@
+body.starter.design-nordlicht {
+  --pub-bg: #f4f0e7;
+  --pub-surface: #fffdf8;
+  --pub-ink: #24352e;
+  --pub-primary: #215b47;
+  --pub-primary-dark: #173c30;
+}
+body.starter.design-nordlicht > .header { background: #193a31; border-color: #193a31; }
+body.starter.design-nordlicht .header :is(.brand, .public-nav a) { color: #fff; }
+body.starter.design-nordlicht .header .public-nav a:hover { background: #315a4b; color: #fff; }
+.design-nordlicht .starter-main { max-width: 1100px; }
+.design-nordlicht .content-list article { background: #fffdf8; border-top: 3px solid #b8945f; padding: 1.3rem; }
