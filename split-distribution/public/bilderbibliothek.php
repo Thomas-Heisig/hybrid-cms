@@ -79,7 +79,20 @@ try {
             }
             echo '</dl>';
         }
-        $sourceUrl = $media['source_url'] ?? '';
+        // Original sources are optional in older media schemas; upload review snapshots retain their provenance.
+        $review = splitMediaReview($site['site_id'], $mediaId);
+        $sourceUrl = $review['catalog_snapshot']['legacy_record']['sourceUrl'] ?? '';
+        if ($sourceUrl === '') {
+            $database = splitContentDatabase();
+            if ($database->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite') {
+                $columns = $database->query('PRAGMA table_info(media_assets)')->fetchAll(PDO::FETCH_ASSOC);
+                if (in_array('source_url', array_column($columns, 'name'), true)) {
+                    $query = $database->prepare('SELECT source_url FROM media_assets WHERE site_id = ? AND media_id = ?');
+                    $query->execute([$site['site_id'], $mediaId]);
+                    $sourceUrl = $query->fetchColumn();
+                }
+            }
+        }
         if (is_string($sourceUrl) && filter_var($sourceUrl, FILTER_VALIDATE_URL) !== false
             && in_array(parse_url($sourceUrl, PHP_URL_SCHEME), ['http', 'https'], true)) {
             echo '<p><a href="' . h($sourceUrl) . '" rel="noopener noreferrer">Originalquelle und Lizenznachweis</a></p>';
