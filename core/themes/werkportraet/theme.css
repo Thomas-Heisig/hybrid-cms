@@ -97,3 +97,5 @@ body.starter:is(.design-zahlenforum,.design-werkportraet) .atlas-mobile-menu nav
 }
 body.starter:is(.design-zahlenforum,.design-werkportraet) .editorial-art-text{position:relative;color:#e3ddcf;font:600 clamp(2.5rem,10vw,8rem)/1.05 var(--ed-display);letter-spacing:-.08em;text-align:center;max-width:92%;overflow-wrap:anywhere;z-index:1}
 body.starter:is(.design-zahlenforum,.design-werkportraet) .editorial-art-caption{position:relative;align-self:end;color:white;margin:.6rem 1rem;padding:.45rem;background:#25343f;font-size:.85rem;max-width:100%;overflow-wrap:anywhere}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .atlas-overviews{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem .7rem;max-width:100%;margin-bottom:1.5rem;font-size:.85rem;line-height:1.45}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .atlas-overviews a{white-space:normal;overflow-wrap:anywhere;min-height:44px;display:inline-flex;align-items:center;padding:.3rem}
