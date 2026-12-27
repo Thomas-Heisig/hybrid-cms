@@ -964,6 +964,35 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
         expect(is_string($calculatorDashboard) && str_contains($calculatorDashboard, 'href="admin-calculators.php"')
             && is_string($calculatorEditorDashboard) && !str_contains($calculatorEditorDashboard, 'href="admin-calculators.php"'),
             'Der Rechnerbereich ist im Dashboard nicht rollenabhängig sichtbar.');
+        // Verify diagnostics are admin-only and never downgrade or overwrite a newer workflow DB.
+        $workflowFile = $root . '/private/state/editorial-workflow.sqlite';
+        $workflowTestDb = new PDO('sqlite:' . $workflowFile);
+        $workflowVersion = (int) $workflowTestDb->query('PRAGMA user_version')->fetchColumn();
+        expect($workflowVersion === 4, 'Test-Workflow wurde nicht regulär initialisiert.');
+        $workflowTestDb->exec('PRAGMA user_version = 7');
+        $workflowTestDb = null;
+        $workflowHash = hash_file('sha256', $workflowFile);
+        try {
+            $diagnoseAdmin = file_get_contents('http://127.0.0.1:' . $port . '/admin-dashboard.php',
+                false, stream_context_create($calculatorOptions));
+            $diagnoseEditor = file_get_contents('http://127.0.0.1:' . $port . '/admin-dashboard.php',
+                false, stream_context_create($calculatorEditorOptions));
+            expect(is_string($diagnoseAdmin) && str_contains($diagnoseAdmin, 'Workflow-Diagnose (Administration)')
+                && str_contains($diagnoseAdmin, '<code>schema-version</code>')
+                && str_contains($diagnoseAdmin, 'Core erwartet:</strong> 4')
+                && str_contains($diagnoseAdmin, 'Datenbankschema:</strong> 7')
+                && str_contains($diagnoseAdmin, 'Derzeit nicht verfügbar')
+                && !str_contains($diagnoseAdmin, $workflowFile)
+                && is_string($diagnoseEditor) && !str_contains($diagnoseEditor, 'Workflow-Diagnose (Administration)')
+                && str_contains($diagnoseEditor, 'Derzeit nicht verfügbar')
+                && hash_file('sha256', $workflowFile) === $workflowHash,
+                'Workflow-Diagnose offenbart Pfade, Rechte oder ändert eine neuere Datenbank.');
+        } finally {
+            $workflowTestDb = new PDO('sqlite:' . $workflowFile);
+            $workflowTestDb->exec('PRAGMA user_version = ' . $workflowVersion);
+            $workflowTestDb = null;
+        }
+
         $mediaAdminPage = file_get_contents('http://127.0.0.1:' . $port . '/admin-media.php',
             false, stream_context_create($calculatorOptions));
         $mediaEditorPage = file_get_contents('http://127.0.0.1:' . $port . '/admin-media.php',

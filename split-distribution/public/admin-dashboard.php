@@ -47,6 +47,7 @@ try {
         redirect('admin-dashboard.php?preferences=saved');
     }
     $workflowAvailable = true;
+    $workflowIssue = null;
     $roleDefaults = [];
     try {
         $preferences = splitDashboardPreferences($site['site_id'], $user['user_id'], $user['role_key'], $allowedCards);
@@ -62,6 +63,9 @@ try {
     } catch (PDOException | SplitRuntimeException | JsonException $error) {
         error_log('Dashboard-Redaktionsablauf nicht verfügbar: ' . $error->getMessage());
         $workflowAvailable = false;
+        if ($user['role_key'] === 'admin') {
+            $workflowIssue = splitWorkflowDiagnostic($error);
+        }
         $preferences = ['order' => array_keys($allowedCards), 'visible' => array_keys($allowedCards)];
         $queue = [];
         $queueCount = null;
@@ -164,7 +168,8 @@ try {
         . '<article><span>Veröffentlicht</span><strong>' . $totals['published'] . '</strong><small>Inhalte sichtbar</small></article>'
         . '<article><span>Entwürfe</span><strong>' . $totals['draft'] . '</strong><small>Neueste Fassungen</small></article>'
         . '<article><span>Geplant</span><strong>' . $totals['scheduled'] . '</strong><small>Nächste Veröffentlichungen</small></article>'
-        . '<article><span>Prüfanfragen</span><strong>' . ($queueCount ?? 0) . '</strong><small>Offene Entscheidungen</small></article>'
+        . '<article><span>Prüfanfragen</span><strong>' . ($queueCount ?? '–') . '</strong><small>'
+        . ($queueCount === null ? 'Derzeit nicht verfügbar' : 'Offene Entscheidungen') . '</small></article>'
         . '</section>';
     if (($_GET['preferences'] ?? null) === 'saved') {
         echo '<p role="status">Dashboard-Einstellungen gespeichert.</p>';
@@ -172,6 +177,14 @@ try {
     if (!$workflowAvailable) {
         echo '<p role="alert">Prüfanfragen und Dashboard-Einstellungen sind nicht verfügbar. '
             . 'Die Karten werden in der Standardreihenfolge angezeigt. <a href="admin-dashboard.php">Erneut laden</a></p>';
+        if ($workflowIssue !== null) {
+            echo '<section class="cms-dashboard-card" aria-label="Workflow-Diagnose"><h3>Workflow-Diagnose (Administration)</h3>'
+                . '<p><strong>Fehlerklasse:</strong> <code>' . h($workflowIssue['code']) . '</code></p>'
+                . '<p><strong>Datenbankschema:</strong> ' . h($workflowIssue['version'] === null ? 'Nicht lesbar' : (string) $workflowIssue['version'])
+                . ' · <strong>Core erwartet:</strong> ' . (int) $workflowIssue['expected'] . '</p>'
+                . '<p>' . h($workflowIssue['message']) . '</p><p><strong>Nächster Schritt:</strong> ' . h($workflowIssue['action'])
+                . '</p><p><a href="admin-dashboard.php">Diagnose erneut prüfen</a></p></section>';
+        }
     }
     if ($user['role_key'] === 'admin' && in_array($syncStatus, ['failed', 'error'], true)) {
         echo '<p role="alert"><strong>Systemhinweise:</strong> Der Synchronisationsstatus meldet einen Fehler. '

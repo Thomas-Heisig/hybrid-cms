@@ -1,6 +1,184 @@
 <?php
 declare(strict_types=1);
 
+const SPLIT_WORKFLOW_SCHEMA_VERSION = 4;
+
+/** Diagnostic probes never create, migrate or write a database. */
+function splitWorkflowReadSchema(string $path): array
+{
+    if (!defined('PDO::SQLITE_ATTR_OPEN_FLAGS') || !defined('PDO::SQLITE_OPEN_READONLY')) {
+        throw new RuntimeException('Read-only schema inspection unavailable.');
+    }
+    $db = new PDO('sqlite:' . $path, null, null, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::SQLITE_ATTR_OPEN_FLAGS => PDO::SQLITE_OPEN_READONLY,
+    ]);
+    $db->exec('PRAGMA busy_timeout = 1000');
+    $version = (int) $db->query('PRAGMA user_version')->fetchColumn();
+    $tables = $db->query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+        ->fetchAll(PDO::FETCH_COLUMN);
+    $columns = [];
+    foreach (['review_requests', 'workflow_notifications', 'dashboard_preferences',
+        'dashboard_role_preferences', 'content_items', 'content_versions'] as $name) {
+        if (in_array($name, $tables, true)) {
+            $columns[$name] = array_column($db->query('PRAGMA table_info(' . $name . ')')->fetchAll(), 'name');
+        }
+    }
+    return ['version' => $version, 'table_count' => count($tables), 'columns' => $columns];
+}
+
+function splitWorkflowRequiredSchema(int $version): array
+{
+    $required = [
+        'review_requests' => ['site_id', 'review_id', 'content_id', 'version_id', 'requested_by',
+            'requested_at', 'status', 'decided_by', 'decided_at', 'comment'],
+        'workflow_notifications' => ['site_id', 'notification_id', 'user_id', 'review_id', 'kind', 'created_at', 'read_at'],
+        'dashboard_preferences' => ['site_id', 'user_id', 'cards_json'],
+    ];
+    if ($version >= 2) {
+        $required['dashboard_role_preferences'] = ['site_id', 'role_key', 'cards_json'];
+    }
+    if ($version >= 3) {
+        $required['review_requests'][] = 'request_order';
+    }
+    if ($version >= 4) {
+        $required['review_requests'][] = 'assigned_to';
+    }
+    return $required;
+}
+
+function splitWorkflowMissingSchema(array $actual, array $required): array
+{
+    $missing = [];
+    foreach ($required as $table => $columns) {
+        if (!isset($actual[$table])) {
+            $missing[] = $table;
+            continue;
+        }
+        foreach (array_diff($columns, $actual[$table]) as $column) {
+            $missing[] = $table . '.' . $column;
+        }
+    }
+    return $missing;
+}
+
+function splitWorkflowIssue(string $code, ?int $version, string $message, string $action): array
+{
+    return ['code' => $code, 'version' => $version, 'expected' => SPLIT_WORKFLOW_SCHEMA_VERSION,
+        'message' => $message, 'action' => $action];
+}
+
+function splitWorkflowSqliteError(Throwable $error, ?int $version = null): ?array
+{
+    if (!$error instanceof PDOException || !is_numeric($error->errorInfo[1] ?? null)) {
+        return null;
+    }
+    $code = ((int) $error->errorInfo[1]) & 255;
+    return match ($code) {
+        5, 6 => splitWorkflowIssue('database-locked', $version, 'Die redaktionelle Datenbank ist belegt.',
+            'Kurz warten, laufende Speicherung beenden und erneut laden. Keine Datenbankdatei entfernen.'),
+        3, 8, 10, 14 => splitWorkflowIssue('storage-access', $version, 'SQLite konnte auf die redaktionelle Datenbank nicht ordnungsgemäß zugreifen.',
+            'Lese- und Schreibrechte der Datei und ihres Laufzeitverzeichnisses prüfen; danach erneut laden.'),
+        11, 26 => splitWorkflowIssue('database-damaged', $version, 'SQLite meldet eine beschädigte oder falsche Datenbankdatei.',
+            'Vor weiteren Eingriffen den bestehenden Datenbestand sichern und die Wiederherstellung kontrolliert prüfen.'),
+        default => null,
+    };
+}
+
+/** Only trusted fixed table/column names and numeric schema versions reach the administrator. */
+function splitWorkflowDiagnosticAt(string $state, Throwable $error): array
+{
+    $path = $state . DIRECTORY_SEPARATOR . 'editorial-workflow.sqlite';
+    $content = $state . DIRECTORY_SEPARATOR . 'content.sqlite';
+    foreach ([$state, $path, $content] as $entry) {
+        clearstatcache(true, $entry);
+    }
+    if (is_link($state) || !is_dir($state) || is_link($path) || (file_exists($path) && !is_file($path))) {
+        return splitWorkflowIssue('storage-unavailable', null, 'Das vorgesehene Laufzeitverzeichnis oder die Workflow-Datei ist nicht verfügbar.',
+            'Verzeichnisstruktur und sichere Dateipfade des CMS prüfen. Keine Dateien löschen oder überschreiben.');
+    }
+    if (!is_readable($state)) {
+        return splitWorkflowIssue('storage-access', null, 'Das Laufzeitverzeichnis kann von PHP nicht gelesen werden.',
+            'Verzeichnisrechte prüfen und erneut laden.');
+    }
+    if (is_link($content) || !is_file($content) || !is_readable($content)) {
+        return splitWorkflowIssue('content-unavailable', null, 'Die benötigte Inhaltsdatenbank ist nicht lesbar oder fehlt.',
+            'Den vorhandenen Inhaltsbestand sichern und die Instanzkonfiguration prüfen; keine leere Datenbank einsetzen.');
+    }
+    if (!file_exists($path)) {
+        return splitWorkflowIssue('database-missing', null, 'Die separate Workflow-Datenbank fehlt.',
+            is_writable($state)
+                ? 'Das CMS versucht beim erneuten Laden die reguläre Initialisierung. Eine vorhandene Datenbank wird dabei nicht ersetzt.'
+                : 'Das Laufzeitverzeichnis muss für PHP beschreibbar sein; erst danach erneut laden.');
+    }
+    if (!is_readable($path)) {
+        return splitWorkflowIssue('storage-access', null, 'Die Workflow-Datenbank kann nicht gelesen werden.',
+            'Datei- und Verzeichnisrechte für PHP prüfen und erneut laden.');
+    }
+    try {
+        $schema = splitWorkflowReadSchema($path);
+    } catch (Throwable $probeError) {
+        return splitWorkflowSqliteError($probeError) ?? splitWorkflowIssue('inspection-unavailable', null,
+            'Die Workflow-Datenbank konnte nicht schreibgeschützt untersucht werden.',
+            'Dateizugriff und SQLite-Unterstützung prüfen; das Serverprotokoll gibt weitere Hinweise.');
+    }
+    $version = $schema['version'];
+    if ($version < 0 || $version > SPLIT_WORKFLOW_SCHEMA_VERSION) {
+        return splitWorkflowIssue('schema-version', $version, 'Die Datenbankschema-Version wird vom installierten Core nicht unterstützt.',
+            'Den passenden oder neueren Core bereitstellen und danach erneut laden. Die vorhandene Workflow-Datenbank nicht zurückstufen oder löschen.');
+    }
+    if ($version === 0 && $schema['table_count'] !== 0) {
+        return splitWorkflowIssue('schema-unversioned', $version, 'Eine nicht versionierte Workflow-Datenbank enthält bereits Tabellen.',
+            'Diese Datei zuerst sichern und ihre Herkunft prüfen. Das CMS überschreibt einen unbekannten Datenbestand bewusst nicht.');
+    }
+    if ($version > 0) {
+        $missing = splitWorkflowMissingSchema($schema['columns'], splitWorkflowRequiredSchema($version));
+        if ($missing !== []) {
+            return splitWorkflowIssue('schema-incomplete', $version, 'Erforderliche Tabellen oder Spalten fehlen: ' . implode(', ', $missing) . '.',
+                'Bestehende Datei sichern und eine kompatible Wiederherstellung oder gezielte Schemareparatur prüfen. Nicht neu initialisieren.');
+        }
+    }
+    if (!is_writable($path) || !is_writable($state)) {
+        return splitWorkflowIssue('storage-access', $version, 'Die Workflow-Datei oder ihr Laufzeitverzeichnis ist für PHP nicht beschreibbar.',
+            'Schreibrechte für SQLite und seine Transaktionsdateien herstellen; anschließend erneut laden.');
+    }
+    if (($sqlite = splitWorkflowSqliteError($error, $version)) !== null) {
+        return $sqlite;
+    }
+    if ($version < SPLIT_WORKFLOW_SCHEMA_VERSION) {
+        return splitWorkflowIssue('migration-pending', $version, 'Die automatische Schemamigration wurde noch nicht erfolgreich abgeschlossen.',
+            'Erneut laden, um die bereits vorgesehene transaktionale Migration erneut zu versuchen. Bei wiederholtem Fehler Serverprotokoll prüfen.');
+    }
+    try {
+        $contentSchema = splitWorkflowReadSchema($content);
+        $missing = splitWorkflowMissingSchema($contentSchema['columns'], [
+            'content_items' => ['site_id', 'content_id', 'deleted_at'],
+            'content_versions' => ['site_id', 'content_id', 'version_id', 'version_no', 'title', 'lifecycle', 'created_by'],
+        ]);
+        if ($missing !== []) {
+            return splitWorkflowIssue('content-schema', $version, 'In der Inhaltsdatenbank fehlen benötigte Tabellen oder Spalten: ' . implode(', ', $missing) . '.',
+                'Core- und Inhalts-Schemaversion abgleichen; keine Inhaltsdatei überschreiben.');
+        }
+    } catch (Throwable $probeError) {
+        return splitWorkflowSqliteError($probeError, $version) ?? splitWorkflowIssue('content-inspection', $version,
+            'Die Inhaltsdatenbank konnte für die Prüfliste nicht untersucht werden.',
+            'Zugriffsrechte, SQLite und Serverprotokoll prüfen.');
+    }
+    if ($error instanceof JsonException || ($error instanceof SplitRuntimeException
+        && $error->getMessage() === 'Die Dashboard-Einstellungen sind ungültig.')) {
+        return splitWorkflowIssue('preferences-invalid', $version, 'Gespeicherte Dashboard-Einstellungen konnten nicht gelesen werden.',
+            'Serverprotokoll prüfen, Einstellungen sichern und kontrolliert korrigieren. Prüfanfragen und Inhalte bleiben unverändert.');
+    }
+    return splitWorkflowIssue('load-failed', $version, 'Das Workflow-Schema ist vorhanden; beim Laden trat ein anderer Fehler auf.',
+        'Erneut laden. Bei wiederholtem Fehler Serverprotokoll oder Betriebsdiagnose prüfen; keine Datenbankdatei löschen.');
+}
+
+function splitWorkflowDiagnostic(Throwable $error): array
+{
+    return splitWorkflowDiagnosticAt(splitRuntimeRoot() . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR . 'state', $error);
+}
+
 function splitWorkflowDatabase(): PDO
 {
     static $database = null;
@@ -27,7 +205,7 @@ function splitWorkflowDatabase(): PDO
     }
     $connection->exec('PRAGMA busy_timeout = 5000');
     $version = (int) $connection->query('PRAGMA user_version')->fetchColumn();
-    if ($version !== 4) {
+    if ($version !== SPLIT_WORKFLOW_SCHEMA_VERSION) {
         $connection->exec('BEGIN IMMEDIATE');
         try {
             $version = (int) $connection->query('PRAGMA user_version')->fetchColumn();
@@ -77,8 +255,9 @@ function splitWorkflowDatabase(): PDO
                     . 'PRAGMA user_version = 4');
                 $version = 4;
             }
-            if ($version !== 4) {
-                throw new SplitRuntimeException('Die Version des Redaktionsablaufs wird nicht unterstützt.');
+            if ($version !== SPLIT_WORKFLOW_SCHEMA_VERSION) {
+                throw new SplitRuntimeException('Die Version des Redaktionsablaufs wird nicht unterstützt. Gefunden: '
+                    . $version . ', erwartet: ' . SPLIT_WORKFLOW_SCHEMA_VERSION . '.');
             }
             $connection->exec('COMMIT');
         } catch (Throwable $error) {
