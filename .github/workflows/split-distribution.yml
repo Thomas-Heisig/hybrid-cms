@@ -39,6 +39,7 @@ jobs:
           php tests/content-layout.php
           php tests/import-legacy-content.php
           php tests/legacy-merge.php
+          php tests/workshop-policy.php
       - name: Test verified backup and restore
         working-directory: ${{ runner.temp }}/split-instance
         run: |
