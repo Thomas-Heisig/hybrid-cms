@@ -260,11 +260,14 @@ try {
         }
         $inlineIds = array_fill_keys(array_column($inlineMedia, 'media_id'), true);
         $coverId = null;
+        $readingCover = '';
+        $readingImages = [];
         if ($themeId === 'heimatatlas' && in_array($page['role_key'], ['post', 'place', 'chronology', 'chapter', 'source'], true)) {
             $cover = $page['public_media'][0] ?? null;
             if (is_array($cover)) {
                 $coverId = $cover['media_id'];
-                echo '<div class="atlas-reading-cover" id="atlas-title-image">' . splitRenderPublicMedia($cover, compactCredit: true, readingImage: true) . '</div>';
+                $readingCover = '<div class="atlas-reading-cover" id="atlas-title-image">'
+                    . splitRenderPublicMedia($cover, compactCredit: true, readingImage: true) . '</div>';
                 foreach ($inlineMedia as &$inlineItem) {
                     if ($inlineItem['media_id'] === $coverId) {
                         $inlineItem['atlas_cover_shown'] = true;
@@ -278,28 +281,34 @@ try {
         }
         foreach ($page['public_media'] as $media) {
             if ($media['media_id'] !== $coverId && !isset($inlineIds[$media['media_id']])) {
+                if ($themeId === 'heimatatlas') {
+                    $readingImages[] = splitRenderPublicMedia($media, readingImage: true);
+                    continue;
+                }
                 echo splitRenderPublicMedia($media, readingImage: $themeId === 'heimatatlas')
                     . ($themeId === 'heimatatlas' ? '' : '<p class="media-credit"><a href="bilderbibliothek.php?id='
                     . rawurlencode($media['media_id']) . '&amp;file=' . rawurlencode($media['file_id'])
                      . '">Bilddetails und Quellenangaben</a></p>');
             }
         }
-        if ($page['public_attachments'] !== []) { echo '<section class="atlas-article-media" id="medienwiedergabe"><h2>Audio, Video und Dokumente</h2>'; }
+        $attachmentGroups = [];
         foreach ($page['public_attachments'] as $attachment) {
             $url = 'media.php?id=' . rawurlencode($attachment['media_id']) . '&amp;file=' . rawurlencode($attachment['file_id']);
-            echo '<figure><figcaption>' . h($attachment['title'] ?: 'Mediendatei') . ' · <a href="bilderbibliothek.php?id='
+            $player = '<figure><figcaption>' . h($attachment['title'] ?: 'Mediendatei') . ' · <a href="bilderbibliothek.php?id='
                 . rawurlencode($attachment['media_id']) . '&amp;file=' . rawurlencode($attachment['file_id'])
                 . '">Mediendetails und Quellenangaben</a></figcaption>';
             if ($attachment['mime_type'] === 'audio/mpeg') {
-                echo '<audio controls preload="none" src="' . $url . '">Audio wird nicht unterstützt.</audio>';
+                $player .= '<audio controls preload="none" src="' . $url . '">Audio wird nicht unterstützt.</audio>';
             } elseif ($attachment['mime_type'] === 'video/mp4') {
-                echo '<video controls playsinline preload="none" src="' . $url . '">Video wird nicht unterstützt.</video>';
+                $player .= '<video controls playsinline preload="none" src="' . $url . '">Video wird nicht unterstützt.</video>';
             } else {
-                echo '<a href="' . $url . '">PDF herunterladen</a>';
+                $player .= '<a href="' . $url . '">PDF herunterladen</a>';
             }
-            echo '</figure>';
+            $player .= '</figure>';
+            $anchor = $attachment['block_id'] ?? '';
+            $attachmentGroups[is_string($anchor) && preg_match('/\Aabschnitt-[1-9][0-9]*\z/D', $anchor) === 1 ? $anchor : ''][] = $player;
         }
-        if ($page['public_attachments'] !== []) { echo '</section>'; }
+
         if ($themeId !== 'heimatatlas') {
             echo splitRenderPublicFields($page['public_fields']);
         }
@@ -307,7 +316,42 @@ try {
         if ($themeId === 'heimatatlas' && ($bodyLayout['type'] ?? '') === 'uebersicht' && splitAtlasArticleToc($page) !== '') {
             $bodyLayout = null;
         }
-        echo splitRenderContentLayoutBody($page['body_json'], $page['body_format'], $bodyLayout, $inlineMedia);
+        $renderedBody = splitRenderContentLayoutBody($page['body_json'], $page['body_format'], $bodyLayout, $inlineMedia);
+        if ($readingCover !== '') {
+            // Place the cover alongside the first real paragraph, without disturbing explicit inline media.
+            if (preg_match('/<p(?:\s[^>]*)?>/i', $renderedBody, $paragraph, PREG_OFFSET_CAPTURE) === 1) {
+                $offset = $paragraph[0][1];
+                $renderedBody = substr_replace($renderedBody, $readingCover, $offset, 0);
+            } else {
+                $renderedBody = $readingCover . $renderedBody;
+            }
+        }
+        $remainingAttachments = [];
+        $mediaSectionId = 'medienwiedergabe';
+        foreach ($attachmentGroups as $anchor => $players) {
+            if ($anchor !== '' && preg_match('/<h[1-6] id="' . preg_quote($anchor, '/') . '">.*?<\/h[1-6]>/s',
+                $renderedBody, $match, PREG_OFFSET_CAPTURE) === 1) {
+                $headingEnd = $match[0][1] + strlen($match[0][0]);
+                $nextHeading = preg_match('/<h[1-6](?:\s|>)/', $renderedBody, $next, PREG_OFFSET_CAPTURE, $headingEnd)
+                    === 1 ? $next[0][1] : strlen($renderedBody);
+                $section = '<section class="atlas-article-media atlas-inline-player"' . ($mediaSectionId !== ''
+                    ? ' id="' . $mediaSectionId . '"' : '') . ' aria-label="Medien zu diesem Abschnitt">'
+                    . implode('', $players) . '</section>';
+                $mediaSectionId = '';
+                $renderedBody = substr_replace($renderedBody, $section, $nextHeading, 0);
+            } else {
+                array_push($remainingAttachments, ...$players);
+            }
+        }
+        echo $themeId === 'heimatatlas' ? '<div class="atlas-article-flow">' . $renderedBody . '</div>' : $renderedBody;
+        if ($remainingAttachments !== []) {
+            echo '<section class="atlas-article-media"' . ($mediaSectionId !== '' ? ' id="' . $mediaSectionId . '"' : '')
+                . '><h2>Audio, Video und Dokumente</h2>' . implode('', $remainingAttachments) . '</section>';
+        }
+        if ($readingImages !== []) {
+            echo '<section class="atlas-reading-gallery"><h2>Weitere Abbildungen</h2><div>'
+                . implode('', $readingImages) . '</div></section>';
+        }
         try {
             $workshopCatalog = splitWorkshopCatalog();
             if ($workshopCatalog !== null && $page['slug'] === $workshopCatalog['page_slug']

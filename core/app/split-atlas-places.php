@@ -94,42 +94,69 @@ function splitAtlasPlacesHref(
     return 'index.php?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986) . '#' . $anchor;
 }
 
-function splitRenderAtlasPlacesMap(array $items, string $languageQuery = ""): void
+function splitAtlasCoordinateIsTentative(array $page): bool
+{
+    $source = splitAtlasPlaceField($page, 'map_source');
+    return splitAtlasPlaceField($page, 'latitude') === null
+        || splitAtlasPlaceField($page, 'longitude') === null
+        || (is_string($source) && str_contains($source, 'noch nicht unabhängig'));
+}
+
+function splitRenderAtlasMapPoints(array $points, string $languageQuery): void
+{
+    $lats = array_column($points, 'lat');
+    $lons = array_column($points, 'lon');
+    $minLat = min($lats);
+    $maxLat = max($lats);
+    $minLon = min($lons);
+    $maxLon = max($lons);
+    echo '<svg viewBox="0 0 800 320" role="group" aria-label="Schematische Lageübersicht">'
+        . '<rect x="0" y="0" width="800" height="320" class="atlas-places-map-background"/>';
+    foreach ($points as $point) {
+        $x = $minLon === $maxLon ? 400 : 35 + 730 * ($point['lon'] - $minLon) / ($maxLon - $minLon);
+        $y = $minLat === $maxLat ? 160 : 285 - 250 * ($point['lat'] - $minLat) / ($maxLat - $minLat);
+        echo '<a href="index.php?seite=' . rawurlencode($point['page']['slug']) . $languageQuery . '" aria-label="'
+            . h($point['page']['title']) . '"><title>' . h($point['page']['title']) . '</title><circle cx="'
+            . number_format($x, 2, '.', '') . '" cy="' . number_format($y, 2, '.', '') . '" r="8"/></a>';
+    }
+    echo '</svg>';
+}
+
+function splitRenderAtlasPlacesMap(array $items, string $languageQuery = ''): void
 {
     $points = [];
+    $tentative = [];
     foreach ($items as $item) {
         $coordinates = splitAtlasPlaceCoordinates($item);
         if ($coordinates !== null) {
-            $points[] = ['page' => $item, 'lat' => $coordinates[0], 'lon' => $coordinates[1]];
+            $point = ['page' => $item, 'lat' => $coordinates[0], 'lon' => $coordinates[1]];
+            if (splitAtlasCoordinateIsTentative($item)) {
+                $tentative[] = $point;
+            } else {
+                $points[] = $point;
+            }
         }
     }
     echo '<div id="orte-karte" class="atlas-places-map">';
     if ($points === []) {
         echo '<div class="atlas-places-map-empty"><strong>Noch keine Kartenpunkte verfügbar</strong>'
-            . '<span>Für diese Auswahl sind keine öffentlich freigegebenen Koordinaten hinterlegt.</span></div>';
+            . '<span>Für diese Auswahl sind keine gesicherten öffentlichen Koordinaten hinterlegt.</span></div>';
     } else {
-        $lats = array_column($points, 'lat');
-        $lons = array_column($points, 'lon');
-        $minLat = min($lats);
-        $maxLat = max($lats);
-        $minLon = min($lons);
-        $maxLon = max($lons);
-        echo '<svg viewBox="0 0 800 320" role="group" aria-label="Schematische Lageübersicht">'
-            . '<rect x="0" y="0" width="800" height="320" class="atlas-places-map-background"/>';
-        foreach ($points as $point) {
-            $x = $minLon === $maxLon ? 400 : 35 + 730 * ($point['lon'] - $minLon) / ($maxLon - $minLon);
-            $y = $minLat === $maxLat ? 160 : 285 - 250 * ($point['lat'] - $minLat) / ($maxLat - $minLat);
-            echo '<a href="index.php?seite=' . rawurlencode($point['page']['slug']) . $languageQuery . '" aria-label="'
-                . h($point['page']['title']) . '"><title>' . h($point['page']['title']) . '</title><circle cx="'
-                . number_format($x, 2, '.', '') . '" cy="' . number_format($y, 2, '.', '') . '" r="8"/></a>';
-        }
-        echo '</svg>';
+        splitRenderAtlasMapPoints($points, $languageQuery);
     }
     echo '<p class="atlas-places-map-note">'
         . ($points === [] ? 'Alle Einträge sind in der Liste verfügbar.'
             : 'Schematische Lageübersicht ohne Kartengrundlage. ' . count($points) . ' von ' . count($items)
-                . ' Einträgen mit veröffentlichten Koordinaten (Angaben aus dem Beitrag können ungeprüft sein); alle stehen in der Liste.')
-        . '</p></div>';
+                . ' Einträgen mit veröffentlichten Koordinaten; alle stehen in der Liste.')
+        . '</p>';
+    if ($tentative !== []) {
+        echo '<details class="atlas-tentative-map"><summary>' . count($tentative)
+            . ' ungeprüfte Koordinaten aus Beiträgen anzeigen</summary>'
+            . '<p>Diese Angaben sind Recherchehinweise, keine bestätigten Objektlagen. Bitte nicht zur Navigation verwenden.</p>';
+        splitRenderAtlasMapPoints($tentative, $languageQuery);
+        echo '</details>';
+    }
+    echo '</div>';
 }
 
 function splitRenderAtlasPlaces(array $pages, ?string $language): void

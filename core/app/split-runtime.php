@@ -1583,8 +1583,8 @@ function splitPublishedMediaUsages(PDO $database, string $siteId, string $versio
     $mimeTypes = $attachments ? "'audio/mpeg', 'video/mp4', 'application/pdf'"
         : "'image/jpeg', 'image/png', 'image/gif', 'image/webp'";
     $query = $database->prepare(
-        'SELECT u.media_id, u.usage_role, f.file_id, f.storage_key, a.title, a.alt_text, a.creator, a.license'
-        . ($attachments ? ', f.mime_type' : '') . ' FROM content_media_usages u '
+        'SELECT u.media_id, u.usage_role, f.file_id, f.storage_key, a.title, a.alt_text, a.creator, a.license, a.source_url'
+        . ($attachments ? ', f.mime_type, u.block_id' : '') . ' FROM content_media_usages u '
         . 'JOIN media_assets a ON a.site_id = u.site_id AND a.media_id = u.media_id '
         . 'JOIN media_files f ON f.site_id = a.site_id AND f.file_id = ('
         . 'SELECT f2.file_id FROM media_files f2 WHERE f2.site_id = a.site_id '

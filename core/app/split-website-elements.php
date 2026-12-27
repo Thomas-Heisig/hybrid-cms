@@ -371,7 +371,7 @@ function splitWebsiteNavigationLink(array $link): string
     $active = is_array($parts) && ($parts['path'] ?? '') === $script;
     if ($active && $script === 'index.php') {
         parse_str($parts['query'] ?? '', $target);
-        foreach (['seite', 'ansicht'] as $parameter) {
+        foreach (['seite', 'ansicht', 'sort', 'darstellung', 'art'] as $parameter) {
             if (($target[$parameter] ?? null) !== ($_GET[$parameter] ?? null)) {
                 $active = false;
             }

@@ -79,6 +79,11 @@ try {
             }
             echo '</dl>';
         }
+        $sourceUrl = $media['source_url'] ?? '';
+        if (is_string($sourceUrl) && filter_var($sourceUrl, FILTER_VALIDATE_URL) !== false
+            && in_array(parse_url($sourceUrl, PHP_URL_SCHEME), ['http', 'https'], true)) {
+            echo '<p><a href="' . h($sourceUrl) . '" rel="noopener noreferrer">Originalquelle und Lizenznachweis</a></p>';
+        }
         echo '<p><a class="public-button" href="' . h($mediaUrl) . '">Originaldatei öffnen</a></p>'
             . '<section><h2>Verwendung im Archiv</h2><ul>';
         foreach ($sources as $slug => $sourceTitle) {
