@@ -1,5 +1,10 @@
 # Hybrid CMS: Hilfe
 
+**Neue Split-Distribution:** [Redaktion und Betrieb im Split-CMS](split-redaktion.md).
+Die nachfolgenden Bedienwege für klassische und strukturierte Inhalte
+beschreiben die bisherige Distribution; die Split-Instanz verwendet ein
+gemeinsames Inhaltsmodell und einen einheitlichen Editor.
+
 - [CMS-02 · Barrierefreiheitscheck verwenden](../features/cms-02/cms-02-readme.md)
 - [HTML-Freigabecheck verwenden](freigabecheck-readme.md)
 - [Manuelle Freigabecheckliste](freigabecheck.md)

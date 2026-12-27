@@ -4,6 +4,24 @@ Stand: 25. Dezember 2026. Abgeleitet aus dem [Website-Vergleich](website-verglei
 
 **Q-06-Ergänzung:** [Redaktionelle Arbeitsliste (isolierte erste Stufe)](../features/canonical-editorial-quality-v2.md). Fehlende redaktionelle Angaben als Prüfaufgaben, nicht als Veröffentlichungssperre; technische Integrität und Rechte bleiben getrennt. Der Produktivumbau ist noch offen.
 
+## Split-CMS-Integration · 27. Dezember 2026
+
+Die [gemeinsame neutrale Split-Distribution](../architecture/split-distribution.md) ist eine
+konkrete Integrationsstufe. Die darunter dokumentierten bisherigen Funktionen
+bleiben kompatibel und werden erst nach bewiesener Übernahme abgelöst.
+
+- [x] Neutrales Split-Programm, Schema 1/5, frischer Instanzbuilder ohne private Daten; genau ein Inhaltsmodell in der neuen Instanz.
+- [x] Strikter Git-Dateiabgleich einschließlich expliziter Site-Adapter und regressionsgeprüfter Katalog-Manifeste; Programm-ZIP aus exakt festgelegter öffentlicher Core-Quelle mit Positivliste und geprüftem Archivmanifest.
+- [x] Isolierte Split-Tests auf Linux und Windows; Redaktion, Medien, Sicherung, Themes und OAuth/MCP mit Rollen und Widerruf.
+- [x] Heimatatlas-Template mit redaktioneller Navigation, historischer Zeitreise und belegbezogenen Übersichten.
+- [ ] Legacy-Distribution vollständig auf den Split-Core umstellen und die bisherige JSON-/MariaDB-Speicherwahl migrationssicher übertragen.
+- [ ] Split-kompatiblen, reproduzierbaren Produktions-Export und verifizierte Core-Release-/Rollback-Pakete mit einfacher Aktualisierung anbieten; derzeit frischer geprüfter Instanzaufbau und Programm-ZIP ohne Inplace-Aktualisierung.
+- [ ] Große Bestandssicherungen in eine vorhandene Instanz ausschließlich nach externer verifizierter Rücksicherung und transaktionalem Umschaltverfahren zurückspielen; privaten Betriebszustand getrennt halten.
+- [ ] Dauerhaft belastbarer Inhaltsdatenaustausch, inklusive Medien und Fassungen, ohne Benutzer-, Kontakt- oder OAuth-Daten in Programmpaketen; Zwei-Wege-Konfliktregeln und Wiederherstellung belegen.
+- [ ] Dauerhafte Weiterleitungsregeln explizit mit Status 301 modellieren, temporäre 302-Regeln nicht pauschal umwandeln; vollständige Legacy-Canonical-API und siteübergreifende Betriebsfunktionen separat abnehmen.
+- [ ] Öffentliche Übersichten mit großen Datenbeständen messen und Mehrfachabfragen von Medien, Quellen und Themen bedarfsgerecht zusammenfassen.
+- [ ] Produktivwechsel je Zielsite: Live-Identität, Datensicherung, Rechte und tatsächlich verbundene OAuth-Clients einzeln prüfen.
+
 ## Konkrete Funktionen aus dem Website-Vergleich
 
 Diese nummerierten Aufgaben sind die **Umsetzungsreihenfolge**. Der Funktionskatalog darunter bleibt die Übersicht; er ist keine zweite Aufgabenliste. Jede Funktion hat einen prüfbaren Sollzustand. Die Beispiele enthalten keine echten Kunden-, Patienten- oder Spielerdaten.

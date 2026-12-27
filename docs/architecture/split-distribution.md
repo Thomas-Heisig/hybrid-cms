@@ -55,6 +55,32 @@ Eine Core-Datei darf niemals als Site-Adapter ausgenommen werden. Veraltete
 oder doppelte Ausnahmen sowie unbekannte Dateien sind Fehler. Es gibt keine
 Wildcard-Freigaben und kein stilles Überschreiben.
 
+## Geprüftes Programm-ZIP für ein Projekt
+
+```sh
+python3 tools/build-project-program-package.py ../projekt ../programm.zip
+```
+
+Das Werkzeug liest den exakten öffentlichen `coreSourceCommit` aus dem
+versionierten Projekt-Manifest, führt die strikte Paritätsprüfung erneut aus
+und erstellt ausschließlich ein neues ZIP mit den freigegebenen `core/`-
+und neutralen `public/`-Programmdateien. Es liest die Programmblobs aus dem
+festgelegten Core-Commit, nicht die Projekt-Datenbank. SHA-256, Git-Blob-ID,
+Projektcommit und Core-Commit stehen im Manifest; die Archivdatei wird vor
+Erfolgsmeldung vollständig zurückgelesen. Ein nicht klassifizierter Pfad,
+eine Paritätsabweichung oder eine bestehende ZIP-Zieldatei blockiert die
+Erstellung.
+
+Das ZIP enthält keine Website-Inhalte, site-spezifischen Grafiken, alten
+Site-Skripte, Passwörter, OAuth-Tokens, Kontakt- oder Laufzeitdatenbanken,
+Tests oder Werkzeuge. Es ist **kein Komplettpaket einer fertigen Website**.
+Für eine neue Instanz sind zusätzlich der geprüfte Projekt-Datenstand
+(`content-data/`, gegebenenfalls geprüfter kanonischer Inhalts-Snapshot) und
+separat eingerichtete private Betriebsdaten erforderlich. Bestehende
+Instanzen werden durch die Paketerstellung niemals aktualisiert. Ein
+Einspielen setzt eine extern bestätigte Rücksicherung und einen
+ordnungsgemäßen Wartungs-/Umschaltvorgang voraus.
+
 ## Migrationsgrenze
 
 Die alten Tests bleiben aktiv. Die Split-Tests umfassen isolierte SQLite-

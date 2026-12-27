@@ -99,25 +99,29 @@ def compare(core: dict[str, str], project: dict[str, str], exceptions: dict[str,
             errors.append(f"Gesperrte Site-Datei wurde verändert: {path}")
     return errors
 
+def verify(core_repo: Path, core_commit: str, project: Path, project_commit: str) -> tuple[dict[str, str], dict[str, dict], list[str]]:
+    core = manifest(core_repo, core_commit, "split-distribution/")
+    project_files = manifest(project, project_commit)
+    exceptions = adapters(project, project_commit)
+    errors = compare(core, project_files, exceptions)
+    if any(entry["kind"] == "retired-site-code" for entry in exceptions.values()):
+        scan = subprocess.run(
+            ["git", "-C", str(core_repo), "grep", "-I", "-l", "-F", "assets/site/", core_commit,
+             "--", "core", "split-distribution/public"], capture_output=True
+        )
+        if scan.returncode != 1:
+            errors.append("Stillgelegter Site-Code ist referenziert oder die Referenzprüfung schlug fehl.")
+    return core, exceptions, errors
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", type=Path)
     parser.add_argument("--core-ref", default="HEAD")
     parser.add_argument("--project-ref", default="HEAD")
     args = parser.parse_args()
-    core_commit = resolve(ROOT, args.core_ref)
-    core = manifest(ROOT, core_commit, "split-distribution/")
-    project_commit = resolve(args.project, args.project_ref)
-    project = manifest(args.project, project_commit)
-    exceptions = adapters(args.project, project_commit)
-    errors = compare(core, project, exceptions)
-    if any(entry["kind"] == "retired-site-code" for entry in exceptions.values()):
-        scan = subprocess.run(
-            ["git", "-C", str(ROOT), "grep", "-I", "-l", "-F", "assets/site/", core_commit,
-             "--", "core", "split-distribution/public"], capture_output=True
-        )
-        if scan.returncode != 1:
-            errors.append("Stillgelegter Site-Code ist referenziert oder die Referenzprüfung schlug fehl.")
+    core, exceptions, errors = verify(
+        ROOT, resolve(ROOT, args.core_ref), args.project, resolve(args.project, args.project_ref)
+    )
     for error in errors:
         print(error)
     if errors:

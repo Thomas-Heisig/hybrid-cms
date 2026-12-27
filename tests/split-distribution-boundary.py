@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import subprocess
 import tempfile
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -16,6 +17,7 @@ def module(name, file):
 
 guard = module("guard", "check-split-distribution.py")
 builder = module("builder", "build-split-distribution.py")
+packager = module("packager", "build-project-program-package.py")
 
 def git(root, *args):
     return subprocess.check_output(["git", "-C", str(root), *args])
@@ -67,6 +69,34 @@ with tempfile.TemporaryDirectory() as work:
     assert guard.compare(a, dict(b, **{"public/new.php": "100644:" + "f" * 40}), ex)
     assert guard.compare(a, {k:v for k,v in b.items() if k != "public/index.php"}, ex)
     assert guard.compare(a, dict(b, **{"public/index.php": "100644:" + "f" * 40}), ex)
+    put(project, "release-manifest.json", json.dumps({
+        "coreVersion": None, "coreSourceRepository": packager.SOURCE, "coreSourceCommit": source,
+        "contentDataVersion": None, "schemaVersion": 5,
+    }))
+    project_head = commit(project)
+    program_zip = home / "program.zip"
+    meta = packager.package(upstream, project, project_head, program_zip)
+    assert meta["coreSourceCommit"] == source and meta["projectCommit"] == project_head
+    with zipfile.ZipFile(program_zip) as zipped:
+        files = set(zipped.namelist())
+        assert art not in files and retired not in files
+        assert not any(name.startswith(("private/", "content-data/", "tools/", "tests/")) for name in files)
+        assert set(required) <= files
+        assert "program-package-manifest.json" in files
+    try:
+        packager.package(upstream, project, project_head, program_zip)
+        raise AssertionError("Existing verified program archive overwritten")
+    except ValueError:
+        pass
+    put(project, "public/new.php", "unclassified executable")
+    bad_head = commit(project)
+    try:
+        packager.package(upstream, project, bad_head, home / "bad.zip")
+        raise AssertionError("Program package bypassed failed parity")
+    except ValueError:
+        assert not (home / "bad.zip").exists()
+    (project / "public/new.php").unlink()
+    project_head = commit(project)
     # A PHP file may not be disguised as an allowed site artwork adapter.
     allowed["adapters"].append({"path": "public/new.php", "kind": "site-artwork", "reason": "Invalid fixture"})
     put(project, guard.ADAPTER_FILE, json.dumps(allowed))
