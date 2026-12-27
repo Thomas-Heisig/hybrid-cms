@@ -626,6 +626,9 @@ body.starter :focus-visible{outline:3px solid #b47716;outline-offset:3px}
 .public-breadcrumb li+li::before{content:"›";margin-right:.55rem;color:var(--pub-line-strong)}
 .public-breadcrumb a{color:var(--pub-primary);text-decoration:none;font-weight:650}
 .public-breadcrumb a:hover{text-decoration:underline;text-underline-offset:3px}
+:where(body:not([data-public-density="compact"])) .starter-footer .public-breadcrumb{flex:1 1 100%;min-width:0;margin:0;order:-1}
+.starter-footer .public-breadcrumb ol{color:inherit;overflow-wrap:anywhere}
+.starter-footer .public-breadcrumb a{color:inherit}
 :where(body[data-public-density="compact"]) .starter-footer .public-breadcrumb{grid-column:1;grid-row:1;min-width:0;margin:0}
 :where(body[data-public-density="compact"]) .starter-footer .public-breadcrumb ol{flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;color:var(--pub-sidebar-muted)}
 :where(body[data-public-density="compact"]) .starter-footer .public-breadcrumb li+li::before{color:var(--pub-sidebar-muted)}

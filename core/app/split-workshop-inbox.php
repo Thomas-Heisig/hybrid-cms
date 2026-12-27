@@ -158,6 +158,27 @@ function splitWorkshopAttachment(mixed $upload): ?array
     return ['path' => $path, 'name' => $name, 'mime' => $mime, 'size' => $size, 'checksum' => $checksum];
 }
 
+function splitWorkshopSubmissionPolicy(array $input, string $rights, int $now): array
+{
+    $creditPreference = $input['credit_preference'] ?? 'undecided';
+    $creditName = splitWorkshopInput($input['credit_name'] ?? '', 320, 80);
+    $permission = $input['publication_permission'] ?? '0';
+    if (!in_array($creditPreference, ['named', 'anonymous', 'undecided'], true)
+        || !in_array($permission, ['0', '1'], true)
+        || ($creditPreference === 'named' && $creditName === '')
+        || ($permission === '1' && ($rights === 'unknown' || $creditPreference === 'undecided'))) {
+        throw new InvalidArgumentException('Bitte die Urhebernennung und die Nutzungsfreigabe vollständig und passend angeben.');
+    }
+    // Store the exact submission policy in its task snapshot, without changing old records.
+    return [
+        'version' => 1,
+        'credit_preference' => $creditPreference,
+        'credit_name' => $creditPreference === 'named' ? $creditName : '',
+        'publication_permission' => $permission === '1',
+        'accepted_at' => gmdate('Y-m-d\TH:i:s\Z', $now),
+    ];
+}
+
 function splitWorkshopSubmit(PDO $database, string $siteId, string $taskId, array $input, mixed $upload, int $now): void
 {
     if ($siteId !== splitSiteConfig()['site_id'] || !splitWorkshopKey($taskId) || $now < 0
@@ -173,6 +194,7 @@ function splitWorkshopSubmit(PDO $database, string $siteId, string $taskId, arra
         || ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL))) {
         throw new InvalidArgumentException('E-Mail oder Rechteangabe ist ungültig.');
     }
+    $submissionPolicy = splitWorkshopSubmissionPolicy($input, $rights, $now);
     $file = splitWorkshopAttachment($upload);
     if (($message === '' && $file === null) || ($file !== null && $source === '')) {
         throw new InvalidArgumentException('Bitte einen Hinweis oder eine Datei mit Herkunftsangabe übermitteln.');
@@ -220,7 +242,7 @@ function splitWorkshopSubmit(PDO $database, string $siteId, string $taskId, arra
                 . 'VALUES (:site, :id, :task, :task_json, :received, :name, :email, :message, :source, :rights, 0, :file_name, :file_mime, :file_size, :file_checksum)'
             )->execute([
                 'site' => $siteId, 'id' => $id, 'task' => $taskId,
-                'task_json' => json_encode($catalog['tasks'][$taskId], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+                'task_json' => json_encode(array_merge($catalog['tasks'][$taskId], ['submission_policy' => $submissionPolicy]), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
                 'received' => gmdate('Y-m-d\TH:i:s\Z', $now), 'name' => $name, 'email' => $email,
                 'message' => $message, 'source' => $source, 'rights' => $rights,
                 'file_name' => $file['name'] ?? null, 'file_mime' => $file['mime'] ?? null,

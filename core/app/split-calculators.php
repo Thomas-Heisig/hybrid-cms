@@ -74,6 +74,18 @@ function splitValidateCalculatorState(mixed $state, string $siteId): array
     return $state;
 }
 
+/** Public output exists only when enabled and at least one usable item is published. */
+function splitPublicCalculatorDefinitions(?array $state = null): array
+{
+    $state ??= splitCalculatorState();
+    if (!$state['enabled']) {
+        return [];
+    }
+    return array_values(array_filter($state['definitions'], static fn(array $item): bool =>
+        $item['status'] === 'published' && ($item['kind'] === 'calculator' || $item['rows'] !== [])
+    ));
+}
+
 function splitCalculatorRevision(array $state): string
 {
     return hash('sha256', json_encode($state, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));

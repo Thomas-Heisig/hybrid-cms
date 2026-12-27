@@ -85,7 +85,7 @@ function documentLineBlock(string $line, bool $allowToolLinks = true): array
 {
     $block = functionalDocumentBlock($line, $allowToolLinks) ?? documentImageBlock($line);
     if ($block !== null) { return $block; }
-    if (preg_match('/^(#{1,3})[ \t]+(.+)$/u', $line, $match)) {
+    if (preg_match('/^(#{1,6})[ \t]+(.+)$/u', $line, $match)) {
         $block = ['kind'=>'heading','level'=>strlen($match[1])+1,'text'=>$match[2]];
     } elseif (($list = documentListItem($line)) !== null) {
         $block = $list;
@@ -105,6 +105,7 @@ final class DocumentBlockParser
     private array $pendingLines = [];
     private ?array $codeLines = null;
     private int $heading = 0;
+    private ?int $legacyHeadingBase = null;
 
     public function __construct(private bool $allowToolLinks = true) {}
 
@@ -156,6 +157,15 @@ final class DocumentBlockParser
             $this->pendingLines[] = $block['text'];
         } elseif ($kind !== 'blank') {
             if ($kind === 'heading') {
+                // Historical imports sometimes use #### for every main section.
+                // Treat the initial deep rank as the article's base without changing existing #–### syntax.
+                if ($this->heading === 0 && $block['level'] >= 5) {
+                    $this->legacyHeadingBase = $block['level'];
+                }
+                if ($this->legacyHeadingBase !== null && $block['level'] >= $this->legacyHeadingBase) {
+                    $block['level'] = min(6, 2 + $block['level'] - $this->legacyHeadingBase);
+                }
+                $block['level'] = min(6, $block['level']);
                 $block['anchor'] = 'abschnitt-' . ++$this->heading;
             }
             $this->blocks[] = $block;

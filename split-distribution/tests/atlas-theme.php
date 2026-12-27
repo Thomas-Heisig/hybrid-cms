@@ -55,6 +55,11 @@ try {
     require_once $project . '/core/app/split-website-elements.php';
     require_once $project . '/core/app/split-atlas-chronology.php';
     require_once $project . '/core/app/split-format.php';
+    $legacy = splitRenderStructuredBody("#### 1. Einleitung\n\nAbsatz\n\n#### 2. Quellenangaben\n\n##### Vertiefung");
+    atlasExpect(str_contains($legacy, '<h2 id="abschnitt-1">1. Einleitung</h2>') && str_contains($legacy, '<h2 id="abschnitt-2">2. Quellenangaben</h2>')
+        && str_contains($legacy, '<h3 id="abschnitt-3">Vertiefung</h3>') && !str_contains($legacy, '####'),
+        'Alte Markdown-Überschriften müssen lesbar und navigierbar bleiben.');
+    atlasExpect(str_contains(splitRenderStructuredBody("```txt\n#### Literal\n```"), '#### Literal'), 'Codeblöcke müssen unverändert bleiben.');
     $coverReference = splitRenderStructuredBody('![Archivbild](media:1)', ['1' => ['atlas_cover_shown' => true]]);
     atlasExpect(str_contains($coverReference, 'href="#atlas-title-image"') && !str_contains($coverReference, '<img'),
         'Das bereits gezeigte Titelbild darf nicht nochmals als Inline-Bild erscheinen.');
@@ -282,6 +287,14 @@ try {
         && preg_match('~seite=item-3(?:&amp;|")~', $timeline[1]) === 0,
         'Konfigurierte Zeitpunkte müssen veröffentlicht und historisch datiert sein.');
     $chrono = atlasRequest($base . 'index.php?ansicht=chronik');
+    atlasExpect(preg_match('~<header class="atlas-chronicle-hero">(.+?)</header><div class="atlas-chronicle-overview">(.+?)</div><form~s', $chrono, $chronicleLayout) === 1
+        && str_contains($chronicleLayout[1], '<h1>Chronologie und Quellen</h1>')
+        && !str_contains($chronicleLayout[1], 'atlas-lane-switch')
+        && !str_contains($chronicleLayout[1], 'atlas-chronicle-stats')
+        && str_contains($chronicleLayout[2], 'atlas-lane-switch')
+        && str_contains($chronicleLayout[2], 'atlas-chronicle-stats'),
+        'Chroniktitel und Illustration müssen strukturell von Navigation, Statistik und Filtern getrennt bleiben.');
+
     atlasExpect(str_contains($chrono,'<h1>Chronologie und Quellen</h1>') && str_contains($chrono,'32 Einträge')
         && str_contains($chrono,'31 mit Datierung') && str_contains($chrono,'1 ohne Datierung')
         && str_contains($chrono,'atlas-chronicle-milestones') && str_contains($chrono,'Quellengeprüft')
@@ -428,6 +441,15 @@ try {
     atlasRequest($base . 'chronologie.php?event_year=1850',301);
     atlasExpect(str_contains(atlasRequest($base . 'index.php?ansicht=quellen'),'<h1>Quellen und Belege</h1>')
         && str_contains(atlasRequest($base . 'index.php?ansicht=sammlungen'),'<h1>Sammlungen</h1>'), 'Neue Sammlungs- oder Quellenübersicht fehlt.');
+    $sourceLanding = atlasRequest($base . 'index.php?ansicht=quellen&sprache=de');
+    foreach ([$sourceLanding, $stories, $loreDetail] as $document) {
+        atlasExpect(substr_count($document, 'aria-label="Brotkrumennavigation"') === 1
+            && preg_match('~</main><footer[^>]*><nav[^>]*aria-label="Brotkrumennavigation"~', $document) === 1,
+            'Breadcrumbs must occur once, inside the real footer.');
+    }
+    atlasExpect(substr_count($sourceLanding, 'class="atlas-catalog-hero"') === 1
+        && !str_contains($sourceLanding, 'class="atlas-illustration"'),
+        'The sources overview must not render a second decorative banner.');
     $sourceReferences = atlasRequest($base . 'index.php?ansicht=quellen&darstellung=nachweise');
     atlasExpect(str_contains($sourceReferences, '<h1>Quellenhinweise</h1>')
         && str_contains($sourceReferences, 'Zitiert · Quelle:')

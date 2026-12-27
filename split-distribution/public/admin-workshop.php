@@ -209,6 +209,20 @@ try {
             . h($entry['received_at']) . ' · ' . h($entry['name']) . ' · ' . h($entry['email']) . '</p><p>'
             . nl2br(h($entry['message']), false) . '</p><p>Herkunft: ' . nl2br(h($entry['source']), false)
             . ' · Rechte: ' . h($entry['rights']) . '</p>';
+        $policy = $task['submission_policy'] ?? null;
+        if (is_array($policy) && ($policy['version'] ?? null) === 1) {
+            $creditLabels = ['named' => 'Namensnennung', 'anonymous' => 'Keine Namensnennung gewünscht', 'undecided' => 'Noch ungeklärt'];
+            $credit = $creditLabels[$policy['credit_preference'] ?? ''] ?? 'Ungeklärt';
+            echo '<p><strong>Urhebernennung:</strong> ' . h($credit);
+            if (($policy['credit_preference'] ?? '') === 'named') {
+                echo ' – ' . h((string) ($policy['credit_name'] ?? ''));
+            }
+            echo '</p><p><strong>Nutzungsfreigabe:</strong> '
+                . (($policy['publication_permission'] ?? false) === true ? 'Ausdrücklich erteilt; Rechte und Inhalt vor Veröffentlichung prüfen.' : 'Nicht erteilt; nicht allein aufgrund der Einsendung veröffentlichen.')
+                . ' <small>Erfasst: ' . h((string) ($policy['accepted_at'] ?? '')) . '</small></p>';
+        } else {
+            echo '<p><strong>Nutzungsfreigabe:</strong> Keine ausdrückliche Nutzungsfreigabe erfasst (ältere Einsendung).</p>';
+        }
         if ($entry['file_name'] !== null) {
             echo '<p>Ungeprüfte Quarantänedatei: ' . h($entry['file_name']) . ' · '
                 . (int) $entry['file_size'] . ' Bytes. Vor dem Öffnen gesondert prüfen. '

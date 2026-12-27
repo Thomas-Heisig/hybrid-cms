@@ -34,6 +34,11 @@ function splitWorkshopCatalog(): ?array
         || !is_array($data['tasks'] ?? null) || !array_is_list($data['tasks']) || count($data['tasks']) > 1000) {
         throw new SplitRuntimeException('Der Werkstattkatalog ist ungültig.');
     }
+    $routeRegion = $data['route_region'] ?? '';
+    if (!is_string($routeRegion) || strlen($routeRegion) > 160 || !mb_check_encoding($routeRegion, 'UTF-8')
+        || preg_match('/[\x00-\x1f\x7f]/', $routeRegion)) {
+        throw new SplitRuntimeException('Die Werkstatt-Routenregion ist ungültig.');
+    }
     $tasks = [];
     foreach ($data['tasks'] as $task) {
         if (!is_array($task) || !splitWorkshopKey($task['id'] ?? null) || isset($tasks[$task['id']])) {
@@ -53,7 +58,25 @@ function splitWorkshopCatalog(): ?array
         $tasks[$task['id']] = $task;
     }
     return ['page_slug' => $data['page_slug'], 'title' => $data['title'], 'intro' => $data['intro'],
-        'tasks' => $tasks, 'revision' => hash('sha256', $bytes)];
+        'tasks' => $tasks, 'route_region' => trim($routeRegion), 'revision' => hash('sha256', $bytes)];
+}
+
+/**
+ * A search suggestion, never a geocoded or verified destination.
+ * The external planner is called only after the visitor clicks.
+ */
+function splitWorkshopRouteLinks(array $task, string $region): array
+{
+    $location = trim((string) ($task['location'] ?? ''));
+    if ($location === '') {
+        return [];
+    }
+    $query = $location . ($region !== '' && !str_contains(mb_strtolower($location), mb_strtolower($region)) ? ', ' . $region : '');
+    $encoded = rawurlencode($query);
+    return [
+        'map' => 'https://www.openstreetmap.org/search?query=' . $encoded,
+        'route' => 'https://www.google.com/maps/dir/?api=1&destination=' . $encoded,
+    ];
 }
 
 function splitWorkshopState(string $siteId): array

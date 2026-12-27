@@ -804,7 +804,7 @@ function splitHtmlStart(
             . '<noscript><p>Für die Navigation innerhalb der Vorschau ist JavaScript erforderlich.</p></noscript>');
 }
 
-function splitHtmlEnd(string $publicFooter = '', bool $admin = false, bool $guest = false): void
+function splitHtmlEnd(string $publicFooter = '', bool $admin = false, bool $guest = false, string $breadcrumb = ''): void
 {
     if ($admin) {
         echo $guest ? '</main></body></html>' : '</main></div></div></body></html>';
@@ -827,7 +827,7 @@ function splitHtmlEnd(string $publicFooter = '', bool $admin = false, bool $gues
             $footer .= '</nav>';
         }
     }
-    echo '</main><footer class="starter-footer">' . $footer . $publicFooter . '</footer></body></html>';
+    echo '</main><footer class="starter-footer">' . $breadcrumb . $footer . $publicFooter . '</footer></body></html>';
 }
 
 function splitCurrentUser(): ?array

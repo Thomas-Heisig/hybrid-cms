@@ -137,3 +137,28 @@ h2{font-size:clamp(2.8rem,4.2vw,4.4rem);margin-bottom:0}
 .topic-landing-links a span:not(.topic-landing-arrow){margin-top:4px;font-weight:400}
 .topic-landing-arrow{position:absolute;right:11px;top:11px}
 @media(max-width:650px){.topic-landing-grid,.topic-landing-links ul{grid-template-columns:minmax(0,1fr)}.topic-landing-intro{grid-template-columns:36px minmax(0,1fr);gap:10px}.topic-landing-symbol{width:36px;height:36px}}
+
+/* Workshop visitor guide and route cards, also usable independently of the selected theme. */
+.split-public .workshop-guide{margin:1rem 0 1.5rem;padding:1rem;border:1px solid var(--pub-line,#b7b7ad);background:var(--pub-surface,#fafafa);border-radius:.35rem}
+.split-public .workshop-guide h2{margin:0 0 .75rem;font-size:1.35rem}
+.split-public .workshop-guide-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;margin:0 0 1rem;padding-left:1.4rem}
+.split-public .workshop-guide-steps li span{display:block;font-size:.88rem;margin:.25rem 0 0}
+.split-public .workshop-guide details summary{cursor:pointer;font-weight:700;text-decoration:underline}
+.split-public .workshop-route summary{justify-content:space-between;gap:.75rem}
+.split-public .workshop-route-note{border-left:3px solid var(--pub-primary,#315546);padding:.5rem .8rem}
+.split-public .workshop-stations{padding-left:1.6rem;list-style:decimal}
+.split-public .workshop-station{margin:.35rem 0;padding:.65rem;border:1px solid var(--pub-line,#b7b7ad);border-radius:.25rem;background:var(--pub-surface,#fff)}
+.split-public .workshop-station h3{margin:0 0 .3rem;font-size:1rem}
+.split-public .workshop-station p{margin:0 0 .5rem;font-size:.85rem}
+.split-public .workshop-route-actions{display:flex;flex-wrap:wrap;gap:.45rem;margin:.5rem 0}
+.split-public .workshop-route-actions .workshop-route-link{display:inline-flex;padding:.4rem .65rem;border:1px solid var(--pub-line-strong,#666);border-radius:.25rem;color:var(--pub-primary,#315546);font-weight:600;text-decoration:none}
+.split-public .workshop-route-actions .workshop-route-link:focus-visible,.split-public .workshop-route-actions .workshop-route-link:hover{background:var(--pub-primary-soft,#e9efe9);text-decoration:underline}
+.split-public .workshop-location-hint{display:block;margin:.25rem 0;color:var(--pub-muted,#555)}
+.split-public .workshop-rights{display:grid;gap:.7rem;min-width:0;padding:.8rem;border:1px solid var(--pub-line,#aaa)}
+.split-public .workshop-rights legend{font-weight:700}
+.split-public .workshop-contribution .workshop-consent{display:flex;align-items:flex-start;gap:.65rem}
+.split-public .workshop-contribution .workshop-consent input{flex:0 0 auto;width:auto;min-width:1rem;margin-top:.2rem}
+@media(max-width:760px){.split-public .workshop-guide-steps{grid-template-columns:1fr;gap:.45rem}}
+
+.split-public .workshop-page .workshop-search button{display:inline-block}
+.split-public .workshop-pagination{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.45rem;margin-top:.7rem;font-size:.88rem}

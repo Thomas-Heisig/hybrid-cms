@@ -10,13 +10,12 @@ try {
     $site = splitSiteInstance();
     splitSecurityHeaders();
     $state = splitCalculatorState();
+    $items = splitPublicCalculatorDefinitions($state);
     $id = $_GET['id'] ?? null;
-    if (!$state['enabled'] || ($id !== null && (!is_string($id) || strlen($id) > 80))) {
+    if ($items === [] || ($id !== null && (!is_string($id) || strlen($id) > 80))) {
         http_response_code(404);
         exit('Nicht verfügbar.');
     }
-    $items = array_values(array_filter($state['definitions'],
-        static fn(array $item): bool => $item['status'] === 'published'));
     $selected = null;
     foreach ($items as $item) {
         if ($item['id'] === $id) {
@@ -57,10 +56,7 @@ try {
     }
     splitHtmlStart($site, $selected['title'] ?? 'Rechner und Tabellen');
     if ($selected === null) {
-        echo '<h1>Rechner und Tabellen</h1>';
-        if ($items === []) {
-            echo '<p>Noch keine Rechner oder Tabellen veröffentlicht.</p>';
-        }
+        echo '<h1>Rechner und Tabellen</h1><p>Praktische Hilfen zum Recherchieren, Vergleichen und Planen.</p>';
         echo '<ul>';
         foreach ($items as $item) {
             echo '<li><a href="calculator.php?id=' . rawurlencode($item['id']) . '">'

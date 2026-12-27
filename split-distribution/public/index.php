@@ -86,7 +86,6 @@ try {
     $themePreview = splitThemePreview();
     $themeId = $themePreview['id'] ?? splitThemeSelection();
     $themeSettings = $themeId === null ? null : splitThemeEffectiveSettings($themeId);
-    $atlasSettings = $themeId === 'heimatatlas' ? splitThemeEffectiveSettings('heimatatlas') : null;
     $languageSettings = $themeSettings;
     $pages = splitPublishedPages(language: $language);
     if ($languageSettings !== null && !$explicitLanguage && $slug === null
@@ -166,7 +165,7 @@ try {
         echo '<a href="index.php?ansicht=' . $overview . $languageQuery . '"'
             . ($view === $overview ? ' aria-current="page"' : '') . '>' . h($label) . '</a>';
     }
-    if (splitCalculatorState()['enabled']) {
+    if (splitPublicCalculatorDefinitions() !== []) {
         echo ' · <a href="calculator.php">Rechner und Tabellen</a>';
     }
     echo '</nav>';
@@ -184,13 +183,9 @@ try {
             . '<input id="content-language" name="sprache" value="' . h($language ?? '') . '" '
             . 'pattern="[a-z]{2}(-[A-Z]{2})?" maxlength="5"> <button>Filtern</button></form>';
     }
-    if ($themeId === 'heimatatlas' && (($view !== null && !in_array($view, ['orte', 'chronik', 'themen', 'beitraege', 'sagen', 'alle', 'sammlungen'], true)))
-        && !in_array($atlasSettings['landscape_art'] ?? '', ['', 'none'], true)) {
-        echo '<div class="atlas-illustration" aria-hidden="true"></div>';
-    }
-    if ($themeId === 'heimatatlas' && $view !== null && !$invalidAtlasOverview) {
-        echo splitAtlasOverviewBreadcrumb($view, $languageQuery);
-    }
+    // Each overview already provides its own hero; never add a second decorative banner.
+    $breadcrumb = $themeId === 'heimatatlas' && $view !== null && !$invalidAtlasOverview
+        ? splitAtlasOverviewBreadcrumb($view, $languageQuery) : '';
     if ($invalidAtlasOverview) {
         echo '<h1>Ungültige Übersicht</h1><p>Bitte Suchbegriff und Filter prüfen.</p>';
     } elseif ($themeId === 'heimatatlas' && $view === 'orte') {
@@ -219,10 +214,14 @@ try {
         echo '<h1>Chronik</h1>';
         splitRenderTypeListing($events, true);
     } elseif (is_array($page)) {
+        if ($themeId === 'heimatatlas') {
+            $breadcrumb = '<nav class="atlas-breadcrumb" aria-label="Brotkrumennavigation">'
+                . '<a href="' . splitAtlasHomeHref($languageQuery) . '">Startseite</a> / '
+                . splitAtlasBreadcrumb($page, $pages, $languageQuery) . '</nav>';
+        }
         echo '<article' . ($themeId === 'heimatatlas' ? ' class="atlas-article"' : '')
             . ' lang="' . h($page['language']) . '" dir="auto">'
-            . ($themeId === 'heimatatlas' ? '<nav class="atlas-breadcrumb" aria-label="Brotkrumennavigation">'
-                . '<a href="' . splitAtlasHomeHref($languageQuery) . '">Startseite</a> / ' . splitAtlasBreadcrumb($page, $pages, $languageQuery) . '</nav>' . splitAtlasStartReading($page) . '<header class="atlas-article-header"><p class="atlas-eyebrow">'
+            . ($themeId === 'heimatatlas' ? splitAtlasStartReading($page) . '<header class="atlas-article-header"><p class="atlas-eyebrow">'
                 . h(splitAtlasEditorialLabel($page, $pages)) . '</p>' : '')
             . '<h1>' . h($page['title']) . '</h1>';
         if ($themeId === 'heimatatlas' && $page['role_key'] === 'chronology' && $page['event_date'] !== '') {
@@ -456,11 +455,11 @@ try {
             . h(http_build_query(['typ' => splitPublicOverviewTypes()[$view], 'sprache' => $language ?? ''], '', '&', PHP_QUERY_RFC3986))
             . '">Übersicht bearbeiten</a> <small>(Redaktion)</small></p>';
     }
-    if ($themeId === 'heimatatlas' && splitCalculatorState()['enabled'] && !in_array('calculator.php', $footerHrefs, true)) {
+    if ($themeId === 'heimatatlas' && splitPublicCalculatorDefinitions() !== [] && !in_array('calculator.php', $footerHrefs, true)) {
         $atlasFooterExtras[] = '<a href="calculator.php">Rechner und Tabellen</a>';
     }
     $extraNav = $atlasFooterExtras === [] ? '' : '<nav aria-label="Weitere Angebote">' . implode('', $atlasFooterExtras) . '</nav>';
-    splitHtmlEnd($extraNav . splitPluginSlot($plugins, 'public.footer.note'));
+    splitHtmlEnd($extraNav . splitPluginSlot($plugins, 'public.footer.note'), breadcrumb: $breadcrumb);
 } catch (Throwable $error) {
     splitHttpError($error);
 }
@@ -980,7 +979,7 @@ function splitRenderAtlasRelated(array $page, array $pages, string $languageQuer
             : splitAtlasCardPlaceholder(html_entity_decode($url, ENT_QUOTES, 'UTF-8'));
         echo '<div class="atlas-related-card-copy"><p class="atlas-eyebrow">' . h(splitAtlasEditorialLabel($item, $pages))
             . '</p><h3><a href="' . $url . '">' . h($item['title']) . '<span aria-hidden="true" class="atlas-card-arrow"> →</span></a></h3>';
-        if ($item['summary'] !== '') {
+        if (is_string($item['summary']) && $item['summary'] !== '') {
             echo '<p>' . h(mb_strimwidth($item['summary'], 0, 220, '.', 'UTF-8')) . '</p>';
         }
         echo '</div></article></li>';

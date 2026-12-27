@@ -50,9 +50,11 @@ try {
         $title = is_string($media['title']) && $media['title'] !== '' ? $media['title'] : 'Bild';
         $mediaUrl = 'media.php?id=' . rawurlencode($mediaId) . '&file=' . rawurlencode($fileId);
         splitHtmlStart($site, $title);
-        echo '<nav class="public-breadcrumb" aria-label="Brotkrumennavigation"><ol>'
+        $breadcrumb = '<nav class="public-breadcrumb" aria-label="Brotkrumennavigation"><ol>'
+            . '<li><a href="index.php">Startseite</a></li>'
             . '<li><a href="bilderbibliothek.php">Bild- und Medienarchiv</a></li><li aria-current="page">'
-            . h($title) . '</li></ol></nav><article class="atlas-media-detail"><h1>' . h($title) . '</h1>';
+            . h($title) . '</li></ol></nav>';
+        echo '<article class="atlas-media-detail"><h1>' . h($title) . '</h1>';
         if (isset($media['mime_type'])) {
             $player = match ($media['mime_type']) {
                 'audio/mpeg' => '<audio controls preload="none" src="' . h($mediaUrl) . '">'
@@ -103,7 +105,7 @@ try {
             echo '<li><a href="index.php?seite=' . rawurlencode($slug) . '">' . h($sourceTitle) . '</a></li>';
         }
         echo '</ul></section></article>';
-        splitHtmlEnd();
+        splitHtmlEnd(breadcrumb: $breadcrumb);
         exit;
     }
     $search = trim($search);

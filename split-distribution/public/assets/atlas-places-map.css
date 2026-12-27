@@ -1,0 +1,29 @@
+.design-heimatatlas .atlas-places-map .atlas-map-controls{display:flex;flex-wrap:wrap;gap:.45rem 1rem;padding:.65rem .8rem;border-bottom:1px solid var(--pub-line);font-size:.86rem}
+.design-heimatatlas .atlas-map-controls label{display:flex;align-items:center;gap:.3rem;cursor:pointer}
+.design-heimatatlas .atlas-map-legend{display:flex;flex-wrap:wrap;gap:.5rem 1rem;padding:.4rem .8rem;background:var(--pub-surface);font-size:.84rem}
+.design-heimatatlas .atlas-map-legend span{display:inline-flex;align-items:center;gap:.35rem}
+.design-heimatatlas .atlas-map-key{display:inline-block;width:.8rem;height:.8rem;border:1px solid #fff;outline:1px solid #545b42;background:#31563a}
+.design-heimatatlas .atlas-map-key-verified{border-radius:50%}
+.design-heimatatlas .atlas-map-key-landmark{background:#31563a;border-radius:2px}
+.design-heimatatlas .atlas-map-key-tentative{transform:rotate(45deg);background:#b16b28;border-color:#fff;outline-color:#a1551c}
+.design-heimatatlas .atlas-places-map svg[data-atlas-map]{display:block;width:100%;height:auto;max-height:40rem;min-height:12rem;background:#e7e5d6}
+.design-heimatatlas .atlas-map-regions path{fill:#4c754b26;stroke:#375d41;stroke-width:1.75;stroke-dasharray:6 3;pointer-events:none}
+.design-heimatatlas .atlas-map-regions .atlas-map-region-label{font:700 14px Georgia,serif;letter-spacing:1px;fill:#173c26;paint-order:stroke;stroke:#fff;stroke-width:3px}
+.design-heimatatlas .atlas-map-points .atlas-map-marker{fill:#31563a;stroke:#fff;stroke-width:1.8}
+.design-heimatatlas .atlas-map-tentative .atlas-map-marker{fill:#b16b28;stroke:#fff;stroke-width:1.5;stroke-dasharray:2 1}
+.design-heimatatlas .atlas-map-points a:hover .atlas-map-marker,.design-heimatatlas .atlas-map-points a:focus .atlas-map-marker{fill:#793e24;stroke:#fff;stroke-width:3}
+.design-heimatatlas .atlas-map-point-label,.design-heimatatlas .atlas-map-street-labels text{font:600 10px system-ui,sans-serif;fill:#183b28;paint-order:stroke;stroke:#fff;stroke-width:2.4px;stroke-linejoin:round;pointer-events:none}
+.design-heimatatlas .atlas-map-street-labels text{font-size:9px;fill:#444}
+.design-heimatatlas .atlas-map-tools{display:flex;flex-wrap:wrap;gap:.25rem;padding:.35rem .8rem;background:var(--pub-surface)}
+.design-heimatatlas .atlas-map-tools[hidden]{display:none}
+.design-heimatatlas .atlas-map-tools button{min-width:2rem;padding:.25rem .45rem;font-size:.85rem}
+.design-heimatatlas .atlas-map-hint,.design-heimatatlas .atlas-map-attribution,.design-heimatatlas .atlas-map-index{margin:0;padding:.45rem .8rem;font-size:.8rem;border-top:1px solid var(--pub-line)}
+.design-heimatatlas .atlas-map-index ul{columns:2;max-height:16rem;overflow:auto;padding-left:1.3rem}
+.design-heimatatlas .atlas-map-index li{break-inside:avoid}
+.design-heimatatlas .atlas-places-map:has([data-atlas-layer=verified]:not(:checked)) [data-map-layer=verified],
+.design-heimatatlas .atlas-places-map:has([data-atlas-layer=tentative]:not(:checked)) [data-map-layer=tentative],
+.design-heimatatlas .atlas-places-map:has([data-atlas-layer=regions]:not(:checked)) [data-map-layer=regions],
+.design-heimatatlas .atlas-places-map:has([data-atlas-layer=base]:not(:checked)) [data-map-layer=base],
+.design-heimatatlas .atlas-places-map:has([data-atlas-layer=streets]:not(:checked)) [data-map-layer=streets]{display:none}
+.design-heimatatlas .atlas-places-map [data-map-layer][hidden]{display:none}
+@media (max-width:600px){.design-heimatatlas .atlas-map-index ul{columns:1}.design-heimatatlas .atlas-map-controls{gap:.35rem}.design-heimatatlas .atlas-map-legend{gap:.35rem}.design-heimatatlas .atlas-map-tools button{min-width:2.75rem;min-height:2.75rem}}
