@@ -34,13 +34,14 @@ html[data-reader-contrast="high"] body.split-public{
   --cream:#fff!important;--ink:#111!important;--green:#002b80!important;--muted:#333!important;--line:#555!important;
   background:#fff!important;color:#111!important;
 }
-html[data-reader-contrast="high"] body.split-public :is(.header,.starter-main,.starter-footer,.reader-fields,.content-list article,.public-card,.atlas-card,.atlas-context-card,.atlas-reading-body,.atlas-reading-context,.atlas-listing-results article,.atlas-hero-copy,.workshop-hero,.workshop-detail,.workshop-sidebar){
+html[data-reader-contrast="high"] body.split-public :is(.header,.starter-main,.starter-footer,.reader-fields,.content-list article,.public-card,.atlas-card,.atlas-context-card,.atlas-reading-body,.atlas-reading-context,.atlas-listing-results article,.atlas-hero-copy,.editorial-hero,.editorial-hero-copy,.editorial-hero-art,.editorial-art-caption,.editorial-hero-art figcaption,.workshop-hero,.workshop-detail,.workshop-sidebar){
   background-color:#fff!important;color:#111!important;border-color:#555!important;
 }
 html[data-reader-contrast="high"] body.split-public :is(h1,h2,h3,h4,h5,h6,p,figcaption,small,label,summary,.eyebrow){color:#111!important}
-html[data-reader-contrast="high"] body.split-public a:not(.brand):not(.atlas-button):not(.public-button):not([aria-current="page"]){color:#002b80!important;text-decoration:underline!important;text-underline-offset:.18em}
-html[data-reader-contrast="high"] body.split-public :is(button,.atlas-button,.public-button,.header a[aria-current="page"]){background:#002b80!important;color:#fff!important}
+html[data-reader-contrast="high"] body.split-public a:not(.brand):not(.atlas-button):not(.public-button):not(.editorial-button):not([aria-current="page"]){color:#002b80!important;text-decoration:underline!important;text-underline-offset:.18em}
+html[data-reader-contrast="high"] body.split-public :is(button,.atlas-button,.public-button,.editorial-button,.header a[aria-current="page"]){background:#002b80!important;color:#fff!important}
 html[data-reader-contrast="high"] body.split-public :is(input,textarea,select){background:#fff!important;color:#111!important;border-color:#111!important}
 html[data-reader-contrast="high"] body.split-public :is(a,button,input,textarea,select,summary):focus-visible{outline:3px solid #000!important;outline-offset:3px;box-shadow:0 0 0 2px #fff}
+html[data-reader-contrast="high"] body.split-public :is(.editorial-art-text,.editorial-art-caption){color:#111!important}
 @media(forced-colors:active){.reader-preferences :is(summary,select,button):focus-visible{outline-color:Highlight!important;box-shadow:none}}
 @media print{.reader-preferences{display:none!important}}
