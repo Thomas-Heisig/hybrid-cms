@@ -20,7 +20,7 @@ function splitReleaseTextReport(
     }
     require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-format.php';
     $findings = $report->findings;
-    foreach (documentBlocks(splitPlainBody($bodyJson, 200000), false) as $index => $block) {
+    foreach (splitDocumentBlocks(splitPlainBody($bodyJson, 200000), false) as $index => $block) {
         if ($block['kind'] === 'invalid-functional-block') {
             $findings[] = new \HybridCms\Accessibility\Finding(
                 \HybridCms\Accessibility\Severity::error,

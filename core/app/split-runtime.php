@@ -610,16 +610,19 @@ function splitInlineLegacyMedia(
     }
     require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-format.php';
     $referenced = [];
+    $nativeReferenced = [];
     $localPaths = [];
-    foreach (documentBlocks($text, false) as $block) {
-        if ($block['kind'] === 'media-image') {
+    foreach (splitDocumentBlocks($text, false) as $block) {
+        if ($block['kind'] === 'media-image' && is_string($block['media_id'])) {
+            $nativeReferenced[$block['media_id']] = true;
+        } elseif ($block['kind'] === 'media-image') {
             $referenced[(string) $block['media_id']] = true;
         } elseif ($block['kind'] === 'image'
             && preg_match('~\Aassets/images/[a-zA-Z0-9][a-zA-Z0-9._-]{0,199}\z~D', $block['src']) === 1) {
             $localPaths[$block['src']] = true;
         }
     }
-    if ($referenced === [] && $localPaths === []) {
+    if ($referenced === [] && $nativeReferenced === [] && $localPaths === []) {
         return [];
     }
     $available = [];
@@ -634,6 +637,13 @@ function splitInlineLegacyMedia(
         $available[$id] = $media;
     }
     $result = [];
+    // The available list is the current revision's attached, rights-cleared public projection.
+    // Native IDs are never used to query or reveal an unrelated asset.
+    foreach (array_keys($nativeReferenced) as $id) {
+        if (isset($available[$id])) {
+            $result[$id] = $available[$id];
+        }
+    }
     foreach (array_chunk(array_keys($referenced), 250) as $ids) {
         $placeholders = implode(', ', array_fill(0, count($ids), '?'));
         $query = $database->prepare(
@@ -673,7 +683,7 @@ function splitInlineGalleryItems(string $bodyJson, string $format, array $inline
     }
     require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-format.php';
     $items = [];
-    foreach (documentBlocks(splitPlainBody($bodyJson, 200000), false) as $block) {
+    foreach (splitDocumentBlocks(splitPlainBody($bodyJson, 200000), false) as $block) {
         if ($block['kind'] === 'media-image' && !$block['decorative']) {
             $media = $inlineMedia[(string) $block['media_id']] ?? null;
         } elseif ($block['kind'] === 'image' && $block['purpose'] !== 'decorative') {
@@ -682,7 +692,7 @@ function splitInlineGalleryItems(string $bodyJson, string $format, array $inline
             continue;
         }
         if (is_array($media)) {
-            $items[] = $media;
+            $items[] = splitNativeMediaAlt($media, $block);
         }
     }
     return $items;

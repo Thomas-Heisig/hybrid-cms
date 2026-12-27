@@ -845,9 +845,49 @@ try {
         'Upload-Datei oder unabhängige Metadaten fehlen.');
     [, $headers] = $http('/media.php?id=' . $uploadedId . '&file=' . $uploadedFile);
     mediaExpect(str_contains($headers[0], '404'), 'Ein ungeprüfter Upload war öffentlich erreichbar.');
+    // A native upload has no legacy numeric mapping; direct references still use the same release gate.
+    $nativeUsage = bin2hex(random_bytes(16));
+    $nativeBody = "Text vor dem nativen Bild.\n\n![Kontextbeschreibung](media:" . $uploadedId . ")\n\nText danach.";
+    $contentDb = new PDO('sqlite:' . $root . '/private/state/content.sqlite');
+    $contentDb->prepare('UPDATE content_versions SET body_format = ?, body_json = ? WHERE version_id = ?')
+        ->execute(['structured', json_encode($nativeBody, JSON_THROW_ON_ERROR), $versionId]);
+    $contentDb->prepare('INSERT INTO content_media_usages (site_id, usage_id, media_id, content_id, version_id, sort_order) VALUES (?,?,?,?,?,?)')
+        ->execute(['test-site', $nativeUsage, $uploadedId, $contentId, $versionId, 1]);
+    $contentDb = null;
+    [$nativePage, $nativeHeaders] = $http('/index.php?seite=testseite');
+    [$nativeGallery] = $http('/gallery.php?seite=testseite');
+    mediaExpect(str_contains($nativeHeaders[0], '200') && str_contains($nativePage, 'Bildverweis noch nicht freigegeben.')
+        && !str_contains($nativePage, 'media.php?id=' . $uploadedId)
+        && !str_contains($nativeGallery, 'media.php?id=' . $uploadedId),
+        'Verknüpfter, aber ungeprüfter nativer Bildverweis erschien öffentlich.');
+
     [, $headers] = mediaRequest($port, '', 'testadmin', 'POST',
         'csrf=test-csrf-token&media_id=' . $uploadedId . '&rights_status=approved&expected_status=unverified');
     mediaExpect(str_contains($headers[0], '303'), 'Die Upload-Rechte konnten nicht geprüft werden.');
+    [$nativePage, $nativeHeaders] = $http('/index.php?seite=testseite');
+    [$nativeGallery, $nativeGalleryHeaders] = $http('/gallery.php?seite=testseite');
+    $nativeUrl = 'media.php?id=' . $uploadedId . '&amp;file=' . $uploadedFile;
+    mediaExpect(str_contains($nativeHeaders[0], '200') && str_contains($nativeGalleryHeaders[0], '200')
+        && substr_count($nativePage, $nativeUrl) === 1 && substr_count($nativeGallery, $nativeUrl) === 1
+        && str_contains($nativePage, 'alt="Kontextbeschreibung"') && str_contains($nativeGallery, 'alt="Kontextbeschreibung"')
+        && strpos($nativePage, 'Text vor dem nativen Bild.') < strpos($nativePage, $nativeUrl)
+        && strpos($nativePage, $nativeUrl) < strpos($nativePage, 'Text danach.'),
+        'Freigegebener nativer Upload fehlt an der richtigen Textposition oder in der Galerie.');
+    $contentDb = new PDO('sqlite:' . $root . '/private/state/content.sqlite');
+    $contentDb->prepare('DELETE FROM content_media_usages WHERE site_id = ? AND usage_id = ?')
+        ->execute(['test-site', $nativeUsage]);
+    $contentDb = null;
+    [$nativePage] = $http('/index.php?seite=testseite');
+    [$nativeGallery] = $http('/gallery.php?seite=testseite');
+    mediaExpect(str_contains($nativePage, 'Bildverweis noch nicht freigegeben.')
+        && !str_contains($nativePage, 'media.php?id=' . $uploadedId)
+        && !str_contains($nativeGallery, 'media.php?id=' . $uploadedId),
+        'Freigegebenes, aber nicht verknüpftes natives Medium erschien öffentlich.');
+    $contentDb = new PDO('sqlite:' . $root . '/private/state/content.sqlite');
+    $contentDb->prepare('UPDATE content_versions SET body_format = ?, body_json = ? WHERE version_id = ?')
+        ->execute(['plain', '""', $versionId]);
+    $contentDb = null;
+
     [$body, $headers] = mediaRequest($port, '?q=neues-bild.png', 'testadmin');
     mediaExpect(str_contains($headers[0], '200')
         && preg_match('/name="expected_revision" value="([a-f0-9]{64})"/', (string) $body, $uploadRevision) === 1,

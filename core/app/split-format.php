@@ -24,10 +24,51 @@ function splitRenderInline(string $text): string
     }, $parts));
 }
 
+/**
+ * Split instances use immutable native media IDs in addition to legacy numeric references.
+ * Reinterpret only complete image blocks that the classic grammar classified as invalid.
+ * All other document syntax, especially fenced code and classic rendering, stays unchanged.
+ */
+function splitDocumentBlocks(string $text, bool $allowToolLinks = false): array
+{
+    return array_map(static function (array $block): array {
+        if ($block['kind'] !== 'invalid-image') {
+            return $block;
+        }
+        $line = $block['text'];
+        if (preg_match('~\A!\[([^\]\r\n]{0,400})\]\(media:([a-fA-F0-9]{32})\)\z~uD', $line, $match) === 1) {
+            return [
+                'kind' => 'media-image',
+                'media_id' => strtolower($match[2]),
+                'decorative' => false,
+                'alt' => $match[1],
+            ];
+        }
+        if (preg_match('~\A!\{decorative\}\(media:([a-fA-F0-9]{32})\)\z~D', $line, $match) === 1) {
+            return [
+                'kind' => 'media-image',
+                'media_id' => strtolower($match[1]),
+                'decorative' => true,
+                'alt' => '',
+            ];
+        }
+        return $block;
+    }, documentBlocks($text, $allowToolLinks));
+}
+
+/** Contextual alt text in a native image block is escaped by the ordinary media renderer. */
+function splitNativeMediaAlt(array $media, array $block): array
+{
+    if (is_string($block['media_id'] ?? null) && is_string($block['alt'] ?? null) && trim($block['alt']) !== '') {
+        $media['alt_text'] = $block['alt'];
+    }
+    return $media;
+}
+
 function splitRenderStructuredBody(string $text, array $inlineMedia = []): string
 {
     $html = '';
-    foreach (documentBlocks($text, false) as $block) {
+    foreach (splitDocumentBlocks($text, false) as $block) {
         switch ($block['kind']) {
             case 'heading':
                 $tag = 'h' . $block['level'];
@@ -66,7 +107,7 @@ function splitRenderStructuredBody(string $text, array $inlineMedia = []): strin
                     break;
                 }
                 $html .= is_array($media)
-                    ? splitRenderPublicMedia($media, $media['inline_url'], $block['decorative'], readingImage: ($media['atlas_reading_image'] ?? false))
+                    ? splitRenderPublicMedia(splitNativeMediaAlt($media, $block), $media['inline_url'], $block['decorative'], readingImage: ($media['atlas_reading_image'] ?? false))
                     : '<p>Bildverweis noch nicht freigegeben.</p>';
                 break;
             case 'functional-block':
