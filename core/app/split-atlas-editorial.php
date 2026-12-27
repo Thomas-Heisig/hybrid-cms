@@ -129,3 +129,38 @@ function splitAtlasStartReading(array $page): string
     return '<div class="atlas-reading-grid' . ($toc === '' ? ' atlas-reading-no-toc' : '') . '">'
         . $toc . '<div class="atlas-reading-body">';
 }
+
+/** A short visual selection is derived from the author's existing dated chronology list. */
+function splitAtlasArticleTimeline(array $page, array $pages = []): string
+{
+    if ($page['body_format'] !== 'structured' || splitAtlasIsLore($page, $pages)) {
+        return '';
+    }
+    $inChronology = false;
+    $anchor = '';
+    $entries = [];
+    foreach (documentBlocks(splitPlainBody($page['body_json'], 200000), false) as $block) {
+        if ($block['kind'] === 'heading') {
+            if ($inChronology) { break; }
+            $inChronology = preg_match('/^Chronologie(?:\s|$)/iu', $block['text']) === 1;
+            if ($inChronology) { $anchor = $block['anchor']; }
+        } elseif ($inChronology && in_array($block['kind'], ['ul','ol'], true)) {
+            foreach ($block['items'] as $entry) {
+                if (preg_match('/\A((?:\d{1,2}\.\d{1,2}\.\d{4}|\d{4}|um \d{4}))\s+—\s+(.+)\z/u', $entry, $m) === 1) {
+                    $entries[] = [$m[1], $m[2]];
+                }
+            }
+        }
+    }
+    if (count($entries) < 2) { return ''; }
+    $count = min(4, count($entries));
+    $html = '<section class="atlas-reading-milestones" aria-label="Chronologieauswahl"><div><h2>Chronologie <i>(Auswahl)</i></h2>'
+        . '<a href="#' . h($anchor) . '">Alle Datierungen und Einordnung ansehen</a></div><ol class="atlas-related-timeline">';
+    for ($i = 0; $i < $count; $i++) {
+        $index = (int) round($i * (count($entries) - 1) / ($count - 1));
+        [$date, $text] = $entries[$index];
+        $html .= '<li><a href="#' . h($anchor) . '"><strong>' . h($date) . '</strong><span>'
+            . h(mb_strimwidth($text, 0, 100, '…', 'UTF-8')) . '</span></a></li>';
+    }
+    return $html . '</ol><small>Datierungen aus dem Beitrag; Belegstand und Unsicherheiten stehen im vollständigen Text.</small></section>';
+}

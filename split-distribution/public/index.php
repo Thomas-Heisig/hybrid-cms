@@ -259,6 +259,7 @@ try {
             } else {
                 echo '<figure class="atlas-reading-placeholder"><div aria-hidden="true">▧</div><figcaption>Kein freigegebenes Titelbild hinterlegt</figcaption></figure>';
             }
+            echo splitAtlasArticleTimeline($page, $pages);
         }
         foreach ($page['public_media'] as $media) {
             if ($media['media_id'] !== $coverId && !isset($inlineIds[$media['media_id']])) {

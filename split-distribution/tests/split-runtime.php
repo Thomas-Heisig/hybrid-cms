@@ -3307,6 +3307,8 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
             'Das abgewählte Bühnenbild wird nicht berücksichtigt.');
         expect(str_contains($atlasStyle, '--atlas-landscape-image: url("theme-asset.php?name=site-image.png")'),
             'Das konfigurierte Website-Bild wird nicht im Theme verwendet.');
+        expect(str_contains($atlasStyle, 'width: 100%; max-width: none'),
+            'Die breite Heimatatlas-Variante begrenzt die Fensterbreite erneut.');
         $siteImage = file_get_contents('http://127.0.0.1:' . $port . '/theme-asset.php?name=site-image.png',
             false, stream_context_create($publicOptions));
         expect(is_string($siteImage) && str_starts_with($siteImage, "\x89PNG\r\n\x1a\n")
