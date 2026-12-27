@@ -935,3 +935,17 @@ body.starter.design-heimatatlas .starter-main:has(.workshop-page){
 .design-heimatatlas .atlas-places-list-mode{grid-template-columns:minmax(0,1fr);gap:.65rem;}
 .design-heimatatlas .atlas-places-list-mode .atlas-places-filters fieldset{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.35rem .85rem;}
 .design-heimatatlas .atlas-places-list-mode .atlas-places-filters fieldset>p{grid-column:1/-1;margin:.25rem 0;}
+
+/* The text leads; documentary images retain their complete original proportions. */
+.design-heimatatlas .atlas-reading-body figure.atlas-reading-image,.design-heimatatlas .atlas-reading-cover figure.atlas-reading-image{width:min(100%,36rem);margin:1rem auto;background:transparent;border:0;text-align:center;}
+.design-heimatatlas .atlas-reading-body .atlas-reading-image img,.design-heimatatlas .atlas-reading-cover .atlas-reading-image img{display:block;width:auto;max-width:100%;height:auto;max-height:clamp(12rem,30vh,19rem);object-fit:contain;background:none;margin:auto;}
+.design-heimatatlas .atlas-image-zoom{display:block;cursor:zoom-in;text-align:center;}
+.design-heimatatlas .atlas-image-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:.3rem;font:.8rem/1.5 system-ui,sans-serif;padding:.35rem 0;}
+.design-heimatatlas .atlas-related-card img{display:block;width:auto;max-width:100%;height:auto;max-height:8rem;object-fit:contain;margin:.4rem auto;}
+.design-heimatatlas .atlas-related-card figure{min-height:0;text-align:center;}
+
+.design-heimatatlas .website-nav-item{display:flex;align-items:center;position:relative;gap:.12rem;}
+.design-heimatatlas .website-nav-item>.website-nav-group{position:static;}
+.design-heimatatlas .website-nav-item>.website-nav-group>summary{min-width:2rem;padding:.45rem;cursor:pointer;}
+.design-heimatatlas .website-nav-item>.website-nav-group>div{left:0;top:100%;}
+@media(max-width:900px){.design-heimatatlas .atlas-mobile-menu .website-nav-item{display:flex;flex-wrap:wrap;justify-content:space-between;}.design-heimatatlas .atlas-mobile-menu .website-nav-item>.website-nav-group{position:relative;}.design-heimatatlas .atlas-mobile-menu .website-nav-item>.website-nav-group>div{position:static;}}

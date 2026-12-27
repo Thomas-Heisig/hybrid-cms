@@ -268,7 +268,7 @@ try {
         'route:legends' => 'Sagen und Märchen', 'route:posts' => 'Geschichten', 'route:latest-posts' => 'Neueste Beiträge',
         'route:all-posts' => 'Alle Beiträge', 'route:journeys' => 'Themenreisen',
         'route:sources' => 'Quellenhinweise', 'route:source-references' => 'Quellenhinweise',
-        'route:collections' => 'Bibliothek', 'route:places-map' => 'Karte',
+        'route:collections' => 'Bibliothek', 'route:places-map' => 'Karte', 'route:places-list' => 'Orte als Liste',
         'route:chronology-index' => 'Chronologie', 'route:chronology-events' => 'Ereignisse und Überlieferungen',
         'route:all-content' => 'Alle Inhalte'];
     $mediaTargets = [];

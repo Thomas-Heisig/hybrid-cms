@@ -55,7 +55,7 @@ function splitWebsiteElementsValidate(mixed $value): array
                 || trim($entry['label']) === '' || strlen($entry['label']) > 400
                 || !mb_check_encoding($entry['label'], 'UTF-8')
                 || !is_string($entry['target'] ?? null)
-                || preg_match('/\A(?:route:(?:home|search|editor|contact|image-library|places|places-map|chronology|chronology-index|chronology-events|topics|all-topics|posts|latest-posts|all-posts|legends|journeys|sources|source-references|collections|all-content|workshop)|content:[a-f0-9]{32})\z/D', $entry['target']) !== 1) {
+                || preg_match('/\A(?:route:(?:home|search|editor|contact|image-library|places|places-map|places-list|chronology|chronology-index|chronology-events|topics|all-topics|posts|latest-posts|all-posts|legends|journeys|sources|source-references|collections|all-content|workshop)|content:[a-f0-9]{32})\z/D', $entry['target']) !== 1) {
                 throw new InvalidArgumentException('Ein Website-Link ist ungültig.');
             }
             if ($card && (!str_starts_with($entry['target'], 'content:')
@@ -208,9 +208,10 @@ function splitWebsiteElementsPublic(): ?array
         'route:workshop' => 'workshop.php', 'route:journeys' => 'workshop.php?ansicht=reisen',
         'route:image-library' => 'bilderbibliothek.php', 'route:places' => 'index.php?ansicht=orte',
         'route:places-map' => 'index.php?ansicht=orte&darstellung=karte',
+        'route:places-list' => 'index.php?ansicht=orte&darstellung=liste',
         'route:chronology' => 'index.php?ansicht=chronik',
         'route:chronology-index' => 'index.php?ansicht=chronik',
-        'route:chronology-events' => 'index.php?ansicht=chronik',
+        'route:chronology-events' => 'index.php?ansicht=chronik&art=event',
         'route:topics' => 'index.php?ansicht=themen',
         'route:all-topics' => 'index.php?ansicht=themen',
         'route:posts' => 'index.php?ansicht=beitraege', 'route:legends' => 'index.php?ansicht=sagen',
@@ -305,7 +306,7 @@ function splitWebsiteLegacyElements(): ?array
 
 /** Render one level of CMS-configured navigation. Parent links remain clickable
  * inside their native keyboard-operable disclosure; hidden content is never linked. */
-function splitWebsiteNavigationHtml(array $links, bool $separateSearch = false): string
+function splitWebsiteNavigationHtml(array $links, bool $separateSearch = false, string $atlasInstance = ""): string
 {
     $children = [];
     $roots = [];
@@ -321,13 +322,33 @@ function splitWebsiteNavigationHtml(array $links, bool $separateSearch = false):
         }
     }
     $html = '';
+    $seen = [];
     foreach ($links as $link) {
         $parent = $link['parent_href'] ?? '';
         if (($parent !== '' && isset($roots[$parent]))
             || ($separateSearch && $link['href'] === 'suche.php' && $parent === '')) {
             continue;
         }
+        if (isset($seen[$link['href']])) {
+            continue;
+        }
+        $seen[$link['href']] = true;
         $entry = splitWebsiteNavigationLink($link);
+        if ($atlasInstance !== '' && isset($children[$link['href']])) {
+            $submenu = '';
+            $childSeen = [$link['href'] => true];
+            foreach ($children[$link['href']] as $child) {
+                if (!isset($childSeen[$child['href']])) {
+                    $childSeen[$child['href']] = true;
+                    $submenu .= splitWebsiteNavigationLink($child);
+                }
+            }
+            $html .= '<div class="website-nav-item">' . $entry
+                . ($submenu === '' ? '' : '<details class="website-nav-group" name="atlas-subnav-' . h($atlasInstance)
+                    . '"><summary aria-label="Untermenü ' . h($link['label']) . '"><span class="atlas-sr-only">Untermenü '
+                    . h($link['label']) . '</span></summary><div>' . $submenu . '</div></details>') . '</div>';
+            continue;
+        }
         if (!isset($children[$link['href']])) {
             $html .= $entry;
             continue;
@@ -357,9 +378,9 @@ function splitWebsiteNavigationLink(array $link): string
         }
     }
     $language = $_GET['sprache'] ?? null;
-    if (str_starts_with($href, 'index.php?ansicht=') && is_string($language)
+    if (($parts['path'] ?? '') === 'index.php' && is_string($language)
         && ($language === '' || preg_match('/\A[a-z]{2}(?:-[A-Z]{2})?\z/D', $language) === 1)) {
-        $href .= '&sprache=' . rawurlencode($language);
+        $href .= (str_contains($href, '?') ? '&' : '?') . 'sprache=' . rawurlencode($language);
     }
     return '<a href="' . h($href) . '"' . ($active ? ' aria-current="page"' : '') . '>'
         . h($link['label']) . '</a>';

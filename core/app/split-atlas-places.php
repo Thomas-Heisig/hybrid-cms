@@ -36,6 +36,17 @@ function splitAtlasPlaceCoordinates(array $page): ?array
 {
     $latitude = splitAtlasPlaceField($page, 'latitude');
     $longitude = splitAtlasPlaceField($page, 'longitude');
+    if ($latitude === null && $longitude === null && in_array($page['role_key'] ?? '', ['place', 'post'], true)
+        && isset($page['body_json'], $page['body_format'])) {
+        $body = splitPlainBody($page['body_json'], 200000);
+        $latPattern = '/^[ \t]*(?:[-*][ \t]*)?\**(?:Breite|Breitengrad|latitude)\**[ \t]*[:=][ \t]*\**[ \t]*([+-]?\d{1,2}[.,]\d+)\**[ \t]*(?:°)?[ \t]*$/imu';
+        $lonPattern = '/^[ \t]*(?:[-*][ \t]*)?\**(?:Länge|Längengrad|longitude)\**[ \t]*[:=][ \t]*\**[ \t]*([+-]?\d{1,3}[.,]\d+)\**[ \t]*(?:°)?[ \t]*$/imu';
+        if (preg_match_all($latPattern, $body, $latMatches) === 1
+            && preg_match_all($lonPattern, $body, $lonMatches) === 1) {
+            $latitude = str_replace(',', '.', $latMatches[1][0]);
+            $longitude = str_replace(',', '.', $lonMatches[1][0]);
+        }
+    }
     if ((!is_string($latitude) && !is_int($latitude) && !is_float($latitude))
         || (!is_string($longitude) && !is_int($longitude) && !is_float($longitude))
         || !is_numeric($latitude) || !is_numeric($longitude)) {
@@ -83,7 +94,7 @@ function splitAtlasPlacesHref(
     return 'index.php?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986) . '#' . $anchor;
 }
 
-function splitRenderAtlasPlacesMap(array $items): void
+function splitRenderAtlasPlacesMap(array $items, string $languageQuery = ""): void
 {
     $points = [];
     foreach ($items as $item) {
@@ -108,7 +119,7 @@ function splitRenderAtlasPlacesMap(array $items): void
         foreach ($points as $point) {
             $x = $minLon === $maxLon ? 400 : 35 + 730 * ($point['lon'] - $minLon) / ($maxLon - $minLon);
             $y = $minLat === $maxLat ? 160 : 285 - 250 * ($point['lat'] - $minLat) / ($maxLat - $minLat);
-            echo '<a href="index.php?seite=' . rawurlencode($point['page']['slug']) . '" aria-label="'
+            echo '<a href="index.php?seite=' . rawurlencode($point['page']['slug']) . $languageQuery . '" aria-label="'
                 . h($point['page']['title']) . '"><title>' . h($point['page']['title']) . '</title><circle cx="'
                 . number_format($x, 2, '.', '') . '" cy="' . number_format($y, 2, '.', '') . '" r="8"/></a>';
         }
@@ -117,7 +128,7 @@ function splitRenderAtlasPlacesMap(array $items): void
     echo '<p class="atlas-places-map-note">'
         . ($points === [] ? 'Alle Einträge sind in der Liste verfügbar.'
             : 'Schematische Lageübersicht ohne Kartengrundlage. ' . count($points) . ' von ' . count($items)
-                . ' Einträgen mit öffentlich freigegebenen Koordinaten; alle stehen in der Liste.')
+                . ' Einträgen mit veröffentlichten Koordinaten (Angaben aus dem Beitrag können ungeprüft sein); alle stehen in der Liste.')
         . '</p></div>';
 }
 
@@ -221,7 +232,7 @@ function splitRenderAtlasPlaces(array $pages, ?string $language): void
     }
     echo '</nav>';
     if ($display === 'karte') {
-        splitRenderAtlasPlacesMap($items);
+        splitRenderAtlasPlacesMap($items, $languageQuery);
     }
     echo '</div></div><div class="atlas-places-results-header" id="orte-ergebnisse"><h2>Orte und Bauwerke</h2>'
         . '<label for="places-sort">Sortieren</label><select id="places-sort" name="sort">';

@@ -550,12 +550,17 @@ function splitSecurityHeaders(bool $admin = false): void
     header('Content-Type: text/html; charset=UTF-8');
 }
 
-function splitRenderPublicMedia(array $media, ?string $url = null, bool $decorative = false, bool $compactCredit = false, bool $hoverCredit = false): string
+function splitRenderPublicMedia(array $media, ?string $url = null, bool $decorative = false, bool $compactCredit = false, bool $hoverCredit = false, bool $readingImage = false): string
 {
     $url ??= 'media.php?id=' . rawurlencode($media['media_id']) . '&file=' . rawurlencode($media['file_id']);
     $alt = $decorative ? '' : (is_string($media['alt_text']) && $media['alt_text'] !== ''
         ? $media['alt_text'] : (is_string($media['title']) ? $media['title'] : ''));
-    $html = '<figure><img src="' . h($url) . '" alt="' . h($alt) . '" loading="lazy">';
+    $image = '<img src="' . h($url) . '" alt="' . h($alt) . '" loading="lazy">';
+    $readingImage = $readingImage && !$decorative;
+    $html = $readingImage
+        ? '<figure class="atlas-reading-image"><a class="atlas-image-zoom" href="' . h($url)
+            . '" aria-label="Bild größer anzeigen: ' . h($alt) . '">' . $image . '</a>'
+        : '<figure>' . $image;
     $attribution = array_filter(
         [$media['title'], $media['creator'], $media['license']],
         static fn(mixed $value): bool => is_string($value) && $value !== ''
@@ -571,6 +576,11 @@ function splitRenderPublicMedia(array $media, ?string $url = null, bool $decorat
                 ? '<figcaption><details><summary>Bildnachweis</summary>' . $credit . '</details></figcaption>'
                 : '<figcaption>' . $credit . '</figcaption>';
         }
+    }
+    if ($readingImage) {
+        $html .= '<div class="atlas-image-actions"><span>Bild zum Vergrößern anklicken</span> · <a href="bilderbibliothek.php?id='
+            . rawurlencode($media['media_id']) . '&amp;file=' . rawurlencode($media['file_id'])
+            . '">Bilddetails und Quelle</a></div>';
     }
     return $html . '</figure>';
 }
@@ -704,7 +714,7 @@ function splitHtmlStart(
                 }
             }
         }
-        $navigation = splitWebsiteNavigationHtml($elements['navigation'], $atlasSearch);
+        $navigation = splitWebsiteNavigationHtml($elements['navigation'], $atlasSearch, $theme === 'heimatatlas' ? 'desktop' : '');
     }
     $logo = '';
     $favicon = '';
@@ -744,10 +754,12 @@ function splitHtmlStart(
     }
     $navigationHtml = '<nav class="public-nav" aria-label="Hauptmenü">' . $navigation . '</nav>';
     if ($theme === 'heimatatlas') {
+        $mobileNavigation = $elements !== null && $elements['navigation'] !== []
+            ? splitWebsiteNavigationHtml($elements['navigation'], $atlasSearch, 'mobile') : $navigation;
         // Separate native mobile disclosure avoids inaccessible CSS-only hidden navigation.
         $navigationHtml = '<div class="atlas-desktop-menu">' . $navigationHtml . '</div>'
             . '<details class="atlas-mobile-menu"><summary>Menü</summary><nav aria-label="Hauptmenü">'
-            . $navigation . '</nav></details>';
+             . $mobileNavigation . '</nav></details>';
         if ($atlasSearch) {
             $navigationHtml .= '<form class="atlas-header-search" action="suche.php" method="get" role="search">'
                 . '<label for="atlas-search-query"><span aria-hidden="true">⌕</span><span>Suche</span>'

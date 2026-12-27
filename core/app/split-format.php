@@ -56,7 +56,7 @@ function splitRenderStructuredBody(string $text, array $inlineMedia = []): strin
                     break;
                 }
                 $html .= is_array($media)
-                    ? splitRenderPublicMedia($media, $media['inline_url'], $block['purpose'] === 'decorative')
+                    ? splitRenderPublicMedia($media, $media['inline_url'], $block['purpose'] === 'decorative', readingImage: ($media['atlas_reading_image'] ?? false))
                     : '<p>Bildverweis noch nicht freigegeben.</p>';
                 break;
             case 'media-image':
@@ -66,7 +66,7 @@ function splitRenderStructuredBody(string $text, array $inlineMedia = []): strin
                     break;
                 }
                 $html .= is_array($media)
-                    ? splitRenderPublicMedia($media, $media['inline_url'], $block['decorative'])
+                    ? splitRenderPublicMedia($media, $media['inline_url'], $block['decorative'], readingImage: ($media['atlas_reading_image'] ?? false))
                     : '<p>Bildverweis noch nicht freigegeben.</p>';
                 break;
             case 'functional-block':

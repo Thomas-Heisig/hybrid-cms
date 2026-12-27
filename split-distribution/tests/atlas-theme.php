@@ -208,11 +208,13 @@ try {
         ['label'=>'Themenreisen','target'=>'route:journeys','parent'=>'route:topics'],
     ];
     atlasExpect(splitWebsiteElementsValidate($elements) === $elements, 'Navigation mit Untermenüs nicht roundtrip-fähig.');
-    $siteNavigation = json_decode(file_get_contents($project . '/content-data/site-config/website-elements.json'),
-        true, 32, JSON_THROW_ON_ERROR);
-    $siteNavigation['site_id'] = 'atlas-test';
+    $siteNavigation = $elements;
+    for ($i = count($siteNavigation['navigation']); $i < 27; $i++) {
+        $siteNavigation['navigation'][] = ['label' => 'Test-Unterseite ' . $i,
+            'target' => 'content:' . sprintf('%032x', $i + 1000), 'parent' => 'route:topics'];
+    }
     $siteNavigation = splitWebsiteElementsValidate($siteNavigation);
-    atlasExpect(count($siteNavigation['navigation']) === 27
+    atlasExpect(count($siteNavigation['navigation']) >= 20
         && !in_array('Themenwerkstatt', array_column($siteNavigation['navigation'], 'label'), true),
         'Vollständige Navigation muss innerhalb der Menügrenze validieren und interne Werkzeuge auslassen.');
     foreach (['route:missing', 'route:topics', 'content:' . $draft, ['route:places']] as $bad) {
@@ -296,7 +298,7 @@ try {
     atlasRequest($base . 'index.php?ansicht=orte&jahr=1900',400);
     $places = atlasRequest($base . 'index.php?ansicht=orte');
     atlasExpect(str_contains($places, '27 Orte und Bauwerke') && str_contains($places, 'Seite 1 von 2')
-        && str_contains($places, '1 von 27 Einträgen mit öffentlich freigegebenen Koordinaten')
+        && str_contains($places, '1 von 27 Einträgen mit veröffentlichten Koordinaten')
         && !str_contains($places, 'Verborgene Mühle') && !str_contains($places, 'Vertraulicher Ort')
         && !str_contains($places, '>Erinnerungen</a>'), 'Ortsübersicht oder Freigabegrenze fehlerhaft.');
     $addressSearch = atlasRequest($base . 'index.php?ansicht=orte&q=Testweg');

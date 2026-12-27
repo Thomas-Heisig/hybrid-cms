@@ -252,13 +252,19 @@ try {
         if (splitInlineGalleryItems($page['body_json'], $page['body_format'], $inlineMedia) !== []) {
             echo '<p><a href="gallery.php?seite=' . rawurlencode($page['slug']) . '">Bilder dieser Seite ansehen</a></p>';
         }
+        if ($themeId === 'heimatatlas') {
+            foreach ($inlineMedia as &$inlineItem) {
+                $inlineItem['atlas_reading_image'] = true;
+            }
+            unset($inlineItem);
+        }
         $inlineIds = array_fill_keys(array_column($inlineMedia, 'media_id'), true);
         $coverId = null;
         if ($themeId === 'heimatatlas' && in_array($page['role_key'], ['post', 'place', 'chronology', 'chapter', 'source'], true)) {
             $cover = $page['public_media'][0] ?? null;
             if (is_array($cover)) {
                 $coverId = $cover['media_id'];
-                echo '<div class="atlas-reading-cover" id="atlas-title-image">' . splitRenderPublicMedia($cover, compactCredit: true) . '</div>';
+                echo '<div class="atlas-reading-cover" id="atlas-title-image">' . splitRenderPublicMedia($cover, compactCredit: true, readingImage: true) . '</div>';
                 foreach ($inlineMedia as &$inlineItem) {
                     if ($inlineItem['media_id'] === $coverId) {
                         $inlineItem['atlas_cover_shown'] = true;
@@ -272,10 +278,10 @@ try {
         }
         foreach ($page['public_media'] as $media) {
             if ($media['media_id'] !== $coverId && !isset($inlineIds[$media['media_id']])) {
-                echo splitRenderPublicMedia($media)
-                    . '<p class="media-credit"><a href="bilderbibliothek.php?id='
+                echo splitRenderPublicMedia($media, readingImage: $themeId === 'heimatatlas')
+                    . ($themeId === 'heimatatlas' ? '' : '<p class="media-credit"><a href="bilderbibliothek.php?id='
                     . rawurlencode($media['media_id']) . '&amp;file=' . rawurlencode($media['file_id'])
-                    . '">Bilddetails und Quellenangaben</a></p>';
+                     . '">Bilddetails und Quellenangaben</a></p>');
             }
         }
         if ($page['public_attachments'] !== []) { echo '<section class="atlas-article-media" id="medienwiedergabe"><h2>Audio, Video und Dokumente</h2>'; }
