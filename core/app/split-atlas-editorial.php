@@ -89,6 +89,9 @@ function splitAtlasArticleContext(array $page, array $pages): string
     if ($page['role_key'] === 'chronology') {
         $details = splitAtlasChronologyDetails($page);
         $status = $details['verification'] ?? 'unreviewed';
+        if (isset(\HybridCms\Chronology\KINDS[$details['kind'] ?? ''])) {
+            $html .= '<p><strong>Ereignisart:</strong> ' . h(\HybridCms\Chronology\KINDS[$details['kind']]) . '</p>';
+        }
         $html .= '<p><strong>' . h(\HybridCms\Chronology\VERIFICATION_STATUSES[$status] ?? 'Noch nicht bewertet') . '</strong></p>';
         if ($status !== 'verified' && !$lore) {
             $html .= '<p>Der Eintrag ist ein Forschungsstand; eine vollständige Quellenprüfung steht noch aus.</p>';
@@ -106,7 +109,11 @@ function splitAtlasArticleContext(array $page, array $pages): string
     } elseif ($page['role_key'] === 'post' && splitAtlasEditorialField($page, 'quellenstand') === null && !$lore) {
         $html .= '<p>Der Belegstand wurde noch nicht gesondert eingeordnet.</p>';
     }
-    $html .= splitRenderPublicFields($page['public_fields']);
+    $visibleFields = array_values(array_filter($page['public_fields'], static fn(array $field): bool =>
+        !in_array($field['field_key'], ['chronology_kind','chronology_verification','chronology_place','chronology_source'], true)));
+    $order = ['inhaltsart' => 0, 'quellenstand' => 1, 'quellenbelege' => 2, 'ueberlieferung' => 3, 'offene_nachweise' => 4];
+    usort($visibleFields, static fn(array $a, array $b): int => ($order[$a['field_key']] ?? 5) <=> ($order[$b['field_key']] ?? 5));
+    $html .= splitRenderPublicFields($visibleFields);
     $html .= '</section>';
     if ($page['public_evidence'] !== []) {
         $html .= '<div class="atlas-context-card">' . splitRenderPublicEvidence($page['public_evidence']) . '</div>';
