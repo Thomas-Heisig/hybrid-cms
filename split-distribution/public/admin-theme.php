@@ -186,7 +186,7 @@ try {
                 'box_style', 'image_style', 'section_spacing', 'animation']],
             'brand' => ['Marke und Symbole', ['logo', 'favicon']],
             'home' => ['Startseite', ['hero_image', 'hero_label', 'hero_title', 'hero_intro',
-                'hero_button', 'home_layout', 'discover_slot_1', 'discover_slot_2', 'discover_slot_3', 'discover_slot_4']],
+                'hero_button', 'hero_art_text', 'hero_art_caption', 'home_layout', 'discover_slot_1', 'discover_slot_2', 'discover_slot_3', 'discover_slot_4']],
             'regions' => ['Regionen', ['hero', 'discover', 'recent', 'discover_title', 'recent_title', 'source_link_label', 'timeline_anchors']],
             'language' => ['Sprache', ['language_selector', 'language_default']],
             'illustrations' => ['Übersichten & Bilder', ['places_title', 'place_art', 'story_art', 'landscape_art',

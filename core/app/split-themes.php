@@ -218,13 +218,14 @@ function splitThemeSchemaValid(array $schema): bool
     $base = ['accent', 'background', 'font', 'width', 'header'];
     $atlas = array_merge($base, ['logo', 'hero_image', 'hero_title', 'hero_intro', 'hero_label', 'hero_button',
         'discover_title', 'recent_title', 'hero', 'discover', 'recent']);
+    $editorial = array_merge($atlas, ['hero_art_text', 'hero_art_caption']);
     $atlasLanguage = array_merge($atlas, ['language_selector', 'language_default']);
     $atlasAssets = array_merge($atlasLanguage, ['places_title', 'place_art', 'story_art', 'landscape_art',
         'placeholder_1', 'placeholder_2', 'placeholder_3']);
     $atlasNavigation = array_merge($atlasAssets, ['source_link_label', 'timeline_anchors']);
     if (array_keys($schema) !== $base && array_keys($schema) !== $atlas
         && array_keys($schema) !== $atlasLanguage && array_keys($schema) !== $atlasAssets
-        && array_keys($schema) !== $atlasNavigation) {
+        && array_keys($schema) !== $atlasNavigation && array_keys($schema) !== $editorial) {
         return false;
     }
     foreach ($schema as $key => $field) {
@@ -238,7 +239,7 @@ function splitThemeSchemaValid(array $schema): bool
                 return false;
             }
         } elseif (in_array($key, ['hero_title', 'hero_intro', 'hero_label', 'hero_button', 'discover_title', 'recent_title',
-            'places_title', 'source_link_label', 'timeline_anchors'], true)) {
+            'places_title', 'source_link_label', 'timeline_anchors', 'hero_art_text', 'hero_art_caption'], true)) {
             if (($field['type'] ?? null) !== 'text' || !is_string($field['default'] ?? null)
                 || strlen($field['default']) > 500 || !mb_check_encoding($field['default'], 'UTF-8')) {
                 return false;

@@ -281,3 +281,24 @@ Diese Ausgaben verwenden dieselbe Veröffentlichungssicht wie die HTML-Website. 
 ## Credits
 
 Maintained by [Thomas Heisig](https://github.com/Thomas-Heisig). See [LICENSE](LICENSE) for license terms.
+
+# Drei eigenständige redaktionelle Core-Themes
+
+Die Vorlage wird in **Gestaltung → Themes** ausgewählt, zunächst als signierte Vorschau, dann aktiviert (ggf. mit Vier-Augen-Freigabe). **Heimatatlas** bleibt unverändert als vollwertiges Core-Theme verfügbar.
+
+| Theme | Gestaltung | Geeignet für |
+|---|---|---|
+| Heimatatlas | Historisches Papier, Zeichnungen, Orts- und Zeitreise-Ansichten | Regionalgeschichte, Kultur, Wissensarchive |
+| Zahlenforum | Kühles Papier, Blau, klare Display-Typografie, geometrische Bühne, nummerierte redaktionelle Karten | Analysen, Fachthemen, Berichte, Zahlen und Modelle |
+| Werkporträt | Creme, Waldgrün, helle Akzente, große Serifentitel, optionale Bildbühne und Themenkarten | Persönlichkeit, Portfolio, Leistungen und Wissen |
+
+Zahlenforum und Werkporträt nutzen eine eigene HTML-Vorlage für Startseite, Themenkarten, aktuelle Beiträge und Überschrift/Brotkrumen der Detailansicht. Alle anderen Inhaltsrollen, Medien, Navigation, Suchfunktion, Rechtsseiten, API und Verwaltungsfunktionen bleiben dieselben öffentlichen und geschützten CMS-Projektionen. Es gibt keine zweite Datenhaltung und keine hart codierten Projektnamen, Texte, Zahlen, Bilder oder Themen.
+
+## Einstellen
+
+- **Logo, Favicon, Farben, Textschrift, Inhaltsbreite, Kopf-/Fußbereich, Menü, Bildform, Boxen, Abstände und Bewegung** sind über das gemeinsame Expert-System konfigurierbar. Mobile Menüs sind native aufklappbare Menüs; reduzierte Bewegung wird respektiert.
+- In **Startseite** können Titel, Einleitung, Dachzeile, Linktext und Bild festgelegt werden; ohne Titel wird der Website-Name, ohne Einleitung die optionale Website-Beschreibung verwendet. Ohne freigegebenes Bild erscheint eine geometrische Illustration. Eine Zahl oder ein kurzer Text und eine Bildunterschrift sind optional einstellbar; so bleibt auch ein typografisches Signet ohne projektspezifische Core-Daten möglich.
+- Themen und Sammlungen stammen aus den CMS-Einstellungen für Website-Elemente. Sind diese nicht aktiviert, werden bis zu zwölf tatsächlich veröffentlichte Themen, Projekte, Sammlungen oder Leistungen angeboten. Die drei neuesten veröffentlichten Beiträge/Projekte werden aus ihrer tatsächlichen Bearbeitungszeit ausgewählt. Die Bereiche können getrennt ausgeschaltet werden.
+- Ein ausgewähltes CMS-Medium erscheint nur, wenn es in der öffentlichen Medienprojektion freigegeben ist, einschließlich Nachweis. Eigene Website-Assets werden als dekorative Bühne verwendet; die Installation muss deren Nutzungsrecht besitzen. Keine externen Schrift- oder Bildanfragen.
+
+Die Themes sind reine Programmdateien unter `core/themes/` und sind in allen Installationen gleich. Das jeweilige echte Website-Branding und die aus den Originalseiten zu übernehmenden Inhalte verbleiben in deren eigenen CMS-Einstellungen und Content-Daten. Eine Auswahl verändert keine Inhalte, Medien oder Rechte. Vorhandene Themes und Layouts behalten ihr bisheriges Verhalten.

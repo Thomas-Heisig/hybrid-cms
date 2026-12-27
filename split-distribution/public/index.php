@@ -20,6 +20,7 @@ require_once dirname(__DIR__) . '/core/app/split-atlas-places.php';
 require_once dirname(__DIR__) . '/core/app/split-atlas-topics.php';
 require_once dirname(__DIR__) . '/core/app/split-atlas-sources.php';
 require_once dirname(__DIR__) . '/core/app/split-atlas-editorial.php';
+require_once dirname(__DIR__) . '/core/app/split-editorial-themes.php';
 
 try {
     $site = splitSiteInstance();
@@ -85,6 +86,7 @@ try {
     $language = $language === '' ? null : $language;
     $themePreview = splitThemePreview();
     $themeId = $themePreview['id'] ?? splitThemeSelection();
+    $editorialTheme = splitEditorialTheme($themeId);
     $themeSettings = $themeId === null ? null : splitThemeEffectiveSettings($themeId);
     $languageSettings = $themeSettings;
     $pages = splitPublishedPages(language: $language);
@@ -247,10 +249,10 @@ try {
         $leftImages = $hasReadingToc ? $readingImages : [];
         $rightImages = $hasReadingToc ? [] : $readingImages;
         $attachmentGroups = splitAtlasAttachmentGroups($page['public_attachments'], $themeId === 'heimatatlas');
-        echo '<article' . ($themeId === 'heimatatlas' ? ' class="atlas-article"' : '')
+        echo '<article' . ($themeId === 'heimatatlas' ? ' class="atlas-article"' : ($editorialTheme ? ' class="ed-editorial-article"' : ''))
             . ' lang="' . h($page['language']) . '" dir="auto">'
             . ($themeId === 'heimatatlas' ? splitAtlasStartReading($page, $leftImages) . '<header class="atlas-article-header" id="atlas-leseanfang"><p class="atlas-eyebrow">'
-                . h(splitAtlasEditorialLabel($page, $pages)) . '</p>' : '')
+                . h(splitAtlasEditorialLabel($page, $pages)) . '</p>' : ($editorialTheme ? splitEditorialArticleHeader($page) : ''))
             . '<h1>' . h($page['title']) . '</h1>';
         if ($themeId === 'heimatatlas' && $page['role_key'] === 'chronology' && $page['event_date'] !== '') {
             echo '<p class="atlas-entry-meta">' . h($page['event_date'])
@@ -273,6 +275,8 @@ try {
         }
         if ($themeId === 'heimatatlas') {
             echo splitAtlasArticleJumpLinks($page, $readingImages !== [], $attachmentGroups !== []) . '</header>';
+        } elseif ($editorialTheme) {
+            echo '</header>';
         }
 
         if (splitInlineGalleryItems($page['body_json'], $page['body_format'], $inlineMedia) !== []) {
@@ -393,6 +397,8 @@ try {
         echo '<p><a href="index.php">Zur Startseite</a></p>';
     } elseif ($themeId === 'heimatatlas') {
         splitRenderAtlasHome($site, $pages, $languageQuery);
+    } elseif ($editorialTheme) {
+        splitRenderEditorialHome($themeId, $site, $pages, $themeSettings);
     } elseif ($language === null && ($websiteElements = splitWebsiteElementsPublic()) !== null && $websiteElements['home_enabled']) {
         echo '<h1>' . h($site['site_name']) . '</h1>';
         $cardCount = 0;

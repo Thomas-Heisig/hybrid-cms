@@ -89,6 +89,16 @@ try {
             'Gemeinsame Theme-Optionen werden nicht sicher validiert: ' . $themeId);
     }
 
+    foreach (['heimatatlas', 'zahlenforum', 'werkportraet'] as $requiredTheme) {
+        $manifest = splitThemeCatalog()[$requiredTheme] ?? null;
+        themeTestExpect(is_array($manifest)
+            && isset($manifest['config_schema']['hero_image'], $manifest['config_schema']['hero_title'],
+                $manifest['config_schema']['hero'], $manifest['config_schema']['discover'],
+                $manifest['config_schema']['recent']), 'Vollständiges Core-Theme fehlt: ' . $requiredTheme);
+        themeTestExpect(splitThemeSettingsValid(['hero_title' => 'Neutrales Beispiel', 'hero' => 'off',
+            'section_spacing' => 'airy'], $manifest['config_schema']), 'Expert-System nicht vollständig: ' . $requiredTheme);
+    }
+
     $blocked = false;
     try {
         splitSaveThemeSelection('klar', null, $admin);

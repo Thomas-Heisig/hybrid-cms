@@ -1,0 +1,95 @@
+/* Shared editorial templates: content and media remain in the site's public CMS projection. */
+body.starter:is(.design-zahlenforum,.design-werkportraet){
+  background:var(--pub-bg);color:var(--pub-ink);font-family:var(--pub-font);font-size:clamp(1rem,1.3vw,1.06rem);line-height:1.72;
+  --pub-radius:2px;--pub-radius-sm:2px;--pub-shadow:none;--ed-section-space:clamp(2rem,6vw,5.25rem);
+}
+body.starter:is(.design-zahlenforum,.design-werkportraet) > .header{
+  background:var(--pub-bg);color:var(--pub-ink);padding:1rem clamp(1rem,5vw,5rem);min-height:88px;gap:1.25rem;
+  border-bottom:1px solid var(--pub-line);flex-wrap:wrap;
+}
+body.starter:is(.design-zahlenforum,.design-werkportraet) > .header .brand{color:var(--pub-primary);font-weight:750;line-height:1.15;max-width:100%;overflow-wrap:anywhere}
+body.starter:is(.design-zahlenforum,.design-werkportraet) > .header .public-nav{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:.45rem 1rem;margin-left:auto;max-width:100%}
+body.starter:is(.design-zahlenforum,.design-werkportraet) > .header :is(.public-nav a,summary){min-height:44px;display:inline-flex;align-items:center;padding:.35rem .55rem;font-size:.86rem}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .starter-main{width:min(calc(100% - 2rem),1240px);max-width:1240px;margin:0 auto;padding:clamp(1rem,4vw,3rem) 0}
+body.starter:is(.design-zahlenforum,.design-werkportraet) :is(.starter-main h1,.starter-main h2){
+  color:var(--pub-primary);font-family:var(--ed-display);font-weight:var(--ed-weight);line-height:1.09;letter-spacing:-.04em;overflow-wrap:anywhere;
+}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .starter-main h1{font-size:clamp(2.5rem,5.6vw,5.5rem)}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .starter-main h2{font-size:clamp(1.7rem,3.8vw,3.4rem)}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .starter-main h3{line-height:1.25;overflow-wrap:anywhere}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .ed-editorial-article{max-width:100%;min-width:0}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .editorial-breadcrumb{display:flex;flex-wrap:wrap;gap:.5rem;margin:0 0 1.5rem;color:var(--pub-muted);font-size:.875rem}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .editorial-breadcrumb a{color:var(--pub-primary);text-decoration:underline}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .editorial-article-header{border-block-end:1px solid var(--pub-line);padding:0 0 1.5rem;margin:0 0 2rem}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .editorial-article-header .lead{max-width:55rem;font:1.25rem/1.6 var(--pub-serif);margin:1rem 0;color:var(--pub-ink)}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .ed-editorial-article > :is(p,ol,ul,blockquote){max-width:78ch}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .ed-editorial-article :is(img,video,audio,iframe){max-width:100%}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .ed-editorial-article img{height:auto;max-height:70vh;object-fit:contain}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .editorial-home{display:grid;gap:var(--ed-section-space);margin-bottom:var(--ed-section-space)}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .editorial-hero{display:grid;grid-template-columns:1.05fr .95fr;gap:clamp(1rem,5vw,4rem);align-items:center;min-height:clamp(25rem,48vw,38rem)}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .editorial-hero-copy{min-width:0;padding:clamp(1.5rem,4vw,3.5rem)}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .editorial-kicker{font:700 .8rem/1.4 var(--pub-font);text-transform:uppercase;letter-spacing:.13em;color:var(--pub-primary);margin:0 0 1rem}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .editorial-lead{max-width:36rem;font:clamp(1.05rem,2vw,1.35rem)/1.6 var(--pub-serif)}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .editorial-actions{display:flex;align-items:center;gap:1.25rem;flex-wrap:wrap;margin-top:1.75rem}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .editorial-button{display:inline-flex;align-items:center;justify-content:center;gap:1rem;padding:.7rem 1.1rem;min-height:44px;background:var(--pub-primary);color:white;font-weight:700;text-decoration:none}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .editorial-textlink{min-height:44px;display:inline-flex;align-items:center;gap:.5rem;color:var(--pub-primary);text-decoration:underline;text-underline-offset:.25em}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .editorial-hero-art{position:relative;display:grid;place-items:center;min-width:0;min-height:clamp(15rem,34vw,30rem);overflow:hidden;background:var(--pub-primary)}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .editorial-hero-art img{width:100%;height:100%;max-height:33rem;object-fit:contain}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .editorial-section{min-width:0;border-top:1px solid var(--pub-line);padding-top:clamp(1.4rem,3vw,2.4rem)}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .editorial-section-head{margin-bottom:clamp(1.25rem,3vw,2.5rem)}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .starter-main ul.content-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:1rem;margin:0;padding:0;list-style:none}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .content-list >li{min-width:0;margin:0}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .content-list article{height:100%;background:var(--pub-surface);border:1px solid var(--pub-line);padding:clamp(1rem,2vw,1.5rem);box-shadow:none;display:flex;flex-direction:column;overflow-wrap:anywhere}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .content-list article h2{font-size:1.5rem;margin:0 0 .75rem}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .content-list article h3{font:500 1.45rem/1.3 var(--pub-serif);margin:.65rem 0;color:var(--pub-primary)}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .content-list article figure{margin:0 0 .75rem}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .content-list article img{display:block;width:100%;height:clamp(8rem,15vw,13rem);object-fit:contain;background:var(--pub-surface-soft)}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .editorial-card-index{font-weight:700;font-size:.85rem;color:var(--pub-muted);letter-spacing:.12em;margin:0 0 .5rem}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .editorial-card-link{display:inline-flex;align-items:center;gap:.55rem;align-self:start;min-height:44px;margin-top:auto;text-decoration:underline;text-underline-offset:.25em;color:var(--pub-primary)}
+body.starter:is(.design-zahlenforum,.design-werkportraet) >.starter-footer{background:var(--pub-bg);color:var(--pub-ink);border-top:1px solid var(--pub-line);padding:1.5rem clamp(1rem,5vw,5rem);display:flex;justify-content:space-between;flex-wrap:wrap;gap:1rem}
+body.starter:is(.design-zahlenforum,.design-werkportraet) >.starter-footer nav{display:flex;flex-wrap:wrap;gap:.75rem}
+body.starter:is(.design-zahlenforum,.design-werkportraet) :focus-visible{outline:3px solid var(--pub-primary);outline-offset:3px}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .editorial-home-title{margin:1rem 0}
+@media(max-width:760px){
+  body.starter:is(.design-zahlenforum,.design-werkportraet) > .header{gap:.65rem;padding:1rem;min-height:auto}
+  body.starter:is(.design-zahlenforum,.design-werkportraet) .header .public-nav{margin-left:0;justify-content:flex-start;gap:.35rem .5rem;width:100%}
+  body.starter:is(.design-zahlenforum,.design-werkportraet) .editorial-hero{grid-template-columns:minmax(0,1fr);gap:1rem}
+  body.starter:is(.design-zahlenforum,.design-werkportraet) .editorial-hero-copy{padding:1rem .25rem}
+  body.starter:is(.design-zahlenforum,.design-werkportraet) .editorial-hero-art{min-height:14rem}
+  body.starter:is(.design-zahlenforum,.design-werkportraet) .starter-main h1{font-size:clamp(2rem,9vw,3.5rem)}
+}
+@media(prefers-reduced-motion:reduce){
+  body.starter:is(.design-zahlenforum,.design-werkportraet) *,body.starter:is(.design-zahlenforum,.design-werkportraet) *::before,body.starter:is(.design-zahlenforum,.design-werkportraet) *::after{scroll-behavior:auto!important;animation-duration:0s!important;transition-duration:0s!important}
+}
+/* Zahlenforum: neutral analytical / editorial presentation. */
+body.starter.design-zahlenforum{
+  --pub-bg:#f3f6fa;--pub-surface:#fff;--pub-surface-soft:#e8eef5;--pub-ink:#172638;--pub-muted:#536779;--pub-line:#cbd6e2;--pub-primary:#244e70;--pub-primary-dark:#173951;--pub-primary-soft:#e8eef5;--pub-accent:#a9c5d9;
+  --ed-display:Arial,Helvetica,sans-serif;--ed-weight:650;
+}
+.design-zahlenforum .editorial-art-ring{position:absolute;width:72%;aspect-ratio:1;border:1px solid rgb(255 255 255 / .4);border-radius:50%}
+.design-zahlenforum .editorial-art-ring.ring-two{width:96%;opacity:.55}
+.design-zahlenforum .editorial-art-ring.ring-three{width:125%;opacity:.35}
+.design-zahlenforum .editorial-art-mark{width:24%;height:42%;border:clamp(8px,2vw,20px) solid #dfeaf1;transform:rotate(30deg);border-radius:1px}
+.design-zahlenforum .editorial-hero-copy{padding-inline:0 1rem}
+.design-zahlenforum .editorial-card-grid{gap:0!important;border-bottom:1px solid var(--pub-line)}
+.design-zahlenforum .editorial-card-grid article{border-inline-end:0}
+.design-zahlenforum .editorial-card-grid li:last-child article{border-inline-end:1px solid var(--pub-line)}
+.design-zahlenforum .editorial-section-head .editorial-kicker{color:#48677e}
+
+body.starter:is(.design-zahlenforum,.design-werkportraet) .editorial-hero-art figure{margin:0;width:100%;min-width:0}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .editorial-hero-art figcaption{color:white;background:#20313c;padding:.65rem;overflow-wrap:anywhere}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .editorial-hero-art figcaption a{color:white;text-decoration:underline}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .editorial-hero-art :focus-visible{outline-color:white}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .atlas-desktop-menu{display:block;min-width:0;margin-inline-start:auto}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .atlas-mobile-menu{display:none}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .atlas-mobile-menu>summary{cursor:pointer;list-style:none;border:1px solid var(--pub-line);min-height:44px;background:var(--pub-surface);padding:.5rem .85rem}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .atlas-mobile-menu>summary::before{content:"☰";margin-inline-end:.65rem}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .atlas-mobile-menu nav{display:grid;gap:.3rem;max-width:100%;margin-top:.75rem}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .atlas-mobile-menu nav a{white-space:normal;overflow-wrap:anywhere;min-height:44px;display:flex;align-items:center;padding:.5rem}
+@media(max-width:850px){
+  body.starter:is(.design-zahlenforum,.design-werkportraet) .atlas-desktop-menu{display:none}
+  body.starter:is(.design-zahlenforum,.design-werkportraet) .atlas-mobile-menu{display:block;margin-left:auto}
+  body.starter:is(.design-zahlenforum,.design-werkportraet) .atlas-mobile-menu[open]{width:100%;margin-left:0}
+}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .editorial-art-text{position:relative;color:#e3ddcf;font:600 clamp(2.5rem,10vw,8rem)/1.05 var(--ed-display);letter-spacing:-.08em;text-align:center;max-width:92%;overflow-wrap:anywhere;z-index:1}
+body.starter:is(.design-zahlenforum,.design-werkportraet) .editorial-art-caption{position:relative;align-self:end;color:white;margin:.6rem 1rem;padding:.45rem;background:#25343f;font-size:.85rem;max-width:100%;overflow-wrap:anywhere}

@@ -81,6 +81,14 @@ try {
                 . ' .content-list article, body.starter.design-' . $id . ' .atlas-card { transition: transform .18s ease, box-shadow .18s ease; }'
                 . ' body.starter.design-' . $id . ' .content-list article:hover, body.starter.design-' . $id
                 . ' .atlas-card:hover { transform: translateY(-2px); box-shadow: 0 7px 20px rgba(0,0,0,.12); } }' . "\n" : '');
+    if (in_array($id, ['zahlenforum', 'werkportraet'], true)) {
+        $space = match ($sectionSpacing) {
+            'compact' => 'clamp(1rem, 3vw, 2.5rem)',
+            'airy' => 'clamp(3rem, 8vw, 7rem)',
+            default => 'clamp(2rem, 6vw, 5.25rem)',
+        };
+        echo 'body.starter.design-' . $id . ' { --ed-section-space: ' . $space . "; }\n";
+    }
     if ($id === 'heimatatlas') {
         $tone = match ($settings['image_tone'] ?? 'warm') {
             'original' => 'none',

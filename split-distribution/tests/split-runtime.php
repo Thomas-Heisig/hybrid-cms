@@ -3241,6 +3241,36 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
             && str_contains($themeAdmin, 'Nordlicht')
             && preg_match('/href="(index\.php\?theme_preview=klar[^"]+)"/', $themeAdmin, $previewMatch) === 1,
             'Theme-Katalog oder Vorschau fehlen.');
+        foreach (['zahlenforum', 'werkportraet'] as $editorialId) {
+            expect(preg_match('/href="(index\.php\?theme_preview=' . $editorialId . '[^"]+)"/', $themeAdmin, $editorialMatch) === 1,
+                'Eine redaktionelle Theme-Vorschau fehlt: ' . $editorialId);
+            $editorialPreview = 'http://127.0.0.1:' . $port . '/' . html_entity_decode($editorialMatch[1], ENT_QUOTES, 'UTF-8');
+            $editorialHome = file_get_contents($editorialPreview, false, stream_context_create($options));
+            expect(is_string($editorialHome) && str_contains(($http_response_header ?? [])[0] ?? '', '200')
+                && str_contains($editorialHome, 'editorial-home-' . $editorialId)
+                && str_contains($editorialHome, 'class="editorial-hero"')
+                && str_contains($editorialHome, 'class="atlas-mobile-menu"')
+                && !str_contains($editorialHome, 'redaktionsentwurf'),
+                'Das neue Theme rendert nicht die echte Startseitenvorlage: ' . $editorialId);
+            $editorialContent = file_get_contents($editorialPreview . '&seite=testseite', false, stream_context_create($options));
+            expect(is_string($editorialContent) && str_contains(($http_response_header ?? [])[0] ?? '', '200')
+                && str_contains($editorialContent, 'class="editorial-article-header"')
+                && str_contains($editorialContent, 'class="editorial-breadcrumb"'),
+                'Die redaktionelle Beitragsvorlage fehlt: ' . $editorialId);
+            expect(preg_match('/href="(theme\.php\?theme_preview=' . $editorialId . '[^"]+)"/', $editorialHome, $editorialCssMatch) === 1,
+                'Das Stylesheet der Theme-Vorschau fehlt.');
+            $editorialCss = file_get_contents('http://127.0.0.1:' . $port . '/'
+                . html_entity_decode($editorialCssMatch[1], ENT_QUOTES, 'UTF-8'), false, stream_context_create($options));
+            expect(is_string($editorialCss) && str_contains($editorialCss, 'body.starter.design-' . $editorialId)
+                && str_contains($editorialCss, '--ed-section-space') && str_contains($editorialCss, 'prefers-reduced-motion'),
+                'Das neue Theme liefert keine vollständigen responsive Styles.');
+            $editorialAdmin = file_get_contents('http://127.0.0.1:' . $port . '/admin-theme.php?configure=' . $editorialId,
+                false, stream_context_create($options));
+            expect(is_string($editorialAdmin) && str_contains($editorialAdmin, 'hero_title')
+                && str_contains($editorialAdmin, 'hero_image') && str_contains($editorialAdmin, 'hero_art_text')
+                && str_contains($editorialAdmin, 'section_spacing'),
+                'Die neue Vorlage ist nicht im Expert-Bereich konfigurierbar.');
+        }
         $previewUrl = 'http://127.0.0.1:' . $port . '/' . html_entity_decode($previewMatch[1], ENT_QUOTES, 'UTF-8');
         $previewBody = file_get_contents($previewUrl, false, stream_context_create($options));
         expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($previewBody)
