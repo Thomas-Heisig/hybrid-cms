@@ -14,5 +14,8 @@
     RewriteRule ^sitemap\.xml$ search-metadata.php?document=sitemap [L,QSD]
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^llms\.txt$ search-metadata.php?document=llms [L,QSD]
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
     RewriteRule ^ index.php [L]
 </IfModule>

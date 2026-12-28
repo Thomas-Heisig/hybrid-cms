@@ -220,11 +220,11 @@ function splitPublishedSeoHtml(array $metadata): string
         . '<script type="application/ld+json">' . $metadata['json'] . '</script>';
 }
 
-function splitSitemapXml(string $base): string
+/** Lightweight publication selection shared by public discovery documents. */
+function splitPublicDiscoveryRows(PDO $database, string $siteId, string $now): PDOStatement
 {
-    $now = gmdate('Y-m-d\TH:i:s\Z');
-    $query = splitContentDatabase()->prepare(
-        'SELECT v.slug, v.role_key FROM content_publications p '
+    $query = $database->prepare(
+        'SELECT v.slug, v.role_key, v.title, v.language FROM content_publications p '
         . 'JOIN content_versions v ON v.site_id = p.site_id AND v.version_id = p.version_id '
         . 'AND v.content_id = p.content_id '
         . 'JOIN content_items i ON i.site_id = p.site_id AND i.content_id = p.content_id AND i.deleted_at IS NULL '
@@ -241,8 +241,14 @@ function splitSitemapXml(string $base): string
         . "AND COALESCE(json_type(v.metadata_json, '$.public_unlisted'), '') <> 'true' "
         . 'ORDER BY v.content_id LIMIT 50001'
     );
-    $query->execute(['site' => splitSiteConfig()['site_id'], 'now' => $now, 'expiry' => $now,
+    $query->execute(['site' => $siteId, 'now' => $now, 'expiry' => $now,
         'inner_now' => $now, 'inner_expiry' => $now]);
+    return $query;
+}
+
+function splitSitemapXml(string $base): string
+{
+    $query = splitPublicDiscoveryRows(splitContentDatabase(), splitSiteConfig()['site_id'], gmdate('Y-m-d\TH:i:s\Z'));
     $locations = [$base => true];
     $roles = [];
     $count = 0;

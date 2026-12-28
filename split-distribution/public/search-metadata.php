@@ -12,7 +12,7 @@ try {
         exit;
     }
     $document = $_GET['document'] ?? null;
-    if (!in_array($document, ['robots', 'sitemap'], true)) {
+    if (!in_array($document, ['robots', 'sitemap', 'llms'], true)) {
         http_response_code(404);
         exit;
     }
@@ -22,10 +22,19 @@ try {
         http_response_code(404);
         exit;
     }
-    $body = $document === 'robots' ? splitRobotsText($base) : splitSitemapXml($base);
+    if ($document === 'llms') {
+        require_once dirname(__DIR__) . '/core/app/split-ai-index.php';
+        if (!splitAiIndexEnabled(splitSiteConfig()) || array_keys($_GET) !== ['document']) {
+            http_response_code(404);
+            exit;
+        }
+        $body = splitAiIndexText($base, splitSiteConfig(), splitContentDatabase(), gmdate('Y-m-d\TH:i:s\Z'));
+    } else {
+        $body = $document === 'robots' ? splitRobotsText($base) : splitSitemapXml($base);
+    }
     header('X-Content-Type-Options: nosniff');
     header('Cache-Control: no-store');
-    header('Content-Type: ' . ($document === 'robots' ? 'text/plain' : 'application/xml') . '; charset=UTF-8');
+    header('Content-Type: ' . ($document === 'sitemap' ? 'application/xml' : 'text/plain') . '; charset=UTF-8');
     if ($method === 'GET') {
         echo $body;
     }

@@ -68,6 +68,7 @@ jobs:
           php tests/theme-consolidation.php
           php tests/audit-log.php
           php tests/redirect-admin.php
+          php tests/ai-discovery-index.php
           php tests/dashboard-metrics.php
           php tests/workshop-photo-location.php
           php tests/media-picker-pagination.php
