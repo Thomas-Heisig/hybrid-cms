@@ -3249,9 +3249,9 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
             'Das Theme-Formular enthält keinen CSRF-Schutz.');
         $releaseFile = $privateConfig . DIRECTORY_SEPARATOR . 'theme-releases.json';
         file_put_contents($releaseFile, json_encode(['schema' => 1, 'core_version' => '2.0.0',
-            'themes' => ['klar' => '1.1.0']], JSON_THROW_ON_ERROR));
+            'themes' => ['klar' => '1.2.0']], JSON_THROW_ON_ERROR));
         $releasePage = file_get_contents('http://127.0.0.1:' . $port . '/admin-theme.php', false, stream_context_create($options));
-        expect(is_string($releasePage) && str_contains($releasePage, 'Update v1.1.0 mit Core v2.0.0 verfügbar')
+        expect(is_string($releasePage) && str_contains($releasePage, 'Update v1.2.0 mit Core v2.0.0 verfügbar')
             && str_contains($releasePage, 'Changelog und Core-Kompatibilität'),
             'Die Theme-Releaseinformationen werden nicht korrekt angezeigt.');
         unlink($releaseFile);

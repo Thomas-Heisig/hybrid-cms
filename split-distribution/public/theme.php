@@ -24,11 +24,12 @@ try {
     header('Content-Type: text/css; charset=UTF-8');
     header('X-Content-Type-Options: nosniff');
     header('Cache-Control: no-store');
-    $settings = splitThemeSettings()[$id] ?? [];
+    $settings = splitThemeEffectiveSettings($id);
     $schema = $catalog[$id]['config_schema'];
     $accent = $settings['accent'] ?? $schema['accent']['default'];
     $background = $settings['background'] ?? $schema['background']['default'];
     $font = $settings['font'] ?? $schema['font']['default'];
+    $headingFont = $settings['heading_font'] ?? 'theme';
     $width = $settings['width'] ?? $schema['width']['default'];
     $header = $settings['header'] ?? $schema['header']['default'];
     $headerPosition = $settings['header_position'] ?? 'normal';
@@ -81,7 +82,42 @@ try {
                 . ' .content-list article, body.starter.design-' . $id . ' .atlas-card { transition: transform .18s ease, box-shadow .18s ease; }'
                 . ' body.starter.design-' . $id . ' .content-list article:hover, body.starter.design-' . $id
                 . ' .atlas-card:hover { transform: translateY(-2px); box-shadow: 0 7px 20px rgba(0,0,0,.12); } }' . "\n" : '');
-    if (in_array($id, ['zahlenforum', 'werkportraet'], true)) {
+    $selector = 'body.starter.design-' . $id;
+    if ($headingFont !== 'theme') {
+        echo $selector . ' .starter-main :is(h1,h2,h3,h4,h5,h6) { font-family: '
+            . ($headingFont === 'serif' ? 'Georgia, serif' : 'system-ui, sans-serif') . "; }\n";
+    }
+    if ($sectionSpacing !== 'standard') {
+        $gap = $sectionSpacing === 'compact' ? '.55rem' : '1.8rem';
+        echo $selector . ' :is(.content-list,.stone-card-grid,.hypertext-index,.public-search-results) { gap:' . $gap . "; }\n"
+            . $selector . ' .hypertext-entry-list>li { margin-block-end:' . $gap . "; }\n";
+    }
+    if ($imageStyle !== 'theme') {
+        echo $selector . ' :is(.starter-main article img,.stone-card img,.stone-stage img,.hypertext-hero img,.hypertext-entry-list img,.public-search-card img)'
+            . " { border-radius:var(--site-image-radius); }\n";
+    }
+    if ($boxStyle === 'outlined') {
+        echo $selector . ' :is(.stone-card,.hypertext-entry-list>li,.public-search-card) { border:1px solid var(--pub-primary);box-shadow:none;padding:.75rem; }' . "\n";
+    } elseif ($boxStyle === 'soft') {
+        echo $selector . ' :is(.stone-card,.hypertext-entry-list>li,.public-search-card) { border:0;border-radius:14px;background:color-mix(in srgb,var(--pub-primary) 7%,var(--pub-surface,white));box-shadow:0 4px 18px rgba(0,0,0,.08);padding:.75rem; }' . "\n";
+    }
+    if ($animation === 'subtle') {
+        echo '@media(prefers-reduced-motion:no-preference){' . $selector . ' :is(.stone-card,.hypertext-entry-list>li,.public-search-card){transition:transform .18s ease,box-shadow .18s ease;}'
+            . $selector . ' :is(.stone-card,.hypertext-entry-list>li,.public-search-card):hover{transform:translateY(-2px);box-shadow:0 7px 20px rgba(0,0,0,.12);}}' . "\n";
+    }
+    // A selected navigation alignment applies to the actual desktop and mobile links, not just the shell.
+    if ($navigationAlignment !== 'right') {
+        echo $selector . ' .atlas-desktop-menu .public-nav { justify-content:'
+            . ($navigationAlignment === 'center' ? 'center' : 'flex-start') . "; }\n";
+    }
+    $palette = splitThemePalette($id, $settings['palette'] ?? '');
+    if ($palette !== null) {
+        echo 'body.starter.design-' . $id . ' { --pub-surface:' . $palette['surface'] . '; --pub-ink:' . $palette['ink']
+            . '; --pub-line:' . $palette['line'] . '; --pub-line-strong:' . $palette['line']
+            . '; --pub-primary-dark:' . $palette['dark'] . '; --klar-header:' . $palette['header']
+            . '; --klar-header-ink:' . $palette['header_ink'] . "; }\n";
+    }
+    if (in_array($id, ['zahlenforum', 'werkportraet', 'steinwerk', 'www1991'], true)) {
         $space = match ($sectionSpacing) {
             'compact' => 'clamp(1rem, 3vw, 2.5rem)',
             'airy' => 'clamp(3rem, 8vw, 7rem)',

@@ -88,8 +88,13 @@ try {
     $selection = splitThemeSelection();
     [$html, $headers] = previewRequest($base . 'admin-theme.php', 'previewtestadmin');
     previewExpect(str_contains($headers, ' 200 ') && !str_contains($html, '<iframe'), 'Catalog must not load previews before selection.');
+    previewExpect(!str_contains($html, 'admin-theme.php?live_preview=nordlicht#live-preview')
+        && isset(splitThemeCatalog()['nordlicht']) && !isset(splitSelectableThemeCatalog()['nordlicht']),
+        'Legacy Nordlicht must remain supported without a duplicate selectable card.');
     foreach (array_keys(splitThemeCatalog()) as $id) {
-        previewExpect(str_contains($html, 'admin-theme.php?live_preview=' . $id . '#live-preview'), 'Catalog preview missing: ' . $id);
+        if ($id !== 'nordlicht') {
+            previewExpect(str_contains($html, 'admin-theme.php?live_preview=' . $id . '#live-preview'), 'Catalog preview missing: ' . $id);
+        }
         [$page, $headers] = previewRequest($base . 'admin-theme.php?live_preview=' . $id . '&preview_size=mobile', 'previewtestadmin');
         previewExpect(str_contains($headers, ' 200 ') && str_contains($page, 'theme-live-viewport--mobile')
             && substr_count($page, '<iframe') === 1 && preg_match('/<iframe[^>]+src="([^"]+)"[^>]+sandbox/', $page, $matches) === 1,
@@ -107,9 +112,17 @@ try {
         [$css, $cssHeaders] = previewRequest($base . html_entity_decode($styleMatch[1], ENT_QUOTES, 'UTF-8'), 'previewtestadmin');
         previewExpect(str_contains($cssHeaders, ' 200 ') && str_contains($cssHeaders, 'text/css')
             && str_contains($css, 'design-' . $id), 'Actual signed theme stylesheet missing: ' . $id);
+        if ($id === 'steinwerk' || $id === 'www1991') {
+            previewExpect(str_contains($body, $id === 'steinwerk' ? 'class="stone-home"' : 'class="hypertext-home"')
+                && !str_contains($body, 'Fixture draft'), 'Distinct template missing or private content leaked: ' . $id);
+        }
         [$article, $articleHeaders] = previewRequest($url . '&seite=preview-published', 'previewtestadmin');
         previewExpect(str_contains($articleHeaders, ' 200 ') && str_contains($article, 'Actual published text'),
             'Actual published article missing: ' . $id);
+        if ($id === 'steinwerk' || $id === 'www1991') {
+            previewExpect(str_contains($article, $id === 'steinwerk' ? 'class="stone-article-header"' : 'class="hypertext-article-header"'),
+                'Distinct article template missing: ' . $id);
+        }
         [$draft, $draftHeaders] = previewRequest($url . '&seite=preview-draft', 'previewtestadmin');
         previewExpect(str_contains($draftHeaders, ' 404 ') && !str_contains($draft, 'Actual published text'),
             'Draft leaked through theme preview.');

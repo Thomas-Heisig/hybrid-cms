@@ -1,0 +1,11 @@
+# Themes: Klar, Steinwerk und WWW 1991
+
+**Klar** ist das gemeinsame, ruhige Layout für die Farbvarianten kühl, Nordlicht-Waldgrün, Sand und Graphit. Die Auswahl der Farbvariante bestimmt die Grundfarben und Textschrift. Individuelle Akzent-, Hintergrund- und Schrift-Overrides haben Vorrang. Die eigenständige Überschriftenschrift kann unabhängig konfiguriert werden.
+
+**Nordlicht** ist kein weiterer auswählbarer Katalogeintrag. Die bisherige Kennung bleibt ein unterstützter Bestandsalias für aktive Themes, ältere Einstellungen, geplante Wechsel, Freigaben, Rücksprünge und Vorschau-Links. Sie nutzt dieselbe Klar-Stylesheet-Datei mit den bisherigen Nordlicht-Vorgaben. Beim Update werden keine Dateien der Site-Konfiguration umgeschrieben und kein Theme aktiviert. Wer den Bestandsalias bewusst nach Klar überführen möchte, kann unter Klar die Übernahme der bisherigen Nordlicht-Einstellungen ausdrücklich bestätigen. Dies kopiert die Einstellungen, ersetzt nur die bestehenden Klar-Overrides und lässt die alte Konfiguration sowie den aktiven Theme-Stand unangetastet.
+
+**Steinwerk – Material & Handwerk** besitzt eine eigene Architektur: geteilte Bild-/Textbühne, ruhige Materialflächen bei fehlendem Bild, Leistungsbereiche und Projektgalerien. Es enthält keine Firmendaten oder Bilder einer bestimmten Website. Veröffentlichte Inhalte, freigegebene Bilder und Links kommen aus dem CMS; sämtliche Hero-Einstellungen bleiben steuerbar.
+
+**WWW 1991 – Hypertext** ist eine bewusst eigenständige, dokumentartige Vorlage in der Anmutung des frühen World Wide Web: schlichte Hypertextüberschriften, traditionelle Schrift, textbasierte Linkverzeichnisse und klare horizontale Trennungen, ohne fingierte Zähler oder flackernde Elemente. Moderne Bedienbarkeit, mobile Navigation, Tastaturfokus, Suchdarstellung und Rechteprüfung bleiben erhalten.
+
+Die beiden neuen Vorlagen verfügen über echte, signierte Desktop-/Mobilvorschauen in der Theme-Verwaltung. Alle Schemaoptionen werden im Expert-System genau einmal angeboten; gespeicherte Overrides aus nicht mitgesendeten Feldern bleiben bei Teilformularen erhalten. Ein explizites Zurücksetzen löscht die Overrides dieses Themes.

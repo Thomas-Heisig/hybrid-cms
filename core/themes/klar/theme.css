@@ -1,10 +1,24 @@
-body.starter.design-klar {
-  --pub-bg: #f3f6f7;
-  --pub-surface: #fff;
-  --pub-ink: #172a32;
-  --pub-primary: #155e75;
-  --pub-primary-dark: #104555;
+body.starter:is(.design-klar,.design-nordlicht) {
+  --pub-bg:#f3f6f7;--pub-surface:#fff;--pub-ink:#172a32;--pub-primary:#155e75;
+  --pub-primary-dark:#104555;--klar-header:#fff;--klar-header-ink:#172a32;
+  background:var(--pub-bg);color:var(--pub-ink);font-family:var(--pub-font)
 }
-.design-klar .starter-main { max-width: 1080px; }
-.design-klar .content-list article { background: white; border: 1px solid #dce5e8; border-radius: 12px; padding: 1.3rem; }
-.design-klar .header { box-shadow: 0 2px 12px rgba(20, 45, 54, .06); }
+body.starter:is(.design-klar,.design-nordlicht) .starter-main{max-width:1100px}
+body.starter:is(.design-klar,.design-nordlicht)>.header{background:var(--klar-header);border-color:var(--pub-line);box-shadow:0 2px 12px rgba(20,45,54,.06)}
+body.starter:is(.design-klar,.design-nordlicht) .header :is(.brand,.public-nav a,.website-nav-group summary){color:var(--klar-header-ink)}
+body.starter:is(.design-klar,.design-nordlicht) .header .public-nav a:hover{background:var(--pub-primary);color:#fff}
+body.starter:is(.design-klar,.design-nordlicht) :is(.content-list article,.public-search-card){background:var(--pub-surface);border:1px solid var(--pub-line);border-radius:12px;padding:1.3rem}
+body.starter:is(.design-klar,.design-nordlicht) .public-search-card{padding:0}
+body.starter:is(.design-klar,.design-nordlicht) .public-search-results--liste .public-search-card{background:transparent;border:0;border-bottom:1px solid var(--pub-line);border-radius:0}
+body.starter:is(.design-klar,.design-nordlicht) .header .public-header-actions>details>summary{color:var(--pub-primary);background:var(--pub-surface)}
+html[data-reader-contrast="high"] body.starter:is(.design-klar,.design-nordlicht)>.header{--klar-header:#fff;--klar-header-ink:#111}
+body.starter:is(.design-klar,.design-nordlicht) .atlas-desktop-menu{flex:1;min-width:0}
+body.starter:is(.design-klar,.design-nordlicht) .atlas-desktop-menu .public-nav{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.4rem .8rem}
+body.starter:is(.design-klar,.design-nordlicht) .atlas-mobile-menu,body.starter:is(.design-klar,.design-nordlicht) .atlas-search-disclosure{display:none}
+@media(max-width:900px){
+  body.starter:is(.design-klar,.design-nordlicht) .atlas-desktop-menu{display:none}
+  body.starter:is(.design-klar,.design-nordlicht) .atlas-mobile-menu{display:block;position:static}
+  body.starter:is(.design-klar,.design-nordlicht) .atlas-mobile-menu>summary{display:flex;align-items:center;min-height:44px;padding:.5rem .75rem;border:1px solid var(--pub-line-strong);color:var(--pub-primary);background:var(--pub-surface);cursor:pointer}
+  body.starter:is(.design-klar,.design-nordlicht) .atlas-mobile-menu>nav{display:grid;position:absolute;right:0;top:calc(100% + .4rem);min-width:min(16rem,calc(100vw - 2rem));max-width:calc(100vw - 2rem);background:var(--pub-surface);padding:1rem;border:1px solid var(--pub-line);z-index:25;gap:.35rem;box-shadow:var(--pub-shadow)}
+  body.starter:is(.design-klar,.design-nordlicht) .atlas-mobile-menu>nav a{min-height:44px;display:flex;align-items:center;color:var(--pub-primary)}
+}

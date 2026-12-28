@@ -1,1 +1,1 @@
-{"schema":1,"min_core":null,"max_core":null,"deprecation":null,"changelog":[{"version":"1.0.0","breaking":false,"note":"Erste Version des neu aufgebauten Themes."}]}
+{"schema":1,"min_core":null,"max_core":null,"deprecation":"Bestandsalias: neue Installationen verwenden Klar mit Farbvariante Nordlicht. Bestehende Einstellungen bleiben erhalten.","changelog":[{"version":"1.0.0","breaking":false,"note":"Erste Version des neu aufgebauten Themes."}]}

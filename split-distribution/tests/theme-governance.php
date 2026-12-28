@@ -89,7 +89,7 @@ try {
             'Gemeinsame Theme-Optionen werden nicht sicher validiert: ' . $themeId);
     }
 
-    foreach (['heimatatlas', 'zahlenforum', 'werkportraet'] as $requiredTheme) {
+    foreach (['heimatatlas', 'zahlenforum', 'werkportraet', 'steinwerk', 'www1991'] as $requiredTheme) {
         $manifest = splitThemeCatalog()[$requiredTheme] ?? null;
         themeTestExpect(is_array($manifest)
             && isset($manifest['config_schema']['hero_image'], $manifest['config_schema']['hero_title'],

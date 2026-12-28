@@ -52,12 +52,44 @@ function splitThemeCatalog(): array
         if ($id === 'heimatatlas') {
             $manifest['config_schema'] += splitThemeAtlasSchema();
         }
+        if (in_array($id, ['klar', 'nordlicht'], true)) {
+            $manifest['config_schema']['palette'] = ['label' => 'Farbvariante Klar', 'type' => 'choice',
+                'default' => $id === 'nordlicht' ? 'forest' : 'cool',
+                'choices' => ['cool' => 'Klar · kühl', 'forest' => 'Nordlicht · Waldgrün',
+                    'warm' => 'Klar · warmer Sand', 'mono' => 'Klar · graphit']];
+        }
         $manifest['stylesheet'] = $stylePath;
+        $manifest['selectable'] = $id !== 'nordlicht';
         $manifest['release'] = splitThemeReadRelease($releasePath, $manifest['version']);
         $themes[$id] = $manifest;
     }
+    // Existing Nordlicht installations use the same stylesheet, retaining their own defaults and stored overrides.
+    if (isset($themes['klar'], $themes['nordlicht'])) {
+        $themes['nordlicht']['stylesheet'] = $themes['klar']['stylesheet'];
+        $themes['nordlicht']['name'] = 'Klar · Nordlicht (Bestand)';
+        $themes['nordlicht']['alias_of'] = 'klar';
+    }
     ksort($themes);
     return $themes;
+}
+
+function splitSelectableThemeCatalog(): array
+{
+    return array_filter(splitThemeCatalog(), static fn(array $theme): bool => $theme['selectable']);
+}
+
+function splitThemePalette(string $id, string $palette): ?array
+{
+    if (!in_array($id, ['klar', 'nordlicht'], true)) {
+        return null;
+    }
+    $palettes = [
+        'cool' => ['accent'=>'#155e75','background'=>'#f3f6f7','font'=>'sans','surface'=>'#ffffff','ink'=>'#172a32','header'=>'#ffffff','header_ink'=>'#172a32','line'=>'#dce5e8','dark'=>'#104555'],
+        'forest' => ['accent'=>'#215b47','background'=>'#f4f0e7','font'=>'serif','surface'=>'#fffdf8','ink'=>'#24352e','header'=>'#193a31','header_ink'=>'#ffffff','line'=>'#d3c8b3','dark'=>'#173c30'],
+        'warm' => ['accent'=>'#86532e','background'=>'#f7f0e6','font'=>'serif','surface'=>'#fffdf9','ink'=>'#30251e','header'=>'#fffdf9','header_ink'=>'#30251e','line'=>'#dfd0bc','dark'=>'#623b20'],
+        'mono' => ['accent'=>'#454c52','background'=>'#f2f2f2','font'=>'sans','surface'=>'#ffffff','ink'=>'#242629','header'=>'#303439','header_ink'=>'#ffffff','line'=>'#d1d1d1','dark'=>'#292d31'],
+    ];
+    return $palettes[$palette] ?? $palettes[$id === 'nordlicht' ? 'forest' : 'cool'];
 }
 
 function splitThemeSharedSchema(): array
@@ -65,6 +97,8 @@ function splitThemeSharedSchema(): array
     return [
         'logo' => ['label' => 'Logo', 'type' => 'media', 'default' => ''],
         'favicon' => ['label' => 'Favicon', 'type' => 'media', 'default' => ''],
+        'heading_font' => ['label' => 'Überschriftenschrift', 'type' => 'choice', 'default' => 'theme',
+            'choices' => ['theme' => 'Theme-Standard', 'sans' => 'Serifenlos', 'serif' => 'Serifen']],
         'header_position' => ['label' => 'Kopfbereich-Position', 'type' => 'choice', 'default' => 'normal',
             'choices' => ['normal' => 'Normal', 'sticky' => 'Beim Scrollen sichtbar']],
         'navigation_alignment' => ['label' => 'Menüposition', 'type' => 'choice', 'default' => 'right',
@@ -367,7 +401,12 @@ function splitThemeEffectiveSettings(string $id): array
         throw new InvalidArgumentException('Das gewählte Theme ist nicht installiert.');
     }
     $defaults = array_map(static fn(array $field): string => $field['default'], $catalog[$id]['config_schema']);
-    return array_replace($defaults, splitThemeSettings()[$id] ?? []);
+    $stored = splitThemeSettings()[$id] ?? [];
+    $palette = splitThemePalette($id, $stored['palette'] ?? $defaults['palette'] ?? '');
+    if ($palette !== null) {
+        $defaults = array_replace($defaults, array_intersect_key($palette, array_flip(['accent','background','font'])));
+    }
+    return array_replace($defaults, $stored);
 }
 
 function splitThemeSelectionPath(): string

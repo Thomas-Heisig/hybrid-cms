@@ -1,1 +1,1 @@
-{"schema":1,"min_core":null,"max_core":null,"deprecation":null,"changelog":[{"version":"1.0.0","breaking":false,"note":"Erste Version des neu aufgebauten Themes."}]}
+{"schema":1,"min_core":null,"max_core":null,"deprecation":null,"changelog":[{"version":"1.1.0","breaking":false,"note":"Vier Farbvarianten; Nordlicht bleibt als Bestandsalias kompatibel."},{"version":"1.0.0","breaking":false,"note":"Erste Version des neu aufgebauten Themes."}]}

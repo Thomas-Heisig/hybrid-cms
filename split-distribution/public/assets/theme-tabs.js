@@ -26,6 +26,17 @@
     tabs.hidden = false;
     activate(buttons[0]);
   }
+  const configForm = document.querySelector('.theme-config');
+  if (configForm && typeof configForm.addEventListener === 'function') {
+    const enableOverride = (event) => {
+      const match = /^values\[([a-z0-9_]+)\]$/.exec(event.target?.name || '');
+      if (!match) return;
+      const enabled = configForm.elements.namedItem(`custom[${match[1]}]`);
+      if (enabled) enabled.checked = true;
+    };
+    configForm.addEventListener('input', enableOverride);
+    configForm.addEventListener('change', enableOverride);
+  }
   const profile = document.querySelector('[data-theme-color-profile]');
   if (profile && typeof profile.addEventListener === 'function') {
     profile.addEventListener('change', () => {

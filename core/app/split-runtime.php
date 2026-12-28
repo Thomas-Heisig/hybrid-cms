@@ -875,7 +875,7 @@ function splitHtmlStart(
     }
     $navigationHtml = '<nav class="public-nav" aria-label="Hauptmenü">' . $navigation . '</nav>';
     $headerActions = '';
-    if (in_array($theme, ['heimatatlas', 'zahlenforum', 'werkportraet'], true)) {
+    if ($theme !== null) {
         $mobileNavigation = $elements !== null && $elements['navigation'] !== []
             ? splitWebsiteNavigationHtml($elements['navigation'], $atlasSearch, 'mobile') : $navigation;
         // Separate native mobile disclosure avoids inaccessible CSS-only hidden navigation.

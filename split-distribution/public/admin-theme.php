@@ -32,6 +32,7 @@ try {
         exit;
     }
     $catalog = splitThemeCatalog();
+    $selectable = splitSelectableThemeCatalog();
     $coreRelease = splitThemeCoreRelease();
     $error = '';
     if ($method === 'POST') {
@@ -57,6 +58,11 @@ try {
                     }
                     $scheduledAt = $date->format('Y-m-d\TH:i:s\Z');
                 }
+                if ($id === 'nordlicht' && !in_array($id, [
+                    splitThemeSelectionState()['previous_theme_id'], splitThemeSelectionState()['theme_id']
+                ], true)) {
+                    throw new InvalidArgumentException('Nordlicht ist keine neue Theme-Auswahl mehr. Verwende Klar mit der Farbvariante Nordlicht.');
+                }
                 splitThemeRequestChange($id === '' ? null : $id, $expected === '' ? null : $expected,
                     $scheduledAt, $user['user_id']);
             } elseif ($action === 'approve' || $action === 'cancel') {
@@ -65,6 +71,14 @@ try {
                     throw new InvalidArgumentException('Ungültiger Bearbeitungsstand.');
                 }
                 splitThemeDecideChange($action, $revision, $user['user_id']);
+            } elseif ($action === 'copy-nordlicht') {
+                $revision = $_POST['revision'] ?? null;
+                if ($id !== 'klar' || !is_string($revision) || ($_POST['acknowledge'] ?? null) !== '1') {
+                    throw new InvalidArgumentException('Bitte die Übernahme der bisherigen Einstellungen bestätigen.');
+                }
+                $legacy = splitThemeSettings()['nordlicht'] ?? [];
+                $legacy = array_replace(['palette' => 'forest'], $legacy);
+                splitSaveThemeSettings('klar', $legacy, $revision, $user['user_id']);
             } elseif ($action === 'settings' || $action === 'reset') {
                 $revision = $_POST['revision'] ?? null;
                 if (!is_string($revision) || !isset($catalog[$id])) {
@@ -79,13 +93,20 @@ try {
                         || array_diff(array_keys($values), array_keys($catalog[$id]['config_schema'])) !== []) {
                         throw new InvalidArgumentException('Ungültige Theme-Optionen.');
                     }
+                    // Never erase existing options merely because an older/partial form did not send them.
+                    $settings = splitThemeSettings()[$id] ?? [];
                     foreach ($catalog[$id]['config_schema'] as $key => $field) {
+                        if (!array_key_exists($key, $values) && !isset($custom[$key])) {
+                            continue;
+                        }
                         if (isset($custom[$key])) {
                             if ($custom[$key] !== '1' || !is_string($values[$key] ?? null)) {
                                 throw new InvalidArgumentException('Ungültige Theme-Optionen.');
                             }
                             $settings[$key] = $field['type'] === 'color'
                                 ? strtolower($values[$key]) : $values[$key];
+                        } else {
+                            unset($settings[$key]);
                         }
                     }
                 }
@@ -133,7 +154,7 @@ try {
         echo '<p class="theme-notice" role="status">Die Änderung wurde gespeichert.</p>';
     }
     echo '<section class="theme-overview" aria-label="Theme-Übersicht">'
-        . '<article><span>Verfügbar</span><strong>' . count($catalog) . '</strong><small>Core-Themes</small></article>'
+        . '<article><span>Verfügbar</span><strong>' . count($selectable) . '</strong><small>Core-Themes</small></article>'
         . '<article><span>Aktives Theme</span><strong>' . ($selected === null ? 'Keines' : h($catalog[$selected]['name'])) . '</strong><small>'
         . ($selected === null ? 'Bisherige Darstellung' : 'Aktiv auf dieser Website') . '</small></article>'
         . '<article><span>Website-Overrides</span><strong>' . $overrideCount . '</strong><small>Gespeicherte Konfigurationen</small></article>'
@@ -202,6 +223,7 @@ try {
 
     if ($configure !== null) {
         $theme = $catalog[$configure];
+        $effective = splitThemeEffectiveSettings($configure);
         $overrides = $settings[$configure] ?? [];
         echo '<section class="theme-panel" id="konfiguration"><p class="theme-eyebrow">Konfiguration</p><h2>'
             . h($theme['name']) . ' konfigurieren</h2><p>Aktiviere einen Website-Override oder verwende den Theme-Default. '
@@ -211,7 +233,7 @@ try {
             . h(splitThemeSettingsRevision($settings)) . '">';
         $groups = ['design' => ['Gestaltung', ['accent', 'background', 'font', 'width', 'header',
                 'header_position', 'navigation_alignment', 'navigation_style', 'footer_layout',
-                'box_style', 'image_style', 'section_spacing', 'animation']],
+                'box_style', 'image_style', 'section_spacing', 'animation', 'palette', 'heading_font']],
             'brand' => ['Marke und Symbole', ['logo', 'favicon']],
             'home' => ['Startseite', ['hero_image', 'hero_label', 'hero_title', 'hero_intro',
                 'hero_button', 'hero_art_text', 'hero_art_caption', 'home_layout', 'discover_slot_1', 'discover_slot_2', 'discover_slot_3', 'discover_slot_4']],
@@ -219,7 +241,17 @@ try {
             'language' => ['Sprache', ['language_selector', 'language_default']],
             'accessibility' => ['Lesedarstellung', ['reader_controls', 'reader_size_default', 'reader_contrast_default']],
             'illustrations' => ['Übersichten & Bilder', ['places_title', 'place_art', 'story_art', 'landscape_art',
-                'placeholder_1', 'placeholder_2', 'placeholder_3', 'image_tone']]];
+                'placeholder_1', 'placeholder_2', 'placeholder_3', 'image_tone', 'cover_art']],
+            'workshop' => ['Themenwerkstatt', ['topics_workshop', 'topics_workshop_title', 'topics_workshop_intro']]];
+        // Every validated schema field is reachable, including additions from future theme packages.
+        $assigned = [];
+        foreach ($groups as $group) {
+            $assigned = array_merge($assigned, $group[1]);
+        }
+        $remaining = array_values(array_diff(array_keys($theme['config_schema']), $assigned));
+        if ($remaining !== []) {
+            $groups['all-other'] = ['Weitere Einstellungen', $remaining];
+        }
         $groups = array_filter($groups, static fn(array $group): bool =>
             array_intersect($group[1], array_keys($theme['config_schema'])) !== []);
         echo '<div class="theme-tabs" role="tablist" aria-label="Theme-Einstellungen" hidden>';
@@ -259,6 +291,9 @@ try {
             echo '<section id="theme-panel-' . h($groupId) . '" role="tabpanel" aria-labelledby="theme-tab-'
                 . h($groupId) . '" data-theme-panel><h3>' . h($label) . '</h3>';
             if ($groupId === 'design') {
+                if (isset($theme['config_schema']['palette'])) {
+                    echo '<p>Die Farbvariante bestimmt die Grundfarben und Schrift. Individuelle Akzent-, Hintergrund- und Schrift-Overrides haben Vorrang. Nordlicht ist eine Farbvariante desselben Themes.</p>';
+                }
                 echo '<div class="theme-color-profiles"><label for="theme-color-profile">Farbprofil</label>'
                     . '<select id="theme-color-profile" data-theme-color-profile>'
                     . '<option value="">Eigenes Profil / nicht ändern</option>'
@@ -282,7 +317,7 @@ try {
                     continue;
                 }
                 $field = $theme['config_schema'][$key];
-            $value = $overrides[$key] ?? $field['default'];
+            $value = $effective[$key] ?? $field['default'];
             echo '<fieldset><legend>' . h($field['label']) . '</legend><label><input type="checkbox" name="custom['
                 . h($key) . ']" value="1"' . (isset($overrides[$key]) ? ' checked' : '')
                 . '> Website-Override verwenden</label> ';
@@ -323,7 +358,21 @@ try {
         }
         echo '<div class="theme-actions"><button class="theme-button">Einstellungen speichern</button>'
             . '<button class="theme-button theme-button--secondary" name="action" value="reset">Alle auf Default zurücksetzen</button>'
-            . '<a href="admin-theme.php">Schließen</a></div></form><script src="assets/theme-tabs.js" defer></script></section>';
+            . '<a href="admin-theme.php">Schließen</a></div></form><script src="assets/theme-tabs.js" defer></script>';
+        if ($configure === 'klar' && ($selected === 'nordlicht' || isset($settings['nordlicht']))) {
+            echo '<details><summary>Bisherige Nordlicht-Einstellungen in Klar übernehmen</summary>'
+                . '<p>Die gespeicherten Nordlicht-Einstellungen bleiben unverändert. Nur nach Bestätigung ersetzt die Kopie die bisherigen Klar-Overrides. Das aktive Theme wird nicht gewechselt.</p>'
+                . '<form method="post"><input type="hidden" name="csrf" value="' . h(csrfToken())
+                . '"><input type="hidden" name="action" value="copy-nordlicht"><input type="hidden" name="theme_id" value="klar">'
+                . '<input type="hidden" name="revision" value="' . h(splitThemeSettingsRevision($settings)) . '">'
+                . '<label><input type="checkbox" name="acknowledge" value="1" required> Klar-Overrides durch Nordlicht-Einstellungen ersetzen</label>'
+                . '<button type="submit">Einstellungen kopieren</button></form></details>';
+        }
+        if ($configure === 'nordlicht') {
+            echo '<p>Dies ist die erhaltene Nordlicht-Bestandskonfiguration. Neue Auswahlen nutzen Klar. '
+                . '<a href="admin-theme.php?configure=klar#konfiguration">In Klar übernehmen</a></p>';
+        }
+        echo '</section>';
     }
 
     echo '<section class="theme-panel"><p class="theme-eyebrow">Aktives Theme</p>';
@@ -365,17 +414,18 @@ try {
         echo '</div></div>';
     }
     echo '</section><section><div class="theme-section-head"><div><p class="theme-eyebrow">Core-Katalog</p>'
-        . '<h2>Verfügbare Themes (' . count($catalog) . ')</h2></div>'
+        . '<h2>Verfügbare Themes (' . count($selectable) . ')</h2></div>'
         . '<div class="theme-catalog-search"><label class="cms-visually-hidden" for="theme-catalog-search">Themes suchen</label>'
         . '<input id="theme-catalog-search" type="search" placeholder="Theme suchen"></div></div><div class="theme-grid">';
-    foreach ($catalog as $theme) {
+    foreach ($selectable as $theme) {
         $id = $theme['id'];
+        $activeCard = $id === $selected || ($id === 'klar' && $selected === 'nordlicht');
         echo '<article class="theme-card" data-theme-card-search="' . h(mb_strtolower($theme['name'] . ' ' . $theme['description'] . ' ' . $id)) . '">'
             . '<a class="theme-card-preview-link" href="admin-theme.php?live_preview=' . rawurlencode($id)
             . '#live-preview" aria-label="' . h('Echte Website-Vorschau: ' . $theme['name']) . '">'
             . splitThemeCardImage($id, $theme['name']) . '<span>Live-Vorschau öffnen</span></a>'
             . '<div class="theme-card-body"><div class="theme-card-title"><h3>' . h($theme['name'])
-            . '</h3>' . ($id === $selected ? '<span class="theme-badge">Aktiv</span>' : '') . '</div><p>v'
+            . '</h3>' . ($activeCard ? '<span class="theme-badge">Aktiv</span>' : '') . '</div><p>v'
             . h($theme['version']) . ' · Core-Team</p><p>' . h($theme['description']) . '</p><p>'
             . (isset($settings[$id]) ? 'Website-Overrides gespeichert' : 'Theme-Defaults')
             . '</p>';
@@ -407,7 +457,7 @@ try {
         echo '</ul></details><div class="theme-actions"><a href="' . h(splitThemePreviewUrl($id))
             . '" target="_blank" rel="noopener">Vorschau ↗</a><a href="admin-theme.php?configure=' . rawurlencode($id)
             . '#konfiguration">Konfigurieren</a>';
-        if ($id !== $selected) {
+        if (!$activeCard) {
             echo '<a class="theme-button" href="admin-theme.php?confirm=' . rawurlencode($id) . '">Aktivieren</a>';
         }
         echo '</div></div></article>';

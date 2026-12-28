@@ -262,7 +262,7 @@ try {
         echo '<article' . ($themeId === 'heimatatlas' ? ' class="atlas-article"' : ($editorialTheme ? ' class="ed-editorial-article"' : ''))
             . ' lang="' . h($page['language']) . '" dir="auto">'
             . ($themeId === 'heimatatlas' ? splitAtlasStartReading($page, $leftImages) . '<header class="atlas-article-header" id="atlas-leseanfang"><p class="atlas-eyebrow">'
-                . h(splitAtlasEditorialLabel($page, $pages)) . '</p>' : ($editorialTheme ? splitEditorialArticleHeader($page) : ''))
+                . h(splitAtlasEditorialLabel($page, $pages)) . '</p>' : ($editorialTheme ? splitEditorialArticleHeader($page, $themeId) : ''))
             . '<h1>' . h($page['title']) . '</h1>';
         if ($themeId === 'heimatatlas' && $page['role_key'] === 'chronology' && $page['event_date'] !== '') {
             echo '<p class="atlas-entry-meta">' . h($page['event_date'])
