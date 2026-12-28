@@ -1383,3 +1383,5 @@ html[data-media-dialog="available"] .cms-media-items [data-media-details] { disp
 @media (max-width: 900px) {
   .cms-shell:has(.cms-content-table-scroll) { grid-template-columns: minmax(0, 1fr); }
 }
+
+.cms-main:has(.cms-content-table-scroll) select { min-width: 0; max-width: 100%; }
