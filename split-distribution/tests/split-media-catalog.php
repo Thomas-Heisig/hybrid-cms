@@ -476,6 +476,40 @@ try {
     file_get_contents(str_replace('thumb=320','thumb=999',$thumbUrl), false,
         stream_context_create(['http'=>['ignore_errors'=>true,'timeout'=>5]]));
     mediaExpect(str_contains(($http_response_header ?? [])[0] ?? '', '404'), 'Ungültige Vorschaugröße nicht abgewiesen.');
+    // A JPEG's source metadata must never be copied into its public rendition.
+    $jpegImage = imagecreatetruecolor(640, 480);
+    imagefilledrectangle($jpegImage, 0, 0, 639, 479, imagecolorallocate($jpegImage, 40, 100, 170));
+    ob_start(); imagejpeg($jpegImage, null, 95); $jpeg = ob_get_clean(); imagedestroy($jpegImage);
+    $secret = 'PRIVATE-GPS-EXIF-TEST';
+    $metadata = "Exif\0\0" . $secret;
+    $jpeg = substr($jpeg, 0, 2) . "\xff\xe1" . pack('n', strlen($metadata) + 2) . $metadata . substr($jpeg, 2);
+    $jpegPath = $mediaDir . '/test-private.jpg';
+    file_put_contents($jpegPath, $jpeg);
+    $testDb = new PDO('sqlite:' . $root . '/private/state/content.sqlite');
+    $rewrite = $testDb->prepare('UPDATE media_files SET storage_key=?, mime_type=?, byte_size=?, checksum=? WHERE site_id=? AND file_id=?');
+    $rewrite->execute(['media/' . $key . '/test-private.jpg', 'image/jpeg', strlen($jpeg), hash('sha256', $jpeg), 'test-site', $fileId]);
+    try {
+        $url = 'http://127.0.0.1:' . $port . '/media.php?id=' . $key . '&file=' . $fileId;
+        foreach (['' => [640,480], '&thumb=320' => [320,240]] as $suffix => $dimensions) {
+            $safe = file_get_contents($url . $suffix, false, stream_context_create(['http'=>['ignore_errors'=>true,'timeout'=>5]]));
+            $safeHeaders = strtolower(implode("\n", $http_response_header ?? []));
+            $safeSize = is_string($safe) ? getimagesizefromstring($safe) : false;
+            mediaExpect(is_string($safe) && str_contains($safeHeaders,'content-type: image/jpeg')
+                && str_contains($safeHeaders,'cache-control: no-store') && is_array($safeSize)
+                && [$safeSize[0],$safeSize[1]] === $dimensions && !str_contains($safe, $secret)
+                && $safe !== $jpeg, 'JPEG rendition not safely re-encoded.');
+        }
+        mediaExpect(file_get_contents($jpegPath) === $jpeg, 'Protected JPEG original was modified.');
+        $testDb->prepare("UPDATE media_assets SET rights_status='restricted' WHERE site_id=? AND media_id=?")->execute(['test-site',$key]);
+        file_get_contents($url, false, stream_context_create(['http'=>['ignore_errors'=>true,'timeout'=>5]]));
+        mediaExpect(str_contains(($http_response_header ?? [])[0] ?? '', '404'), 'Previously served JPEG bypassed current restricted rights.');
+    } finally {
+        $testDb->prepare("UPDATE media_assets SET rights_status='approved' WHERE site_id=? AND media_id=?")->execute(['test-site',$key]);
+        $rewrite->execute(['media/' . $key . '/original.png', 'image/png', strlen($png), hash('sha256', $png), 'test-site', $fileId]);
+        $rewrite = null;
+        $testDb = null;
+        unlink($jpegPath);
+    }
     $pageBody = file_get_contents('http://127.0.0.1:' . $port . '/index.php?seite=testseite', false,
         stream_context_create(['http' => ['ignore_errors' => true, 'timeout' => 5]]));
     $figurePosition = is_string($pageBody) ? strpos($pageBody, '<figure>') : false;

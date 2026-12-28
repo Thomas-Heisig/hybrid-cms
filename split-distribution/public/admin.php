@@ -22,13 +22,25 @@ try {
     $cms = splitCmsDatabase();
     $database = splitContentDatabase();
     $contentRoles = splitContentRoles($database, $site['site_id']);
-    $availableMedia = splitAvailableMedia($database, $site['site_id']);
+    require_once dirname(__DIR__) . '/core/app/split-media-picker.php';
     $availableTopics = splitAvailableTopics($database, $site['site_id']);
     $message = '';
     $error = '';
+    $mediaBrowse = false;
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         checkCsrf();
         $action = $_POST['action'] ?? null;
+        // A browse POST carries current form values but never enters persistence actions.
+        $mediaBrowse = array_key_exists('media_browse', $_POST)
+            && in_array($action, ['save-draft', 'create-draft'], true);
+        if ($mediaBrowse) {
+            try {
+                splitMediaPickerInput($_POST);
+                $message = 'Medienauswahl aktualisiert. Der Entwurf wurde nicht gespeichert.';
+            } catch (InvalidArgumentException $exception) {
+                $error = $exception->getMessage();
+            }
+        } else {
         try {
             if ($action === 'create-user') {
                 if ($user['role_key'] !== 'admin') {
@@ -414,6 +426,7 @@ try {
         } catch (InvalidArgumentException $exception) {
             $error = $exception->getMessage();
         }
+        }
     } elseif ($_SERVER['REQUEST_METHOD'] !== 'GET') {
         http_response_code(405);
         header('Allow: GET, POST');
@@ -752,7 +765,7 @@ try {
                 $hasLegacyReview = true;
             }
         }
-        $editInput = $error !== '' && ($_POST['action'] ?? null) === 'save-draft'
+        $editInput = ($mediaBrowse || $error !== '') && ($_POST['action'] ?? null) === 'save-draft'
             && ($_POST['content_id'] ?? null) === $editing['content_id'] ? $_POST : null;
         $editFieldInput = is_array($editInput['fields'] ?? null) ? $editInput['fields'] : [];
         $editMediaInput = is_array($editInput['media_ids'] ?? null) ? $editInput['media_ids'] : [];
@@ -838,7 +851,7 @@ try {
                         . ':::block source-note {"beleg":"Beleg","hinweis":"Hinweis"}')
                     . '</pre></details>' : '')
             . '</div>'
-            . '<div data-cms-tab="Zusatzangaben">'
+            . '<div data-cms-tab="Zusatzangaben"' . ($mediaBrowse && $editInput !== null ? ' data-cms-tab-active' : '') . '>'
             ;
         if ($editing['role_key'] === 'chronology') {
             $eventDate = is_string($editInput['event_date'] ?? null) ? $editInput['event_date']
@@ -865,7 +878,7 @@ try {
                     | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR)) . '</pre></details>';
         }
         if ($hasLegacyReview) {
-            echo '<label><input type="checkbox" name="resolve_legacy_merge" value="1"> '
+            echo '<label><input type="checkbox" name="resolve_legacy_merge" value="1"' . (($editInput['resolve_legacy_merge'] ?? null) === '1' ? ' checked' : '') . '> '
                 . 'Ich habe den Altentwurf geprüft und die Angaben manuell zusammengeführt.</label>';
         }
         if ($editing['field_definitions'] !== []) {
@@ -929,47 +942,10 @@ try {
             echo '<p>Fehlende Angaben erzeugen Redaktionsaufgaben, sperren die Veröffentlichung aber nicht.</p></fieldset>';
         }
         echo '<fieldset><legend>Verknüpfte Medien</legend>';
-        if ($availableMedia === []) {
-            echo '<p>Es sind keine aktiven Medien mit geprüfter Datei verfügbar.</p>';
-        } else {
-            $selectedMediaIds = $editInput !== null ? $editMediaInput : array_column($editing['media_usages'], 'media_id');
-            echo '<label for="edit-media">Medien (Mehrfachauswahl)</label>'
-                . '<select id="edit-media" name="media_ids[]" multiple size="8">';
-            foreach ($availableMedia as $media) {
-                echo '<option value="' . h($media['media_id']) . '"'
-                    . (in_array($media['media_id'], $selectedMediaIds, true) ? ' selected' : '') . '>'
-                    . h($media['title'] ?? $media['media_id']) . ' · ' . h($media['mime_type'])
-                    . ' · ' . (int) $media['file_count'] . ' Dateien</option>';
-            }
-            echo '</select><button type="button" data-media-picker-open hidden>Medienauswahl öffnen</button>'
-                . '<dialog class="cms-media-picker" data-media-picker aria-labelledby="media-picker-title">'
-                . '<h3 id="media-picker-title">Medien auswählen</h3>'
-                . '<p>Die Auswahl wird erst beim Speichern der Fassung übernommen. '
-                . 'Für die öffentliche Ausgabe ist weiterhin eine Rechteprüfung erforderlich.</p>'
-                . '<label for="media-picker-search">Medien suchen</label>'
-                . '<input type="search" id="media-picker-search" data-media-picker-search>'
-                . '<p role="status" data-media-picker-count></p><div class="cms-media-picker-list" data-media-picker-list></div>'
-                . '<div class="cms-media-picker-actions"><button type="button" data-media-picker-apply>Auswahl übernehmen</button>'
-                . '<button type="button" data-media-picker-cancel>Abbrechen</button></div></dialog>'
-                . '<p>Die Auswahl wird an diese Fassung gebunden und in neue Fassungen übernommen. '
-                . 'Die Zuordnung ist redaktionell; die sichere öffentliche Medienausgabe folgt erst nach der Rechteprüfung.</p>';
-            $coverInput = is_string($editInput['cover_media_id'] ?? null) ? $editInput['cover_media_id'] : '__keep';
-            $currentCovers = array_filter($editing['media_usages'], static fn(array $usage): bool => $usage['usage_role'] === 'cover');
-            echo '<label for="edit-cover">Titelbild für Social Media</label><select id="edit-cover" name="cover_media_id">'
-                . '<option value="__keep"' . ($coverInput === '__keep' ? ' selected' : '')
-                . '>Bestehende Zuordnung beibehalten (' . count($currentCovers) . ')</option>'
-                . '<option value=""' . ($coverInput === '' ? ' selected' : '') . '>Kein Titelbild</option>';
-            foreach ($availableMedia as $media) {
-                if ((int) $media['can_cover'] !== 1) {
-                    continue;
-                }
-                echo '<option value="' . h($media['media_id']) . '"'
-                    . ($coverInput === $media['media_id'] ? ' selected' : '') . '>'
-                    . h($media['title'] ?? $media['media_id']) . '</option>';
-            }
-            echo '</select><p>Das Titelbild muss oben als Medium ausgewählt sein. '
-                . 'Öffentlich erscheint es nur nach der Rechtefreigabe.</p>';
-        }
+        $selectedMediaIds = $editInput !== null ? $editMediaInput : array_values(array_unique(array_column($editing['media_usages'], 'media_id')));
+        $coverInput = is_string($editInput['cover_media_id'] ?? null) ? $editInput['cover_media_id'] : '__keep';
+        $currentCovers = array_filter($editing['media_usages'], static fn(array $usage): bool => $usage['usage_role'] === 'cover');
+        echo splitMediaPickerRender($database, $site['site_id'], $editInput, $selectedMediaIds, 'edit', $coverInput, count($currentCovers));
         echo '</fieldset></div></div>';
         echo '<div class="cms-editor-actions"><button type="submit">Als Entwurf speichern</button>'
             . '<button type="submit" formaction="preview-unsaved.php" formtarget="_blank" '
@@ -1362,47 +1338,35 @@ try {
         }
         echo '</details>';
     }
-    echo '<section id="neuer-entwurf" data-cms-tab="Neuer Entwurf"><h2>Neuen Entwurf erstellen</h2><form method="post" action="admin.php">'
+    $newInput = ($mediaBrowse || $error !== '') && ($_POST['action'] ?? null) === 'create-draft' ? $_POST : null;
+    $newValue = static fn(string $key): string => is_string($newInput[$key] ?? null) ? $newInput[$key] : '';
+    echo '<section id="neuer-entwurf" data-cms-tab="Neuer Entwurf"' . ($newInput !== null ? ' data-cms-tab-active' : '')
+        . '><h2>Neuen Entwurf erstellen</h2><form method="post" action="admin.php#neuer-entwurf">'
         . '<input type="hidden" name="csrf" value="' . h(csrfToken()) . '">'
         . '<input type="hidden" name="action" value="create-draft">'
         . '<div class="cms-form-tabs" data-cms-tabs="Neuer Entwurf"><div data-cms-tab="Grunddaten">'
         . '<label for="content-role">Inhaltstyp</label><select id="content-role" name="role_key">';
     foreach ($contentRoles as $role) {
-        echo '<option value="' . h($role) . '">' . h(splitContentTypeLabel($role)) . '</option>';
+        echo '<option value="' . h($role) . '"' . ($newValue('role_key') === $role ? ' selected' : '') . '>' . h(splitContentTypeLabel($role)) . '</option>';
     }
     echo '</select>'
-        . '<label for="title">Titel</label><input id="title" name="title" required maxlength="180">'
-        . '<label for="slug">Adresse (optional)</label><input id="slug" name="slug" maxlength="100" pattern="[a-z0-9]+(-[a-z0-9]+)*">'
-        . '<label for="summary">Kurztext</label><textarea id="summary" name="summary" maxlength="500"></textarea>'
+        . '<label for="title">Titel</label><input id="title" name="title" required maxlength="180" value="' . h($newValue('title')) . '">'
+        . '<label for="slug">Adresse (optional)</label><input id="slug" name="slug" maxlength="100" pattern="[a-z0-9]+(-[a-z0-9]+)*" value="' . h($newValue('slug')) . '">'
+        . '<label for="summary">Kurztext</label><textarea id="summary" name="summary" maxlength="500">' . h($newValue('summary')) . '</textarea>'
         . '</div><div data-cms-tab="Inhalt"><label for="body-format">Textformat</label>'
         . '<select id="body-format" name="body_format"><option value="plain">Klartext</option>'
-        . '<option value="structured">Strukturierter Text</option></select>'
+        . '<option value="structured"' . ($newValue('body_format') === 'structured' ? ' selected' : '') . '>Strukturierter Text</option></select>'
         . '<p>Strukturierter Text unterstützt unter anderem Überschriften und geprüfte Funktionsblöcke.</p>'
-        . '<label for="body">Inhalt</label><textarea id="body" name="body" rows="12" maxlength="200000"></textarea></div>'
-        . '<div data-cms-tab="Zusatzangaben">'
+        . '<label for="body">Inhalt</label><textarea id="body" name="body" rows="12" maxlength="200000">' . h($newValue('body')) . '</textarea></div>'
+        . '<div data-cms-tab="Zusatzangaben"' . ($mediaBrowse && $newInput !== null ? ' data-cms-tab-active' : '') . '>'
         . '<label for="new-event-date">Ereignisdatum für Chronikeinträge (z. B. 0860, um 860 oder JJJJ-MM-TT)</label>'
-        . '<input id="new-event-date" name="event_date" maxlength="32">'
-        . splitTopicSelect($availableTopics, [], null);
-    if ($availableMedia !== []) {
-        echo '<label for="new-media">Medien (Mehrfachauswahl)</label>'
-            . '<select id="new-media" name="media_ids[]" multiple size="8">';
-        foreach ($availableMedia as $media) {
-            echo '<option value="' . h($media['media_id']) . '">' . h($media['title'] ?? $media['media_id'])
-                . ' · ' . h($media['mime_type']) . ' · ' . (int) $media['file_count'] . ' Dateien</option>';
-        }
-        echo '</select><label for="new-cover">Titelbild für Social Media</label>'
-            . '<select id="new-cover" name="cover_media_id"><option value="">Kein Titelbild</option>';
-        foreach ($availableMedia as $media) {
-            if ((int) $media['can_cover'] === 1) {
-                echo '<option value="' . h($media['media_id']) . '">' . h($media['title'] ?? $media['media_id']) . '</option>';
-            }
-        }
-        echo '</select><p>Das Titelbild muss oben ausgewählt sein; die öffentliche Ausgabe '
-            . 'folgt erst nach der Rechteprüfung.</p>';
-    }
+        . '<input id="new-event-date" name="event_date" maxlength="32" value="' . h($newValue('event_date')) . '">'
+        . splitTopicSelect($availableTopics, is_array($newInput['topic_ids'] ?? null) ? $newInput['topic_ids'] : [], null);
+    echo splitMediaPickerRender($database, $site['site_id'], $newInput,
+        is_array($newInput['media_ids'] ?? null) ? $newInput['media_ids'] : [], 'new', $newValue('cover_media_id'));
     echo '</div></div><button type="submit">Entwurf speichern</button></form></section>';
     echo '<section id="inhalte" data-cms-tab="Inhalte"'
-        . ($historyContentId === null && !is_array($editing) ? ' data-cms-tab-active' : '')
+        . ($historyContentId === null && !is_array($editing) && $newInput === null ? ' data-cms-tab-active' : '')
         . '><h2>Inhalte</h2><form method="get" action="admin.php#inhalte">'
         . '<label for="content-search">Titel, Adresse oder Legacy-ID suchen</label>'
         . '<input id="content-search" name="suche" maxlength="128" value="' . h($search) . '">'

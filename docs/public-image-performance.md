@@ -1,0 +1,7 @@
+# Öffentliche Bildauslieferung
+
+Freigegebene JPEG-Fotos werden für öffentliche Vollbilddarstellung mit GD als JPEG (Qualität 90) neu kodiert; vorhandene 320/640/1280-Pixel-Vorschauen bleiben JPEG (Qualität 85). Dadurch entfallen die zuvor oft wesentlich größeren PNG-Vollbildantworten. PNG und andere potenziell transparente Bildtypen bleiben als sichere PNG-Rendition. Der Originalbestand wird nicht verändert, und EXIF/GPS bzw. andere eingebettete Quellmetadaten werden nicht übernommen. Die Rechte-/Publikations-/MIME-/SHA256- und Größenprüfung läuft unverändert vor jeder Auslieferung, `Cache-Control: no-store` bleibt bestehen. Eine Sperrung der Rechte wirkt damit auch bei vorangegangener Bildanzeige sofort für neue HTTPS-Anfragen.
+
+Die Kartenvorschauen und Lesebilder nutzen bereits 640 bzw. 1280 Pixel, bei direkten Bild-/Quellenansichten bleibt die volle Bildauflösung verfügbar. Dateigröße und CPU-Gewinn hängen vom Motiv ab. Beispiel eines freigegebenen 1536 × 1152 px JPEG: Original 719.909 B, alter PNG6-Encoder 3.082.499 B in ca. 305 ms, JPEG90 660.736 B in ca. 21 ms (lokaler Einzeltest des Encoders, keine Live-HTTP-Latenzmessung). Das entspricht rund 79 % weniger Daten und rund 15× schnellerer Kodierung in diesem Beispiel.
+
+`tests/split-media-catalog.php` prüft die HTTP-Ausgabe von JPEG-Vollbild und Miniatur, Metadatenentfernung, unveränderte Originaldatei sowie nachträglich widerrufene Rechte. Keine öffentlich gecachten Derivate erforderlich.

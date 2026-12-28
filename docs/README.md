@@ -14,6 +14,17 @@ Die zentrale Dokumentation liegt in thematischen Unterordnern. Die [Repository-R
 - [Roadmap und To-do](roadmap/TODO.md)
 - [Website-Vergleich](roadmap/website-vergleich.md)
 
+## Aktuelle Split-Funktionen
+
+- [Sicherung, Wiederherstellung und große Uploads](backup-restore.md)
+- [Dashboard und datensparsame Aufrufstatistik](dashboard-metrics.md)
+- [Echte Theme-Vorschau](theme-live-preview.md)
+- [Medienauswahl im Editor](media-picker-pagination.md)
+- [Foto-Standort in der Themenwerkstatt](workshop-photo-location.md)
+- [Mobile Navigation in Themenreisen](workshop-mobile-maps.md)
+- [Schnellere, datenschutzgerechte Fotoausgabe](public-image-performance.md)
+- [MCP und OAuth-Konfiguration](features/mcp-split-maintenance.md)
+
 ## CMS-Funktionen
 
 - [CMS-01 · Entwurfsvorschau](features/cms-01/cms-01-entwurfsvorschau.md)

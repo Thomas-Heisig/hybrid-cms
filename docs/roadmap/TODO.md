@@ -15,6 +15,13 @@ bleiben kompatibel und werden erst nach bewiesener Übernahme abgelöst.
 - [x] Isolierte Split-Tests auf Linux und Windows; Redaktion, Medien, Sicherung, Themes und OAuth/MCP mit Rollen und Widerruf.
 - [x] Heimatatlas-Template mit redaktioneller Navigation, historischer Zeitreise und belegbezogenen Übersichten.
 - [x] Versionsgebundene Inhaltsdarstellung im gemeinsamen Editor: Standard, Leseseite, Übersicht und Bibliografie mit optionalem Register/Suche; historische Layoutwerte und exakte Medienverwendungen bleiben erhalten.
+- [x] Redaktionelle Bildvorschauen inklusive Theme-Platzhalter und echte isolierte Theme-Vorschau (Desktop/Mobil); aktives Theme bleibt unverändert.
+- [x] Medienauswahl im Editor mit serverseitiger Suche über den vollständigen Medienbestand, 50 Treffer pro Seite, erhaltene Auswahl und keine Speicherung beim Blättern. [Abnahme](../media-picker-pagination.md).
+- [x] Dashboard mit aktuellen Veröffentlichungs- und Fassungszahlen, freiwilligem Aufgaben- und Rechteanfragen-Workflow sowie lokaler aufrufbasierter Statistik. [Abnahme und Datenschutz](../dashboard-metrics.md).
+- [x] Optionale Vorgeschichte mit Datumsbereichen vor Christus, Standardzeitraum je Instanz, chronologische Sortierung nach Ereignisdatum.
+- [x] Werkstatt: freiwillige GPS-Einsendung aus Foto/Browser, private Redaktion und Karten-App-Zielübergabe. [Fotoort](../workshop-photo-location.md), [Routen](../workshop-mobile-maps.md).
+- [x] Vollständige externe Rücksicherung in eine nichtleere isolierte Instanz mit erhaltener Rollback-Kopie, Integritätsprüfung und großer abschnittsweiser Browser-ZIP-Annahme bis 8 GiB. Aktivierung getrennt offline. [Betriebsablauf](../backup-restore.md).
+- [x] Neutrale OAuth-Konfigurationsvorbereitung im Admin für sichere externe Host-Verzeichnisse; echte produktive Freigabe und Connector-Test pro Instanz bleiben offen. [MCP-Zugang](../features/mcp-split-maintenance.md).
 - [ ] Legacy-Distribution vollständig auf den Split-Core umstellen und die bisherige JSON-/MariaDB-Speicherwahl migrationssicher übertragen.
 - [ ] Split-kompatiblen, reproduzierbaren Produktions-Export und verifizierte Core-Release-/Rollback-Pakete mit einfacher Aktualisierung anbieten; derzeit frischer geprüfter Instanzaufbau und Programm-ZIP ohne Inplace-Aktualisierung.
 - [ ] Große Bestandssicherungen in eine vorhandene Instanz ausschließlich nach externer verifizierter Rücksicherung und transaktionalem Umschaltverfahren zurückspielen; privaten Betriebszustand getrennt halten.

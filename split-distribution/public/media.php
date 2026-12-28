@@ -99,7 +99,8 @@ try {
     if (!$image instanceof GdImage) {
         throw new SplitMediaIntegrityException('Die Mediendatei ist kein unterstütztes Bild.');
     }
-    $outputMime = 'image/png';
+    // Re-encode JPEGs instead of inflating them to PNG; GD strips source EXIF/GPS and other metadata.
+    $outputMime = $record['mime_type'] === 'image/jpeg' && function_exists('imagejpeg') ? 'image/jpeg' : 'image/png';
     if ($thumb !== null) {
         $scale = min(1.0, (int) $thumb / max($imageInfo[0], $imageInfo[1]));
         $width = max(1, (int) round($imageInfo[0] * $scale));
@@ -114,11 +115,11 @@ try {
         }
         imagedestroy($image);
         $image = $preview;
-        if ($record['mime_type'] === 'image/jpeg' && function_exists('imagejpeg')) { $outputMime = 'image/jpeg'; }
+        // Preserve the smaller JPEG output for photographs; transparent formats stay PNG.
     }
     ob_start();
     try {
-        $encoded = $outputMime === 'image/jpeg' ? @imagejpeg($image, null, 85) : @imagepng($image, null, $thumb === null ? 6 : 4);
+        $encoded = $outputMime === 'image/jpeg' ? @imagejpeg($image, null, $thumb === null ? 90 : 85) : @imagepng($image, null, $thumb === null ? 6 : 4);
         if (!$encoded) {
             throw new SplitRuntimeException('Das Bild konnte nicht sicher verarbeitet werden.');
         }

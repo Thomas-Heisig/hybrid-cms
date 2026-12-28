@@ -467,7 +467,17 @@
         checkbox.type = 'checkbox';
         checkbox.checked = option.selected;
         const text = option.textContent;
-        label.append(checkbox, document.createTextNode(text));
+        label.append(checkbox);
+        if (option.dataset?.thumb) {
+          const image = document.createElement('img');
+          image.src = option.dataset.thumb;
+          image.alt = '';
+          image.loading = 'lazy';
+          image.decoding = 'async';
+          image.className = 'cms-media-picker-thumb';
+          label.append(image);
+        }
+        label.append(document.createTextNode(text));
         list.append(label);
         return { label, checkbox, option, text };
       });
@@ -495,7 +505,8 @@
   if (editor) {
     let dirty = editor.dataset.editorDirty === 'true';
     const indicator = document.querySelector('[data-editor-state]');
-    const setDirty = () => {
+    const setDirty = (event) => {
+      if (event?.target?.dataset?.editorUiOnly) return;
       dirty = true;
       if (indicator) indicator.textContent = 'Ungespeicherte Änderungen';
     };
@@ -891,7 +902,7 @@
         }
       });
     }
-    const backupControls = () => Array.from(editor.elements).filter((field) => field.name
+    const backupControls = () => Array.from(editor.elements).filter((field) => field.name && !field.dataset?.editorUiOnly
       && (field.tagName === 'TEXTAREA' || field.tagName === 'SELECT'
         || (field.tagName === 'INPUT' && !['hidden', 'password', 'file', 'submit', 'button'].includes(field.type))));
     const backupKind = (field) => field.tagName === 'SELECT' && field.multiple ? 'multiple' : field.type;
@@ -904,6 +915,19 @@
           : (['checkbox', 'radio'].includes(field.type) ? field.checked : field.value),
       })),
     });
+    // Media options represent a bounded result page; known IDs from an explicit backup
+    // restore remain eligible for form submission even when absent from that page.
+    const backupMediaId = (field, value) =>
+      ['media_ids[]', 'cover_media_id'].includes(field.name) && /^[a-f0-9]{32}$/.test(value);
+    const backupHasOption = (field, value) =>
+      Array.from(field.options).some((option) => option.value === value) || backupMediaId(field, value);
+    const backupEnsureOption = (field, value) => {
+      if (!backupMediaId(field, value) || Array.from(field.options).some((option) => option.value === value)) return;
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = 'Gesicherte Medienkennung: ' + value;
+      field.append(option);
+    };
     const backupMatches = (saved) => {
       const fields = backupControls();
       return saved?.version === backupVersion() && Array.isArray(saved.fields)
@@ -911,21 +935,25 @@
           const item = saved.fields[index];
           if (!item || item.name !== field.name || item.kind !== backupKind(field)) return false;
           if (item.kind === 'multiple') {
-            return Array.isArray(item.value) && item.value.every((value) => typeof value === 'string'
-              && Array.from(field.options).some((option) => option.value === value));
+            return Array.isArray(item.value) && item.value.length <= 100
+              && item.value.every((value) => typeof value === 'string' && backupHasOption(field, value));
           }
           if (['checkbox', 'radio'].includes(item.kind)) return typeof item.value === 'boolean';
           return typeof item.value === 'string'
-            && (field.tagName !== 'SELECT' || Array.from(field.options).some((option) => option.value === item.value));
+            && (field.tagName !== 'SELECT' || backupHasOption(field, item.value));
         });
     };
     const backupApply = (saved) => {
       backupControls().forEach((field, index) => {
         const item = saved.fields[index];
         if (item.kind === 'multiple') {
+          item.value.forEach((value) => backupEnsureOption(field, value));
           Array.from(field.options).forEach((option) => { option.selected = item.value.includes(option.value); });
         } else if (['checkbox', 'radio'].includes(item.kind)) field.checked = item.value;
-        else field.value = item.value;
+        else {
+          if (field.tagName === 'SELECT') backupEnsureOption(field, item.value);
+          field.value = item.value;
+        }
       });
     };
     const backup = editor.querySelector('[data-editor-backup]');

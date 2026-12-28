@@ -8,7 +8,7 @@ Der neue, neutrale Endpunkt `public/mcp.php` nutzt **dieselbe split-CMS-Redaktio
 - `content:draft`: neue Entwürfe, versionierte Änderungen und Wiederherstellung älterer Fassungen als Entwurf. Die aktuelle Versionsnummer ist bei Änderungen zwingend. Medien/Felder bleiben beim Textupdate unverändert; die bestehenden nativen Regeln bleiben aktiv.
 - `content:review`: die aktuelle Entwurfsfassung zur Prüfung anfragen, **nicht** selbst freigeben.
 - `content:publish`: ausdrücklich einzeln veröffentlichen, nur mit bestätigtem Aufruf und der erwarteten Version; native Freigabe-, Pflichtfeld- und Textprüfungen bleiben wirksam. Diese Berechtigung erst erteilen, wenn sie wirklich benötigt wird.
-- `media:read` (optional, explizit freigeben): aktive Medien suchen und Metadaten sowie Rechtestatus lesen. Keine Dateiinhalte, privaten Pfade, beliebigen Metadaten, Uploads oder Rechtefreigaben. Bestehende Grants erweitern ihre Rechte nicht automatisch.
+- `media:read` (optional, explizit freigeben): aktive Medien suchen und Metadaten sowie Rechtestatus lesen. Keine Dateiinhalte, privaten Pfade, beliebigen Metadaten, Uploads oder Rechtefreigaben.
 - `maintenance:read`: Betriebsstatus, getrennte Datenzahlen und interner Linkaudit. Keine Sicherungsdaten, Zugangsdaten, personenbezogene Kontakt-Eingänge oder Serverkonfiguration.
 
 Programm- und Migrationsupdates bleiben beim kontrollierten, geprüften Git-Deployment; der MCP-Zugang ermöglicht keine Remote-Codeausführung, Selbstaktualisierung, Rohimport oder pauschale Veröffentlichung. Weitere Werkzeuge müssen in die feste Registrierungs- und Berechtigungsliste aufgenommen und isoliert getestet werden.
@@ -24,6 +24,8 @@ Programm- und Migrationsupdates bleiben beim kontrollierten, geprüften Git-Depl
    export CMS_MCP_GRANT_FILE=/geschuetztes-verzeichnis/.env.cms-mcp-grant
    php core/bin/manage-mcp-token.php issue <EDITOR-ID> 30 content:read,content:draft,content:review,maintenance:read
    ```
+
+   Die optionale Medien-Leseberechtigung `media:read` separat auswählen bzw. hinzufügen. Bestehende Grants erweitern ihre Rechte nicht automatisch.
 
    Die einmalige Ausgabe nicht aufzeichnen, nicht als CLI-Argument an andere Programme übergeben, nicht in Repository, Chat oder E-Mail kopieren. Der Grant enthält nur den SHA-256-Prüfwert eines kryptographisch zufälligen Schlüssels, Ablaufzeit, Konto- und Instanzbindung. Beim Ersetzen gilt der bisherige Schlüssel nicht mehr. Die Datei wird mit 0600 atomar geschrieben. Ohne geprüften Grant bleibt der Endpunkt gesperrt. Kennwortwechsel, Kontodeaktivierung oder Admin-Erhebung invalidieren die Delegation ebenfalls.
 4. Über HTTPS mit einem MCP-Client verbinden, der einen geheim gehaltenen Bearer-Header unterstützt. Endpunkt im produktiven DocumentRoot `https://<domain>/mcp.php`. Keine Cookies oder Browser-Origin, kein CORS. PHPs lokaler Entwicklungsserver darf nur auf Loopback laufen. Unterstützt wird der stateless Streamable-HTTP-JSON-Transport (Protokollversionen 2025-03-26, 2025-06-18 und 2025-11-25), kein SSE; maximal 512 KiB pro Anfrage. Ein Host kann Rate-Limits ergänzen. TLS muss vom Server selbst als aktiv gekennzeichnet sein.
@@ -74,3 +76,27 @@ Abnahme: `python3 tests/mcp-oauth.py` verwendet eine frische temporäre Instanz 
 
 Spezifikation: https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization
 OpenAI Authentifizierung: https://developers.openai.com/plugins/build/auth
+
+### Option ohne Hosting-Verwaltungsoberflaeche
+
+Wenn auf dem Host **keine** OAuth-Umgebungsvariablen gesetzt sind, kann ein Admin
+unter `admin-mcp-oauth.php` die explizite Konfiguration vorbereiten:
+1. Separates aktives Redaktionskonto (kein Admin) in der Benutzerverwaltung anlegen.
+2. Exakte eigene kanonische HTTPS-Adresse und die in ChatGPT angezeigte exakte Callback-Adresse eintragen.
+3. Maximale Rechte auswaehlen, bestaetigen und privaten Speicher im zweiten Schritt initialisieren.
+4. Discovery-Endpunkte sowie 401-Challenge pruefen; erst dann Connector registrieren und im separaten OAuth-Dialog freigeben.
+
+Der private, vom Instanzpfad abgeleitete gleichrangige Ordner muss ausserhalb der Installation
+und jedes oeffentlich erreichbaren HTTP-DocumentRoot liegen. Die Anwendung prueft den
+DocumentRoot der aktuellen Website; die Hosting-Einrichtung darf den Ordner nicht ueber
+andere virtuelle Hosts oder Verzeichnis-Aliase ausliefern. Linux: Ordner 0700 in einem nicht gruppen-/weltbeschreibbaren
+Elternverzeichnis, Konfigurationsdatei und Datenbank 0600. Keine Pfadeingabe, kein aus
+dem Host-Header abgeleiteter Issuer und keine automatischen Benutzer, Zugangsschluessel oder
+OAuth-Grants. Der Ordner gehoert nicht in das Git oder eine Instanzsicherung. Wird der Zugriff
+durch Hosting-Berechtigungen oder open_basedir verhindert, bleibt die Konfiguration gesperrt:
+die bestehende Umgebungsvariablenmethode verwenden. Windows-Produktion erfordert explizite
+Host-Einstellungen mit passenden ACLs; die lokale Windows-Testausnahme ist nur fuer
+isolierte PHP-Loopback-Tests. Jede vorhandene Host-OAuth-Umgebungsvariable hat Vorrang,
+unvollstaendige Einstellungen fallen nicht still auf die Datei zurueck. Die Browser-Konfiguration
+ist nicht nachtraeglich im CMS ueberschreibbar; bei Aenderung zuerst Verbindungen widerrufen
+und die externe Konfiguration kontrolliert durch den Host-Administrator neu vorbereiten.

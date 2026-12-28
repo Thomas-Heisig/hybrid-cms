@@ -444,7 +444,7 @@ try {
         1, 'Altentwurf-Snapshot eingeklappt');
 
     [$body, $headers] = request($base . 'admin-backup.php');
-    check(str_contains($headers[0], '200') && str_contains($body, 'erstellt, prüft oder verändert keine Sicherung')
+    check(str_contains($headers[0], '200') && str_contains($body, 'Die Aktivierung erfolgt ausschließlich offline')
         && str_contains($body, 'Nicht auf der laufenden Instanz oder dem einzigen Backup ausführen'),
         'Sicherheitshinweis der Sicherungsanleitung fehlt.');
     checkNodes(html($body), '//details[summary="Wiederherstellung prüfen" and not(@open)]', 1,

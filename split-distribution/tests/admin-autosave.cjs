@@ -29,10 +29,12 @@ function setup(storage = new Map(), version = '1') {
   const select = {
     name: 'media_ids[]', tagName: 'SELECT', type: 'select-multiple', multiple: true, options,
     get selectedOptions() { return this.options.filter((option) => option.selected); },
+    append(option) { this.options.push(option); },
   };
   const versionField = { name: 'version_no', tagName: 'INPUT', type: 'hidden', value: version };
   const csrf = { name: 'csrf', tagName: 'INPUT', type: 'hidden', value: 'private-token' };
-  const elements = [title, body, check, select, versionField, csrf];
+  const mediaSearch = { name: 'media_search', tagName: 'INPUT', type: 'search', value: 'Browse only', dataset: { editorUiOnly: 'true' } };
+  const elements = [title, body, check, select, versionField, csrf, mediaSearch];
   elements.namedItem = (name) => elements.find((field) => field.name === name);
   const editor = {
     dataset: { editorBackupKey: 'site:user:content' }, elements, listeners: {},
@@ -45,6 +47,7 @@ function setup(storage = new Map(), version = '1') {
     querySelector(selector) { return selector === '[data-editor-form]' ? editor : null; },
     querySelectorAll() { return []; },
     getElementById() { return null; },
+    createElement() { return {}; },
     addEventListener() {},
   };
   const timers = new Map();
@@ -90,7 +93,7 @@ test('tab backup is opt-in and restores the complete editor form explicitly', ()
   first.flush();
   const raw = first.storage.get('hybrid-cms-editor-backup:site:user:content');
   assert.match(raw, /Geändert/);
-  assert.doesNotMatch(raw, /private-token/);
+  assert.doesNotMatch(raw, /private-token|media_search|Browse only/);
   const second = setup(first.storage);
   assert.equal(second.controls.restore.hidden, false);
   second.title.value = 'Nicht überschreiben';
@@ -115,4 +118,16 @@ test('a backup from another version is viewable but cannot be restored automatic
   assert.match(second.controls.content.textContent, /Original/);
   second.controls.remove.click();
   assert.equal(first.storage.has('hybrid-cms-editor-backup:site:user:content'), false);
+});
+
+test('restoring explicitly saved media outside the current result page retains its ID', () => {
+  const id = '1234567890abcdef1234567890abcdef';
+  const first = setup();
+  first.options.push({ value: id, selected: true });
+  first.controls.toggle.click();
+  first.flush();
+  const second = setup(first.storage);
+  second.controls.restore.click();
+  assert.equal(second.options.find((option) => option.value === id)?.selected, true);
+  assert.match(second.controls.status.textContent, /Server speichern/);
 });

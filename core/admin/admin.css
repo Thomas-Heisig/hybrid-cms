@@ -1311,3 +1311,7 @@ html[data-media-dialog="available"] .cms-media-items [data-media-details] { disp
 .cms-content-thumb-cover { z-index: 1; }
 .cms-content-title-with-thumb { display: flex; align-items: center; gap: .25rem; }
 .cms-content-title-with-thumb h3 { margin: 0; min-width: 0; }
+
+.cms-media-page > button { margin: .25rem .4rem .25rem 0; }
+.cms-media-page select[multiple] { width: 100%; }
+.cms-media-picker-thumb { width: 68px; height: 50px; object-fit: contain; flex: 0 0 68px; background: var(--color-surface-soft,#f1f3f5); border-radius: 4px; }

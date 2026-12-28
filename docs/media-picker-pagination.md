@@ -1,0 +1,5 @@
+# Medienauswahl im Editor
+
+Im Editor und beim Anlegen eines Entwurfs durchsucht die Mediensuche den kompletten aktiven Medienbestand der angemeldeten Website. Pro Seite erscheinen bis zu 50 Treffer plus die bereits ausgewählten Medien. Vorhandene Zuordnungen und Titelbilder bleiben auch außerhalb der Trefferseite sichtbar. Die Suche erfasst Titel, Alternativtext und Medienkennung. Suche und Blättern übertragen zwar die aktuellen Formulareingaben, schreiben aber keine Fassung und veröffentlichen keine Medien.
+
+Die Mehrfachauswahl funktioniert ohne JavaScript. Im Editor bietet das optionale Vorschaufenster Bildminiaturen der aktuellen Trefferseite. Diese werden über die geschützte Medienverwaltung ausgeliefert; die Rechtefreigabe für die öffentliche Nutzung bleibt unverändert. Tab- und Serverformularsicherungen speichern keine Suchbegriffe; bei ausdrücklicher Wiederherstellung bleiben gespeicherte IDs auch außerhalb der aktuell geladenen Treffer verfügbar. Eine tatsächliche Speicherung prüft weiterhin alle Medienkennungen und Rechte.

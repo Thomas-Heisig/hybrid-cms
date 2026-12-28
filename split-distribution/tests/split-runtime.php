@@ -1034,7 +1034,7 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
             && str_contains($backupPage, 'verify-instance-backup.php')
             && str_contains($backupPage, 'check-restored-instance.php')
             && str_contains($backupPage, 'prüft weder Verschlüsselung noch Wiederherstellbarkeit')
-            && str_contains($backupPage, 'erstellt, prüft oder verändert keine Sicherung'),
+            && str_contains($backupPage, 'Die Aktivierung erfolgt ausschließlich offline'),
             'Die Sicherungsanleitung ist im Backend nicht sichtbar oder beschreibt ihren Umfang falsch.');
         $backupOptions['http']['method'] = 'POST';
         file_get_contents($backupUrl, false, stream_context_create($backupOptions));

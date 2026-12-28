@@ -72,6 +72,92 @@ with tempfile.TemporaryDirectory(prefix="cms-oauth-") as work:
         port = sock.getsockname()[1]
     issuer = f"http://127.0.0.1:{port}"
     resource = issuer + "/mcp.php"
+    # Browser-only private configuration preparation, separate from consent and grants.
+    local_env = dict(env, CMS_MCP_OAUTH_TEST_LOOPBACK="1")
+    setup_server = subprocess.Popen([PHP, "-d", f"session.save_path={sessions}", "-S", f"127.0.0.1:{port}",
+        "-t", str(PROJECT / "public"), str(PROJECT / "tests" / "mcp-oauth-router.php")],
+        env=local_env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    setup_opener = urllib.request.build_opener(NoRedirect())
+    try:
+        def setup_http(path, fields=None, session=None, extra=None):
+            h = dict(extra or {})
+            if session:
+                h["Cookie"] = "PHPSESSID=" + session
+            data = urllib.parse.urlencode(fields, doseq=True).encode() if fields is not None else None
+            if data is not None:
+                h["Content-Type"] = "application/x-www-form-urlencoded"
+            try:
+                response = setup_opener.open(urllib.request.Request(issuer + path, data=data, headers=h), timeout=20)
+            except urllib.error.HTTPError as error:
+                response = error
+            with response:
+                return response.status, response.read().decode(), response.headers
+        metadata_path = "/.well-known/oauth-authorization-server"
+        ui = "/admin-mcp-oauth.php"
+        for attempt in range(80):
+            try:
+                require(setup_http(metadata_path)[0] == 403, "unconfigured discovery not closed")
+                break
+            except urllib.error.URLError:
+                time.sleep(0.1)
+        else:
+            raise AssertionError("setup server unreachable")
+        require(setup_http(ui, session="oauth-fixture-editor")[0] == 403, "editor can configure OAuth")
+        def setup_post(action, **changes):
+            code, page, _ = setup_http(ui, session="oauth-fixture-admin")
+            require(code == 200, "setup page unavailable")
+            nonce = re.search(r'name="nonce" value="([a-f0-9]{64})"', page).group(1)
+            fields = {"action": action, "nonce": nonce, "csrf": "b" * 64, "confirm": "1"}
+            if action == "prepare":
+                fields.update(issuer=issuer, redirect=REDIRECT, actor=editor, **{"scopes[]": ["content:read", "media:read"]})
+            fields.update(changes)
+            return setup_http(ui, fields, session="oauth-fixture-admin")[0]
+        require(setup_post("prepare", csrf="wrong") == 403, "setup CSRF bypass")
+        require(setup_post("prepare", issuer="https://evil.example") == 400, "setup host bypass")
+        require(setup_post("prepare", redirect="https://evil.example") == 400, "setup callback bypass")
+        require(setup_post("prepare", actor=admin) == 400, "setup admin account accepted")
+        require(setup_post("prepare", **{"scopes[]": ["content:read", "content:publish"]}) == 400,
+                "setup permits publication scope")
+        require(setup_post("prepare") in (302, 303), "private setup failed")
+        local_dir = next(private.glob(".hybrid-cms-mcp-*"))
+        local_config, local_db = local_dir / ".env.cms-mcp-oauth.json", local_dir / ".env.cms-mcp-oauth.sqlite"
+        require(local_dir.parent == root.parent and local_config.is_file() and not local_db.exists(),
+                "setup did not preserve external isolation / initialization separation")
+        if os.name != "nt":
+            require(local_dir.stat().st_mode & 0o777 == 0o700 and local_config.stat().st_mode & 0o777 == 0o600,
+                    "private setup permissions")
+        uninitialized = setup_http(metadata_path)
+        require(uninitialized[0] == 503, f"uninitialized store advertised: {uninitialized[:2]}")
+        require(setup_post("init") in (302, 303), "private store initialization failed")
+        require(setup_http(metadata_path)[0] == 200, "private setup metadata unavailable")
+        require(setup_http(metadata_path, extra={"Host": "evil.example"})[0] == 403, "private setup host mismatch")
+        with closing(sqlite3.connect(local_db)) as db, db:
+            require(db.execute("SELECT COUNT(*) FROM oauth_grants").fetchone()[0] == 0,
+                    "setup created implicit grant")
+        require(setup_http("/mcp.php")[0] == 401, "setup grants access without consent")
+        require('value="prepare"' not in setup_http(ui, session="oauth-fixture-admin")[1],
+                "existing config can be overwritten in UI")
+        require(setup_http(ui, {"action": "prepare", "nonce": "0"*64, "csrf": "b"*64, "confirm": "1"},
+                session="oauth-fixture-admin")[0] == 400, "existing config accepts forged setup")
+        if os.name != "nt":
+            require(local_db.stat().st_mode & 0o777 == 0o600, "private DB permissions")
+            local_config.chmod(0o644)
+            require(setup_http(metadata_path)[0] == 503, "insecure config readable")
+            local_config.chmod(0o600)
+            actual_config = local_config.with_name("safe-test-config")
+            local_config.rename(actual_config)
+            local_config.symlink_to(actual_config)
+            require(setup_http(metadata_path)[0] == 503, "symlink configuration readable")
+            local_config.unlink()
+            actual_config.rename(local_config)
+        partial = dict(local_env, CMS_MCP_OAUTH_ISSUER=issuer)
+        result = subprocess.run([PHP, "-r", "require $argv[1]; cmsMcpOAuthConfig();",
+            str(PROJECT / "core" / "app" / "split-mcp-oauth.php")], env=partial, capture_output=True)
+        require(result.returncode != 0, "partial environment fell back to browser config")
+    finally:
+        setup_server.terminate()
+        setup_server.wait(timeout=10)
+
     env.update(CMS_MCP_OAUTH_ISSUER=issuer, CMS_MCP_OAUTH_DB=str(oauth_db),
                CMS_MCP_OAUTH_REDIRECT_URI=REDIRECT, CMS_MCP_OAUTH_EDITOR=editor,
                CMS_MCP_OAUTH_TEST_LOOPBACK="1", CMS_MCP_OAUTH_SCOPES="content:read content:draft maintenance:read")

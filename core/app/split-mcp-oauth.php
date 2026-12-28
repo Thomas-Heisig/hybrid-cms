@@ -11,17 +11,101 @@ final class CmsMcpOAuthError extends RuntimeException
     }
 }
 
-/** Explicit host configuration. No inferred Host header, no automatic OAuth activation. */
+/** Any explicit host environment configuration takes precedence; partial values never fall back. */
+function cmsMcpOAuthEnvironmentPresent(): bool
+{
+    foreach (['CMS_MCP_OAUTH_ISSUER', 'CMS_MCP_OAUTH_DB', 'CMS_MCP_OAUTH_REDIRECT_URI',
+        'CMS_MCP_OAUTH_EDITOR', 'CMS_MCP_OAUTH_SCOPES'] as $key) {
+        $value = getenv($key);
+        if ($value !== false && $value !== '') {
+            return true;
+        }
+    }
+    return false;
+}
+
+/** Fixed private sibling, never inferred from an HTTP Host or writable by a path supplied by a user. */
+function cmsMcpOAuthLocalDirectory(): string
+{
+    $root = splitRuntimeRoot();
+    $parent = dirname($root);
+    if ($root === $parent) {
+        throw new RuntimeException('No external private directory available.');
+    }
+    return $parent . DIRECTORY_SEPARATOR . '.hybrid-cms-mcp-' . substr(hash('sha256', $root), 0, 24);
+}
+
+function cmsMcpOAuthLocalDirectorySecure(string $dir): bool
+{
+    // Windows production requires administrator-managed ACLs and explicit host configuration.
+    if (PHP_OS_FAMILY === 'Windows' && !(in_array(PHP_SAPI, ['cli', 'cli-server'], true)
+        && getenv('CMS_MCP_OAUTH_TEST_LOOPBACK') === '1')) {
+        return false;
+    }
+    $resolved = @realpath($dir);
+    $parentMode = PHP_OS_FAMILY === 'Windows' ? 0 : @fileperms(dirname($dir));
+    if ($resolved === false || $resolved !== $dir || @is_link($dir) || !@is_dir($dir)
+        || (PHP_OS_FAMILY !== 'Windows' && ((@fileperms($dir) & 0777) !== 0700
+            || !is_int($parentMode) || ($parentMode & 0022) !== 0))) {
+        return false;
+    }
+    if (PHP_SAPI !== 'cli') {
+        $docroot = @realpath((string) ($_SERVER['DOCUMENT_ROOT'] ?? ''));
+        if ($docroot === false) {
+            return false;
+        }
+        $norm = static fn(string $p): string => PHP_OS_FAMILY === 'Windows'
+            ? strtolower(str_replace('/', '\\', rtrim($p, '/\\'))) : rtrim($p, '/');
+        if ($norm($dir) === $norm($docroot)
+            || str_starts_with($norm($dir), $norm($docroot) . DIRECTORY_SEPARATOR)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/** Read-only public requests never initialize an OAuth store or create a directory. */
 function cmsMcpOAuthConfig(): ?array
 {
-    $issuer = getenv('CMS_MCP_OAUTH_ISSUER');
-    $path = getenv('CMS_MCP_OAUTH_DB');
-    $redirect = getenv('CMS_MCP_OAUTH_REDIRECT_URI');
-    $actor = getenv('CMS_MCP_OAUTH_EDITOR');
-    if ($issuer === false || $issuer === '' || $path === false || $path === ''
-        || $redirect === false || $redirect === '' || $actor === false || $actor === '') {
+    if (cmsMcpOAuthEnvironmentPresent()) {
+        $issuer = getenv('CMS_MCP_OAUTH_ISSUER');
+        $path = getenv('CMS_MCP_OAUTH_DB');
+        $redirect = getenv('CMS_MCP_OAUTH_REDIRECT_URI');
+        $actor = getenv('CMS_MCP_OAUTH_EDITOR');
+        if (!$issuer || !$path || !$redirect || !$actor) {
+            throw new RuntimeException('OAuth host configuration is incomplete.');
+        }
+        $scope = getenv('CMS_MCP_OAUTH_SCOPES');
+        return cmsMcpOAuthConfigValues($issuer, $path, $redirect, $actor,
+            $scope === false || $scope === '' ? ['content:read', 'content:draft', 'content:review', 'maintenance:read']
+                : explode(' ', trim($scope)));
+    }
+    $dir = cmsMcpOAuthLocalDirectory();
+    $file = $dir . DIRECTORY_SEPARATOR . '.env.cms-mcp-oauth.json';
+    if (!@file_exists($file) && !@is_link($file)) {
         return null;
     }
+    if (!cmsMcpOAuthLocalDirectorySecure($dir) || @is_link($file) || !@is_file($file)
+        || (PHP_OS_FAMILY !== 'Windows' && (@fileperms($file) & 0777) !== 0600)) {
+        throw new RuntimeException('OAuth configuration is not private.');
+    }
+    $bytes = file_get_contents($file, false, null, 0, 8193);
+    if (!is_string($bytes) || strlen($bytes) > 8192) {
+        throw new RuntimeException('OAuth configuration is not readable.');
+    }
+    $config = json_decode($bytes, true, 6, JSON_THROW_ON_ERROR);
+    if (!is_array($config) || array_keys($config) !== ['schema', 'site_id', 'issuer', 'redirect', 'actor', 'scopes']
+        || $config['schema'] !== 1 || $config['site_id'] !== splitSiteConfig()['site_id']
+        || !is_string($config['issuer']) || !is_string($config['redirect']) || !is_string($config['actor'])
+        || !is_array($config['scopes'])) {
+        throw new RuntimeException('OAuth configuration is invalid.');
+    }
+    return cmsMcpOAuthConfigValues($config['issuer'], $dir . DIRECTORY_SEPARATOR . '.env.cms-mcp-oauth.sqlite',
+        $config['redirect'], $config['actor'], $config['scopes']);
+}
+
+function cmsMcpOAuthConfigValues(string $issuer, string $path, string $redirect, string $actor, array $allowed): array
+{
     $local = in_array(PHP_SAPI, ['cli', 'cli-server'], true) && getenv('CMS_MCP_OAUTH_TEST_LOOPBACK') === '1'
         && preg_match('~\Ahttp://127\.0\.0\.1:[1-9][0-9]{0,4}\z~D', $issuer) === 1;
     if ((!$local && preg_match('~\Ahttps://[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\z~D', $issuer) !== 1)
@@ -40,18 +124,89 @@ function cmsMcpOAuthConfig(): ?array
         || (PHP_OS_FAMILY !== 'Windows' && (fileperms($resolved) & 0077) !== 0)) {
         throw new RuntimeException('OAuth store must be private and outside the instance.');
     }
-    $scopes = getenv('CMS_MCP_OAUTH_SCOPES');
-    $allowed = $scopes === false || $scopes === ''
-        ? ['content:read', 'content:draft', 'content:review', 'maintenance:read'] : explode(' ', trim($scopes));
     cmsMcpValidateScopes($allowed);
     return ['issuer' => $issuer, 'resource' => $issuer . '/mcp.php', 'redirect' => $redirect, 'actor' => $actor,
         'scopes' => $allowed, 'path' => $resolved . DIRECTORY_SEPARATOR . basename($path)];
+}
+
+/**
+ * Admin-only setup after explicit configuration confirmation. Does not initialize the
+ * OAuth database, create a client or authorize any user. Existing config is immutable in this UI.
+ */
+function cmsMcpOAuthPrepareLocal(string $issuer, string $redirect, string $actor, array $scopes, array $admin): void
+{
+    $site = splitSiteConfig()['site_id'];
+    if (($admin['role_key'] ?? '') !== 'admin' || cmsMcpOAuthEnvironmentPresent()
+        || cmsMcpEditorPasswordVersion($site, $actor) === null) {
+        throw new InvalidArgumentException('OAuth setup not permitted.');
+    }
+    cmsMcpValidateScopes($scopes);
+    // Initial setup cannot declare publishing access; host administrator may configure it explicitly.
+    if (in_array('content:publish', $scopes, true)) {
+        throw new InvalidArgumentException('Publishing scope is not available in local setup.');
+    }
+    $local = PHP_SAPI === 'cli-server' && getenv('CMS_MCP_OAUTH_TEST_LOOPBACK') === '1'
+        && preg_match('~\Ahttp://127\.0\.0\.1:[1-9][0-9]{0,4}\z~D', $issuer) === 1
+        && ($_SERVER['REMOTE_ADDR'] ?? '') === '127.0.0.1';
+    $tls = in_array(strtolower((string) ($_SERVER['HTTPS'] ?? '')), ['on','1'], true);
+    if ((!$tls && !$local) || (!$local && preg_match('~\Ahttps://[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\z~D', $issuer) !== 1) || !cmsMcpOAuthRequestHostMatches(['issuer' => $issuer])
+        || preg_match('~\Ahttps://chatgpt\.com/(?:connector_platform_oauth_redirect|connector/oauth/[a-zA-Z0-9_-]{1,200})\z~D', $redirect) !== 1) {
+        throw new InvalidArgumentException('Invalid canonical HTTPS issuer or callback.');
+    }
+    $dir = cmsMcpOAuthLocalDirectory();
+    $path = $dir . DIRECTORY_SEPARATOR . '.env.cms-mcp-oauth.json';
+    if (@file_exists($path) || @is_link($path)) {
+        throw new InvalidArgumentException('OAuth configuration already exists.');
+    }
+    if (PHP_OS_FAMILY === 'Windows' && !$local) {
+        throw new RuntimeException('Use explicit host configuration with secure Windows ACLs.');
+    }
+    // Never create a directory inside the actual website document root.
+    $docroot = @realpath((string) ($_SERVER['DOCUMENT_ROOT'] ?? ''));
+    $parent = dirname($dir);
+    $parentMode = PHP_OS_FAMILY === 'Windows' ? 0 : @fileperms($parent);
+    if ((!is_int($parentMode) || ($parentMode & 0022) !== 0)
+        || $docroot === false || $parent === $docroot || str_starts_with($parent, rtrim($docroot, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR)) {
+        throw new RuntimeException('External directory is not available.');
+    }
+    $mask = umask(0077);
+    try {
+        if (!@is_dir($dir) && !@mkdir($dir, 0700)) {
+            throw new RuntimeException('External directory cannot be created.');
+        }
+        if (!cmsMcpOAuthLocalDirectorySecure($dir)) {
+            throw new RuntimeException('External directory not private.');
+        }
+        cmsMcpOAuthConfigValues($issuer, $dir . DIRECTORY_SEPARATOR . '.env.cms-mcp-oauth.sqlite', $redirect, $actor, $scopes);
+        $bytes = json_encode(['schema' => 1, 'site_id' => $site, 'issuer' => $issuer, 'redirect' => $redirect,
+            'actor' => $actor, 'scopes' => $scopes], JSON_THROW_ON_ERROR);
+        // exclusive create prevents overwriting an existing file or following a symlink.
+        $file = @fopen($path, 'xb');
+        if ($file === false) {
+            throw new RuntimeException('Private OAuth configuration cannot be created.');
+        }
+        try {
+            if (!chmod($path, 0600) || fwrite($file, $bytes) !== strlen($bytes) || !fflush($file)) {
+                throw new RuntimeException('Private OAuth configuration cannot be stored.');
+            }
+        } catch (Throwable $error) {
+            fclose($file);
+            @unlink($path);
+            throw $error;
+        }
+        fclose($file);
+    } finally {
+        umask($mask);
+    }
 }
 
 /** Validate the actual HTTP Host against the explicit issuer, never infer authority from a header. */
 function cmsMcpOAuthRequestHostMatches(array $config): bool
 {
     $parts = parse_url($config['issuer']);
+    if (!is_array($parts) || !isset($parts['host'])) {
+        return false;
+    }
     $expected = $parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : '');
     $actual = $_SERVER['HTTP_HOST'] ?? '';
     return is_string($actual) && $actual === $expected;
