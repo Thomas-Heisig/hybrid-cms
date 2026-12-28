@@ -370,6 +370,37 @@ try {
         && $thumbnailSize[0] === 1 && $thumbnailSize[1] === 1
         && str_contains(strtolower(implode("\n", $headers)), 'cache-control: no-store'),
         'Geschützte kleine Vorschau oder Sicherheitsheader fehlerhaft.');
+    foreach (['?asset[]=' . $key . '&file=0', '?asset=' . $key . '&file=00',
+        '?asset=' . $key . '&file=0&thumbnail=1&download=1', '?asset=' . $key] as $invalidFileRequest) {
+        [, $headers] = mediaRequest($port, $invalidFileRequest, 'testeditor');
+        mediaExpect(str_contains($headers[0], '404'), 'Ungültige Einzeldatei-Anfrage wurde akzeptiert.');
+    }
+    // An unrelated bad upload is still reported by the complete catalog, but a known safe
+    // single-file request must not enumerate or validate unrelated uploads.
+    $uploadParent = $root . '/content-data/content/cms/uploads';
+    $badKey = str_repeat('f', 32);
+    $badUpload = $uploadParent . '/' . $badKey;
+    mkdir($badUpload, 0700, true);
+    file_put_contents($badUpload . '/asset.json', 'invalid-json');
+    try {
+        [, $headers] = mediaRequest($port, '', 'testeditor');
+        mediaExpect(str_contains($headers[0], '503'), 'Kaputter Upload wurde in der Katalogprüfung übergangen.');
+        [$singleBody, $headers] = mediaRequest($port, '?asset=' . $key . '&file=0', 'testeditor');
+        mediaExpect(str_contains($headers[0], '200') && $singleBody === $png,
+            'Einzelfile-Prüfung wurde durch einen unabhängigen Upload blockiert.');
+        [, $headers] = mediaRequest($port, '?asset=' . $badKey . '&file=0', 'testeditor');
+        mediaExpect(str_contains($headers[0], '503'), 'Beschädigter ausgewählter Upload wurde nicht blockiert.');
+    } finally {
+        mediaRemove($badUpload);
+    }
+    $collision = $uploadParent . '/' . $key;
+    mkdir($collision, 0700, true);
+    try {
+        [, $headers] = mediaRequest($port, '?asset=' . $key . '&file=0', 'testeditor');
+        mediaExpect(str_contains($headers[0], '503'), 'Kollision zwischen Legacy und Upload wurde nicht gesperrt.');
+    } finally {
+        mediaRemove($collision);
+    }
     $deletedCatalog = $catalog;
     $deletedCatalog['assets'][0]['deleted'] = true;
     $writeCatalog($deletedCatalog);

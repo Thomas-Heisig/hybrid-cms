@@ -11,10 +11,11 @@ function splitListContent(PDO $database, string $siteId, string $search, int $pa
     }
     $search = trim($search);
     $term = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search) . '%';
-    $from = ' FROM content_versions v JOIN content_items i ON i.site_id = v.site_id '
-        . 'AND i.content_id = v.content_id WHERE v.site_id = :site_id AND i.deleted_at IS NULL '
-        . 'AND v.version_no = (SELECT MAX(v2.version_no) FROM content_versions v2 '
-        . 'WHERE v2.site_id = v.site_id AND v2.content_id = v.content_id) '
+    $from = ' FROM (SELECT site_id, content_id, MAX(version_no) AS latest_version FROM content_versions '
+        . 'WHERE site_id = :site_id GROUP BY site_id, content_id) latest '
+        . 'JOIN content_versions v ON v.site_id = latest.site_id AND v.content_id = latest.content_id '
+        . 'AND v.version_no = latest.latest_version JOIN content_items i ON i.site_id = v.site_id '
+        . 'AND i.content_id = v.content_id WHERE i.deleted_at IS NULL '
         . "AND (v.title LIKE :term1 ESCAPE '!' OR v.slug LIKE :term2 ESCAPE '!' "
         . "OR i.legacy_id LIKE :term3 ESCAPE '!' OR i.legacy_source_id LIKE :term4 ESCAPE '!')";
     $parameters = [

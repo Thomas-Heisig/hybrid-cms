@@ -62,3 +62,10 @@ werden.
 Die neue Distribution ist noch nicht der vollständige Ersatz aller
 bisherigen Betriebsfunktionen. Offene Aufgaben werden in der
 [Roadmap](../roadmap/TODO.md) geführt.
+
+## Beschleunigte Redaktion
+
+Die Inhaltsliste, die erweiterte Inhaltsübersicht und das Dashboard ermitteln zuerst einmal die neueste Fassung pro Inhalt und wenden erst danach ihre bisherigen Filter an. Sortierung, Seitenumfang, Rollen und Veröffentlichungsstatus ändern sich dadurch nicht.
+
+Ein einzelner authentifizierter Medienabruf prüft gezielt das angeforderte Medium und seinen aktuellen Datenbankstatus, statt alle Upload-Metadaten zu laden. Nach Authentifizierung und Statusprüfung wird die Sitzung freigegeben, damit parallele Vorschauen einander nicht unnötig blockieren. Private Medien bleiben ohne Browser-Cache; Dateiprüfsummen, MIME-Prüfung, Rollen und Papierkorb bleiben wirksam. Die vollständige Medienübersicht prüft weiterhin den ganzen Katalog. Tests decken auch fehlende Datenbank, beschädigte Dateien, Kollisionen und unbefugte Abrufe ab.
+

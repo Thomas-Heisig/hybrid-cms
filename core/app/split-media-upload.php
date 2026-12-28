@@ -147,6 +147,38 @@ function splitAllMediaAssets(string $root, array $site): array
     return $assets;
 }
 
+/** Resolve only the requested asset; validate the legacy catalog and detect cross-origin collisions. */
+function splitMediaAssetByKey(string $root, array $site, string $mediaId): ?array
+{
+    if (preg_match('/\A[a-f0-9]{32}\z/D', $mediaId) !== 1) {
+        throw new InvalidArgumentException('Mediendatei nicht gefunden.');
+    }
+    $asset = null;
+    foreach (splitMediaCatalog($root, $site['site_key'], $site['media_catalog_format']) as $legacy) {
+        if ($legacy['asset_key'] === $mediaId) {
+            $asset = $legacy;
+            break;
+        }
+    }
+    $directory = $root . DIRECTORY_SEPARATOR . 'content-data' . DIRECTORY_SEPARATOR . 'content'
+        . DIRECTORY_SEPARATOR . 'cms' . DIRECTORY_SEPARATOR . 'uploads';
+    if (!file_exists($directory) && !is_link($directory)) {
+        return $asset;
+    }
+    $directory = splitMediaPath($root, 'content-data/content/cms/uploads');
+    if (!is_dir($directory)) {
+        throw new SplitMediaIntegrityException('Das Upload-Verzeichnis ist ungültig.');
+    }
+    $requested = $directory . DIRECTORY_SEPARATOR . $mediaId;
+    if (!file_exists($requested) && !is_link($requested)) {
+        return $asset;
+    }
+    if ($asset !== null) {
+        throw new SplitMediaIntegrityException('Eine Medienkennung ist mehrfach vorhanden.');
+    }
+    return splitUploadedMediaAsset($root, $site['site_id'], $mediaId);
+}
+
 function splitWriteNewMediaFile(string $path, string $bytes): void
 {
     $handle = fopen($path, 'xb');

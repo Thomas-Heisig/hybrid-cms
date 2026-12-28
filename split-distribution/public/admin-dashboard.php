@@ -74,10 +74,12 @@ try {
     $cms = splitCmsDatabase();
     $content = splitContentDatabase();
     $counts = $content->prepare(
-        'SELECT ' . splitOverviewStatusExpression() . ' AS lifecycle, COUNT(*) AS amount FROM content_versions v JOIN content_items i '
-        . 'ON i.site_id = v.site_id AND i.content_id = v.content_id AND i.deleted_at IS NULL '
-        . 'WHERE v.site_id = :site AND v.version_no = (SELECT MAX(v2.version_no) FROM content_versions v2 '
-        . 'WHERE v2.site_id = v.site_id AND v2.content_id = v.content_id) GROUP BY 1'
+        'SELECT ' . splitOverviewStatusExpression() . ' AS lifecycle, COUNT(*) AS amount '
+        . 'FROM (SELECT site_id, content_id, MAX(version_no) AS latest_version FROM content_versions '
+        . 'WHERE site_id = :site GROUP BY site_id, content_id) latest '
+        . 'JOIN content_versions v ON v.site_id = latest.site_id AND v.content_id = latest.content_id '
+        . 'AND v.version_no = latest.latest_version JOIN content_items i ON i.site_id = v.site_id '
+        . 'AND i.content_id = v.content_id AND i.deleted_at IS NULL GROUP BY 1'
     );
     $counts->execute(['site' => $site['site_id']]);
     $totals = array_fill_keys(['draft', 'scheduled', 'published', 'archived'], 0);
@@ -90,12 +92,13 @@ try {
     if ($user['role_key'] !== 'reviewer') {
         $query = $content->prepare(
             'SELECT v.content_id, v.version_id, v.title, ' . splitOverviewStatusExpression() . ' AS lifecycle, v.version_no, m.changed_at '
-            . 'FROM content_versions v JOIN content_items i ON i.site_id = v.site_id '
+            . 'FROM (SELECT site_id, content_id, MAX(version_no) AS latest_version FROM content_versions '
+            . 'WHERE site_id = :site GROUP BY site_id, content_id) latest '
+            . 'JOIN content_versions v ON v.site_id = latest.site_id AND v.content_id = latest.content_id '
+            . 'AND v.version_no = latest.latest_version JOIN content_items i ON i.site_id = v.site_id '
             . 'AND i.content_id = v.content_id AND i.deleted_at IS NULL '
             . 'JOIN (SELECT content_id, MAX(created_at) AS changed_at FROM content_versions '
             . 'WHERE site_id = :site_mine AND created_by = :actor GROUP BY content_id) m ON m.content_id = v.content_id '
-            . 'WHERE v.site_id = :site AND v.version_no = (SELECT MAX(v2.version_no) FROM content_versions v2 '
-            . 'WHERE v2.site_id = v.site_id AND v2.content_id = v.content_id) '
             . 'ORDER BY m.changed_at DESC, v.content_id ASC LIMIT 5'
         );
         $query->execute(['site_mine' => $site['site_id'], 'actor' => $user['user_id'], 'site' => $site['site_id']]);

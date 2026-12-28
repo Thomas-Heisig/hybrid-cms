@@ -51,7 +51,9 @@ try {
     $catalogQuery = array_filter(['q' => $search, 'type' => $type, 'rights' => $rights,
         'alt' => $alt, 'folder' => $folder, 'tag' => $tag, 'trash' => $trash, 'archive' => $archive, 'view' => $view],
         static fn (string $value): bool => $value !== '');
-    $assets = splitAllMediaAssets(splitRuntimeRoot(), $site);
+    $fileRequest = $method === 'GET' && (array_key_exists('asset', $_GET) || array_key_exists('file', $_GET));
+    // Single-file requests must not enumerate every upload in the library.
+    $assets = $fileRequest ? [] : splitAllMediaAssets(splitRuntimeRoot(), $site);
     $contentDatabasePath = splitRuntimeRoot() . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR
         . 'state' . DIRECTORY_SEPARATOR . 'content.sqlite';
     $contentDatabase = is_file($contentDatabasePath) && !is_link($contentDatabasePath)
@@ -246,48 +248,44 @@ try {
         }
         redirect('admin-media.php?' . http_build_query($catalogQuery + ['selected' => $mediaId]));
     }
-    $mediaRecords = [];
-    if ($contentDatabase !== null) {
-        $rightsQuery = $contentDatabase->prepare(
-            'SELECT media_id, rights_status, title, alt_text, creator, license, status, deleted '
-            . 'FROM media_assets WHERE site_id = :site_id'
-        );
-        $rightsQuery->execute(['site_id' => $site['site_id']]);
-        foreach ($rightsQuery->fetchAll() as $rightsRow) {
-            $mediaRecords[$rightsRow['media_id']] = $rightsRow;
-        }
-    }
-    if (array_key_exists('asset', $_GET) || array_key_exists('file', $_GET)) {
+    if ($fileRequest) {
         try {
-            if (!is_string($_GET['asset'] ?? null) || !is_string($_GET['file'] ?? null)) {
-                throw new InvalidArgumentException('Mediendatei nicht gefunden.');
-            }
-            if ($contentDatabase === null) {
-                foreach ($assets as $candidate) {
-                    if ($candidate['asset_key'] === $_GET['asset'] && ($candidate['origin'] ?? null) === 'upload') {
-                        throw new SplitRuntimeException('Der Uploadstatus kann derzeit nicht geprüft werden.');
-                    }
-                }
-            }
-            if (in_array($mediaRecords[$_GET['asset']]['status'] ?? null, ['trashed', 'purging'], true)) {
-                throw new InvalidArgumentException('Mediendatei nicht gefunden.');
-            }
+            $mediaId = $_GET['asset'] ?? null;
+            $fileIndex = $_GET['file'] ?? null;
             $thumbnail = $_GET['thumbnail'] ?? null;
             $download = $_GET['download'] ?? null;
-            if (($thumbnail !== null && $thumbnail !== '1') || ($download !== null && $download !== '1')
-                || ($thumbnail !== null && $download !== null)
-                || ($download === '1' && preg_match('/\A(?:0|[1-9][0-9]?)\z/D', $_GET['file']) !== 1)) {
+            if (!is_string($mediaId) || preg_match('/\A[a-f0-9]{32}\z/D', $mediaId) !== 1
+                || !is_string($fileIndex) || preg_match('/\A(?:0|[1-9][0-9]?)\z/D', $fileIndex) !== 1
+                || ($thumbnail !== null && $thumbnail !== '1') || ($download !== null && $download !== '1')
+                || ($thumbnail !== null && $download !== null)) {
                 throw new InvalidArgumentException('Mediendatei nicht gefunden.');
             }
-            if ($download === '1') {
-                $asset = null;
-                foreach ($assets as $candidate) {
-                    if ($candidate['asset_key'] === $_GET['asset'] && !$candidate['deleted']) {
-                        $asset = $candidate;
-                        break;
-                    }
+            $asset = splitMediaAssetByKey(splitRuntimeRoot(), $site, $mediaId);
+            if ($asset === null || $asset['deleted']) {
+                throw new InvalidArgumentException('Mediendatei nicht gefunden.');
+            }
+            $uploaded = ($asset['origin'] ?? null) === 'upload';
+            if ($contentDatabase === null && $uploaded) {
+                throw new SplitRuntimeException('Der Uploadstatus kann derzeit nicht geprüft werden.');
+            }
+            if ($contentDatabase !== null) {
+                $statusQuery = $contentDatabase->prepare(
+                    'SELECT status, deleted FROM media_assets WHERE site_id = :site AND media_id = :media'
+                );
+                $statusQuery->execute(['site' => $site['site_id'], 'media' => $mediaId]);
+                $record = $statusQuery->fetch();
+                if (($uploaded && !is_array($record)) || (is_array($record)
+                    && ((int) $record['deleted'] !== 0 || in_array($record['status'], ['trashed', 'purging'], true)))) {
+                    throw new InvalidArgumentException('Mediendatei nicht gefunden.');
                 }
-                $file = is_array($asset) ? ($asset['files'][(int) $_GET['file']] ?? null) : null;
+            }
+            // Authentication and current asset state have been checked. The file-only GET does not
+            // use or modify the session again, so concurrent thumbnail loads need not wait for GD.
+            if (session_status() === PHP_SESSION_ACTIVE && !session_write_close()) {
+                throw new SplitRuntimeException('Die Redaktionssitzung konnte nicht geschlossen werden.');
+            }
+            if ($download === '1') {
+                $file = $asset['files'][(int) $fileIndex] ?? null;
                 if (!is_array($file) || $file['byte_size'] < 1
                     || $file['byte_size'] > SPLIT_MEDIA_PREVIEW_LIMIT) {
                     throw new InvalidArgumentException('Mediendatei nicht gefunden.');
@@ -303,13 +301,7 @@ try {
                 echo $bytes;
                 exit;
             }
-            $preview = splitMediaPreview(
-                splitRuntimeRoot(),
-                $assets,
-                $_GET['asset'],
-                $_GET['file'],
-                true
-            );
+            $preview = splitMediaPreview(splitRuntimeRoot(), [$asset], $mediaId, $fileIndex, true);
             $bytes = $thumbnail === '1' ? splitMediaThumbnail($preview['bytes']) : $preview['bytes'];
             if ($preview['mime_type'] === 'application/pdf') {
                 header('Content-Disposition: attachment; filename="dokument.pdf"');
@@ -323,6 +315,17 @@ try {
             http_response_code(404);
         }
         exit;
+    }
+    $mediaRecords = [];
+    if ($contentDatabase !== null) {
+        $rightsQuery = $contentDatabase->prepare(
+            'SELECT media_id, rights_status, title, alt_text, creator, license, status, deleted '
+            . 'FROM media_assets WHERE site_id = :site_id'
+        );
+        $rightsQuery->execute(['site_id' => $site['site_id']]);
+        foreach ($rightsQuery->fetchAll() as $rightsRow) {
+            $mediaRecords[$rightsRow['media_id']] = $rightsRow;
+        }
     }
     $organizations = splitMediaOrganizations($site['site_id']);
     $archivedIds = splitArchivedMediaIds($site['site_id']);
