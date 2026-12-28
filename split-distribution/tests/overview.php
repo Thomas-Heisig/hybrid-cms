@@ -190,7 +190,7 @@ try {
     $browserErrors = stream_get_contents($browserPipes[2]);
     fclose($browserPipes[1]); fclose($browserPipes[2]);
     $browserStatus = proc_close($process);
-    echo $browserOutput;
+    fwrite(STDERR, $browserOutput);
     overviewExpect($browserStatus === 0, 'Responsive content-list regression: ' . $browserErrors);
     // Isolated aggregate counts for an old and a current day; no visitor records.
     $metricsDb=new PDO('sqlite:'.$state.DIRECTORY_SEPARATOR.'page-metrics.sqlite');
