@@ -1,1 +1,2 @@
 config/plugins/manifests/*.json text eol=lf
+core/config/plugins/manifests/*.json text eol=lf
