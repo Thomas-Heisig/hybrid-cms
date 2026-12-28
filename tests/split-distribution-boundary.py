@@ -44,6 +44,18 @@ with tempfile.TemporaryDirectory() as work:
     for path in required:
         put(upstream, "split-distribution/" + path if path.startswith("public/") else path, path)
         put(project, path, path)
+    # The reviewed, neutral SVG filter is the only additional program SVG path.
+    filter_path = "public/assets/atlas-cover-drawing.svg"
+    filter_data = '<svg xmlns="http://www.w3.org/2000/svg"><defs><filter id="drawing"/></defs></svg>'
+    put(upstream, "split-distribution/" + filter_path, filter_data)
+    put(project, filter_path, filter_data)
+    assert builder.destination("split-distribution/" + filter_path, False) == filter_path
+    try:
+        builder.destination("split-distribution/public/assets/arbitrary.svg", False)
+        raise AssertionError("Arbitrary SVG was admitted into program distribution")
+    except ValueError:
+        pass
+    put(upstream, "private/content-snapshot/manifest.json", "PRIVATE_SNAPSHOT_FIXTURE")
     put(upstream, "private/state/content.sqlite", "PRIVATE_FIXTURE")
     put(upstream, "content-data/site-config/site.json", "PRIVATE_CONTENT_FIXTURE")
     put(upstream, "private/config/secret.json", "PRIVATE_SECRET_FIXTURE")
@@ -81,7 +93,7 @@ with tempfile.TemporaryDirectory() as work:
         files = set(zipped.namelist())
         assert art not in files and retired not in files
         assert not any(name.startswith(("private/", "content-data/", "tools/", "tests/")) for name in files)
-        assert set(required) <= files
+        assert set(required) <= files and filter_path in files
         assert "program-package-manifest.json" in files
     try:
         packager.package(upstream, project, project_head, program_zip)
@@ -109,7 +121,7 @@ with tempfile.TemporaryDirectory() as work:
     builder.ROOT = upstream
     output = home / "fresh"
     builder.materialize(output, source, False, False)
-    assert (output / "public/index.php").is_file()
+    assert (output / "public/index.php").is_file() and (output / filter_path).is_file()
     assert not list((output / "private/state").iterdir())
     assert not list((output / "private/config").iterdir())
     assert not list((output / "content-data/site-config").iterdir())
