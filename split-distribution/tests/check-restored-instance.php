@@ -231,12 +231,14 @@ try {
     $db->prepare('INSERT INTO content_versions (site_id,version_id,content_id,version_no,role_key,template_key,title,slug,language,body_format,body_json,metadata_json,lifecycle,schema_version,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')->execute(['restore-test',$versionId,$itemId,1,'page','default','Fixture tool','fixture-tool','de','plain','"{}"','{}','published',1,str_repeat('8',32),$stamp]);
     $db->prepare('INSERT INTO content_publications (site_id,content_id,version_id,published_at,route) VALUES (?,?,?,?,?)')->execute(['restore-test',$itemId,$versionId,$stamp,'/fixture-tool']);$db=null;
     $toolBefore=[hash_file('sha256',$content),hash_file('sha256',$presentationPath),hash_file('sha256',$toolSettings)];
-    [$code,$stdout,$error]=restoreTestCommand($args);$toolResult=json_decode($stdout,true,16,JSON_THROW_ON_ERROR);
+    [$code,$stdout,$error]=restoreTestCommand($args);restoreTestExpect($code===0, $error);$toolResult=json_decode($stdout,true,16,JSON_THROW_ON_ERROR);
     restoreTestExpect($code===0&&$toolResult['calculators']['audited_registered']===2&&$toolResult['calculators']['audited_public']===1&&$toolResult['calculators']['audited_hidden']===1,'Geprüfte Werkzeuge fehlen in Wiederherstellungsprüfung: '.$error);
     restoreTestExpect($toolBefore===[hash_file('sha256',$content),hash_file('sha256',$presentationPath),hash_file('sha256',$toolSettings)],'Werkzeugprüfung verändert wiederhergestellte Daten.');
     file_put_contents($restored.'/content-data/site-resources/assets/'.$toolName,'tampered');[$code]=restoreTestCommand($args);restoreTestExpect($code!==0,'Beschädigtes Werkzeugskript bei Wiederherstellung akzeptiert.');
     unlink($presentationPath);unlink($toolSettings);
     $db = new PDO('sqlite:' . $content, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+    $db->exec('DELETE FROM content_publications');
+    $db->exec('DELETE FROM content_versions');
     $db->exec('DELETE FROM content_items');
     $db->exec('DELETE FROM media_assets');
     $db = null;

@@ -269,7 +269,7 @@ def program_document(commit, entries):
 
 
 def program_document_bytes(commit, entries):
-    return (json.dumps(program_document(commit, entries), indent=2) + "\n").encode("utf-8")
+    return (json.dumps(program_document(commit, entries), indent=2) + "\n").replace("\n", os.linesep).encode("utf-8")
 
 
 def verified_program_manifest(site, repo, installed_commit, current_tree):
