@@ -256,7 +256,7 @@ try {
             echo '<form method="post" action="admin-content-bulk.php"><input type="hidden" name="csrf" value="'
                 . h(csrfToken()) . '">';
         }
-        echo '<div class="cms-table-wrap"><table class="cms-content-table"><thead><tr><th' . $sortAttribute('title') . '>'
+        echo '<div class="cms-table-wrap cms-content-table-scroll" role="region" aria-label="Inhaltsliste – horizontal scrollbar" tabindex="0"><table class="cms-content-table"><thead><tr><th' . $sortAttribute('title') . '>'
             . $sortLink('title', 'Titel') . '</th><th' . $sortAttribute('status') . '>'
             . $sortLink('status', 'Fassungsstatus') . '</th><th>Bearbeiter</th><th' . $sortAttribute('date') . '>'
             . $sortLink('date', 'Zuletzt geändert') . '</th><th>Sprache</th><th>Version</th><th>Aktionen</th></tr></thead><tbody>';

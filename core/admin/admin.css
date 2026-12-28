@@ -1306,7 +1306,7 @@ html[data-media-dialog="available"] .cms-media-items [data-media-details] { disp
   .cms-main > article,
   .cms-main > .cms-tab-container > section,
   .cms-main > .cms-tab-container > details { padding: .9rem; }
-  .cms-table-wrap .cms-content-table { min-width: 640px; }
+  /* The content table keeps its readable column widths; only its own region scrolls. */
   .cms-main .cms-dashboard-grid { grid-template-columns: minmax(0, 1fr); }
   .cms-main .cms-dashboard-wide { grid-column: auto; }
   .workflow-stats,
@@ -1363,3 +1363,25 @@ html[data-media-dialog="available"] .cms-media-items [data-media-details] { disp
 .cms-mail-paper-signature{margin-top:1.5rem;padding-top:.85rem;border-top:1px solid #d5c9b3;color:#21472d;font-size:.875rem}
 .cms-mail-paper-quote{margin:1.5rem 0 0;padding-left:.85rem;border-left:3px solid #d5c9b3;color:#475148;font-size:.875rem}
 .cms-mail-compose details textarea{min-height:8rem}
+/* Content overview: do not inherit character-by-character wrapping from .cms-main.
+   A narrow viewport scrolls this labelled region, not the entire admin layout. */
+.cms-main .cms-content-table-scroll { min-width: 0; max-width: 100%; overflow-x: auto; }
+.cms-main .cms-content-table-scroll:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+.cms-table-wrap .cms-content-table { min-width: 980px; table-layout: auto; overflow-wrap: normal; word-break: normal; }
+.cms-content-table th { white-space: nowrap; }
+.cms-content-table td:first-child { min-width: 16rem; }
+.cms-content-table td:first-child a { overflow-wrap: break-word; word-break: normal; }
+.cms-content-table td:first-child small { overflow-wrap: anywhere; }
+.cms-content-table td:nth-child(2), .cms-content-table td:nth-child(4),
+.cms-content-table td:nth-child(5), .cms-content-table td:nth-child(6) { white-space: nowrap; }
+.cms-content-table td:last-child { min-width: 12rem; }
+.cms-content-table td:last-child a { white-space: nowrap; }
+.cms-content-table td:last-child button { white-space: normal; overflow-wrap: normal; word-break: normal; }
+
+.cms-main form:has(.cms-content-table-scroll) { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.cms-main form:has(.cms-content-table-scroll) > * { min-width: 0; max-width: 100%; }
+@media (max-width: 900px) {
+  .cms-shell:has(.cms-content-table-scroll) { grid-template-columns: minmax(0, 1fr); }
+}
+
+.cms-main:has(.cms-content-table-scroll) select { min-width: 0; max-width: 100%; }
