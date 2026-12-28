@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/format.php';
+require_once __DIR__ . '/split-media-captions.php';
 
 /** Published editorial metadata only: never elevate an unreviewed account to a fact. */
 function splitAtlasEditorialField(array $page, string $key): ?string
@@ -88,7 +89,7 @@ function splitAtlasSupplementalImages(array $media, array $inlineMedia, ?string 
 }
 
 /** Only attachments already approved by splitPublishedMediaUsages enter this renderer. */
-function splitAtlasAttachmentGroups(array $attachments, bool $atlas = true): array
+function splitAtlasAttachmentGroups(array $attachments, bool $atlas = true, string $slug = '', array $tracks = []): array
 {
     $unique = [];
     foreach ($attachments as $attachment) {
@@ -113,15 +114,16 @@ function splitAtlasAttachmentGroups(array $attachments, bool $atlas = true): arr
         $details = 'bilderbibliothek.php?id=' . rawurlencode($attachment['media_id']) . '&amp;file=' . rawurlencode($attachment['file_id']);
         $title = is_string($attachment['title'] ?? null) && trim($attachment['title']) !== ''
             ? trim($attachment['title']) : 'Mediendatei';
+        [$nativeTracks, $textLinks] = $slug === '' ? ['', ''] : splitCaptionPlayerMarkup($slug, $attachment, $tracks);
         if (!$atlas) {
             $player = '<figure><figcaption>' . h($title) . ' · <a href="' . $details
                 . '">Mediendetails und Quellenangaben</a></figcaption>';
             $player .= match ($attachment['mime_type']) {
-                'audio/mpeg' => '<audio controls preload="none" src="' . $url . '">Audio wird nicht unterstützt.</audio>',
-                'video/mp4' => '<video controls playsinline preload="none" src="' . $url . '">Video wird nicht unterstützt.</video>',
+                'audio/mpeg' => '<audio controls preload="none" src="' . $url . '">' . $nativeTracks . 'Audio wird nicht unterstützt.</audio>',
+                'video/mp4' => '<video controls playsinline preload="none" src="' . $url . '">' . $nativeTracks . 'Video wird nicht unterstützt.</video>',
                 default => '<a href="' . $url . '">PDF herunterladen</a>',
             };
-            $groups[$attachment['block_id']][] = $player . '</figure>';
+            $groups[$attachment['block_id']][] = $player . $textLinks . '</figure>';
             continue;
         }
         $typeLabel = match ($attachment['mime_type']) {
@@ -133,14 +135,14 @@ function splitAtlasAttachmentGroups(array $attachments, bool $atlas = true): arr
             . '</span><strong>' . h($title) . '</strong></figcaption>';
         if ($attachment['mime_type'] === 'audio/mpeg') {
             $player .= '<audio controls preload="none" aria-label="' . h('Audio: ' . $title)
-                . '" src="' . $url . '">Audio wird nicht unterstützt.</audio>';
+                . '" src="' . $url . '">' . $nativeTracks . 'Audio wird nicht unterstützt.</audio>';
         } elseif ($attachment['mime_type'] === 'video/mp4') {
             $player .= '<video controls playsinline preload="none" aria-label="' . h('Video: ' . $title)
-                . '" src="' . $url . '">Video wird nicht unterstützt.</video>';
+                . '" src="' . $url . '">' . $nativeTracks . 'Video wird nicht unterstützt.</video>';
         }
         $player .= '<div class="atlas-media-links"><a href="' . $url . '">'
             . ($attachment['mime_type'] === 'application/pdf' ? 'PDF herunterladen' : 'Datei öffnen')
-            . '</a><a href="' . $details . '">Mediendetails und Quellenangaben</a></div></figure>';
+            . '</a><a href="' . $details . '">Mediendetails und Quellenangaben</a></div>' . $textLinks . '</figure>';
         $groups[$attachment['block_id']][] = $player;
     }
     return $groups;
