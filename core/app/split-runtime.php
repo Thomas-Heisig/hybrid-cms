@@ -2492,6 +2492,8 @@ function splitUpdateDraft(
     }
     $metadata = splitContentMetadata($database, $siteId, $contentId, $latest['metadata_json'], $eventDate, $topicIds);
     splitEditableBody($latest['body_json']);
+    require_once __DIR__ . '/split-compatibility-presentation.php';
+    splitCompatibilityAssertContent($contentId, $body);
 
     $slugQuery = $database->prepare(
         'SELECT 1 FROM content_versions WHERE site_id = :site_id AND slug = :slug '
@@ -2788,6 +2790,8 @@ function splitPublishDraft(string $contentId, string $userId, int $expectedVersi
         }
         require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-release-check.php';
         splitAssertReleaseText($latest);
+        require_once __DIR__ . '/split-compatibility-presentation.php';
+        splitCompatibilityAssertContent($contentId, splitEditableBody($latest['body_json']));
         splitAssertPublishedFieldRules($database, $siteId, $latest['role_key'], $latest['version_id']);
         if (splitSiteConfig()['require_complete_fields_before_publish']) {
             $required = splitMissingRequiredFieldQuery($database);

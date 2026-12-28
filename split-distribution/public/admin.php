@@ -780,6 +780,8 @@ try {
             ? 'index.php?seite=' . rawurlencode($searchSlug) : '';
         $editStatus = $editing['lifecycle'];
         $editStatusLabel = splitOverviewStatusLabel((string) $editStatus);
+        require_once dirname(__DIR__) . '/core/app/split-compatibility-presentation.php';
+        $compatibilityEditor = splitCompatibilityEditorHtml($editing['content_id']);
         echo '<section id="editor" data-cms-tab="Bearbeiten" data-cms-tab-active>'
             . '<header class="editor-edit-header"><div><span class="editor-edit-kicker">Fassung '
             . (int) $editing['version_no'] . ' · ' . h(splitContentTypeLabel($editing['role_key'])) . '</span>'
@@ -814,6 +816,7 @@ try {
                     . 'Bitte vor der Veröffentlichung die Vorschau prüfen.</p>' : '')
             . '<label for="edit-body">Inhalt</label><textarea id="edit-body" name="body" rows="12" maxlength="200000">'
             . h(is_string($editInput['body'] ?? null) ? $editInput['body'] : $editing['editable_body']) . '</textarea>'
+            . $compatibilityEditor
             . (in_array($editing['body_format'], ['plain', 'structured'], true)
                 ? '<div data-editor-block-tools hidden><label for="edit-block-type">Block einfügen</label>'
                     . '<select id="edit-block-type" data-editor-block-type>'
