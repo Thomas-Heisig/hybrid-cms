@@ -80,3 +80,24 @@ html[data-reader-contrast="high"] body.split-public :is(.editorial-art-text,.edi
 /* Mobile dropdowns align to the complete action cluster, not an individual icon. */
 .design-heimatatlas .header .public-header-actions .atlas-mobile-menu,.design-heimatatlas .header .public-header-actions .atlas-search-disclosure{position:static}
 .design-heimatatlas .header .public-header-actions .atlas-mobile-menu>nav,.design-heimatatlas .header .public-header-actions .atlas-search-disclosure[open] .atlas-header-search{left:auto;right:0}
+/* Reader options only change the selected browser presentation. With no override the theme is unchanged. */
+html[data-reader-size="200"]{font-size:200%}
+/* Large text should not be hidden by sticky headers or fixed-height cards. */
+html[data-reader-size="200"] body.split-public>.header{position:relative!important;top:auto!important;max-height:none!important}
+html[data-reader-size="200"] body.split-public .starter-main :is(article,section,figure,li){min-width:0;max-width:100%;height:auto;overflow-wrap:anywhere}
+html[data-reader-size="200"] body.split-public .starter-main :is(img,video,audio,svg){max-width:100%;height:auto}
+html[data-reader-size="200"] body.split-public .reader-preferences--header .reader-fields{position:relative;max-height:none;width:min(26rem,calc(100vw - 2rem));overflow:visible}
+/* WCAG 1.4.12 spacing values alongside safe wrapping. */
+html[data-reader-spacing="wide"] body.split-public .starter-main :is(p,li,dd,dt,blockquote,figcaption,td,th,h1,h2,h3,h4,h5,h6){line-height:1.5!important;letter-spacing:.12em!important;word-spacing:.16em!important;max-height:none!important;overflow-wrap:anywhere}
+html[data-reader-spacing="wide"] body.split-public .starter-main p{margin-block-end:2em!important}
+html[data-reader-width="narrow"] body.split-public .starter-main :is(.cms-reading-body,.atlas-reading-body,article:not(:has(article)) > .content-body){max-width:65ch!important;margin-inline:auto;min-width:0;overflow-wrap:anywhere}
+html[data-reader-motion="off"]{scroll-behavior:auto!important}
+html[data-reader-motion="off"] body.split-public :is(*,*::before,*::after){animation:none!important;transition:none!important;scroll-behavior:auto!important}
+html[data-reader-links="underline"] body.split-public a:not(.brand){text-decoration:underline!important;text-underline-offset:.18em}
+.reader-fields [data-reader-speech]{flex:1 1 100%;min-width:0}
+.reader-fields [data-reader-speech][hidden]{display:none!important}
+.reader-fields [data-reader-speech] p{font-size:.875em;margin:.2rem 0 .45rem}
+.reader-fields [data-reader-speech] button:disabled{opacity:.65;cursor:default}
+/* Retain browser focus colors in forced-color mode; never disable OS adaptations. */
+@media(forced-colors:active){body.split-public :is(a,button,input,textarea,select,summary):focus-visible{outline:2px solid Highlight!important;outline-offset:3px;box-shadow:none!important}}
+@media(max-width:480px){html[data-reader-size="200"] .header .reader-preferences--header .reader-fields{width:calc(100vw - 2rem);right:auto;left:0}}
