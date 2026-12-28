@@ -696,7 +696,7 @@ function splitInlineLegacyMedia(
         return [];
     }
     $text = splitPlainBody($bodyJson, 200000);
-    if (!str_contains($text, 'media:') && !str_contains($text, 'assets/')) {
+    if (!str_contains($text, 'media:') && !str_contains($text, 'assets/') && !str_contains($text, ':::block')) {
         return [];
     }
     require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-format.php';
@@ -704,7 +704,9 @@ function splitInlineLegacyMedia(
     $nativeReferenced = [];
     $localPaths = [];
     foreach (splitDocumentBlocks($text, false) as $block) {
-        if ($block['kind'] === 'media-image' && is_string($block['media_id'])) {
+        if (($block['kind']??'')==='functional-block' && ($block['name']??'')==='gallery') {
+            foreach($block['fields']['ids'] as $id)$nativeReferenced[$id]=true;
+        } elseif ($block['kind'] === 'media-image' && is_string($block['media_id'])) {
             $nativeReferenced[$block['media_id']] = true;
         } elseif ($block['kind'] === 'media-image') {
             $referenced[(string) $block['media_id']] = true;
@@ -775,6 +777,10 @@ function splitInlineGalleryItems(string $bodyJson, string $format, array $inline
     require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-format.php';
     $items = [];
     foreach (splitDocumentBlocks(splitPlainBody($bodyJson, 200000), false) as $block) {
+        if (($block['kind']??'')==='functional-block' && ($block['name']??'')==='gallery') {
+            foreach($block['fields']['ids'] as $id)if(isset($inlineMedia[$id]))$items[]=$inlineMedia[$id];
+            continue;
+        }
         if ($block['kind'] === 'media-image' && !$block['decorative']) {
             $media = $inlineMedia[(string) $block['media_id']] ?? null;
         } elseif ($block['kind'] === 'image' && $block['purpose'] !== 'decorative') {

@@ -20,7 +20,27 @@ function splitReleaseTextReport(
     }
     require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-format.php';
     $findings = $report->findings;
+    $referenceBlockCount=0;
     foreach (splitDocumentBlocks(splitPlainBody($bodyJson, 200000), false) as $index => $block) {
+        if (($block['kind']??'')==='functional-block' && in_array($block['name'],['cta','teaser','related','content-list','gallery'],true)) {
+            if (++$referenceBlockCount>8) {
+                $findings[] = new \HybridCms\Accessibility\Finding(
+                    \HybridCms\Accessibility\Severity::error,'Textblock '.($index+1),
+                    'Höchstens acht Abfrageblöcke je Seite.',
+                    'Teaserkarten bündeln oder eine weitere Seite anlegen.'
+                );
+            }
+            if(in_array($block['name'],['cta','teaser','related'],true)&&function_exists('splitPublishedPages')){
+                $ids=$block['name']==='cta'?[$block['fields']['content_id']]:(isset($block['fields']['source_id'])?[$block['fields']['source_id']]:$block['fields']['ids']);
+                if(count(splitPublishedPages(contentIds:$ids))!==count($ids)){
+                    $findings[]=new \HybridCms\Accessibility\Finding(
+                        \HybridCms\Accessibility\Severity::error,'Textblock '.($index+1),
+                        'Ein verknüpfter Inhalt ist nicht gelistet oder veröffentlicht.',
+                        'Wähle vorhandene veröffentlichte und gelistete Inhalte.'
+                    );
+                }
+            }
+        }
         if ($block['kind'] === 'invalid-functional-block') {
             $findings[] = new \HybridCms\Accessibility\Finding(
                 \HybridCms\Accessibility\Severity::error,
@@ -48,6 +68,21 @@ function splitAssertReleaseText(array $version): void
         $version['body_json'],
         $version['body_format']
     );
+    if (($version['body_format']??null)==='structured' && str_contains(splitPlainBody($version['body_json'],200000),':::block')) {
+        $galleryIds=[];
+        foreach(splitDocumentBlocks(splitPlainBody($version['body_json'],200000),false) as $block)
+            if(($block['kind']??'')==='functional-block'&&($block['name']??'')==='gallery')
+                foreach($block['fields']['ids'] as $id)$galleryIds[$id]=true;
+        if($galleryIds!==[]){
+            if(!is_string($version['version_id']??null))throw new InvalidArgumentException('Galerie erfordert eine gespeicherte Fassung.');
+            $available=array_column(splitPublishedMediaUsages(splitContentDatabase(),splitSiteConfig()['site_id'],$version['version_id']),null,'media_id');
+            foreach(array_keys($galleryIds) as $id){
+                if(!isset($available[$id]))throw new InvalidArgumentException('Galerie enthält ein nicht zugeordnetes oder nicht freigegebenes Bild.');
+                if(trim((string)($available[$id]['alt_text']??''))===''&&trim((string)($available[$id]['title']??''))==='')
+                    throw new InvalidArgumentException('Galeriebild benötigt einen Alternativtext oder Titel.');
+            }
+        }
+    }
     $errors = array_values(array_filter(
         $report->findings,
         static fn(\HybridCms\Accessibility\Finding $finding): bool =>

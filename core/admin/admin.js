@@ -524,6 +524,12 @@
         'opening-hours': ':::block opening-hours {"timezone":"Europe/Berlin","week":{}}',
         person: ':::block person {"name":"Name","lebensdaten":"Lebensdaten","text":"Beschreibung","quelle":"Quelle"}',
         'source-note': ':::block source-note {"beleg":"Beleg","hinweis":"Hinweis"}',
+        cta: ':::block cta {"label":"Mehr erfahren","content_id":"00000000000000000000000000000000"}',
+        teaser: ':::block teaser {"title":"Empfehlungen","ids":["00000000000000000000000000000000"]}',
+        related: ':::block related {"title":"Weiterlesen","ids":["00000000000000000000000000000000"]}',
+        'related-auto': ':::block related {"title":"Weiterlesen","mode":"auto","source_id":"00000000000000000000000000000000","limit":6}',
+        gallery: ':::block gallery {"title":"Bildergalerie","ids":["00000000000000000000000000000000"]}',
+        'content-list': ':::block content-list {"title":"Aktuelle Beiträge","type":"post","sort":"published_desc","limit":6}',
       };
       const blockType = blockTools.querySelector('[data-editor-block-type]');
       const status = blockTools.querySelector('[data-editor-block-status]');
@@ -567,6 +573,13 @@
         faq: { frage: 'Frage', antwort: 'Antwort' },
         person: { name: 'Name', lebensdaten: 'Lebensdaten', text: 'Beschreibung', quelle: 'Quelle' },
         'source-note': { beleg: 'Beleg', hinweis: 'Hinweis' },
+        cta: { label: 'Linktext', content_id: 'Inhaltskennung (32 Zeichen)' },
+        teaser: { title: 'Überschrift', ids: 'Inhaltskennungen (kommagetrennt)' },
+        related: { title: 'Überschrift', ids: 'Inhaltskennungen (kommagetrennt)' },
+        'related-auto': { title: 'Überschrift', mode: 'Modus (auto)', source_id: 'Quell-Inhaltskennung (32 Zeichen)', limit: 'Anzahl (1–12)' },
+        gallery: { title: 'Überschrift', ids: 'Medienkennungen (kommagetrennt)' },
+        'content-list': { title: 'Überschrift', type: 'Typ (page, post, project, topic, place, person, service, collection, chapter)',
+          sort: 'Sortierung (published_desc, published_asc, title_asc, title_desc)', limit: 'Anzahl (1–12)' },
       };
       let blocks = [];
       let history = [];
@@ -618,15 +631,18 @@
         return result;
       };
       const functionalFields = (text) => {
-        const match = /^([ \t]*:::block[ \t]+(faq|person|source-note)[ \t]+)(\{.*\})([ \t]*)$/.exec(text);
+        const match = /^([ \t]*:::block[ \t]+(faq|person|source-note|cta|teaser|related|content-list|gallery)[ \t]+)(\{.*\})([ \t]*)$/.exec(text);
         if (!match) return null;
         let data;
         try { data = JSON.parse(match[3]); } catch { return null; }
-        const names = Object.keys(fields[match[2]]);
+        const fieldKey = match[2] === 'related' && data?.mode === 'auto' ? 'related-auto' : match[2];
+        const names = Object.keys(fields[fieldKey]);
         if (!data || Array.isArray(data) || typeof data !== 'object'
-          || Object.keys(data).length !== names.length || names.some((name) => typeof data[name] !== 'string')
+          || Object.keys(data).length !== names.length || names.some((name) => name === 'ids'
+            ? !Array.isArray(data[name]) || data[name].some(id => typeof id !== 'string')
+            : name === 'limit' ? !Number.isInteger(data[name]) : typeof data[name] !== 'string')
           || JSON.stringify(data) !== match[3]) return null;
-        return { prefix: match[1], suffix: match[4], names, data, labels: fields[match[2]] };
+        return { prefix: match[1], suffix: match[4], names, data, labels: fields[fieldKey] };
       };
       const hoursDays = {
         mon: 'Montag', tue: 'Dienstag', wed: 'Mittwoch', thu: 'Donnerstag',
@@ -711,19 +727,37 @@
               const label = document.createElement('label');
               const input = document.createElement('input');
               input.type = 'text';
-              input.value = functional.data[name];
+              input.value = Array.isArray(functional.data[name]) ? functional.data[name].join(', ') : String(functional.data[name]);
               label.textContent = functional.labels[name];
               label.append(input);
               input.addEventListener('input', () => {
                 const old = functional.data[name];
-                functional.data[name] = input.value;
+                let nextValue = input.value;
+                if (name === 'ids') {
+                  nextValue = input.value.split(',').map(value => value.trim()).filter(Boolean);
+                  if (!nextValue.length || nextValue.length > 12 || new Set(nextValue).size !== nextValue.length || nextValue.some(value => !/^[a-f0-9]{32}$/.test(value))) {
+                    status.textContent = 'Bitte 1–12 unterschiedliche Inhaltskennungen mit je 32 Hex-Zeichen eingeben.'; return;
+                  }
+                } else if (name === 'limit') {
+                  nextValue = Number(input.value);
+                  if (!Number.isInteger(nextValue) || nextValue < 1 || nextValue > 12) { status.textContent = 'Bitte Anzahl 1–12 eingeben.'; return; }
+                } else if (['content_id','source_id'].includes(name) && !/^[a-f0-9]{32}$/.test(nextValue)) {
+                  status.textContent = 'Bitte eine gültige Inhaltskennung (32 Hex-Zeichen) eingeben.'; return;
+                } else if (name === 'mode' && nextValue !== 'auto') {
+                  status.textContent = 'Dieser Beziehungsmodus ist auto.'; return;
+                } else if (name === 'type' && !['page','post','project','topic','place','person','service','collection','chapter'].includes(nextValue)) {
+                  status.textContent = 'Bitte einen unterstützten Inhaltstyp eingeben.'; return;
+                } else if (name === 'sort' && !['published_desc','published_asc','title_asc','title_desc'].includes(nextValue)) {
+                  status.textContent = 'Bitte eine unterstützte Sortierung eingeben.'; return;
+                }
+                functional.data[name] = nextValue;
                 const updated = functional.prefix + JSON.stringify(functional.data) + functional.suffix;
                 const previous = block.text;
                 block.text = updated;
                 if (!write(blocks.map((item) => item.text).join('\n'))) {
                   block.text = previous;
                   functional.data[name] = old;
-                  input.value = old;
+                  input.value = Array.isArray(old) ? old.join(', ') : String(old);
                 }
               });
               group.append(label);

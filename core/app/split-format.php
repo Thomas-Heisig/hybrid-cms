@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'format.php';
 
-const SPLIT_RENDERED_FUNCTIONAL_BLOCKS = ['faq', 'opening-hours', 'person', 'source-note'];
+const SPLIT_RENDERED_FUNCTIONAL_BLOCKS = ['faq', 'opening-hours', 'person', 'source-note', 'cta', 'teaser', 'related', 'content-list', 'gallery'];
 
 function splitRenderInline(string $text): string
 {
@@ -120,9 +120,87 @@ function splitAtlasReadingBlocks(array $blocks, array $inlineMedia): array
     return $result;
 }
 
+/** Render only the currently listed publication projection.
+ * A per-render cap bounds DB and media review work; no recursive body rendering.
+ */
+/** Only same-site explicit relatedTo relationships, not private draft titles or arbitrary graph queries. */
+function splitRelatedBlockPages(string $source,int $limit):array
+{
+    if(count(splitPublishedPages(contentIds:[$source]))!==1)return [];
+    $db=splitContentDatabase();$site=splitSiteConfig()['site_id'];
+    $q=$db->prepare("SELECT CASE WHEN from_content_id=? THEN to_content_id ELSE from_content_id END AS other_id,
+        MIN(sort_order) AS priority FROM content_relations WHERE site_id=? AND relation_type='relatedTo'
+        AND (from_content_id=? OR to_content_id=?) AND from_content_id<>to_content_id
+        GROUP BY other_id ORDER BY priority,other_id LIMIT 48");
+    $q->execute([$source,$site,$source,$source]);$ids=array_values(array_filter($q->fetchAll(PDO::FETCH_COLUMN),static fn($id)=>\HybridCms\PageBlocks\contentId($id)));
+    if(!$ids)return [];
+    $pages=array_column(splitPublishedPages(contentIds:$ids),null,'content_id');
+    $ordered=[];foreach($ids as $id){if(isset($pages[$id]))$ordered[]=$pages[$id];if(count($ordered)>=$limit)break;}
+    return $ordered;
+}
+
+/** Gallery receives the existing inline projection. No direct media lookup or external URLs. */
+function splitRenderGalleryBlock(array $fields,array $inlineMedia):string
+{
+    $fields=\HybridCms\PageBlocks\contentBlockValues('gallery',$fields);
+    if($fields===null)return '';
+    $items='';
+    foreach($fields['ids'] as $id){
+        $media=$inlineMedia[$id]??null;
+        if(!is_array($media)||($media['media_id']??null)!==$id||!is_string($media['inline_url']??null))continue;
+        $public='media.php?id='.$id.'&file='.($media['file_id']??'');
+        $preview=preg_match('~\Aadmin-media\.php\?asset='.preg_quote($id,'~').'&file=[0-9]{1,2}\z~D',$media['inline_url'])===1;
+        if(!hash_equals($public,$media['inline_url'])&&!$preview)continue;
+        if(trim((string)($media['alt_text']??''))===''&&trim((string)($media['title']??''))==='')continue;
+        // The resolver supplies only current-version, rights-cleared public references.
+        $caption=is_string($media['title']??null)?$media['title']:'';
+        $items.='<li>'.splitRenderPublicMedia($media,$media['inline_url'],compactCredit:true,readingImage:true,inlineCaption:$caption).'</li>';
+    }
+    if($items==='')return '';
+    return '<section class="cms-content-block cms-content-block--gallery"><h2>'.h($fields['title']).'</h2><ul class="cms-content-gallery">'.$items.'</ul></section>';
+}
+function splitRenderContentBlock(string $name,array $fields,int $headingLevel=2):string
+{
+    if(!function_exists('splitPublishedPages'))return '';
+    $validated=\HybridCms\PageBlocks\contentBlockValues($name,$fields);
+    if($validated===null)return '';
+    $fields=$validated;
+    if($name==='cta'){
+        $pages=splitPublishedPages(contentIds:[$fields['content_id']]);
+        if(count($pages)!==1)return '';
+        $url='index.php?seite='.rawurlencode($pages[0]['slug']);
+        return '<p class="cms-content-cta"><a class="cms-content-cta-link" href="'.h($url).'">'.h($fields['label']).'</a></p>';
+    }
+    $autoRelated=$name==='related'&&($fields['mode']??null)==='auto';
+    $pages=$name==='content-list'
+        ? splitPublishedPages(limit:$fields['limit'],type:$fields['type'],sort:$fields['sort'])
+        : ($autoRelated?splitRelatedBlockPages($fields['source_id'],$fields['limit']):splitPublishedPages(contentIds:$fields['ids']));
+    if($name!=='content-list'&&!$autoRelated){
+        $byId=array_column($pages,null,'content_id');$pages=[];
+        foreach($fields['ids'] as $id)if(isset($byId[$id]))$pages[]=$byId[$id];
+    }
+    if(!$pages)return '';
+    $heading=in_array($headingLevel,[2,3],true)?$headingLevel:2;
+    $html='<section class="cms-content-block cms-content-block--'.h($name).'"><h'.$heading.'>'.h($fields['title']).'</h'.$heading.'><ul class="cms-content-cards">';
+    foreach($pages as $page){
+        $url='index.php?seite='.rawurlencode($page['slug']);
+        $html.='<li class="cms-content-card">';
+        foreach($page['public_media']??[] as $media){
+            if(($media['usage_role']??null)==='cover'){
+                $html.=splitRenderPublicMedia($media,compactCredit:true,previewHref:$url);break;
+            }
+        }
+        $html.='<div class="cms-content-card-text"><h'.($heading+1).'><a href="'.h($url).'">'.h($page['title']).'</a></h'.($heading+1).'>';
+        if(is_string($page['summary']??null)&&trim($page['summary'])!=='')$html.='<p>'.h($page['summary']).'</p>';
+        $html.='</div></li>';
+    }
+    return $html.'</ul></section>';
+}
+
 function splitRenderStructuredBody(string $text, array $inlineMedia = []): string
 {
     $html = '';
+    $contentBlocks=0;
     foreach (splitAtlasReadingBlocks(splitDocumentBlocks($text, false), $inlineMedia) as $block) {
         switch ($block['kind']) {
             case 'heading':
@@ -166,6 +244,14 @@ function splitRenderStructuredBody(string $text, array $inlineMedia = []): strin
                     : '<p>Bildverweis noch nicht freigegeben.</p>';
                 break;
             case 'functional-block':
+                if($block['name']==='gallery'){
+                    if(++$contentBlocks<=8)$html.=splitRenderGalleryBlock($block['fields'],$inlineMedia);
+                    break;
+                }
+                if(in_array($block['name'],['cta','teaser','related','content-list'],true)){
+                    if(++$contentBlocks<=8)$html.=splitRenderContentBlock($block['name'],$block['fields']);
+                    break;
+                }
                 if (in_array($block['name'], SPLIT_RENDERED_FUNCTIONAL_BLOCKS, true)) {
                     $html .= \HybridCms\PageBlocks\render($block['name'], $block['fields'], splitRenderInline(...), 2);
                     break;

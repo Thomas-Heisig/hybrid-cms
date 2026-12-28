@@ -15,6 +15,11 @@ const REGISTRY = [
     'source-note' => ['label' => 'Quellenhinweis', 'fields' => ['beleg' => 400, 'hinweis' => 700]],
     'opening-hours' => ['label' => 'Öffnungszeiten und Hinweise'],
     'tool-link' => ['label' => 'Geprüfter Werkzeuglink'],
+    'cta' => ['label' => 'Handlungsaufruf'],
+    'teaser' => ['label' => 'Manuelle Teaserkarten'],
+    'related' => ['label' => 'Weiterlesen / Verwandte Inhalte'],
+    'gallery' => ['label' => 'Bildergalerie'],
+    'content-list' => ['label' => 'Dynamische Inhaltsliste'],
 ];
 const MAX_LINE_BYTES = 4096;
 
@@ -77,8 +82,49 @@ function renderToolLink(array $fields): string
         . \h($tool['href']) . '">' . \h($tool['label']) . '</a></p>';
 }
 
+/** Typed content references. Never accept arbitrary URLs, executable expressions or markup. */
+const CONTENT_LIST_ROLES = ['page','post','project','topic','place','person','service','collection','chapter'];
+const CONTENT_LIST_SORTS = ['published_desc','published_asc','title_asc','title_desc'];
+const CONTENT_LIST_LIMIT = 12;
+
+function contentId(mixed $id): bool
+{
+    return is_string($id) && $id!==str_repeat('0',32) && preg_match('/\A[a-f0-9]{32}\z/D',$id)===1;
+}
+function blockText(mixed $value,int $max):?string
+{
+    return is_string($value)&&mb_check_encoding($value,'UTF-8')&&preg_match('/[\x00-\x1F\x7F]/u',$value)===0&&trim($value)!==''&&mb_strlen($value,'UTF-8')<=$max ? trim($value):null;
+}
+function contentBlockValues(string $name,mixed $raw):?array
+{
+    if(!is_array($raw)||array_is_list($raw))return null;
+    if($name==='cta'){
+        if(count($raw)!==2||!contentId($raw['content_id']??null)||($label=blockText($raw['label']??null,120))===null)return null;
+        return ['label'=>$label,'content_id'=>$raw['content_id']];
+    }
+    if($name==='related'&&($raw['mode']??null)==='auto'){
+        $title=blockText($raw['title']??null,180);$source=$raw['source_id']??null;$limit=$raw['limit']??null;
+        if(count($raw)!==4||$title===null||!contentId($source)||!is_int($limit)||$limit<1||$limit>CONTENT_LIST_LIMIT)return null;
+        return ['title'=>$title,'mode'=>'auto','source_id'=>$source,'limit'=>$limit];
+    }
+    if(in_array($name,['teaser','related','gallery'],true)){
+        $ids=$raw['ids']??null;$title=blockText($raw['title']??null,180);
+        if(count($raw)!==2||$title===null||!is_array($ids)||!array_is_list($ids)||count($ids)<1||count($ids)>CONTENT_LIST_LIMIT)return null;
+        foreach($ids as $id)if(!contentId($id))return null;
+        if(count(array_unique($ids))!==count($ids))return null;
+        return ['title'=>$title,'ids'=>$ids];
+    }
+    if($name==='content-list'){
+        $title=blockText($raw['title']??null,180);$type=$raw['type']??null;$sort=$raw['sort']??null;$limit=$raw['limit']??null;
+        if(count($raw)!==4||$title===null||!in_array($type,CONTENT_LIST_ROLES,true)||!in_array($sort,CONTENT_LIST_SORTS,true)||!is_int($limit)||$limit<1||$limit>CONTENT_LIST_LIMIT)return null;
+        return ['title'=>$title,'type'=>$type,'sort'=>$sort,'limit'=>$limit];
+    }
+    return null;
+}
+
 function values(string $name, mixed $raw): ?array
 {
+    if(in_array($name,['cta','teaser','related','content-list','gallery'],true))return contentBlockValues($name,$raw);
     if ($name === 'tool-link') {
         return is_array($raw) && count($raw) === 1 && is_string($raw['id'] ?? null)
             && isset(tools()[$raw['id']]) ? ['id' => $raw['id']] : null;
