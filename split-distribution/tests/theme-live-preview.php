@@ -20,6 +20,7 @@ function previewRequest(string $url, string $session = '', string $method = 'GET
         'ignore_errors' => true, 'follow_location' => 0, 'timeout' => 20, 'method' => $method,
         'header' => $session === '' ? '' : 'Cookie: PHPSESSID=' . $session,
     ]]));
+    previewExpect(!preg_match('/(?:Warning|Fatal error|Notice|Deprecated):|headers already sent|Cannot modify header information/i',(string)$body), 'PHP diagnostic leaked into preview response.');
     return [(string) $body, implode("\n", $http_response_header ?? [])];
 }
 try {
@@ -56,7 +57,7 @@ try {
         $db->prepare('INSERT INTO content_items (site_id,content_id,created_at,created_by) VALUES (?,?,?,?)')
             ->execute(['preview-test',$id,$stamp,$user['user_id']]);
         $db->prepare('INSERT INTO content_versions (site_id,version_id,content_id,version_no,role_key,template_key,title,slug,language,body_format,body_json,metadata_json,lifecycle,schema_version,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-            ->execute(['preview-test',$id,$id,1,'post','default','Fixture ' . $status,$slug,'de','plain','"Actual published text"','{}',$status,1,$user['user_id'],$stamp]);
+            ->execute(['preview-test',$id,$id,1,'post','default','Fixture ' . $status,$slug,'de','plain',$status==='published'?'"Actual published text"':'"PRIVATE DRAFT SENTINEL"','{}',$status,1,$user['user_id'],$stamp]);
         if ($status === 'published') {
             $db->prepare('INSERT INTO content_publications (site_id,content_id,version_id,published_at,route) VALUES (?,?,?,?,?)')
                 ->execute(['preview-test',$id,$id,$stamp,'/' . $slug]);
@@ -74,7 +75,7 @@ try {
     previewExpect(is_resource($socket), 'No test port.');
     $port = (int) substr(strrchr(stream_socket_get_name($socket, false), ':'), 1);
     fclose($socket);
-    $server = proc_open([PHP_BINARY, '-d', 'session.save_path=' . $root . '/sessions', '-S', '127.0.0.1:' . $port,
+    $server = proc_open([PHP_BINARY, '-d', 'session.save_path=' . $root . '/sessions', '-d', 'output_buffering=0', '-d', 'display_errors=1', '-d', 'error_reporting=32767', '-S', '127.0.0.1:' . $port,
         '-t', $project . '/public'], [0 => ['pipe','r'], 1 => ['file',$root . '/stdout.log','a'],
         2 => ['file',$root . '/stderr.log','a']], $pipes);
     previewExpect(is_resource($server), 'Could not start test server.');
@@ -117,14 +118,32 @@ try {
                 && !str_contains($body, 'Fixture draft'), 'Distinct template missing or private content leaked: ' . $id);
         }
         [$article, $articleHeaders] = previewRequest($url . '&seite=preview-published', 'previewtestadmin');
-        previewExpect(str_contains($articleHeaders, ' 200 ') && str_contains($article, 'Actual published text'),
+        previewExpect(str_contains($articleHeaders, ' 200 ') && str_contains($article, 'Actual published text')
+            && str_contains($articleHeaders, "frame-ancestors 'self'") && str_contains($articleHeaders, "form-action 'none'")
+            && str_contains($articleHeaders, 'Referrer-Policy: no-referrer') && !str_contains($article,'PRIVATE DRAFT SENTINEL'),
             'Actual published article missing: ' . $id);
         if ($id === 'steinwerk' || $id === 'www1991') {
             previewExpect(str_contains($article, $id === 'steinwerk' ? 'class="stone-article-header"' : 'class="hypertext-article-header"'),
                 'Distinct article template missing: ' . $id);
         }
+        // Every public overview is rendered within the authenticated read-only preview.
+        foreach (['themen','orte','chronik','quellen','beitraege','sammlungen','personen'] as $view) {
+            [$overview,$overviewHeaders]=previewRequest($url.'&ansicht='.$view,'previewtestadmin');
+            previewExpect(str_contains($overviewHeaders,' 200 ')&&str_contains($overviewHeaders,"frame-ancestors 'self'")
+                &&str_contains($overviewHeaders,"form-action 'none'")&&str_contains($overviewHeaders,'Referrer-Policy: no-referrer')
+                &&str_contains($overviewHeaders,'noindex, nofollow')&&str_contains($overview,'design-'.$id)
+                &&!str_contains($overview,'PRIVATE DRAFT SENTINEL')&&!str_contains($overview,'Fixture draft'),
+                'Overview preview broken or private content leaked: '.$id.'/'.$view);
+        }
+        // Suche is a separate public script: it may use only the ordinary signed resource query, not embed.
+        $regularQuery=substr(html_entity_decode($styleMatch[1],ENT_QUOTES,'UTF-8'),strlen('theme.php?'));
+        [$search,$searchHeaders]=previewRequest($base.'suche.php?'.$regularQuery.'&q=Fixture','previewtestadmin');
+        previewExpect(str_contains($searchHeaders,' 200 ')&&str_contains($searchHeaders,"frame-ancestors 'none'")
+            &&str_contains($searchHeaders,'Referrer-Policy: no-referrer')&&str_contains($searchHeaders,'noindex, nofollow')
+            &&str_contains($search,'Fixture published')&&!str_contains($search,'PRIVATE DRAFT SENTINEL')&&!str_contains($search,'Fixture draft'),
+            'Ordinary search preview broken or private content leaked: '.$id);
         [$draft, $draftHeaders] = previewRequest($url . '&seite=preview-draft', 'previewtestadmin');
-        previewExpect(str_contains($draftHeaders, ' 404 ') && !str_contains($draft, 'Actual published text'),
+        previewExpect(str_contains($draftHeaders, ' 404 ') && !str_contains($draft, 'Actual published text') && !str_contains($draft,'PRIVATE DRAFT SENTINEL'),
             'Draft leaked through theme preview.');
         [$body, $headers] = previewRequest($url);
         previewExpect(str_contains($headers, ' 403 ') && str_contains($headers, "frame-ancestors 'none'"),
@@ -137,6 +156,14 @@ try {
     [$body, $headers] = previewRequest($base . 'index.php');
     previewExpect(str_contains($headers, "frame-ancestors 'none'"), 'Public framing policy changed.');
     previewExpect(splitThemeSelection() === $selection, 'Preview modified active theme.');
+    // First preview lookup after output is already too late: no authentication or headers can be established.
+    $late=proc_open([PHP_BINARY,'-d','output_buffering=0','-d','display_errors=1','-d','error_reporting=32767','-r',
+        'require $argv[1]; $_GET=["theme_preview"=>"modern"]; echo "already-output:"; splitThemePreview(); echo "UNSAFE-CONTINUATION";',
+        $project.'/core/app/split-themes.php'],[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$latePipes);
+    previewExpect(is_resource($late),'Late-preview fixture could not start');fclose($latePipes[0]);$lateOutput=stream_get_contents($latePipes[1]).stream_get_contents($latePipes[2]);fclose($latePipes[1]);fclose($latePipes[2]);
+    previewExpect(proc_close($late)===0&&str_contains($lateOutput,'already-output:')&&!str_contains($lateOutput,'UNSAFE-CONTINUATION')&&!preg_match('/Warning|Fatal error|headers already sent/i',$lateOutput),'First late preview invocation did not fail closed');
+    $serverErrors=(string)file_get_contents($root.'/stderr.log');
+    previewExpect(!preg_match('/PHP (?:Warning|Fatal error|Notice|Deprecated)|headers already sent|Cannot modify header information/i',$serverErrors),'PHP diagnostics in unbuffered preview server log.');
     echo "Theme live preview: all themes, read-only embedding, authentication and isolation OK.\n";
 } finally {
     if (is_resource($server)) { proc_terminate($server); proc_close($server); }

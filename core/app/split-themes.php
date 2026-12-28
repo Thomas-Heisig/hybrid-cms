@@ -720,6 +720,20 @@ function splitThemePreview(): ?array
     $expires = $_GET['expires'] ?? null;
     $signature = $_GET['signature'] ?? null;
     $embedded = ($_GET['embed'] ?? null) === '1';
+    // The public footer also needs the selected design, after HTML has already been sent.
+    // Never open a session or send headers again at that point. Only reuse a preview
+    // authenticated for these exact request parameters before the first output.
+    static $validatedPreview = null;
+    static $validatedRequest = null;
+    $request = [$id, $expires, $signature, $_GET['embed'] ?? null, array_key_exists('embed', $_GET),
+        $_SERVER['REQUEST_METHOD'] ?? null, $_SERVER['SCRIPT_NAME'] ?? null];
+    if (headers_sent()) {
+        if ($validatedPreview !== null && $request === $validatedRequest) {
+            return $validatedPreview;
+        }
+        // A late first invocation cannot safely establish preview headers or authentication.
+        exit('Die Theme-Vorschau ist ungültig oder abgelaufen.');
+    }
     $user = splitCurrentUser();
     if ($user === null || $user['role_key'] !== 'admin' || !is_string($id)
         || !isset(splitThemeCatalog()[$id]) || !is_string($expires)
@@ -746,7 +760,11 @@ function splitThemePreview(): ?array
     $resourceSignature = $embedded
         ? hash_hmac('sha256', splitSiteConfig()['site_id'] . '|' . $id . '|' . $expires, csrfToken())
         : $signature;
-    return ['id' => $id, 'query' => http_build_query(['theme_preview' => $id, 'expires' => $expires, 'signature' => $resourceSignature])];
+    // Reapply security headers on every pre-output invocation: index.php sets the general
+    // site headers between the first preview lookup and splitHtmlStart().
+    $validatedRequest = $request;
+    $validatedPreview = ['id' => $id, 'query' => http_build_query(['theme_preview' => $id, 'expires' => $expires, 'signature' => $resourceSignature])];
+    return $validatedPreview;
 }
 
 function splitThemeCompatibility(array $pages, ?PDO $database = null, ?string $siteId = null): array
