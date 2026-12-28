@@ -66,6 +66,26 @@ try {
     ] as $values)$stmt->execute($values);
     $thread=splitMailThreadRows($inbox,$inConfig,1,$receipt);
     mailExpect(array_map(static fn(array $r)=>(int)$r['uid'],$thread)===[1,2],'Only explicit rights and exact Message-ID match');
+    // A reply to a locally imported incoming message, with exact IDs and no inferred address/subject.
+    $messageKey='message:'.str_repeat('d',32);
+    $outbox->prepare("INSERT INTO mail_attempts VALUES (?,?,?,?,'accepted',?,?)")->execute(['mail-test',$messageKey,$actor,str_repeat('e',64),'2026-01-03T00:00:00Z','2026-01-03T00:00:01Z']);
+    splitMailStoreSnapshot($outbox,'mail-test',['key'=>$messageKey,'to'=>'reply@example.test','from'=>'redaktion@example.test','subject'=>'Reply','body'=>'Reply body','message_id'=>'<out2@example.test>','in_reply_to'=>'<m2@example.test>']);
+    $stmt->execute(['mail-test',$mailbox,1,5,'2026-01-04','fixture@example.test','Follow up','2026-01-04','<m5@example.test>','Follow up',null,'<out2@example.test>','<m2@example.test>']);
+    $stmt->execute(['mail-test',$mailbox,1,6,'2026-01-05','fixture@example.test','Follow up','2026-01-05','<m6@example.test>','False positive',null,'','<xout2@example.test>']);
+    $stmt->execute(['mail-test',$mailbox,1,7,'2026-01-06','fixture@example.test','Deleted reply','2026-01-06','<m7@example.test>','Hidden',1,'<out2@example.test>','']);
+    $inbox->exec("UPDATE mail_messages SET folder='trash' WHERE site_id='mail-test' AND uid=7");
+    $rows=splitMailConversationRows($outbox,$inbox,$inConfig,1,$receipt);
+    $incomingIds=[];$outgoingKeys=[];$times=array_column($rows,'time');$ordered=$times;sort($ordered);
+    foreach($rows as $item){if($item['direction']==='in')$incomingIds[]=(int)$item['row']['uid'];else $outgoingKeys[]=$item['row']['send_key'];}
+    sort($incomingIds);
+    mailExpect($times===$ordered&&$incomingIds===[1,2,5]&&in_array($messageKey,$outgoingKeys,true),'Chronological conversation and transitive exact references');
+    $inSeed=$inbox->query("SELECT * FROM mail_messages WHERE site_id='mail-test' AND uid=5")->fetch();
+    $fromInbox=splitMailConversationRows($outbox,$inbox,$inConfig,null,$inSeed,true);
+    mailExpect(in_array($messageKey,array_map(static fn(array $item)=>$item['row']['send_key']??null,$fromInbox),true),'Inbox can show actual outgoing reply');
+    $list=splitMailOutboxList($outbox,'accepted',999);
+    mailExpect($list['page']===1&&$list['total']===3&&count($list['items'])===3,'Outbox filter and pagination');
+    ob_start();splitRenderMailConversation(1,$receipt);$chat=ob_get_clean();
+    mailExpect(str_contains($chat,'cms-mail-chat-incoming')&&str_contains($chat,'cms-mail-chat-outgoing')&&str_contains($chat,'Antworten')&&!str_contains($chat,'False positive')&&!str_contains($chat,'Hidden'),'Chat UI labels and reply link, private exclusions');
     $inbox=null;$stmt=null;$outbox=null;
     file_put_contents($rightsPath,json_encode(['schema'=>1,'next_id'=>3,'requests'=>[$base,$grant]]));
     $badGrant=array_replace($grant,['thanks_draft'=>'No published link']);

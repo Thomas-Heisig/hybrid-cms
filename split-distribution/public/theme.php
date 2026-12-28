@@ -152,7 +152,9 @@ try {
                 . ($imageUrl === null ? 'none' : 'url("' . $imageUrl . '")') . "; }\n";
         }
     }
-    echo splitThemeDesignTokensCss($id, splitThemeSettings()[$id] ?? []);
+    $storedOverrides = splitThemeSettings()[$id] ?? [];
+    echo splitThemeDesignTokensCss($id, $storedOverrides);
+    echo splitThemeCustomCss($id, $storedOverrides['custom_css'] ?? '');
 } catch (Throwable $error) {
     splitHttpError($error);
 }

@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__).'/core/app/split-runtime.php';
 require_once dirname(__DIR__).'/core/app/split-mail-inbox.php';
 require_once dirname(__DIR__).'/core/app/split-rights-requests.php';
+require_once dirname(__DIR__).'/core/app/split-mail-history.php';
 
 function splitMailInboxNumber(mixed $value): int {
     $id=filter_var($value,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>4294967295]]);
@@ -94,7 +95,7 @@ try {
         if($selected!==null&&$selected['folder']!==$folder){$selected=$list['items'][0]??null;$full=null;$notice='Die gewählte Nachricht liegt in einem anderen lokalen Ordner.';}
         if($selected===null)$full=null;
     }}catch(Throwable){$error='Lokaler Posteingang nicht verfügbar.';}}
-    $csrf=h(csrfToken());splitHtmlStart($site,'E-Mail · '.$folderLabels[$folder],true);splitMailAdminTabs('inbox');
+    $csrf=h(csrfToken());splitHtmlStart($site,'E-Mail · '.$folderLabels[$folder],true);echo '<link rel="stylesheet" href="'.h(splitPublicAssetHref('admin-mail-chat.css')).'">';splitMailAdminTabs('inbox');
     echo '<header class="cms-content-header"><div><h1>'.h($folderLabels[$folder]).'</h1><p>Nachrichten lesen, beantworten und redaktionell zuordnen.</p></div><a class="cms-action-link" href="admin-mail-compose.php">Neue E-Mail</a></header>';
     if($error!=='')echo '<p role="alert">'.h($error).'</p>';if($notice!=='')echo '<p role="status">'.h($notice).'</p>';
     if($config===null){echo '<p>Kein Postfach eingerichtet. <a href="admin-mail-settings.php">Postfach konfigurieren</a>.</p>';splitHtmlEnd('',true);exit;}
@@ -142,6 +143,7 @@ try {
             }echo '</section>';
         }elseif($full===null)echo '<p><small>Anhänge erscheinen nach Öffnen der vollständigen Nachricht.</small></p>';
         else echo '<p>Keine Anhänge vorhanden.</p>';
+        if($i['folder']!=='trash')splitRenderMailConversation($i['rights_id']!==null?(int)$i['rights_id']:null,$i,true);
         echo '<details><summary>Redaktionelle Bearbeitung</summary><form method="post" action="'.h(splitMailInboxLink($folder,$filter,(int)$list['page'],$validity,$uid)).'">'.$hidden.'<input type="hidden" name="action" value="update"><label>Bearbeitung <select name="status">';
         foreach(['new'=>'Neu','working'=>'In Bearbeitung','done'=>'Erledigt']as $key=>$label)echo '<option value="'.$key.'"'.($i['status']===$key?' selected':'').'>'.h($label).'</option>';
         echo '</select></label><label>Interne Notiz <textarea name="note" maxlength="4000" rows="3">'.h($i['note']).'</textarea></label><label>Rechteanfrage zuordnen <select name="rights_id"><option value="">Keine</option>';

@@ -35,6 +35,9 @@ try {
     $selectable = splitSelectableThemeCatalog();
     $coreRelease = splitThemeCoreRelease();
     $error = '';
+    $failedCss = null;
+    $failedCssTheme = null;
+    $failedCssEnabled = false;
     if ($method === 'POST') {
         checkCsrf();
         $action = $_POST['action'] ?? '';
@@ -79,13 +82,13 @@ try {
                 $legacy = splitThemeSettings()['nordlicht'] ?? [];
                 $legacy = array_replace(['palette' => 'forest'], $legacy);
                 splitSaveThemeSettings('klar', $legacy, $revision, $user['user_id']);
-            } elseif ($action === 'settings' || $action === 'reset') {
+            } elseif (in_array($action, ['settings', 'settings-preview', 'reset'], true)) {
                 $revision = $_POST['revision'] ?? null;
                 if (!is_string($revision) || !isset($catalog[$id])) {
                     throw new InvalidArgumentException('Ungültige Theme-Konfiguration.');
                 }
                 $settings = [];
-                if ($action === 'settings') {
+                if ($action === 'settings' || $action === 'settings-preview') {
                     $custom = $_POST['custom'] ?? [];
                     $values = $_POST['values'] ?? [];
                     if (!is_array($custom) || !is_array($values)
@@ -103,6 +106,9 @@ try {
                             if ($custom[$key] !== '1' || !is_string($values[$key] ?? null)) {
                                 throw new InvalidArgumentException('Ungültige Theme-Optionen.');
                             }
+                            if ($field['type'] === 'css') {
+                                splitThemeParseCustomCss($values[$key]);
+                            }
                             $settings[$key] = $field['type'] === 'color'
                                 ? strtolower($values[$key]) : $values[$key];
                         } else {
@@ -114,17 +120,27 @@ try {
             } else {
                 throw new InvalidArgumentException('Unbekannte Aktion.');
             }
+            if ($action === 'settings-preview') {
+                redirect('admin-theme.php?configure=' . rawurlencode($id) . '&live_preview=' . rawurlencode($id) . '&saved=1#live-preview');
+            }
             redirect('admin-theme.php?saved=1');
         } catch (InvalidArgumentException $exception) {
             http_response_code(400);
             $error = $exception->getMessage();
+            $submittedCss = $_POST['values']['custom_css'] ?? null;
+            if (in_array($action, ['settings','settings-preview'], true) && isset($catalog[$id]) && is_string($submittedCss)
+                && mb_check_encoding($submittedCss, 'UTF-8')) {
+                $failedCss = mb_strcut($submittedCss, 0, SPLIT_THEME_CUSTOM_CSS_MAX_BYTES, 'UTF-8');
+                $failedCssTheme = $id;
+                $failedCssEnabled = ($_POST['custom']['custom_css'] ?? null) === '1';
+            }
         }
     }
     $state = splitThemeSelectionState();
     $selected = $state['theme_id'];
     $settings = splitThemeSettings();
     $confirm = $_GET['confirm'] ?? null;
-    $configure = $_GET['configure'] ?? null;
+    $configure = $_GET['configure'] ?? $failedCssTheme;
     $livePreview = $_GET['live_preview'] ?? null;
     $previewSize = $_GET['preview_size'] ?? 'desktop';
     if (($livePreview !== null && (!is_string($livePreview) || !isset($catalog[$livePreview])))
@@ -237,6 +253,7 @@ try {
             'typography' => ['Typografie & Bedienelemente', ['secondary_accent', 'body_size', 'body_line_height', 'heading_scale', 'button_shape', 'link_style']],
             'layout' => ['Raster & Mobilgeräte', ['page_gutter', 'desktop_columns', 'grid_gap', 'mobile_menu', 'mobile_columns', 'mobile_spacing']],
             'media-layout' => ['Bilder & Galerien', ['card_ratio', 'card_fit', 'mobile_media', 'gallery_columns', 'caption_style']],
+            'custom-css' => ['Eigenes CSS (Expert)', ['custom_css']],
             'brand' => ['Marke und Symbole', ['logo', 'favicon']],
             'home' => ['Startseite', ['hero_image', 'hero_label', 'hero_title', 'hero_intro',
                 'hero_button', 'hero_art_text', 'hero_art_caption', 'home_layout', 'discover_slot_1', 'discover_slot_2', 'discover_slot_3', 'discover_slot_4']],
@@ -322,7 +339,7 @@ try {
                 $field = $theme['config_schema'][$key];
             $value = $effective[$key] ?? $field['default'];
             echo '<fieldset><legend>' . h($field['label']) . '</legend><label><input type="checkbox" name="custom['
-                . h($key) . ']" value="1"' . (isset($overrides[$key]) ? ' checked' : '')
+                . h($key) . ']" value="1"' . (($key === 'custom_css' && $failedCssTheme === $configure ? $failedCssEnabled : isset($overrides[$key])) ? ' checked' : '')
                 . '> Website-Override verwenden</label> ';
             if ($field['type'] === 'color') {
                 echo '<input aria-label="' . h($field['label']) . '" type="color" name="values[' . h($key)
@@ -330,6 +347,23 @@ try {
             } elseif ($field['type'] === 'text') {
                 echo '<input aria-label="' . h($field['label']) . '" type="text" maxlength="250" name="values['
                     . h($key) . ']" value="' . h($value) . '">';
+            } elseif ($field['type'] === 'css') {
+                $cssValue = $failedCssTheme === $configure && $failedCss !== null ? $failedCss : $value;
+                echo '<p>Begrenzte CSS-Regeln ausschließlich für sichtbare Inhalte. Keine Uploads, URLs, Skripte, '
+                    . 'freien Selektoren, At-Regeln oder Layout-Manipulationen. Updates bewahren den Website-Override. '
+                    . 'Änderungen an einem aktiven Theme werden beim Speichern sichtbar. Die Vorschau aktiviert kein anderes Theme.</p>'
+                    . '<textarea rows="12" cols="64" spellcheck="false" maxlength="' . SPLIT_THEME_CUSTOM_CSS_MAX_BYTES
+                    . '" aria-label="Eigenes CSS" name="values[' . h($key) . ']">' . h($cssValue) . '</textarea>'
+                    . '<small>Maximal 2048 Zeichen (ASCII), 16 Regeln und 64 Deklarationen. '
+                    . 'Zum Zurücksetzen nur den Website-Override oben abwählen und speichern.</small>'
+                    . '<details><summary>Erlaubte Selektoren und Eigenschaften anzeigen</summary><dl>';
+                foreach (splitThemeCustomCssSelectors() as $selector => $properties) {
+                    echo '<dt><code>' . h($selector) . '</code></dt><dd>' . h(implode(', ', $properties)) . '</dd>';
+                }
+                echo '</dl><p>Farben: <code>#123456</code>; Schriftgrößen 12–64 px, Zeilenhöhe 1.2–2.4, Rahmen 0–4 px, '
+                    . 'Radius und Innenabstand 0–32 px. Längen auch in rem.</p><pre><code>h2 { color: #355577; font-size: 28px; }' . "\n"
+                    . '.atlas-card { border-color: #355577; border-style: solid; border-width: 1px; border-radius: 8px; }</code></pre></details>'
+                    . '<button class="theme-button" name="action" value="settings-preview" type="submit">Speichern und echte Vorschau öffnen</button>';
             } elseif ($field['type'] === 'media') {
                 echo '<select aria-label="' . h($field['label']) . '" name="values[' . h($key) . ']">'
                     . '<option value="">Theme-Vorgabe</option><option value="none"'

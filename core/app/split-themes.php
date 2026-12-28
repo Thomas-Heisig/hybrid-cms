@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-site-config.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-content-types.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-theme-design-tokens.php';
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-theme-custom-css.php';
 
 function splitThemeCatalog(): array
 {
@@ -126,7 +127,7 @@ function splitThemeSharedSchema(): array
             'choices' => ['off' => 'Ausblenden', 'on' => 'Anzeigen']],
         'language_default' => ['label' => 'Vorgabe für Inhaltssprache', 'type' => 'choice', 'default' => 'browser',
             'choices' => ['browser' => 'Browsersprache', 'site' => 'Website-Sprache', 'all' => 'Alle Sprachen']],
-    ] + splitThemeDesignTokensSchema();
+    ] + splitThemeDesignTokensSchema() + splitThemeCustomCssSchema();
 }
 
 function splitThemeAtlasSchema(): array
@@ -317,6 +318,7 @@ function splitThemeSettingsValid(array $settings, array $schema): bool
             'color' => preg_match('/\A#[0-9a-f]{6}\z/D', $value) === 1,
             'choice' => array_key_exists($value, $schema[$key]['choices']),
             'text' => strlen($value) <= 500 && mb_check_encoding($value, 'UTF-8'),
+            'css' => splitThemeCustomCssValid($value),
             'media' => in_array($value, ['', 'none'], true) || preg_match('/\A[a-f0-9]{32}\z/D', $value) === 1
                 || preg_match('/\A(?:asset|siteasset):[a-z0-9][a-z0-9_-]{0,100}\.(?:png|jpg|webp)\z/D', $value) === 1,
             default => false,

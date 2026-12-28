@@ -1,0 +1,26 @@
+'use strict';
+const fs=require('node:fs');const path=require('node:path');const cp=require('node:child_process');
+const [base,session,fixture,...args]=process.argv.slice(2);const strict=args.includes('--strict');const extended=args.includes('--extended');
+if(!base?.startsWith('http://127.0.0.1:')||!fixture?.includes('cms-theme-compatibility-'))throw Error('Isolated fixture required');
+const browser=process.env.CMS_TEST_CHROME||['C:/Program Files/Google/Chrome/Application/chrome.exe','C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe','/usr/bin/chromium','/usr/bin/google-chrome'].find(fs.existsSync);
+if(!browser)throw Error('Set CMS_TEST_CHROME to isolated Chromium/Chrome');
+const profile=path.join(fixture,'chrome-profile');fs.mkdirSync(profile);const portFile=path.join(profile,'DevToolsActivePort');
+const processBrowser=cp.spawn(browser,['--headless=new','--disable-gpu','--disable-background-networking','--no-first-run','--no-default-browser-check','--remote-debugging-port=0',`--user-data-dir=${profile}`,'--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1','about:blank'],{stdio:'ignore',windowsHide:true});
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const decode=h=>h.replaceAll('&amp;','&').replaceAll('&quot;','"').replaceAll('&#039;',"'");
+const get=async(url,options={})=>{const response=await fetch(new URL(url,base),{...options,redirect:'manual',headers:{Cookie:`PHPSESSID=${session}`,...options.headers}});return {status:response.status,body:await response.text()};};
+let socket;let seq=0;const inflight=new Map();const events=new Map();
+function rpc(method,params={}){return new Promise((resolve,reject)=>{const id=++seq;inflight.set(id,{resolve,reject});socket.send(JSON.stringify({id,method,params}));});}
+function waitEvent(name){return new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error(`Timeout ${name}`)),20000);events.set(name,data=>{clearTimeout(timer);resolve(data);});});}
+async function navigate(url){const event=waitEvent('Page.loadEventFired');await rpc('Page.navigate',{url});await event;}
+async function evaluate(expression){const result=await rpc('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(result.exceptionDetails)throw Error(JSON.stringify(result.exceptionDetails));return result.result.value;}
+(async()=>{try{
+for(let i=0;i<100&&!fs.existsSync(portFile);i++)await sleep(100);if(!fs.existsSync(portFile))throw Error('Chromium debug port unavailable');const [port]=fs.readFileSync(portFile,'utf8').trim().split(/\r?\n/);const list=await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();socket=new WebSocket(list.find(x=>x.type==='page').webSocketDebuggerUrl);await new Promise((r,j)=>{socket.addEventListener('open',r,{once:true});socket.addEventListener('error',j,{once:true});});socket.addEventListener('message',e=>{const x=JSON.parse(e.data);if(x.id&&inflight.has(x.id)){const req=inflight.get(x.id);inflight.delete(x.id);x.error?req.reject(Error(JSON.stringify(x.error))):req.resolve(x.result);}else if(events.has(x.method)){const fn=events.get(x.method);events.delete(x.method);fn(x.params);}});
+await rpc('Page.enable');await rpc('Runtime.enable');await rpc('Network.enable');await rpc('Network.setCookie',{name:'PHPSESSID',value:session,url:base});await rpc('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+const {body}=await get('admin-theme.php?live_preview=klar');const match=body.match(/<iframe[^>]+src="([^"]+)"/);if(!match)throw Error('Missing signed preview');const url=new URL(decode(match[1]),base).href;
+await navigate(url);const style=await evaluate(`(()=>{const h=document.querySelector('.starter-main h1');const s=getComputedStyle(h);return{theme:document.body.className,color:s.color,size:s.fontSize};})()`);if(!style.theme.includes('design-klar')||style.color!=='rgb(53, 85, 119)'||style.size!=='32px')throw Error('Override did not affect real preview heading '+JSON.stringify(style));
+const enlarged=await evaluate(`(()=>{document.documentElement.dataset.readerSize='150';return getComputedStyle(document.querySelector('.starter-main h1')).fontSize;})()`);if(enlarged!=='48px')throw Error('CSS override interferes with reader scaling: '+enlarged);
+await navigate(new URL('index.php',base).href);const active=await evaluate(`(()=>{const h=document.querySelector('.starter-main h1');return{theme:document.body.className,color:getComputedStyle(h).color};})()`);if(!active.theme.includes('design-nordlicht')||active.color===style.color)throw Error('Inactive theme CSS leaked');
+await navigate(new URL('admin-theme.php?configure=klar',base).href);const admin=await evaluate(`({theme:document.body.className,color:getComputedStyle(document.querySelector('h1')).color})`);if(!admin.theme.includes('cms-admin')||admin.color===style.color)throw Error('CSS leaked into backend');
+console.log('Real Chromium signed preview computed '+JSON.stringify(style)+'; active and admin unaffected.');
+}finally{socket?.close();processBrowser.kill();}})().catch(e=>{console.error(e);process.exitCode=1;});

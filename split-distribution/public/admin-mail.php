@@ -2,20 +2,34 @@
 declare(strict_types=1);
 require_once dirname(__DIR__) . '/core/app/split-mail-history.php';
 try {
-    splitSecurityHeaders(true);
+    splitSecurityHeaders(true);header('Referrer-Policy: no-referrer');header('Cache-Control: no-store');
     $site=splitSiteInstance(); $user=splitCurrentUser();
     if ($user===null) redirect('login.php');
     if ($user['role_key']!=='admin') {http_response_code(403);exit('Dieser Bereich ist Admins vorbehalten.');}
+    if(!splitIncomingSecureRequest($_SERVER)){http_response_code(403);exit('Postausgang nur über HTTPS.');}
     $method=$_SERVER['REQUEST_METHOD'] ?? '';
     if (!in_array($method,['GET','POST'],true)) {http_response_code(405);header('Allow: GET, POST');exit;}
     $error=''; $draft=null; $status=null; $config=null; $receipt=null; $rightsEntry=null; $notice=''; $rightsId=null;
+    $filter=is_string($_GET['history_status']??null)?$_GET['history_status']:'';
+    $page=filter_var($_GET['history_page']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>10000]])?:1;
+    $list=splitMailOutboxList(splitMailDatabase(false),$filter,$page);
     try {
         $input=$method==='POST'?$_POST:$_GET;
         $kind=$input['kind']??''; $id=filter_var($input['rights']??'0',FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
         if (!is_string($kind)||!in_array($kind,['','test','request','thanks'],true)||$id===false) throw new InvalidArgumentException('Ungültige Mail-Aktion.');
         $messageKey=$input['message_key']??'';
         if(!is_string($messageKey)||($messageKey!==''&&(!preg_match('/\Amessage:[a-f0-9]{32}\z/D',$messageKey)||$kind!==''||$id!==0||$method!=='GET')))throw new InvalidArgumentException('Ungültiger Nachrichtenverlauf.');
-        if(in_array($kind,['request','thanks'],true)){
+        $attemptKey=$input['attempt_key']??'';
+        if(!is_string($attemptKey)||($attemptKey!==''&&(!splitMailAttemptKeyValid($attemptKey)||$kind!==''||$id!==0||$messageKey!==''||$method!=='GET')))throw new InvalidArgumentException('Ungültiger Versandnachweis.');
+        if($attemptKey!==''||($method==='GET'&&$kind===''&&$id===0&&$messageKey===''&&isset($list['items'][0]['send_key']))){
+            $attemptKey=$attemptKey!==''?$attemptKey:$list['items'][0]['send_key'];
+            $receipt=splitMailReceipt(splitMailDatabase(false),$attemptKey);
+            if($receipt===null)throw new InvalidArgumentException('Versandversuch nicht gefunden.');
+            $rightsId=splitMailRightsIdForKey($attemptKey);
+            if($rightsId!==null){
+                foreach((splitRightsRead()['requests']??[]) as $request)if($request['id']===$rightsId){$rightsEntry=$request;break;}
+            }
+        }elseif(in_array($kind,['request','thanks'],true)){
             $rightsId=$id;$view=splitMailRightsView($id,$kind);$rightsEntry=$view['entry'];$receipt=$view['receipt'];$notice=$view['notice'];
         }elseif($messageKey!==''){
             $receipt=splitMailReceipt(splitMailDatabase(false),$messageKey);
@@ -38,10 +52,14 @@ try {
         }
     } catch (InvalidArgumentException|SplitRuntimeException $exception) {http_response_code(400);$error=$exception->getMessage();}
     splitHtmlStart($site,'E-Mail · Ausgang',true);
+    echo '<link rel="stylesheet" href="'.h(splitPublicAssetHref('admin-mail-chat.css')).'">';
     splitMailAdminTabs('outbox');
     echo '<header class="cms-content-header"><div><h1>Ausgang</h1><p>Versandvorschau und nachvollziehbare Versandversuche.</p></div><a class="cms-action-link" href="admin-mail-compose.php">Neue E-Mail</a></header>';
     if ($error!=='') echo '<p role="alert">'.h($error).'</p>';
     if (isset($_GET['compose_result']) && in_array($_GET['compose_result'],['accepted','rejected','indeterminate'],true)) echo '<p role="status">'.h(match($_GET['compose_result']){'accepted'=>'Vom Maildienst angenommen (keine Zustellbestätigung).','rejected'=>'Nicht angenommen.','indeterminate'=>'Versandstatus unklar; nicht erneut versenden.'}).'</p>';
+    echo '<div class="cms-mail-workspace">';
+    splitRenderGlobalMailOutbox($list,$receipt);
+    echo '<article class="cms-mail-reader">';
     if($receipt!==null){
         splitRenderMailReceipt($receipt,$rightsEntry);
         if($rightsId!==null)echo '<p><a href="admin-rights.php?selected='.$rightsId.'#rights-'.$rightsId.'">Rechtevorgang öffnen (Freigabe separat)</a></p>';
@@ -85,6 +103,6 @@ try {
             echo '<label><input type="checkbox" name="confirm" value="1" required> Empfänger, Betreff, Nachricht und etwaige ausgewählte Originalanhänge geprüft; ich bestätige den Versand an genau diesen Empfänger.</label><button>Jetzt senden</button></form>';
         }
     }
-    splitRenderGlobalMailOutbox();
+    echo '</article></div>';
     splitHtmlEnd('',true);
 } catch(Throwable $error) {splitHttpError($error);}

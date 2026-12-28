@@ -1,0 +1,14 @@
+/* Mail reader only: neutral shared conversation style, responsive and theme-token aware. */
+.cms-mail-conversation{margin-block:1.5rem;padding-block-start:.8rem;border-top:1px solid var(--color-border)}
+.cms-mail-chat{display:grid;gap:1rem;margin:0;padding:0;list-style:none}
+.cms-mail-chat-row{display:flex;justify-content:flex-start;min-width:0}
+.cms-mail-chat-outgoing{justify-content:flex-end}
+.cms-mail-chat-bubble{box-sizing:border-box;max-width:min(91%,64em);width:fit-content;min-width:0;padding:.85rem 1rem;border:1px solid var(--color-border);border-inline-start:4px solid var(--color-border);border-radius:.7rem;background:var(--color-surface);overflow-wrap:anywhere}
+.cms-mail-chat-outgoing .cms-mail-chat-bubble{border-inline-start:1px solid var(--color-border);border-inline-end:4px solid var(--color-primary);background:var(--color-surface-soft)}
+.cms-mail-chat-bubble[aria-current="true"]{outline:2px solid var(--color-primary);outline-offset:2px}
+.cms-mail-chat-bubble header{display:grid;gap:.2rem}
+.cms-mail-chat-bubble header small,.cms-mail-chat-bubble>small{color:var(--color-text-muted)}
+.cms-mail-chat-bubble p{margin-block:.5rem}
+.cms-mail-chat-bubble .cms-mail-message{font-size:.95rem;padding:.65rem 0}
+.cms-mail-chat-bubble a{display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:600px){.cms-mail-chat-bubble{max-width:100%;width:100%;padding:.6rem}.cms-mail-chat-row{justify-content:stretch}}
