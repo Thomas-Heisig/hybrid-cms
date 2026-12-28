@@ -50,3 +50,45 @@ function splitRankPublicSearchResults(array $results, string $search): array
     unset($result);
     return $results;
 }
+
+/** Only public, validated theme artwork is considered for decorative placeholders. */
+function splitPublicSearchPlaceholders(array $settings): array
+{
+    $urls = [];
+    foreach (['placeholder_1', 'placeholder_2', 'placeholder_3'] as $name) {
+        $value = $settings[$name] ?? '';
+        if (is_string($value) && (str_starts_with($value, 'asset:') || str_starts_with($value, 'siteasset:'))) {
+            $url = splitThemeAssetUrl($value);
+            if ($url !== null) {
+                $urls[] = $url;
+            }
+        }
+    }
+    return array_values(array_unique($urls));
+}
+
+function splitPublicSearchPlaceholder(array $urls, string $key, string $href, string $label = 'Kein Beitragsbild'): string
+{
+    $art = $urls === []
+        ? '<svg viewBox="0 0 160 85" aria-hidden="true" focusable="false"><path d="M8 67Q29 50 52 66T92 65T152 67M12 72h136M29 61V38l19-15 19 15v23M38 61V47h10v14M93 61V33h19v28M89 33l14-20 13 20M100 48h7v13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>'
+        : '<img class="atlas-placeholder-art" src="' . h($urls[hexdec(substr(hash('sha256', $key), 0, 6)) % count($urls)])
+            . '" alt="" loading="lazy" decoding="async">';
+    return '<figure class="public-search-placeholder"><a class="public-search-visual-link" href="' . h($href)
+        . '" aria-label="Zum Eintrag">' . $art . '</a><figcaption>' . h($label) . '</figcaption></figure>';
+}
+
+/** Summary first; otherwise a short plain-text extract without rendering source markup. */
+function splitPublicSearchIntro(array $item, int $max = 200): string
+{
+    $summary = is_string($item['summary'] ?? null) ? trim($item['summary']) : '';
+    $text = $summary !== '' ? $summary : (is_string($item['body_json'] ?? null) ? splitPlainBody($item['body_json']) : '');
+    $text = preg_replace('/^\s*![[^\]]*\]\([^)]*\)\s*$/mu', '', $text) ?? $text;
+    $text = preg_replace('/^\s*(?:`{3}.*|:{3}block.*|#{1,6}\s+.*)$/mu', '', $text) ?? $text;
+    $text = preg_replace('/\[([^\]]+)\]\([^)]*\)/u', '$1', $text) ?? $text;
+    $text = preg_replace('/(?<!\w)[*_]{1,3}|[*_]{1,3}(?!\w)/u', '', strip_tags($text)) ?? $text;
+    $text = trim(preg_replace('/\s+/u', ' ', $text) ?? $text);
+    if ($text === '') {
+        return '';
+    }
+    return mb_strlen($text, 'UTF-8') > $max ? rtrim(mb_substr($text, 0, $max - 1, 'UTF-8')) . '…' : $text;
+}

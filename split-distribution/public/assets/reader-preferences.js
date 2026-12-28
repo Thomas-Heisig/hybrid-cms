@@ -9,7 +9,10 @@
   const status = panel.querySelector('[data-reader-status]');
   if (!size || !contrast || !reset || !status) return;
   const key = 'hybrid-cms-reader-v1:' + panel.dataset.readerSite;
-  const defaults = { size: '100', contrast: 'normal' };
+  const defaults = {
+    size: ['100', '125', '150'].includes(panel.dataset.readerDefaultSize) ? panel.dataset.readerDefaultSize : '100',
+    contrast: ['normal', 'high'].includes(panel.dataset.readerDefaultContrast) ? panel.dataset.readerDefaultContrast : 'normal',
+  };
   const normalize = (value) => ({
     size: ['100', '125', '150'].includes(value?.size) ? value.size : defaults.size,
     contrast: ['normal', 'high'].includes(value?.contrast) ? value.contrast : defaults.contrast,
@@ -23,9 +26,9 @@
     }
   };
   const apply = (value) => {
-    if (value.size === defaults.size) delete root.dataset.readerSize;
+    if (value.size === '100') delete root.dataset.readerSize;
     else root.dataset.readerSize = value.size;
-    if (value.contrast === defaults.contrast) delete root.dataset.readerContrast;
+    if (value.contrast === 'normal') delete root.dataset.readerContrast;
     else root.dataset.readerContrast = value.contrast;
     size.value = value.size;
     contrast.value = value.contrast;
@@ -52,5 +55,5 @@
   contrast.addEventListener('change', () => update(normalize({ size: size.value, contrast: contrast.value })));
   reset.addEventListener('click', () => update({ ...defaults }));
   apply(read());
-  panel.hidden = false;
+  panel.hidden = panel.dataset.readerVisible === 'off';
 })();

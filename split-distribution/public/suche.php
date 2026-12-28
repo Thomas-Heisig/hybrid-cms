@@ -26,7 +26,8 @@ try {
     $from = $_GET['von'] ?? '';
     $to = $_GET['bis'] ?? '';
     $page = $_GET['page'] ?? '1';
-    if (!is_string($search) || strlen($search) > 128 || !mb_check_encoding($search, 'UTF-8')
+    $view = $_GET['ansicht'] ?? 'karten';
+    if (!is_string($view) || !in_array($view, ['karten', 'liste'], true) || !is_string($search) || strlen($search) > 128 || !mb_check_encoding($search, 'UTF-8')
         || !is_string($type) || preg_match('/\A[a-z][a-z0-9_-]{0,63}\z/D', $type) !== 1
         || !is_string($topicId) || ($topicId !== '' && preg_match('/\A[a-f0-9]{32}\z/D', $topicId) !== 1)
         || !is_string($from) || ($from !== '' && preg_match('/\A[0-9]{1,4}\z/D', $from) !== 1)
@@ -161,6 +162,9 @@ try {
     }
     $results = splitRankPublicSearchResults($results, $search);
     $searchParams = ['q' => $search, 'typ' => $type, 'thema' => $topicId, 'von' => $from, 'bis' => $to];
+    $theme = splitThemePreview()['id'] ?? splitThemeSelection();
+    $placeholderUrls = $view === 'karten' && $theme !== null
+        ? splitPublicSearchPlaceholders(splitThemeEffectiveSettings($theme)) : [];
     $number = (int) $page;
     $skip = ($number - 1) * 24;
     $pageResults = array_slice($results, $skip, 25);
@@ -186,13 +190,19 @@ try {
     echo '</select><label for="von">Von Jahr</label><input id="von" name="von" type="number" min="1" max="9999"'
         . ' value="' . h($from) . '"><label for="bis">Bis Jahr</label>'
         . '<input id="bis" name="bis" type="number" min="1" max="9999" value="' . h($to) . '">'
-        . '<button type="submit">Suchen</button></form>';
+        . '<input type="hidden" name="ansicht" value="' . h($view) . '"><button type="submit">Suchen</button></form>';
     if (!$shouldSearch) {
         echo '<p>Gib einen Suchbegriff ein oder wähle einen Suchbereich, ein Thema oder einen Zeitraum.</p>';
     } elseif ($results === []) {
         echo '<p>Keine passenden veröffentlichten Inhalte oder freigegebenen Medien gefunden.</p>';
     } else {
-        echo '<p role="status">' . count($results) . ' Treffer</p><ul class="content-list">';
+        echo '<div class="public-search-toolbar"><p role="status">' . count($results) . ' Treffer</p>'
+            . '<nav aria-label="Darstellung der Suchergebnisse" class="public-search-view">';
+        foreach (['karten' => 'Karten', 'liste' => 'Liste'] as $choice => $label) {
+            echo '<a href="?' . h(http_build_query($searchParams + ['ansicht' => $choice, 'page' => $number])) . '"'
+                . ($view === $choice ? ' aria-current="page"' : '') . '>' . h($label) . '</a>';
+        }
+        echo '</nav></div><ul class="public-search-results public-search-results--' . h($view) . '">';
         foreach ($pageResults as $result) {
             $item = $result['item'];
             if ($result['kind'] === 'media') {
@@ -200,15 +210,28 @@ try {
                     'id' => $item['media_id'],
                     'file' => $item['file_id'],
                 ]);
-                echo '<li><article><h2><a href="' . h($mediaUrl) . '">'
-                    . h(is_string($item['title']) && $item['title'] !== '' ? $item['title'] : 'Medium')
-                    . '</a></h2><p>Medium · <a href="index.php?seite='
-                    . rawurlencode($result['source']['slug']) . '">' . h($result['source']['title'])
-                    . '</a></p>';
-                if (is_string($item['creator']) && $item['creator'] !== '') {
-                    echo '<p>' . h($item['creator']) . '</p>';
+                echo '<li><article class="public-search-card">';
+                if ($view === 'karten') {
+                    if (!isset($item['mime_type']) || str_starts_with($item['mime_type'], 'image/')) {
+                        echo splitRenderPublicMedia($item, compactCredit: true, previewHref: $mediaUrl);
+                    } else {
+                        $mediumLabel = match ($item['mime_type']) {
+                            'audio/mpeg' => 'Audio', 'video/mp4' => 'Video', 'application/pdf' => 'Dokument',
+                            default => 'Medium',
+                        };
+                        echo splitPublicSearchPlaceholder([], $item['media_id'], $mediaUrl, $mediumLabel);
+                    }
                 }
-                echo '</article></li>';
+                echo '<div class="public-search-copy"><p class="public-search-meta">Medium · <a href="index.php?seite='
+                    . rawurlencode($result['source']['slug']) . '">' . h($result['source']['title']) . '</a></p>'
+                    . '<h2><a href="' . h($mediaUrl) . '">'
+                    . h(is_string($item['title']) && $item['title'] !== '' ? $item['title'] : 'Medium') . '</a></h2>';
+                $mediaIntro = is_string($item['alt_text'] ?? null) && trim($item['alt_text']) !== ''
+                    ? $item['alt_text'] : ($item['creator'] ?? '');
+                if (is_string($mediaIntro) && $mediaIntro !== '') {
+                    echo '<p>' . h(splitPublicSearchIntro(['summary' => $mediaIntro])) . '</p>';
+                }
+                echo '</div></article></li>';
                 continue;
             }
             $role = $item['role_key'] === 'place' || isset($placeIds[$item['content_id']])
@@ -216,29 +239,39 @@ try {
             if (in_array($item['role_key'], ['post', 'chronology'], true)) {
                 $role = splitAtlasEditorialLabel($item, $allPages);
             }
-            echo '<li><article lang="' . h($item['language']) . '" dir="auto"><h2><a href="index.php?seite='
-                . rawurlencode($item['slug']) . '">' . h($item['title']) . '</a></h2><p>' . h($role) . '</p>';
-            if (is_string($item['summary']) && $item['summary'] !== '') {
-                echo '<p>' . h($item['summary']) . '</p>';
+            $href = 'index.php?seite=' . rawurlencode($item['slug']);
+            echo '<li><article class="public-search-card" lang="' . h($item['language']) . '" dir="auto">';
+            if ($view === 'karten') {
+                // public_media is already rights-filtered and puts the explicit cover first.
+                if (isset($item['public_media'][0])) {
+                    echo splitRenderPublicMedia($item['public_media'][0], compactCredit: true, previewHref: $href);
+                } else {
+                    echo splitPublicSearchPlaceholder($placeholderUrls, $item['slug'], $href);
+                }
             }
-            echo '</article></li>';
+            echo '<div class="public-search-copy"><p class="public-search-meta">' . h($role) . '</p>'
+                . '<h2><a href="' . h($href) . '">' . h($item['title']) . '</a></h2>';
+            $intro = splitPublicSearchIntro($item);
+            if ($intro !== '') {
+                echo '<p>' . h($intro) . '</p>';
+            }
+            echo '</div></article></li>';
         }
         echo '</ul>';
     }
     if ($shouldSearch && $results !== []) {
         echo '<nav aria-label="Suchergebnisse">';
         if ($number > 1) {
-            echo '<a href="?' . h(http_build_query($searchParams + ['page' => $number - 1])) . '">Zurück</a> ';
+            echo '<a href="?' . h(http_build_query($searchParams + ['ansicht' => $view, 'page' => $number - 1])) . '">Zurück</a> ';
         }
         echo 'Seite ' . $number;
         if ($hasMore && $number < 20001) {
-            echo ' <a href="?' . h(http_build_query($searchParams + ['page' => $number + 1])) . '">Weiter</a>';
+            echo ' <a href="?' . h(http_build_query($searchParams + ['ansicht' => $view, 'page' => $number + 1])) . '">Weiter</a>';
         } elseif ($hasMore) {
             echo ' · Weitere Ergebnisse vorhanden; bitte die Suche verfeinern.';
         }
         echo '</nav>';
     }
-    $theme = splitThemePreview()['id'] ?? splitThemeSelection();
     $breadcrumb = $theme === 'heimatatlas'
         ? '<nav class="atlas-breadcrumb" aria-label="Brotkrumennavigation"><a href="index.php">Startseite</a> / <span aria-current="page">Suche</span></nav>'
         : '';

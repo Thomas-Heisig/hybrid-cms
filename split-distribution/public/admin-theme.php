@@ -217,6 +217,7 @@ try {
                 'hero_button', 'hero_art_text', 'hero_art_caption', 'home_layout', 'discover_slot_1', 'discover_slot_2', 'discover_slot_3', 'discover_slot_4']],
             'regions' => ['Regionen', ['hero', 'discover', 'recent', 'discover_title', 'recent_title', 'source_link_label', 'timeline_anchors']],
             'language' => ['Sprache', ['language_selector', 'language_default']],
+            'accessibility' => ['Lesedarstellung', ['reader_controls', 'reader_size_default', 'reader_contrast_default']],
             'illustrations' => ['Übersichten & Bilder', ['places_title', 'place_art', 'story_art', 'landscape_art',
                 'placeholder_1', 'placeholder_2', 'placeholder_3', 'image_tone']]];
         $groups = array_filter($groups, static fn(array $group): bool =>
@@ -307,7 +308,7 @@ try {
             } else {
                 echo '<select aria-label="' . h($field['label']) . '" name="values[' . h($key) . ']">';
                 foreach ($field['choices'] as $choice => $label) {
-                    echo '<option value="' . h($choice) . '"' . ($choice === $value ? ' selected' : '') . '>'
+                    echo '<option value="' . h((string) $choice) . '"' . ((string) $choice === $value ? ' selected' : '') . '>'
                         . h($label) . '</option>';
                 }
                 echo '</select>';

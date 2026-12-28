@@ -71,7 +71,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [split-runtime.php, overview.php, backend-page-tabs.php]
+        suite: [split-runtime.php, overview.php, backend-page-tabs.php, public-search-display.php]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:

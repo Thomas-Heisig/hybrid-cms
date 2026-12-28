@@ -1,0 +1,5 @@
+# Suchergebnisse: Karten und Liste
+
+Die öffentliche Suche startet mit einem responsiven Kartenraster. Die Karten verwenden zuerst das öffentlich freigegebene Beitragsbild (Cover, ansonsten das erste freigegebene Bild), bei fehlendem Bild die bereits im aktuellen Theme konfigurierten dekorativen Platzhalter. Nicht freigegebene Medien werden nicht für Suchkarten ausgegeben. Ein Bild und der Titel führen zum Ziel; Bildurheber und Quellenverweis bleiben erhalten. Die kurzen Einleitungen werden aus dem Kurztext oder ersatzweise aus dem bereinigten Beitragstext erzeugt, ohne die redaktionellen Inhalte zu verändern.
+
+**Liste** schaltet auf eine platzsparende Darstellung ohne Bilder. Filter, Suchbegriff, aktuelle Seite und Sortierung bleiben beim Wechsel erhalten; die URL enthält die Ansicht, auch ohne JavaScript. Das bestehende Ranking und der Indexschutz bleiben unverändert.

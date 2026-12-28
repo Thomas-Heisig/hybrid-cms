@@ -15,12 +15,12 @@ function renderWorkshopRouteActions(array $task, string $region): string
         return '<small>Standort noch nicht angegeben.</small>';
     }
     $label = $links['directions'] ? 'Route planen' : 'Ziel suchen';
-    return '<div class="workshop-route-actions" role="group" aria-label="Karten-App auswählen">'
-        . '<a class="workshop-route-link" href="' . h($links['apple'])
+    return '<div class="workshop-route-actions" data-workshop-map-choices role="group" aria-label="Karten-App auswählen">'
+        . '<a class="workshop-route-link" data-workshop-map="apple" href="' . h($links['apple'])
         . '" rel="noreferrer">Apple Karten · ' . h($label) . '</a>'
-        . '<a class="workshop-route-link" href="' . h($links['google'])
+        . '<a class="workshop-route-link" data-workshop-map="google" href="' . h($links['google'])
         . '" rel="noreferrer">Google Maps · ' . h($label) . '</a>'
-        . '<a class="workshop-route-link" href="' . h($links['map'])
+        . '<a class="workshop-route-link" data-workshop-map="map" href="' . h($links['map'])
         . '" target="_blank" rel="noopener noreferrer">OpenStreetMap · Karte</a></div>'
         . '<small class="workshop-location-hint">' . ($links['directions']
             ? 'Zieladresse laut Quelle; vor Start Lage und Zugang selbst prüfen.'
@@ -290,7 +290,7 @@ try {
         echo '</section></div>';
     }
     echo '</div>';
-    echo '<script src="assets/workshop-location.js" defer></script>';
+    echo '<script src="assets/workshop-location.js" defer></script><script src="assets/workshop-device-maps.js" defer></script>';
     splitHtmlEnd();
 } catch (Throwable $error) {
     splitHttpError($error);

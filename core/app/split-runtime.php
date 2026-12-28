@@ -675,7 +675,7 @@ function splitRenderPublicMedia(array $media, ?string $url = null, bool $decorat
         . '<span class="atlas-credit-author" title="' . h('Urheber: ' . ($unknown ? 'unbekannt' : $creator)) . '">'
         . h('© ' . ($unknown ? 'unbekannt' : $creator))
         . ($aiIllustration ? ' <span class="atlas-ai-symbol" role="img" aria-label="KI-gestützte Illustration" title="KI-gestützte Illustration">✦</span>' : '')
-        . '</span><a href="' . h($sourceHref) . '" aria-label="Bildquelle, Lizenz und weitere Angaben">Bildquelle</a>'
+        . '</span><a href="' . h($sourceHref) . '" aria-label="Bildquelle, Lizenz und weitere Angaben"><span class="atlas-credit-divider" aria-hidden="true">·</span> Quelle →</a>'
         . ($captionContext !== '' ? '<details class="atlas-caption-context"><summary>Quellenhinweis</summary><span>'
             . h($captionContext) . '</span></details>' : '') . '</figcaption>';
 
@@ -826,6 +826,7 @@ function splitHtmlStart(
     }
     $logo = '';
     $favicon = '';
+    $options = [];
     if ($theme !== null) {
         $options = splitThemeEffectiveSettings($theme);
         $published = null;
@@ -886,7 +887,13 @@ function splitHtmlStart(
         require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-search-metadata.php';
         $seoHtml = splitPublishedSeoHtml($seoMetadata);
     }
-    echo '<!doctype html><html lang="' . h($site['language']) . '"><head><meta charset="utf-8">'
+    $readerSize = (string) ($options['reader_size_default'] ?? '100');
+    $readerContrast = $options['reader_contrast_default'] ?? 'normal';
+    $readerVisible = ($options['reader_controls'] ?? 'on') === 'on';
+    echo '<!doctype html><html lang="' . h($site['language']) . '"'
+        . ($readerSize === '100' ? '' : ' data-reader-size="' . h($readerSize) . '"')
+        . ($readerContrast === 'normal' ? '' : ' data-reader-contrast="' . h($readerContrast) . '"')
+        . '><head><meta charset="utf-8">'
         . '<meta name="viewport" content="width=device-width, initial-scale=1">'
         . ($noindex ? '<meta name="robots" content="noindex, nofollow">' : '')
         . '<title>' . h($title . ' · ' . $site['site_name']) . '</title>'
@@ -900,16 +907,20 @@ function splitHtmlStart(
         . '</head><body class="' . h($bodyClass) . '">'
         . '<a class="skip" href="#inhalt">Zum Inhalt springen</a>'
         . '<header class="header"><a class="brand" href="index.php">' . $logo . h($site['site_name']) . '</a>'
-        . $navigationHtml . '</header>'
-        . '<details class="reader-preferences" data-reader-preferences data-reader-site="' . h($site['site_id']) . '" hidden>'
-        . '<summary>Lesedarstellung</summary><div class="reader-fields">'
+        . $navigationHtml
+        . '<details class="reader-preferences reader-preferences--header" data-reader-preferences data-reader-site="'
+        . h($site['site_id']) . '" data-reader-default-size="' . h($readerSize)
+        . '" data-reader-default-contrast="' . h($readerContrast)
+        . '" data-reader-visible="' . ($readerVisible ? 'on' : 'off') . '" hidden>'
+        . '<summary aria-label="Lesedarstellung" title="Lesedarstellung"><span class="reader-icon" aria-hidden="true">Aa</span>'
+        . '<span class="reader-label">Lesedarstellung</span></summary><div class="reader-fields">'
         . '<label for="reader-size">Schriftgröße<select id="reader-size" name="reader_size">'
         . '<option value="100">Standard (100 %)</option><option value="125">Größer (125 %)</option><option value="150">Sehr groß (150 %)</option></select></label>'
         . '<label for="reader-contrast">Kontrast<select id="reader-contrast" name="reader_contrast">'
         . '<option value="normal">Designstandard</option><option value="high">Hoher Kontrast</option></select></label>'
         . '<button type="button" data-reader-reset>Zurücksetzen</button>'
         . '<p class="reader-note">Ihre Auswahl bleibt nur in diesem Browser gespeichert; die Website-Gestaltung wird nicht geändert.</p>'
-        . '<p data-reader-status role="status" aria-live="polite"></p></div></details><main id="inhalt" class="starter-main">'
+        . '<p data-reader-status role="status" aria-live="polite"></p></div></details></header><main id="inhalt" class="starter-main">'
         . ($preview === null ? '' : '<p role="status">Theme-Vorschau · Nicht aktiviert. '
             . '<a href="admin-theme.php">Zur Theme-Verwaltung</a></p>'
             . '<noscript><p>Für die Navigation innerhalb der Vorschau ist JavaScript erforderlich.</p></noscript>');
