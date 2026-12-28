@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once dirname(__DIR__).'/core/app/split-runtime.php';
 require_once dirname(__DIR__).'/core/app/split-compatibility-presentation.php';
+require_once dirname(__DIR__).'/core/app/split-pinned-media.php';
 function compatExpect(bool $ok,string $label):void{if(!$ok)throw new RuntimeException($label);}
 function compatReject(callable $fn,string $label):void{try{$fn();}catch(InvalidArgumentException|SplitRuntimeException|JsonException){return;}throw new RuntimeException($label);}
 $root=sys_get_temp_dir().'/cms-compatibility-'.bin2hex(random_bytes(6));
@@ -19,6 +20,7 @@ try {
     splitCompatibilityApplyHomeDesign($main,$targets,['hero_title'=>'<script>safe</script>','hero_button'=>'Changed','discover'=>'off'],[]);
     $output=$sample->saveHTML();
     compatExpect(str_contains($output,'&lt;script&gt;safe&lt;/script&gt;')&&!str_contains($output,'<script>safe</script>')&&str_contains($output,'href="#unchanged">Changed</a>')&&str_contains($output,'href="#other">Second</a>')&&str_contains($output,'hidden'),'Mapped presentation text, scoped target and hide');
+    compatExpect(splitPinnedMediaConfig()===[],'No implicit media import without explicit operator pin');
     $values=['s0001'=>'<script>alert(1)</script>','s0002'=>'https://example.invalid/?a=1&b=2'];
     $body=json_encode($values,JSON_THROW_ON_ERROR);
     compatExpect(splitCompatibilityRecord(str_repeat('a',32))===$record,'record binding');

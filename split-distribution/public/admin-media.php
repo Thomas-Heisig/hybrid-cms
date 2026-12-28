@@ -6,6 +6,7 @@ require_once dirname(__DIR__) . '/core/app/split-media-catalog.php';
 require_once dirname(__DIR__) . '/core/app/split-media-thumbnails.php';
 require_once dirname(__DIR__) . '/core/app/split-media-organization.php';
 require_once dirname(__DIR__) . '/core/app/split-media-trash.php';
+require_once dirname(__DIR__) . '/core/app/split-pinned-media.php';
 
 try {
     splitSecurityHeaders(true);
@@ -70,6 +71,32 @@ try {
         }
         try {
             $action = $_POST['action'] ?? 'rights';
+            if (in_array($action, ['pinned-media-preview','pinned-media-apply'], true)) {
+                $apply=$action==='pinned-media-apply';
+                $allowed=$apply?['csrf','action','confirm','revision']:['csrf','action'];
+                if(array_diff(array_keys($_POST),$allowed)!==[]||$_FILES!==[]
+                    ||($apply&&($_POST['confirm']??null)!=='1')
+                    ||($apply&&!is_string($_POST['revision']??null)))throw new InvalidArgumentException('Bitte die festgelegte Übernahme prüfen und ausdrücklich bestätigen.');
+                try{$report=splitPinnedMediaRun($apply?'--apply':'--dry-run',$user['user_id'],$apply?$_POST['revision']:null);}
+                catch(InvalidArgumentException $error){throw $error;}
+                catch(Throwable $error){error_log('Gepinnter Medienimport abgebrochen: '.get_class($error).': '.$error->getMessage());http_response_code(503);
+                    splitHtmlStart($site,'Medienimport abgebrochen',true);echo '<h1>Medienimport abgebrochen</h1><p role="alert">Die Prüfung oder gesicherte Übernahme konnte nicht bestätigt werden. Bitte Betreiber-Pins, freien Speicher und Datenbanksicherung prüfen. Bestehende Freigaben werden nicht verändert.</p><p><a href="admin-media.php">Zurück zum Medienkatalog</a></p>';splitHtmlEnd('',true);exit;}
+                splitHtmlStart($site,'Gepinnte Projektmedien übernehmen',true);
+                echo '<h1>Gepinnte Projektmedien übernehmen</h1><p role="status">'.($apply
+                    ? h((string)$report['inserted']).' neue Medien erfolgreich übernommen. Bestehende Medien und ihre Freigaben bleiben unverändert.'
+                    : 'Nur geprüft. Es wurden keine Dateien, Inhalte oder Freigaben verändert.').'</p>';
+                echo '<p>Die Originaldateien bleiben unter ihren bisherigen URLs verfügbar. Neue Bibliothekseinträge bleiben bis zur gesonderten Rechteprüfung ungeprüft.</p>'
+                    .'<div class="table-scroll"><table><thead><tr><th scope="col">Original</th><th scope="col">Medienkennung</th><th scope="col">SHA-256</th><th scope="col">Ergebnis</th></tr></thead><tbody>';
+                $count=0;
+                foreach($report['media'] as $entry){$isNew=$entry['status']==='new-unverified';if($isNew)$count++;
+                    echo '<tr><td>'.h($entry['source']).'</td><td><code>'.h($entry['id']).'</code></td><td><code>'.h($entry['sha256']).'</code></td><td>'.($isNew?($apply?'Neu aufgenommen, ungeprüft':'Neu, ungeprüft vorgesehen'):'Bereits vorhanden; unverändert').'</td></tr>';}
+                echo '</tbody></table></div>';
+                if(isset($report['backup']))echo '<p>Geprüfte, exakte Datenbanksicherung: <code>'.h(basename(dirname($report['backup']['path']))).'</code> · SHA-256 <code>'.h($report['backup']['sha256']).'</code></p>';
+                if(($report['audit_warning']??false)===true)echo '<p role="alert">Die Datenübernahme ist abgeschlossen, aber der Abschluss-Auditeintrag konnte nicht geschrieben werden. Sicherung und Ergebnis bleiben gültig.</p>';
+                if(!$apply&&$count>0)echo '<form method="post" action="admin-media.php"><input type="hidden" name="csrf" value="'.h(csrfToken()).'"><input type="hidden" name="action" value="pinned-media-apply"><input type="hidden" name="revision" value="'.h($report['revision']).'"><label><input type="checkbox" name="confirm" value="1" required> Die '.h((string)$count).' neuen Originaldateien additiv und ohne Freigabe übernehmen.</label><button type="submit">Geprüfte Medien übernehmen</button></form>';
+                echo '<p><a href="admin-media.php">Zurück zum Medienkatalog</a></p>';
+                splitHtmlEnd('',true);exit;
+            }
             if ($action === 'bulk') {
                 $bulkAction = $_POST['bulk_action'] ?? null;
                 $selectedIds = $_POST['media_ids'] ?? null;
@@ -486,6 +513,8 @@ try {
             echo '<p role="alert">Eine Medienlöschung ist unvollständig. Den Offline-Löschlauf anhand '
                 . 'des Auditprotokolls und der Betriebsanleitung prüfen und gegebenenfalls fortsetzen.</p>';
         }
+        try{$hasPinnedMedia=splitPinnedMediaConfig()!==[];}catch(Throwable $pinError){$hasPinnedMedia=false;error_log('Gepinnter Medienimport ist nicht verfuegbar.');echo '<p role="alert">Der Betreiber-Medien-Pin ist nicht lesbar. Keine Uebernahme moeglich.</p>';}
+        if($hasPinnedMedia)echo '<section class="cms-media-upload"><h2>Projektmedien übernehmen</h2><p>Nur fest vom Betreiber hinterlegte Originaldateien. Prüfung vor Übernahme, keine doppelte Anlage und keine automatische Freigabe.</p><form method="post" action="admin-media.php"><input type="hidden" name="csrf" value="'.h(csrfToken()).'"><input type="hidden" name="action" value="pinned-media-preview"><button type="submit">Gepinnte Projektmedien prüfen</button></form></section>';
         echo '<form method="post" enctype="multipart/form-data" action="admin-media.php" data-media-upload class="media-upload-form">'
             . '<input type="hidden" name="csrf" value="' . h(csrfToken()) . '">'
             . '<input type="hidden" name="action" value="upload">'
