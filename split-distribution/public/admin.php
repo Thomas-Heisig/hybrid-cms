@@ -820,7 +820,7 @@ try {
                     . '<option value="heading">Überschrift</option><option value="list">Aufzählung</option>'
                     . '<option value="quote">Zitat</option><option value="faq">Frage und Antwort</option>'
                     . '<option value="opening-hours">Öffnungszeiten</option>'
-                    . '<option value="person">Person</option><option value="source-note">Quellenhinweis</option>'
+                    . '<option value="person">Person</option><option value="source-note">Quellenhinweis</option><option value="media-transcript">Medien-Textalternative</option>'
                     . '<option value="cta">Handlungsaufruf (CTA)</option><option value="teaser">Teaserkarten</option>'
                     . '<option value="related">Weiterlesen (manuell)</option><option value="related-auto">Weiterlesen (Beziehungen)</option>'
                     . '<option value="content-list">Dynamische Inhaltsliste</option><option value="gallery">Bildergalerie</option>'
