@@ -766,3 +766,22 @@ body.split-public form.public-search-form{display:grid;grid-template-columns:min
 .public-search-form .public-search-field :is(input,select),body.split-public .public-search-form button{width:100%;max-width:100%;min-width:0;min-height:44px;margin:0;box-sizing:border-box}
 @media(max-width:850px){body.split-public form.public-search-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:540px){.public-search-form :is(.public-search-field--query,.public-search-field--filter),.public-search-form button{grid-column:1/-1}}
+
+/* Consistent archival portrait frame: keep the entire original, no drawing filter. */
+body.split-public .person-portrait{min-width:0;max-width:100%;margin:0;color:var(--pub-primary,#31583c)}
+body.split-public .person-portrait--card{flex:0 0 clamp(5.5rem,24%,9rem);width:clamp(5.5rem,24%,9rem)}
+body.split-public .person-portrait--detail{float:inline-end;width:min(34%,13rem);margin:.35rem 0 1rem 1.15rem}
+body.split-public .person-portrait figure{width:100%;max-width:100%;margin:0;padding:0;border:0;background:transparent;float:none}
+body.split-public .person-portrait figure>a{display:block;width:100%;max-width:100%}
+body.split-public .person-portrait figure img,body.split-public .person-portrait-empty{
+ display:block;width:100%;height:auto;max-height:none;aspect-ratio:3/4;object-fit:contain;object-position:center;
+ box-sizing:border-box;padding:.38rem;background:#ede8df;border:1px solid var(--pub-line-strong,#b7b0a1);border-radius:.25rem;
+ filter:none!important;opacity:1;mix-blend-mode:normal
+}
+body.split-public .person-portrait-empty{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:.45rem;color:var(--pub-primary,#31583c);font:.75rem/1.35 system-ui,sans-serif}
+body.split-public .person-portrait-empty svg{width:42%;height:auto;max-width:3rem}
+body.split-public .person-portrait .atlas-image-credit{font:.72rem/1.35 system-ui,sans-serif;overflow-wrap:anywhere;display:flex;flex-wrap:wrap;gap:.15rem .4rem;justify-content:space-between;margin-top:.3rem}
+body.split-public .atlas-person-directory .atlas-listing-results article>div:last-child{min-width:0;flex:1}
+@media(max-width:520px){body.split-public .person-portrait--detail{width:min(40%,10rem);margin:.2rem 0 .65rem .65rem}body.split-public .person-portrait--card{flex-basis:5.5rem;width:5.5rem}}
+@media(forced-colors:active){body.split-public .person-portrait figure img,body.split-public .person-portrait-empty{border:1px solid CanvasText;background:Canvas;color:CanvasText}}
+@media print{body.split-public .person-portrait--detail{float:right}}

@@ -247,11 +247,14 @@ try {
         $inlineMedia = splitInlineLegacyMedia(splitContentDatabase(), $site['site_id'], $page['body_json'],
             $page['body_format'], $page['public_media']);
         $bibliographyPage = ($page['page_layout']['type'] ?? '') === 'bibliografie';
+        $personPortrait = splitPersonPortrait($page);
+        $personPortraitId = $personPortrait['media_id'] ?? null;
         $coverId = $themeId === 'heimatatlas' && ($bibliographyPage
             || in_array($page['role_key'], ['post', 'place', 'chronology', 'chapter', 'source', 'person'], true))
             ? ($page['public_media'][0]['media_id'] ?? null) : null;
         $readingImages = $themeId === 'heimatatlas'
-            ? splitAtlasSupplementalImages($page['public_media'], $inlineMedia, $coverId) : [];
+            ? splitAtlasSupplementalImages(array_values(array_filter($page['public_media'],
+                static fn(array $image): bool => $image['media_id'] !== $personPortraitId)), $inlineMedia, $coverId) : [];
         $hasReadingToc = $themeId === 'heimatatlas' && count(splitAtlasArticleHeadings($page)) >= 2;
         $leftImages = $hasReadingToc ? $readingImages : [];
         $rightImages = $hasReadingToc ? [] : $readingImages;
@@ -297,13 +300,16 @@ try {
         }
         $inlineIds = array_fill_keys(array_column($inlineMedia, 'media_id'), true);
         $readingCover = '';
+        $portraitBlock = $page['role_key'] === 'person' ? splitRenderPersonPortrait($page) : '';
         if ($themeId === 'heimatatlas' && $bibliographyPage) {
             // Bibliographies are document indexes, not illustrated longreads.
             $coverId = $page['public_media'][0]['media_id'] ?? null;
         }
         if ($themeId === 'heimatatlas' && !$bibliographyPage && in_array($page['role_key'], ['post', 'place', 'chronology', 'chapter', 'source', 'person'], true)) {
             $cover = $page['public_media'][0] ?? null;
-            if (is_array($cover)) {
+            if (is_array($cover) && $cover['media_id'] === $personPortraitId) {
+                $coverId = $personPortraitId; // The original appears in the shared portrait frame.
+            } elseif (is_array($cover)) {
                 $coverId = $cover['media_id'];
                 $drawing = ($themeSettings['cover_art'] ?? 'drawing') === 'drawing';
                 $readingCover = '<div class="atlas-reading-cover" id="atlas-title-image">'
@@ -319,14 +325,14 @@ try {
                     }
                     unset($inlineItem);
                 }
-            } else {
+            } elseif ($page['role_key'] !== 'person') {
                 $readingCover = '<div class="atlas-reading-cover atlas-reading-placeholder" id="atlas-title-image">'
                     . splitAtlasCardPlaceholder(null, $page['slug']) . '</div>';
             }
             echo splitAtlasArticleTimeline($page, $pages);
         }
         foreach ($page['public_media'] as $media) {
-            if ($media['media_id'] !== $coverId && !isset($inlineIds[$media['media_id']])) {
+            if ($media['media_id'] !== $coverId && $media['media_id'] !== $personPortraitId && !isset($inlineIds[$media['media_id']])) {
                 if ($themeId === 'heimatatlas') {
                     // Unplaced, rights-cleared images are rendered once in a supplementary rail.
                     continue;
@@ -345,6 +351,7 @@ try {
             $bodyLayout = null;
         }
         $renderedBody = splitRenderContentLayoutBody($page['body_json'], $page['body_format'], $bodyLayout, $inlineMedia);
+        $readingCover = $portraitBlock . $readingCover;
         if ($readingCover !== '') {
             // Place the cover alongside the first real paragraph, without disturbing explicit inline media.
             if (preg_match('/<p(?:\s[^>]*)?>/i', $renderedBody, $paragraph, PREG_OFFSET_CAPTURE) === 1) {
@@ -1026,8 +1033,9 @@ function splitRenderAtlasRelated(array $page, array $pages, string $languageQuer
     foreach (array_slice($related, 0, 6) as $item) {
         $url = 'index.php?seite=' . rawurlencode($item['slug']) . $languageQuery;
         echo '<li><article class="atlas-related-card">';
-        echo isset($item['public_media'][0]) ? splitRenderPublicMedia($item['public_media'][0], compactCredit: true, previewHref: html_entity_decode($url, ENT_QUOTES, 'UTF-8'))
-            : splitAtlasCardPlaceholder(html_entity_decode($url, ENT_QUOTES, 'UTF-8'));
+        echo $item['role_key'] === 'person' ? splitRenderPersonPortrait($item, html_entity_decode($url, ENT_QUOTES, 'UTF-8'))
+            : (isset($item['public_media'][0]) ? splitRenderPublicMedia($item['public_media'][0], compactCredit: true, previewHref: html_entity_decode($url, ENT_QUOTES, 'UTF-8'))
+                : splitAtlasCardPlaceholder(html_entity_decode($url, ENT_QUOTES, 'UTF-8')));
         echo '<div class="atlas-related-card-copy"><p class="atlas-eyebrow">' . h(splitAtlasEditorialLabel($item, $pages))
             . '</p><h3><a href="' . $url . '">' . h($item['title']) . '<span aria-hidden="true" class="atlas-card-arrow"> →</span></a></h3>';
         if (is_string($item['summary']) && $item['summary'] !== '') {

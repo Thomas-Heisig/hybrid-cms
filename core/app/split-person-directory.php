@@ -12,6 +12,43 @@ function splitPersonField(array $page, string $key): string
     return '';
 }
 
+/** Only explicitly assigned, public portraits are used, not arbitrary photographs. */
+function splitPersonPortrait(array $page): ?array
+{
+    if (($page['role_key'] ?? '') !== 'person') {
+        return null;
+    }
+    $name = trim((string) ($page['title'] ?? ''));
+    foreach ($page['public_media'] ?? [] as $media) {
+        if (($media['usage_role'] ?? '') !== 'cover' || splitPublicMediaAiIllustration($media)
+            || preg_match('/\bKI[-\s]+(?:generiert|gestützt)/iu', (string) ($media['creator'] ?? '')) === 1) {
+            continue;
+        }
+        $title = trim((string) ($media['title'] ?? ''));
+        $alt = (string) ($media['alt_text'] ?? '');
+        if (preg_match('/\b(?:Denkmal|Gedenkstein|Gruppenfoto|Gruppenaufnahme|Familienfoto|Familienaufnahme)\b/iu', $title . ' ' . $alt) === 1) {
+            continue;
+        }
+        if (($name !== '' && strcasecmp($title, $name) === 0)
+            || preg_match('/\b(?:Porträt|Portrait|Bildnis|Kopfporträt|Kopfportrait)\b/iu', $title . ' ' . $alt) === 1) {
+            return $media;
+        }
+    }
+    return null;
+}
+
+function splitRenderPersonPortrait(array $page, ?string $previewHref = null): string
+{
+    $media = splitPersonPortrait($page);
+    $class = 'person-portrait' . ($previewHref === null ? ' person-portrait--detail' : ' person-portrait--card');
+    $html = '<div class="' . $class . '">';
+    if ($media === null) {
+        return $html . '<div class="person-portrait-empty"><svg aria-hidden="true" viewBox="0 0 64 64" width="48" height="48" fill="none" stroke="currentColor" stroke-width="2"><circle cx="32" cy="21" r="11"/><path d="M12 52c0-11 9-17 20-17s20 6 20 17"/></svg><span>Kein freigegebenes Porträt</span></div></div>';
+    }
+    return $html . splitRenderPublicMedia($media, compactCredit: true, readingImage: $previewHref === null,
+        previewHref: $previewHref) . '</div>';
+}
+
 function splitPersonSortName(array $page): string
 {
     $name = splitPersonField($page, 'person_sort_name') ?: $page['title'];
@@ -90,9 +127,7 @@ function splitRenderPersonDirectory(array $pages, ?string $language): void
     foreach (array_slice($entries, ($page - 1) * 24, 24) as $entry) {
         $url = 'index.php?seite=' . rawurlencode($entry['slug']) . $lang;
         echo '<li><article lang="' . h($entry['language']) . '" dir="auto">';
-        if (isset($entry['public_media'][0])) {
-            echo splitRenderPublicMedia($entry['public_media'][0], compactCredit: true, previewHref: html_entity_decode($url, ENT_QUOTES));
-        }
+        echo splitRenderPersonPortrait($entry, html_entity_decode($url, ENT_QUOTES, 'UTF-8'));
         echo '<div><h2><a href="' . $url . '">' . h($entry['title']) . '</a></h2>';
         $details = array_filter([splitPersonField($entry, 'person_life_dates'), splitPersonField($entry, 'person_role'),
             splitPersonField($entry, 'person_place')], static fn(string $text): bool => $text !== '');

@@ -13,6 +13,7 @@ if (($argv[1] ?? null) === '--attachment-child') {
 }
 
 runCommand([PHP_BINARY, __DIR__ . '/split-public-search.php']);
+runCommand([PHP_BINARY, __DIR__ . '/split-person-portrait.php']);
 
 $temporaryRoot = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'hybrid-cms-split-runtime-' . bin2hex(random_bytes(8));
 $state = $temporaryRoot . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR . 'state';
