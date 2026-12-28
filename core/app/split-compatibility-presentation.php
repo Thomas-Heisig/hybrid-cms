@@ -254,7 +254,7 @@ function splitCompatibilitySectionsMetadata(string $metadata,array $record,int $
     $order=[];foreach($input['order'] as $item){if(!is_string($item)||!ctype_digit($item)||strlen($item)>4)throw new InvalidArgumentException('Ungültige Reihenfolge.');$order[]=(int)$item;}
     $expected=$count===0?[]:range(0,$count-1);$sorted=$order;sort($sorted);if($sorted!==$expected)throw new InvalidArgumentException('Jeder Originalabschnitt muss genau einmal vorkommen.');
     if(count($input['sections'])>SPLIT_COMPATIBILITY_MAX_EXTENSIONS)throw new InvalidArgumentException('Zu viele Zusatzabschnitte.');
-    $sections=[];require_once __DIR__.'/split-release-check.php';
+    $sections=[];require_once __DIR__.'/split-format.php';require_once __DIR__.'/split-release-check.php';
     foreach($input['sections'] as $entry){
         if(!is_array($entry)||array_diff(array_keys($entry),['title','text','after'])!==[]||!is_string($entry['title']??null)||!is_string($entry['text']??null)||!is_string($entry['after']??null)||!preg_match('/\A(?:-1|[0-9]{1,4})\z/D',$entry['after']))throw new InvalidArgumentException('Ungültige Abschnittsangabe.');
         $title=trim($entry['title']);$text=trim($entry['text']);$after=(int)$entry['after'];
@@ -321,7 +321,7 @@ function splitCompatibilityNativeArticles(array $manifest,string $name,?array $p
     if(!in_array($name,$manifest['legacy_json']['article_feed']['pages']??[],true))return [];
     $mapped=array_fill_keys(array_column($manifest['pages'],'content_id'),true);
     if($name==='index.html')$candidates=$published??splitPublishedPages();
-    elseif(isset($manifest['pages'][$name]))$candidates=splitRelatedBlockPages($manifest['pages'][$name]['content_id'],48);
+    elseif(isset($manifest['pages'][$name])){require_once __DIR__.'/split-format.php';$candidates=splitRelatedBlockPages($manifest['pages'][$name]['content_id'],48);}
     else return [];
     $articles=[];
     foreach($candidates as $item){
