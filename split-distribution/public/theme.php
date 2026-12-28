@@ -25,6 +25,40 @@ try {
     header('X-Content-Type-Options: nosniff');
     header('Cache-Control: no-store');
     $settings = splitThemeEffectiveSettings($id);
+    if(($_GET['compatibility']??null)==='1'){
+        require_once dirname(__DIR__).'/core/app/split-compatibility-presentation.php';
+        $values=splitCompatibilityDesignOverrides($id);
+        $scope='body.starter.design-'.$id.'.compatibility-presentation';
+        $rule=static function(string $selector,string $css)use($scope):void{echo $scope.' '.$selector.'{'.$css."}\n";};
+        $rule('.compatibility-main [hidden]','display:none!important;');
+        $rule('.compatibility-main [data-compat-art] img','width:100%;height:auto;max-height:30rem;object-fit:contain;');
+        if(isset($values['secondary_accent']))echo $scope.'{--accent:var(--pub-secondary);}'."\n";
+        if(isset($values['width']))$rule('.compatibility-main',$values['width']==='standard'?'width:min(calc(100% - 2rem),68rem);max-width:68rem;':'width:min(calc(100% - 2rem),1280px);max-width:1280px;');
+        if(isset($values['font']))$rule('.compatibility-main :is(p,li,dt,dd,blockquote,label)','font-family:var(--pub-font);');
+        if(isset($values['body_size']))$rule('.compatibility-main :is(p,li,dt,dd,blockquote,label)','font-size:var(--site-body-size);');
+        if(isset($values['body_line_height']))$rule('.compatibility-main :is(p,li,dt,dd,blockquote)','line-height:var(--site-body-leading);');
+        if(isset($values['heading_scale'])){
+            $sizes=match($values['heading_scale']){'compact'=>['1.75rem','1.375rem','1.125rem'],'balanced'=>['2.25rem','1.625rem','1.25rem'],'large'=>['3rem','2rem','1.5rem']};
+            foreach($sizes as $n=>$size)$rule('.compatibility-main h'.($n+1),'font-size:'.$size.';overflow-wrap:anywhere;');
+        }
+        if(isset($values['button_shape']))$rule('.compatibility-main :is(button,input[type="submit"],a.button)','border-radius:'.match($values['button_shape']){'square'=>'0','soft'=>'.5rem','pill'=>'999px'}.';');
+        if(isset($values['page_gutter']))$rule('.compatibility-main','padding-inline:'.match($values['page_gutter']){'compact'=>'.5rem','normal'=>'1rem','wide'=>'2rem'}.';box-sizing:border-box;');
+        if(isset($values['section_spacing']))$rule('.compatibility-main > section','margin-block:'.($values['section_spacing']==='compact'?'.75rem':'2.5rem').';');
+        if(isset($values['image_style']))$rule('.compatibility-main img','border-radius:'.($values['image_style']==='rounded'?'12px':'0').';');
+        $cards='.compatibility-main :is([data-compat-grid]>article,.compatibility-related-posts .wiki-card)';
+        if(isset($values['box_style']))$rule($cards,$values['box_style']==='outlined'?'border:1px solid var(--pub-primary);box-shadow:none;':'border:0;border-radius:14px;background:color-mix(in srgb,var(--pub-primary) 7%,var(--pub-surface));box-shadow:0 4px 18px rgba(0,0,0,.08);');
+        if(($values['animation']??null)==='subtle'){echo '@media(prefers-reduced-motion:no-preference){';$rule($cards,'transition:transform .18s ease, box-shadow .18s ease;');$rule($cards.':hover','transform:translateY(-2px);box-shadow:0 7px 20px rgba(0,0,0,.12);');echo '}';}
+        $gridRule=static function(string $css)use($scope):void{echo $scope.' .compatibility-main [data-compat-grid],'.$scope.' .compatibility-main .compatibility-related-posts .wiki-cards{'.$css."}\n";};
+        if(isset($values['desktop_columns'])){echo '@media(min-width:901px){';$gridRule('display:grid;grid-template-columns:repeat('.$values['desktop_columns'].',minmax(0,1fr));');echo '}';}
+        if(isset($values['grid_gap']))$gridRule('gap:'.match($values['grid_gap']){'compact'=>'.5rem','normal'=>'1rem','airy'=>'2rem'}.';');
+        if(isset($values['home_layout'])&&$values['home_layout']==='list')$rule('.compatibility-main [data-compat-home-grid]','grid-template-columns:minmax(0,1fr);');
+        if(isset($values['mobile_columns'])){echo '@media(max-width:760px){';$gridRule('display:grid;grid-template-columns:repeat('.$values['mobile_columns'].',minmax(0,1fr));');echo '}@media(max-width:419px){';$gridRule('grid-template-columns:minmax(0,1fr);');echo '}';}
+        if(isset($values['mobile_spacing'])){echo '@media(max-width:760px){';$rule('.compatibility-main','padding-inline:'.($values['mobile_spacing']==='compact'?'.5rem':'1rem').';box-sizing:border-box;');echo '}';}
+        if(isset($values['card_ratio']))$rule('.compatibility-main [data-compat-grid] img','aspect-ratio:'.match($values['card_ratio']){'original'=>'auto','square'=>'1 / 1','classic'=>'4 / 3','wide'=>'16 / 9'}.';width:100%;height:auto;object-fit:contain;');
+        if(isset($values['card_fit']))$rule('.compatibility-main [data-compat-grid] img','object-fit:'.$values['card_fit'].';');
+        if(isset($values['mobile_media'])){echo '@media(max-width:760px){';$rule('.compatibility-main img','width:'.($values['mobile_media']==='full'?'100%':'auto').';max-width:100%;height:auto;');echo '}';}
+        exit;
+    }
     $schema = $catalog[$id]['config_schema'];
     $accent = $settings['accent'] ?? $schema['accent']['default'];
     $background = $settings['background'] ?? $schema['background']['default'];
