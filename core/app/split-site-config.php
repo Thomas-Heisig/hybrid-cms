@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-design-history.php';
+
 function splitSiteConfigFile(string $filename): string
 {
     if (preg_match('/\A[a-z0-9][a-z0-9-]*\.json\z/D', $filename) !== 1) {
@@ -52,6 +54,7 @@ function splitAtomicSiteConfigUpdate(
             if (!is_string($json)) {
                 throw new LogicException('Die Website-Konfiguration muss als JSON vorliegen.');
             }
+            splitDesignHistoryArchive($path, $lockName);
             $temporary = $path . '.' . bin2hex(random_bytes(8)) . '.tmp';
             $handle = fopen($temporary, 'x+b');
             if ($handle === false) {

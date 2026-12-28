@@ -20,6 +20,7 @@ function splitAdminNavigation(array $user): string
         'Website' => [
             ['Website-Bausteine', 'admin-website.php', 'fields', true],
             ['Themes', 'admin-theme.php', 'theme', true],
+            ['Gestaltungsverlauf', 'admin-design-history.php', 'history', true],
             ['Weiterleitungen', 'admin-redirects.php', 'redirect', true],
             ['Plugins', 'admin-plugins.php', 'plugin', true],
             ['Linkprüfung', 'admin-link-audit.php', 'search', true],
