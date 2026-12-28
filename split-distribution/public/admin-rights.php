@@ -212,7 +212,8 @@ try {
                 echo '</ul></details>';
             }
             echo '<p><a href="admin-mail-settings.php">E-Mail-Einstellungen</a>';
-            if ($entry['status'] === 'pending' && splitRightsRecipient($entry)!=='') echo ' · <a href="admin-mail.php?rights=' . $id . '&amp;kind=request">Anfrage als E-Mail vorbereiten</a>';
+            if ($entry['status'] === 'pending' && splitRightsRecipient($entry)!=='') echo ' · <a href="admin-mail.php?rights=' . $id . '&amp;kind=request">Anfrage vorbereiten / Versandstatus</a>';
+            if ($entry['status'] === 'requested' || ($entry['request_sent_date']??'')!=='') echo ' · <a href="admin-mail.php?rights=' . $id . '&amp;kind=request">Versandnachweis / Gesprächsverlauf</a>';
             if ($entry['status'] === 'confirmed' && splitRightsRecipient($entry)!=='') echo ' · <a href="admin-mail.php?rights=' . $id . '&amp;kind=thanks">Dankesmail prüfen / Versandstatus</a>';
             echo '</p><form method="post" action="admin-rights.php"><input type="hidden" name="csrf" value="' . h(csrfToken()) . '">'
                 . '<input type="hidden" name="action" value="update"><input type="hidden" name="id" value="' . $id . '">'

@@ -122,7 +122,8 @@ final class SplitSmtpClient
         $domain=substr($from,strrpos($from,'@')+1);$encoded=mb_encode_mimeheader($subject,'UTF-8','B',"\r\n");
         require_once __DIR__.'/split-rights-mail-attachments.php';$mime=splitMailMime($draft);$mimeHeaders='';
         foreach($mime['headers'] as $name=>$value)$mimeHeaders.=$name.': '.$value."\r\n";
-        $message='Date: '.gmdate('D, d M Y H:i:s').' +0000'."\r\n".'Message-ID: <'.bin2hex(random_bytes(16)).'@'.$domain.">\r\n"
+        $messageId=splitMailReplyId($draft['message_id']??null);if($messageId==='')$messageId='<'.bin2hex(random_bytes(16)).'@'.$domain.'>';
+        $message='Date: '.gmdate('D, d M Y H:i:s').' +0000'."\r\n".'Message-ID: '.$messageId."\r\n"
             .'From: '.$from."\r\n".'To: '.$to."\r\n".'Subject: '.$encoded."\r\n".$thread.$mimeHeaders."\r\n".$mime['body'];
         // Before DATA the server cannot have accepted a message body; failures are explicit non-delivery.
         try{if($this->command('MAIL FROM:<'.$from.'>')['code']!==250)return false;

@@ -196,6 +196,71 @@ function splitMailStatus(?PDO $db, string $key): ?array
     $q->execute([splitSiteConfig()['site_id'],$key]);
     $row=$q->fetch(); return is_array($row)?$row:null;
 }
+/** Persistent private history: a snapshot is written before the actual transport, never recreated from current rights data. */
+function splitMailMessageId(array $draft): string
+{
+    $from=splitMailAddress($draft['from']);
+    return '<'.bin2hex(random_bytes(16)).'@'.substr($from,strrpos($from,'@')+1).'>';
+}
+function splitMailStoreSnapshot(PDO $db,string $site,array $draft):void
+{
+    $db->exec('CREATE TABLE IF NOT EXISTS mail_outbound_messages(site_id TEXT NOT NULL,send_key TEXT NOT NULL,recipient TEXT NOT NULL,subject TEXT NOT NULL,body TEXT NOT NULL,sender TEXT NOT NULL,PRIMARY KEY(site_id,send_key)) WITHOUT ROWID');
+    $db->exec('CREATE TABLE IF NOT EXISTS mail_outbound_references(site_id TEXT NOT NULL,send_key TEXT NOT NULL,message_id TEXT NOT NULL,in_reply_to TEXT NOT NULL,PRIMARY KEY(site_id,send_key)) WITHOUT ROWID');
+    $db->prepare('INSERT INTO mail_outbound_messages VALUES(?,?,?,?,?,?)')->execute([$site,$draft['key'],splitMailAddress($draft['to']),splitMailText($draft['subject'],1000,true),splitMailText($draft['body'],20000),splitMailAddress($draft['from'])]);
+    $db->prepare('INSERT INTO mail_outbound_references VALUES(?,?,?,?)')->execute([$site,$draft['key'],splitMailReplyId($draft['message_id']??null),splitMailReplyId($draft['in_reply_to']??null)]);
+}
+function splitMailTableExists(PDO $db,string $table):bool
+{
+    $q=$db->prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?");$q->execute([$table]);return $q->fetchColumn()!==false;
+}
+function splitMailReceipt(?PDO $db,string $key):?array
+{
+    if($db===null)return null;
+    $site=splitSiteConfig()['site_id'];$has=splitMailTableExists($db,'mail_outbound_messages');$refs=splitMailTableExists($db,'mail_outbound_references');
+    $q=$db->prepare('SELECT a.send_key,a.status,a.attempted_at,a.result_at'.($has?',m.recipient,m.subject,m.body,m.sender':',NULL recipient,NULL subject,NULL body,NULL sender')
+        .($refs?',r.message_id,r.in_reply_to':',NULL message_id,NULL in_reply_to').' FROM mail_attempts a'
+        .($has?' LEFT JOIN mail_outbound_messages m ON a.site_id=m.site_id AND a.send_key=m.send_key':'')
+        .($refs?' LEFT JOIN mail_outbound_references r ON a.site_id=r.site_id AND a.send_key=r.send_key':'')
+        .' WHERE a.site_id=? AND a.send_key=?');
+    $q->execute([$site,$key]);$row=$q->fetch();return is_array($row)?$row:null;
+}
+/** Backfill only with a complete original reviewed draft whose exact serialization matches an accepted immutable attempt. */
+function splitMailBackfillReviewedSnapshot(int $id,string $kind,array $reviewedDraft,string $actorId):void
+{
+    $site=splitSiteConfig()['site_id'];$cms=splitCmsDatabase();splitAssertAdminActor($cms,$site,$actorId);
+    if($id<1||!in_array($kind,['request','thanks'],true)||($reviewedDraft['key']??null)!=='rights:'.$id.':'.$kind
+        ||($reviewedDraft['id']??null)!==$id||($reviewedDraft['kind']??null)!==$kind)throw new InvalidArgumentException('Freigabe passt nicht zum Vorgang.');
+    $hash=$reviewedDraft['review_hash']??null;unset($reviewedDraft['review_hash']);
+    if(!is_string($hash)||!preg_match('/\A[a-f0-9]{64}\z/D',$hash)||!hash_equals($hash,hash('sha256',json_encode($reviewedDraft,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR))))
+        throw new InvalidArgumentException('Originaler Freigabehash stimmt nicht überein.');
+    foreach(['to','from','subject','body'] as $name)if(!is_string($reviewedDraft[$name]??null))throw new InvalidArgumentException('Originale freigegebene Nachricht fehlt.');
+    $db=splitMailDatabase(false);if($db===null)throw new InvalidArgumentException('Versandversuch nicht vorhanden.');
+    $db->exec('BEGIN IMMEDIATE');
+    try{
+        $q=$db->prepare('SELECT status,message_hash FROM mail_attempts WHERE site_id=? AND send_key=?');$q->execute([$site,$reviewedDraft['key']]);$attempt=$q->fetch();
+        if(!is_array($attempt)||$attempt['status']!=='accepted'||!hash_equals($attempt['message_hash'],$hash)
+            ||(splitMailReceipt($db,$reviewedDraft['key'])['recipient']??null)!==null)throw new InvalidArgumentException('Kein passender akzeptierter Altversand ohne Snapshot.');
+        // Historical transport Message-ID was not retained: never infer or construct it.
+        unset($reviewedDraft['message_id'],$reviewedDraft['in_reply_to']);
+        splitMailStoreSnapshot($db,$site,$reviewedDraft);
+        splitRecordAudit($cms,$site,$actorId,'mail.snapshot_backfilled','rights_request',(string)$id,['kind'=>$kind],gmdate('Y-m-d\TH:i:s\Z'));
+        $db->exec('COMMIT');
+    }catch(Throwable $error){$db->exec('ROLLBACK');throw $error;}
+}
+function splitMailRightsView(int $id,string $kind):array
+{
+    if($id<1||!in_array($kind,['request','thanks'],true))throw new InvalidArgumentException('Ungültiger Rechtevorgang.');
+    $entry=null;foreach((splitRightsRead()['requests']??[]) as $candidate)if($candidate['id']===$id){$entry=$candidate;break;}
+    $receipt=splitMailReceipt(splitMailDatabase(false),'rights:'.$id.':'.$kind);
+    if($receipt!==null)return ['entry'=>$entry,'receipt'=>$receipt,'can_prepare'=>false,'notice'=>''];
+    if($entry===null)throw new InvalidArgumentException('Rechteanfrage nicht gefunden.');
+    $can=$kind==='request'?$entry['status']==='pending'&&($entry['request_sent_date']??'')==='':$entry['status']==='confirmed';
+    $notice=$can?'':($kind==='request'&&($entry['status']==='requested'||($entry['request_sent_date']??'')!=='')
+        ?'Die Anfrage ist bereits als versendet dokumentiert. Ein bestätigter CMS-Versandnachweis fehlt; ein erneuter Versand ist nicht vorgesehen.'
+        :'Der aktuelle Rechteanfrage-Status erlaubt keinen neuen Versand dieser Nachricht. Bearbeiten Sie den Rechtevorgang separat.');
+    return ['entry'=>$entry,'receipt'=>null,'can_prepare'=>$can,'notice'=>$notice];
+}
+
 function splitMailTransport(array $draft):bool
 {
     $config=splitMailConfig();if($config===null||!$config['enabled']||!hash_equals($config['from'],(string)($draft['from']??'')))return false;
@@ -208,6 +273,7 @@ function splitMailTransport(array $draft):bool
     if(!function_exists('mail'))return false;$encoded=mb_encode_mimeheader($subject,'UTF-8','B',"\r\n");
     $mime=splitMailMime($draft);
     $headers=['From'=>$from]+$mime['headers'];
+    $messageId=splitMailReplyId($draft['message_id']??null);if($messageId!=='')$headers['Message-ID']=$messageId;
     $reply=splitMailReplyId($draft['in_reply_to']??null);if($reply!==''){$headers['In-Reply-To']=$reply;$headers['References']=$reply;}
     return @mail($to,$encoded,$mime['body'],$headers,'-f'.$from);
 }
@@ -224,12 +290,14 @@ function splitMailSend(int $id,string $kind,string $reviewHash,string $actorId,?
         if($resolved['manifest']!==$draft['attachments'])throw new InvalidArgumentException('Anhang wurde verändert.');
         $draft['attachments_payload']=$resolved['files'];
     }
+    $draft['message_id']=splitMailMessageId($draft);
     $db=splitMailDatabase(true); if ($db===null) throw new SplitRuntimeException('Versandprotokoll fehlt.');
     $db->exec('BEGIN IMMEDIATE');
     try {
         if (splitMailStatus($db,$draft['key'])!==null) throw new InvalidArgumentException('Dieser Versand wurde bereits versucht; kein erneuter Versand.');
         $now=gmdate('Y-m-d\TH:i:s\Z');
         $db->prepare("INSERT INTO mail_attempts VALUES (?,?,?,?,'indeterminate',?,NULL)")->execute([$siteId,$draft['key'],$actorId,$reviewHash,$now]);
+        splitMailStoreSnapshot($db,$siteId,$draft);
         splitRecordAudit($cms,$siteId,$actorId,'mail.send_requested','rights_request',(string)$id,['kind'=>$kind],$now);
         $db->exec('COMMIT');
     } catch(Throwable $e){$db->exec('ROLLBACK');throw $e;}

@@ -33,6 +33,41 @@ try {
     $req=splitMailDraft(splitMailConfig(),1,'request');mailExpect($req['body']===$base['request_draft'],'Request body modified');mailReject(fn()=>splitMailSend(1,'request',str_repeat('0',64),$actor,$fake));
     mailReject(fn()=>splitMailSend(1,'request',$req['review_hash'],str_repeat('0',32),$fake));
     mailExpect(splitMailSend(1,'request',$req['review_hash'],$actor,$fake)==='accepted','Fake rights request acceptance');
+    require_once $project.'/core/app/split-mail-history.php';
+    $receipt=splitMailReceipt(splitMailDatabase(false),'rights:1:request');
+    mailExpect($receipt['status']==='accepted'&&$receipt['recipient']===$req['to']&&$receipt['subject']===$req['subject']&&$receipt['body']===$req['body']&&$receipt['result_at']!==null&&splitMailReplyId($receipt['message_id'])!=='','Persistent actual send snapshot');
+    $requested=array_replace($base,['status'=>'requested','request_sent_date'=>'2024-01-03','email_address'=>'changed@another.test']);
+    file_put_contents($rightsPath,json_encode(['schema'=>1,'next_id'=>3,'requests'=>[$requested,$grant]]));
+    $view=splitMailRightsView(1,'request');mailExpect(!$view['can_prepare']&&$view['receipt']['recipient']===$req['to'],'Post-send status/recipient independent of current request');
+    ob_start();splitRenderMailReceipt($view['receipt'],$view['entry']);$html=ob_get_clean();
+    mailExpect(str_contains($html,'Tatsächlicher Empfänger')&&str_contains($html,$req['to'])&&!str_contains($html,'changed@another.test')&&!str_contains($html,'Jetzt senden'),'Receipt UI must neither reconstruct nor offer resend');
+    // Simulate older accepted transport where the snapshot was not stored. ONLY synthetic fixture data is changed.
+    $outbox=splitMailDatabase(false);
+    $outbox->exec("DELETE FROM mail_outbound_messages WHERE send_key='rights:1:request'; DELETE FROM mail_outbound_references WHERE send_key='rights:1:request'");
+    $view=splitMailRightsView(1,'request');mailExpect(!$view['can_prepare']&&$view['receipt']['recipient']===null,'Legacy receipt remains available');
+    ob_start();splitRenderMailReceipt($view['receipt'],$view['entry']);$html=ob_get_clean();
+    mailExpect(str_contains($html,'Altprotokoll nicht gespeichert')&&str_contains($html,'kein Versandnachweis'),'Legacy recipient clearly distinguished');
+    mailReject(fn()=>splitMailBackfillReviewedSnapshot(1,'request',array_replace($req,['to'=>'invented@another.test']),$actor));
+    mailReject(fn()=>splitMailBackfillReviewedSnapshot(1,'request',$req,str_repeat('0',32)));
+    splitMailBackfillReviewedSnapshot(1,'request',$req,$actor);
+    $historic=splitMailReceipt($outbox,'rights:1:request');mailExpect($historic['recipient']===$req['to']&&$historic['message_id']==='','Hash-backed historical snapshot without invented ID');
+    mailReject(fn()=>splitMailBackfillReviewedSnapshot(1,'request',$req,$actor));
+    ob_start();splitRenderGlobalMailOutbox();$html=ob_get_clean();
+    mailExpect(str_contains($html,'Rechteanfrage #1')&&str_contains($html,$req['to'])&&str_contains($html,'Gespräch')===false&&str_contains($html,'Versandnachweis / Verlauf'),'Outgoing global list');
+    // Exact local thread; manual rights association and a genuine Message-ID match only.
+    $inConfig=splitIncomingSaveConfig($root,'mail-test','imap.example.test','fixture@example.test');
+    $inbox=splitIncomingDatabase($root,true);$mailbox=splitIncomingMailboxKey($inConfig);
+    $stmt=$inbox->prepare("INSERT INTO mail_messages (site_id,mailbox_key,validity,uid,imported_at,sender,subject,sent_date,message_id,body,body_status,rights_id,in_reply_to,references_header,folder) VALUES (?,?,?,?,?,?,?,?,?,?,'plain',?,?,?,'inbox')");
+    foreach([
+        ['mail-test',$mailbox,1,1,'2026-01-01','fixture@example.test','Manually linked','2026-01-01','<m1@example.test>','Body',1,'',''],
+        ['mail-test',$mailbox,1,2,'2026-01-02','fixture@example.test','Exact reply','2026-01-02','<m2@example.test>','Body',null,'',$receipt['message_id']],
+        ['mail-test',$mailbox,1,3,'2026-01-03','fixture@example.test','Unrelated','2026-01-03','<m3@example.test>','Body',null,'','<x'.substr($receipt['message_id'],1)],
+        ['other-site',$mailbox,1,4,'2026-01-04','fixture@example.test','Foreign site','2026-01-04','<m4@example.test>','Body',1,'',$receipt['message_id']],
+    ] as $values)$stmt->execute($values);
+    $thread=splitMailThreadRows($inbox,$inConfig,1,$receipt);
+    mailExpect(array_map(static fn(array $r)=>(int)$r['uid'],$thread)===[1,2],'Only explicit rights and exact Message-ID match');
+    $inbox=null;$stmt=null;$outbox=null;
+    file_put_contents($rightsPath,json_encode(['schema'=>1,'next_id'=>3,'requests'=>[$base,$grant]]));
     $badGrant=array_replace($grant,['thanks_draft'=>'No published link']);
     file_put_contents($rightsPath,json_encode(['schema'=>1,'next_id'=>3,'requests'=>[$base,$badGrant]]));
     mailReject(fn()=>splitMailDraft(splitMailConfig(),2,'thanks'));

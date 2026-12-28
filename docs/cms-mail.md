@@ -24,3 +24,26 @@ Die Absenderdomain muss der festgelegten öffentlichen HTTPS-Website entsprechen
 Vor dem Transport wird ein privater, eindeutiger Versandversuch reserviert. Pro Rechteanfrage gibt es höchstens einen Anfrageversand und einen Dankesversand, selbst bei späteren Änderungen. Pro Testkonfiguration ein Testversuch. `accepted` bedeutet ausschließlich: lokaler Maildienst hat angenommen, keine garantierte Zustellung. `rejected` bedeutet Ablehnung; `indeterminate` bedeutet unklarer Zustand. In allen Fällen kein automatisches Wiederholen. Abweichungen manuell prüfen. Die Versandregistrierung bleibt auch nach Neustart bestehen; verlorener protokollierter Bestand führt zur Sperrung statt stillschweigend neuem Versand. E-Mail-Adressen und Nachrichtentexte werden nicht ins Auditprotokoll geschrieben. Die private `mail-outbox.sqlite` und die private Konfiguration gehören in eine geschützte lokale Sicherung, niemals in Git oder öffentliche Inhaltspakete.
 
 Test: `php tests/split-mail.php` verwendet ausschließlich künstliche Rechteanfragen und einen Fake-Transport; es versendet keine Nachrichten. Für echte Zustellung ist der oben beschriebene kontrollierte Betreiber-Test erforderlich.
+## Ausgang und Gesprächsverlauf
+
+Der Ausgang bleibt auch nach einer Statusänderung eines Rechtevorgangs lesbar.
+Ein bereits protokollierter Versuch ist kein neuer Entwurf; der Admin sieht den
+tatsächlichen Annahme-/Ablehnungs-/Unklarstatus, UTC-Zeit und den bei Versand
+geprüften Empfänger, Absender, Betreff und Text. Eine Mailannahme ist keine
+Zustell- oder Rechtebestätigung. Kein erneuter Versand. Neue Rechte- und allgemeine
+Mails speichern einen privaten Snapshot vor Transport sowie die versendete
+Message-ID und eine vorhandene In-Reply-To-Referenz. Der Ausgang zeigt alle
+Versandversuche seitenweise, 25 pro Seite. Gespräche zeigen bereits lokal
+importierte Eingänge nur über eindeutige Nachrichtenreferenzen oder ausdrücklich
+zugewiesene Rechtevorgänge; aus gleichlautenden Betreffzeilen, Namen oder
+Adressen wird keine Verknüpfung geraten. Keine zusätzlichen IMAP-Abfragen.
+
+Ältere Rechteversuche enthalten möglicherweise keinen Nachrichtensnapshot. Der
+Ausgang kennzeichnet dies und zeigt die aktuell hinterlegte Kontaktadresse nur
+als solche, nicht als historischen Empfänger. Eine befugte Administration darf
+einen Altversand ausschließlich mit dem vollständigen originalen geprüften
+Entwurf rekonstruieren: `splitMailBackfillReviewedSnapshot($id,$kind,$reviewedDraft,$actorId)`
+prüft die exakte ursprüngliche JSON-Serialisierung gegen den im akzeptierten
+Versandversuch gespeicherten Freigabehash und protokolliert die einmalige
+Ergänzung. Die Funktion versendet nichts. Historische Message-IDs werden niemals
+erfunden. Der private Ausgang ist zu sichern, nicht zu veröffentlichen.

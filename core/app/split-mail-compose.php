@@ -31,14 +31,14 @@ function splitMailComposeSend(array $draft,string $reviewHash,string $actorId):s
     if($config===null||!splitMailComposeReady($config))throw new InvalidArgumentException('Zuerst den Zustelltest bestätigen.');
     $current=splitMailComposeDraft($config,$draft,substr($draft['key'],8));
     if(!hash_equals($current['review_hash'],$reviewHash)||!hash_equals($current['review_hash'],$draft['review_hash']))throw new InvalidArgumentException('Nachricht oder Versandkonto hat sich geändert. Bitte nochmals prüfen.');
+    $current['message_id']=splitMailMessageId($current);
     $db=splitMailDatabase(true);if($db===null)throw new RuntimeException('Versandprotokoll fehlt.');
     $db->exec('BEGIN IMMEDIATE');
     try{
-        $db->exec('CREATE TABLE IF NOT EXISTS mail_outbound_messages(site_id TEXT NOT NULL,send_key TEXT NOT NULL,recipient TEXT NOT NULL,subject TEXT NOT NULL,body TEXT NOT NULL,sender TEXT NOT NULL,PRIMARY KEY(site_id,send_key)) WITHOUT ROWID');
         if(splitMailStatus($db,$current['key'])!==null)throw new InvalidArgumentException('Dieser Entwurf wurde bereits versendet oder versucht.');
         $now=gmdate('Y-m-d\TH:i:s\Z');
         $db->prepare("INSERT INTO mail_attempts VALUES (?,?,?,?,'indeterminate',?,NULL)")->execute([$site,$current['key'],$actorId,$reviewHash,$now]);
-        $db->prepare('INSERT INTO mail_outbound_messages VALUES(?,?,?,?,?,?)')->execute([$site,$current['key'],$current['to'],$current['subject'],$current['body'],$current['from']]);
+        splitMailStoreSnapshot($db,$site,$current);
         splitRecordAudit($cms,$site,$actorId,'mail.send_requested','mail_message',substr($current['key'],8),['kind'=>'message'],$now);$db->exec('COMMIT');
     }catch(Throwable $e){$db->exec('ROLLBACK');throw $e;}
     try{$accepted=splitMailTransport($current)===true;}catch(Throwable){return 'indeterminate';}
