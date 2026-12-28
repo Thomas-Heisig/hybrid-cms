@@ -187,7 +187,7 @@ try {
         echo '<a href="index.php?ansicht=' . $overview . $languageQuery . '"'
             . ($view === $overview ? ' aria-current="page"' : '') . '>' . h($label) . '</a>';
     }
-    if (splitPublicCalculatorDefinitions() !== []) {
+    if (splitPublicCalculatorAvailable()) {
         echo ' · <a href="calculator.php">Rechner und Tabellen</a>';
     }
     echo '</nav>';
@@ -489,7 +489,7 @@ try {
             . h(http_build_query(['typ' => splitPublicOverviewTypes()[$view], 'sprache' => $language ?? ''], '', '&', PHP_QUERY_RFC3986))
             . '">Übersicht bearbeiten</a> <small>(Redaktion)</small></p>';
     }
-    if ($themeId === 'heimatatlas' && splitPublicCalculatorDefinitions() !== [] && !in_array('calculator.php', $footerHrefs, true)) {
+    if ($themeId === 'heimatatlas' && splitPublicCalculatorAvailable() && !in_array('calculator.php', $footerHrefs, true)) {
         $atlasFooterExtras[] = '<a href="calculator.php">Rechner und Tabellen</a>';
     }
     $extraNav = $atlasFooterExtras === [] ? '' : '<nav aria-label="Weitere Angebote">' . implode('', $atlasFooterExtras) . '</nav>';

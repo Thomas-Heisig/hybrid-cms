@@ -191,7 +191,7 @@ function splitWebsiteElementsValidate(mixed $value): array
                 || trim($entry['label']) === '' || strlen($entry['label']) > 400
                 || !mb_check_encoding($entry['label'], 'UTF-8')
                 || !is_string($entry['target'] ?? null)
-                || preg_match('/\A(?:route:(?:home|search|editor|contact|image-library|places|places-map|places-list|chronology|chronology-index|chronology-events|topics|all-topics|people|posts|latest-posts|all-posts|legends|journeys|sources|source-references|collections|all-content|workshop|projects)|content:[a-f0-9]{32})\z/D', $entry['target']) !== 1) {
+                || preg_match('/\A(?:route:(?:home|search|editor|contact|image-library|places|places-map|places-list|chronology|chronology-index|chronology-events|topics|all-topics|people|posts|latest-posts|all-posts|legends|journeys|sources|source-references|collections|all-content|workshop|projects|calculators)|content:[a-f0-9]{32})\z/D', $entry['target']) !== 1) {
                 throw new InvalidArgumentException('Ein Website-Link ist ungültig.');
             }
             if ($card && (!str_starts_with($entry['target'], 'content:')
@@ -366,6 +366,9 @@ function splitWebsiteElementsPublic(): ?array
         'route:collections' => 'index.php?ansicht=sammlungen', 'route:all-content' => 'index.php?ansicht=alle'];
     require_once __DIR__ . '/split-project-catalog.php';
     if (splitProjectPublicCatalogAvailable()) $routes['route:projects'] = 'projects.php';
+    if(in_array('route:calculators',array_column(array_merge($elements['navigation'],$elements['footer_links']),'target'),true)){
+        require_once __DIR__.'/split-calculators.php';if(splitPublicCalculatorAvailable())$routes['route:calculators']='calculator.php';
+    }
     if (in_array('route:contact', array_column(array_merge($elements['navigation'], $elements['footer_links']), 'target'), true)) {
         require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-contact.php';
         try {
