@@ -1,185 +1,80 @@
 <?php
 declare(strict_types=1);
-
-require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'app'
-    . DIRECTORY_SEPARATOR . 'split-runtime.php';
-require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'app'
-    . DIRECTORY_SEPARATOR . 'split-redirects.php';
+require_once dirname(__DIR__).'/core/app/split-runtime.php';
+require_once dirname(__DIR__).'/core/app/split-redirects.php';
+require_once dirname(__DIR__).'/core/app/split-redirect-admin.php';
 
 try {
-    $site = splitSiteInstance();
-    $user = splitCurrentUser();
-    if ($user === null) {
-        redirect('login.php');
+    $site=splitSiteInstance();$user=splitCurrentUser();
+    if($user===null){redirect('login.php');}
+    if($user['role_key']!=='admin'){http_response_code(403);exit('Nur Admins dürfen Weiterleitungen verwalten.');}
+    $method=$_SERVER['REQUEST_METHOD']??'';
+    if(!in_array($method,['GET','POST'],true)){http_response_code(405);header('Allow: GET, POST');exit;}
+    $input=$method==='POST'?$_POST:$_GET;
+    $text=static function(string $key,string $default='') use($input):string {
+        $value=$input[$key]??$default;
+        return is_string($value)&&mb_check_encoding($value,'UTF-8')?mb_strcut(trim($value),0,128,'UTF-8'):$default;
+    };
+    $rawPage=$text('seite','1');
+    if(preg_match('/\A[1-9][0-9]{0,5}\z/D',$rawPage)!==1){http_response_code(400);exit('Ungültige Seitennummer.');}
+    $kind=$text('art','all');$status=$text('status','all');$search=$text('suche');$targetSearch=$text('zielsuche');$size=(int)$text('anzahl','25');$page=(int)$rawPage;
+    $state=['art'=>$kind,'status'=>$status,'suche'=>$search,'zielsuche'=>$targetSearch,'anzahl'=>$size,'seite'=>$page];
+    $url=static fn(array $changes=[]):string=>'admin-redirects.php?'.http_build_query(array_replace($state,$changes),'','&',PHP_QUERY_RFC3986);
+    $error='';$failedId=null;$failedTarget=null;
+    if($method==='POST'){
+        checkCsrf();$id=$_POST['redirect_id']??null;$target=$_POST['target_id']??null;$expectedStatus=$_POST['expected_status']??null;$expectedTarget=$_POST['expected_target']??null;
+        if(!is_string($id)||!is_string($target)||!is_string($expectedStatus)||!is_string($expectedTarget)){http_response_code(400);exit('Ungültige Weiterleitungsangaben.');}
+        try{splitSetRedirectTarget($id,$target===''?null:$target,$expectedStatus,$expectedTarget===''?null:$expectedTarget,$user['user_id']);redirect($url(['saved'=>1]));}
+        catch(InvalidArgumentException $exception){http_response_code(400);$error=$exception->getMessage();$failedId=$id;$failedTarget=$target;}
     }
-    if ($user['role_key'] !== 'admin') {
-        http_response_code(403);
-        exit('Nur Admins dürfen Weiterleitungen verwalten.');
+    $data=splitRedirectAdminRows(splitContentDatabase(),$site['site_id'],$kind,$status,$search,$page,$size,$targetSearch);
+    ['kind'=>$kind,'status'=>$status,'kinds'=>$kinds,'counts'=>$counts,'total'=>$total,'pages'=>$pages,'page'=>$page,'size'=>$size,'rows'=>$rows,'targets'=>$targets]=$data;
+    $state=['art'=>$kind,'status'=>$status,'suche'=>$search,'zielsuche'=>$targetSearch,'anzahl'=>$size,'seite'=>$page];
+    $url=static fn(array $changes=[]):string=>'admin-redirects.php?'.http_build_query(array_replace($state,$changes),'','&',PHP_QUERY_RFC3986);
+    $statusLabels=['all'=>'Alle Status','public'=>'Zugeordnet · Ziel veröffentlicht','inactive'=>'Zugeordnet · Ziel nicht veröffentlicht','unresolved'=>'Offen','other'=>'Sonstiger Status','resolved'=>'Alle zugeordneten'];
+    splitSecurityHeaders(true);splitHtmlStart($site,'Weiterleitungen',true);
+    echo '<link rel="stylesheet" href="'.h(splitPublicAssetHref('admin-redirects.css')).'"><div class="redirect-admin">';
+    echo '<header class="cms-page-header"><div><h1>Weiterleitungen</h1><p>Alte Webadressen geordnet verwalten, ihre tatsächlichen Zielinhalte prüfen und Zuordnungen korrigieren.</p></div><div class="cms-page-actions"><a class="cms-secondary-action" href="admin-link-audit.php">Linkprüfung öffnen</a><a class="cms-primary-action" href="admin.php">Zur Redaktion</a></div></header>';
+    echo '<section class="redirect-stats" aria-label="Weiterleitungsübersicht">';
+    foreach(['all'=>array_sum($counts),'public'=>$counts['public'],'inactive'=>$counts['inactive'],'unresolved'=>$counts['unresolved']] as $key=>$count){
+        echo '<article><a href="'.h($url(['status'=>$key,'art'=>'all','suche'=>'','seite'=>1])).'"><span>'.h($key==='all'?'Alle Adressen':$statusLabels[$key]).'</span><strong>'.$count.'</strong></a></article>';
     }
-    $method = $_SERVER['REQUEST_METHOD'] ?? '';
-    if (!in_array($method, ['GET', 'POST'], true)) {
-        http_response_code(405);
-        header('Allow: GET, POST');
-        exit;
-    }
-    $page = $_GET['seite'] ?? $_POST['seite'] ?? '1';
-    if (!is_string($page) || preg_match('/\A[1-9][0-9]{0,5}\z/D', $page) !== 1) {
-        http_response_code(400);
-        exit('Ungültige Seitennummer.');
-    }
-    $error = '';
-    if ($method === 'POST') {
-        checkCsrf();
-        $id = $_POST['redirect_id'] ?? null;
-        $target = $_POST['target_id'] ?? null;
-        $expectedStatus = $_POST['expected_status'] ?? null;
-        $expectedTarget = $_POST['expected_target'] ?? null;
-        if (!is_string($id) || !is_string($target) || !is_string($expectedStatus) || !is_string($expectedTarget)) {
-            http_response_code(400);
-            exit('Ungültige Weiterleitungsangaben.');
-        }
-        try {
-            splitSetRedirectTarget($id, $target === '' ? null : $target, $expectedStatus,
-                $expectedTarget === '' ? null : $expectedTarget, $user['user_id']);
-            redirect('admin-redirects.php?seite=' . $page . '&saved=1');
-        } catch (InvalidArgumentException $exception) {
-            http_response_code(400);
-            $error = $exception->getMessage();
-        }
-    }
-    $database = splitContentDatabase();
-    $statusFilter = $_GET['status'] ?? 'all';
-    if (!is_string($statusFilter) || !in_array($statusFilter, ['all', 'resolved', 'unresolved'], true)) {
-        $statusFilter = 'all';
-    }
-    $searchFilter = $_GET['suche'] ?? '';
-    if (!is_string($searchFilter)) {
-        $searchFilter = '';
-    }
-    $searchFilter = trim($searchFilter);
-    if (strlen($searchFilter) > 128) {
-        $searchFilter = substr($searchFilter, 0, 128);
-    }
-
-    $count = $database->prepare(
-        "SELECT COUNT(*) FROM content_redirects WHERE site_id = :site "
-        . "AND (:status = 'all' OR resolution_status = :status)"
-        . " AND (:search = '' OR old_path LIKE :search_like OR new_path LIKE :search_like)"
-    );
-    $count->execute([
-        'site' => $site['site_id'],
-        'status' => $statusFilter,
-        'search' => $searchFilter,
-        'search_like' => '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $searchFilter) . '%',
-    ]);
-    $total = (int) $count->fetchColumn();
-    $pages = max(1, (int) ceil($total / 50));
-    $pageNumber = (int) $page;
-    if ($pageNumber > $pages) {
-        $pageNumber = $pages;
-    }
-    $query = $database->prepare(
-        'SELECT redirect_id, old_path, new_path, legacy_namespace, legacy_source_id, '
-        . 'target_content_id, resolution_status FROM content_redirects WHERE site_id = :site '
-        . "AND (:status = 'all' OR resolution_status = :status)"
-        . " AND (:search = '' OR old_path LIKE :search_like OR new_path LIKE :search_like)"
-        . 'ORDER BY old_path, redirect_id LIMIT 50 OFFSET :offset'
-    );
-    $query->bindValue(':site', $site['site_id']);
-    $query->bindValue(':status', $statusFilter);
-    $query->bindValue(':search', $searchFilter);
-    $query->bindValue(':search_like', '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $searchFilter) . '%');
-    $query->bindValue(':offset', ($pageNumber - 1) * 50, PDO::PARAM_INT);
-    $query->execute();
-    $resolvedCount = (int) $database->query(
-        "SELECT COUNT(*) FROM content_redirects WHERE site_id = " . $database->quote($site['site_id'])
-        . " AND resolution_status = 'resolved'"
-    )->fetchColumn();
-    $unresolvedCount = $total >= 0
-        ? (int) $database->query(
-            "SELECT COUNT(*) FROM content_redirects WHERE site_id = " . $database->quote($site['site_id'])
-            . " AND resolution_status = 'unresolved'"
-        )->fetchColumn()
-        : 0;
-    $publishedPages = splitPublishedPages(null, 101, 0, null, null, 'title_asc');
-    $targetOptions = [];
-    foreach ($publishedPages as $published) {
-        $targetOptions[$published['content_id']] = trim(($published['title'] ?? '') !== '' ? $published['title'] : $published['slug']);
-    }
-    splitSecurityHeaders(true);
-    splitHtmlStart($site, 'Alte Adressen', true);
-    echo '<header class="cms-page-header"><div><h1>Alte Adressen</h1>'
-        . '<p>Importierte alte Pfade auf veröffentlichte Inhalte der Website verbinden.</p></div>'
-        . '<div class="cms-page-actions"><a class="cms-secondary-action" href="admin-link-audit.php">Linkprüfung öffnen</a>'
-        . '<a class="cms-primary-action" href="admin.php">Zur Redaktion</a></div></header>';
-    echo '<section class="redirect-stats" aria-label="Weiterleitungsübersicht">'
-        . '<article><span>Alle Adressen</span><strong>' . ($resolvedCount + $unresolvedCount) . '</strong></article>'
-        . '<article><span>Aktive Zuordnungen</span><strong>' . $resolvedCount . '</strong></article>'
-        . '<article><span>Offene Zuordnungen</span><strong>' . $unresolvedCount . '</strong></article>'
-        . '<article><span>Gefundene Treffer</span><strong>' . $total . '</strong></article></section>';
-    if ($error !== '') {
-        echo '<div class="redirect-alert redirect-alert--error" role="alert">' . h($error) . '</div>';
-    } elseif (($_GET['saved'] ?? null) === '1') {
-        echo '<div class="redirect-alert redirect-alert--success" role="status">Zuordnung gespeichert.</div>';
-    }
-    echo '<form class="redirect-filters" method="get" role="search">'
-        . '<div><label for="redirect-search">Adresse suchen</label>'
-        . '<input id="redirect-search" name="suche" type="search" maxlength="128" value="' . h($searchFilter) . '" '
-        . 'placeholder="Alte oder importierte Adresse"></div>'
-        . '<div><label for="redirect-status">Status</label><select id="redirect-status" name="status">'
-        . '<option value="all"' . ($statusFilter === 'all' ? ' selected' : '') . '>Alle Status</option>'
-        . '<option value="resolved"' . ($statusFilter === 'resolved' ? ' selected' : '') . '>Aktiv</option>'
-        . '<option value="unresolved"' . ($statusFilter === 'unresolved' ? ' selected' : '') . '>Offen</option>'
-        . '</select></div><div class="redirect-filter-actions"><button type="submit">Filtern</button>'
-        . '<a href="admin-redirects.php">Zurücksetzen</a></div></form>';
-    echo '<section class="redirect-list" aria-label="Importierte Adressen">';
-    if ($query->rowCount() === 0) {
-        echo '<div class="redirect-empty"><strong>Keine Adressen gefunden</strong>'
-            . '<p>Ändern Sie den Suchbegriff oder setzen Sie die Filter zurück.</p></div>';
-    }
-    if ($targetOptions !== []) {
-        echo '<datalist id="redirect-published-targets">';
-        foreach ($targetOptions as $targetId => $targetTitle) {
-            echo '<option value="' . h($targetId) . '" label="' . h($targetTitle) . '"></option>';
-        }
-        echo '</datalist>';
-    }
-    foreach ($query->fetchAll() as $entry) {
-        $inputId = 'target-' . $entry['redirect_id'];
-        $isResolved = $entry['resolution_status'] === 'resolved';
-        echo '<article class="redirect-card">'
-            . '<header><div><span class="redirect-status redirect-status--' . ($isResolved ? 'resolved' : 'open') . '">'
-            . ($isResolved ? 'Aktiv' : 'Offen') . '</span><h2>' . h($entry['old_path']) . '</h2></div>'
-            . '<code>' . h($entry['redirect_id']) . '</code></header>'
-            . '<dl class="redirect-meta"><div><dt>Importiertes Ziel</dt><dd>' . h($entry['new_path']) . '</dd></div>'
-            . '<div><dt>Quelle</dt><dd>' . h($entry['legacy_namespace']) . ' / ' . h($entry['legacy_source_id']) . '</dd></div></dl>'
-            . '<form method="post" class="redirect-form"><input type="hidden" name="csrf" value="' . h(csrfToken()) . '">'
-            . '<input type="hidden" name="seite" value="' . $pageNumber . '">'
-            . '<input type="hidden" name="redirect_id" value="' . h($entry['redirect_id']) . '">'
-            . '<input type="hidden" name="expected_status" value="' . h($entry['resolution_status']) . '">'
-            . '<input type="hidden" name="expected_target" value="' . h($entry['target_content_id'] ?? '') . '">'
-            . '<div class="redirect-target-field"><label for="' . h($inputId) . '">Ziel-Inhalts-ID</label>'
-            . '<input id="' . h($inputId) . '" name="target_id" maxlength="32" '
-            . 'pattern="[a-f0-9]{32}" list="redirect-published-targets" value="' . h($entry['target_content_id'] ?? '') . '" '
-            . 'placeholder="Inhalts-ID auswählen oder eintragen"></div>'
-            . '<div class="redirect-form-actions"><button type="submit">Zuordnung speichern</button>';
-        if (is_string($entry['target_content_id'])) {
-            echo '<a href="admin.php?bearbeiten=' . rawurlencode($entry['target_content_id']) . '">Zielinhalt öffnen</a>';
-        }
-        echo '</div></form></article>';
-    }
-    echo '</section><nav class="redirect-pagination" aria-label="Adressseiten">';
-    if ($pageNumber > 1) {
-        echo '<a class="cms-secondary-action" href="admin-redirects.php?seite=' . ($pageNumber - 1)
-            . '&amp;status=' . rawurlencode($statusFilter) . '&amp;suche=' . rawurlencode($searchFilter) . '">Zurück</a>';
-    }
-    echo '<span>Seite ' . $pageNumber . ' von ' . $pages . '</span>';
-    if ($pageNumber < $pages) {
-        echo '<a class="cms-secondary-action" href="admin-redirects.php?seite=' . ($pageNumber + 1)
-            . '&amp;status=' . rawurlencode($statusFilter) . '&amp;suche=' . rawurlencode($searchFilter) . '">Weiter</a>';
-    }
+    echo '</section><nav class="redirect-kinds" aria-label="Kategorien"><a'.($kind==='all'?' aria-current="page"':'').' href="'.h($url(['art'=>'all','seite'=>1])).'">Alle Arten <strong>'.array_sum($kinds).'</strong></a>';
+    foreach($kinds as $key=>$count){echo '<a'.($kind===$key?' aria-current="page"':'').' href="'.h($url(['art'=>$key,'seite'=>1])).'">'.h(splitRedirectKindLabel($key)).' <strong>'.$count.'</strong></a>';}
     echo '</nav>';
-    splitHtmlEnd('', true);
-} catch (Throwable $error) {
-    splitHttpError($error);
-}
+    if($error!==''){echo '<div class="redirect-alert redirect-alert--error" role="alert">'.h($error).'</div>';}
+    elseif(($_GET['saved']??null)==='1'){echo '<div class="redirect-alert redirect-alert--success" role="status">Zuordnung gespeichert.</div>';}
+    echo '<form method="get" class="redirect-filters" role="search"><div><label for="redirect-search">Adressen, Quellen oder Zieltitel</label><input id="redirect-search" type="search" name="suche" value="'.h($search).'" maxlength="128"></div><div><label for="redirect-kind">Art</label><select id="redirect-kind" name="art"><option value="all">Alle Arten</option>';
+    foreach($kinds as $key=>$count){echo '<option value="'.h($key).'"'.($kind===$key?' selected':'').'>'.h(splitRedirectKindLabel($key)).' ('.$count.')</option>';}
+    echo '</select></div><div><label for="redirect-status">Status</label><select id="redirect-status" name="status">';
+    foreach($statusLabels as $key=>$label){echo '<option value="'.h($key).'"'.($status===$key?' selected':'').'>'.h($label).'</option>';}
+    echo '</select></div><div><label for="redirect-size">Pro Seite</label><select id="redirect-size" name="anzahl">';
+    foreach([25,50,100] as $n){echo '<option'.($size===$n?' selected':'').'>'.$n.'</option>';}
+    echo '</select></div><div><label for="redirect-target-search">Zielvorschläge suchen</label><input id="redirect-target-search" name="zielsuche" type="search" maxlength="128" value="'.h($targetSearch).'" placeholder="Titel, Kurzname oder ID"></div><div class="redirect-filter-actions"><button type="submit">Filtern</button><a href="admin-redirects.php">Zurücksetzen</a></div></form>';
+    $first=$total===0?0:($page-1)*$size+1;$last=min($total,$page*$size);
+    echo '<p class="redirect-result-summary" role="status"><strong>'.$total.' Treffer</strong> · Einträge '.$first.'–'.$last.' · Seite '.$page.' von '.$pages.'</p>';
+    $pagination=static function()use($page,$pages,$url):void{
+      echo '<nav class="redirect-pagination" aria-label="Adressseiten">';
+      if($page>1){echo '<a class="cms-secondary-action" href="'.h($url(['seite'=>1])).'">Erste</a><a class="cms-secondary-action" href="'.h($url(['seite'=>$page-1])).'">Zurück</a>';}
+      echo '<span>Seite '.$page.' von '.$pages.'</span>';
+      if($page<$pages){echo '<a class="cms-secondary-action" href="'.h($url(['seite'=>$page+1])).'">Weiter</a><a class="cms-secondary-action" href="'.h($url(['seite'=>$pages])).'">Letzte</a>';}
+      echo '</nav>';
+    };
+    if($pages>1){$pagination();}
+    echo '<datalist id="redirect-published-targets">';foreach($targets as $target){echo '<option value="'.h($target['content_id']).'" label="'.h($target['title'].' · '.$target['slug']).'"></option>';}
+    echo '</datalist><p class="redirect-help">Zielvorschläge lassen sich über die Suche oberhalb auf alle veröffentlichten Inhalte eingrenzen (bis zu 60 Treffer plus bereits zugeordnete Ziele). Eine leere Ziel-ID entfernt nur die Zuordnung; die alte Adresse bleibt gespeichert.</p><section class="redirect-list" aria-label="Alte Adressen">';
+    if($rows===[]){echo '<div class="redirect-empty"><strong>Keine Adressen gefunden</strong><p>Ändern Sie die Suche oder setzen Sie die Filter zurück.</p></div>';}
+    $previousKind=null;
+    foreach($rows as $entry){
+      if($entry['legacy_namespace']!==$previousKind){$previousKind=$entry['legacy_namespace'];echo '<h2 class="redirect-group-title">'.h(splitRedirectKindLabel($previousKind)).'</h2>';}
+      $inputId='target-'.$entry['redirect_id'];$display=$entry['display_status'];$label=$statusLabels[$display]??$display;
+      echo '<article class="redirect-card" data-redirect-id="'.h($entry['redirect_id']).'"><header><div><span class="redirect-status redirect-status--'.h($display==='public'?'resolved':'open').'">'.h($label).'</span><h3>'.h($entry['old_path']).'</h3></div>';
+      if(is_string($entry['target_content_id']) && $entry['target_content_id']!==''){echo '<a href="admin.php?bearbeiten='.rawurlencode($entry['target_content_id']).'">Ziel bearbeiten</a>';}
+      echo '</header><div class="redirect-current"><span>→</span><div><strong>'.h($entry['target_title']??'Kein veröffentlichtes Ziel').'</strong>';
+      if(is_string($entry['target_slug']) && splitRedirectPublishedSlugIsSafe($entry['target_slug'])){echo '<a href="index.php?seite='.rawurlencode($entry['target_slug']).'">'.h($entry['target_slug']).'</a>';}
+      echo '</div></div><details class="redirect-details"'.($failedId===$entry['redirect_id']?' open':'').'><summary>Zuordnung und Herkunft bearbeiten</summary><dl class="redirect-meta"><div><dt>Importiertes Ziel</dt><dd>'.h($entry['new_path']).'</dd></div><div><dt>Herkunft</dt><dd>'.h($entry['legacy_namespace'].' / '.$entry['legacy_source_id']).' · '.h($entry['source']).'</dd></div><div><dt>Weiterleitungs-ID</dt><dd>'.h($entry['redirect_id']).'</dd></div></dl><form method="post" class="redirect-form"><input type="hidden" name="csrf" value="'.h(csrfToken()).'">';
+      foreach($state as $key=>$value){echo '<input type="hidden" name="'.h($key).'" value="'.h((string)$value).'">';}
+      echo '<input type="hidden" name="redirect_id" value="'.h($entry['redirect_id']).'"><input type="hidden" name="expected_status" value="'.h($entry['resolution_status']).'"><input type="hidden" name="expected_target" value="'.h($entry['target_content_id']??'').'"><div class="redirect-target-field"><label for="'.h($inputId).'">Ziel-Inhalts-ID</label><input id="'.h($inputId).'" name="target_id" maxlength="32" pattern="[a-f0-9]{32}" list="redirect-published-targets" value="'.h($failedId===$entry['redirect_id']?$failedTarget:($entry['target_content_id']??'')).'" placeholder="Ziel wählen oder ID eintragen"></div><div class="redirect-form-actions"><button type="submit">Zuordnung speichern</button></div></form></details></article>';
+    }
+    echo '</section>';if($pages>1){$pagination();}echo '</div>';splitHtmlEnd('',true);
+}catch(Throwable $error){splitHttpError($error);}

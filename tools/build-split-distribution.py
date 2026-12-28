@@ -20,11 +20,11 @@ def git(*args: str) -> bytes:
 def destination(source: str, include_tests: bool) -> str:
     if re.fullmatch(r"core/(?:app/(?:[A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+\.php|bin/[A-Za-z0-9._-]+\.php|admin/[A-Za-z0-9._-]+\.(?:css|js)|config/plugins/(?:manifests/)?[A-Za-z0-9._-]+\.json|database/schema/[A-Za-z0-9._-]+\.sql|themes/[a-z0-9-]+/(?:manifest\.json|release\.json|theme\.css))", source):
         return source
-    if re.fullmatch(r"split-distribution/public/(?:[A-Za-z0-9_-]+\.php|\.htaccess|assets/[A-Za-z0-9_-]+\.(?:css|js)|assets/design/heimatatlas-(?:bildmarke|landschaft)\.webp|assets/atlas-cover-drawing\.svg)", source):
+    if re.fullmatch(r"split-distribution/public/(?:[A-Za-z0-9_-]+\.php|\.htaccess|assets/[A-Za-z0-9_-]+\.(?:css|js)|assets/design/heimatatlas-(?:bildmarke|landschaft)\.webp|assets/atlas-cover-drawing\.svg|assets/theme-[a-z0-9-]+-preview\.png)", source):
         return source.removeprefix("split-distribution/")
     if re.fullmatch(r"split-distribution/tools/(?:build-media-catalog\.php|start-local\.ps1|scheduled-instance-backup\.ps1)", source):
         return source.removeprefix("split-distribution/")
-    if include_tests and re.fullmatch(r"split-distribution/tests/(?:[A-Za-z0-9._-]+\.(?:php|js|cjs|ps1|py)|fixtures/[A-Za-z0-9._-]+\.(?:php|mp3|mp4))", source):
+    if include_tests and re.fullmatch(r"split-distribution/tests/(?:[A-Za-z0-9._-]+\.(?:php|js|cjs|ps1|py)|fixtures/[A-Za-z0-9._-]+\.(?:php|mp3|mp4)|fixtures/theme-settings-layout\.cjs)", source):
         return source.removeprefix("split-distribution/")
     raise ValueError(f"Unzulässiger Distributionspfad: {source}")
 

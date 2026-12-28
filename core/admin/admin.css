@@ -1340,3 +1340,13 @@ html[data-media-dialog="available"] .cms-media-items [data-media-details] { disp
 .cms-mail-attachments form{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin:.45rem 0}
 .cms-mail-attachments form span{overflow-wrap:anywhere;min-width:0;flex:1}
 @media(max-width:820px){.cms-mail-workspace,.cms-mail-settings-grid{grid-template-columns:minmax(0,1fr)}.cms-mail-list{max-height:22rem;overflow:auto;overscroll-behavior:contain}.cms-mail-tabs a{padding:.4rem .6rem}}
+
+/* Editorial mail writing: neutral shared presentation, independent of transport. */
+.cms-mail-compose-header{display:flex;flex-wrap:wrap;gap:.7rem;align-items:center;padding:1rem;background:var(--color-surface-soft,#eef2f4);border:1px solid var(--color-border);border-radius:8px;margin-bottom:1rem;overflow-wrap:anywhere}
+.cms-mail-compose-options{display:grid;gap:.6rem;margin-block:1rem;padding:1rem;border:1px solid var(--color-border);border-radius:8px}
+.cms-mail-compose-options input[type=checkbox]{width:auto}
+.cms-mail-signature-preview{white-space:pre-wrap;overflow-wrap:anywhere;padding:.85rem 1rem;margin:.5rem 0;border-left:3px solid #21472d;background:#f5f0e7;color:#21472d}
+.cms-mail-paper-preview{max-width:680px;margin:1rem auto;padding:clamp(1rem,3vw,1.5rem);border-top:5px solid #21472d;background:#fff;color:#232c25;line-height:1.65;font:1rem/1.65 Georgia,serif;box-shadow:0 2px 12px rgba(0,0,0,.08);overflow-wrap:anywhere;white-space:pre-wrap}
+.cms-mail-paper-signature{margin-top:1.5rem;padding-top:.85rem;border-top:1px solid #d5c9b3;color:#21472d;font-size:.875rem}
+.cms-mail-paper-quote{margin:1.5rem 0 0;padding-left:.85rem;border-left:3px solid #d5c9b3;color:#475148;font-size:.875rem}
+.cms-mail-compose details textarea{min-height:8rem}

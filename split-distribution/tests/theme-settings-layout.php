@@ -92,7 +92,7 @@ try {
         if (is_resource($probe)) { fclose($probe); break; }
         usleep(100000);
     }
-    $process = proc_open(['node', $project . '/tests/theme-settings-layout.cjs', $base, 'previewtestadmin', $root, ...array_slice($argv,1)],
+    $process = proc_open(['node', $project . '/tests/fixtures/theme-settings-layout.cjs', $base, 'previewtestadmin', $root, ...array_slice($argv,1)],
         [0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes);
     previewExpect(is_resource($process), 'Browser fixture failed to launch.');
     fclose($pipes[0]); $out=stream_get_contents($pipes[1]); $err=stream_get_contents($pipes[2]);

@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__.'/split-mail.php';
 require_once __DIR__.'/split-mail-inbox.php';
+require_once __DIR__.'/split-mail-signature.php';
 function splitMailComposeReady(array $config): bool {
     return !empty($config['enabled']) && !empty($config['verified_delivery']) && (splitMailStatus(splitMailDatabase(false),splitMailTestKey($config))['status']??'')==='accepted';
 }
@@ -14,8 +15,14 @@ function splitMailComposeDraft(array $config,array $input,string $nonce): array 
     if(!preg_match('/\A[a-f0-9]{32}\z/D',$nonce))throw new InvalidArgumentException('Entwurf ungültig.');
     $reply=$input['in_reply_to']??'';
     if(!is_string($reply)||($reply!==''&&!preg_match('/\A<[a-zA-Z0-9.!#$%&+\/=?^_|~@-]{1,253}>\z/D',$reply)))throw new InvalidArgumentException('Ungültige Nachrichtenreferenz.');
-    $draft=['key'=>'message:'.$nonce,'kind'=>'message','id'=>0,'from'=>splitMailAddress($config['from']),'to'=>splitMailAddress($input['to']??null),'subject'=>splitMailText($input['subject']??null,500,true),'body'=>splitMailText($input['body']??null,20000),'in_reply_to'=>$reply,'config_key'=>splitMailTestKey($config)];
-    if (($config['schema']??1)===2) $draft['provider']=splitMailProviderFingerprint($config);
+    $format=$input['format']??'plain';if(!in_array($format,['plain','paper'],true))throw new InvalidArgumentException('Ungültiges Nachrichtenformat.');
+    $include=$input['include_signature']??'0';if(!in_array($include,['0','1'],true))throw new InvalidArgumentException('Signaturwahl ungültig.');
+    $message=splitMailText($input['message_body']??$input['body']??null,20000);
+    $quote=$input['quoted_body']??'';if(!is_string($quote))throw new InvalidArgumentException('Ungültiger Antworttext.');
+    if($quote!=='')$quote=splitMailText($quote,12000);
+    $signature=$include==='1'?splitMailSignatureText(splitMailSignatureSettings()):'';
+    $body=splitMailText($message.($signature===''?'':"\n\n".$signature).($quote===''?'':"\n\n".$quote),20000);
+    $draft=['key'=>'message:'.$nonce,'kind'=>'message','id'=>0,'from'=>splitMailAddress($config['from']),'to'=>splitMailAddress($input['to']??null),'subject'=>splitMailText($input['subject']??null,500,true),'body'=>$body,'message_body'=>$message,'quoted_body'=>$quote,'include_signature'=>$include,'signature_text'=>$signature,'format'=>$format,'in_reply_to'=>$reply,'config_key'=>splitMailTestKey($config)];    if (($config['schema']??1)===2) $draft['provider']=splitMailProviderFingerprint($config);
     $draft['review_hash']=hash('sha256',json_encode($draft,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR));return $draft;
 }
 function splitMailComposeSend(array $draft,string $reviewHash,string $actorId):string {

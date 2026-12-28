@@ -53,6 +53,13 @@ function splitMailMime(array $draft):array
 {
     $body=splitMailText($draft['body'],20000);$body=preg_replace("/\r\n|\r|\n/","\r\n",$body)??$body;
     $files=$draft['attachments_payload']??[];$manifest=$draft['attachments']??[];
+    if($files===[]&&$manifest===[]&&($draft['kind']??'')==='message'&&($draft['format']??'plain')==='paper'){
+        require_once __DIR__.'/split-mail-signature.php';$boundary='cms-alt-'.bin2hex(random_bytes(24));
+        $html=splitMailPaperHtml($draft);
+        $data="--$boundary\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n".chunk_split(base64_encode($body),76,"\r\n")
+            ."--$boundary\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n".chunk_split(base64_encode($html),76,"\r\n")."--$boundary--\r\n";
+        return ['headers'=>['MIME-Version'=>'1.0','Content-Type'=>'multipart/alternative; boundary="'.$boundary.'"'],'body'=>$data];
+    }
     if($files===[]&&$manifest===[])return ['headers'=>['MIME-Version'=>'1.0','Content-Type'=>'text/plain; charset=UTF-8','Content-Transfer-Encoding'=>'base64'],'body'=>chunk_split(base64_encode($body),76,"\r\n")];
     if(!is_array($files)||!array_is_list($files)||count($files)!==count($manifest)||count($files)>SPLIT_RIGHTS_ATTACHMENT_COUNT||($draft['kind']??'')!=='request')throw new InvalidArgumentException('Ungültiger Anhang.');
     $boundary='cms-'.bin2hex(random_bytes(24));$data="--$boundary\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n".chunk_split(base64_encode($body),76,"\r\n");$total=0;

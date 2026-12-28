@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once dirname(__DIR__).'/core/app/split-mail-inbox.php';
 require_once dirname(__DIR__).'/core/app/split-mail.php';
+require_once dirname(__DIR__).'/core/app/split-mail-signature.php';
 try {
     splitSecurityHeaders(true);header('Referrer-Policy: no-referrer');header('Cache-Control: no-store');
     $site=splitSiteInstance();$user=splitCurrentUser();if($user===null)redirect('login.php');
@@ -28,6 +29,9 @@ try {
             }elseif($action==='verify_delivery'){
                 if($outgoing===null||($_POST['confirm']??null)!=='1')throw new InvalidArgumentException('Bitte tatsächliche Zustellung ausdrücklich bestätigen.');
                 splitMailSetDeliveryVerified($outgoing,true);redirect('admin-mail-settings.php?verified=1');
+            }elseif($action==='save_signature'){
+                if(($_POST['confirm']??null)!=='1')throw new InvalidArgumentException('Bitte Signatur ausdrücklich bestätigen.');
+                splitMailSignatureSave($_POST,$user['user_id']);redirect('admin-mail-settings.php?signature_saved=1#mail-signature');
             }elseif($action==='test_imap'){
                 if($incoming===null)throw new InvalidArgumentException('Zuerst IMAP konfigurieren.');
                 $password=splitIncomingPassword($root,$incoming);if($password===null)throw new InvalidArgumentException('Postfachpasswort fehlt.');
@@ -70,5 +74,15 @@ try {
         echo '<form method="post"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="action" value="verify_delivery"><label><input type="checkbox" name="confirm" value="1" required> Testnachricht am Empfängerpostfach tatsächlich erhalten und Absenderauthentifizierung überprüft.</label><button>Zustellung bestätigen</button></form>';
     }
     echo '<p><small>Andere Anbieter können ein App-Passwort verlangen. OAuth-only-Postfächer benötigen später eine separate Anbieteranbindung. Passwörter werden nie angezeigt oder in Git beziehungsweise Inhaltsbackups geschrieben. Ein Wechsel des Versandwegs erfordert einen neuen Zustelltest.</small></p></section>';
+    $signature=splitMailSignatureSettings();
+    echo '<section id="mail-signature"><h2>Signatur und Brieflayout</h2><p>Diese Angaben sind Ihre öffentliche Signatur; sie ändern weder das Postfach noch die Versandfreigabe. Bereits geprüfte Rechteentwürfe bleiben unverändert.</p>';
+    if(($_GET['signature_saved']??null)==='1')echo '<p role="status">Signatur gespeichert.</p>';
+    echo '<form method="post"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="action" value="save_signature">'
+        .'<label><input type="checkbox" name="enabled" value="1"'.($signature['enabled']?' checked':'').'> Signatur beim Schreiben standardmäßig verwenden</label>'
+        .'<label>Standardlayout <select name="format"><option value="plain"'.($signature['format']==='plain'?' selected':'').'>Nur Text</option><option value="paper"'.($signature['format']==='paper'?' selected':'').'>Editorialer Brief (HTML + Text)</option></select></label>';
+    foreach(['closing'=>'Grußformel','name'=>'Name','organization'=>'Projekt / Organisation','email'=>'Öffentliche E-Mail','website'=>'Öffentliche Website'] as $key=>$label){
+        echo '<label>'.h($label).' <input name="'.h($key).'" maxlength="250" value="'.h($signature[$key]).'"></label>';
+    }
+    echo '<p class="cms-mail-signature-preview">'.nl2br(h(splitMailSignatureText($signature)),false).'</p><label><input type="checkbox" name="confirm" value="1" required> Diese Signatur und Darstellung verwenden.</label><button>Signatur speichern</button></form></section>';
     splitHtmlEnd('',true);
 }catch(Throwable $e){splitHttpError($e);}

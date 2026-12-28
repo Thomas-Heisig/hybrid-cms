@@ -405,13 +405,13 @@ try {
     }
     $insertEvent = null;
     $db = null;
-    [$body, $headers] = request($base . 'admin-audit.php?q=' . rawurlencode('auditneedle_%'));
+    [$body, $headers] = request($base . 'admin-audit.php?q=' . rawurlencode('auditneedle_%') . '&size=50');
     check(str_contains($headers[0], '200') && str_contains($body, '51 Ereignisse gefunden.')
         && !str_contains($body, 'auditneedleAB') && str_contains($body, 'Seite 1 von 2'),
         'Protokollweite Suche oder Behandlung von Platzhalterzeichen falsch.');
     checkNodes(html($body), '//nav[@aria-label="Protokollseiten"]/a[contains(@href,"page=2")'
         . ' and contains(@href,"q=auditneedle_%25")]', 1, 'Auditsuche bei Seitenwechsel erhalten');
-    [$body, $headers] = request($base . 'admin-audit.php?q=' . rawurlencode('auditneedle_%') . '&page=2');
+    [$body, $headers] = request($base . 'admin-audit.php?q=' . rawurlencode('auditneedle_%') . '&size=50&page=2');
     check(str_contains($headers[0], '200') && str_contains($body, 'Seite 2 von 2'),
         'Zweite gefilterte Auditseite fehlt.');
     checkNodes(html($body), '//details[contains(@class,"admin-compact-item")]', 1, 'Zweite Auditseite');
