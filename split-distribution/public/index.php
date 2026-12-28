@@ -1221,9 +1221,9 @@ function splitRenderAtlasHome(array $site, array $pages, string $languageQuery):
                 $art = splitRenderAtlasIllustration($artValue, $pages, $href, compactCredit: true);
                 echo $art !== '' ? $art : splitAtlasCardPlaceholder($href);
             }
-            echo '<div class="atlas-card-copy"><h3><a href="' . h($href) . '">' . h($label) . '</a></h3><p>'
+            echo '<div class="atlas-card-copy"><h3><a href="' . h($href) . '">' . h($label) . '</a></h3><div class="atlas-discover-body"><p>'
                 . h($description) . '</p><p class="atlas-count">' . (count($matches) === 0 ? 'Keine passenden Inhalte veröffentlicht' : count($matches) . ' veröffentlichte Einträge') . '</p>';
-            echo '</div></article></li>';
+            echo '</div></div></article></li>';
             $shown++;
         }
         echo '</ul><nav class="atlas-home-secondary" aria-label="Weitere Einstiege">'
@@ -1255,8 +1255,8 @@ function splitRenderAtlasHome(array $site, array $pages, string $languageQuery):
                     echo splitAtlasCardPlaceholder($href);
                 }
                 $assignedTopics = array_intersect_key($topicLabels, array_fill_keys($item['topic_ids'], true));
-                echo '<div><p class="atlas-eyebrow">' . h($assignedTopics === [] ? splitContentTypeLabel($item['role_key'])
-                    : (string) reset($assignedTopics)) . '</p><h3><a href="' . h($href) . '">' . h($item['title']) . '</a></h3>';
+                echo '<div class="atlas-card-copy atlas-recent-copy"><p class="atlas-eyebrow">' . h($assignedTopics === [] ? splitContentTypeLabel($item['role_key'])
+                    : (string) reset($assignedTopics)) . '</p><h3><a href="' . h($href) . '">' . h($item['title']) . '</a></h3><div class="atlas-recent-body">';
                 $edited = (string) ($item['modified_at'] ?? $item['published_at'] ?? '');
                 if (preg_match('/\A(\d{4})-(\d{2})-(\d{2})/', $edited, $date) === 1) {
                     echo '<p class="atlas-entry-meta">Bearbeitet am ' . h($date[3] . '.' . $date[2] . '.' . $date[1]) . '</p>';
@@ -1265,7 +1265,7 @@ function splitRenderAtlasHome(array $site, array $pages, string $languageQuery):
                     echo '<p>' . h($item['summary']) . '</p>';
                 }
                 echo '<a href="index.php?seite=' . rawurlencode($item['slug']) . $languageQuery
-                    . '">Zum Artikel →</a></div></article></li>';
+                    . '">Zum Artikel →</a></div></div></article></li>';
             }
             echo '</ul>';
         }
@@ -1284,11 +1284,11 @@ function splitRenderAtlasConfiguredCards(array $cards, string $languageQuery = '
         } else {
             echo splitAtlasCardPlaceholder($href);
         }
-        echo '<div class="atlas-card-copy"><h3><a href="' . h($href) . '">' . h($card['label']) . '</a></h3>';
+        echo '<div class="atlas-card-copy"><h3><a href="' . h($href) . '">' . h($card['label']) . '</a></h3><div class="atlas-discover-body">';
         if (is_string($card['summary']) && $card['summary'] !== '') {
             echo '<p>' . h($card['summary']) . '</p>';
         }
-        echo '<a href="' . h($href) . '">Entdecken →</a></div></article></li>';
+        echo '<a href="' . h($href) . '">Entdecken →</a></div></div></article></li>';
     }
 }
 

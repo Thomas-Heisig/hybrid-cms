@@ -43,6 +43,10 @@ readingMediaExpect(substr_count($players, '<audio ') === 1 && substr_count($play
     && !str_contains($players, 'Nicht zugelassen') && str_contains($players, 'PDF herunterladen')
     && substr_count($players, 'Mediendetails und Quellenangaben') === 3 && !str_contains($players, 'src="http'),
     'Native, lokal verankerte Medienwiedergabe mit Quellennachweis fehlerhaft.');
+readingMediaExpect(substr_count($players, 'atlas-media-player--audio') === 1
+    && str_contains($groups['abschnitt-2'][0], 'atlas-media-player--audio')
+    && !str_contains(implode('', $groups['']), 'atlas-media-player--audio'),
+    'Nur die explizit verankerte Audiodatei darf das kompakte Audio-Layout erhalten.');
 $page = ['body_format' => 'structured', 'body_json' => json_encode("## Erster Abschnitt\nText.\n## Zweiter Abschnitt\nText."),
     'page_layout' => null, 'role_key' => 'post', 'topic_ids' => [], 'public_fields' => [], 'public_evidence' => []];
 $left = splitAtlasStartReading($page, $images);
