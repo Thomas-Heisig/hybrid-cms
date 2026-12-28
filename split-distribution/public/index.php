@@ -258,7 +258,8 @@ try {
         $hasReadingToc = $themeId === 'heimatatlas' && count(splitAtlasArticleHeadings($page)) >= 2;
         $leftImages = $hasReadingToc ? $readingImages : [];
         $rightImages = $hasReadingToc ? [] : $readingImages;
-        $attachmentGroups = splitAtlasAttachmentGroups($page['public_attachments'], $themeId === 'heimatatlas');
+        $attachmentGroups = splitAtlasAttachmentGroups($page['public_attachments'], $themeId === 'heimatatlas',
+            $page['slug'], splitCaptionPublicTracks(splitContentDatabase(), $site['site_id'], $page));
         echo '<article' . ($themeId === 'heimatatlas' ? ' class="atlas-article"' : ($editorialTheme ? ' class="ed-editorial-article"' : ''))
             . ' lang="' . h($page['language']) . '" dir="auto">'
             . ($themeId === 'heimatatlas' ? splitAtlasStartReading($page, $leftImages) . '<header class="atlas-article-header" id="atlas-leseanfang"><p class="atlas-eyebrow">'
