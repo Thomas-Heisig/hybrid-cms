@@ -118,7 +118,7 @@ function splitThemeSharedSchema(): array
         'reader_controls' => ['label' => 'Lesedarstellung im Kopfbereich', 'type' => 'choice', 'default' => 'on',
             'choices' => ['on' => 'Anzeigen', 'off' => 'Ausblenden']],
         'reader_size_default' => ['label' => 'Vorgabe Schriftgröße', 'type' => 'choice', 'default' => '100',
-            'choices' => ['100' => 'Standard (100 %)', '125' => 'Größer (125 %)', '150' => 'Sehr groß (150 %)']],
+            'choices' => ['100' => 'Standard (100 %)', '125' => 'Größer (125 %)', '150' => 'Sehr groß (150 %)', '200' => 'Maximal (200 %)']],
         'reader_contrast_default' => ['label' => 'Vorgabe Kontrast', 'type' => 'choice', 'default' => 'normal',
             'choices' => ['normal' => 'Designstandard', 'high' => 'Hoher Kontrast']],
         'animation' => ['label' => 'Bewegungseffekte', 'type' => 'choice', 'default' => 'off',

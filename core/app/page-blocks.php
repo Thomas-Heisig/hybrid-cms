@@ -10,6 +10,7 @@ if (is_file(__DIR__ . '/opening-hours.php')) {
 
 /** Native, reviewed code only. Editorial input never supplies paths or callables. */
 const REGISTRY = [
+    'media-transcript' => ['label' => 'Medien-Textalternative', 'fields' => ['medium' => 180, 'text' => 3000]],
     'faq' => ['label' => 'Frage und Antwort', 'fields' => ['frage' => 180, 'antwort' => 700]],
     'person' => ['label' => 'Historische Person', 'fields' => ['name' => 180, 'lebensdaten' => 120, 'text' => 1000, 'quelle' => 400]],
     'source-note' => ['label' => 'Quellenhinweis', 'fields' => ['beleg' => 400, 'hinweis' => 700]],
@@ -199,6 +200,7 @@ function render(string $name, array $raw, ?callable $inline = null, int $personH
             . $inline($fields['quelle']) . '</p></aside>',
         'source-note' => '<aside class="cms-reading-source-note"><p><strong>Quellenhinweis:</strong> '
             . $inline($fields['beleg']) . '</p><p>' . \h($fields['hinweis']) . '</p></aside>',
+        'media-transcript' => '<section class="cms-media-transcript"><h' . $personHeadingLevel . '>Textalternative: ' . \h($fields['medium']) . '</h' . $personHeadingLevel . '><p>' . \h($fields['text']) . '</p></section>',
         'faq' => '<details class="cms-functional-block cms-functional-block--faq"><summary>' .
             \h($fields['frage']) . '</summary><p>' . \h($fields['antwort']) . '</p></details>',
         'opening-hours' => getenv('CMS_STATIC_EXPORT') === '1'
