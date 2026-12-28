@@ -82,6 +82,7 @@ jobs:
       - name: Scoped MCP transport and OAuth consent
         working-directory: ${{ runner.temp }}/split-instance
         run: |
+          python3 tests/owner-bootstrap.py
           python3 tests/mcp-transport.py
           python3 tests/mcp-oauth.py
   php-http:

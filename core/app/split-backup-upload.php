@@ -142,7 +142,7 @@ function splitBackupZipInspect(string $path,array $site): array
                 || array_filter($parts,static fn($p)=>$p===''||$p==='.'||$p==='..'||str_ends_with($p,'.')||str_ends_with($p,' '))!==[]
                 || !in_array($parts[0],['core','public','content-data','private','release-manifest.json'],true)
                 || ($parts[0]==='release-manifest.json' && (count($parts)!==1||$directory))
-                || str_starts_with(strtolower($clean),'private/backups/') || strtolower($clean)==='private/backups') throw new RuntimeException('Unzulässiger Archivpfad.');
+                || strtolower($clean)==='private/config/owner-bootstrap.json' || str_starts_with(strtolower($clean),'private/backups/') || strtolower($clean)==='private/backups') throw new RuntimeException('Unzulässiger Archivpfad.');
             if (preg_match('/(?:^|\/)(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|\/|$)/i',$clean)) throw new RuntimeException('Nicht portabler Archivpfad.');
             $key=mb_strtolower($clean,'UTF-8'); if(isset($paths[$key])) throw new RuntimeException('Doppelter Archivpfad.'); $paths[$key]=$directory?'dir':'file';
             $opsys=0;$attr=0; if($zip->getExternalAttributesIndex($i,$opsys,$attr) && $opsys===ZipArchive::OPSYS_UNIX){$type=($attr>>16)&0170000;if($type!==0 && $type!==($directory?0040000:0100000))throw new RuntimeException('Verknüpfungen und Sonderdateien nicht erlaubt.');}
