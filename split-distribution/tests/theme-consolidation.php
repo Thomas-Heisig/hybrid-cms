@@ -94,7 +94,7 @@ try {
         usleep(100000);
     }
     $catalog=splitThemeCatalog();
-    previewExpect(count(splitSelectableThemeCatalog())===6 && isset($catalog['nordlicht'])
+    previewExpect(count(splitSelectableThemeCatalog())===7 && isset($catalog['nordlicht'])
         && $catalog['nordlicht']['stylesheet']===$catalog['klar']['stylesheet']
         && $catalog['nordlicht']['alias_of']==='klar' && splitThemeSelection()==='nordlicht',
         'Compatibility alias must preserve old selected/theme IDs and share a single stylesheet.');
@@ -107,7 +107,7 @@ try {
     [$admin,$headers]=previewRequest($base.'admin-theme.php','previewtestadmin');
     previewExpect(str_contains($headers,' 200 ') && str_contains($admin,'Klar · Nordlicht (Bestand)')
         && !str_contains($admin,'admin-theme.php?live_preview=nordlicht#live-preview')
-        && str_contains($admin,'live_preview=steinwerk') && str_contains($admin,'live_preview=www1991'),
+        && str_contains($admin,'live_preview=steinwerk') && str_contains($admin,'live_preview=www1991') && str_contains($admin,'live_preview=webkirmes'),
         'Catalog does not distinguish legacy alias and selectable themes.');
     foreach ($catalog as $id=>$theme) {
         [$form,$headers]=previewRequest($base.'admin-theme.php?configure='.$id,'previewtestadmin');

@@ -303,6 +303,9 @@ Konkrete Abnahmekriterien für bestehende Q-15, Q-25, Q-36/37/39/40 und CMS-09/1
 - [x] Erweiterungsregister mit geprüften Manifesten, festen Fähigkeiten und Katalogprüfsumme. Eine Erweiterung ist Konfiguration, kein fremder Code. [Anleitung](../features/extensions/erweiterungen.md).
 - [ ] Plugin-/Extension-Ökosystem und Marktplatz ermöglichen: fremden Code ausführen, isolieren und signierte Pakete aus einer externen Quelle beziehen. Das Register führt nur eigene, geprüfte Fähigkeiten aus.
 - [ ] Custom Code und isolierte Plugins mit Sandboxing unterstützen.
+- [ ] Modul-Registry v2 mit geprüftem Lifecycle, typisierten Routen/Blöcken, Abhängigkeiten, Berechtigungen, versionierten Migrationen und Rollback. [Plugin-Roadmap](plugin-module-roadmap.md).
+- [ ] Pilotmodule Beratungsassistent und Formulare; Atlas/Zeitreise, Forschungsarchiv, Fachbibliothek, Rechner, Datenregister und Portfolio schrittweise kapseln und einzeln abnehmen.
+- [ ] Websites erst nach Content-, Medien-, Slug- und Rechteabgleich migrieren; geschützte Betriebsanwendungen separat anbinden.
 - [x] PHP-Lint, HTTP-Verhalten mit JSON/SQLite/MariaDB, API- und JSON-LD-Prüfungen sowie reproduzierbarer Pages-Demo-Build in GitHub Actions.
 - [ ] Für echte Installationen einen vom Demo-Deploy getrennten Release-, Sicherungs- und Rollback-Prozess dokumentieren. Live-Verifikation muss erwarteten Inhalt und kanonischen Host prüfen, nicht bloß HTTP 200.
 - [ ] Automatische Updates aus dem fest konfigurierten öffentlichen Git-Repository ermöglichen. **Abnahme:** Nur die erlaubte Repository-Quelle und ein festgelegter Branch oder Release werden aktualisiert; Update-Ergebnis und Fehler sind nachvollziehbar, vorherige Dateien lassen sich wiederherstellen, und lokale Konfiguration, Daten sowie Zugangsdaten bleiben unverändert und werden nicht veröffentlicht.

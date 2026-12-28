@@ -113,8 +113,8 @@ try {
         [$css, $cssHeaders] = previewRequest($base . html_entity_decode($styleMatch[1], ENT_QUOTES, 'UTF-8'), 'previewtestadmin');
         previewExpect(str_contains($cssHeaders, ' 200 ') && str_contains($cssHeaders, 'text/css')
             && str_contains($css, 'design-' . $id), 'Actual signed theme stylesheet missing: ' . $id);
-        if ($id === 'steinwerk' || $id === 'www1991') {
-            previewExpect(str_contains($body, $id === 'steinwerk' ? 'class="stone-home"' : 'class="hypertext-home"')
+        if (in_array($id, ['steinwerk', 'www1991', 'webkirmes'], true)) {
+            previewExpect(str_contains($body, match ($id) { 'steinwerk' => 'class="stone-home"', 'www1991' => 'class="hypertext-home"', 'webkirmes' => 'class="kirmes-home"' })
                 && !str_contains($body, 'Fixture draft'), 'Distinct template missing or private content leaked: ' . $id);
         }
         [$article, $articleHeaders] = previewRequest($url . '&seite=preview-published', 'previewtestadmin');
@@ -122,8 +122,8 @@ try {
             && str_contains($articleHeaders, "frame-ancestors 'self'") && str_contains($articleHeaders, "form-action 'none'")
             && str_contains($articleHeaders, 'Referrer-Policy: no-referrer') && !str_contains($article,'PRIVATE DRAFT SENTINEL'),
             'Actual published article missing: ' . $id);
-        if ($id === 'steinwerk' || $id === 'www1991') {
-            previewExpect(str_contains($article, $id === 'steinwerk' ? 'class="stone-article-header"' : 'class="hypertext-article-header"'),
+        if (in_array($id, ['steinwerk', 'www1991', 'webkirmes'], true)) {
+            previewExpect(str_contains($article, match ($id) { 'steinwerk' => 'class="stone-article-header"', 'www1991' => 'class="hypertext-article-header"', 'webkirmes' => 'class="kirmes-article-header"' }),
                 'Distinct article template missing: ' . $id);
         }
         // Every public overview is rendered within the authenticated read-only preview.

@@ -4,7 +4,7 @@ declare(strict_types=1);
 /** Two editorial layouts; they consume only the shared public CMS projection. */
 function splitEditorialTheme(string|null $theme): bool
 {
-    return in_array($theme, ['zahlenforum', 'werkportraet', 'steinwerk', 'www1991'], true);
+    return in_array($theme, ['zahlenforum', 'werkportraet', 'steinwerk', 'www1991', 'webkirmes'], true);
 }
 
 function splitEditorialPageCard(array $item): array
@@ -45,6 +45,11 @@ function splitRenderEditorialCards(array $cards, string $title, string $id, stri
 
 function splitRenderEditorialHome(string $theme, array $site, array $pages, array $settings): void
 {
+    if ($theme === 'webkirmes') {
+        require_once __DIR__ . '/split-webkirmes-theme.php';
+        splitRenderKirmesHome($site, $pages, $settings);
+        return;
+    }
     if ($theme === 'steinwerk' || $theme === 'www1991') {
         splitRenderSpecializedThemeHome($theme, $site, $pages, $settings);
         return;
@@ -141,6 +146,11 @@ function splitEditorialArticleHeader(array $page, ?string $theme = null): string
         return '<nav class="stone-breadcrumb" aria-label="Brotkrumennavigation"><a href="index.php">Startseite</a> / '
             . '<span aria-current="page">' . h($page['title']) . '</span></nav>'
             . '<header class="stone-article-header"><p class="stone-kicker">' . h(splitContentTypeLabel($page['role_key'])) . '</p>';
+    }
+    if ($theme === 'webkirmes') {
+        return '<nav class="kirmes-path" aria-label="Brotkrumennavigation"><a href="index.php">Startseite</a> &gt; '
+            . '<span aria-current="page">' . h($page['title']) . '</span></nav>'
+            . '<header class="kirmes-article-header"><p class="kirmes-section-label">' . h(splitContentTypeLabel($page['role_key'])) . '</p>';
     }
     if ($theme === 'www1991') {
         return '<nav class="hypertext-path" aria-label="Brotkrumennavigation"><a href="index.php">Startseite</a> &gt; '

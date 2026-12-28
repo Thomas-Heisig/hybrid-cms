@@ -83,17 +83,18 @@ try {
                 . ' body.starter.design-' . $id . ' .content-list article:hover, body.starter.design-' . $id
                 . ' .atlas-card:hover { transform: translateY(-2px); box-shadow: 0 7px 20px rgba(0,0,0,.12); } }' . "\n" : '');
     $selector = 'body.starter.design-' . $id;
+
     if ($headingFont !== 'theme') {
         echo $selector . ' .starter-main :is(h1,h2,h3,h4,h5,h6) { font-family: '
             . ($headingFont === 'serif' ? 'Georgia, serif' : 'system-ui, sans-serif') . "; }\n";
     }
     if ($sectionSpacing !== 'standard') {
         $gap = $sectionSpacing === 'compact' ? '.55rem' : '1.8rem';
-        echo $selector . ' :is(.content-list,.stone-card-grid,.hypertext-index,.public-search-results) { gap:' . $gap . "; }\n"
+        echo $selector . ' :is(.content-list,.stone-card-grid,.hypertext-index,.kirmes-card-grid,.public-search-results) { gap:' . $gap . "; }\n"
             . $selector . ' .hypertext-entry-list>li { margin-block-end:' . $gap . "; }\n";
     }
     if ($imageStyle !== 'theme') {
-        echo $selector . ' :is(.starter-main article img,.stone-card img,.stone-stage img,.hypertext-hero img,.hypertext-entry-list img,.public-search-card img)'
+        echo $selector . ' :is(.starter-main article img,.stone-card img,.stone-stage img,.hypertext-hero img,.hypertext-entry-list img,.kirmes-welcome img,.public-search-card img)'
             . " { border-radius:var(--site-image-radius); }\n";
     }
     if ($boxStyle === 'outlined') {
@@ -117,7 +118,7 @@ try {
             . '; --pub-primary-dark:' . $palette['dark'] . '; --klar-header:' . $palette['header']
             . '; --klar-header-ink:' . $palette['header_ink'] . "; }\n";
     }
-    if (in_array($id, ['zahlenforum', 'werkportraet', 'steinwerk', 'www1991'], true)) {
+    if (in_array($id, ['zahlenforum', 'werkportraet', 'steinwerk', 'www1991', 'webkirmes'], true)) {
         $space = match ($sectionSpacing) {
             'compact' => 'clamp(1rem, 3vw, 2.5rem)',
             'airy' => 'clamp(3rem, 8vw, 7rem)',

@@ -1,0 +1,72 @@
+/* An original, static homage to late-90s personal sites and public web directories. */
+body.starter.design-webkirmes{--pub-bg:#a4d6ff;--pub-surface:#fffdf0;--pub-surface-soft:#f7f1ff;--pub-ink:#21122c;--pub-primary:#5909a9;--pub-primary-dark:#351174;--pub-line:#481f84;--pub-line-strong:#35205d;--pub-muted:#483c55;--pub-radius:0px;--pub-radius-sm:0px;--ed-section-space:1.5rem;font:1rem/1.6 var(--pub-font);color:var(--pub-ink);background-color:var(--pub-bg);background-image:repeating-conic-gradient(rgba(255,255,255,.32) 0% 25%,transparent 0% 50%);background-size:16px 16px}
+body.starter.design-webkirmes .starter-main{width:min(calc(100% - 2rem),1100px);max-width:1100px;padding:1.5rem 0 2rem}
+.design-webkirmes :is(h1,h2,h3){font-family:var(--pub-font);line-height:1.18;color:var(--pub-ink);letter-spacing:normal}
+.design-webkirmes a{color:var(--pub-primary);text-decoration:underline;text-underline-offset:.14em}
+.design-webkirmes a:visited:not(.brand){color:#761d7d}
+.design-webkirmes a:hover{text-decoration-thickness:2px}
+.design-webkirmes>.header{background:#ffdf36;color:#271437;border-bottom:5px solid #6c23bd;box-shadow:inset 0 3px white;padding:.7rem clamp(1rem,3vw,2rem);gap:1rem}
+.design-webkirmes>.header .brand{font:bold 1.2rem/1.2 var(--pub-font);color:#381160;text-decoration:none;letter-spacing:normal;overflow-wrap:anywhere;min-width:0}
+.design-webkirmes>.header .brand::before{content:'✦';display:grid;place-items:center;width:34px;height:34px;border:3px outset #fff08a;background:#5a14a3;color:#ffdf36;font-size:1.3rem;flex:none;border-radius:0}
+.design-webkirmes>.header .brand::after{display:none}
+.design-webkirmes .atlas-desktop-menu{flex:1;min-width:0}
+.design-webkirmes .atlas-desktop-menu .public-nav{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.45rem}
+.design-webkirmes .header .public-nav a{min-height:44px;display:inline-flex;align-items:center;color:#35166a;border:2px outset #fcf3b2;background:#fff2a1;padding:.35rem .65rem;text-decoration:underline;border-radius:0}
+.design-webkirmes .header .public-nav a[aria-current]{background:#e2d2ff;border-style:inset;color:#35166a}
+.design-webkirmes .atlas-mobile-menu,.design-webkirmes .atlas-search-disclosure{display:none}
+.design-webkirmes .kirmes-home{display:grid;gap:clamp(.75rem,2vw,1.5rem);min-width:0}
+.design-webkirmes .kirmes-masthead{border:3px solid #4f188b;background:var(--pub-surface);box-shadow:5px 5px 0 #4f188b;min-width:0}
+.design-webkirmes .kirmes-banner{display:flex;gap:1rem;align-items:center;justify-content:center;text-align:center;padding:clamp(.75rem,2vw,1.25rem);background:repeating-linear-gradient(45deg,#5021a8 0 15px,#651ab0 15px 30px);border-bottom:5px solid #ffdc2d;color:white;overflow-wrap:anywhere}
+.design-webkirmes .kirmes-banner>div{min-width:0}
+.design-webkirmes .kirmes-banner h1{font-size:clamp(1.75rem,5vw,3.8rem);color:#fff7c0;margin:0;text-shadow:3px 3px #24104e;text-transform:none;overflow-wrap:anywhere}
+.design-webkirmes .kirmes-pixel-star{font-size:clamp(1.3rem,4vw,2.6rem);color:#ffdc2d;text-shadow:2px 2px #27124b;flex:none}
+.design-webkirmes .kirmes-eyebrow{font:bold .9rem/1.35 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;margin:0 0 .4rem;color:white}
+.design-webkirmes .kirmes-welcome{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:center;gap:1rem;padding:clamp(1rem,3vw,1.75rem);background:#fffad7}
+.design-webkirmes .kirmes-welcome p{margin:.5rem 0;color:#282036}
+.design-webkirmes .kirmes-welcome figure{margin:0;max-width:100%;min-width:0}
+.design-webkirmes .kirmes-welcome img{width:100%;height:auto;max-height:10.5rem;object-fit:contain;border:3px ridge #8b5ab8}
+.design-webkirmes .kirmes-sticker{justify-self:center;display:grid;place-items:center;gap:.2rem;padding:.65rem 1.1rem;background:#00e8ca;border:4px outset #b8fff0;color:#2d1b53;box-shadow:4px 4px #22215a;transform:rotate(5deg);font:bold clamp(1.2rem,4vw,2rem)/1.15 ui-monospace,monospace;max-width:100%;text-align:center}
+.design-webkirmes .kirmes-sticker span:last-child{font-size:.68em;color:#3e1762}
+.design-webkirmes .kirmes-art-caption{grid-column:1/-1;font-size:.92em}
+.design-webkirmes .kirmes-button{display:inline-flex;min-height:44px;align-items:center;padding:.5rem .85rem;background:#ffe74c;border:4px outset #fff59a;color:#37124e;font-weight:700;text-decoration:underline;max-width:100%;overflow-wrap:anywhere}
+.design-webkirmes .kirmes-layout{display:grid;grid-template-columns:minmax(0,13rem) minmax(0,1fr);gap:clamp(.75rem,2vw,1.5rem);align-items:start}
+.design-webkirmes .kirmes-sidebar,.design-webkirmes .kirmes-content{display:grid;gap:var(--ed-section-space);min-width:0;align-content:start}
+.design-webkirmes .kirmes-box{--kirmes-box-color:#e3ddff;display:block;min-width:0;border:3px solid #4e256f;background:var(--pub-surface);box-shadow:4px 4px 0 #69418c;margin:0;padding:0;overflow-wrap:anywhere}
+.design-webkirmes .kirmes-box--blue{--kirmes-box-color:#87d8ff}
+.design-webkirmes .kirmes-box--green{--kirmes-box-color:#9ef760}
+.design-webkirmes .kirmes-box--orange{--kirmes-box-color:#ffc47d}
+.design-webkirmes .kirmes-box--pink{--kirmes-box-color:#f6a8e9}
+.design-webkirmes .kirmes-box>h2{display:block;margin:0;padding:.65rem .85rem;line-height:1.2;font-size:clamp(1.1rem,2.5vw,1.45rem);border-bottom:3px solid #4e256f;background:var(--kirmes-box-color);color:#29143b;text-shadow:1px 1px white}
+.design-webkirmes .kirmes-box>p{padding:0 1rem;margin:1rem 0}
+.design-webkirmes .kirmes-sidebar ul{list-style:none;padding:.55rem;margin:0;display:grid;gap:.4rem}
+.design-webkirmes .kirmes-sidebar li{margin:0}
+.design-webkirmes .kirmes-sidebar li>a{display:flex;min-height:44px;align-items:center;padding:.35rem .5rem;background:#ece9ff;color:#39117d;border:2px outset #f6f1ff;overflow-wrap:anywhere}
+.design-webkirmes .kirmes-sidebar-badges{display:grid;gap:.5rem;justify-content:start;padding:.25rem}
+.design-webkirmes .kirmes-sidebar-badges span{font:bold .8rem/1.2 ui-monospace,monospace;letter-spacing:.08em;text-align:center;color:#2f124e;background:#f8ff66;border:3px outset #ffffda;box-shadow:2px 2px #43167c;padding:.35rem .7rem}
+.design-webkirmes .kirmes-sidebar-badges span:nth-child(2){background:#b4ffed;color:#173c42}
+.design-webkirmes .kirmes-sidebar-badges span:nth-child(3){background:#ffc0f1}
+.design-webkirmes .kirmes-card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.75rem;list-style:none;margin:0;padding:.75rem;min-width:0}
+.design-webkirmes .kirmes-card-grid>li{min-width:0;margin:0}
+.design-webkirmes .content-list .kirmes-card{border:2px ridge #9775b6;border-radius:0;box-shadow:none;background:#fffdf8;padding:.75rem;min-width:0;height:100%;overflow-wrap:anywhere}
+.design-webkirmes .kirmes-card h3{margin:.4rem 0;font-size:1.12rem}
+.design-webkirmes .kirmes-card p{margin:.35rem 0;color:#362942}
+.design-webkirmes .kirmes-pixel{display:inline-block;width:.65em;height:.65em;margin-right:.45rem;background:#b349dc;box-shadow:2px 2px #43167c;vertical-align:.12em}
+.design-webkirmes .kirmes-more{display:inline-flex;align-items:center;min-height:44px;font-weight:bold}
+.design-webkirmes .kirmes-card img{max-width:100%;height:auto;object-fit:contain}
+.design-webkirmes .kirmes-path{display:flex;flex-wrap:wrap;gap:.5rem;padding:.65rem .8rem;border:2px solid #4f188b;background:#ffefa3;margin:0 0 1rem;overflow-wrap:anywhere}
+.design-webkirmes .kirmes-article-header{border:3px solid #4f188b;padding:1.2rem;background:#f0d7ff;box-shadow:4px 4px #4f188b;margin:0 0 1.3rem}
+.design-webkirmes .kirmes-article-header h1{font-size:clamp(1.8rem,5vw,3.2rem);margin:.5rem 0}
+.design-webkirmes .kirmes-section-label{display:inline-block;padding:.25rem .5rem;margin:0;background:#ffdf36;border:2px solid #4f188b;font:bold .9rem/1.3 ui-monospace,monospace;color:#29143b}
+.design-webkirmes .ed-editorial-article{background:var(--pub-surface);padding:clamp(.8rem,3vw,2rem);border:3px double #4f188b;min-width:0}
+.design-webkirmes .ed-editorial-article :is(img,video,audio,iframe){max-width:100%;height:auto}
+.design-webkirmes :is(input,textarea,select,button){border:2px solid #4f188b;border-radius:0;font:inherit;min-height:44px;background:var(--pub-surface);color:var(--pub-ink)}
+.design-webkirmes button{background:#ffe74c;border:3px outset #fff59a;cursor:pointer}
+.design-webkirmes :focus-visible{outline:3px solid #351174;outline-offset:3px}
+.design-webkirmes>.starter-footer{background:#ffdf36;color:#29143b;border-top:5px solid #6c23bd;flex-wrap:wrap}
+.design-webkirmes>.starter-footer nav{display:flex;flex-wrap:wrap;gap:.8rem}
+html[data-reader-contrast="high"] .design-webkirmes{background-image:none!important}
+html[data-reader-contrast="high"] .design-webkirmes :is(.kirmes-banner,.kirmes-welcome,.kirmes-card,.kirmes-box>h2,.kirmes-section-label,.kirmes-article-header,.kirmes-path,.kirmes-sidebar li>a,.header .public-nav a,.kirmes-button){background:#fff!important;color:#111!important;text-shadow:none!important;border-color:#111!important;box-shadow:none!important}
+html[data-reader-contrast="high"] .design-webkirmes .kirmes-banner h1{color:#111!important;text-shadow:none!important}
+html[data-reader-contrast="high"] .design-webkirmes a{color:#002b80!important}
+@media(max-width:850px){.design-webkirmes .atlas-desktop-menu{display:none}.design-webkirmes .atlas-mobile-menu{display:block;position:static}.design-webkirmes .atlas-mobile-menu>summary{min-height:44px;display:flex;align-items:center;padding:.45rem .7rem;color:#29143b;background:#fff2a1;border:3px outset #fff7c8;cursor:pointer}.design-webkirmes .atlas-mobile-menu>nav{display:grid;position:absolute;right:0;top:calc(100% + .4rem);width:min(16rem,calc(100vw - 2rem));background:var(--pub-surface);padding:.75rem;border:3px solid #4f188b;z-index:25;gap:.35rem}.design-webkirmes .atlas-mobile-menu>nav a{min-height:44px;display:flex;align-items:center}}
+@media(max-width:640px){.design-webkirmes .kirmes-layout{grid-template-columns:1fr}.design-webkirmes .kirmes-sidebar-badges{display:flex;flex-wrap:wrap}.design-webkirmes .kirmes-sidebar ul{grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr))}.design-webkirmes .kirmes-welcome{grid-template-columns:1fr}.design-webkirmes .kirmes-banner{gap:.4rem}.design-webkirmes .kirmes-sticker{transform:none}}
