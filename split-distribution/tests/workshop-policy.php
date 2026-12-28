@@ -34,9 +34,22 @@ foreach ([
         // Expected.
     }
 }
-$links = splitWorkshopRouteLinks(['location' => 'Ring 14'], '27777 Ganderkesee');
+$links = splitWorkshopRouteLinks(['location' => 'Ring 14', 'source' => 'https://example.test/denkmal'], '27777 Ganderkesee');
 checkWorkshop($links['map'] === 'https://www.openstreetmap.org/search?query=Ring%2014%2C%2027777%20Ganderkesee'
     && str_ends_with($links['route'], 'Ring%2014%2C%2027777%20Ganderkesee'), 'Route location not encoded.');
+checkWorkshop($links['directions'] && $links['apple'] === 'https://maps.apple.com/?daddr=Ring%2014%2C%2027777%20Ganderkesee'
+    && $links['google'] === 'https://www.google.com/maps/dir/?api=1&destination=Ring%2014%2C%2027777%20Ganderkesee', 'Native map handoff incorrect.');
+$search = splitWorkshopRouteLinks(['title' => 'Historisches Objekt', 'location' => 'Ring', 'source' => 'https://example.test'], '27777 Ganderkesee');
+checkWorkshop(!$search['directions'] && str_contains($search['apple'], '?q=') && str_contains($search['google'], '/search/?api=1&query='), 'Vague address must remain search.');
+$withoutSource = splitWorkshopRouteLinks(['location' => 'Ring 14'], '27777 Ganderkesee');
+checkWorkshop(!$withoutSource['directions'], 'Unsourced address must remain search.');
+$coordinates = ['location' => 'Ring', 'source' => 'https://example.test', 'latitude' => 53.04, 'longitude' => 8.57];
+checkWorkshop(!splitWorkshopRouteLinks($coordinates, '27777 Ganderkesee')['directions'], 'Unverified GPS used as target.');
+$coordinates['route_coordinates_verified'] = true;
+$point = splitWorkshopRouteLinks($coordinates, '27777 Ganderkesee');
+checkWorkshop($point['directions'] && str_contains($point['apple'], '53.0400000%2C8.5700000'), 'Verified point not used.');
+$coordinates['latitude'] = 999;
+checkWorkshop(!splitWorkshopRouteLinks($coordinates, '27777 Ganderkesee')['directions'], 'Invalid GPS used as target.');
 checkWorkshop(splitWorkshopRouteLinks(['location' => ''], '27777 Ganderkesee') === [], 'Missing location invented.');
 $targetA = str_repeat('a', 32);
 $targetB = str_repeat('b', 32);

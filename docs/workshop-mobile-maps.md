@@ -1,0 +1,7 @@
+# Themenreisen: Karten-App auf dem Smartphone
+
+Jede Aufgabe mit bekannter Ortsangabe bietet Apple Karten, Google Maps und OpenStreetMap. Auf iPhones öffnet der Apple-Karten-Link normalerweise die native Karten-App, auf Android der Google-Maps-Link je nach Installation die native App; andernfalls bleibt die HTTPS-Kartenwebsite. Der Link wird erst auf ausdrücklichen Klick geöffnet. Es werden ausschließlich öffentliche Zielinformationen übergeben, niemals die private Geräteortung, Besucherdaten oder GPS-Daten einer Werkstatteinsendung. Die Karten-App kann vor Beginn der Fahrt selbst nach dem Standort fragen.
+
+Bei katalogisierter Adresse mit Hausnummer, Quellen-URL und Region wird ein Routen-Ziel vorgeschlagen. Das ist keine Garantie für einen geprüften Eingang; Treffer und Zugang vor Beginn prüfen. Ortsangaben ohne genaue, belegte Adresse bieten stattdessen eine Zielsuche. Aufgaben ohne bekannten Ort bieten keine erfundene Destination. Wenn eine Redaktion später tatsächlich geprüfte Koordinaten hinterlegt, können die Aufgaben zusätzlich `latitude`, `longitude`, `route_coordinates_verified: true` sowie eine `source`-URL enthalten; unbestätigte bzw. ungültige GPS-Koordinaten werden ignoriert. OpenStreetMap steht als Desktop-Karten-Fallback bereit.
+
+Test: `php tests/workshop-policy.php` prüft Apple/Google-URLs, fehlende/vage Orte, fehlende Quellen und ungültige bzw. unbestätigte Koordinaten.

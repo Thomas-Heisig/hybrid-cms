@@ -14,11 +14,17 @@ function renderWorkshopRouteActions(array $task, string $region): string
     if ($links === []) {
         return '<small>Standort noch nicht angegeben.</small>';
     }
-    return '<div class="workshop-route-actions"><a class="workshop-route-link" href="' . h($links['map'])
-        . '" target="_blank" rel="noopener noreferrer">Auf Karte suchen</a>'
-        . '<a class="workshop-route-link" href="' . h($links['route'])
-        . '" target="_blank" rel="noopener noreferrer">Route planen ↗</a></div>'
-        . '<small class="workshop-location-hint">Zielsuche anhand der Ortsangabe; Lage und Zugang selbst prüfen.</small>';
+    $label = $links['directions'] ? 'Route planen' : 'Ziel suchen';
+    return '<div class="workshop-route-actions" role="group" aria-label="Karten-App auswählen">'
+        . '<a class="workshop-route-link" href="' . h($links['apple'])
+        . '" rel="noreferrer">Apple Karten · ' . h($label) . '</a>'
+        . '<a class="workshop-route-link" href="' . h($links['google'])
+        . '" rel="noreferrer">Google Maps · ' . h($label) . '</a>'
+        . '<a class="workshop-route-link" href="' . h($links['map'])
+        . '" target="_blank" rel="noopener noreferrer">OpenStreetMap · Karte</a></div>'
+        . '<small class="workshop-location-hint">' . ($links['directions']
+            ? 'Zieladresse laut Quelle; vor Start Lage und Zugang selbst prüfen.'
+            : 'Ziel nicht eindeutig verortet. Bitte in der Karten-App zunächst suchen und Treffer prüfen.') . '</small>';
 }
 
 try {

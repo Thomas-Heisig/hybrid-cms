@@ -65,24 +65,44 @@ function splitWorkshopCatalog(): ?array
         'tasks' => $tasks, 'route_region' => trim($routeRegion), 'revision' => hash('sha256', $bytes)];
 }
 
-/**
- * A search suggestion, never a geocoded or verified destination.
- * The external planner is called only after the visitor clicks.
- */
+/** Explicit HTTPS map handoffs: no device location or external request until a visitor chooses a link. */
 function splitWorkshopRouteLinks(array $task, string $region): array
 {
     $location = trim((string) ($task['location'] ?? ''));
-    if ($location === '') {
+    $source = $task['source'] ?? null;
+    $hasSource = is_string($source) && filter_var($source, FILTER_VALIDATE_URL) !== false
+        && parse_url($source, PHP_URL_SCHEME) === 'https';
+    $lat = $task['latitude'] ?? null;
+    $lon = $task['longitude'] ?? null;
+    $verifiedPoint = ($task['route_coordinates_verified'] ?? false) === true && $hasSource
+        && is_numeric($lat) && is_numeric($lon) && is_finite((float) $lat) && is_finite((float) $lon)
+        && abs((float) $lat) <= 90 && abs((float) $lon) <= 180;
+    if ($location === '' && !$verifiedPoint) {
         return [];
     }
     $query = $location . ($region !== '' && !str_contains(mb_strtolower($location), mb_strtolower($region)) ? ', ' . $region : '');
+    // Catalog addresses with a recorded source and house number are useful destination suggestions.
+    // Vague locations, incomplete addresses and missing sources remain searches rather than directions.
+    $address = $hasSource && $region !== '' && preg_match('/\A[\p{L}][\p{L}\p{M} .\x{2019}\-]*\s+\d{1,4}[a-zA-Z]?(?:\s*[-\/]\s*\d{1,4}[a-zA-Z]?)?\z/uD', $location) === 1;
+    $directions = $verifiedPoint || $address;
+    if ($verifiedPoint) {
+        $query = number_format((float) $lat, 7, '.', '') . ',' . number_format((float) $lon, 7, '.', '');
+    } elseif (!$directions && trim((string) ($task['title'] ?? '')) !== '') {
+        $query = trim((string) $task['title']) . ', ' . $query;
+    }
     $encoded = rawurlencode($query);
+    $google = $directions
+        ? 'https://www.google.com/maps/dir/?api=1&destination=' . $encoded
+        : 'https://www.google.com/maps/search/?api=1&query=' . $encoded;
+    $apple = 'https://maps.apple.com/?' . ($directions ? 'daddr=' : 'q=') . $encoded;
     return [
         'map' => 'https://www.openstreetmap.org/search?query=' . $encoded,
-        'route' => 'https://www.google.com/maps/dir/?api=1&destination=' . $encoded,
+        'route' => $google,
+        'google' => $google,
+        'apple' => $apple,
+        'directions' => $directions,
     ];
 }
-
 function splitWorkshopState(string $siteId): array
 {
     $stateDirectory = splitMediaPath(splitRuntimeRoot(), 'private/state');
