@@ -54,6 +54,15 @@ try {
     require_once $project . '/core/app/split-runtime.php';
     require_once $project . '/core/app/split-website-elements.php';
     require_once $project . '/core/app/split-atlas-chronology.php';
+    // Regression: season dates must not be sorted before earlier exact dates of the same year.
+    $actualDates = ['Sommer 2025', '2025-01-19', 'Herbst 2025', '2025-04-04', '2025-07-12', '', '2025-12-01', 'Frühjahr 2025', '2025-02'];
+    $records = array_map(static fn(string $date): array => ['event_date' => $date, 'title' => 'Test ' . $date, 'content_id' => $date], $actualDates);
+    usort($records, 'splitAtlasEventDateCompare');
+    atlasExpect(array_column($records, 'event_date') === ['2025-01-19', '2025-02', 'Frühjahr 2025', '2025-04-04', 'Sommer 2025', '2025-07-12', 'Herbst 2025', '2025-12-01', ''],
+        'Ereignisdaten innerhalb eines Jahres nicht chronologisch sortiert.');
+    usort($records, static fn(array $a, array $b): int => splitAtlasEventDateCompare($a, $b, true));
+    atlasExpect(array_column($records, 'event_date') === ['2025-12-01', 'Herbst 2025', '2025-07-12', 'Sommer 2025', '2025-04-04', 'Frühjahr 2025', '2025-02', '2025-01-19', ''],
+        'Absteigende Ereignisdaten oder undatierte Einträge fehlerhaft.');
     require_once $project . '/core/app/split-format.php';
     $legacy = splitRenderStructuredBody("#### 1. Einleitung\n\nAbsatz\n\n#### 2. Quellenangaben\n\n##### Vertiefung");
     atlasExpect(str_contains($legacy, '<h2 id="abschnitt-1">1. Einleitung</h2>') && str_contains($legacy, '<h2 id="abschnitt-2">2. Quellenangaben</h2>')

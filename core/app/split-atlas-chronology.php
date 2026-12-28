@@ -3,28 +3,11 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/chronology.php';
 
-/** Unknown or invalid dates always sort last; preserve the original display value. */
+/** Compare the historical event date, not the creation, publication or review date. */
 function splitAtlasEventDateCompare(array $a, array $b, bool $descending = false): int
 {
-    $aDate = $a['event_date'] ?? '';
-    $bDate = $b['event_date'] ?? '';
-    $aYears = \HybridCms\Chronology\eventDateYears($aDate);
-    $bYears = \HybridCms\Chronology\eventDateYears($bDate);
-    if (($aYears === null) !== ($bYears === null)) {
-        return $aYears === null ? 1 : -1;
-    }
-    if ($aYears !== null && $bYears !== null) {
-        $yearOrder = $aYears[0] <=> $bYears[0];
-        if ($yearOrder === 0) {
-            $aDetail = preg_match('/\A[0-9]{4}(-[0-9]{2}){1,2}\z/D', $aDate) ? substr($aDate, 5) : '';
-            $bDetail = preg_match('/\A[0-9]{4}(-[0-9]{2}){1,2}\z/D', $bDate) ? substr($bDate, 5) : '';
-            $yearOrder = strcmp($aDetail, $bDetail);
-        }
-        if ($yearOrder !== 0) {
-            return $descending ? -$yearOrder : $yearOrder;
-        }
-    }
-    return strcasecmp($a['title'], $b['title']) ?: strcmp($a['content_id'], $b['content_id']);
+    return \HybridCms\Chronology\compareEventDates($a['event_date'] ?? '', $b['event_date'] ?? '', $descending ? -1 : 1)
+        ?: strcasecmp($a['title'], $b['title']) ?: strcmp($a['content_id'], $b['content_id']);
 }
 
 function splitAtlasYearParameter(mixed $value): bool
@@ -233,7 +216,7 @@ function splitRenderAtlasChronology(array $pages, ?string $language): void
             . '<label>Von <input type="number" name="von" min="1" max="9999" value="' . h((string) $from) . '"></label>'
             . '<label>Bis <input type="number" name="bis" min="1" max="9999" value="' . h((string) $to) . '"></label>'
             . '<span data-chronicle-period>Ausgewählter Zeitraum: ' . h((string) $from) . ' – ' . h((string) $to) . '</span></div>'
-            . '<small>Ohne zeitliche Einschränkung werden auch Einträge ohne Datierung angezeigt.</small></div>';
+            . '<small>Ungefähre Zeiträume werden nach ihrem Beginn einsortiert; undatierte Einträge stehen am Ende.</small></div>';
     }
     echo '<div class="atlas-chronicle-filters"><label><span>Chronologie durchsuchen</span>'
         . '<input type="search" name="q" maxlength="128" placeholder="Chronologie durchsuchen" value="' . h($filters['q']) . '"></label>'
@@ -250,7 +233,7 @@ function splitRenderAtlasChronology(array $pages, ?string $language): void
     }
     echo '</select></label><label><span>Sortieren nach</span><select name="sort">';
     foreach (['chronology' => 'Ereignisdatum aufsteigend', 'chronology_desc' => 'Ereignisdatum absteigend',
-        'recent' => 'Neueste zuerst', 'oldest' => 'Älteste zuerst', 'title' => 'Titel A–Z'] as $value => $label) {
+        'recent' => 'Veröffentlichung: neueste zuerst', 'oldest' => 'Veröffentlichung: älteste zuerst', 'title' => 'Titel A–Z'] as $value => $label) {
         echo '<option value="' . h($value) . '"' . ($filters['sort'] === $value ? ' selected' : '') . '>' . h($label) . '</option>';
     }
     echo '</select></label><label class="atlas-chronicle-checkbox" title="Nur quellengeprüfte Einträge anzeigen"><input type="checkbox" name="bestaetigt" value="1"'

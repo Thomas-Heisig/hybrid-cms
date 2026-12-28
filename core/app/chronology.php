@@ -197,17 +197,11 @@ function compareEntries(array $a, array $b, string $key, int $direction): int
 {
     $valueA = $a['meta'][$key];
     $valueB = $b['meta'][$key];
+    if ($key === 'event_date') {
+        return compareEventDates($valueA, $valueB, $direction) ?: ($a['item']->id <=> $b['item']->id);
+    }
     if (($valueA === '') !== ($valueB === '')) { return $valueA === '' ? 1 : -1; }
-    $asDate = static function (string $value) use ($key): string {
-        if ($key === 'event_date') {
-            if (validDate($value)) {
-                return match (strlen($value)) {
-                    4 => $value . '-01-01', 7 => $value . '-01', default => $value,
-                };
-            }
-            $years = eventDateYears($value);
-            if ($years !== null) { return sprintf('%04d-01-01', $years[0]); }
-        }
+    $asDate = static function (string $value): string {
         return match (strlen($value)) {
             4 => $value . '-01-01', 7 => $value . '-01', default => $value,
         };
@@ -258,6 +252,36 @@ function eventDateYears(string $value): ?array
         return $start <= $end ? [$start, $end] : null;
     }
     return null;
+}
+
+/** Sort by the beginning of the stated period, without changing its displayed precision. */
+function eventDateSortKey(string $value): ?string
+{
+    $years = eventDateYears($value);
+    if ($years === null) { return null; }
+    if (validDate($value)) {
+        return match (strlen($value)) {
+            4 => $value . '-01-01', 7 => $value . '-01', default => $value,
+        };
+    }
+    $month = match (true) {
+        preg_match('/\AFr\x{00FC}hjahr /ui', $value) === 1 => 3,
+        preg_match('/\ASommer /ui', $value) === 1 => 6,
+        preg_match('/\AHerbst /ui', $value) === 1 => 9,
+        default => 1,
+    };
+    return sprintf('%04d-%02d-01', $years[0], $month);
+}
+
+/** Unknown dates always follow dated events, in both directions. */
+function compareEventDates(string $a, string $b, int $direction = 1): int
+{
+    $aKey = eventDateSortKey($a);
+    $bKey = eventDateSortKey($b);
+    if ($aKey === null || $bKey === null) {
+        return ($aKey === null ? 1 : 0) <=> ($bKey === null ? 1 : 0);
+    }
+    return strcmp($aKey, $bKey) * ($direction < 0 ? -1 : 1);
 }
 
 function eventYearBounds(array $entries): ?array
