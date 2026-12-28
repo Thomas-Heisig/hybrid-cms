@@ -182,6 +182,10 @@ try {
         'csrf' => $loginToken, 'login_name' => 'reviewer', 'password' => 'overview-test-password',
     ]);
     overviewExpect(in_array('Location: admin-review.php', $headers, true), 'Prüfanmeldung führt nicht zur Prüfübersicht.');
+    // Isolated aggregate counts for an old and a current day; no visitor records.
+    $metricsDb=new PDO('sqlite:'.$state.DIRECTORY_SEPARATOR.'page-metrics.sqlite');
+    $metricsDb->exec('CREATE TABLE page_hits(site_id TEXT,day TEXT,content_id TEXT,hits INTEGER,PRIMARY KEY(site_id,day,content_id)) WITHOUT ROWID; PRAGMA user_version=1');
+    $metric=$metricsDb->prepare('INSERT INTO page_hits VALUES(?,?,?,?)');$metric->execute(['overview-test',gmdate('Y-m-d'),$alpha,2]);$metric->execute(['overview-test',gmdate('Y-m-d',time()-15*86400),$alpha,3]);$metric=$metricsDb=null;
     [$body, $headers] = overviewRequest($base . 'admin-dashboard.php', 'overviewadmin');
     overviewExpect(str_contains($headers[0], '200') && str_contains($body, 'Meine Feldaufgaben')
         && str_contains($body, 'Letzte Aktivitäten') && str_contains($body, 'Alpha neu')
@@ -228,6 +232,16 @@ try {
             'Navigationspunkt fehlt oder ist falsch zugeordnet: ' . $label);
     }
     overviewExpect(!str_contains($body, 'Fremder Inhalt') && !str_contains($body, 'Gelöscht'), 'Dashboard überschreitet Inhaltsgrenzen.');
+    overviewExpect(!str_contains($body,'Erhaltene Arbeitsentwürfe')&&!str_contains($body,'Altimport zu prüfen'),'Completed/empty historic migration must not clutter dashboard');
+    overviewExpect(substr_count($body,'<h3>Seitenaufrufe</h3>')===1&&str_contains($body,'Letzte 7 Tage')&&str_contains($body,'Letzte 30 Tage')&&str_contains($body,'Top-Beiträge · 30 Tage'),'Single compact metrics card with both periods');
+    foreach(['index.php?ansicht=alle','admin-content.php?status=draft','admin-content.php?status=scheduled','admin-workflow.php']as $target)overviewExpect(str_contains($body,'class="dashboard-kpi-link" href="'.$target.'"'),'Direct KPI action missing: '.$target);
+    // An apparently resolved snapshot without proof still requires the exact legacy classification.
+    $legacyFixture=new PDO('sqlite:'.$state.DIRECTORY_SEPARATOR.'content.sqlite');$draftId=str_repeat('6',32);
+    $legacyFixture->prepare("INSERT INTO content_working_drafts(site_id,draft_id,legacy_namespace,legacy_source_id,content_id,base_version_id,snapshot_json,updated_at,conflict_marker,resolution_status) VALUES('overview-test',?,'audit-fixture','unproven',?,?,'{}','2025',NULL,'merge-resolved')")->execute([$draftId,$alpha,$alpha]);
+    [$pendingBody]=overviewRequest($base.'admin-dashboard.php','overviewadmin');overviewExpect(str_contains($pendingBody,'Altimport zu prüfen')&&str_contains($pendingBody,'admin-legacy-drafts.php?status=open'),'Unproven legacy snapshot is not reported as open');
+    [$editorPending]=overviewRequest($base.'admin-dashboard.php','overvieweditor');overviewExpect(!str_contains($editorPending,'Altimport zu prüfen'),'Legacy admin card exposed to editor');
+    $legacyFixture->prepare('DELETE FROM content_working_drafts WHERE site_id=? AND draft_id=?')->execute(['overview-test',$draftId]);$legacyFixture=null;
+    [$sevenBody]=overviewRequest($base.'admin-dashboard.php?metrics_days=7','overviewadmin');overviewExpect(str_contains($sevenBody,'Top-Beiträge · 7 Tage'),'Selected metrics timeframe not reflected');
     [$body] = overviewRequest($base . 'admin-dashboard.php', 'overvieweditor');
     overviewExpect(str_contains($body, 'Alpha neu') && !str_contains($body, 'Letzte Aktivitäten')
         && !str_contains($body, 'Meine Feldaufgaben') && !str_contains($body, 'admin-site-portfolio.php')
@@ -489,13 +503,13 @@ try {
     $settings = ['csrf' => 'overview-csrf-token', 'action' => 'preferences',
         'visible' => ['queue', 'status'],
         'position' => ['queue' => '1', 'status' => '2', 'tasks' => '3', 'recent' => '4',
-            'schedule' => '5', 'activity' => '6', 'quick' => '7']];
+            'schedule' => '5', 'activity' => '6', 'quick' => '7', 'metrics' => '8']];
     [, $headers] = overviewRequest($base . 'admin-dashboard.php', 'overviewadmin', $settings);
     overviewExpect(str_contains($headers[0], '303'), 'Dashboard-Einstellungen konnten nicht gespeichert werden.');
     [$body] = overviewRequest($base . 'admin-dashboard.php', 'overviewadminsecond');
     overviewExpect(str_contains($body, 'Freigabe-Queue (1)') && str_contains($body, 'Fassungsstatus')
         && strpos($body, '<h3>Freigabe-Queue') < strpos($body, '<h3>Fassungsstatus')
-        && !str_contains($body, '<h3>Meine Feldaufgaben') && !str_contains($body, '<h3>Letzte Aktivitäten'),
+        && !str_contains($body, '<h3>Meine Feldaufgaben') && !str_contains($body, '<h3>Letzte Aktivitäten') && !str_contains($body,'<h3>Seitenaufrufe'),
         'Dashboard-Einstellungen gelten nicht kontobezogen über Sitzungen hinweg.');
     [$body] = overviewRequest($base . 'admin-dashboard.php', 'overvieweditor');
     overviewExpect(str_contains($body, '<h3>Zuletzt von mir bearbeitet'), 'Dashboard-Einstellungen wirken auf ein anderes Konto.');

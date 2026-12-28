@@ -663,7 +663,7 @@ function splitDashboardCards(string $role): array
 {
     return $role === 'admin'
         ? ['tasks' => 'Meine Feldaufgaben', 'queue' => 'Freigabe-Queue', 'recent' => 'Zuletzt bearbeitet',
-            'schedule' => 'Termine', 'status' => 'Fassungsstatus', 'activity' => 'Aktivität', 'quick' => 'Schnellzugriff']
+            'schedule' => 'Termine', 'status' => 'Fassungsstatus', 'activity' => 'Aktivität', 'quick' => 'Schnellzugriff', 'metrics' => 'Seitenaufrufe']
         : ['queue' => 'Meine Prüfanfragen', 'recent' => 'Zuletzt bearbeitet', 'schedule' => 'Termine',
             'status' => 'Fassungsstatus', 'quick' => 'Schnellzugriff'];
 }

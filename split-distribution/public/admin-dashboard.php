@@ -9,6 +9,13 @@ require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARAT
     . DIRECTORY_SEPARATOR . 'split-editorial-workflow.php';
 require_once dirname(__DIR__) . '/core/app/split-page-metrics.php';
 require_once dirname(__DIR__) . '/core/app/split-rights-requests.php';
+require_once dirname(__DIR__) . '/core/app/split-legacy-drafts.php';
+require_once dirname(__DIR__) . '/core/app/split-audit-log.php';
+function splitDashboardKpi(string $label, string|int $value, string $detail, ?string $href = null): string
+{
+    $inner='<span>'.h($label).'</span><strong>'.h((string)$value).'</strong><small>'.h($detail).'</small>';
+    return $href===null?'<article>'.$inner.'</article>':'<article class="dashboard-kpi-clickable"><a class="dashboard-kpi-link" href="'.h($href).'">'.$inner.'</a></article>';
+}
 
 try {
     splitSecurityHeaders(true);
@@ -91,18 +98,21 @@ try {
     $publicContent = splitDashboardPublicContent($content, $site['site_id']);
     $publicListed = count(array_filter($publicContent, static fn(array $p): bool => !(bool) $p['unlisted']));
     $publicUnlisted = count($publicContent) - $publicListed;
-    $workingDrafts = null;
+    // The historic corpus is evidence of a finished migration, not an ordinary draft backlog.
+    // Count only unresolved entries according to the same evidence classification as the migration screen.
     $pendingDrafts = null;
-    try {
-        $draftQuery = $content->prepare("SELECT COUNT(*) AS total, SUM(CASE WHEN resolution_status = 'pending-review' THEN 1 ELSE 0 END) AS pending FROM content_working_drafts WHERE site_id = :site");
-        $draftQuery->execute(['site' => $site['site_id']]);
-        $draftStats = $draftQuery->fetch();
-        $workingDrafts = (int) $draftStats['total'];
-        $pendingDrafts = (int) $draftStats['pending'];
-    } catch (PDOException $error) {
-        // Older installations can display their remaining figures without inventing draft counts.
+    if ($user['role_key'] === 'admin') {
+        try {
+            $draftQuery = $content->prepare(splitLegacyDraftClassificationSql() . " SELECT COUNT(*) FROM classified WHERE review_group='open'");
+            $draftQuery->execute(['site_id' => $site['site_id']]);
+            $pendingDrafts = (int) $draftQuery->fetchColumn();
+        } catch (PDOException $error) {
+            // Missing historical migration data is not a fabricated work item.
+        }
     }
-    $metrics = $user['role_key'] === 'admin' ? splitDashboardPageMetrics($site['site_id'], $publicContent) : null;
+    $metricsDays = ($_GET['metrics_days'] ?? null) === '7' ? 7 : 30;
+    $metrics = $user['role_key'] === 'admin' && in_array('metrics', $preferences['visible'], true)
+        ? splitDashboardPageMetrics($site['site_id'], $publicContent, $metricsDays) : null;
     $recent = [];
     $scheduled = [];
     $names = [];
@@ -159,7 +169,7 @@ try {
         $query->execute(['site' => $site['site_id'], 'actor' => $user['user_id']]);
         $tasks = $query->fetchAll();
         $query = $cms->prepare(
-            'SELECT e.action, e.created_at, u.display_name FROM cms_audit_events e LEFT JOIN cms_users u '
+            'SELECT e.event_id, e.action, e.created_at, u.display_name FROM cms_audit_events e LEFT JOIN cms_users u '
             . 'ON u.site_id = e.site_id AND u.user_id = e.actor_id WHERE e.site_id = :site '
             . 'ORDER BY e.created_at DESC, e.event_id DESC LIMIT 10'
         );
@@ -185,41 +195,17 @@ try {
     }
     echo '</header>';
     echo '<section class="dashboard-overview" aria-label="Aktuelle Kennzahlen">'
-        . '<article><span>Öffentlich gelistet</span><strong>' . $publicListed . '</strong><small>Aktuell abrufbare Inhalte</small></article>'
-        . '<article><span>Nur Direktlink</span><strong>' . $publicUnlisted . '</strong><small>Nicht gelistete Veröffentlichungen</small></article>'
-        . '<article><span>Erhaltene Arbeitsentwürfe</span><strong>' . ($workingDrafts ?? '-') . '</strong><small>Davon offen: ' . ($pendingDrafts ?? '-') . '</small></article>'
-        . '<article><span>Entwürfe</span><strong>' . $totals['draft'] . '</strong><small>Neueste Fassungen im Entwurf</small></article>'
-        . '<article><span>Geplant</span><strong>' . $totals['scheduled'] . '</strong><small>Nächste Veröffentlichungen</small></article>'
-        . '<article><span>Prüfanfragen</span><strong>' . ($queueCount ?? '–') . '</strong><small>'
-        . ($queueCount === null ? 'Derzeit nicht verfügbar' : 'Offene Entscheidungen') . '</small></article>'
-        . '</section>';
-    echo '<p><small>Stand beim Laden: <time datetime="' . h(gmdate('Y-m-d\TH:i:s\Z')) . '">' . h(gmdate('d.m.Y H:i'))
-        . ' UTC</time> · Direkt aus der aktuellen Datenbank. <a href="admin-dashboard.php">Aktualisieren</a></small></p>';
-    if ($metrics !== null) {
-        echo '<section class="cms-dashboard-card" aria-label="Seitenaufrufe"><h2>Meistgelesene Inhalte</h2>';
-        if ($metrics['status'] === 'ready') {
-            echo '<p>' . (int) $metrics['total'] . ' erfasste Seitenaufrufe in den letzten 30 Kalendertagen (UTC). '
-                . 'Erfassung seit ' . h($metrics['first_day']) . ', zuletzt ' . h($metrics['last_day']) . '.</p>';
-            if ($metrics['top'] === []) {
-                echo '<p>Keine auswertbaren derzeit gelisteten Inhalte in diesem Zeitraum.</p>';
-            } else {
-                echo '<ol class="cms-dashboard-items">';
-                foreach ($metrics['top'] as $item) {
-                    echo '<li><a href="index.php?seite=' . rawurlencode($item['slug']) . '">' . h($item['title']) . '</a> '
-                        . '<small>' . h(splitContentTypeLabel($item['role_key'])) . ' · ' . (int) $item['hits'] . ' Aufrufe</small></li>';
-                }
-                echo '</ol>';
-            }
-        } else {
-            echo '<p>' . h(match ($metrics['status']) {
-                'disabled' => 'Die lokale Erfassung ist deaktiviert.',
-                'empty' => 'Noch keine Aufrufe erfasst. Die Zählung beginnt mit dem nächsten erfolgreichen öffentlichen Inhaltsaufruf.',
-                default => 'Statistik derzeit nicht verfügbar.',
-            }) . '</p>';
-        }
-        echo '<p><small>Lokale, datensparsame Zählung erfolgreicher Inhaltsaufrufe (inklusive wiederholter Aufrufe und möglicher Bots). '
-            . 'Keine Besucherprofile, IP-Adressen oder Cookies; keine rückwirkend geschätzten Daten.</small></p></section>';
+        . splitDashboardKpi('Öffentlich gelistet', $publicListed,
+            'Öffentliche Übersicht öffnen' . ($publicUnlisted > 0 ? ' · zusätzlich ' . $publicUnlisted . ' nur Direktlink' : ''), 'index.php?ansicht=alle')
+        . splitDashboardKpi('Entwürfe', $totals['draft'], 'Offene Fassungen anzeigen', $user['role_key'] !== 'reviewer' ? 'admin-content.php?status=draft' : null)
+        . splitDashboardKpi('Geplant', $totals['scheduled'], 'Fassungen mit Termin', $user['role_key'] !== 'reviewer' ? 'admin-content.php?status=scheduled' : null)
+        . splitDashboardKpi('Prüfanfragen', $queueCount ?? '–', $queueCount === null ? 'Derzeit nicht verfügbar' : 'Offene Entscheidungen prüfen',
+            $queueCount === null ? null : ($user['role_key'] === 'reviewer' ? 'admin-review.php' : 'admin-workflow.php'));
+    if ($pendingDrafts !== null && $pendingDrafts > 0) {
+        echo splitDashboardKpi('Altimport zu prüfen', $pendingDrafts, 'Offene Altentwürfe klären', 'admin-legacy-drafts.php?status=open');
     }
+    echo '</section><p><small>Stand beim Laden: <time datetime="' . h(gmdate('Y-m-d\TH:i:s\Z')) . '">' . h(gmdate('d.m.Y H:i'))
+        . ' UTC</time> · Direkt aus der aktuellen Datenbank. <a href="admin-dashboard.php">Aktualisieren</a></small></p>';
     if (($_GET['preferences'] ?? null) === 'saved') {
         echo '<p role="status">Dashboard-Einstellungen gespeichert.</p>';
     }
@@ -324,6 +310,9 @@ try {
         echo ' · <a href="admin.php">Zur Redaktion</a> · <a href="admin-media.php">Medienkatalog öffnen</a>'
             . ' · <a href="admin-media.php?alt=missing">Medien ohne Alternativtext prüfen</a>';
     }
+    if ($user['role_key'] === 'admin') {
+        echo ' · <a href="admin-mail-inbox.php">E-Mail-Eingang öffnen</a>';
+    }
     echo '</p></article>';
     $cards['quick'] = ob_get_clean();
     if ($user['role_key'] !== 'reviewer') {
@@ -368,13 +357,44 @@ try {
             echo '<ul class="cms-dashboard-items">';
             foreach ($events as $event) {
                 echo '<li>' . h($event['display_name'] ?? 'System / unbekannt') . ' · '
-                    . h($event['action']) . ' · ' . splitOverviewTime($event['created_at']) . '</li>';
+                    . '<a href="admin-audit.php?event=' . rawurlencode($event['event_id']) . '">' . h(splitAuditActionLabel($event['action'])) . '</a> · ' . splitOverviewTime($event['created_at']) . '</li>';
             }
             echo '</ul>';
         }
         echo '<p><a href="admin-audit.php">Auditprotokoll öffnen</a></p>';
         echo '</article>';
         $cards['activity'] = ob_get_clean();
+    }
+    if ($metrics !== null) {
+        ob_start();
+        echo '<article class="cms-dashboard-card" aria-label="Seitenaufrufe"><h3>Seitenaufrufe</h3>';
+        if ($metrics['status'] === 'ready') {
+            echo '<div class="cms-dashboard-metrics-summary" aria-label="Zeitraum der Rangliste">';
+            foreach ([7,30] as $days) {
+                echo '<a href="admin-dashboard.php?metrics_days=' . $days . '"' . ($metricsDays === $days ? ' aria-current="page"' : '')
+                    . '><span>Letzte ' . $days . ' Tage</span><strong>' . (int)$metrics['periods'][$days] . '</strong><small>Aufrufe</small></a>';
+            }
+            echo '</div><h4>Top-Beiträge · ' . $metricsDays . ' Tage</h4>';
+            if ($metrics['top_posts'] === []) {
+                echo '<p>Keine erfassten Aufrufe aktuell gelisteter Beiträge in diesem Zeitraum.</p>';
+            } else {
+                echo '<ol class="cms-dashboard-items cms-dashboard-metrics-top">';
+                foreach ($metrics['top_posts'] as $item) {
+                    echo '<li><a href="index.php?seite=' . rawurlencode($item['slug']) . '">' . h($item['title']) . '</a><strong>' . (int)$item['hits'] . '</strong></li>';
+                }
+                echo '</ol>';
+            }
+            echo '<p><small>Erfassung seit ' . h($metrics['first_day']) . ', zuletzt ' . h($metrics['last_day']) . ' (UTC). '
+                . 'Zeitfenster können bei neuer Erfassung noch unvollständig sein.</small></p>';
+        } else {
+            echo '<p>' . h(match ($metrics['status']) {
+                'disabled' => 'Die lokale Erfassung ist deaktiviert.',
+                'empty' => 'Noch keine Seitenaufrufe erfasst.',
+                default => 'Statistik derzeit nicht verfügbar.',
+            }) . '</p>';
+        }
+        echo '<p><small>Aggregierte Inhaltsaufrufe, keine Besucherprofile, IP-Adressen oder Cookies; wiederholte Aufrufe und Bots können enthalten sein. Keine rückwirkenden Schätzungen.</small></p></article>';
+        $cards['metrics'] = ob_get_clean();
     }
     echo '<div class="cms-tab-container" data-cms-tabs="Dashboard">'
         . '<section data-cms-tab="Arbeitsvorrat" data-cms-tab-active><h2>Arbeitsvorrat</h2>'

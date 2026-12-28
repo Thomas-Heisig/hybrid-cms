@@ -834,6 +834,19 @@ html[data-media-dialog="available"] .cms-media-items [data-media-details] { disp
 .dashboard-overview span { color: var(--color-text-muted); font-size: 13px; font-weight: 650; }
 .dashboard-overview strong { font-size: 1.65rem; line-height: 1.15; letter-spacing: -.02em; }
 .dashboard-overview small { color: var(--color-text-muted); font-size: 12px; }
+.dashboard-overview article.dashboard-kpi-clickable { padding: 0; }
+.dashboard-kpi-link { display: grid; gap: .15rem; min-width: 0; height: 100%; padding: 1rem; border-radius: 8px; color: var(--color-text); text-decoration: none; }
+.dashboard-kpi-link:hover { background: var(--color-surface-soft); }
+.dashboard-kpi-link:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+.dashboard-kpi-link:hover small { text-decoration: underline; }
+.cms-dashboard-metrics-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin-bottom: .85rem; }
+.cms-dashboard-metrics-summary > a { display: grid; gap: .12rem; min-width: 0; padding: .65rem; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-surface); color: var(--color-text); text-decoration: none; }
+.cms-dashboard-metrics-summary > a[aria-current="page"] { border: 2px solid currentColor; padding: calc(.65rem - 1px); }
+.cms-dashboard-metrics-summary > a > strong { font-size: 1.4rem; line-height: 1.2; }
+.cms-dashboard-metrics-summary span, .cms-dashboard-metrics-summary small { color: var(--color-text-muted); font-size: .8rem; }
+.cms-dashboard-metrics-top li { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; }
+.cms-dashboard-metrics-top li a { min-width: 0; overflow-wrap: anywhere; }
+.cms-dashboard-metrics-top li strong { flex: 0 0 auto; }
 .cms-main .cms-dashboard-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
 .cms-main .cms-dashboard-card { height: 100%; padding: 1.1rem; border-radius: 8px; box-shadow: 0 1px 2px rgb(15 23 42 / 4%); }
 .cms-main .cms-dashboard-card h3 { display: flex; align-items: center; min-height: 1.8rem; padding-bottom: .65rem; margin: 0 0 .75rem; border-bottom: 1px solid var(--color-border); }

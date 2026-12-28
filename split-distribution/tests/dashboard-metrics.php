@@ -68,6 +68,17 @@ try {
     metricsAssert(splitDashboardPageMetrics('a',$published)['status'] === 'disabled','Explicit opt out');
     putenv('CMS_PAGE_METRICS_DISABLE');
     metricsAssert(splitDashboardPageMetrics('a',$published)['total'] === 2,'No hits on failed writes or opt out');
+    // Distinct date windows and a compact ranking of currently listed posts only.
+    $e=str_repeat('e',32);$f=str_repeat('f',32);$published[]=['content_id'=>$e,'title'=>'Public page','slug'=>'public-page','role_key'=>'page','unlisted'=>false];
+    $published[]=['content_id'=>$f,'title'=>'Older article','slug'=>'older-article','role_key'=>'post','unlisted'=>false];
+    $statsDb=splitPageMetricsDatabase(false);$ins=$statsDb->prepare('INSERT INTO page_hits(site_id,day,content_id,hits) VALUES(?,?,?,?)');
+    foreach([[$e,gmdate('Y-m-d'),5],[$f,gmdate('Y-m-d',time()-15*86400),7],[$b,gmdate('Y-m-d'),4],[$d,gmdate('Y-m-d'),3],[$a,gmdate('Y-m-d',time()+86400),999],[$a,gmdate('Y-m-d',time()-40*86400),100]] as [$id,$day,$hits])$ins->execute(['a',$day,$id,$hits]);
+    $report7=splitDashboardPageMetrics('a',$published,7);$report30=splitDashboardPageMetrics('a',$published,30);
+    metricsAssert($report7['periods']===[7=>14,30=>21]&&$report7['total']===14&&$report30['total']===21,'Actual distinct 7/30 day counts; future and old days excluded');
+    metricsAssert(array_column($report7['top_posts'],'content_id')===[$a]&&array_column($report30['top_posts'],'content_id')===[$f,$a],'Top posts use selected period, no pages/unlisted/deleted records');
+    metricsAssert(array_column($report7['top'],'content_id')===[$e,$a]&&array_column($report30['top'],'content_id')===[$f,$e,$a],'Generic ranked entries still supported');
+    metricsAssert($report30['first_day']===gmdate('Y-m-d',time()-40*86400)&&$report30['last_day']===gmdate('Y-m-d'),'Coverage dates actual and no future date');
+    $ins=$statsDb=null;
     echo "Dashboard metrics: passed\n";
 } finally {
     putenv('CMS_PAGE_METRICS_DISABLE');

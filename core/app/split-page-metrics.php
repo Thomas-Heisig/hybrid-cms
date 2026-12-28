@@ -78,8 +78,11 @@ SQL);
     return $query->fetchAll(PDO::FETCH_ASSOC);
 }
 
-function splitDashboardPageMetrics(string $siteId, array $published): array
+function splitDashboardPageMetrics(string $siteId, array $published, int $days = 30): array
 {
+    if (!in_array($days, [7, 30], true)) {
+        throw new InvalidArgumentException('Ungültiger Statistikzeitraum.');
+    }
     if (getenv('CMS_PAGE_METRICS_DISABLE') === '1') {
         return ['status' => 'disabled'];
     }
@@ -88,27 +91,43 @@ function splitDashboardPageMetrics(string $siteId, array $published): array
         if ($db === null) {
             return ['status' => 'empty'];
         }
-        $query = $db->prepare('SELECT MIN(day) AS first_day, MAX(day) AS last_day FROM page_hits WHERE site_id = :site');
-        $query->execute(['site' => $siteId]);
+        $today = gmdate('Y-m-d');
+        $query = $db->prepare('SELECT MIN(day) AS first_day, MAX(day) AS last_day FROM page_hits WHERE site_id = :site AND day <= :today');
+        $query->execute(['site' => $siteId, 'today' => $today]);
         $dates = $query->fetch();
         if ($dates['first_day'] === null) {
             return ['status' => 'empty'];
         }
-        $since = gmdate('Y-m-d', time() - 29 * 86400);
-        $query = $db->prepare('SELECT content_id, SUM(hits) AS hits FROM page_hits WHERE site_id = :site '
-            . 'AND day >= :since GROUP BY content_id ORDER BY hits DESC, content_id');
-        $query->execute(['site' => $siteId, 'since' => $since]);
+        $since7 = gmdate('Y-m-d', time() - 6 * 86400);
+        $since30 = gmdate('Y-m-d', time() - 29 * 86400);
+        // Both totals and the selected ranking come from the same bounded 30-day aggregate query.
+        $selectedColumn = $days === 7 ? 'hits7' : 'hits30';
+        $query = $db->prepare('SELECT content_id, SUM(CASE WHEN day >= :since7 THEN hits ELSE 0 END) AS hits7, '
+            . 'SUM(hits) AS hits30 FROM page_hits WHERE site_id = :site AND day >= :since30 AND day <= :today '
+            . 'GROUP BY content_id ORDER BY ' . $selectedColumn . ' DESC, content_id');
+        $query->execute(['site' => $siteId, 'since7' => $since7, 'since30' => $since30, 'today' => $today]);
         $items = array_column(array_filter($published, static fn(array $p): bool => !(bool) $p['unlisted']), null, 'content_id');
-        $total = 0;
+        $periods = [7 => 0, 30 => 0];
         $top = [];
+        $topPosts = [];
         foreach ($query as $row) {
-            $total += (int) $row['hits'];
-            if (count($top) < 10 && isset($items[$row['content_id']])) {
-                $top[] = $items[$row['content_id']] + ['hits' => (int) $row['hits']];
+            $periods[7] += (int) $row['hits7'];
+            $periods[30] += (int) $row['hits30'];
+            $hits = (int) $row[$selectedColumn];
+            if ($hits < 1 || !isset($items[$row['content_id']])) {
+                continue;
+            }
+            $item = $items[$row['content_id']] + ['hits' => $hits];
+            if (count($top) < 10) {
+                $top[] = $item;
+            }
+            if ($item['role_key'] === 'post' && count($topPosts) < 5) {
+                $topPosts[] = $item;
             }
         }
         return ['status' => 'ready', 'first_day' => $dates['first_day'], 'last_day' => $dates['last_day'],
-            'since' => $since, 'total' => $total, 'top' => $top];
+            'since' => $days === 7 ? $since7 : $since30, 'days' => $days, 'total' => $periods[$days],
+            'periods' => $periods, 'top' => $top, 'top_posts' => $topPosts];
     } catch (Throwable $error) {
         return ['status' => 'unavailable'];
     }
