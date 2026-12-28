@@ -26,6 +26,18 @@ try {
     file_put_contents($root.'/content-data/site-resources/templates/page.html',$template.'tampered');
     compatReject(fn()=>splitCompatibilityRender($record,$page),'tampered template accepted');
     compatExpect(str_contains(splitCompatibilityEditorHtml(str_repeat('a',32)),'data-compatibility-editor')&&splitCompatibilityEditorHtml(str_repeat('b',32))==='','editor scoped to mapped content');
+    $document=splitCompatibilityDocument('<!doctype html><html><body><main><h1>Fixture</h1><h2>Section title</h2><p>Existing text</p><form><input id="calculator" value="10"></form><a href="https://example.invalid/">Actual source</a><a href="index.html#section">Local</a><a href="https://example.invalid/index.html">External</a></main></body></html>');
+    $main=$document->getElementsByTagName('main')->item(0);
+    splitCompatibilityLayout($main,['type'=>'uebersicht','intro'=>'<script>Unsafe</script>','search'=>false,'letters'=>false,'abbreviations'=>false]);
+    $out=(string)$document->saveHTML();
+    compatExpect(str_contains($out,'data-content-layout="uebersicht"')&&str_contains($out,'href="#compat-heading-1"')&&str_contains($out,'&lt;script&gt;Unsafe&lt;/script&gt;')&&str_contains($out,'id="calculator"')&&str_contains($out,'Existing text'),'overview keeps safe content and controls');
+    splitCompatibilityPreviewLinks($document,['pages'=>['index.html'=>$record]],['query'=>'theme_preview=fixture&signature=synthetic']);
+    $out=(string)$document->saveHTML();
+    compatExpect(str_contains($out,'index.html?theme_preview=fixture&amp;signature=synthetic#section')&&str_contains($out,'href="https://example.invalid/index.html"'),'preview signature limited to mapped local routes');
+    $document=splitCompatibilityDocument('<!doctype html><html><body><main><h2>References</h2><a href="https://example.invalid/source">Example source</a></main></body></html>');
+    splitCompatibilityLayout($document->getElementsByTagName('main')->item(0),['type'=>'bibliografie','intro'=>'','search'=>true,'letters'=>true,'abbreviations'=>true]);
+    $out=(string)$document->saveHTML();
+    compatExpect(str_contains($out,'data-content-bibliography')&&str_contains($out,'data-bibliography-entry')&&str_contains($out,'data-bibliography-search')&&str_contains($out,'Example source'),'bibliography based on genuine source links');
     echo "Compatibility presentation: operator pin, canonical fields, unsafe context and URL refusal, escaped output and scoped editor passed.\n";
 }finally{
     // Remove only this self-created synthetic fixture.
