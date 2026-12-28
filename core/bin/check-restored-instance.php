@@ -103,6 +103,8 @@ try {
         'contact.sqlite' => [1],
         'workshop-inbox.sqlite' => [1],
         'page-metrics.sqlite' => [1],
+        'mail-inbox.sqlite' => [1, 2],
+        'mail-outbox.sqlite' => [0],
     ];
     $checked = [];
     $optionalMissing = [];

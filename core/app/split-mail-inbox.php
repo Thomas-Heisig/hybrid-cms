@@ -1,10 +1,14 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/split-mail-provider.php';
+if(is_file(__DIR__.'/split-mail-mime.php'))require_once __DIR__.'/split-mail-mime.php';
 
 const SPLIT_INCOMING_LIMIT = 10;
 const SPLIT_INCOMING_UID_WINDOW = 100;
 const SPLIT_INCOMING_BODY_BYTES = 131072;
 const SPLIT_INCOMING_TEXT_BYTES = 32768;
+const SPLIT_INCOMING_FULL_BODY_BYTES = 1048576;
+const SPLIT_INCOMING_FULL_TEXT_BYTES = 500000;
 const SPLIT_INCOMING_MAX_ROWS = 10000;
 
 function splitIncomingConfig(string $root,string $siteId): ?array
@@ -13,13 +17,17 @@ function splitIncomingConfig(string $root,string $siteId): ?array
         if(!file_exists($path)&&!is_link($path)) continue;
         if(is_link($path)||!is_file($path)||!is_readable($path)||filesize($path)>4096)throw new RuntimeException('Postfachkonfiguration nicht verfügbar.');
         $data=json_decode((string)file_get_contents($path,false,null,0,4097),true,8,JSON_THROW_ON_ERROR);
-        if(!is_array($data)||($data['site_id']??null)!==$siteId||($data['port']??null)!==993||($data['mailbox']??null)!=='INBOX'
-            ||!is_string($data['host']??null)||strlen($data['host'])>253||!preg_match('/\A[a-z0-9](?:[a-z0-9.-]*[a-z0-9])\z/D',$data['host'])
-            ||!str_contains($data['host'],'.')||filter_var($data['host'],FILTER_VALIDATE_IP)!==false
-            ||!is_string($data['username']??null)||strlen($data['username'])>254||filter_var($data['username'],FILTER_VALIDATE_EMAIL)===false)throw new RuntimeException('Postfachkonfiguration ungültig.');
-        return ['site_id'=>$siteId,'host'=>$data['host'],'port'=>993,'mailbox'=>'INBOX','username'=>$data['username']];
+        if(!is_array($data)||($data['site_id']??null)!==$siteId||($data['port']??null)!==993||($data['mailbox']??null)!=='INBOX')throw new RuntimeException('Postfachkonfiguration ungültig.');
+        return ['site_id'=>$siteId,'host'=>splitMailProviderHost($data['host']??null),'port'=>993,'mailbox'=>'INBOX','username'=>splitMailProviderUser($data['username']??null)];
     }
     return null;
+}
+function splitIncomingSaveConfig(string $root,string $siteId,string $host,string $username,int $port=993):array
+{
+    if($port!==993||!preg_match('/\A[a-z0-9][a-z0-9._-]{0,62}\z/D',$siteId))throw new InvalidArgumentException('IMAP benötigt TLS auf Port 993.');
+    $state=$root.'/private/state';if(!is_dir($state)||is_link($state))throw new RuntimeException('Privater Konfigurationsbereich nicht verfügbar.');
+    $config=['site_id'=>$siteId,'host'=>splitMailProviderHost($host),'port'=>$port,'mailbox'=>'INBOX','username'=>splitMailProviderUser($username)];
+    splitIncomingAtomicSecret($state.'/mail-incoming-config.json',json_encode($config,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE));return $config;
 }
 function splitIncomingSecureRequest(array $server): bool
 {
@@ -92,12 +100,8 @@ final class SplitReadOnlyImap
     public function __construct(private $stream){}
     public static function connect(array $config,string $password):self
     {
-        if(!extension_loaded('openssl'))throw new RuntimeException('TLS nicht verfügbar.');
-        $context=stream_context_create(['ssl'=>['verify_peer'=>true,'verify_peer_name'=>true,'peer_name'=>$config['host'],'allow_self_signed'=>false,'SNI_enabled'=>true,
-            'crypto_method'=>STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT|(defined('STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT')?STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT:0)]]);
-        $stream=@stream_socket_client('tls://'.$config['host'].':993',$errno,$error,5,STREAM_CLIENT_CONNECT,$context);
-        if($stream===false)throw new RuntimeException('TLS-Verbindung zum Postfach fehlgeschlagen.');
-        stream_set_timeout($stream,5);$client=new self($stream);
+        if(($config['port']??null)!==993)throw new RuntimeException('IMAP-Port nicht unterstützt.');
+        $stream=splitMailProviderConnect($config['host'],993,true);$client=new self($stream);
         try{$greeting=$client->line();if(!str_starts_with($greeting,'* OK'))throw new RuntimeException('Postfachbegrüßung ungültig.');
             $client->command('LOGIN '.self::quote($config['username']).' '.self::quote($password));return $client;
         }catch(Throwable $error){$client->close();throw new RuntimeException('Anmeldung am Postfach fehlgeschlagen. TLS, Zugangsdaten und Mailserver prüfen.');}
@@ -137,18 +141,38 @@ final class SplitReadOnlyImap
         if($uid<1)throw new RuntimeException('UID ungültig.');$response=$this->command('UID FETCH '.$uid.' (UID '.$section.')',$limit);
         if(!preg_match('/\bUID '.preg_quote((string)$uid,'/').'(?:\D|\z)/D',$response['text'])||!str_contains($response['text'],'FETCH'))throw new RuntimeException('UID-Antwort stimmt nicht überein.');return $response;
     }
-    public function message(int $uid):array
+    private function structure(int $uid):array
     {
-        $header=$this->fetch($uid,'BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID)]<0.16384>',32768);
+        return splitIncomingParseStructure($this->fetch($uid,'BODYSTRUCTURE',65536)['text']);
+    }
+    private function partBytes(int $uid,string $section,int $size,int $limit):string
+    {
+        if(!preg_match('/\A[1-9][0-9]*(?:\.[1-9][0-9]*){0,19}\z/D',$section)||$size<0||$size>$limit)throw new RuntimeException('MIME-Teil ungültig oder zu groß.');
+        if($size===0)return '';
+        $data=$this->fetch($uid,'BODY.PEEK['.$section.']<0.'.$size.'>',$size+16384);
+        if(count($data['literals'])!==1||strlen($data['literals'][0])!==$size||!str_contains(strtoupper($data['text']),'BODY['.$section.']<0>'))throw new RuntimeException('MIME-Teil nicht vollständig zugeordnet.');
+        return $data['literals'][0];
+    }
+    public function message(int $uid,bool $full=false):array
+    {
+        $header=$this->fetch($uid,'BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID TO CC REPLY-TO IN-REPLY-TO REFERENCES)]<0.16384>',32768);
         if(count($header['literals'])!==1||strlen($header['literals'][0])>16384||!str_contains(strtoupper($header['text']),'BODY[HEADER.FIELDS'))throw new RuntimeException('Kopfzeile nicht eindeutig zugeordnet.');
-        $headers=splitIncomingHeaders($header['literals'][0]);
-        $structure=$this->fetch($uid,'BODYSTRUCTURE',65536);$part=splitIncomingPlainPart(splitIncomingParseStructure($structure['text']));
+        $headers=splitIncomingHeaders($header['literals'][0]);$structure=$this->structure($uid);
+        $wireLimit=$full?SPLIT_INCOMING_FULL_BODY_BYTES:SPLIT_INCOMING_BODY_BYTES;$textLimit=$full?SPLIT_INCOMING_FULL_TEXT_BYTES:SPLIT_INCOMING_TEXT_BYTES;
+        $part=splitIncomingTextPartType($structure,'PLAIN','',$wireLimit);if($part===null&&function_exists('splitMailMimeHtmlText'))$part=splitIncomingTextPartType($structure,'HTML','',$wireLimit);
         $body='';$bodyStatus='not_available';
-        if($part!==null&&$part['size']===0){$bodyStatus='plain';}
-        elseif($part!==null){$data=$this->fetch($uid,'BODY.PEEK['.$part['section'].']<0.'.SPLIT_INCOMING_BODY_BYTES.'>',SPLIT_INCOMING_BODY_BYTES+16384);
-            if(count($data['literals'])!==1||strlen($data['literals'][0])!==$part['size']||!str_contains(strtoupper($data['text']),'BODY['.$part['section'].']<0>'))throw new RuntimeException('Textteil nicht vollständig zugeordnet.');
-            $body=splitIncomingDecodeText($data['literals'][0],$part['encoding'],$part['charset']);$bodyStatus=strlen($body)>=SPLIT_INCOMING_TEXT_BYTES-4?'truncated':'plain';}
-        return $headers+['body'=>$body,'body_status'=>$bodyStatus];
+        if($part!==null){$body=splitIncomingDecodeText($this->partBytes($uid,$part['section'],$part['size'],$wireLimit),$part['encoding'],$part['charset'],($part['format']??'PLAIN')==='HTML',$textLimit);
+            $bodyStatus=strlen($body)>=$textLimit-4?'truncated':'plain';}
+        return $headers+['body'=>$body,'body_status'=>$bodyStatus,'body_limit'=>$textLimit,'attachments'=>splitIncomingAttachments($structure)];
+    }
+    public function attachment(int $uid,string $partId):array
+    {
+        $structure=$this->structure($uid);$parts=splitIncomingAttachments($structure,true);$selected=null;
+        foreach($parts as $part)if(hash_equals($part['part_id'],$partId)){$selected=$part;break;}
+        if($selected===null||$selected['byte_size']>14700000||!function_exists('splitMailMimeDecode'))throw new RuntimeException('Anhang nicht verfügbar oder zu groß.');
+        $raw=$this->partBytes($uid,$selected['part_id'],$selected['byte_size'],14700000);
+        $bytes=splitMailMimeDecode($raw,$selected['encoding'],10485760);
+        return ['filename'=>$selected['filename'],'mime_type'=>$selected['mime_type'],'bytes'=>$bytes,'byte_size'=>strlen($bytes)];
     }
     public function close():void{if(is_resource($this->stream))fclose($this->stream);}
 }
@@ -156,13 +180,15 @@ final class SplitReadOnlyImap
 function splitIncomingHeaders(string $header):array
 {
     $unfolded=preg_replace('/\r?\n[\t ]+/',' ',$header)??'';$values=[];
-    foreach(preg_split('/\r?\n/',$unfolded)?:[] as $line){if(preg_match('/\A(From|Subject|Date|Message-ID):\s*(.*)\z/i',$line,$m)&&!isset($values[strtolower($m[1])]))$values[strtolower($m[1])]=$m[2];}
+    foreach(preg_split('/\r?\n/',$unfolded)?:[] as $line){if(preg_match('/\A(From|Subject|Date|Message-ID|To|Cc|Reply-To|In-Reply-To|References):\s*(.*)\z/i',$line,$m)&&!isset($values[strtolower($m[1])]))$values[strtolower($m[1])]=$m[2];}
     $decode=static function(string $value,int $limit):string{
         $decoded=@iconv_mime_decode(substr($value,0,8192),ICONV_MIME_DECODE_CONTINUE_ON_ERROR,'UTF-8');
         if(!is_string($decoded))$decoded=$value;return splitIncomingCleanText($decoded,$limit,false);
     };
     return ['sender'=>$decode($values['from']??'',500),'subject'=>$decode($values['subject']??'',500),
-        'sent_date'=>$decode($values['date']??'',200),'message_id'=>$decode($values['message-id']??'',500)];
+        'sent_date'=>$decode($values['date']??'',200),'message_id'=>$decode($values['message-id']??'',500),
+        'to_header'=>$decode($values['to']??'',1000),'cc_header'=>$decode($values['cc']??'',1000),'reply_to'=>$decode($values['reply-to']??'',500),
+        'in_reply_to'=>$decode($values['in-reply-to']??'',500),'references_header'=>$decode($values['references']??'',2000)];
 }
 function splitIncomingCleanText(string $value,int $limit,bool $multiline=true):string
 {
@@ -186,7 +212,8 @@ function splitIncomingParseStructure(string $text):array
     };
     $result=$parse(0);if(!is_array($result))throw new RuntimeException('MIME-Struktur ungültig.');return $result;
 }
-function splitIncomingPlainPart(array $structure,string $section=''):?array
+function splitIncomingPlainPart(array $structure,string $section=''):?array{return splitIncomingTextPartType($structure,'PLAIN',$section);}
+function splitIncomingTextPartType(array $structure,string $format,string $section='',int $maxBytes=SPLIT_INCOMING_BODY_BYTES):?array
 {
     if($structure===[])return null;
     if(is_array($structure[0])){
@@ -195,29 +222,55 @@ function splitIncomingPlainPart(array $structure,string $section=''):?array
         $extensionIndex=count($children)+1;
         $params=$structure[$extensionIndex]??[];$disp=$structure[$extensionIndex+1]??null;
         if(splitIncomingAttachment($params,$disp))return null;
-        foreach($children as $index=>$child){$part=splitIncomingPlainPart($child,($section===''?'':$section.'.').($index+1));if($part!==null)return $part;}
+        foreach($children as $index=>$child){$part=splitIncomingTextPartType($child,$format,($section===''?'':$section.'.').($index+1),$maxBytes);if($part!==null)return $part;}
         return null;
     }
-    if(strtoupper((string)($structure[0]??''))!=='TEXT'||strtoupper((string)($structure[1]??''))!=='PLAIN')return null;
+    if(strtoupper((string)($structure[0]??''))!=='TEXT'||strtoupper((string)($structure[1]??''))!==$format)return null;
     $params=$structure[2]??[];if(splitIncomingAttachment($params,$structure[9]??null))return null;
-    $size=$structure[6]??null;if(!is_string($size)||!ctype_digit($size)||(int)$size>SPLIT_INCOMING_BODY_BYTES)return null;
+    $size=$structure[6]??null;if(!is_string($size)||!ctype_digit($size)||(int)$size>$maxBytes)return null;
     $charset='UTF-8';if(is_array($params))for($i=0;$i+1<count($params);$i+=2)if(strtoupper((string)$params[$i])==='CHARSET'&&is_string($params[$i+1]))$charset=$params[$i+1];
     $encoding=strtoupper((string)($structure[5]??''));if(!in_array($encoding,['7BIT','8BIT','BINARY','BASE64','QUOTED-PRINTABLE'],true))return null;
-    return ['section'=>$section===''?'1':$section,'size'=>(int)$size,'encoding'=>$encoding,'charset'=>$charset];
+    return ['section'=>$section===''?'1':$section,'size'=>(int)$size,'encoding'=>$encoding,'charset'=>$charset,'format'=>$format];
 }
 function splitIncomingAttachment(mixed $params,mixed $disposition):bool
 {
     if(is_array($disposition)&&in_array(strtoupper((string)($disposition[0]??'')),['ATTACHMENT'],true))return true;
-    if(is_array($params))for($i=0;$i<count($params);$i+=2)if(in_array(strtoupper((string)$params[$i]),['NAME','FILENAME'],true))return true;
+    if(is_array($params))for($i=0;$i<count($params);$i+=2)if(preg_match('/\A(?:NAME|FILENAME)(?:\*[^\r\n]*)?\z/D',strtoupper((string)$params[$i]))===1)return true;
     return is_array($disposition)&&is_array($disposition[1]??null)&&splitIncomingAttachment($disposition[1],null);
 }
-function splitIncomingDecodeText(string $bytes,string $encoding,string $charset):string
+function splitIncomingParameterMap(mixed $params):array
+{
+    $result=[];if(is_array($params))for($i=0;$i+1<count($params);$i+=2)if(is_string($params[$i])&&is_string($params[$i+1]))$result[strtolower($params[$i])]=$params[$i+1];return $result;
+}
+function splitIncomingAttachments(array $structure,bool $includeEncoding=false,string $section=''):array
+{
+    if($structure===[])return [];
+    if(is_array($structure[0])){$children=[];foreach($structure as $value){if(is_array($value))$children[]=$value;else break;}
+        $parts=[];foreach($children as $index=>$child){$parts=array_merge($parts,splitIncomingAttachments($child,$includeEncoding,($section===''?'':$section.'.').($index+1)));if(count($parts)>128)throw new RuntimeException('Zu viele MIME-Anhänge.');}return $parts;}
+    $type=strtoupper((string)($structure[0]??''));$subtype=strtoupper((string)($structure[1]??''));$params=splitIncomingParameterMap($structure[2]??[]);
+    $dispIndex=$type==='TEXT'?9:($type==='MESSAGE'&&$subtype==='RFC822'?11:8);$disp=$structure[$dispIndex]??null;$disposition=is_array($disp)?strtolower((string)($disp[0]??'')):'';
+    $dispParams=splitIncomingParameterMap(is_array($disp)?($disp[1]??[]):[]);
+    $name=function_exists('splitMailMimeParam')?splitMailMimeParam($dispParams,'filename'):($dispParams['filename']??'');
+    if($name==='')$name=function_exists('splitMailMimeParam')?splitMailMimeParam($params,'name'):($params['name']??'');
+    if($disposition!=='attachment'&&$name===''&&$type!=='MESSAGE')return [];
+    $size=$structure[6]??null;if(!is_string($size)||!ctype_digit($size)||strlen($size)>10)return [];
+    $encoding=strtoupper((string)($structure[5]??''));if(!in_array($encoding,['7BIT','8BIT','BINARY','BASE64','QUOTED-PRINTABLE'],true))return [];
+    $id=$section===''?'1':$section;
+    if($name==='')$name=$type==='MESSAGE'?'nachricht.eml':'anhang-'.$id;
+    if(function_exists('splitMailMimeHeaderText'))$name=splitMailMimeHeaderText($name);
+    $name=splitIncomingCleanText(preg_replace('~[\\\\/<>:"|?*]~u','_',$name)??'',180,false);$name=trim($name,'. ');if($name==='')$name='anhang-'.$id;
+    $mime=strtolower($type.'/'.$subtype);if(!preg_match('~\A[a-z0-9][a-z0-9.+-]*/[a-z0-9][a-z0-9.+-]*\z~D',$mime))$mime='application/octet-stream';
+    $part=['part_id'=>$id,'filename'=>$name,'mime_type'=>$mime,'byte_size'=>(int)$size,'disposition'=>$disposition==='inline'?'inline':'attachment'];
+    if($includeEncoding)$part['encoding']=$encoding;return [$part];
+}
+function splitIncomingDecodeText(string $bytes,string $encoding,string $charset,bool $html=false,int $limit=SPLIT_INCOMING_TEXT_BYTES):string
 {
     if($encoding==='BASE64'){$decoded=base64_decode($bytes,true);if($decoded===false)return ''; $bytes=$decoded;}
     elseif($encoding==='QUOTED-PRINTABLE')$bytes=quoted_printable_decode($bytes);
     if(!preg_match('/\A[A-Za-z0-9._-]{1,40}\z/D',$charset))$charset='UTF-8';
     try{$bytes=mb_convert_encoding($bytes,'UTF-8',$charset);}catch(ValueError){$bytes=mb_convert_encoding($bytes,'UTF-8','UTF-8');}
-    return splitIncomingCleanText($bytes,SPLIT_INCOMING_TEXT_BYTES);
+    if($html){if(!function_exists('splitMailMimeHtmlText'))return '';$bytes=splitMailMimeHtmlText($bytes);}
+    return splitIncomingCleanText($bytes,$limit);
 }
 function splitIncomingDatabase(string $root,bool $create):?PDO
 {
@@ -232,7 +285,50 @@ function splitIncomingDatabase(string $root,bool $create):?PDO
         $db->exec("CREATE TABLE mail_cursor(site_id TEXT NOT NULL, mailbox_key TEXT NOT NULL, validity INTEGER NOT NULL, next_uid INTEGER NOT NULL, last_sync TEXT NOT NULL, PRIMARY KEY(site_id,mailbox_key)) WITHOUT ROWID;
         CREATE TABLE mail_messages(site_id TEXT NOT NULL, mailbox_key TEXT NOT NULL, validity INTEGER NOT NULL, uid INTEGER NOT NULL, imported_at TEXT NOT NULL, sender TEXT NOT NULL, subject TEXT NOT NULL, sent_date TEXT NOT NULL, message_id TEXT NOT NULL, body TEXT NOT NULL, body_status TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'new' CHECK(status IN ('new','working','done','discarded')), note TEXT NOT NULL DEFAULT '', rights_id INTEGER, PRIMARY KEY(site_id,mailbox_key,validity,uid)) WITHOUT ROWID;
         CREATE INDEX mail_messages_status ON mail_messages(site_id,mailbox_key,status,imported_at); PRAGMA user_version=1");} $db->exec('COMMIT');}catch(Throwable $error){$db->exec('ROLLBACK');throw $error;}}
-    if((int)$db->query('PRAGMA user_version')->fetchColumn()!==1)throw new RuntimeException('Posteingangsschema nicht unterstützt.');return $db;
+    if((int)$db->query('PRAGMA user_version')->fetchColumn()===1){$db->exec('BEGIN IMMEDIATE');try{if((int)$db->query('PRAGMA user_version')->fetchColumn()===1){
+        foreach(['to_header','cc_header','reply_to','in_reply_to','references_header'] as $column)$db->exec("ALTER TABLE mail_messages ADD COLUMN $column TEXT NOT NULL DEFAULT ''");
+        $db->exec("ALTER TABLE mail_messages ADD COLUMN attachments_json TEXT NOT NULL DEFAULT '[]'; PRAGMA user_version=2");}$db->exec('COMMIT');}catch(Throwable $error){$db->exec('ROLLBACK');throw $error;}}
+    if((int)$db->query('PRAGMA user_version')->fetchColumn()!==2)throw new RuntimeException('Posteingangsschema nicht unterstützt.');return $db;
+}
+function splitIncomingMessageValues(array $m):array
+{
+    $attachments=$m['attachments']??[];if(!is_array($attachments)||count($attachments)>128)throw new RuntimeException('MIME-Anhangskatalog ungültig.');
+    return [splitIncomingCleanText($m['sender']??'',500,false),splitIncomingCleanText($m['subject']??'',500,false),splitIncomingCleanText($m['sent_date']??'',200,false),
+        splitIncomingCleanText($m['message_id']??'',500,false),splitIncomingCleanText($m['body']??'',($m['body_limit']??0)===SPLIT_INCOMING_FULL_TEXT_BYTES?SPLIT_INCOMING_FULL_TEXT_BYTES:SPLIT_INCOMING_TEXT_BYTES),in_array($m['body_status']??'',['plain','truncated'],true)?$m['body_status']:'not_available',
+        splitIncomingCleanText($m['to_header']??'',1000,false),splitIncomingCleanText($m['cc_header']??'',1000,false),splitIncomingCleanText($m['reply_to']??'',500,false),
+        splitIncomingCleanText($m['in_reply_to']??'',500,false),splitIncomingCleanText($m['references_header']??'',2000,false),json_encode($attachments,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE)];
+}
+function splitIncomingRequireLocal(PDO $db,array $config,int $validity,int $uid):array
+{
+    if($uid<1||$uid>4294967295||$validity<1||$validity>4294967295)throw new InvalidArgumentException('E-Mail-Kennung ungültig.');
+    $q=$db->prepare("SELECT * FROM mail_messages WHERE site_id=? AND mailbox_key=? AND validity=? AND uid=? AND status<>'discarded'");
+    $q->execute([$config['site_id'],splitIncomingMailboxKey($config),$validity,$uid]);$row=$q->fetch();if(!is_array($row))throw new InvalidArgumentException('Diese Mailkopie ist nicht verfügbar.');return $row;
+}
+function splitIncomingWithCurrentMail(string $root,array $config,int $validity,int $uid,callable $fn):mixed
+{
+    $db=splitIncomingDatabase($root,false);if($db===null)throw new RuntimeException('Posteingang nicht verfügbar.');splitIncomingRequireLocal($db,$config,$validity,$uid);
+    $password=splitIncomingPassword($root,$config);if($password===null)throw new RuntimeException('Postfachpasswort fehlt.');$client=SplitReadOnlyImap::connect($config,$password);unset($password);
+    try{$status=$client->examine();if($status['validity']!==$validity)throw new RuntimeException('Das Original gehört zu einem früheren UID-Bestand; lokale Kopie bleibt erhalten.');return $fn($db,$client);}finally{$client->close();}
+}
+function splitIncomingRefreshLocal(PDO $db,array $config,int $validity,int $uid,array $m):array
+{
+    splitIncomingRequireLocal($db,$config,$validity,$uid);$values=splitIncomingMessageValues($m);
+    $q=$db->prepare("UPDATE mail_messages SET sender=?,subject=?,sent_date=?,message_id=?,body=?,body_status=?,to_header=?,cc_header=?,reply_to=?,in_reply_to=?,references_header=?,attachments_json=? WHERE site_id=? AND mailbox_key=? AND validity=? AND uid=? AND status<>'discarded'");
+    $q->execute([...$values,$config['site_id'],splitIncomingMailboxKey($config),$validity,$uid]);if($q->rowCount()!==1)throw new RuntimeException('Lokale Mailkopie wurde verändert.');
+    return ['headers'=>['subject'=>$values[1],'from'=>$values[0],'date'=>$values[2],'message-id'=>$values[3],'to'=>$values[6],'cc'=>$values[7],'reply-to'=>$values[8],'in-reply-to'=>$values[9],'references'=>$values[10]],
+        'text'=>$values[4],'attachments'=>json_decode($values[11],true,8,JSON_THROW_ON_ERROR),'truncated'=>$values[5]==='truncated'];
+}
+function splitIncomingReadFullMessage(string $root,array $config,int $validity,int $uid):array
+{
+    return splitIncomingWithCurrentMail($root,$config,$validity,$uid,static fn(PDO $db,SplitReadOnlyImap $client):array=>splitIncomingRefreshLocal($db,$config,$validity,$uid,$client->message($uid,true)));
+}
+function splitIncomingReadAttachment(string $root,array $config,int $validity,int $uid,string $partId):array
+{
+    if(!preg_match('/\A[1-9][0-9]*(?:\.[1-9][0-9]*){0,19}\z/D',$partId))throw new InvalidArgumentException('Anhangkennung ungültig.');
+    return splitIncomingWithCurrentMail($root,$config,$validity,$uid,static function(PDO $db,SplitReadOnlyImap $client)use($config,$validity,$uid,$partId):array{
+        $local=splitIncomingRequireLocal($db,$config,$validity,$uid);$attachments=json_decode($local['attachments_json'],true,8,JSON_THROW_ON_ERROR);
+        if(!is_array($attachments)||!in_array($partId,array_column($attachments,'part_id'),true))throw new InvalidArgumentException('Anhang ist nicht in dieser Mailkopie verzeichnet.');return $client->attachment($uid,$partId);
+    });
 }
 function splitIncomingMailboxKey(array $config):string{return hash('sha256',splitIncomingAad($config));}
 function splitIncomingSync(PDO $db,array $config,object $client):array
@@ -245,12 +341,12 @@ function splitIncomingSync(PDO $db,array $config,object $client):array
     $new=0;$examined=0;$position=$start;$interrupted=false;$deadline=microtime(true)+15;
     $count=$db->prepare('SELECT COUNT(*) FROM mail_messages WHERE site_id=? AND mailbox_key=? AND status<>\'discarded\'');$count->execute([$site,$mailbox]);$stored=(int)$count->fetchColumn();
     $exists=$db->prepare('SELECT 1 FROM mail_messages WHERE site_id=? AND mailbox_key=? AND validity=? AND uid=?');
-    $insert=$db->prepare('INSERT OR IGNORE INTO mail_messages(site_id,mailbox_key,validity,uid,imported_at,sender,subject,sent_date,message_id,body,body_status) VALUES(?,?,?,?,?,?,?,?,?,?,?)');
+    $insert=$db->prepare('INSERT OR IGNORE INTO mail_messages(site_id,mailbox_key,validity,uid,imported_at,sender,subject,sent_date,message_id,body,body_status,to_header,cc_header,reply_to,in_reply_to,references_header,attachments_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
     foreach($uids as $uid){if(!is_int($uid)||$uid<$position||$uid>$end)throw new RuntimeException('UID-Bereich ungültig.');if($examined>=SPLIT_INCOMING_LIMIT||microtime(true)>$deadline)break;
         $exists->execute([$site,$mailbox,$validity,$uid]);if($exists->fetchColumn()!==false){$position=$uid+1;$examined++;continue;}
         if($stored>=SPLIT_INCOMING_MAX_ROWS)throw new RuntimeException('Lokaler Posteingang voll; nicht benötigte Kopien entfernen.');
         try{$m=$client->message($uid);}catch(Throwable){$interrupted=true;break;}
-        $insert->execute([$site,$mailbox,$validity,$uid,gmdate('Y-m-d\TH:i:s\Z'),splitIncomingCleanText($m['sender']??'',500,false),splitIncomingCleanText($m['subject']??'',500,false),splitIncomingCleanText($m['sent_date']??'',200,false),splitIncomingCleanText($m['message_id']??'',500,false),splitIncomingCleanText($m['body']??'',SPLIT_INCOMING_TEXT_BYTES),in_array($m['body_status']??'',['plain','truncated'],true)?$m['body_status']:'not_available']);
+        $insert->execute([$site,$mailbox,$validity,$uid,gmdate('Y-m-d\TH:i:s\Z'),...splitIncomingMessageValues($m)]);
         $new+=$insert->rowCount();$stored+=$insert->rowCount();$position=$uid+1;$examined++;
     }
     if($examined===count($uids)&&!$interrupted)$position=max($position,$end+1);
@@ -278,7 +374,7 @@ function splitIncomingUpdate(PDO $db,array $config,int $validity,int $uid,string
 {
     if($validity<1||$uid<1||!in_array($status,['new','working','done','discarded'],true)||strlen($note)>4000||($rightsId!==null&&$rightsId<1))throw new InvalidArgumentException('Eingangsdaten ungültig.');
     $params=[$status,splitIncomingCleanText($note,4000),$rightsId,$config['site_id'],splitIncomingMailboxKey($config),$validity,$uid];
-    $sql='UPDATE mail_messages SET status=?,note=?,rights_id=?';if($status==='discarded'){$sql.=',sender=\'\',subject=\'\',sent_date=\'\',message_id=\'\',body=\'\',body_status=\'not_available\'';$params[1]='';$params[2]=null;}
+    $sql='UPDATE mail_messages SET status=?,note=?,rights_id=?';if($status==='discarded'){$sql.=',sender=\'\',subject=\'\',sent_date=\'\',message_id=\'\',body=\'\',body_status=\'not_available\',to_header=\'\',cc_header=\'\',reply_to=\'\',in_reply_to=\'\',references_header=\'\',attachments_json=\'[]\'';$params[1]='';$params[2]=null;}
     $query=$db->prepare($sql.' WHERE site_id=? AND mailbox_key=? AND validity=? AND uid=? AND status<>\'discarded\'');$query->execute($params);
     if($query->rowCount()!==1)throw new InvalidArgumentException('Mailkopie nicht verfügbar.');
 }

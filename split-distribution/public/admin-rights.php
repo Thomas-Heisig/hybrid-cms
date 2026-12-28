@@ -25,6 +25,11 @@ try {
     if ($method === 'POST') {
         checkCsrf();
         try {
+            if (isset($_POST['linked_media_ids_text'])) {
+                if (!is_string($_POST['linked_media_ids_text']) || strlen($_POST['linked_media_ids_text']) > 36000) throw new InvalidArgumentException('Mediengruppe ungültig.');
+                $_POST['linked_media_ids'] = preg_split('/[\s,;]+/', trim($_POST['linked_media_ids_text']), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+                unset($_POST['linked_media_ids_text']);
+            }
             $action = $_POST['action'] ?? 'update';
             if ($action === 'create') {
                 $id = splitCreateRightsRequest($_POST, $user['user_id']);
@@ -72,7 +77,7 @@ try {
     $items = array_filter($state['requests'] ?? [], static function (array $entry) use ($filters, $today): bool {
         if (($filters['status'] !== '' && $entry['status'] !== $filters['status'])
             || ($filters['due'] === '1' && !splitRightsDue($entry, $today))
-            || ($filters['media'] !== '' && ($entry['linked_media_id'] ?? '') !== $filters['media'])
+            || ($filters['media'] !== '' && !in_array($filters['media'],splitRightsMediaIds($entry),true))
             || ($filters['content'] !== '' && ($entry['linked_content_id'] ?? '') !== $filters['content'])) {
             return false;
         }
@@ -81,7 +86,7 @@ try {
         }
         $haystack = implode(' ', array_map(static fn(string $key): string => (string) ($entry[$key] ?? ''),
             ['id', 'media_id', 'subject', 'owner', 'source_url', 'article_slug', 'contact_reference', 'linked_media_id',
-                'linked_content_id', 'request_type', 'confirmation', 'scope', 'notes']));
+                'linked_content_id', 'email_address', 'request_type', 'confirmation', 'scope', 'notes']));
         return mb_stripos($haystack, $filters['q'], 0, 'UTF-8') !== false;
     });
     usort($items, static function (array $a, array $b) use ($today, $filters): int {
@@ -103,7 +108,8 @@ try {
     $new = ($method === 'POST' && ($_POST['action'] ?? null) === 'create') ? $_POST : [];
     $prefill = static fn(string $name, string $fallback = ''): string =>
         is_string($new[$name] ?? null) ? $new[$name] : $fallback;
-    splitHtmlStart($site, 'Rechteanfragen', true);
+    splitHtmlStart($site, 'E-Mail · Rechteanfragen', true);
+    splitMailAdminTabs('rights');
     echo '<header class="cms-content-header"><div><h1>Rechteanfragen</h1>'
         . '<p>Private Verwaltung der Nutzungsrechte. Anfragen vorbereiten, nach tatsächlichem Versand dokumentieren '
         . 'und Antworten nachhalten. Änderungen bewirken keine Medienfreigabe.</p></div>'
@@ -127,13 +133,15 @@ try {
         . $field('owner', 'Rechteinhaber (falls bekannt)', $prefill('owner'))
         . $field('request_type', 'Art der Anfrage', $prefill('request_type', 'Veröffentlichungsrecht'))
         . $field('source_url', 'Originalquelle (URL)', $prefill('source_url'), 500, 'url')
-        . $field('contact_reference', 'Kontakt (E-Mail, Postanschrift oder Formular)', $prefill('contact_reference'))
+        . $field('email_address', 'E-Mail-Adresse', $prefill('email_address'), 254, 'email')
+        . $field('contact_reference', 'Weitere Kontaktangaben (Postanschrift / Formular)', $prefill('contact_reference'))
         . $area('request_draft', 'Anfragetext zum Kopieren', $prefill('request_draft', $defaultDraft))
         . $area('scope', 'Geplante Nutzung', $prefill('scope'))
         . $area('notes', 'Interne Notizen', $prefill('notes'))
         . $field('followup_date', 'Wiedervorlage', $prefill('followup_date'), 10, 'date')
         . $field('linked_content_id', 'Inhalts-ID', $prefill('linked_content_id', $filters['content']), 32)
-        . $field('linked_media_id', 'Medien-ID', $prefill('linked_media_id', $filters['media']), 32)
+        . $field('linked_media_id', 'Hauptmedium / Medien-ID', $prefill('linked_media_id', $filters['media']), 32)
+        . '<label>Weitere Medien-IDs (max. 1000, jeweils eine pro Zeile)<textarea name="linked_media_ids_text" rows="3" maxlength="36000"></textarea></label>'
         . '<p>IDs können aus Inhaltsliste oder Medienverwaltung übernommen werden. '
         . '<a href="admin-content.php">Inhalte suchen</a> · <a href="admin-media.php">Medien suchen</a></p>'
         . '<button>Rechteanfrage anlegen</button></form></details>';
@@ -193,9 +201,19 @@ try {
                         [$mediaState['rights_status']] ?? 'Unbekannt') . ' / ' . $mediaState['status'] : 'Nicht verfügbar';
                 echo ' · Aktueller Medienstatus: <strong>' . h($mediaRights) . '</strong>';
             }
-            echo '</p><p><a href="admin-mail.php">E-Mail-Einrichtung</a>';
-            if ($entry['status'] === 'pending') echo ' · <a href="admin-mail.php?rights=' . $id . '&amp;kind=request">Anfrage per E-Mail prüfen</a>';
-            if ($entry['status'] === 'confirmed') echo ' · <a href="admin-mail.php?rights=' . $id . '&amp;kind=thanks">Dankesmail prüfen / Versandstatus</a>';
+            echo '</p><p><strong>E-Mail:</strong> ' . h(splitRightsRecipient($entry) ?: 'Noch nicht ermittelt') . '</p>';
+            $mediaIds=splitRightsMediaIds($entry);
+            if ($mediaIds!==[]) {
+                echo '<details><summary>Medienakte · '.count($mediaIds).' verknüpfte Originaldateien</summary><p>Alle Dateien bleiben intern dem Vorgang zugeordnet. Die verknüpften Originale und Rechteinformationen öffnen sich in der geschützten Medienverwaltung.</p><ul>';
+                foreach ($mediaIds as $mediaId) {
+                    $m=$linkedStates[$mediaId]??null;
+                    echo '<li><a href="admin-media.php?selected='.h($mediaId).'">'.h(is_array($m)?((string)$m['title']?:$mediaId):$mediaId).'</a> · '.h(is_array($m)?((string)$m['mime_type'].' / '.(string)$m['rights_status']):'Nicht verfügbar').'</li>';
+                }
+                echo '</ul></details>';
+            }
+            echo '<p><a href="admin-mail-settings.php">E-Mail-Einstellungen</a>';
+            if ($entry['status'] === 'pending' && splitRightsRecipient($entry)!=='') echo ' · <a href="admin-mail.php?rights=' . $id . '&amp;kind=request">Anfrage als E-Mail vorbereiten</a>';
+            if ($entry['status'] === 'confirmed' && splitRightsRecipient($entry)!=='') echo ' · <a href="admin-mail.php?rights=' . $id . '&amp;kind=thanks">Dankesmail prüfen / Versandstatus</a>';
             echo '</p><form method="post" action="admin-rights.php"><input type="hidden" name="csrf" value="' . h(csrfToken()) . '">'
                 . '<input type="hidden" name="action" value="update"><input type="hidden" name="id" value="' . $id . '">'
                 . '<input type="hidden" name="revision" value="' . h(splitRightsRevision($entry)) . '">'
@@ -217,7 +235,8 @@ try {
                 . $field('owner', 'Rechteinhaber', $entry['owner'])
                 . $field('request_type', 'Art der Anfrage', $entry['request_type'])
                 . $field('source_url', 'Originalquelle (URL)', $entry['source_url'])
-                . $field('contact_reference', 'Kontakt', $entry['contact_reference'] ?? '')
+                . $field('email_address', 'E-Mail-Adresse', splitRightsRecipient($entry), 254, 'email')
+                . $field('contact_reference', 'Weitere Kontaktangaben', $entry['contact_reference'] ?? '')
                 . $field('request_subject', 'E-Mail-Betreff der Anfrage (optional)', $entry['request_subject'] ?? '')
                 . $field('thanks_subject', 'Dankesmail Betreff (optional)', $entry['thanks_subject'] ?? '')
                 . $area('thanks_draft', 'Dankesmail Entwurf (optional, unverändert; mit öffentlichem Beitragslink)', $entry['thanks_draft'] ?? '')
@@ -227,7 +246,8 @@ try {
                 . $field('response_date', 'Antwort erhalten am', $entry['response_date'] ?? '', 10, 'date')
                 . '</div><div data-cms-tab="Zuordnung">'
                 . $field('linked_content_id', 'Inhalts-ID', $entry['linked_content_id'] ?? '', 32)
-                . $field('linked_media_id', 'Medien-ID', $entry['linked_media_id'] ?? '', 32)
+                . $field('linked_media_id', 'Hauptmedium / Medien-ID', $entry['linked_media_id'] ?? '', 32)
+                . '<label>Weitere Medien-IDs (vollständige Medienakte, eine pro Zeile)<textarea name="linked_media_ids_text" rows="6" maxlength="36000">'.h(implode("\n",splitRightsMediaIds($entry))).'</textarea></label>'
                 . '</div></div><button>Rechtenachweis speichern</button></form></div></details>';
         }
         echo '</div>';

@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/split-rights-requests.php';
+require_once __DIR__ . '/split-mail-inbox.php';
 
 /** The deployment operator configures a local MTA and authorized sender. No credentials enter CMS or Git. */
 function splitMailAddress(mixed $value): string
@@ -11,30 +12,92 @@ function splitMailAddress(mixed $value): string
     }
     return $value;
 }
-function splitMailConfig(): ?array
+function splitMailConfigPath():string{return splitRuntimeRoot().'/private/state/mail-config.json';}
+function splitMailBaseUrl(string $from,string $transport='php_mail',?string $username=null):string
 {
-    $path = splitRuntimeRoot() . '/private/state/mail-config.json';
-    if (!file_exists($path) && !is_link($path)) return null;
-    if (is_link($path) || !is_file($path) || !is_readable($path) || filesize($path) > 4096) {
-        throw new SplitRuntimeException('Die private E-Mail-Konfiguration ist nicht lesbar.');
-    }
-    $data = json_decode((string) file_get_contents($path), true, 16, JSON_THROW_ON_ERROR);
-    if (!is_array($data) || array_diff(array_keys($data), ['schema','transport','enabled','verified_delivery','from','test_recipient']) !== []
-        || ($data['schema'] ?? null) !== 1 || ($data['transport'] ?? null) !== 'php_mail'
-        || !is_bool($data['enabled'] ?? null) || !is_bool($data['verified_delivery'] ?? null)) {
-        throw new SplitRuntimeException('Die private E-Mail-Konfiguration ist ungültig.');
-    }
-    $from = splitMailAddress($data['from'] ?? null);
-    $base = splitSiteConfig()['public_base_url'] ?? '';
-    $host = strtolower((string) parse_url($base, PHP_URL_HOST));
-    if (!is_string($base) || !filter_var($base, FILTER_VALIDATE_URL) || parse_url($base, PHP_URL_SCHEME) !== 'https'
-        || parse_url($base, PHP_URL_USER) !== null || parse_url($base, PHP_URL_PASS) !== null
-        || parse_url($base, PHP_URL_QUERY) !== null || parse_url($base, PHP_URL_FRAGMENT) !== null
-        || !in_array(parse_url($base, PHP_URL_PATH), [null,'','/'], true)
-        || strtolower(substr($from, strrpos($from, '@') + 1)) !== preg_replace('/\Awww\./', '', $host)) {
-        throw new SplitRuntimeException('Absenderdomain und festgelegte öffentliche HTTPS-Website stimmen nicht überein.');
-    }
-    return $data + ['base_url'=>rtrim($base,'/')];
+    $base=splitSiteConfig()['public_base_url']??'';if(!is_string($base))throw new SplitRuntimeException('Öffentliche HTTPS-Website fehlt.');
+    $host=strtolower((string)parse_url($base,PHP_URL_HOST));
+    if(!filter_var($base,FILTER_VALIDATE_URL)||parse_url($base,PHP_URL_SCHEME)!=='https'||parse_url($base,PHP_URL_USER)!==null||parse_url($base,PHP_URL_PASS)!==null
+        ||parse_url($base,PHP_URL_QUERY)!==null||parse_url($base,PHP_URL_FRAGMENT)!==null||!in_array(parse_url($base,PHP_URL_PATH),[null,'','/'],true)
+        )throw new SplitRuntimeException('Festgelegte öffentliche HTTPS-Website ungültig.');
+    $siteDomain=strtolower(substr($from,strrpos($from,'@')+1))===preg_replace('/\Awww\./','',$host);
+    $authenticatedSender=$transport==='smtp'&&is_string($username)&&filter_var($username,FILTER_VALIDATE_EMAIL)!==false&&strcasecmp($from,$username)===0;
+    if(!$siteDomain&&!$authenticatedSender)throw new SplitRuntimeException('Absender muss zur Website gehören oder dem authentifizierten SMTP-Konto entsprechen.');
+    return rtrim($base,'/');
+}
+function splitMailConfig():?array
+{
+    $path=splitMailConfigPath();if(!file_exists($path)&&!is_link($path))return null;
+    if(is_link($path)||!is_file($path)||!is_readable($path)||filesize($path)>4096)throw new SplitRuntimeException('Die private E-Mail-Konfiguration ist nicht lesbar.');
+    $data=json_decode((string)file_get_contents($path,false,null,0,4097),true,16,JSON_THROW_ON_ERROR);
+    if(!is_array($data)||!in_array($data['schema']??null,[1,2],true)||!is_bool($data['enabled']??null)||!is_bool($data['verified_delivery']??null))throw new SplitRuntimeException('Die private E-Mail-Konfiguration ist ungültig.');
+    $transport=$data['transport']??null;$allowed=['schema','transport','enabled','verified_delivery','from','test_recipient'];
+    if($data['schema']===1){if($transport!=='php_mail')throw new SplitRuntimeException('Nicht unterstützte E-Mail-Konfiguration.');}
+    else{if(!in_array($transport,['smtp','php_mail'],true)||!is_string($data['provider_revision']??null)||!preg_match('/\A[a-f0-9]{32}\z/D',$data['provider_revision']))throw new SplitRuntimeException('Nicht unterstützte E-Mail-Konfiguration.');$allowed[]='provider_revision';
+        if($transport==='smtp'){$allowed=[...$allowed,'host','port','username'];$data['host']=splitMailProviderHost($data['host']??null);$data['username']=splitMailProviderUser($data['username']??null);if(!in_array($data['port']??null,[465,587],true))throw new SplitRuntimeException('SMTP benötigt TLS 465 oder STARTTLS 587.');}}
+    if(array_diff(array_keys($data),$allowed)!==[])throw new SplitRuntimeException('Unbekannte E-Mail-Konfiguration.');
+    $data['from']=splitMailAddress($data['from']??null);if(isset($data['test_recipient'])&&$data['test_recipient']!=='')$data['test_recipient']=splitMailAddress($data['test_recipient']);
+    return $data+['base_url'=>splitMailBaseUrl($data['from'],$transport,$data['username']??null),'site_id'=>splitSiteConfig()['site_id']];
+}
+function splitMailConfigData(array $config):array{unset($config['base_url'],$config['site_id']);return $config;}
+function splitMailWithConfigLock(callable $fn):mixed
+{
+    $path=splitMailConfigPath();$state=dirname($path);$lockPath=$state.'/mail-config.lock';if(!is_dir($state)||is_link($state)||is_link($lockPath)||is_link($path))throw new SplitRuntimeException('Privater E-Mail-Konfigurationsbereich fehlt.');
+    $mask=umask(0077);try{$lock=fopen($lockPath,'c+b');}finally{umask($mask);}if($lock===false)throw new RuntimeException('E-Mail-Konfiguration gesperrt.');
+    try{if(!flock($lock,LOCK_EX))throw new RuntimeException('E-Mail-Konfiguration gesperrt.');return $fn();}finally{fclose($lock);}
+}
+function splitMailSaveConfig(array $input):array
+{
+    $transport=$input['transport']??null;if(!in_array($transport,['php_mail','smtp'],true))throw new InvalidArgumentException('E-Mail-Transport ungültig.');
+    $enabled=$input['enabled']??null;if(!in_array($enabled,[true,false,'1','0'],true))throw new InvalidArgumentException('Versandfreigabe ungültig.');$enabled=$enabled===true||$enabled==='1';
+    $from=splitMailAddress($input['from']??null);$to=$input['test_recipient']??'';if($to!==''||$enabled)$to=splitMailAddress($to);
+    $desired=['schema'=>2,'transport'=>$transport,'enabled'=>$enabled,'verified_delivery'=>false,'from'=>$from,'test_recipient'=>$to];
+    if($transport==='smtp'){$port=filter_var($input['port']??null,FILTER_VALIDATE_INT);if(!in_array($port,[465,587],true))throw new InvalidArgumentException('SMTP benötigt TLS 465 oder STARTTLS 587.');$desired+=['host'=>splitMailProviderHost($input['host']??null),'port'=>$port,'username'=>splitMailProviderUser($input['username']??null)];}
+    splitMailBaseUrl($from,$transport,$desired['username']??null);
+    return splitMailWithConfigLock(static function()use($desired):array{
+        $old=splitMailConfig();$compare=static function(?array $data):?array{if($data===null)return null;$data=splitMailConfigData($data);unset($data['schema'],$data['provider_revision'],$data['verified_delivery'],$data['enabled']);ksort($data);return $data;};
+        if($old!==null&&$compare($old)===$compare($desired)){$save=splitMailConfigData($old);$save['enabled']=$desired['enabled'];}
+        else{$save=$desired+['provider_revision'=>bin2hex(random_bytes(16))];}
+        splitIncomingAtomicSecret(splitMailConfigPath(),json_encode($save,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE));return splitMailConfig();
+    });
+}
+function splitMailProviderFingerprint(array $config):string
+{
+    return hash('sha256',json_encode([$config['site_id']??splitSiteConfig()['site_id'],$config['transport'],$config['host']??'',(int)($config['port']??0),$config['username']??'',$config['from'],$config['test_recipient']??'',$config['provider_revision']??'legacy'],JSON_THROW_ON_ERROR));
+}
+function splitMailTestKey(array $config):string
+{
+    $base=hash('sha256',$config['from']."\0".splitMailAddress($config['test_recipient']??null));
+    return 'test:'.(($config['schema']??1)===1?$base:hash('sha256',$base."\0".splitMailProviderFingerprint($config)));
+}
+function splitMailSetDeliveryVerified(array $config,bool $verified):void
+{
+    splitMailWithConfigLock(static function()use($config,$verified):void{
+        $current=splitMailConfig();if($current===null||!hash_equals(splitMailProviderFingerprint($current),splitMailProviderFingerprint($config)))throw new InvalidArgumentException('Versandkonfiguration hat sich geändert.');
+        if($verified&&(!$current['enabled']||(splitMailStatus(splitMailDatabase(false),splitMailTestKey($current))['status']??'')!=='accepted'))throw new InvalidArgumentException('Zuerst den Versandtest tatsächlich durchführen und die Zustellung prüfen.');
+        $save=splitMailConfigData($current);$save['verified_delivery']=$verified;splitIncomingAtomicSecret(splitMailConfigPath(),json_encode($save,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE));
+    });
+}
+function splitMailSmtpAad(array $config):string{return implode('|',[$config['site_id']??splitSiteConfig()['site_id'],'smtp',$config['host'],$config['port'],$config['username'],$config['from']]);}
+function splitMailStoreSmtpPassword(string $root,array $config,string $password):void
+{
+    if(($config['transport']??null)!=='smtp'||$password===''||strlen($password)>1024||preg_match('/[\x00-\x1f\x7f]/',$password)||!function_exists('openssl_encrypt'))throw new InvalidArgumentException('SMTP-Passwort ungültig.');
+    splitMailWithConfigLock(static function()use($root,$config,$password):void{
+        $current=splitMailConfig();if($current===null||!hash_equals(splitMailProviderFingerprint($current),splitMailProviderFingerprint($config)))throw new InvalidArgumentException('Versandkonfiguration hat sich geändert.');
+        // Invalidate prior delivery proof before replacing the secret; failure never leaves an old proof active.
+        $data=splitMailConfigData($current);$data['verified_delivery']=false;$data['provider_revision']=bin2hex(random_bytes(16));splitIncomingAtomicSecret(splitMailConfigPath(),json_encode($data,JSON_THROW_ON_ERROR));
+        $dir=splitIncomingSecretDirectory($root,true);if($dir===null)throw new RuntimeException('Geheimnisspeicher fehlt.');$keyPath=$dir.'/outgoing.key';$secretPath=$dir.'/outgoing.enc';
+        $key=splitIncomingSecretReadFile($keyPath,32);if($key===null){$key=random_bytes(32);splitIncomingAtomicSecret($keyPath,$key);}if(strlen($key)!==32)throw new RuntimeException('Geschützter SMTP-Schlüssel ungültig.');
+        $nonce=random_bytes(12);$tag='';$cipher=openssl_encrypt($password,'aes-256-gcm',$key,OPENSSL_RAW_DATA,$nonce,$tag,splitMailSmtpAad($current));if($cipher===false||strlen($tag)!==16)throw new RuntimeException('SMTP-Passwort konnte nicht verschlüsselt werden.');
+        splitIncomingAtomicSecret($secretPath,base64_encode($nonce.$tag.$cipher));
+    });
+}
+function splitMailSmtpPassword(string $root,array $config):?string
+{
+    if(($config['transport']??null)!=='smtp')return null;$dir=splitIncomingSecretDirectory($root,false);if($dir===null)return null;
+    $secret=splitIncomingSecretReadFile($dir.'/outgoing.enc',2048);if($secret===null)return null;$key=splitIncomingSecretReadFile($dir.'/outgoing.key',32);$raw=base64_decode($secret,true);
+    if($key===null||strlen($key)!==32||$raw===false||strlen($raw)<29)throw new RuntimeException('Gespeichertes SMTP-Passwort nicht lesbar.');
+    $password=openssl_decrypt(substr($raw,28),'aes-256-gcm',$key,OPENSSL_RAW_DATA,substr($raw,0,12),substr($raw,12,16),splitMailSmtpAad($config));if($password===false||$password==='')throw new RuntimeException('SMTP-Passwort passt nicht zum Anbieter.');return $password;
 }
 function splitMailText(mixed $value, int $max, bool $header = false): string
 {
@@ -44,22 +107,29 @@ function splitMailText(mixed $value, int $max, bool $header = false): string
     }
     return str_replace(["\r\n", "\r"], "\n", trim($value));
 }
+/** Strict single RFC Message-ID for threading; no free header strings or control characters. */
+function splitMailReplyId(mixed $value):string
+{
+    if($value===null||$value==='')return '';
+    if(!is_string($value)||strlen($value)>254||!preg_match('/\A<[A-Za-z0-9.!#$%&\x27*+\/=?^_`{|}~-]+@[A-Za-z0-9][A-Za-z0-9.-]*>\z/D',$value))throw new InvalidArgumentException('E-Mail-Antwortkennung ungültig.');return $value;
+}
 function splitMailDraft(array $config, int $id, string $kind): array
 {
     if (!$config['enabled']) throw new InvalidArgumentException('Der E-Mail-Dienst ist deaktiviert.');
     if ($kind === 'test' && $id === 0) {
         $to = splitMailAddress($config['test_recipient'] ?? null);
-        $draft = ['key'=>'test:' . hash('sha256',$config['from'] . "\0" . $to), 'id'=>0,'kind'=>$kind,
+        $draft = ['key'=>splitMailTestKey($config), 'id'=>0,'kind'=>$kind,
             'to'=>$to,'subject'=>splitSiteConfig()['site_name'] . ' – Versandtest','body'=>'Dies ist eine Testnachricht aus dem ' . splitSiteConfig()['site_name'] . '-CMS.', 'revision'=>'test'];
     } else {
-        $testKey = 'test:' . hash('sha256', $config['from'] . "\0" . splitMailAddress($config['test_recipient'] ?? null));
+        $testKey = splitMailTestKey($config);
         if (!$config['verified_delivery'] || (splitMailStatus(splitMailDatabase(false), $testKey)['status'] ?? '') !== 'accepted') {
             throw new InvalidArgumentException('Zuerst die tatsächliche Zustellung der Testmail und Absenderauthentifizierung prüfen.');
         }
         $entry = null;
         foreach ((splitRightsRead()['requests'] ?? []) as $candidate) if ($candidate['id'] === $id) { $entry = $candidate; break; }
         if (!is_array($entry)) throw new InvalidArgumentException('Rechteanfrage nicht gefunden.');
-        $to = splitMailAddress($entry['contact_reference'] ?? null);
+        $recipient=function_exists('splitRightsRecipient')?splitRightsRecipient($entry):(($entry['email_address']??'')!==''?$entry['email_address']:($entry['contact_reference']??null));
+        $to=splitMailAddress($recipient);
         $title = splitMailText($entry['subject'], 500, true);
         $siteName = splitMailText(splitSiteConfig()['site_name'], 500, true);
         $url = $config['base_url'] . '/';
@@ -90,6 +160,7 @@ function splitMailDraft(array $config, int $id, string $kind): array
     $draft['from'] = splitMailAddress($config['from']);
     $draft['subject'] = splitMailText($draft['subject'], 1000, true);
     $draft['body'] = splitMailText($draft['body'], 20000);
+    if(($config['schema']??1)===2)$draft['provider']=splitMailProviderFingerprint($config);
     $draft['review_hash'] = hash('sha256', json_encode($draft, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
     return $draft;
 }
@@ -119,15 +190,19 @@ function splitMailStatus(?PDO $db, string $key): ?array
     $q->execute([splitSiteConfig()['site_id'],$key]);
     $row=$q->fetch(); return is_array($row)?$row:null;
 }
-function splitMailTransport(array $draft): bool
+function splitMailTransport(array $draft):bool
 {
-    $from=splitMailAddress($draft['from']); $to=splitMailAddress($draft['to']);
-    $subject=splitMailText($draft['subject'],1000,true);
-    $body=splitMailText($draft['body'],20000);
-    if (!function_exists('mail')) return false;
-    $encoded=mb_encode_mimeheader($subject,'UTF-8','B',"\r\n");
-    // Strict sender whitelist excludes shell and header metacharacters. Never use request-supplied headers or parameters.
-    return @mail($to,$encoded,chunk_split(base64_encode($body),76,"\r\n"),['From'=>$from,'MIME-Version'=>'1.0','Content-Type'=>'text/plain; charset=UTF-8','Content-Transfer-Encoding'=>'base64'],'-f'.$from);
+    $config=splitMailConfig();if($config===null||!$config['enabled']||!hash_equals($config['from'],(string)($draft['from']??'')))return false;
+    if(($config['schema']??1)===2&&(!is_string($draft['provider']??null)||!hash_equals(splitMailProviderFingerprint($config),$draft['provider'])))return false;
+    if($config['transport']==='smtp'){
+        try{$password=splitMailSmtpPassword(splitRuntimeRoot(),$config);if($password===null)return false;$client=SplitSmtpClient::connect($config,$password);unset($password);}catch(Throwable){return false;}
+        try{return $client->send($draft);}finally{$client->close();}
+    }
+    $from=splitMailAddress($draft['from']);$to=splitMailAddress($draft['to']);$subject=splitMailText($draft['subject'],1000,true);$body=splitMailText($draft['body'],20000);
+    if(!function_exists('mail'))return false;$encoded=mb_encode_mimeheader($subject,'UTF-8','B',"\r\n");
+    $headers=['From'=>$from,'MIME-Version'=>'1.0','Content-Type'=>'text/plain; charset=UTF-8','Content-Transfer-Encoding'=>'base64'];
+    $reply=splitMailReplyId($draft['in_reply_to']??null);if($reply!==''){$headers['In-Reply-To']=$reply;$headers['References']=$reply;}
+    return @mail($to,$encoded,chunk_split(base64_encode($body),76,"\r\n"),$headers,'-f'.$from);
 }
 function splitMailSend(int $id,string $kind,string $reviewHash,string $actorId,?callable $transport=null): string
 {

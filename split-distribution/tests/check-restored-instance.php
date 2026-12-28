@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 $project = dirname(__DIR__);
-$fixture = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'hybrid-cms-restore-check-' . bin2hex(random_bytes(8));
+$fixture = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'gandrikesarde-restore-check-' . bin2hex(random_bytes(8));
 $live = $fixture . DIRECTORY_SEPARATOR . 'live';
 $restored = $fixture . DIRECTORY_SEPARATOR . 'restored # copy';
 $check = $project . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'bin'
@@ -76,10 +76,19 @@ try {
     [$code, $stdout, $error] = restoreTestCommand($args);
     $result = json_decode($stdout, true, 16, JSON_THROW_ON_ERROR);
     restoreTestExpect($code === 0 && $result['status'] === 'checks_passed'
-        && count($result['databases']) === 2 && count($result['optional_missing']) === 8,
+        && count($result['databases']) === 2 && count($result['optional_missing']) === 10,
         'Eine intakte Testkopie wurde nicht geprüft: ' . $error);
     restoreTestExpect($before === [hash_file('sha256', $cms), hash_file('sha256', $content)],
         'Die Prüfung hat eine Datenbankdatei verändert.');
+    $mailInbox = new PDO('sqlite:' . $state . '/mail-inbox.sqlite');
+    $mailInbox->exec('CREATE TABLE fixture (id INTEGER); PRAGMA user_version=2'); $mailInbox=null;
+    $mailOutbox = new PDO('sqlite:' . $state . '/mail-outbox.sqlite');
+    $mailOutbox->exec('CREATE TABLE fixture (id INTEGER); PRAGMA user_version=0'); $mailOutbox=null;
+    [$code,$stdout,$error]=restoreTestCommand($args);
+    $mailCheck=json_decode($stdout,true,16,JSON_THROW_ON_ERROR);
+    restoreTestExpect($code===0 && in_array(['name'=>'mail-inbox.sqlite','schema_version'=>2],$mailCheck['databases'],true)
+        && in_array(['name'=>'mail-outbox.sqlite','schema_version'=>0],$mailCheck['databases'],true), 'Maildatenbanken fehlten bei Wiederherstellung: '.$error);
+    unlink($state.'/mail-inbox.sqlite'); unlink($state.'/mail-outbox.sqlite');
     // Real offline backup, isolated restore, and replacement with rollback in a disposable deployment.
     $backupPath = $fixture . DIRECTORY_SEPARATOR . 'backup directory';
     $testCopy = $fixture . DIRECTORY_SEPARATOR . 'checked copy';

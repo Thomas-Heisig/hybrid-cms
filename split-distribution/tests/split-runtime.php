@@ -602,7 +602,13 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
         $shellOptions['http']['header'] = 'Cookie: PHPSESSID=historytestadmin';
         $adminShell = file_get_contents('http://127.0.0.1:' . $port . '/admin.php',
             false, stream_context_create($shellOptions));
-        expect(is_string($adminShell) && str_contains($adminShell, 'admin-rights.php')
+        foreach (['admin-mail-inbox.php','admin-mail.php','admin-mail-compose.php','admin-mail-settings.php','admin-rights.php'] as $mailPage) {
+            $mailBody = file_get_contents('http://127.0.0.1:' . $port . '/' . $mailPage,false,stream_context_create($shellOptions));
+            expect(is_string($mailBody) && str_contains(($http_response_header ?? [])[0] ?? '', '200')
+                && str_contains($mailBody,'aria-label="E-Mail-Verwaltung"')
+                && str_contains($mailBody,'admin-mail-settings.php'), 'Mail-Register fehlt: ' . $mailPage);
+        }
+        expect(is_string($adminShell) && str_contains($adminShell, 'admin-mail-inbox.php')
             && str_contains($adminShell, 'admin-legacy-drafts.php')
             && str_contains($adminShell, 'admin-site-check.php')
             && str_contains($adminShell, 'admin-site-portfolio.php')

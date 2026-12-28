@@ -48,6 +48,28 @@ try {
     mailReject(fn()=>splitMailSend(3,'request',$d['review_hash'],$actor,$fake));
     $d=splitMailDraft(splitMailConfig(),4,'request');mailExpect(splitMailSend(4,'request',$d['review_hash'],$actor,fn()=>throw new RuntimeException('fixture crash'))==='indeterminate','Indeterminate state');
     mailReject(fn()=>splitMailSend(4,'request',$d['review_hash'],$actor,$fake));
+    // Provider-specific SMTP configuration, separately encrypted credentials and verified test proof.
+    $secretDir=$root.'-mail-secrets';putenv('CMS_MAIL_SECRET_DIR='.$secretDir);
+    $legacy=splitMailConfig();$legacyKey=splitMailTestKey($legacy);
+    $smtpInput=['transport'=>'smtp','enabled'=>true,'from'=>$config['from'],'test_recipient'=>$config['test_recipient'],'host'=>'smtp.example.test','port'=>587,'username'=>'mail-account'];
+    $smtp=splitMailSaveConfig($smtpInput);mailExpect($smtp['schema']===2&&$smtp['transport']==='smtp'&&!$smtp['verified_delivery']&&splitMailTestKey($smtp)!==$legacyKey,'SMTP provider configuration and test-key isolation');
+    mailReject(fn()=>splitMailSaveConfig(array_replace($smtpInput,['port'=>25])));
+    $oldKey=splitMailTestKey($smtp);splitMailStoreSmtpPassword($root,$smtp,'Fixture SMTP secret');$smtp=splitMailConfig();
+    mailExpect(splitMailSmtpPassword($root,$smtp)==='Fixture SMTP secret'&&splitMailTestKey($smtp)!==$oldKey&&!$smtp['verified_delivery'],'Password storage and test reset');
+    mailExpect(!str_contains(file_get_contents($secretDir.'/outgoing.enc'),'Fixture SMTP secret')&&!is_file($root.'/private/state/outgoing.key'),'SMTP secret not stored in instance/plaintext');
+    mailReject(fn()=>splitMailSetDeliveryVerified($smtp,true));
+    $smtpTest=splitMailDraft($smtp,0,'test');mailExpect(isset($smtpTest['provider'])&&$smtpTest['provider']===splitMailProviderFingerprint($smtp),'Provider fingerprint in review');
+    mailExpect(splitMailSend(0,'test',$smtpTest['review_hash'],$actor,$fake)==='accepted','Fake SMTP acceptance');splitMailSetDeliveryVerified($smtp,true);$smtp=splitMailConfig();mailExpect($smtp['verified_delivery'],'Explicit delivery proof');
+    $same=splitMailSaveConfig($smtpInput);mailExpect($same['verified_delivery']&&splitMailTestKey($same)===splitMailTestKey($smtp),'Unchanged provider preserves proof');
+    $switched=splitMailSaveConfig(array_replace($smtpInput,['host'=>'smtp.other.test']));mailExpect(!$switched['verified_delivery']&&splitMailTestKey($switched)!==splitMailTestKey($smtp),'Changed provider invalidates proof');
+    try{splitMailSmtpPassword($root,$switched);throw new LogicException('Credential decrypts for wrong provider');}catch(RuntimeException $e){if($e instanceof LogicException)throw $e;}
+    mailReject(fn()=>splitMailSetDeliveryVerified($switched,true));
+    $external=splitMailSaveConfig(array_replace($smtpInput,['from'=>'sender@external.test','username'=>'sender@external.test']));
+    mailExpect($external['from']==='sender@external.test'&&$external['base_url']==='https://www.example.test'&&!$external['verified_delivery'],'Authenticated external SMTP sender and canonical article URL');
+    mailReject(fn()=>splitMailSaveConfig(array_replace($smtpInput,['from'=>'spoof@external.test','username'=>'different@external.test'])));
+    mailReject(fn()=>splitMailSaveConfig(['transport'=>'php_mail','enabled'=>true,'from'=>'sender@external.test','test_recipient'=>'probe@another.test']));
+    mailExpect(splitMailReplyId('<message@example.test>')==='<message@example.test>','Message-ID validation');mailReject(fn()=>splitMailReplyId("<message@example.test>\r\nBcc: other@example.test"));
+    foreach(['outgoing.enc','outgoing.key'] as $name)unlink($secretDir.'/'.$name);rmdir($secretDir);putenv('CMS_MAIL_SECRET_DIR');
     $bad=$config;$bad['from']='spoof@elsewhere.test';file_put_contents($path,json_encode($bad));
     mailReject(fn()=>splitMailConfig());
     echo "Mail safety tests passed (fake transport only).\n";

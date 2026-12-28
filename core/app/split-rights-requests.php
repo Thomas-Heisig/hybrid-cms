@@ -5,6 +5,7 @@ require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-runtime.php';
 
 const SPLIT_RIGHTS_STATUSES = ['pending', 'requested', 'confirmed', 'denied', 'not_needed'];
 const SPLIT_RIGHTS_MAX_BYTES = 8388608;
+const SPLIT_RIGHTS_MAX_MEDIA = 1000;
 
 function splitRightsPath(): string
 {
@@ -53,6 +54,22 @@ function splitRightsDecode(string $bytes): array
                 || ($entry[$field] !== '' && preg_match('/\A[a-f0-9]{32}\z/D', $entry[$field]) !== 1))) {
                 throw new SplitRuntimeException('Eine Zuordnung der Rechteanfrage ist ungültig.');
             }
+        }
+        try {
+            if (array_key_exists('email_address', $entry)) splitRightsEmail($entry['email_address']);
+            if (array_key_exists('linked_media_ids', $entry)) {
+                $ids = splitRightsNormalizeMediaIds($entry['linked_media_ids']);
+                if ($ids !== $entry['linked_media_ids']) throw new InvalidArgumentException('Doppelte Medienzuordnung.');
+                if (($entry['linked_media_id'] ?? '') !== '' && !in_array($entry['linked_media_id'], $ids, true)) {
+                    throw new InvalidArgumentException('Hauptmedium fehlt in der Gruppe.');
+                }
+            }
+            if (array_key_exists('import_key', $entry) && (!is_string($entry['import_key'])
+                || preg_match('/\A[a-f0-9]{64}\z/D', $entry['import_key']) !== 1)) {
+                throw new InvalidArgumentException('Ungültiger Importschlüssel.');
+            }
+        } catch (InvalidArgumentException $exception) {
+            throw new SplitRuntimeException('Ungültige Kontaktdaten oder Mediengruppe der Rechteanfrage.', 0, $exception);
         }
     }
     return $state;
@@ -144,6 +161,13 @@ function splitUpdateRightsRequest(int $id, string $revision, array $input, strin
         }
         $fields[$key] = $value;
     }
+    if (array_key_exists('linked_media_ids', $input)) {
+        $fields['linked_media_ids'] = splitRightsNormalizeMediaIds($input['linked_media_ids']);
+        if ($fields['linked_media_id'] !== '' && !in_array($fields['linked_media_id'], $fields['linked_media_ids'], true)) {
+            throw new InvalidArgumentException('Hauptmedium muss Teil der Mediengruppe sein.');
+        }
+        if ($fields['linked_media_id'] === '') $fields['linked_media_id'] = $fields['linked_media_ids'][0] ?? '';
+    }
     if ($fields['confirmation_date'] !== '') {
         if (preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/D', $fields['confirmation_date'], $date) !== 1
             || !checkdate((int) $date[2], (int) $date[3], (int) $date[1])) {
@@ -154,19 +178,7 @@ function splitUpdateRightsRequest(int $id, string $revision, array $input, strin
     $cms = splitCmsDatabase();
     splitAssertAdminActor($cms, $siteId, $actorId);
     $database = splitContentDatabase();
-    foreach ([
-        'linked_content_id' => 'SELECT 1 FROM content_items WHERE site_id = :site AND content_id = :id AND deleted_at IS NULL',
-        'linked_media_id' => 'SELECT 1 FROM media_assets WHERE site_id = :site AND media_id = :id AND deleted = 0',
-    ] as $key => $sql) {
-        if ($fields[$key] === '') {
-            continue;
-        }
-        $query = $database->prepare($sql);
-        $query->execute(['site' => $siteId, 'id' => $fields[$key]]);
-        if ($query->fetchColumn() === false) {
-            throw new InvalidArgumentException('Das zugeordnete Objekt wurde nicht gefunden oder ist gelöscht.');
-        }
-    }
+    splitRightsValidateLinks($fields, $database, $siteId);
     splitRightsAtomicUpdate(static function () use (
         $id, $revision, $fields, $siteId, $cms, $actorId
     ): string {
@@ -187,6 +199,13 @@ function splitUpdateRightsRequest(int $id, string $revision, array $input, strin
             }
             splitRecordAudit($cms, $siteId, $actorId, 'rights.update_requested', 'rights_request', (string) $id,
                 ['status' => $fields['status']], gmdate('Y-m-d\TH:i:s\Z'));
+            // Old forms omit the group; preserve its existing references and representative.
+            if (!array_key_exists('linked_media_ids', $fields) && array_key_exists('linked_media_ids', $entry)) {
+                $fields['linked_media_ids'] = splitRightsNormalizeMediaIds(array_values(array_unique(array_filter([
+                    ...$entry['linked_media_ids'], $fields['linked_media_id'],
+                ]))));
+                if ($fields['linked_media_id'] === '') $fields['linked_media_id'] = $fields['linked_media_ids'][0] ?? '';
+            }
             foreach ($fields as $key => $value) {
                 $entry[$key] = $value;
             }
@@ -242,6 +261,7 @@ function splitRightsWorkflowFields(array $input): array
             throw new InvalidArgumentException('Ein Datum der Rechteanfrage ist ungültig.');
         }
     }
+    if (array_key_exists('email_address', $input)) $fields['email_address'] = splitRightsEmail($input['email_address']);
     return $fields;
 }
 
@@ -284,8 +304,14 @@ function splitRightsValidateLinks(array $fields, PDO $database, string $siteId):
             throw new InvalidArgumentException('Das zugeordnete Objekt wurde nicht gefunden oder ist gelöscht.');
         }
     }
+    $ids = splitRightsNormalizeMediaIds($fields['linked_media_ids'] ?? []);
+    foreach (array_chunk($ids, 100) as $chunk) {
+        $q = $database->prepare('SELECT COUNT(*) FROM media_assets WHERE site_id = ? AND deleted=0 AND media_id IN ('
+            . implode(',', array_fill(0, count($chunk), '?')) . ')');
+        $q->execute([$siteId, ...$chunk]);
+        if ((int)$q->fetchColumn() !== count($chunk)) throw new InvalidArgumentException('Ein Gruppenmedium fehlt oder wurde gelöscht.');
+    }
 }
-
 /** Create a private, initially pending request. It never sends mail or approves assets. */
 function splitCreateRightsRequest(array $input, string $actorId): int
 {
@@ -297,6 +323,19 @@ function splitCreateRightsRequest(array $input, string $actorId): int
         throw new InvalidArgumentException('Bitte einen Gegenstand der Rechteanfrage angeben.');
     }
     $links = ['linked_content_id' => $input['linked_content_id'] ?? '', 'linked_media_id' => $input['linked_media_id'] ?? ''];
+    if (array_key_exists('linked_media_ids', $input)) {
+        $links['linked_media_ids'] = splitRightsNormalizeMediaIds($input['linked_media_ids']);
+        if ($links['linked_media_id'] === '') $links['linked_media_id'] = $links['linked_media_ids'][0] ?? '';
+        if ($links['linked_media_id'] !== '' && !in_array($links['linked_media_id'], $links['linked_media_ids'], true)) {
+            throw new InvalidArgumentException('Hauptmedium muss Teil der Mediengruppe sein.');
+        }
+    }
+    if (array_key_exists('import_key', $input)) {
+        if (!is_string($input['import_key']) || preg_match('/\A[a-f0-9]{64}\z/D', $input['import_key']) !== 1) {
+            throw new InvalidArgumentException('Ungültiger Importschlüssel.');
+        }
+        $fields['import_key'] = $input['import_key'];
+    }
     splitRightsValidateLinks($links, splitContentDatabase(), $siteId);
     $now = gmdate('Y-m-d\TH:i:s\Z');
     $entry = array_replace([
@@ -310,39 +349,98 @@ function splitCreateRightsRequest(array $input, string $actorId): int
     $entry['request_sent_date'] = '';
     $entry['response_date'] = '';
     $id = 0;
-    splitRightsAtomicUpdate(static function () use ($entry, $cms, $siteId, $actorId, &$id): string {
+    $created = false;
+    splitRightsAtomicUpdate(static function () use ($entry, $cms, $siteId, $actorId, &$id, &$created): string {
         $state = splitRightsRead() ?? ['schema' => 1, 'next_id' => 1, 'requests' => []];
+        if (isset($entry['import_key'])) {
+            foreach ($state['requests'] as $existing) {
+                if (($existing['import_key'] ?? '') === $entry['import_key']) {
+                    $id = $existing['id'];
+                    return json_encode($state, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . "\n";
+                }
+            }
+        }
         $id = $state['next_id'];
         if ($id === PHP_INT_MAX) {
             throw new SplitRuntimeException('Der Rechtebestand hat seine Kennungsgrenze erreicht.');
         }
         $state['next_id']++;
         $state['requests'][] = ['id' => $id] + $entry;
+        $created = true;
         $bytes = json_encode($state, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . "\n";
         splitRightsDecode($bytes);
         splitRecordAudit($cms, $siteId, $actorId, 'rights.create_requested', 'rights_request', (string) $id,
             ['status' => 'pending'], gmdate('Y-m-d\TH:i:s\Z'));
         return $bytes;
-    }, static function () use ($cms, $siteId, $actorId, &$id): void {
+    }, static function () use ($cms, $siteId, $actorId, &$id, &$created): void {
+        if (!$created) return;
         splitRecordAudit($cms, $siteId, $actorId, 'rights.created', 'rights_request', (string) $id,
             ['status' => 'pending'], gmdate('Y-m-d\TH:i:s\Z'));
     });
     return $id;
 }
 
-/** Read only current rights state of explicitly linked media, never media bytes. */
-function splitRightsLinkedMediaStates(PDO $database, string $siteId, array $items): array
+/** Validate one direct mail recipient; display labels, commas and header injection are rejected. */
+function splitRightsEmail(mixed $value): string
 {
-    $ids = array_values(array_unique(array_filter(array_column($items, 'linked_media_id'),
-        static fn($id): bool => is_string($id) && preg_match('/\A[a-f0-9]{32}\z/D', $id) === 1)));
+    if (!is_string($value)) throw new InvalidArgumentException('Eine E-Mail-Adresse ist ungültig.');
+    $value = trim($value);
+    if ($value !== '' && (strlen($value) > 254 || preg_match('/[\r\n\x00]/', $value)
+        || filter_var($value, FILTER_VALIDATE_EMAIL) === false)) {
+        throw new InvalidArgumentException('Bitte genau eine gültige E-Mail-Adresse angeben.');
+    }
+    return $value;
+}
+
+/** Legacy fallback is deliberately limited to a syntactically valid single address. */
+function splitRightsRecipient(array $entry): string
+{
+    if (array_key_exists('email_address', $entry)) return splitRightsEmail($entry['email_address']);
+    try { return splitRightsEmail($entry['contact_reference'] ?? ''); }
+    catch (InvalidArgumentException) { return ''; }
+}
+
+function splitRightsNormalizeMediaIds(mixed $value): array
+{
+    if (!is_array($value) || !array_is_list($value) || count($value) > SPLIT_RIGHTS_MAX_MEDIA) {
+        throw new InvalidArgumentException('Die Mediengruppe muss eine Liste von höchstens 1000 Medien sein.');
+    }
+    $ids = [];
+    foreach ($value as $id) {
+        if (!is_string($id) || preg_match('/\A[a-f0-9]{32}\z/D', $id) !== 1) {
+            throw new InvalidArgumentException('Medienkennung ist ungültig.');
+        }
+        $ids[$id] = $id;
+    }
+    return array_values($ids);
+}
+
+function splitRightsMediaIds(array $entry): array
+{
+    $ids = $entry['linked_media_ids'] ?? [];
+    if (($entry['linked_media_id'] ?? '') !== '' && !in_array($entry['linked_media_id'], $ids, true)) {
+        $ids[] = $entry['linked_media_id'];
+    }
+    return splitRightsNormalizeMediaIds($ids);
+}
+
+/** Resolve group metadata from current site only. File bytes and storage keys never leave this lookup. */
+function splitRightsMediaDetails(PDO $database, string $siteId, array $items): array
+{
+    $ids = [];
+    foreach ($items as $item) foreach (splitRightsMediaIds($item) as $id) $ids[$id] = $id;
     $states = [];
-    foreach (array_chunk($ids, 100) as $chunk) {
-        $query = $database->prepare('SELECT media_id, rights_status, status, deleted FROM media_assets '
+    foreach (array_chunk(array_values($ids), 100) as $chunk) {
+        $query = $database->prepare('SELECT media_id, title, media_type, mime_type, creator, license, source_url, rights_status, status, deleted FROM media_assets '
             . 'WHERE site_id = ? AND media_id IN (' . implode(',', array_fill(0, count($chunk), '?')) . ')');
         $query->execute([$siteId, ...$chunk]);
-        foreach ($query->fetchAll() as $row) {
-            $states[$row['media_id']] = $row;
-        }
+        foreach ($query->fetchAll(PDO::FETCH_ASSOC) as $row) $states[$row['media_id']] = $row;
     }
     return $states;
+}
+
+/** Compatibility with existing one-medium UI; now covers every linked asset. */
+function splitRightsLinkedMediaStates(PDO $database, string $siteId, array $items): array
+{
+    return splitRightsMediaDetails($database, $siteId, $items);
 }

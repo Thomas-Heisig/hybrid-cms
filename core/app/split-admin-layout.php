@@ -31,9 +31,7 @@ function splitAdminNavigation(array $user): string
         'Verwaltung' => [
             ['Benutzer', 'admin.php#benutzer', 'users', true],
             ['Felddefinitionen', 'admin.php#felddefinitionen', 'fields', true],
-            ['Rechteanfragen', 'admin-rights.php', 'rights', true],
-            ['E-Mail-Versand', 'admin-mail.php', 'contact', true],
-            ['E-Mail-Eingang', 'admin-mail-inbox.php', 'contact', true],
+            ['E-Mail', 'admin-mail-inbox.php', 'contact', true],
             ['Auditprotokoll', 'admin-audit.php', 'audit', true],
             ['Inhaltspakete importieren', 'admin-content-update.php', 'content', true],
             ['Nicht überführte Altentwürfe', 'admin-legacy-drafts.php', 'history', true],
@@ -73,7 +71,8 @@ function splitAdminNavigation(array $user): string
             if ($adminOnly && $user['role_key'] !== 'admin') {
                 continue;
             }
-            $current = $script === $href ? ' aria-current="page"' : '';
+            $isMailPage = $href === 'admin-mail-inbox.php' && in_array($script, ['admin-mail-inbox.php','admin-mail.php','admin-mail-compose.php','admin-mail-settings.php','admin-rights.php'], true);
+            $current = $script === $href || $isMailPage ? ' aria-current="page"' : '';
             $groupCurrent = $groupCurrent || $current !== '';
             $links .= '<li><a href="' . h($href) . '"' . $current . '>'
                 . '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" '
@@ -86,6 +85,19 @@ function splitAdminNavigation(array $user): string
         }
     }
     return $html;
+}
+
+/** Accessible page links: URL and history remain stable without JavaScript. */
+function splitMailAdminTabs(string $active): void
+{
+    $tabs = ['inbox'=>['Posteingang','admin-mail-inbox.php'], 'compose'=>['Schreiben','admin-mail-compose.php'],
+        'outbox'=>['Ausgang','admin-mail.php'], 'rights'=>['Rechteanfragen','admin-rights.php'],
+        'settings'=>['Einstellungen','admin-mail-settings.php']];
+    echo '<nav class="cms-tabs cms-page-tabs cms-mail-tabs" aria-label="E-Mail-Verwaltung">';
+    foreach ($tabs as $id=>[$label,$href]) {
+        echo '<a href="' . h($href) . '"' . ($active === $id ? ' aria-current="page"' : '') . '>' . h($label) . '</a>';
+    }
+    echo '</nav>';
 }
 
 function splitAdminHtmlStart(array $site, string $title, ?array $user): void
