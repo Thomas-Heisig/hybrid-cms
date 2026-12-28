@@ -303,6 +303,8 @@ try {
         'route:collections' => 'Bibliothek', 'route:places-map' => 'Karte', 'route:places-list' => 'Orte als Liste',
         'route:chronology-index' => 'Chronologie', 'route:chronology-events' => 'Ereignisse und Überlieferungen',
         'route:all-content' => 'Alle Inhalte'];
+    require_once dirname(__DIR__) . '/core/app/split-project-catalog.php';
+    if (splitProjectRegistryPresent()) $targets['route:projects'] = 'Projekte (nur öffentliche Freigaben)';
     $mediaTargets = [];
     $brandImages = [];
     foreach ($published as $page) {

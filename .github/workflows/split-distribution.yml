@@ -85,6 +85,7 @@ jobs:
           python3 tests/owner-bootstrap.py
           python3 tests/mcp-transport.py
           python3 tests/mcp-oauth.py
+          python3 tests/project-catalog.py
   php-http:
     runs-on: ubuntu-latest
     strategy:

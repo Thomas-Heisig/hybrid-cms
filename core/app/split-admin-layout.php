@@ -40,6 +40,10 @@ function splitAdminNavigation(array $user): string
             ['Sicherung und Wiederherstellung', 'admin-backup.php', 'audit', true],
         ],
     ];
+    require_once __DIR__ . '/split-project-catalog.php';
+    if (splitProjectRegistryPresent()) {
+        $groups['Website'][] = ['Projektkatalog', 'admin-projects.php', 'overview', true];
+    }
     // Maintenance access is only shown when its optional core endpoint is installed.
     if (is_file(ROOT . '/public/admin-mcp.php') && !is_link(ROOT . '/public/admin-mcp.php')) {
         $groups['Verwaltung'][] = ['MCP-Zugang', 'admin-mcp.php', 'rights', true];
