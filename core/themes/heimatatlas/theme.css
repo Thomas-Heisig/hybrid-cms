@@ -1167,3 +1167,38 @@ html[data-reader-contrast="high"] .design-heimatatlas .atlas-cover-motif {filter
 .design-heimatatlas .atlas-reading-cover .atlas-card-placeholder {padding:0;border:0;background:transparent;}
 .design-heimatatlas .atlas-reading-cover .atlas-card-placeholder .atlas-placeholder-art {max-height:clamp(10rem,25vh,16rem);}
 .design-heimatatlas .atlas-reading-cover .atlas-card-placeholder figcaption {max-width:none;padding:.25rem;font:.73rem/1.35 system-ui,sans-serif;}
+
+/* Home-card rhythm: one media canvas per row, regardless of original photo format.
+   Captions stay readable and linked; subgrid aligns headings without truncating them. */
+.design-heimatatlas .atlas-home :is(.atlas-discover-grid,.atlas-recent-grid){--atlas-home-media-height:clamp(8.5rem,11vw,12rem);column-gap:clamp(.65rem,1.3vw,1.25rem);row-gap:.4rem;align-items:stretch;}
+.design-heimatatlas .atlas-home .atlas-recent-grid{--atlas-home-media-height:clamp(10rem,13vw,14rem);}
+.design-heimatatlas .atlas-home :is(.atlas-discover-grid,.atlas-recent-grid)>li{display:flex;min-width:0;margin:0;padding:0 0 .65rem;}
+.design-heimatatlas .atlas-home :is(.atlas-discover-grid,.atlas-recent-grid) .atlas-card{display:flex;flex-direction:column;flex:1;gap:.45rem;min-width:0;width:100%;height:auto;box-sizing:border-box;padding:.75rem;border:1px solid var(--pub-line);background:color-mix(in srgb,var(--pub-surface) 86%,var(--pub-bg));border-radius:4px;}
+.design-heimatatlas .atlas-home :is(.atlas-discover-grid,.atlas-recent-grid) .atlas-card>figure{display:grid!important;grid-template-rows:var(--atlas-home-media-height) auto;gap:.3rem;align-items:start;justify-items:stretch;background:transparent;border:0;width:100%;min-width:0;min-height:0;margin:0;padding:0;overflow:visible;}
+.design-heimatatlas .atlas-home :is(.atlas-discover-grid,.atlas-recent-grid) .atlas-card>figure>:is(.atlas-preview-image-link,.atlas-timeline-illustration){display:grid;place-items:center;box-sizing:border-box;width:100%;height:var(--atlas-home-media-height);min-width:0;padding:.3rem;border-radius:4px;background:linear-gradient(90deg,transparent 0%,color-mix(in srgb,var(--pub-bg) 92%,var(--pub-primary)) 14%,color-mix(in srgb,var(--pub-bg) 92%,var(--pub-primary)) 86%,transparent 100%);}
+.design-heimatatlas .atlas-home :is(.atlas-discover-grid,.atlas-recent-grid) .atlas-card>figure>.atlas-preview-image-link{overflow:hidden;}
+.design-heimatatlas .atlas-home :is(.atlas-discover-grid,.atlas-recent-grid) .atlas-card>figure img{display:block;width:100%;height:100%;max-width:100%;max-height:100%;min-height:0;object-fit:contain;object-position:center;object-view-box:initial;transform:none;clip-path:none;mask-image:none;}
+.design-heimatatlas .atlas-home :is(.atlas-discover-grid,.atlas-recent-grid) .atlas-card>figure svg{width:min(90%,12rem);height:calc(var(--atlas-home-media-height) - 1rem);max-height:100%;margin:0 auto;}
+.design-heimatatlas .atlas-home :is(.atlas-discover-grid,.atlas-recent-grid) .atlas-card>figure figcaption{font:.72rem/1.35 system-ui,sans-serif;box-sizing:border-box;width:100%;max-width:none;min-height:1.75rem;height:auto;overflow:visible;overflow-wrap:anywhere;white-space:normal;text-align:left;margin:0;padding:.15rem .1rem;}
+.design-heimatatlas .atlas-home :is(.atlas-discover-grid,.atlas-recent-grid) .atlas-image-credit span{min-width:0;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;}
+.design-heimatatlas .atlas-home :is(.atlas-discover-grid,.atlas-recent-grid) .atlas-card-copy{display:flex;flex-direction:column;align-items:stretch;min-width:0;gap:.35rem;flex:1;padding:.15rem .1rem;}
+.design-heimatatlas .atlas-home :is(.atlas-discover-grid,.atlas-recent-grid) .atlas-card h3{margin:0;min-height:0;font-size:clamp(1.05rem,1.3vw,1.35rem);line-height:1.3;overflow-wrap:anywhere;}
+.design-heimatatlas .atlas-home :is(.atlas-discover-grid,.atlas-recent-grid) .atlas-card-copy h3 a{padding:0;font:inherit;}
+.design-heimatatlas .atlas-home :is(.atlas-discover-body,.atlas-recent-body){display:flex;flex-direction:column;min-width:0;flex:1;gap:.4rem;}
+.design-heimatatlas .atlas-home :is(.atlas-discover-body,.atlas-recent-body)>p{margin:0;min-height:0;overflow-wrap:anywhere;}
+.design-heimatatlas .atlas-home :is(.atlas-discover-body,.atlas-recent-body)>a:last-child{align-self:flex-start;margin-top:auto;padding-top:.45rem;font-weight:600;}
+.design-heimatatlas .atlas-home .atlas-recent-copy>.atlas-eyebrow{margin:0;line-height:1.35;overflow-wrap:anywhere;font-size:.73rem;letter-spacing:.07em;}
+.design-heimatatlas .atlas-home .atlas-discover-body>.atlas-count{margin-top:auto;font-size:.76rem;color:var(--pub-muted,var(--pub-ink));}
+@supports(grid-template-rows:subgrid){
+  .design-heimatatlas .atlas-home :is(.atlas-discover-grid,.atlas-recent-grid)>li{display:grid;grid-template-rows:subgrid;grid-row:span 4;}
+  .design-heimatatlas .atlas-home .atlas-recent-grid>li{grid-row:span 5;}
+  .design-heimatatlas .atlas-home :is(.atlas-discover-grid,.atlas-recent-grid) .atlas-card{display:grid;grid-template-rows:subgrid;grid-row:1/-1;row-gap:inherit;}
+  .design-heimatatlas .atlas-home :is(.atlas-discover-grid,.atlas-recent-grid) .atlas-card>figure{grid-template-rows:subgrid;grid-row:span 2;row-gap:inherit;}
+  .design-heimatatlas .atlas-home :is(.atlas-discover-grid,.atlas-recent-grid) .atlas-card-copy{display:grid;grid-template-rows:subgrid;grid-row:span 2;row-gap:inherit;}
+  .design-heimatatlas .atlas-home .atlas-recent-grid .atlas-card-copy{grid-row:span 3;}
+}
+@media(max-width:980px){.design-heimatatlas .atlas-home :is(.atlas-discover-grid,.atlas-recent-grid){--atlas-home-media-height:10rem;}}
+@media(max-width:900px){.design-heimatatlas .atlas-home .atlas-recent-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:620px){.design-heimatatlas .atlas-home .atlas-recent-grid{grid-template-columns:1fr;}}
+@media(max-width:540px){.design-heimatatlas .atlas-home .atlas-discover-grid{grid-template-columns:1fr;}.design-heimatatlas .atlas-home :is(.atlas-discover-grid,.atlas-recent-grid){--atlas-home-media-height:11rem;}.design-heimatatlas .atlas-home :is(.atlas-discover-grid,.atlas-recent-grid) .atlas-card{padding:.65rem;}}
+.design-heimatatlas .atlas-home .atlas-recent-grid>li:last-child .atlas-card{border-right:1px solid var(--pub-line);}
