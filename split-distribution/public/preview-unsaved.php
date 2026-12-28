@@ -34,13 +34,14 @@ try {
         exit(h($error->getMessage()));
     }
     $query = splitContentDatabase()->prepare(
-        'SELECT v.body_format FROM content_versions v JOIN content_items i '
+        'SELECT v.body_format,v.metadata_json FROM content_versions v JOIN content_items i '
         . 'ON i.site_id = v.site_id AND i.content_id = v.content_id '
         . 'WHERE v.site_id = :site AND v.content_id = :content AND v.version_no = :version '
         . 'AND i.deleted_at IS NULL'
     );
     $query->execute(['site' => $site['site_id'], 'content' => $contentId, 'version' => (int) $version]);
-    $format = $query->fetchColumn();
+    $baseVersion = $query->fetch(PDO::FETCH_ASSOC);
+    $format = is_array($baseVersion) ? $baseVersion['body_format'] : null;
     if (!is_string($format)) {
         http_response_code(404);
         exit('Die Ausgangsfassung wurde nicht gefunden.');
@@ -57,8 +58,7 @@ try {
     $compatibilityRecord=splitCompatibilityRecord($contentId);
     if($compatibilityRecord!==null && ($_POST['release_check'] ?? null) !== '1'){
         try {
-            $html=splitCompatibilityRender($compatibilityRecord,['title'=>$title,'summary'=>$summary,'body_json'=>json_encode($body,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)]);
-            echo preg_replace('/(<body\b[^>]*>)/i','$1<p role="status">Geschützte Vorschau der aktuellen Eingaben. Nicht gespeichert.</p>',$html,1);
+            echo splitCompatibilityRenderPage($site,$compatibilityRecord,['title'=>$title,'summary'=>$summary,'body_json'=>json_encode($body,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR),'metadata_json'=>$baseVersion['metadata_json']],'Geschützte Vorschau der aktuellen Eingaben. Nicht gespeichert.');
         } catch (InvalidArgumentException|JsonException $error){http_response_code(400);echo h($error->getMessage());}
         exit;
     }

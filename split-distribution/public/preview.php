@@ -39,8 +39,7 @@ try {
     require_once dirname(__DIR__) . '/core/app/split-compatibility-presentation.php';
     $compatibilityRecord=splitCompatibilityRecord($contentId);
     if($compatibilityRecord!==null){
-        $html=splitCompatibilityRender($compatibilityRecord,$version);
-        echo preg_replace('/(<body\b[^>]*>)/i','$1<p role="status">Geschützte Vorschau der gespeicherten Fassung. Nicht öffentlich.</p>',$html,1);
+        echo splitCompatibilityRenderPage($site,$compatibilityRecord,$version,'Geschützte Vorschau der gespeicherten Fassung. Nicht öffentlich.');
         exit;
     }
     $database = splitContentDatabase();

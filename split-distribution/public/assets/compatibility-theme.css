@@ -1,0 +1,14 @@
+/* Native shell around an operator-pinned converted document. */
+body.split-public.compatibility-presentation{padding:0;margin:0}
+body.split-public.compatibility-presentation .compatibility-main{min-width:0;max-width:var(--site-content-width,76rem);padding:clamp(.65rem,2vw,2rem);margin-inline:auto}
+.compatibility-main :is(section,article,figure,form,div){min-width:0}
+.compatibility-main :is(img,video,audio,svg,input,select,textarea){max-width:100%}
+.compatibility-main :is(h1,h2,h3,p,a,li){overflow-wrap:anywhere}
+.compatibility-main[data-content-layout="artikel"]{max-width:70rem}
+.compatibility-main .contents-nav,.compatibility-main .content-bibliography{padding:1rem;margin:1rem 0 2rem;border:1px solid var(--pub-line);background:var(--pub-surface)}
+.compatibility-main .contents-nav ol{margin:.5rem 0;padding-inline-start:1.75rem}
+.compatibility-layout-intro{font-size:1.15em;color:var(--pub-primary)}
+body.split-public.compatibility-presentation .starter-footer .legal-footer-links{display:flex;flex-wrap:wrap;gap:.5rem 1rem}
+body.split-public.compatibility-presentation .header .atlas-mobile-menu>summary{min-height:44px}
+@media(max-width:760px){body.split-public.compatibility-presentation .compatibility-main{width:100%;padding:.85rem}}
+@media print{body.split-public.compatibility-presentation .header,body.split-public.compatibility-presentation .starter-footer{display:none!important}.compatibility-main{max-width:none!important}}
