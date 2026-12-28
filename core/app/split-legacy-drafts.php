@@ -1,39 +1,110 @@
 <?php
 declare(strict_types=1);
 
+/** Classify the existing snapshot only; no status changes, no deletion, no guessed linkage. */
+function splitLegacyDraftClassificationSql(): string
+{
+    return <<<'SQL'
+WITH draft_evidence AS (
+    SELECT d.*, v.version_id AS latest_version_id, v.lifecycle AS target_lifecycle,
+        i.deleted_at AS target_deleted_at, i.content_id AS target_exists,
+        COALESCE(v.title, CAST(CASE WHEN json_valid(d.snapshot_json)
+            THEN json_extract(d.snapshot_json,'$.title') END AS TEXT), d.legacy_source_id) AS title,
+        CASE WHEN i.content_id IS NOT NULL AND v.version_id IS NOT NULL
+            AND d.resolution_status IN ('recovered','merge-resolved')
+            AND (d.conflict_marker IS NULL OR d.conflict_marker = '')
+            AND EXISTS (SELECT 1 FROM content_versions base
+                WHERE base.site_id=d.site_id AND base.content_id=d.content_id AND base.version_id=d.base_version_id)
+            AND EXISTS (SELECT 1 FROM content_versions proof
+                WHERE proof.site_id=d.site_id AND proof.content_id=d.content_id
+                AND CASE WHEN json_valid(proof.metadata_json) THEN
+                    (proof.lifecycle='archived'
+                     AND json_extract(proof.metadata_json,'$.legacy_merge_source.draft_id')=d.draft_id
+                     AND json_extract(proof.metadata_json,'$.legacy_merge_source.base_version_id')=d.base_version_id)
+                    OR (json_extract(proof.metadata_json,'$.legacy_working_draft_recovery.draft_id')=d.draft_id
+                     AND json_extract(proof.metadata_json,'$.legacy_working_draft_recovery.base_version_id')=d.base_version_id)
+                    ELSE 0 END)
+            THEN 1 ELSE 0 END AS verified_resolution
+    FROM content_working_drafts d
+    LEFT JOIN content_items i ON i.site_id=d.site_id AND i.content_id=d.content_id
+    LEFT JOIN content_versions v ON v.site_id=d.site_id AND v.content_id=d.content_id
+        AND v.version_no=(SELECT MAX(v2.version_no) FROM content_versions v2
+            WHERE v2.site_id=d.site_id AND v2.content_id=d.content_id)
+    WHERE d.site_id=:site_id
+), classified AS (
+    SELECT *, CASE WHEN verified_resolution=0 THEN 'open'
+        WHEN target_deleted_at IS NOT NULL OR target_lifecycle='archived' THEN 'archive'
+        WHEN target_lifecycle IN ('draft','published') THEN 'recovered'
+        ELSE 'open' END AS review_group
+    FROM draft_evidence
+)
+SQL;
+}
+
 function splitListLegacyDrafts(PDO $database, string $siteId, string $search, string $status, int $page): array
 {
     if (strlen($search) > 128 || !mb_check_encoding($search, 'UTF-8')
-        || !in_array($status, ['', 'pending-review', 'recovered'], true) || $page < 1 || $page > 1000000) {
+        || !in_array($status, ['', 'all', 'open', 'archive', 'pending-review', 'merge-review', 'recovered', 'merge-resolved'], true)
+        || $page < 1 || $page > 1000000) {
         throw new InvalidArgumentException('Suche, Status oder Seitennummer ist ungültig.');
     }
+    $cte = splitLegacyDraftClassificationSql();
+    $countsQuery = $database->prepare($cte . ' SELECT review_group, COUNT(*) AS count FROM classified GROUP BY review_group');
+    $countsQuery->execute(['site_id' => $siteId]);
+    $counts = ['open' => 0, 'recovered' => 0, 'archive' => 0, 'all' => 0];
+    foreach ($countsQuery->fetchAll(PDO::FETCH_ASSOC) as $count) {
+        $counts[$count['review_group']] = (int) $count['count'];
+        $counts['all'] += (int) $count['count'];
+    }
     $term = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], trim($search)) . '%';
-    $from = ' FROM content_working_drafts d '
-        . 'JOIN content_versions v ON v.site_id = d.site_id AND v.content_id = d.content_id '
-        . 'AND v.version_no = (SELECT MAX(v2.version_no) FROM content_versions v2 '
-        . 'WHERE v2.site_id = d.site_id AND v2.content_id = d.content_id) '
-        . "WHERE d.site_id = :site_id AND (v.title LIKE :term1 ESCAPE '!' "
-        . "OR d.legacy_source_id LIKE :term2 ESCAPE '!' OR d.legacy_namespace LIKE :term3 ESCAPE '!' "
-        . "OR d.snapshot_json LIKE :term4 ESCAPE '!')";
+    $from = " FROM classified WHERE (title LIKE :term1 ESCAPE '!' "
+        . "OR legacy_source_id LIKE :term2 ESCAPE '!' OR legacy_namespace LIKE :term3 ESCAPE '!' "
+        . "OR snapshot_json LIKE :term4 ESCAPE '!')";
     $parameters = ['site_id' => $siteId, 'term1' => $term, 'term2' => $term, 'term3' => $term, 'term4' => $term];
-    if ($status !== '') {
-        $from .= ' AND d.resolution_status = :status';
+    if (in_array($status, ['open', 'archive', 'recovered'], true)) {
+        $from .= ' AND review_group=:status';
+        $parameters['status'] = $status;
+    } elseif (in_array($status, ['pending-review', 'merge-review', 'merge-resolved'], true)) {
+        // Explicit old URLs retain their finer recorded-status filters.
+        $from .= ' AND resolution_status=:status';
         $parameters['status'] = $status;
     }
-    $count = $database->prepare('SELECT COUNT(*)' . $from);
+    $count = $database->prepare($cte . ' SELECT COUNT(*)' . $from);
     $count->execute($parameters);
     $total = (int) $count->fetchColumn();
-    $query = $database->prepare(
-        'SELECT d.draft_id, d.content_id, d.legacy_namespace, d.legacy_source_id, d.updated_at, '
-        . 'd.resolution_status, v.title' . $from
-        . ' ORDER BY d.updated_at DESC, d.draft_id ASC LIMIT 50 OFFSET :offset'
-    );
+    $pages = max(1, (int) ceil($total / 50));
+    $page = min($page, $pages);
+    $query = $database->prepare($cte . ' SELECT draft_id, content_id, legacy_namespace, legacy_source_id, updated_at, '
+        . 'resolution_status, title, review_group, verified_resolution, target_lifecycle, target_deleted_at, target_exists'
+        . $from . ' ORDER BY updated_at DESC, draft_id ASC LIMIT 50 OFFSET :offset');
     foreach ($parameters as $key => $value) {
         $query->bindValue(':' . $key, $value, PDO::PARAM_STR);
     }
     $query->bindValue(':offset', ($page - 1) * 50, PDO::PARAM_INT);
     $query->execute();
-    return ['items' => $query->fetchAll(), 'total' => $total, 'page' => $page, 'pages' => max(1, (int) ceil($total / 50))];
+    return ['items' => $query->fetchAll(PDO::FETCH_ASSOC), 'total' => $total, 'page' => $page, 'pages' => $pages, 'counts' => $counts];
+}
+
+function splitLegacyDraftDetail(PDO $database, string $siteId, string $draftId): ?array
+{
+    $query = $database->prepare(splitLegacyDraftClassificationSql() . ' SELECT * FROM classified WHERE draft_id=:draft_id');
+    $query->execute(['site_id' => $siteId, 'draft_id' => $draftId]);
+    $row = $query->fetch(PDO::FETCH_ASSOC);
+    return is_array($row) ? $row : null;
+}
+
+function splitLegacyDraftStatusLabel(array $draft): string
+{
+    return match ($draft['review_group']) {
+        'archive' => $draft['target_deleted_at'] !== null ? 'Ziel im Papierkorb (Nachweis erhalten)' : 'Archiviert (Zielinhalt)',
+        'recovered' => $draft['resolution_status'] === 'merge-resolved' ? 'Abgleich abgeschlossen' : 'Übernommen',
+        default => match ($draft['resolution_status']) {
+            'pending-review' => 'Zu prüfen',
+            'merge-review' => 'Manueller Abgleich offen',
+            'recovered', 'merge-resolved' => 'Übernahme-Nachweis fehlt oder Ziel fehlt – prüfen',
+            default => 'Unklarer Status – prüfen',
+        },
+    };
 }
 
 function splitRecoverLegacyDraft(string $draftId, string $expectedVersionId, string $actorId): string

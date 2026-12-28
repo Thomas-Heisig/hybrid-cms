@@ -1,0 +1,5 @@
+# Legacy-Arbeitsentwürfe
+
+Die Übersicht öffnet standardmäßig mit **Offen / zu prüfen**. Ein Altentwurf ist erst dann aus dieser Arbeitsliste ausgeblendet, wenn sein gespeicherter Status abgeschlossen ist und eine Fassung desselben Inhalts und derselben Website den Arbeitsentwurf und seine Basis ausdrücklich nachweist. Eine offene manuelle Prüfung, ein Konflikt oder ein fehlender Nachweis bleibt sichtbar. Ein fehlender Nachweis wird nicht als erfolgreicher Import ausgegeben.
+
+**Übernommen** zeigt nachgewiesene abgeschlossene Übernahmen, deren Zielinhalt aktuell ist. **Archiv** zeigt nachgewiesene Übernahmen, deren Zielinhalt archiviert oder im Papierkorb ist. **Alle** enthält den vollständigen Altbestand. Die Bestandszahlen über den Filtern gelten für die gesamte Website, die Trefferzahl für die aktuelle Suche. Direkte Altentwurf-Links und die gesicherten Snapshots bleiben unabhängig vom Filter verfügbar; die Filterfunktion ändert keine Daten oder Status und löscht nichts.
