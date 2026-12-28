@@ -1125,3 +1125,38 @@ html:has(body.design-heimatatlas)::-webkit-scrollbar-thumb:hover{background:#315
 .design-heimatatlas .atlas-cover-note {display:block;font:.73rem/1.35 system-ui,sans-serif;color:var(--pub-muted,var(--pub-ink));text-align:center;}
 @media print {.design-heimatatlas .atlas-cover-motif {filter:grayscale(1)!important;}}
 html[data-reader-contrast="high"] .design-heimatatlas .atlas-cover-motif {filter:none!important;}
+
+/* Editorial illustrations sit beside the relevant paragraph. The caption and source
+   remain together; no side-by-side floats squeeze the reading line. */
+.design-heimatatlas .atlas-article-flow > figure.atlas-reading-image {
+  clear:both; width:min(38%,14rem); margin:.18rem 0 .85rem 1rem;
+}
+.design-heimatatlas .atlas-article-flow > figure.atlas-reading-image:nth-of-type(even) {
+  margin:.18rem 1rem .85rem 0;
+}
+.design-heimatatlas .atlas-article-flow > figure.atlas-reading-image .atlas-image-zoom {
+  display:block; background:var(--pub-bg);
+}
+.design-heimatatlas .atlas-article-flow > figure.atlas-reading-image img {
+  max-height:clamp(10rem,27vh,17rem); object-fit:contain; filter:none;
+}
+.design-heimatatlas .atlas-image-description {
+  flex:0 0 100%; color:var(--pub-ink); font:italic .87rem/1.35 Georgia,serif;
+  text-align:start; overflow-wrap:anywhere; padding:.15rem 0;
+}
+.design-heimatatlas .atlas-article-flow > figure.atlas-reading-image .atlas-image-credit {
+  font-size:.72rem; gap:.12rem .45rem; padding:.25rem .1rem;
+}
+@media(max-width:720px) {
+  .design-heimatatlas .atlas-article-flow > figure.atlas-reading-image,
+  .design-heimatatlas .atlas-article-flow > figure.atlas-reading-image:nth-of-type(even) {
+    float:none; width:min(100%,21rem); margin:.85rem auto 1rem;
+  }
+}
+
+.design-heimatatlas .atlas-caption-context {flex:0 0 100%;text-align:start;font:.7rem/1.35 system-ui,sans-serif;}
+.design-heimatatlas .atlas-caption-context summary {cursor:pointer;color:var(--pub-muted);text-decoration:underline;text-underline-offset:.15em;}
+.design-heimatatlas .atlas-caption-context span {display:block;margin:.25rem 0;overflow-wrap:anywhere;}
+
+.design-heimatatlas .atlas-ai-symbol {font-family:system-ui,sans-serif;font-size:.95em;color:var(--pub-primary);white-space:nowrap;vertical-align:baseline;}
+.design-heimatatlas .atlas-credit-author {min-width:0;overflow-wrap:anywhere;}

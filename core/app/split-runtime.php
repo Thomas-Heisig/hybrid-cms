@@ -598,7 +598,13 @@ function splitSecurityHeaders(bool $admin = false): void
     header('Content-Type: text/html; charset=UTF-8');
 }
 
-function splitRenderPublicMedia(array $media, ?string $url = null, bool $decorative = false, bool $compactCredit = false, bool $hoverCredit = false, bool $readingImage = false, ?string $previewHref = null, bool $coverIllustration = false): string
+function splitPublicMediaAiIllustration(array $media): bool
+{
+    return is_string($media['creator'] ?? null)
+        && preg_match('/\bKI[-\s]+gestützt(?:e[nr]?)?\s+(?:Sagen)?Illustration\b/iu', $media['creator']) === 1;
+}
+
+function splitRenderPublicMedia(array $media, ?string $url = null, bool $decorative = false, bool $compactCredit = false, bool $hoverCredit = false, bool $readingImage = false, ?string $previewHref = null, bool $coverIllustration = false, ?string $inlineCaption = null): string
 {
     $url ??= 'media.php?id=' . rawurlencode($media['media_id']) . '&file=' . rawurlencode($media['file_id']);
     $alt = $decorative ? '' : (is_string($media['alt_text']) && $media['alt_text'] !== ''
@@ -632,16 +638,46 @@ function splitRenderPublicMedia(array $media, ?string $url = null, bool $decorat
         : '<figure>' . $image;
     // The full title, origin, licence and source stay on the linked media detail page.
     $creator = is_string($media['creator'] ?? null) ? trim($media['creator']) : '';
+    $aiIllustration = splitPublicMediaAiIllustration($media);
     $unknown = $creator === '' || preg_match('/\A(?:unbekannt|(?:urheber|fotograf(?:\/in)?|verfasser)\s*(?:\/in)?\s*(?:nicht\s+(?:angegeben|ausgewiesen|bekannt)|unbekannt))/iu', $creator) === 1;
     if (!$unknown) {
         $creator = trim(explode(';', $creator, 2)[0]);
+        if ($aiIllustration) {
+            $creator = preg_replace('/\s*\(\s*KI[-\s]+gestützt.*\z/isu', '', $creator) ?? $creator;
+        }
+        // Abbreviate editorial role prefixes/suffixes only in the public credit, never in the stored record.
+        $creator = trim(preg_replace('/\ARedaktion\s+|\s*[-–]\s*Redaktion\z/iu', '', $creator) ?? $creator);
         $creator = preg_replace('~\s*/\s*Wikimedia Commons\z~iu', '', $creator) ?? $creator;
     }
     $sourceHref = 'bilderbibliothek.php?id=' . rawurlencode($media['media_id'])
         . '&file=' . rawurlencode($media['file_id']);
-    $html .= '<figcaption class="atlas-image-credit"><span>'
-        . h($unknown ? 'Urheber unbekannt' : 'Urheber: ' . $creator)
-        . '</span><a href="' . h($sourceHref) . '" aria-label="Bildquelle, Lizenz und weitere Angaben">Bildquelle</a></figcaption>';
+    $caption = '';
+    if ($readingImage && $inlineCaption !== null) {
+        $caption = trim($inlineCaption);
+        if ($caption === '') {
+            foreach ([$media['title'] ?? '', $alt] as $candidate) {
+                if (is_string($candidate) && trim($candidate) !== '' && mb_strlen(trim($candidate), 'UTF-8') <= 140
+                    && preg_match('/(?:\.(?:jpe?g|png|gif|webp)\z|\A(?:IMG|DSC|PXL|DSCF)[_ -]?\d+\z|\A[a-f0-9]{24,}\z)/iu', trim($candidate)) !== 1) {
+                    $caption = trim($candidate);
+                    break;
+                }
+            }
+        }
+    }
+    $captionContext = '';
+    if ($caption !== '' && preg_match('/\A(.+?\.?)\s+((?:Quelle|Foto|Urheber|Fotograf(?:\/in)?)\s*:.*)\z/isu', $caption, $parts) === 1
+        && trim($parts[1]) !== '') {
+        $caption = trim($parts[1]);
+        $captionContext = trim($parts[2]);
+    }
+    $html .= '<figcaption class="atlas-image-credit">'
+        . ($caption !== '' ? '<span class="atlas-image-description">' . h($caption) . '</span>' : '')
+        . '<span class="atlas-credit-author" title="' . h('Urheber: ' . ($unknown ? 'unbekannt' : $creator)) . '">'
+        . h('© ' . ($unknown ? 'unbekannt' : $creator))
+        . ($aiIllustration ? ' <span class="atlas-ai-symbol" role="img" aria-label="KI-gestützte Illustration" title="KI-gestützte Illustration">✦</span>' : '')
+        . '</span><a href="' . h($sourceHref) . '" aria-label="Bildquelle, Lizenz und weitere Angaben">Bildquelle</a>'
+        . ($captionContext !== '' ? '<details class="atlas-caption-context"><summary>Quellenhinweis</summary><span>'
+            . h($captionContext) . '</span></details>' : '') . '</figcaption>';
 
     return $html . '</figure>';
 }

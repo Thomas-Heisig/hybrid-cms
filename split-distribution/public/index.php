@@ -308,7 +308,7 @@ try {
                 $drawing = ($themeSettings['cover_art'] ?? 'drawing') === 'drawing';
                 $readingCover = '<div class="atlas-reading-cover" id="atlas-title-image">'
                     . splitRenderPublicMedia($cover, compactCredit: true, readingImage: true, coverIllustration: true)
-                    . ($drawing ? '<small class="atlas-cover-note">Zeichnungsdarstellung nach dem Original</small>' : '')
+                    . ($drawing && !splitPublicMediaAiIllustration($cover) ? '<small class="atlas-cover-note"><span role="img" aria-label="Zeichnungsdarstellung" title="Zeichnungsdarstellung nach dem Original">✎</span> nach Original</small>' : '')
                     . '</div>';
                 // Keep an explicitly dated inline original at its editorial position when the cover is a drawing.
                 if (!$drawing) {

@@ -87,18 +87,38 @@ try {
     $creditMedia = ['media_id' => 'test', 'file_id' => 'test', 'alt_text' => 'Foto',
         'title' => 'Foto & Familie', 'creator' => 'Urheber', 'license' => 'Quelle'];
     foreach ([splitRenderPublicMedia($creditMedia, hoverCredit: true), splitRenderPublicMedia($creditMedia, compactCredit: true), splitRenderPublicMedia($creditMedia)] as $shortCredit) {
-        atlasExpect(str_contains($shortCredit, 'class="atlas-image-credit"') && str_contains($shortCredit, 'Urheber: Urheber')
+        atlasExpect(str_contains($shortCredit, 'class="atlas-image-credit"') && str_contains($shortCredit, '© Urheber')
             && str_contains($shortCredit, 'bilderbibliothek.php?id=test&amp;file=test')
             && !str_contains($shortCredit, 'Foto &amp; Familie') && !str_contains($shortCredit, 'type="checkbox"'),
             'Kurze Urheberzeile und erreichbare Bildquelle fehlen.');
     }
+    $generatedCredit = splitRenderPublicMedia(array_replace($creditMedia, ['creator'=>'Beispiel-Redaktion (KI-gestützte Illustration; Fotovorlage: unbekannt)']));
+    atlasExpect(str_contains($generatedCredit, '© Beispiel') && str_contains($generatedCredit, 'role="img" aria-label="KI-gestützte Illustration"')
+        && !str_contains($generatedCredit, 'Beispiel-Redaktion') && !str_contains($generatedCredit, 'Fotovorlage: unbekannt')
+        && str_contains($generatedCredit, 'Bildquelle'), 'Kompakter und zugänglicher KI-/Urheberhinweis fehlt.');
     $coverDrawing = splitRenderPublicMedia($creditMedia, compactCredit: true, readingImage: true, coverIllustration: true);
     atlasExpect(str_contains($coverDrawing, 'atlas-cover-motif') && str_contains($coverDrawing, 'media.php?id=test&amp;file=test'),
         'A cover illustration must retain the original media URL and credit.');
     $originalImage = splitRenderPublicMedia($creditMedia, readingImage: true);
     atlasExpect(!str_contains($originalImage, 'atlas-cover-motif'), 'Original photographs in the text must not be illustrated.');
+    $mediaId = str_repeat('a', 32);
+    $mediaFixture = array_replace($creditMedia, ['media_id'=>$mediaId, 'file_id'=>str_repeat('b', 64),
+        'inline_url'=>'media.php?id=' . $mediaId . '&file=' . str_repeat('b', 64),
+        'atlas_reading_image'=>true, 'title'=>'Historisches Haus 1910']);
+    $story = str_repeat('Eine belegte historische Aussage. ', 12);
+    $captioned = splitRenderStructuredBody("## Geschichte\n\n" . $story
+        . "\n\n![Historisches Haus](media:" . $mediaId . ")\nAbb. 1 – Haus 1910. Quelle: Historisches Archiv.\n\n## Gegenwart\n\nHeute.", [$mediaId=>$mediaFixture]);
+    atlasExpect(str_contains($captioned, '<span class="atlas-image-description">Abb. 1 – Haus 1910.</span>')
+        && str_contains($captioned, 'class="atlas-caption-context"') && str_contains($captioned, 'Quelle: Historisches Archiv.')
+        && substr_count($captioned, 'Abb. 1 – Haus 1910.') === 1
+        && strpos($captioned, '<figure') < strpos($captioned, '<p>' . $story)
+        && strpos($captioned, 'Heute.') > strpos($captioned, '</figure>'),
+        'Historische Caption, Quellenhinweis und Textfluss muessen zusammenbleiben.');
+    $unapprovedCaption = splitRenderStructuredBody("![Bild](media:" . $mediaId . ")\nAbb. 1 – Ohne Freigabe.", []);
+    atlasExpect(!str_contains($unapprovedCaption, '<img') && str_contains($unapprovedCaption, 'Abb. 1 – Ohne Freigabe.'),
+        'Nicht freigegebene Bilder duerfen weder eingeblendet noch deren Texthinweise entfernt werden.');
     $unknownCredit = splitRenderPublicMedia(array_replace($creditMedia, ['creator' => 'Fotograf/in nicht angegeben; Bildquelle: Archiv']));
-    atlasExpect(str_contains($unknownCredit, 'Urheber unbekannt') && !str_contains($unknownCredit, 'Archiv'),
+    atlasExpect(str_contains($unknownCredit, '© unbekannt') && !str_contains($unknownCredit, 'Archiv'),
         'Unbekannte Urheber dürfen keine langen Herkunftstexte im Bildrahmen erzeugen.');
 
     $cms = new PDO('sqlite:' . $state . '/cms.sqlite');
@@ -480,7 +500,7 @@ try {
         && !str_contains($noStories, 'Verborgene Mühle'), 'Leere Geschichtenübersicht zeigt private Inhalte.');
     $credit = splitRenderPublicMedia(['media_id'=>'1', 'file_id'=>'2', 'title'=>'Testbild',
         'creator'=>'Urheber', 'license'=>'CC BY 4.0', 'alt_text'=>'Test'], compactCredit: true);
-    atlasExpect(str_contains($credit, 'Urheber: Urheber') && str_contains($credit, 'Bildquelle')
+    atlasExpect(str_contains($credit, '© Urheber') && str_contains($credit, 'Bildquelle')
         && !str_contains($credit, 'CC BY 4.0'),
         'Die kurze Urheberzeile muss zur vollständigen Bildquelle führen.');
     atlasRequest($base . 'chronologie.php?event_year=1850',301);
