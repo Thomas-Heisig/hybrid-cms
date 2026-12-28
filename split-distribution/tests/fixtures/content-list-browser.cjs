@@ -55,7 +55,8 @@ for (const width of [320,390,768,834,1024,1440]) {
   if(!table||!region||!row)return {missing:true};
   const cells=[...row.cells];const textStyle=getComputedStyle(cells[0].querySelector('a')); const action=cells[6].querySelector('a');
   region.focus();const before=region.scrollLeft;region.scrollLeft=region.scrollWidth;
-  return {viewport:innerWidth, document:document.documentElement.scrollWidth, region:region.clientWidth, table:table.offsetWidth,
+  const offenders=[...document.querySelectorAll('body *')].filter(e=>!region.contains(e)&&e.getBoundingClientRect().right>innerWidth+2&&e.getBoundingClientRect().width>0).slice(0,20).map(e=>[e.tagName,e.className?.baseVal??e.className,e.getBoundingClientRect().width,e.getBoundingClientRect().right]);
+  return {offenders,viewport:innerWidth, document:document.documentElement.scrollWidth, region:region.clientWidth, table:table.offsetWidth,
     title:cells[0].getBoundingClientRect().width,actions:cells[6].getBoundingClientRect().width, wrap:textStyle.overflowWrap,
     header:getComputedStyle(table.querySelector('th')).whiteSpace,status:getComputedStyle(cells[1]).whiteSpace,
     action:getComputedStyle(action).whiteSpace,scroll:region.scrollLeft>before, focused:document.activeElement===region};
