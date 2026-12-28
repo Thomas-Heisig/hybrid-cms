@@ -1013,6 +1013,7 @@ try {
             . '<p>Bitte zuerst Änderungen im Editor speichern. Die bisherige Fassung bleibt erhalten.</p></form>';
         if (in_array($editing['lifecycle'], ['draft', 'published'], true)) {
             echo splitContentLayoutForm($editing, ($_GET['layout'] ?? null) === 'changed');
+        if ($user['role_key'] === 'admin') echo '<p><a href="admin-captions.php?inhalt=' . rawurlencode($editing['content_id']) . '">Untertitel und Medien-Textspuren bearbeiten</a></p>';
         }
         if ($editing['lifecycle'] === 'draft') {
             echo '<form method="post" action="admin.php?bearbeiten=' . rawurlencode($editing['content_id'])

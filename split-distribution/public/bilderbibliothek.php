@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'app'
     . DIRECTORY_SEPARATOR . 'split-runtime.php';
+require_once dirname(__DIR__).'/core/app/split-media-captions.php';
 
 try {
     splitSecurityHeaders();
@@ -26,7 +27,7 @@ try {
     }
     if ($mediaId !== null && $fileId !== null) {
         $media = null;
-        $sources = [];
+        $sources = []; $captionNative = ''; $captionLinks = [];
         $offset = 0;
         do {
             $pages = splitPublishedPages(null, 100, $offset);
@@ -39,6 +40,13 @@ try {
                         }
                         $media ??= $candidate;
                         $sources[$source['slug']] = $source['title'];
+                        if (in_array($candidate['mime_type'] ?? null, ['audio/mpeg','video/mp4'], true)
+                            && !array_key_exists($source['slug'], $captionLinks)) {
+                            [$native, $links] = splitCaptionPlayerMarkup($source['slug'], $candidate,
+                                splitCaptionPublicTracks(splitContentDatabase(), $site['site_id'], $source));
+                            if ($captionNative === '' && $native !== '') $captionNative = $native;
+                            $captionLinks[$source['slug']] = $links;
+                        }
                     }
                 }
             }
@@ -57,13 +65,13 @@ try {
         echo '<article class="atlas-media-detail"><h1>' . h($title) . '</h1>';
         if (isset($media['mime_type'])) {
             $player = match ($media['mime_type']) {
-                'audio/mpeg' => '<audio controls preload="none" src="' . h($mediaUrl) . '">'
+                'audio/mpeg' => '<audio controls preload="none" src="' . h($mediaUrl) . '">' . $captionNative
                     . 'Audio kann in diesem Browser nicht wiedergegeben werden.</audio>',
-                'video/mp4' => '<video controls preload="metadata" src="' . h($mediaUrl) . '">'
+                'video/mp4' => '<video controls preload="metadata" src="' . h($mediaUrl) . '">' . $captionNative
                     . 'Video kann in diesem Browser nicht wiedergegeben werden.</video>',
                 default => '<p><a class="public-button" href="' . h($mediaUrl) . '">PDF öffnen</a></p>',
             };
-            echo '<div class="atlas-media-player">' . $player . '</div>';
+            echo '<div class="atlas-media-player">' . $player . implode('', $captionLinks) . '</div>';
         } else {
             echo splitRenderPublicMedia($media, $mediaUrl);
         }
