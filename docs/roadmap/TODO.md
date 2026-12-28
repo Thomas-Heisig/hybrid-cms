@@ -298,6 +298,8 @@ Konkrete Abnahmekriterien für bestehende Q-15, Q-25, Q-36/37/39/40 und CMS-09/1
 - [ ] White-Label und Theme-Verwaltung ermöglichen.
 - [ ] Ein Design-System mit wiederverwendbaren Komponenten etablieren; wiederverwendbare Content-Bausteine sind auch unter Content-Modellierung & Redaktion erfasst.
 
+- [ ] Design-System: versionierte globale Markenwerte, Seitentyp-Vorlagen, visueller Blockeditor und update-sichere Child-Themes/CSS-Overrides. [Bestandsabnahme und Ausbau](theme-design-system.md).
+
 ## 12. Extensierbarkeit & Betrieb
 
 - [x] Erweiterungsregister mit geprüften Manifesten, festen Fähigkeiten und Katalogprüfsumme. Eine Erweiterung ist Konfiguration, kein fremder Code. [Anleitung](../features/extensions/erweiterungen.md).

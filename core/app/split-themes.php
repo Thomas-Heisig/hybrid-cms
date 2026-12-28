@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-site-config.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-content-types.php';
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-theme-design-tokens.php';
 
 function splitThemeCatalog(): array
 {
@@ -125,7 +126,7 @@ function splitThemeSharedSchema(): array
             'choices' => ['off' => 'Ausblenden', 'on' => 'Anzeigen']],
         'language_default' => ['label' => 'Vorgabe für Inhaltssprache', 'type' => 'choice', 'default' => 'browser',
             'choices' => ['browser' => 'Browsersprache', 'site' => 'Website-Sprache', 'all' => 'Alle Sprachen']],
-    ];
+    ] + splitThemeDesignTokensSchema();
 }
 
 function splitThemeAtlasSchema(): array
@@ -638,8 +639,8 @@ function splitThemeSettings(): array
     if (!file_exists($path)) {
         return [];
     }
-    $bytes = is_file($path) && is_readable($path) ? file_get_contents($path, false, null, 0, 16385) : false;
-    if ($bytes === false || strlen($bytes) > 16384) {
+    $bytes = is_file($path) && is_readable($path) ? file_get_contents($path, false, null, 0, 65537) : false;
+    if ($bytes === false || strlen($bytes) > 65536) {
         throw new SplitRuntimeException('Die Theme-Konfiguration ist nicht lesbar.');
     }
     $data = json_decode($bytes, true, 8, JSON_THROW_ON_ERROR);
@@ -686,10 +687,14 @@ function splitSaveThemeSettings(string $id, array $settings, string $expected, s
         } else {
             $all[$id] = $settings;
         }
+        $json = json_encode(['schema_version' => 1, 'site_id' => $siteId, 'themes' => $all],
+            JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
+        if (strlen($json) > 65536) {
+            throw new InvalidArgumentException('Die Theme-Konfiguration überschreitet die zulässige Größe. Bitte längere Freitexte kürzen.');
+        }
         splitRecordAudit($cms, $siteId, $actorId, 'theme.settings_change_requested', 'theme', $id, [],
             gmdate('Y-m-d\TH:i:s\Z'));
-        return json_encode(['schema_version' => 1, 'site_id' => $siteId, 'themes' => $all],
-            JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
+        return $json;
     }, static function () use ($cms, $siteId, $actorId, $id): void {
         splitRecordAudit($cms, $siteId, $actorId, 'theme.settings_changed', 'theme', $id, [],
             gmdate('Y-m-d\TH:i:s\Z'));

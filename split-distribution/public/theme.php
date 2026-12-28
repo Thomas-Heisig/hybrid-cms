@@ -152,6 +152,7 @@ try {
                 . ($imageUrl === null ? 'none' : 'url("' . $imageUrl . '")') . "; }\n";
         }
     }
+    echo splitThemeDesignTokensCss($id, splitThemeSettings()[$id] ?? []);
 } catch (Throwable $error) {
     splitHttpError($error);
 }
