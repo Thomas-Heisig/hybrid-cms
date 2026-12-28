@@ -89,7 +89,7 @@ try {
                     .'<div class="table-scroll"><table><thead><tr><th scope="col">Original</th><th scope="col">Medienkennung</th><th scope="col">SHA-256</th><th scope="col">Ergebnis</th></tr></thead><tbody>';
                 $count=0;
                 foreach($report['media'] as $entry){$isNew=$entry['status']==='new-unverified';if($isNew)$count++;
-                    echo '<tr><td>'.h($entry['source']).'</td><td><code>'.h($entry['id']).'</code></td><td><code>'.h($entry['sha256']).'</code></td><td>'.($isNew?($apply?'Neu aufgenommen, ungeprüft':'Neu, ungeprüft vorgesehen'):'Bereits vorhanden; unverändert').'</td></tr>';}
+                    echo '<tr><td>'.h($entry['source']).'</td><td><code>'.h($entry['id']).'</code>'.($entry['id']!==$entry['expected_id']?'<br><small>Bestehende abweichende Kennung erhalten; Soll-Kennung: <code>'.h($entry['expected_id']).'</code></small>':'').'</td><td><code>'.h($entry['sha256']).'</code></td><td>'.($isNew?($apply?'Neu aufgenommen, ungeprüft':'Neu, ungeprüft vorgesehen'):'Bereits vorhanden; unverändert').'</td></tr>';}
                 echo '</tbody></table></div>';
                 if(isset($report['backup']))echo '<p>Geprüfte, exakte Datenbanksicherung: <code>'.h(basename(dirname($report['backup']['path']))).'</code> · SHA-256 <code>'.h($report['backup']['sha256']).'</code></p>';
                 if(($report['audit_warning']??false)===true)echo '<p role="alert">Die Datenübernahme ist abgeschlossen, aber der Abschluss-Auditeintrag konnte nicht geschrieben werden. Sicherung und Ergebnis bleiben gültig.</p>';

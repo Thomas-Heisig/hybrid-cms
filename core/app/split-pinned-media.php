@@ -53,12 +53,12 @@ function splitPinnedMediaPlan(string $root,PDO $db,array $site,array $config):ar
             $paths->execute(['site'=>$site['site_id'],'id'=>$row['media_id'],'sha'=>$sha]);$matching=$paths->fetchAll(PDO::FETCH_ASSOC);$paths->closeCursor();
             if(count($matching)!==1||((int)$matching[0]['byte_size'])!==strlen($bytes))throw new RuntimeException('Bestehender Medienbezug ist nicht eindeutig.');
             $existingFile=splitMediaFilePath($root,$matching[0]['storage_key']);if(!hash_equals($sha,(string)hash_file('sha256',$existingFile)))throw new RuntimeException('Bestehende Datei weicht von der Prüfsumme ab.');
-            $result[]=['source'=>$source,'id'=>$row['media_id'],'sha256'=>$sha,'status'=>'already-present'];continue;
+            $result[]=['source'=>$source,'id'=>$row['media_id'],'expected_id'=>$id,'sha256'=>$sha,'status'=>'already-present'];continue;
         }
         foreach([$parent.'/'.$id,$parent.'/.pending-'.$id] as $path)if(file_exists($path)||is_link($path))throw new RuntimeException('Vorhandene Mediendatei ohne passenden Datensatz; keine Überschreibung.');
         $created=gmdate('Y-m-d\TH:i:s\Z');$url=$fact['source_url'];
         $asset=['asset_key'=>$id,'origin'=>'upload','legacy_media_id'=>null,'deleted'=>false,'legacy_record'=>['title'=>$fact['title'],'originalName'=>basename($source),'createdAt'=>$created,'originalSourceUrl'=>$url,'originalSourcePath'=>$source,'originalSha256'=>$sha,'rightsNote'=>$fact['note'],'knownCreator'=>$fact['creator']],'files'=>[['path'=>$storage,'mime_type'=>$mime,'byte_size'=>strlen($bytes),'sha256'=>$sha]]];
-        splitValidateMediaAsset($asset);$result[]=['source'=>$source,'id'=>$id,'sha256'=>$sha,'status'=>'new-unverified','asset'=>$asset,'bytes'=>$bytes,'fact'=>$fact,'url'=>$url];
+        splitValidateMediaAsset($asset);$result[]=['source'=>$source,'id'=>$id,'expected_id'=>$id,'sha256'=>$sha,'status'=>'new-unverified','asset'=>$asset,'bytes'=>$bytes,'fact'=>$fact,'url'=>$url];
     }
     return $result;
 }
@@ -74,7 +74,7 @@ function splitPinnedMediaBackup(string $root,PDO $db,string $siteId):array {
     splitWriteNewMediaFile($folder.'/manifest.json',json_encode(['content_sha256'=>$sha,'site_id'=>$siteId,'reason'=>'additive pinned media migration'],JSON_PRETTY_PRINT|JSON_THROW_ON_ERROR));
     return ['path'=>$target,'sha256'=>$sha];
 }
-function splitPinnedMediaPublicReport(array $plan):array{return array_map(static fn(array $x):array=>array_intersect_key($x,array_fill_keys(['source','id','sha256','status'],true)),$plan);}
+function splitPinnedMediaPublicReport(array $plan):array{return array_map(static fn(array $x):array=>array_intersect_key($x,array_fill_keys(['source','id','expected_id','sha256','status'],true)),$plan);}
 /** The same checked routine serves the CLI and the authenticated admin page. */
 function splitPinnedMediaRun(string $mode,?string $actorId=null,?string $expected=null):array {
 if(!in_array($mode,['--dry-run','--apply'],true)||($actorId===null&&PHP_SAPI!=='cli'))throw new InvalidArgumentException('Ungültiger Medienimport.');
