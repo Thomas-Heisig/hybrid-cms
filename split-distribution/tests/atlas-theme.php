@@ -296,6 +296,11 @@ try {
         && preg_match('~seite=item-3(?:&amp;|")~', $timeline[1]) === 0,
         'Konfigurierte Zeitpunkte müssen veröffentlicht und historisch datiert sein.');
     $chrono = atlasRequest($base . 'index.php?ansicht=chronik');
+    atlasExpect(preg_match('~<ol class="atlas-chronicle-results">\s*<li>.*?<h2><a[^>]*>Ereignis 1940</a></h2>~s', $chrono) === 1
+        && str_contains($chrono, 'value="chronology_desc" selected'), 'Zeitreise muss standardmäßig mit dem jüngsten Ereignis beginnen.');
+    $ascending = atlasRequest($base . 'index.php?ansicht=chronik&sort=chronology');
+    atlasExpect(preg_match('~<ol class="atlas-chronicle-results">\s*<li>.*?<h2><a[^>]*>Alte Spur</a></h2>~s', $ascending) === 1,
+        'Manuelle aufsteigende Chronologie bleibt verfügbar.');
     atlasExpect(preg_match('~<header class="atlas-chronicle-hero">(.+?)</header><div class="atlas-chronicle-overview">(.+?)</div><form~s', $chrono, $chronicleLayout) === 1
         && str_contains($chronicleLayout[1], '<h1>Chronologie und Quellen</h1>')
         && !str_contains($chronicleLayout[1], 'atlas-lane-switch')
@@ -307,7 +312,7 @@ try {
     atlasExpect(str_contains($chrono,'<h1>Chronologie und Quellen</h1>') && str_contains($chrono,'32 Einträge')
         && str_contains($chrono,'31 mit Datierung') && str_contains($chrono,'1 ohne Datierung')
         && str_contains($chrono,'atlas-chronicle-milestones') && str_contains($chrono,'Quellengeprüft')
-        && str_contains($chrono,'Testdorf') && str_contains($chrono,'Öffentliche Quelle')
+        && str_contains($ascending,'Testdorf') && str_contains($ascending,'Öffentliche Quelle')
         && !str_contains($chrono,'Nicht mehr veröffentlichte Quelle')
         && str_contains($chrono,'Alte Spur') && !str_contains($chrono,'>Jahrhundert</a>')
         && str_contains($chrono,'Seite 1 von 2') && !str_contains($chrono,'Nicht veröffentlichtes Geheimnis')

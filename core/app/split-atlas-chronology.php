@@ -116,7 +116,7 @@ function splitRenderAtlasChronology(array $pages, ?string $language): void
     $bounds = \HybridCms\Chronology\eventYearBounds(array_map(static fn(array $item): array =>
         ['meta' => ['event_date' => $item['event_date']]], $dated));
     $filters = [
-        'q' => trim($_GET['q'] ?? ''), 'sort' => $_GET['sort'] ?? 'chronology',
+        'q' => trim($_GET['q'] ?? ''), 'sort' => $_GET['sort'] ?? 'chronology_desc',
         'thema' => $_GET['thema'] ?? '', 'jahr' => $_GET['jahr'] ?? '',
         'von' => $_GET['von'] ?? '', 'bis' => $_GET['bis'] ?? '',
         'art' => $_GET['art'] ?? '', 'bestaetigt' => $_GET['bestaetigt'] ?? '',
@@ -232,7 +232,7 @@ function splitRenderAtlasChronology(array $pages, ?string $language): void
         }
     }
     echo '</select></label><label><span>Sortieren nach</span><select name="sort">';
-    foreach (['chronology' => 'Ereignisdatum aufsteigend', 'chronology_desc' => 'Ereignisdatum absteigend',
+    foreach (['chronology_desc' => 'Ereignisdatum: neueste zuerst', 'chronology' => 'Ereignisdatum: älteste zuerst',
         'recent' => 'Veröffentlichung: neueste zuerst', 'oldest' => 'Veröffentlichung: älteste zuerst', 'title' => 'Titel A–Z'] as $value => $label) {
         echo '<option value="' . h($value) . '"' . ($filters['sort'] === $value ? ' selected' : '') . '>' . h($label) . '</option>';
     }

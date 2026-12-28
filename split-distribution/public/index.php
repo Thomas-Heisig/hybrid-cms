@@ -228,7 +228,7 @@ try {
             && splitAtlasIsLore($item, $pages) === ($view === 'sagen'))));
     } elseif ($view === 'chronik') {
         $events = array_values(array_filter($pages, static fn(array $item): bool => $item['role_key'] === 'chronology'));
-        usort($events, 'splitAtlasEventDateCompare');
+        usort($events, static fn(array $a, array $b): int => splitAtlasEventDateCompare($a, $b, ($_GET['sort'] ?? 'chronology_desc') !== 'chronology'));
         echo '<h1>Chronik</h1>';
         splitRenderTypeListing($events, true);
     } elseif (is_array($page)) {
@@ -539,7 +539,7 @@ function splitAtlasBreadcrumb(array $page, array $pages = [], string $languageQu
 function splitAtlasOverviewParametersValid(string $view, array $pages): bool
 {
     $query = $_GET['q'] ?? '';
-    $sort = $_GET['sort'] ?? ($view === 'chronik' ? 'chronology' : ($view === 'orte' ? 'relevance' : 'recent'));
+    $sort = $_GET['sort'] ?? ($view === 'chronik' ? 'chronology_desc' : ($view === 'orte' ? 'relevance' : 'recent'));
     $topic = $_GET['thema'] ?? '';
     $year = $_GET['jahr'] ?? '';
     $page = $_GET['page'] ?? '1';
@@ -587,7 +587,7 @@ function splitRenderAtlasOverview(string $view, array $pages, ?string $language)
     ];
     [$role, $heading, $intro] = $views[$view];
     $query = $_GET['q'] ?? '';
-    $sort = $_GET['sort'] ?? ($view === 'chronik' ? 'chronology' : 'recent');
+    $sort = $_GET['sort'] ?? ($view === 'chronik' ? 'chronology_desc' : 'recent');
     $topic = $_GET['thema'] ?? '';
     $year = $_GET['jahr'] ?? '';
     $requestedPage = (int) ($_GET['page'] ?? '1');
@@ -662,7 +662,7 @@ function splitRenderAtlasOverview(string $view, array $pages, ?string $language)
         . '<label>' . ($stories ? '<span class="atlas-sr-only">Sortieren</span>' : 'Sortieren') . ' <select name="sort">';
     $sorts = ['recent' => 'Neueste zuerst', 'oldest' => 'Älteste zuerst', 'title' => 'Titel A–Z'];
     if ($view === 'chronik') {
-        $sorts = ['chronology' => 'Ereignisdatum aufsteigend', 'chronology_desc' => 'Ereignisdatum absteigend'] + $sorts;
+        $sorts = ['chronology_desc' => 'Ereignisdatum: neueste zuerst', 'chronology' => 'Ereignisdatum: älteste zuerst'] + $sorts;
     }
     foreach ($sorts as $value => $label) {
         echo '<option value="' . h($value) . '"' . ($sort === $value ? ' selected' : '') . '>' . h($label) . '</option>';

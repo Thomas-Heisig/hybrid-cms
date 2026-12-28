@@ -15,7 +15,7 @@ $parameters = ['ansicht' => 'chronik'];
 $year = $_GET['jahr'] ?? $_GET['event_year'] ?? '';
 $query = $_GET['q'] ?? '';
 $language = $_GET['sprache'] ?? null;
-$sort = $_GET['sort'] ?? 'chronology';
+$sort = $_GET['sort'] ?? 'chronology_desc';
 if (!splitAtlasYearParameter($year) || !is_string($query) || strlen($query) > 128
     || !mb_check_encoding($query, 'UTF-8') || !is_string($sort)
     || ($language !== null && (!is_string($language) || ($language !== ''
@@ -26,7 +26,8 @@ if (!splitAtlasYearParameter($year) || !is_string($query) || strlen($query) > 12
 $parameters['sort'] = match ($sort) {
     'event_desc', 'chronology_desc' => 'chronology_desc',
     'recent', 'oldest', 'title' => $sort,
-    default => 'chronology',
+    'event_asc', 'chronology' => 'chronology',
+    default => 'chronology_desc',
 };
 if ($year !== '') {
     $parameters['jahr'] = $year;
