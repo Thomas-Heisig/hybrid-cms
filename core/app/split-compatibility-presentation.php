@@ -217,6 +217,126 @@ function splitCompatibilityLayout(DOMElement $main,?array $layout): void {
         foreach(iterator_to_array($wrapper->childNodes) as $node)$main->insertBefore($doc->importNode($node,true),$first);
     }
 }
+const SPLIT_COMPATIBILITY_SECTIONS='native_compatibility_sections';
+const SPLIT_COMPATIBILITY_MAX_EXTENSIONS=6;
+/** Direct main elements are stable groups of the pinned document, including all original controls. */
+function splitCompatibilityMainGroups(DOMElement $main):array {
+    return array_values(array_filter(iterator_to_array($main->childNodes),static fn($node)=>$node instanceof DOMElement));
+}
+function splitCompatibilityGroupLabels(array $record,array $page):array {
+    $doc=splitCompatibilityDocument(splitCompatibilityRender($record,$page));$main=$doc->getElementsByTagName('main')->item(0);
+    if(!$main instanceof DOMElement)throw new SplitRuntimeException('Vorlagenhauptinhalt fehlt.');
+    $labels=[];$xpath=new DOMXPath($doc);
+    foreach(splitCompatibilityMainGroups($main) as $i=>$node){
+        $heading=$xpath->query('.//h1|.//h2|.//h3',$node)->item(0);
+        $label=trim((string)($heading?->textContent??$node->getAttribute('id')));
+        $labels[]='Abschnitt '.($i+1).($label===''?'':' – '.mb_substr($label,0,120,'UTF-8'));
+    }
+    return $labels;
+}
+function splitCompatibilitySectionsValues(array $record,int $count,string $metadata):array {
+    $raw=json_decode($metadata,true,64,JSON_THROW_ON_ERROR);$value=$raw[SPLIT_COMPATIBILITY_SECTIONS]??null;
+    $order=$count===0?[]:range(0,$count-1);
+    if($value===null)return ['order'=>$order,'sections'=>[],'changed'=>false,'pin_changed'=>false];
+    if(!is_array($value)||!is_string($value['pin']??null)||!is_array($value['order']??null)||!is_array($value['sections']??null))throw new InvalidArgumentException('Gespeicherte Abschnittsangaben sind ungültig.');
+    $pinChanged=!hash_equals($record['sha256'],$value['pin']);
+    if(!$pinChanged){$sorted=$value['order'];sort($sorted);if($sorted!==$order||!array_is_list($value['order']))throw new InvalidArgumentException('Die Abschnittsreihenfolge ist ungültig.');$order=$value['order'];}
+    if(!array_is_list($value['sections'])||count($value['sections'])>SPLIT_COMPATIBILITY_MAX_EXTENSIONS)throw new InvalidArgumentException('Zu viele Zusatzabschnitte.');
+    $sections=[];
+    foreach($value['sections'] as $entry){
+        if(!is_array($entry)||!is_string($entry['title']??null)||!is_string($entry['text']??null)||!is_int($entry['after']??null)||strlen($entry['title'])>720||strlen($entry['text'])>20000||!mb_check_encoding($entry['title'],'UTF-8')||!mb_check_encoding($entry['text'],'UTF-8')||trim($entry['title'])===''||trim($entry['text'])===''||$entry['after']< -1||(!$pinChanged&&$entry['after']>=$count))throw new InvalidArgumentException('Ungültiger Zusatzabschnitt.');
+        $sections[]=['title'=>$entry['title'],'text'=>$entry['text'],'after'=>$pinChanged?-1:$entry['after']];
+    }
+    return ['order'=>$order,'sections'=>$sections,'changed'=>$sections!==[]||$order!==($count===0?[]:range(0,$count-1)),'pin_changed'=>$pinChanged];
+}
+function splitCompatibilitySectionsMetadata(string $metadata,array $record,int $count,array $input):string {
+    if(array_diff(array_keys($input),['order','sections'])!==[]||!is_array($input['order']??null)||!is_array($input['sections']??null))throw new InvalidArgumentException('Abschnittsangaben fehlen.');
+    $order=[];foreach($input['order'] as $item){if(!is_string($item)||!ctype_digit($item)||strlen($item)>4)throw new InvalidArgumentException('Ungültige Reihenfolge.');$order[]=(int)$item;}
+    $expected=$count===0?[]:range(0,$count-1);$sorted=$order;sort($sorted);if($sorted!==$expected)throw new InvalidArgumentException('Jeder Originalabschnitt muss genau einmal vorkommen.');
+    if(count($input['sections'])>SPLIT_COMPATIBILITY_MAX_EXTENSIONS)throw new InvalidArgumentException('Zu viele Zusatzabschnitte.');
+    $sections=[];require_once __DIR__.'/split-format.php';require_once __DIR__.'/split-release-check.php';
+    foreach($input['sections'] as $entry){
+        if(!is_array($entry)||array_diff(array_keys($entry),['title','text','after'])!==[]||!is_string($entry['title']??null)||!is_string($entry['text']??null)||!is_string($entry['after']??null)||!preg_match('/\A(?:-1|[0-9]{1,4})\z/D',$entry['after']))throw new InvalidArgumentException('Ungültige Abschnittsangabe.');
+        $title=trim($entry['title']);$text=trim($entry['text']);$after=(int)$entry['after'];
+        if($title===''&&$text==='')continue;
+        if($title===''||$text===''||mb_strlen($title,'UTF-8')>180||strlen($text)>20000||!mb_check_encoding($title,'UTF-8')||!mb_check_encoding($text,'UTF-8')||$after< -1||$after>=$count||preg_match('/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/',$title.$text))throw new InvalidArgumentException('Titel, Text oder Position des Abschnitts ist ungültig.');
+        foreach(splitDocumentBlocks($text,false) as $block){if(in_array($block['kind']??'',['image','media-image','invalid-image','functional-block','invalid-functional-block'],true))throw new InvalidArgumentException('Zusatzabschnitte unterstützen zunächst Text, Überschriften, Listen und Zitate. Medien und Funktionsblöcke bleiben im bisherigen geprüften Bereich.');}
+        $report=splitReleaseTextReport($title,'',json_encode($text,JSON_THROW_ON_ERROR),'structured');
+        foreach($report->findings as $finding)if($finding->severity===\HybridCms\Accessibility\Severity::error)throw new InvalidArgumentException('Zusatzabschnitt: '.$finding->message);
+        $sections[]=['title'=>$title,'text'=>$text,'after'=>$after];
+    }
+    $old=splitCompatibilitySectionsValues($record,$count,$metadata);
+    if(!$old['pin_changed']&&$old['order']===$order&&$old['sections']===$sections)return $metadata;
+    $doc=json_decode($metadata,false,64,JSON_THROW_ON_ERROR);if(!$doc instanceof stdClass)throw new InvalidArgumentException('Metadaten nicht verlustfrei bearbeitbar.');
+    if($order===$expected&&$sections===[])unset($doc->{SPLIT_COMPATIBILITY_SECTIONS});
+    else $doc->{SPLIT_COMPATIBILITY_SECTIONS}=['pin'=>$record['sha256'],'order'=>$order,'sections'=>$sections];
+    return json_encode($doc,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
+}
+function splitSaveCompatibilitySectionsDraft(string $id,int $expected,array $input,string $actor):int {
+    $record=splitCompatibilityRecord($id);if($record===null)throw new InvalidArgumentException('Keine migrierte Vorlagenseite.');
+    $template=splitCompatibilityDocument(splitCompatibilityResource($record,1048576));$main=$template->getElementsByTagName('main')->item(0);
+    if(!$main instanceof DOMElement)throw new SplitRuntimeException('Vorlagenhauptinhalt fehlt.');$count=count(splitCompatibilityMainGroups($main));
+    require_once __DIR__.'/split-content-layout.php';
+    return splitSaveContentMetadataDraft($id,$expected,$actor,static fn(string $metadata):string=>splitCompatibilitySectionsMetadata($metadata,$record,$count,$input),'content.compatibility_sections_requested','content.compatibility_sections_changed');
+}
+function splitCompatibilitySectionsForm(array $editing,bool $open=false):string {
+    $record=splitCompatibilityRecord($editing['content_id']);if($record===null)return '';
+    try{$labels=splitCompatibilityGroupLabels($record,$editing);$values=splitCompatibilitySectionsValues($record,count($labels),$editing['metadata_json']);}
+    catch(Throwable $error){return '<p role="alert">Abschnittsverwaltung kann nicht sicher geladen werden. Die Originaldaten bleiben erhalten.</p>';}
+    $html='<details id="compatibility-sections"'.($open?' open':'').'><summary>Seitenaufbau und Zusatzabschnitte</summary><p>Verschieben Sie vollständige Originalabschnitte; enthaltene Rechner, Texte und Links bleiben vollständig erhalten. Neue CMS-Textabschnitte können hinzugefügt, verschoben und in einer späteren Fassung entfernt werden. Vor Veröffentlichung in der gespeicherten Vorschau prüfen.</p>';
+    if($values['pin_changed'])$html.='<p role="status">Die Betreiber-Vorlage wurde geändert. Die Zusatztexte bleiben erhalten, die Reihenfolge muss neu bestätigt werden.</p>';
+    $html.='<form method="post" action="admin.php?bearbeiten='.h($editing['content_id']).'#compatibility-sections"><input type="hidden" name="csrf" value="'.h(csrfToken()).'"><input type="hidden" name="action" value="save-compatibility-sections"><input type="hidden" name="content_id" value="'.h($editing['content_id']).'"><input type="hidden" name="version_no" value="'.(int)$editing['version_no'].'"><fieldset><legend>Reihenfolge der vorhandenen Abschnitte</legend>';
+    foreach($values['order'] as $i=>$selected){$html.='<label for="compat-order-'.$i.'">Position '.($i+1).'</label><select id="compat-order-'.$i.'" name="sections[order][]">';foreach($labels as $key=>$label)$html.='<option value="'.$key.'"'.($key===$selected?' selected':'').'>'.h($label).'</option>';$html.='</select>';}
+    $html.='</fieldset><p>Zusatzabschnitt entfernen: Titel und Text leeren.</p>';
+    for($i=0;$i<SPLIT_COMPATIBILITY_MAX_EXTENSIONS;$i++){
+        $row=$values['sections'][$i]??['title'=>'','text'=>'','after'=>-1];
+        $html.='<fieldset><legend>Zusatzabschnitt '.($i+1).'</legend><label for="compat-title-'.$i.'">Überschrift</label><input id="compat-title-'.$i.'" name="sections[sections]['.$i.'][title]" value="'.h($row['title']).'" maxlength="180"><label for="compat-text-'.$i.'">Text (strukturierter Text)</label><textarea id="compat-text-'.$i.'" name="sections[sections]['.$i.'][text]" rows="4" maxlength="20000">'.h($row['text']).'</textarea><label for="compat-after-'.$i.'">Position</label><select id="compat-after-'.$i.'" name="sections[sections]['.$i.'][after]"><option value="-1"'.($row['after']===-1?' selected':'').'>Am Ende</option>';
+        foreach($labels as $key=>$label)$html.='<option value="'.$key.'"'.($key===$row['after']?' selected':'').'>Nach '.h($label).'</option>';$html.='</select></fieldset>';
+    }
+    return $html.'<button type="submit">Seitenaufbau als Entwurf speichern</button></form></details>';
+}
+function splitCompatibilityPageMetadata(array $page):string {
+    if(isset($page['metadata_json']))return $page['metadata_json'];
+    if(!is_string($page['version_id']??null))return '{}';
+    $query=splitContentDatabase()->prepare('SELECT metadata_json FROM content_versions WHERE site_id=:site AND version_id=:version');$query->execute(['site'=>splitSiteConfig()['site_id'],'version'=>$page['version_id']]);return (string)($query->fetchColumn()?:'{}');
+}
+function splitCompatibilityApplySections(DOMElement $main,array $groups,array $values):void {
+    if(!$values['changed'])return;
+    $natural=$groups===[]?[]:range(0,count($groups)-1);
+    if($values['order']!==$natural){
+        foreach($main->childNodes as $child)if($child->nodeType===XML_TEXT_NODE&&trim($child->textContent)!=='')throw new SplitRuntimeException('Direkter Haupttext darf nicht durch Abschnittsverschiebung getrennt werden.');
+        foreach($values['order'] as $key)$main->appendChild($groups[$key]);
+    }
+    $after=[];foreach($values['sections'] as $i=>$section){
+        $html='<section class="editorial-section compatibility-extension" data-cms-extension="'.($i+1).'"><h2>'.h($section['title']).'</h2>'.splitRenderBody(json_encode($section['text'],JSON_THROW_ON_ERROR),'structured').'</section>';
+        $fragment=splitCompatibilityDocument('<!doctype html><html><body><div id="compat-fragment">'.$html.'</div></body></html>');
+        $node=$main->ownerDocument->importNode($fragment->getElementById('compat-fragment')->firstChild,true);$key=$section['after'];
+        if($key===-1){$main->appendChild($node);continue;}
+        $previous=$after[$key]??$groups[$key];$main->insertBefore($node,$previous->nextSibling);$after[$key]=$node;
+    }
+}
+/** Native posts use the single canonical current-publication reader. The home feed discovers new
+ * posts; other pinned pages require an explicit relatedTo link. Mapped originals never duplicate. */
+function splitCompatibilityNativeArticles(array $manifest,string $name,?array $published=null):array {
+    if(!in_array($name,$manifest['legacy_json']['article_feed']['pages']??[],true))return [];
+    $mapped=array_fill_keys(array_column($manifest['pages'],'content_id'),true);
+    if($name==='index.html')$candidates=$published??splitPublishedPages();
+    elseif(isset($manifest['pages'][$name])){require_once __DIR__.'/split-format.php';$candidates=splitRelatedBlockPages($manifest['pages'][$name]['content_id'],48);}
+    else return [];
+    $articles=[];
+    foreach($candidates as $item){
+        if($item['role_key']!=='post'||isset($mapped[$item['content_id']]))continue;
+        $articles[]=['id'=>$item['content_id'],'title'=>$item['title'],'summary'=>(string)($item['summary']??''),'url'=>'index.php?seite='.rawurlencode($item['slug'])];
+        if(count($articles)===12)break;
+    }
+    return $articles;
+}
+function splitCompatibilityArticleList(array $articles):string {
+    if($articles===[])return '';
+    $html='<section class="wiki-section compatibility-related-posts" aria-labelledby="compat-related-posts-title"><h2 id="compat-related-posts-title">Weitere Beiträge</h2><div class="wiki-cards">';
+    foreach($articles as $item)$html.='<article class="wiki-card"><h3><a href="'.h($item['url']).'">'.h($item['title']).'</a></h3>'.($item['summary']===''?'':'<p>'.h($item['summary']).'</p>').'</article>';
+    return $html.'</div><p><a href="index.php?ansicht=beitraege">Alle Beiträge entdecken</a></p></section>';
+}
 /** Preserve the default pinned design. Other themes use the actual CMS shell and the same complete, trusted main content. */
 function splitCompatibilityRenderPage(array $site,array $record,array $page,?string $status=null,?array $preview=null): string {
     require_once __DIR__.'/split-website-elements.php';
@@ -232,17 +352,27 @@ function splitCompatibilityRenderPage(array $site,array $record,array $page,?str
         return (string)$document->saveHTML();
     }
     $theme=$preview['id']??splitThemeSelection()??$manifest['default_theme'];
+    $metadata=splitCompatibilityPageMetadata($page);
+    $sectionOptions=null;
+    if(str_contains($metadata,'native_compatibility_sections')){
+        $probe=splitCompatibilityDocument($original);$probeMain=$probe->getElementsByTagName('main')->item(0);
+        try{$sectionOptions=splitCompatibilitySectionsValues($record,count(splitCompatibilityMainGroups($probeMain)),$metadata);}catch(InvalidArgumentException|JsonException $error){error_log('Ungueltige kompatible Abschnittsangaben: Originalausgabe beibehalten.');}
+    }
     $layout=isset($page['metadata_json'])?splitContentLayoutPublic($page['metadata_json']):($page['page_layout']??null);
     $customLayout=$layout!==null&&($layout['type']!=='standard'||trim((string)$layout['intro'])!=='');
     $elements=splitWebsiteElementsPublic();
     $native=$theme!==$manifest['default_theme']||$customLayout;
     $newContent=false;
     $mapped=array_fill_keys(array_column($manifest['pages'],'content_id'),true);
-    foreach(splitPublishedPages() as $item)if(in_array($item['role_key'],['page','post','chapter','project'],true)&&!isset($mapped[$item['content_id']])){$newContent=true;break;}
-    if(!$native&&$elements===null&&!$newContent&&$status===null&&$preview===null)return $original;
+    $published=splitPublishedPages();
+    foreach($published as $item)if(in_array($item['role_key'],['page','post','chapter','project'],true)&&!isset($mapped[$item['content_id']])){$newContent=true;break;}
+    $route='';foreach($manifest['pages'] as $candidateName=>$candidate)if($candidate['content_id']===$record['content_id']){$route=$candidateName;break;}
+    $articles=splitCompatibilityNativeArticles($manifest,$route,$published);
+    if(!$native&&$elements===null&&!$newContent&&($sectionOptions['changed']??false)===false&&$status===null&&$preview===null)return $original;
     $legacy=splitCompatibilityDocument($original);$legacyMain=$legacy->getElementsByTagName('main')->item(0);
     $legacyBody=$legacy->getElementsByTagName('body')->item(0);
     if(!$legacyMain instanceof DOMElement||!$legacyBody instanceof DOMElement)throw new SplitRuntimeException('Vorlagenhauptinhalt fehlt.');
+    if(($sectionOptions['changed']??false)===true)splitCompatibilityApplySections($legacyMain,splitCompatibilityMainGroups($legacyMain),$sectionOptions);
     if($native){
         ob_start();
         try {splitHtmlStart($site,$page['title'],description:$page['summary']??null,noindex:$preview!==null||$status!==null);splitHtmlEnd();$shell=(string)ob_get_contents();}
@@ -290,6 +420,7 @@ function splitCompatibilityRenderPage(array $site,array $record,array $page,?str
             if($target instanceof DOMElement){$links='';foreach($elements['footer_links'] as $entry)$links.='<a href="'.h($entry['href']).'">'.h($entry['label']).'</a>';splitCompatibilityReplaceChildren($target,$links);}
         }
     }
+    if($articles!==[])splitCompatibilityAppendHtml($main,splitCompatibilityArticleList($articles));
     if($newContent){$footer=$document->getElementsByTagName('footer')->item(0);if($footer instanceof DOMElement)splitCompatibilityAppendHtml($footer,'<a href="index.php?ansicht=alle">Weitere Seiten und Beiträge</a>');}
     if($preview!==null)splitCompatibilityPreviewLinks($document,$manifest,$preview);
     if($status!==null||($preview!==null&&!$native)){$notice=$document->createElement('p');$notice->setAttribute('role','status');$notice->appendChild($document->createTextNode($status??'Theme-Vorschau · Nicht aktiviert.'));$body->insertBefore($notice,$main);}
@@ -305,8 +436,8 @@ function splitCompatibilityHandle(array $site,string $path): bool {
         if($name===($legacyJson['article_feed']['path']??null)){
             $page=$_GET['page']??null;
             if(!is_string($page)||!in_array($page,$legacyJson['article_feed']['pages']??[],true)){http_response_code(400);echo '{"error":"Ungültige Seite"}';return true;}
-            // Legacy feeds were empty at migration; subsequent native posts use canonical article lists.
-            if(($_SERVER['REQUEST_METHOD']??'GET')!=='HEAD')echo '[]';return true;
+            header('Cache-Control: no-store');
+            if(($_SERVER['REQUEST_METHOD']??'GET')!=='HEAD')echo json_encode(splitCompatibilityNativeArticles($manifest,$page),JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);return true;
         }
         $published=[];$result=[];
         foreach($legacyJson['fields']??[] as $key=>$field){
