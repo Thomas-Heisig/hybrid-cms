@@ -52,6 +52,8 @@ jobs:
           php tests/media-catalog.php
           php tests/import-media-catalog.php
           php tests/split-media-catalog.php
+          php tests/split-mail.php
+          php tests/split-mail-inbox.php
       - name: Test themes and governance
         working-directory: ${{ runner.temp }}/split-instance
         run: |

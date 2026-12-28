@@ -42,7 +42,7 @@ function splitRightsDecode(string $bytes): array
                 throw new SplitRuntimeException('Eine Rechteanfrage enthält ungültige Textfelder.');
             }
         }
-        foreach (['contact_reference', 'request_draft', 'request_sent_date', 'followup_date', 'response_date'] as $field) {
+        foreach (['contact_reference', 'request_draft', 'request_subject', 'thanks_subject', 'thanks_draft', 'request_sent_date', 'followup_date', 'response_date'] as $field) {
             if (array_key_exists($field, $entry) && (!is_string($entry[$field]) || strlen($entry[$field]) > 16000
                 || !mb_check_encoding($entry[$field], 'UTF-8'))) {
                 throw new SplitRuntimeException('Ungültige Kontaktdaten oder Termine der Rechteanfrage.');
@@ -210,7 +210,7 @@ function splitUpdateRightsRequest(int $id, string $revision, array $input, strin
 function splitRightsWorkflowFields(array $input): array
 {
     $fields = [];
-    foreach (['subject', 'owner', 'request_type', 'source_url', 'contact_reference', 'request_draft',
+    foreach (['subject', 'owner', 'request_type', 'source_url', 'contact_reference', 'request_draft', 'request_subject', 'thanks_subject', 'thanks_draft',
         'request_sent_date', 'followup_date', 'response_date', 'scope', 'notes'] as $name) {
         if (!array_key_exists($name, $input)) {
             continue;
@@ -222,7 +222,7 @@ function splitRightsWorkflowFields(array $input): array
         }
         $fields[$name] = trim(str_replace(["\r\n", "\r"], "\n", $value));
     }
-    foreach (['subject', 'owner', 'request_type', 'source_url', 'contact_reference'] as $name) {
+    foreach (['subject', 'owner', 'request_type', 'source_url', 'contact_reference', 'request_subject', 'thanks_subject'] as $name) {
         if (isset($fields[$name]) && (mb_strlen($fields[$name], 'UTF-8') > 500 || str_contains($fields[$name], "\n"))) {
             throw new InvalidArgumentException('Eine Kurzangabe der Rechteanfrage ist zu lang oder mehrzeilig.');
         }

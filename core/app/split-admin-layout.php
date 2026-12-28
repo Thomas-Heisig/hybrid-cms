@@ -32,6 +32,8 @@ function splitAdminNavigation(array $user): string
             ['Benutzer', 'admin.php#benutzer', 'users', true],
             ['Felddefinitionen', 'admin.php#felddefinitionen', 'fields', true],
             ['Rechteanfragen', 'admin-rights.php', 'rights', true],
+            ['E-Mail-Versand', 'admin-mail.php', 'contact', true],
+            ['E-Mail-Eingang', 'admin-mail-inbox.php', 'contact', true],
             ['Auditprotokoll', 'admin-audit.php', 'audit', true],
             ['Inhaltspakete importieren', 'admin-content-update.php', 'content', true],
             ['Nicht überführte Altentwürfe', 'admin-legacy-drafts.php', 'history', true],

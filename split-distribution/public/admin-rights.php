@@ -120,7 +120,7 @@ try {
     }
     echo '</section><details id="new-rights"' . ($state === null || $new !== [] || $filters['create'] === '1' || $filters['media'] !== '' || $filters['content'] !== '' ? ' open' : '')
         . '><summary>Neue Rechteanfrage anlegen</summary><p>Die Anfrage wird privat und ausstehend gespeichert. '
-        . 'Den vorbereiteten Text können Sie selbst kopieren und versenden; das CMS verschickt keine Nachrichten.</p>'
+        . 'Den vorbereiteten Text können Sie selbst kopieren oder nach Konfiguration und Prüfung über den CMS-Versand senden.</p>'
         . '<form method="post" action="admin-rights.php"><input type="hidden" name="csrf" value="' . h(csrfToken())
         . '"><input type="hidden" name="action" value="create">'
         . $field('subject', 'Gegenstand / Bildtitel', $prefill('subject'), 500, 'text', true)
@@ -193,6 +193,9 @@ try {
                         [$mediaState['rights_status']] ?? 'Unbekannt') . ' / ' . $mediaState['status'] : 'Nicht verfügbar';
                 echo ' · Aktueller Medienstatus: <strong>' . h($mediaRights) . '</strong>';
             }
+            echo '</p><p><a href="admin-mail.php">E-Mail-Einrichtung</a>';
+            if ($entry['status'] === 'pending') echo ' · <a href="admin-mail.php?rights=' . $id . '&amp;kind=request">Anfrage per E-Mail prüfen</a>';
+            if ($entry['status'] === 'confirmed') echo ' · <a href="admin-mail.php?rights=' . $id . '&amp;kind=thanks">Dankesmail prüfen / Versandstatus</a>';
             echo '</p><form method="post" action="admin-rights.php"><input type="hidden" name="csrf" value="' . h(csrfToken()) . '">'
                 . '<input type="hidden" name="action" value="update"><input type="hidden" name="id" value="' . $id . '">'
                 . '<input type="hidden" name="revision" value="' . h(splitRightsRevision($entry)) . '">'
@@ -215,7 +218,10 @@ try {
                 . $field('request_type', 'Art der Anfrage', $entry['request_type'])
                 . $field('source_url', 'Originalquelle (URL)', $entry['source_url'])
                 . $field('contact_reference', 'Kontakt', $entry['contact_reference'] ?? '')
-                . $area('request_draft', 'Anfragetext zum Kopieren (kein automatischer Versand)', $entry['request_draft'] ?? $defaultDraft)
+                . $field('request_subject', 'E-Mail-Betreff der Anfrage (optional)', $entry['request_subject'] ?? '')
+                . $field('thanks_subject', 'Dankesmail Betreff (optional)', $entry['thanks_subject'] ?? '')
+                . $area('thanks_draft', 'Dankesmail Entwurf (optional, unverändert; mit öffentlichem Beitragslink)', $entry['thanks_draft'] ?? '')
+                . $area('request_draft', 'Anfragetext (Versand nach Prüfung)', $entry['request_draft'] ?? $defaultDraft)
                 . $field('request_sent_date', 'Tatsächlich versendet am', $entry['request_sent_date'] ?? '', 10, 'date')
                 . $field('followup_date', 'Wiedervorlage', $entry['followup_date'] ?? '', 10, 'date')
                 . $field('response_date', 'Antwort erhalten am', $entry['response_date'] ?? '', 10, 'date')
