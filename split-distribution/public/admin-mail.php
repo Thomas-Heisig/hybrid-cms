@@ -14,14 +14,15 @@ try {
         $input=$method==='POST'?$_POST:$_GET;
         $kind=$input['kind']??''; $id=filter_var($input['rights']??'0',FILTER_VALIDATE_INT,['options'=>['min_range'=>0]]);
         if (!is_string($kind)||!in_array($kind,['','test','request','thanks'],true)||$id===false) throw new InvalidArgumentException('Ungültige Mail-Aktion.');
+        $selected=splitRightsAttachmentSelection($input['attachments']??[]);
         if ($method==='POST') {
             checkCsrf();
             if (($input['confirm']??null)!=='1'||!is_string($input['review_hash']??null)) throw new InvalidArgumentException('Bitte den angezeigten Versand ausdrücklich bestätigen.');
-            splitMailSend($id,$kind,$input['review_hash'],$user['user_id']);
+            splitMailSend($id,$kind,$input['review_hash'],$user['user_id'],null,$selected);
             redirect('admin-mail.php?rights=' . $id . '&kind=' . rawurlencode($kind));
         }
         if ($config!==null && $kind!=='') {
-            $draft=splitMailDraft($config,$id,$kind);
+            $draft=splitMailDraft($config,$id,$kind,$selected);
             $status=splitMailStatus(splitMailDatabase(false),$draft['key']);
         }
     } catch (InvalidArgumentException|SplitRuntimeException $exception) {http_response_code(400);$error=$exception->getMessage();}
@@ -41,14 +42,32 @@ try {
             foreach ((splitRightsRead()['requests']??[]) as $request) if ($request['id']===$draft['id']) {
                 $ids=splitRightsMediaIds($request);$items=splitRightsMediaDetails(splitContentDatabase(),$site['site_id'],[$request]);
                 if ($ids!==[]) {
-                    echo '<details><summary>Medienakte ('.count($ids).')</summary><p>Diese Dateien sind intern mit der Anfrage verbunden; sie werden nicht ungeprüft als Binäranhänge versendet.</p><ul>';
+                    $options=$draft['kind']==='request'&&$status===null?splitRightsAttachmentOptions(splitContentDatabase(),$site['site_id'],$request):[];
+                    $selectedIds=array_column($draft['attachments']??[],'file_id');
+                    echo '<details'.($selectedIds!==[]?' open':'').'><summary>Medienakte ('.count($ids).')</summary><p>Alle Dateien bleiben intern verknüpft. Nur ausdrücklich gewählte Originalbilder gehen an die oben angezeigte Empfängeradresse. Höchstens 3 Bilder und zusammen 8 MiB; keine PDFs, Videos oder Audios.</p>';
+                    if($options!==[]){
+                        echo '<form method="get" action="admin-mail.php"><input type="hidden" name="rights" value="'.(int)$draft['id'].'"><input type="hidden" name="kind" value="'.h($draft['kind']).'"><fieldset><legend>Originaldateien für die neue Versandvorschau auswählen</legend>';
+                        foreach($options as $fileId=>$file)
+                            echo '<label class="cms-field"><input type="checkbox" name="attachments[]" value="'.h($fileId).'"'.(in_array($fileId,$selectedIds,true)?' checked':'').'> '.h((string)$file['title']).' ('.number_format((int)$file['byte_size']/1048576,2,',','.').' MiB)</label>';
+                        echo '</fieldset><button type="submit">Auswahl prüfen – noch nicht senden</button></form>';
+                    }
+                    echo '<ul>';
                     foreach($ids as $id)echo '<li><a href="admin-media.php?selected='.h($id).'">'.h((string)($items[$id]['title']??$id)).'</a></li>';
                     echo '</ul></details>';
                 }break;
             }
         }
         if ($status!==null) echo '<p role="status">'.h(match($status['status']){'accepted'=>'Vom Maildienst angenommen (keine Zustellbestätigung).','rejected'=>'Vom Maildienst nicht angenommen. Kein automatischer Wiederholungsversand.',default=>'Versandstatus unklar. Kein Wiederholungsversand, erst manuell prüfen.'}).' · '.h($status['attempted_at']).'</p>';
-        else echo '<form method="post" action="admin-mail.php"><input type="hidden" name="csrf" value="'.h(csrfToken()).'"><input type="hidden" name="rights" value="'.(int)$draft['id'].'"><input type="hidden" name="kind" value="'.h($draft['kind']).'"><input type="hidden" name="review_hash" value="'.h($draft['review_hash']).'"><label><input type="checkbox" name="confirm" value="1" required> Empfänger, Betreff und Nachricht geprüft; diese Nachricht ausdrücklich senden.</label><button>Jetzt senden</button></form>';
+        else {
+            if(!empty($draft['attachments'])){
+                echo '<h3>Ausgewählte Anhänge ('.count($draft['attachments']).')</h3><ul>';
+                foreach($draft['attachments'] as $file)echo '<li>'.h($file['title']).' – '.h($file['filename']).' – '.number_format($file['byte_size']/1048576,2,',','.').' MiB</li>';
+                echo '</ul><p>Die ausgewählten Originaldateien werden der E-Mail binär beigefügt. Andere Dateien bleiben intern.</p>';
+            }
+            echo '<form method="post" action="admin-mail.php"><input type="hidden" name="csrf" value="'.h(csrfToken()).'"><input type="hidden" name="rights" value="'.(int)$draft['id'].'"><input type="hidden" name="kind" value="'.h($draft['kind']).'"><input type="hidden" name="review_hash" value="'.h($draft['review_hash']).'">';
+            foreach($draft['attachments']??[] as $file)echo '<input type="hidden" name="attachments[]" value="'.h($file['file_id']).'">';
+            echo '<label><input type="checkbox" name="confirm" value="1" required> Empfänger, Betreff, Nachricht und etwaige ausgewählte Originalanhänge geprüft; ich bestätige den Versand an genau diesen Empfänger.</label><button>Jetzt senden</button></form>';
+        }
     }
     require_once dirname(__DIR__).'/core/app/split-mail-compose.php';
     splitRenderMailHistory();

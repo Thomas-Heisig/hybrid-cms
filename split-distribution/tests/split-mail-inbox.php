@@ -57,10 +57,10 @@ try{
     $db=splitIncomingDatabase($root,true);$adapter=new class($mail){public int $validity=44;public int $next=113;public array $mail;function __construct($mail){$this->mail=$mail;}function examine(){return ['validity'=>$this->validity,'next'=>$this->next];}function search($start,$end){return array_values(array_filter(range(100,112),fn($id)=>$id>=$start&&$id<=$end));}function message($uid){return $this->mail;}};
     $one=splitIncomingSync($db,$config,$adapter);expect($one['imported']===10&&$one['more'],'Bounded batch');$two=splitIncomingSync($db,$config,$adapter);expect($two['imported']===3&&!$two['more'],'Next batch');$three=splitIncomingSync($db,$config,$adapter);expect($three['imported']===0,'Dedupe');
     $adapter->validity=45;$four=splitIncomingSync($db,$config,$adapter);expect($four['imported']===10&&$four['new_validity'],'UIDVALIDITY dedupe namespace');
-    expect((int)$db->query('PRAGMA user_version')->fetchColumn()===2,'Mail inbox v2 migration');
+    expect((int)$db->query('PRAGMA user_version')->fetchColumn()===3,'Mail inbox v3 migration');
     $legacyRoot=$fixture.'/legacy';mkdir($legacyRoot.'/private/state',0700,true);$legacyDb=new PDO('sqlite:'.$legacyRoot.'/private/state/mail-inbox.sqlite');
     $legacyDb->exec("CREATE TABLE mail_messages(site_id TEXT, mailbox_key TEXT, validity INTEGER, uid INTEGER, imported_at TEXT, sender TEXT, subject TEXT, sent_date TEXT, message_id TEXT, body TEXT, body_status TEXT, status TEXT, note TEXT, rights_id INTEGER); INSERT INTO mail_messages VALUES('site','fixture',1,2,'now','old sender','old subject','date','<legacy>','old body','plain','working','existing note',12); PRAGMA user_version=1");$legacyDb=null;
-    $legacyDb=splitIncomingDatabase($legacyRoot,false);$legacyRow=$legacyDb->query('SELECT * FROM mail_messages')->fetch();expect($legacyRow['body']==='old body'&&$legacyRow['status']==='working'&&$legacyRow['note']==='existing note'&&$legacyRow['rights_id']===12&&$legacyRow['attachments_json']==='[]','Existing V1 mailbox migration preserves rows');$legacyDb=null;
+    $legacyDb=splitIncomingDatabase($legacyRoot,false);$legacyRow=$legacyDb->query('SELECT * FROM mail_messages')->fetch();expect($legacyRow['body']==='old body'&&$legacyRow['status']==='working'&&$legacyRow['note']==='existing note'&&$legacyRow['rights_id']===12&&$legacyRow['attachments_json']==='[]'&&$legacyRow['folder']==='inbox','Existing V1 mailbox migration preserves rows');$legacyDb=null;
     splitIncomingUpdate($db,$config,44,101,'working','Keep note',7);
     $refreshed=splitIncomingRefreshLocal($db,$config,44,101,$mail+['to_header'=>'recipient@example.test']);
     $stored=splitIncomingRequireLocal($db,$config,44,101);expect($stored['note']==='Keep note'&&$stored['rights_id']===7&&$stored['status']==='working'&&count($refreshed['attachments'])===1,'Refresh preserves local workflow');
@@ -69,14 +69,57 @@ try{
     splitIncomingUpdate($db,$config,44,100,'working','Review',12);$list=splitIncomingList($db,$config,'working',1);expect($list['total']===1&&$list['items'][0]['rights_id']===12,'Local association');
     splitIncomingUpdate($db,$config,44,100,'discarded','',null);$list=splitIncomingList($db,$config,'working',1);expect($list['total']===0,'Local discard');
     $row=$db->query("SELECT sender,subject,body FROM mail_messages WHERE validity=44 AND uid=100")->fetch();expect($row===['sender'=>'','subject'=>'','body'=>''],'Local discard erases personal fields');
+    // Folder moves preserve the entire editorial record, including the original mail UID.
+    $before=splitIncomingRequireLocal($db,$config,44,101);$counts=splitIncomingFolderCounts($db,$config);
+    expect(splitIncomingMoveFolder($db,$config,44,101,'archive','inbox')==='archive','Archive');
+    expect(splitIncomingMoveFolder($db,$config,44,101,'archive','inbox')==='archive','Repeated archive idempotent');
+    $archived=splitIncomingRequireLocal($db,$config,44,101);expect($archived['status']===$before['status']&&$archived['note']===$before['note']&&$archived['rights_id']===$before['rights_id']&&$archived['body']===$before['body'],'Archive preserves content and workflow');
+    expect(splitIncomingList($db,$config,'done',1,'inbox')['total']===0&&splitIncomingList($db,$config,'done',1,'archive')['total']===1,'Folder and status filters independent');
+    expect(splitIncomingFolderCounts($db,$config)===['inbox'=>$counts['inbox']-1,'archive'=>1,'trash'=>0],'Folder counts');
+    expect(splitIncomingMoveFolder($db,$config,44,101,'trash','archive')==='trash','Move archive to trash');
+    expect(splitIncomingMoveFolder($db,$config,44,101,'trash','archive')==='trash','Repeated trash preserves origin');
+    expect(splitIncomingRequireLocal($db,$config,44,101)['restore_folder']==='archive','Trash origin preserved');
+    reject(fn()=>splitIncomingMoveFolder($db,$config,44,101,'archive','trash'),'Archive from trash without restore');
+    expect(splitIncomingMoveFolder($db,$config,44,101,'restore','trash')==='archive','Restore trash to original archive');
+    expect(splitIncomingMoveFolder($db,$config,44,101,'restore','trash')==='archive','Repeated restore does not move again');
+    expect(splitIncomingMoveFolder($db,$config,44,101,'restore','archive')==='inbox','Restore archive to inbox');
+    expect(splitIncomingMoveFolder($db,$config,44,101,'trash','inbox')==='trash','Move inbox to trash');
+    expect(splitIncomingMoveFolder($db,$config,44,101,'restore','trash')==='inbox','Restore trash to original inbox');
+    expect(splitIncomingFolderCounts($db,$config)===$counts,'Restored counts');
+    $other=$config;$other['username']='other-account';reject(fn()=>splitIncomingMoveFolder($db,$other,44,101,'archive','inbox'),'Other mailbox moved');
+    $other=$config;$other['site_id']='other-site';reject(fn()=>splitIncomingMoveFolder($db,$other,44,101,'trash','inbox'),'Other site moved');
+    reject(fn()=>splitIncomingMoveFolder($db,$config,99,101,'archive','inbox'),'Unknown UIDVALIDITY moved');
+    reject(fn()=>splitIncomingMoveFolder($db,$config,44,100,'restore','trash'),'Previously discarded message resurrected');
+    reject(fn()=>splitIncomingMoveFolder($db,$config,44,101,'remove','inbox'),'Permanent-delete folder action accepted');
+    // A real v2 row, including a previously discarded copy, is migrated losslessly on opening.
+    $v2Root=$fixture.'/v2';mkdir($v2Root.'/private/state',0700,true);$v2=new PDO('sqlite:'.$v2Root.'/private/state/mail-inbox.sqlite');
+    $v2->exec("CREATE TABLE mail_messages(site_id TEXT,mailbox_key TEXT,validity INTEGER,uid INTEGER,imported_at TEXT,sender TEXT,subject TEXT,sent_date TEXT,message_id TEXT,body TEXT,body_status TEXT,status TEXT,note TEXT,rights_id INTEGER,to_header TEXT,cc_header TEXT,reply_to TEXT,in_reply_to TEXT,references_header TEXT,attachments_json TEXT); PRAGMA user_version=2");
+    $q=$v2->prepare('INSERT INTO mail_messages VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+    $q->execute([$config['site_id'],splitIncomingMailboxKey($config),7,8,'now','old sender','old subject','date','<old>','old body','plain','working','existing note',12,'to','cc','reply','id','refs','[]']);
+    $q->execute([$config['site_id'],splitIncomingMailboxKey($config),7,9,'now','','','','','','not_available','discarded','',null,'','','','','','[]']);$q=$v2=null;
+    $v2=splitIncomingDatabase($v2Root,false);$migrated=splitIncomingRequireLocal($v2,$config,7,8);
+    expect($migrated['folder']==='inbox'&&$migrated['body']==='old body'&&$migrated['note']==='existing note'&&$migrated['rights_id']===12&&$migrated['cc_header']==='cc','Populated v2 migration preserves all fields');
+    expect(splitIncomingFolderCounts($v2,$config)===['inbox'=>1,'archive'=>0,'trash'=>0],'Old discarded excluded from all folders');$v2=null;
     // Endpoint guard fixture: no actual CMS credentials or network access.
     $db=null;$web=$fixture.'/web';mkdir($web.'/public',0700,true);mkdir($web.'/core/app',0700,true);
     copy(dirname(__DIR__).'/public/admin-mail-inbox.php',$web.'/public/admin-mail-inbox.php');copy(dirname(__DIR__).'/core/app/split-mail-inbox.php',$web.'/core/app/split-mail-inbox.php');copy(dirname(__DIR__).'/core/app/split-mail-provider.php',$web.'/core/app/split-mail-provider.php');
-    file_put_contents($web.'/core/app/split-runtime.php', '<?php function splitSecurityHeaders($admin){} function splitSiteInstance(){return ["site_id"=>"site"];} function splitCurrentUser(){return getenv("FIXTURE_ROLE")==="none"?null:["role_key"=>getenv("FIXTURE_ROLE"),"user_id"=>"fixture"]; } function splitRuntimeRoot(){return getenv("FIXTURE_ROOT");} function redirect($url){echo $url;exit;} function checkCsrf(){if(($_POST["csrf"]??null)!=="good"){http_response_code(403);exit("csrf rejected");}}');
+    file_put_contents($web.'/core/app/split-runtime.php', '<?php function splitSecurityHeaders($admin){} function splitSiteInstance(){return ["site_id"=>"site"];} function splitCurrentUser(){return getenv("FIXTURE_ROLE")==="none"?null:["role_key"=>getenv("FIXTURE_ROLE"),"user_id"=>"fixture"]; } function splitRuntimeRoot(){return getenv("FIXTURE_ROOT");} function redirect($url){echo $url;exit;} function checkCsrf(){if(($_POST["csrf"]??null)!=="good"){http_response_code(403);exit("csrf rejected");}} function h($v){return htmlspecialchars((string)$v,ENT_QUOTES|ENT_SUBSTITUTE,"UTF-8");} function csrfToken(){return "good";} function splitHtmlStart($site,$title,$admin){} function splitMailAdminTabs($tab){} function splitHtmlEnd($extra,$admin){}');
     file_put_contents($web.'/core/app/split-rights-requests.php','<?php function splitRightsRead(){return null;}');
     $runner=$web.'/guard.php';file_put_contents($runner,'<?php putenv("FIXTURE_ROLE=".$argv[1]);putenv("FIXTURE_ROOT=".$argv[2]);$_SERVER=["REQUEST_METHOD"=>"POST","HTTPS"=>$argv[3]];$_POST=["action"=>"save_password","password"=>"Another synthetic fixture secret","confirm"=>"1","csrf"=>$argv[4]];require __DIR__."/public/admin-mail-inbox.php";');
     $run=static function(array $args):string{$proc=proc_open([PHP_BINARY,...$args],[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes);fclose($pipes[0]);$out=stream_get_contents($pipes[1]);$err=stream_get_contents($pipes[2]);fclose($pipes[1]);fclose($pipes[2]);expect(proc_close($proc)===0,'Endpoint guard: '.$err);return $out;};
     foreach([['none','on','good'],['editor','on','good'],['admin','off','good'],['admin','on','bad']] as [$role,$https,$csrf]){$out=$run([$runner,$role,$root,$https,$csrf]);expect(!str_contains($out,'Another synthetic fixture secret')&&splitIncomingPassword($root,$config)==='Replacement','Unauthorized password save');}
     $out=$run([$runner,'admin',$root,'on','good']);expect($out==='admin-mail-settings.php?saved=1'&&splitIncomingPassword($root,$config)==='Another synthetic fixture secret','Authorized password save or response');
+    $moveRunner=$web.'/move.php';file_put_contents($moveRunner,'<?php putenv("FIXTURE_ROLE=".$argv[1]);putenv("FIXTURE_ROOT=".$argv[2]);$_SERVER=["REQUEST_METHOD"=>"POST","HTTPS"=>$argv[3]];$_GET=["folder"=>"inbox"];$_POST=["action"=>"move_folder","move"=>"archive","expected_folder"=>"inbox","validity"=>"44","uid"=>"101","csrf"=>$argv[4]];require __DIR__."/public/admin-mail-inbox.php";');
+    foreach([['none','on','good'],['editor','on','good'],['admin','off','good'],['admin','on','bad']] as [$role,$https,$csrf]){ $out=$run([$moveRunner,$role,$root,$https,$csrf]);$db=splitIncomingDatabase($root,false);expect(splitIncomingRequireLocal($db,$config,44,101)['folder']==='inbox','Unauthorized folder operation');$db=null; }
+    $out=$run([$moveRunner,'admin',$root,'on','good']);expect(str_contains($out,'folder=inbox')&&str_contains($out,'moved=archive'),'Authorized folder POST redirects to same folder');
+    $db=splitIncomingDatabase($root,false);expect(splitIncomingRequireLocal($db,$config,44,101)['folder']==='archive','Authorized folder change persisted');$db=null;
+    $out=$run([$moveRunner,'admin',$root,'on','good']);expect(str_contains($out,'moved=archive'),'Repeated authorized POST remains idempotent');
+    // Render the actual three local views using fixture-only admin guards.
+    $readRunner=$web.'/read.php';file_put_contents($readRunner,'<?php putenv("FIXTURE_ROLE=admin");putenv("FIXTURE_ROOT=".$argv[1]);$_SERVER=["REQUEST_METHOD"=>"GET","HTTPS"=>"on"];$_GET=["folder"=>$argv[2],"validity"=>"44","uid"=>"101"];require __DIR__."/public/admin-mail-inbox.php";');
+    $html=$run([$readRunner,$root,'archive']);expect(str_contains($html,'Lokale Mailordner')&&str_contains($html,'In Posteingang wiederherstellen')&&str_contains($html,'Löschen (Papierkorb)'),'Archive view controls');
+    $db=splitIncomingDatabase($root,false);splitIncomingMoveFolder($db,$config,44,101,'trash','archive');$db=null;
+    $html=$run([$readRunner,$root,'trash']);expect(str_contains($html,'Wiederherstellen (Archiv)')&&!str_contains($html,'>Antworten</a>')&&!str_contains($html,'confirm_discard'),'Trash view restore only; no permanent delete');
+    $db=splitIncomingDatabase($root,false);splitIncomingMoveFolder($db,$config,44,101,'restore','trash');splitIncomingMoveFolder($db,$config,44,101,'restore','archive');$db=null;
+    $html=$run([$readRunner,$root,'inbox']);expect(str_contains($html,'>Archivieren</button>')&&str_contains($html,'Löschen (Papierkorb)')&&str_contains($html,'folder=archive')&&str_contains($html,'folder=trash'),'Inbox direct folder controls');
     $db=null;echo "Mail inbox tests passed.\n";
 }finally{putenv($previous===false?'CMS_MAIL_SECRET_DIR':'CMS_MAIL_SECRET_DIR='.$previous);if(is_dir($fixture))removeFixture($fixture);}

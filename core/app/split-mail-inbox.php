@@ -288,7 +288,10 @@ function splitIncomingDatabase(string $root,bool $create):?PDO
     if((int)$db->query('PRAGMA user_version')->fetchColumn()===1){$db->exec('BEGIN IMMEDIATE');try{if((int)$db->query('PRAGMA user_version')->fetchColumn()===1){
         foreach(['to_header','cc_header','reply_to','in_reply_to','references_header'] as $column)$db->exec("ALTER TABLE mail_messages ADD COLUMN $column TEXT NOT NULL DEFAULT ''");
         $db->exec("ALTER TABLE mail_messages ADD COLUMN attachments_json TEXT NOT NULL DEFAULT '[]'; PRAGMA user_version=2");}$db->exec('COMMIT');}catch(Throwable $error){$db->exec('ROLLBACK');throw $error;}}
-    if((int)$db->query('PRAGMA user_version')->fetchColumn()!==2)throw new RuntimeException('Posteingangsschema nicht unterstützt.');return $db;
+    if((int)$db->query('PRAGMA user_version')->fetchColumn()===2){$db->exec('BEGIN IMMEDIATE');try{if((int)$db->query('PRAGMA user_version')->fetchColumn()===2){
+        $db->exec("ALTER TABLE mail_messages ADD COLUMN folder TEXT NOT NULL DEFAULT 'inbox' CHECK(folder IN ('inbox','archive','trash')); ALTER TABLE mail_messages ADD COLUMN restore_folder TEXT NOT NULL DEFAULT 'inbox' CHECK(restore_folder IN ('inbox','archive')); CREATE INDEX mail_messages_folder ON mail_messages(site_id,mailbox_key,folder,status,imported_at); PRAGMA user_version=3");
+    }$db->exec('COMMIT');}catch(Throwable $error){$db->exec('ROLLBACK');throw $error;}}
+    if((int)$db->query('PRAGMA user_version')->fetchColumn()!==3)throw new RuntimeException('Posteingangsschema nicht unterstützt.');return $db;
 }
 function splitIncomingMessageValues(array $m):array
 {
@@ -362,13 +365,44 @@ function splitIncomingRunSync(string $root,array $config,string $password):array
         try{return splitIncomingSync(splitIncomingDatabase($root,true),$config,$client);}finally{$client->close();}
     }finally{fclose($lock);}
 }
-function splitIncomingList(PDO $db,array $config,string $filter,int $page):array
+/** Local folders are independent of editorial status and do not involve IMAP commands. */
+function splitIncomingFolderCounts(PDO $db,array $config):array
 {
-    $where='WHERE site_id=? AND mailbox_key=? AND status<>\'discarded\'';$params=[$config['site_id'],splitIncomingMailboxKey($config)];
+    $counts=['inbox'=>0,'archive'=>0,'trash'=>0];$q=$db->prepare("SELECT folder,COUNT(*) AS amount FROM mail_messages WHERE site_id=? AND mailbox_key=? AND status<>'discarded' GROUP BY folder");
+    $q->execute([$config['site_id'],splitIncomingMailboxKey($config)]);foreach($q->fetchAll() as $row){if(!array_key_exists($row['folder'],$counts))throw new RuntimeException('Lokaler Mailordner ungültig.');$counts[$row['folder']]=(int)$row['amount'];}return $counts;
+}
+function splitIncomingList(PDO $db,array $config,string $filter,int $page,string $folder='inbox'):array
+{
+    if(!in_array($folder,['inbox','archive','trash'],true))throw new InvalidArgumentException('Ungültiger Mailordner.');
+    $where='WHERE site_id=? AND mailbox_key=? AND folder=? AND status<>\'discarded\'';$params=[$config['site_id'],splitIncomingMailboxKey($config),$folder];
     if(in_array($filter,['new','working','done'],true)){$where.=' AND status=?';$params[]=$filter;}
     $count=$db->prepare('SELECT COUNT(*) FROM mail_messages '.$where);$count->execute($params);$total=(int)$count->fetchColumn();
     $page=max(1,min($page,max(1,(int)ceil($total/25))));$q=$db->prepare('SELECT * FROM mail_messages '.$where.' ORDER BY imported_at DESC,validity DESC,uid DESC LIMIT 25 OFFSET '.(($page-1)*25));$q->execute($params);
     return ['items'=>$q->fetchAll(),'total'=>$total,'page'=>$page,'pages'=>max(1,(int)ceil($total/25))];
+}
+function splitIncomingMoveFolder(PDO $db,array $config,int $validity,int $uid,string $action,string $expectedFolder):string
+{
+    if(!in_array($action,['archive','trash','restore'],true)||!in_array($expectedFolder,['inbox','archive','trash'],true))throw new InvalidArgumentException('Mailordner-Aktion ungültig.');
+    $db->exec('BEGIN IMMEDIATE');
+    try{$row=splitIncomingRequireLocal($db,$config,$validity,$uid);$folder=$row['folder'];$restore=$row['restore_folder'];
+        if(!in_array($folder,['inbox','archive','trash'],true)||!in_array($restore,['inbox','archive'],true))throw new RuntimeException('Lokaler Mailordner ungültig.');
+        // Retry of an already accepted form must not move a restored archive item again.
+        if($folder!==$expectedFolder){
+            $already=($action==='archive'&&$folder==='archive')||($action==='trash'&&$folder==='trash')
+                ||($action==='restore'&&$expectedFolder==='archive'&&$folder==='inbox')
+                ||($action==='restore'&&$expectedFolder==='trash'&&$folder===$restore&&$folder!=='trash');
+            if(!$already)throw new InvalidArgumentException('Mailordner hat sich inzwischen geändert. Bitte neu laden.');
+            $db->exec('COMMIT');return $folder;
+        }
+        $new=$folder;$newRestore=$restore;
+        if($action==='archive'){if($folder==='trash')throw new InvalidArgumentException('Papierkorbnachricht zuerst wiederherstellen.');$new='archive';$newRestore='archive';}
+        elseif($action==='trash'){if($folder!=='trash'){$new='trash';$newRestore=$folder;}}
+        elseif($folder==='trash'){$new=$restore;$newRestore=$restore;}
+        elseif($folder==='archive'){$new='inbox';$newRestore='inbox';}
+        if($new!==$folder||$newRestore!==$restore){$q=$db->prepare("UPDATE mail_messages SET folder=?,restore_folder=? WHERE site_id=? AND mailbox_key=? AND validity=? AND uid=? AND status<>'discarded'");
+            $q->execute([$new,$newRestore,$config['site_id'],splitIncomingMailboxKey($config),$validity,$uid]);if($q->rowCount()!==1)throw new RuntimeException('Mailkopie nicht verfügbar.');}
+        $db->exec('COMMIT');return $new;
+    }catch(Throwable $error){$db->exec('ROLLBACK');throw $error;}
 }
 function splitIncomingUpdate(PDO $db,array $config,int $validity,int $uid,string $status,string $note,?int $rightsId):void
 {

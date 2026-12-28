@@ -103,7 +103,7 @@ try {
         'contact.sqlite' => [1],
         'workshop-inbox.sqlite' => [1],
         'page-metrics.sqlite' => [1],
-        'mail-inbox.sqlite' => [1, 2],
+        'mail-inbox.sqlite' => [1, 2, 3],
         'mail-outbox.sqlite' => [0],
     ];
     $checked = [];
@@ -166,6 +166,11 @@ try {
             $markers = $content = null;
         } elseif ($name === 'page-metrics.sqlite') {
             $database->query('SELECT site_id, day, content_id, hits FROM page_hits LIMIT 0');
+        } elseif ($name === 'mail-inbox.sqlite' && (int) $database->query('PRAGMA user_version')->fetchColumn() === 3) {
+            $database->query('SELECT site_id, mailbox_key, validity, uid, status, folder, restore_folder FROM mail_messages LIMIT 0');
+            if ($database->query("SELECT 1 FROM mail_messages WHERE folder IS NULL OR folder NOT IN ('inbox','archive','trash') OR restore_folder IS NULL OR restore_folder NOT IN ('inbox','archive') LIMIT 1")->fetch() !== false) {
+                throw new RuntimeException('Die wiederhergestellte Mailordnerstruktur ist ungültig.');
+            }
         } elseif ($name === 'editor-autosave.sqlite') {
             $database->query('SELECT site_id, user_id, role_key, content_id, version_no, snapshot_json, revision, updated_at '
                 . 'FROM editor_autosaves LIMIT 0');

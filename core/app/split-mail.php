@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/split-rights-requests.php';
 require_once __DIR__ . '/split-mail-inbox.php';
+require_once __DIR__ . '/split-rights-mail-attachments.php';
 
 /** The deployment operator configures a local MTA and authorized sender. No credentials enter CMS or Git. */
 function splitMailAddress(mixed $value): string
@@ -113,7 +114,7 @@ function splitMailReplyId(mixed $value):string
     if($value===null||$value==='')return '';
     if(!is_string($value)||strlen($value)>254||!preg_match('/\A<[A-Za-z0-9.!#$%&\x27*+\/=?^_`{|}~-]+@[A-Za-z0-9][A-Za-z0-9.-]*>\z/D',$value))throw new InvalidArgumentException('E-Mail-Antwortkennung ungültig.');return $value;
 }
-function splitMailDraft(array $config, int $id, string $kind): array
+function splitMailDraft(array $config, int $id, string $kind, array $selectedFileIds=[]): array
 {
     if (!$config['enabled']) throw new InvalidArgumentException('Der E-Mail-Dienst ist deaktiviert.');
     if ($kind === 'test' && $id === 0) {
@@ -161,6 +162,11 @@ function splitMailDraft(array $config, int $id, string $kind): array
     $draft['subject'] = splitMailText($draft['subject'], 1000, true);
     $draft['body'] = splitMailText($draft['body'], 20000);
     if(($config['schema']??1)===2)$draft['provider']=splitMailProviderFingerprint($config);
+    if ($selectedFileIds!==[]) {
+        if ($kind!=='request' || !isset($entry)) throw new InvalidArgumentException('Anhänge sind nur zur offenen Rechteanfrage möglich.');
+        $resolved=splitRightsResolveAttachments(splitContentDatabase(),splitSiteConfig()['site_id'],$entry,$selectedFileIds,splitRuntimeRoot());
+        $draft['attachments']=$resolved['manifest'];
+    }
     $draft['review_hash'] = hash('sha256', json_encode($draft, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
     return $draft;
 }
@@ -200,16 +206,24 @@ function splitMailTransport(array $draft):bool
     }
     $from=splitMailAddress($draft['from']);$to=splitMailAddress($draft['to']);$subject=splitMailText($draft['subject'],1000,true);$body=splitMailText($draft['body'],20000);
     if(!function_exists('mail'))return false;$encoded=mb_encode_mimeheader($subject,'UTF-8','B',"\r\n");
-    $headers=['From'=>$from,'MIME-Version'=>'1.0','Content-Type'=>'text/plain; charset=UTF-8','Content-Transfer-Encoding'=>'base64'];
+    $mime=splitMailMime($draft);
+    $headers=['From'=>$from]+$mime['headers'];
     $reply=splitMailReplyId($draft['in_reply_to']??null);if($reply!==''){$headers['In-Reply-To']=$reply;$headers['References']=$reply;}
-    return @mail($to,$encoded,chunk_split(base64_encode($body),76,"\r\n"),$headers,'-f'.$from);
+    return @mail($to,$encoded,$mime['body'],$headers,'-f'.$from);
 }
-function splitMailSend(int $id,string $kind,string $reviewHash,string $actorId,?callable $transport=null): string
+function splitMailSend(int $id,string $kind,string $reviewHash,string $actorId,?callable $transport=null,array $selectedFileIds=[]): string
 {
     $siteId=splitSiteConfig()['site_id']; $cms=splitCmsDatabase(); splitAssertAdminActor($cms,$siteId,$actorId);
     $config=splitMailConfig(); if ($config===null) throw new InvalidArgumentException('Kein Versand konfiguriert.');
-    $draft=splitMailDraft($config,$id,$kind);
+    $draft=splitMailDraft($config,$id,$kind,$selectedFileIds);
     if (!hash_equals($draft['review_hash'],$reviewHash)) throw new InvalidArgumentException('Die Vorschau hat sich geändert. Bitte nochmals prüfen.');
+    if ($selectedFileIds!==[]) {
+        $entry=null;foreach((splitRightsRead()['requests']??[]) as $candidate)if($candidate['id']===$id){$entry=$candidate;break;}
+        if(!is_array($entry)||!hash_equals(splitRightsRevision($entry),$draft['revision']))throw new InvalidArgumentException('Rechteanfrage wurde geändert.');
+        $resolved=splitRightsResolveAttachments(splitContentDatabase(),$siteId,$entry,$selectedFileIds,splitRuntimeRoot());
+        if($resolved['manifest']!==$draft['attachments'])throw new InvalidArgumentException('Anhang wurde verändert.');
+        $draft['attachments_payload']=$resolved['files'];
+    }
     $db=splitMailDatabase(true); if ($db===null) throw new SplitRuntimeException('Versandprotokoll fehlt.');
     $db->exec('BEGIN IMMEDIATE');
     try {

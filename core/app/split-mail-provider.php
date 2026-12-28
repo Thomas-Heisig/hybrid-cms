@@ -120,9 +120,10 @@ final class SplitSmtpClient
         $from=splitMailAddress($draft['from']);$to=splitMailAddress($draft['to']);$subject=splitMailText($draft['subject'],1000,true);$body=splitMailText($draft['body'],20000);
         $reply=splitMailReplyId($draft['in_reply_to']??null);$thread=$reply===''?'':'In-Reply-To: '.$reply."\r\nReferences: ".$reply."\r\n";
         $domain=substr($from,strrpos($from,'@')+1);$encoded=mb_encode_mimeheader($subject,'UTF-8','B',"\r\n");
+        require_once __DIR__.'/split-rights-mail-attachments.php';$mime=splitMailMime($draft);$mimeHeaders='';
+        foreach($mime['headers'] as $name=>$value)$mimeHeaders.=$name.': '.$value."\r\n";
         $message='Date: '.gmdate('D, d M Y H:i:s').' +0000'."\r\n".'Message-ID: <'.bin2hex(random_bytes(16)).'@'.$domain.">\r\n"
-            .'From: '.$from."\r\n".'To: '.$to."\r\n".'Subject: '.$encoded."\r\n".$thread."MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"
-            .chunk_split(base64_encode(str_replace("\n","\r\n",$body)),76,"\r\n");
+            .'From: '.$from."\r\n".'To: '.$to."\r\n".'Subject: '.$encoded."\r\n".$thread.$mimeHeaders."\r\n".$mime['body'];
         // Before DATA the server cannot have accepted a message body; failures are explicit non-delivery.
         try{if($this->command('MAIL FROM:<'.$from.'>')['code']!==250)return false;
             if(!in_array($this->command('RCPT TO:<'.$to.'>')['code'],[250,251,252],true))return false;

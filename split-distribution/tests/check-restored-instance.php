@@ -88,6 +88,13 @@ try {
     $mailCheck=json_decode($stdout,true,16,JSON_THROW_ON_ERROR);
     restoreTestExpect($code===0 && in_array(['name'=>'mail-inbox.sqlite','schema_version'=>2],$mailCheck['databases'],true)
         && in_array(['name'=>'mail-outbox.sqlite','schema_version'=>0],$mailCheck['databases'],true), 'Maildatenbanken fehlten bei Wiederherstellung: '.$error);
+    // Schema 3 preserves the independent local mail folders; reject invalid folder state.
+    $mailInbox=new PDO('sqlite:'.$state.'/mail-inbox.sqlite');
+    $mailInbox->exec("CREATE TABLE mail_messages(site_id TEXT,mailbox_key TEXT,validity INTEGER,uid INTEGER,status TEXT,folder TEXT,restore_folder TEXT); INSERT INTO mail_messages VALUES('restore-test','fixture',1,2,'working','trash','archive'); PRAGMA user_version=3");$mailInbox=null;
+    [$code,$stdout,$error]=restoreTestCommand($args);$mailCheck=json_decode($stdout,true,16,JSON_THROW_ON_ERROR);
+    restoreTestExpect($code===0&&in_array(['name'=>'mail-inbox.sqlite','schema_version'=>3],$mailCheck['databases'],true),'Mailordner-Schema 3 wurde nicht geprüft: '.$error);
+    $mailInbox=new PDO('sqlite:'.$state.'/mail-inbox.sqlite');$mailInbox->exec("UPDATE mail_messages SET restore_folder='invalid'");$mailInbox=null;
+    [$code]=restoreTestCommand($args);restoreTestExpect($code!==0,'Ungültige Mailordnerstruktur wurde akzeptiert.');
     unlink($state.'/mail-inbox.sqlite'); unlink($state.'/mail-outbox.sqlite');
     // Real offline backup, isolated restore, and replacement with rollback in a disposable deployment.
     $backupPath = $fixture . DIRECTORY_SEPARATOR . 'backup directory';

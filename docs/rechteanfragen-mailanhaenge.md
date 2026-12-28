@@ -1,0 +1,7 @@
+# Rechteanfragen: ausdrücklich gewählte Bildanhänge
+
+Eine Rechteanfrage kann weiterhin bis zu 1.000 Medien-IDs in einer privaten Medienakte führen. Die E-Mail versendet daraus standardmäßig **keine Datei**. Unter Ausgang wählt ein Administrator bei einer offenen Anfrage höchstens drei konkrete Originalbilddateien (JPEG, PNG, GIF oder WebP; zusammen höchstens 8 MiB vor MIME-Base64-Kodierung) aus und erzeugt eine neue Vorschau. PDF, Video, Audio, SVG, Vorschaubilder und sonstige Dateitypen sind nicht zulässig. Große Medienakten bleiben durch ihre IDs verknüpft.
+
+Die Versandvorschau enthält Empfänger, Text, Dateinamen und Größe. Erst die gesondert bestätigte POST-Aktion mit CSRF-Schutz sendet an genau diese Adresse. Der Prüfhash umfasst die Dateikennungen und tatsächlichen Dateiprüfsummen; vor Versand werden Zugehörigkeit zur aktuellen Website und Medienakte, Originalvariante, Pfad ohne Verlinkung, MIME-Typ, Größe und SHA256 erneut geprüft. Bei Abweichung wird der Versand abgebrochen. Keine Medienfreigabe wird dadurch verändert. Die Verantwortung für Bildinhalt, zulässige Offenlegung und Empfänger bleibt beim bestätigenden Administrator. Bei großen Gruppen nur passende Einzelbeispiele auswählen.
+
+SMTP und PHP-Mail erstellen MIME multipart/mixed mit Base64-kodiertem Text und ausgewählten Originaldateien. Es werden keine Pfade, Medienspeicher-Zugangsdaten oder weiteren Dateiinhalte übermittelt. Ein fehlgeschlagener oder unklarer Versand wird nicht automatisch wiederholt; der vorhandene Outbox-Schutz bleibt aktiv.

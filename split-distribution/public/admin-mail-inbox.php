@@ -14,8 +14,8 @@ function splitMailInboxItem(PDO $db,array $config,int $validity,int $uid): ?arra
     $q->execute([$config['site_id'],splitIncomingMailboxKey($config),$validity,$uid]);$r=$q->fetch();
     return is_array($r)?$r:null;
 }
-function splitMailInboxLink(string $filter,int $page,int $validity=0,int $uid=0):string {
-    $query=['status'=>$filter,'page'=>$page];if($validity&&$uid){$query['validity']=$validity;$query['uid']=$uid;}
+function splitMailInboxLink(string $folder,string $filter,int $page,int $validity=0,int $uid=0):string {
+    $query=['folder'=>$folder,'status'=>$filter,'page'=>$page];if($validity&&$uid){$query['validity']=$validity;$query['uid']=$uid;}
     return 'admin-mail-inbox.php?'.http_build_query($query,'','&',PHP_QUERY_RFC3986);
 }
 try {
@@ -27,6 +27,8 @@ try {
     $root=splitRuntimeRoot();$config=splitIncomingConfig($root,$site['site_id']);$error='';$notice='';$ready=false;$full=null;
     if($config!==null){try{$ready=splitIncomingPassword($root,$config)!==null;}catch(Throwable){$error='Passwortspeicher nicht verfügbar. Einstellungen prüfen.';}}
     $rights=[];try{foreach((splitRightsRead()['requests']??[]) as $request)$rights[(int)$request['id']]=(string)$request['subject'];}catch(Throwable){}
+    $folder=$_GET['folder']??'inbox';if(!is_string($folder)||!in_array($folder,['inbox','archive','trash'],true))$folder='inbox';
+    $folderLabels=['inbox'=>'Posteingang','archive'=>'Archiv','trash'=>'Papierkorb'];
     $filter=$_GET['status']??'';if(!is_string($filter)||!in_array($filter,['','new','working','done'],true))$filter='';
     $page=filter_var($_GET['page']??1,FILTER_VALIDATE_INT,['options'=>['min_range'=>1,'max_range'=>10000]])?:1;
     $selectedValidity=0;$selectedUid=0;
@@ -47,15 +49,22 @@ try {
                     .($result['interrupted']?' Ein Nachrichtenabruf wurde unterbrochen; bitte erneut abrufen.':'')
                     .($result['more']?' Weitere Nachrichten können beim nächsten Abruf importiert werden.':'');}
                 unset($password);
-            }elseif(in_array($action,['update','read_full','download'],true)){
+            }elseif(in_array($action,['update','read_full','download','move_folder'],true)){
                 $selectedValidity=splitMailInboxNumber($_POST['validity']??null);$selectedUid=splitMailInboxNumber($_POST['uid']??null);
                 $db=splitIncomingDatabase($root,false);
                 if($db===null||splitMailInboxItem($db,$config,$selectedValidity,$selectedUid)===null)throw new InvalidArgumentException('Nachricht nicht gefunden.');
+                if($action==='move_folder'){
+                    $move=$_POST['move']??null;$expected=$_POST['expected_folder']??null;
+                    if(!is_string($move)||!is_string($expected)||$expected!==$folder)throw new InvalidArgumentException('Ungültige Mailordner-Aktion.');
+                    $destination=splitIncomingMoveFolder($db,$config,$selectedValidity,$selectedUid,$move,$expected);
+                    $message=$move==='restore'?'restored-'.$destination:$destination;
+                    redirect(splitMailInboxLink($folder,$filter,$page).'&moved='.rawurlencode($message));
+                }
                 if($action==='update'){
                     $status=$_POST['status']??null;$note=$_POST['note']??'';$rightsRaw=$_POST['rights_id']??'';$rightsId=$rightsRaw===''?null:filter_var($rightsRaw,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
-                    if(!is_string($status)||!is_string($note)||$rightsId===false||($rightsId!==null&&!isset($rights[$rightsId]))||($status==='discarded'&&($_POST['confirm_discard']??null)!=='1'))throw new InvalidArgumentException('Ungültige Bearbeitung oder fehlende Löschbestätigung.');
+                    if(!is_string($status)||!in_array($status,['new','working','done'],true)||!is_string($note)||$rightsId===false||($rightsId!==null&&!isset($rights[$rightsId])))throw new InvalidArgumentException('Ungültige redaktionelle Bearbeitung.');
                     splitIncomingUpdate($db,$config,$selectedValidity,$selectedUid,$status,$note,$rightsId);
-                    redirect(splitMailInboxLink($filter,$page,$status==='discarded'?0:$selectedValidity,$status==='discarded'?0:$selectedUid).'&updated=1');
+                    redirect(splitMailInboxLink($folder,$filter,$page,$selectedValidity,$selectedUid).'&updated=1');
                 }
                 if(!$ready)throw new InvalidArgumentException('Bitte Postfach zuerst in den Einstellungen verbinden.');
                 if(session_status()===PHP_SESSION_ACTIVE)session_write_close();
@@ -77,28 +86,34 @@ try {
     }
     if(($_GET['saved']??null)==='1')$notice='Passwort gespeichert. Verbindung separat prüfen.';
     if(($_GET['updated']??null)==='1')$notice='Lokale Bearbeitung gespeichert.';
-    $list=['items'=>[],'total'=>0,'page'=>1,'pages'=>1];$lastSync=null;$selected=null;$db=null;
-    if($config!==null){try{$db=splitIncomingDatabase($root,false);if($db!==null){$list=splitIncomingList($db,$config,$filter,$page);$q=$db->prepare('SELECT last_sync FROM mail_cursor WHERE site_id=? AND mailbox_key=?');$q->execute([$site['site_id'],splitIncomingMailboxKey($config)]);$lastSync=$q->fetchColumn()?:null;
+    $moveNotices=['archive'=>'Nachricht wurde lokal archiviert.','trash'=>'Nachricht wurde in den lokalen Papierkorb verschoben.','restored-inbox'=>'Nachricht wurde im Posteingang wiederhergestellt.','restored-archive'=>'Nachricht wurde im Archiv wiederhergestellt.'];
+    if(is_string($_GET['moved']??null)&&isset($moveNotices[$_GET['moved']]))$notice=$moveNotices[$_GET['moved']];
+    $list=['items'=>[],'total'=>0,'page'=>1,'pages'=>1];$lastSync=null;$selected=null;$db=null;$folderCounts=['inbox'=>0,'archive'=>0,'trash'=>0];
+    if($config!==null){try{$db=splitIncomingDatabase($root,false);if($db!==null){$list=splitIncomingList($db,$config,$filter,$page,$folder);$folderCounts=splitIncomingFolderCounts($db,$config);$q=$db->prepare('SELECT last_sync FROM mail_cursor WHERE site_id=? AND mailbox_key=?');$q->execute([$site['site_id'],splitIncomingMailboxKey($config)]);$lastSync=$q->fetchColumn()?:null;
         $selected=$selectedValidity&&$selectedUid?splitMailInboxItem($db,$config,$selectedValidity,$selectedUid):($list['items'][0]??null);
+        if($selected!==null&&$selected['folder']!==$folder){$selected=$list['items'][0]??null;$full=null;$notice='Die gewählte Nachricht liegt in einem anderen lokalen Ordner.';}
         if($selected===null)$full=null;
     }}catch(Throwable){$error='Lokaler Posteingang nicht verfügbar.';}}
-    $csrf=h(csrfToken());splitHtmlStart($site,'E-Mail · Posteingang',true);splitMailAdminTabs('inbox');
-    echo '<header class="cms-content-header"><div><h1>Posteingang</h1><p>Nachrichten lesen, beantworten und redaktionell zuordnen.</p></div><a class="cms-action-link" href="admin-mail-compose.php">Neue E-Mail</a></header>';
+    $csrf=h(csrfToken());splitHtmlStart($site,'E-Mail · '.$folderLabels[$folder],true);splitMailAdminTabs('inbox');
+    echo '<header class="cms-content-header"><div><h1>'.h($folderLabels[$folder]).'</h1><p>Nachrichten lesen, beantworten und redaktionell zuordnen.</p></div><a class="cms-action-link" href="admin-mail-compose.php">Neue E-Mail</a></header>';
     if($error!=='')echo '<p role="alert">'.h($error).'</p>';if($notice!=='')echo '<p role="status">'.h($notice).'</p>';
     if($config===null){echo '<p>Kein Postfach eingerichtet. <a href="admin-mail-settings.php">Postfach konfigurieren</a>.</p>';splitHtmlEnd('',true);exit;}
     echo '<section><div class="cms-mail-toolbar"><strong>'.h($config['username']).'</strong><span>'.($ready?'Passwort geschützt gespeichert':'Noch nicht verbunden').'</span><a href="admin-mail-settings.php">Einstellungen</a><a href="admin-contact.php">Website-Kontakte</a>';
     foreach(['sync'=>'Neue Nachrichten abrufen','test'=>'Verbindung prüfen'] as $action=>$label)echo '<form method="post"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="action" value="'.$action.'"><button'.($ready?'':' disabled').'>'.$label.'</button></form>';
     echo '</div><p><small>Letzter Abruf: '.h($lastSync??'Noch nicht erfolgt').' · Der Zugriff bleibt schreibgeschützt. Öffnen und lokal bearbeiten markiert die Originalmail nicht als gelesen.</small></p></section>';
+    echo '<nav class="cms-tabs cms-page-tabs" aria-label="Lokale Mailordner">';
+    foreach($folderLabels as $key=>$label)echo '<a href="'.h(splitMailInboxLink($key,'',1)).'"'.($folder===$key?' aria-current="page"':'').'>'.h($label).' ('.(int)$folderCounts[$key].')</a>';
+    echo '</nav><p><small>Archiv und Papierkorb sind ausschließlich lokale Ordner. Nachrichten bleiben auf dem Mailserver unverändert; jede Verschiebung kann rückgängig gemacht werden.</small></p>';
     echo '<section><h2>Nachrichten ('.(int)$list['total'].')</h2><nav class="cms-tabs cms-page-tabs" aria-label="Bearbeitungsstatus">';
-    foreach([''=>'Alle','new'=>'Neu','working'=>'In Bearbeitung','done'=>'Erledigt'] as $key=>$label)echo '<a href="'.h(splitMailInboxLink($key,1)).'"'.($filter===$key?' aria-current="page"':'').'>'.h($label).'</a>';
+    foreach([''=>'Alle','new'=>'Neu','working'=>'In Bearbeitung','done'=>'Erledigt'] as $key=>$label)echo '<a href="'.h(splitMailInboxLink($folder,$key,1)).'"'.($filter===$key?' aria-current="page"':'').'>'.h($label).'</a>';
     echo '</nav><div class="cms-mail-workspace"><div><ul class="cms-mail-list">';
     foreach($list['items'] as $item){
         $active=$selected!==null&&(int)$selected['uid']===(int)$item['uid']&&(int)$selected['validity']===(int)$item['validity'];
-        echo '<li><a class="'.($item['status']==='new'?'cms-mail-unread':'').'" href="'.h(splitMailInboxLink($filter,(int)$list['page'],(int)$item['validity'],(int)$item['uid'])).'"'.($active?' aria-current="true"':'').'><strong>'.h($item['subject']!==''?$item['subject']:'Ohne Betreff').'</strong><span>'.h($item['sender']).'</span><small>'.h($item['sent_date']).'</small><span class="cms-mail-snippet">'.h(mb_strimwidth(preg_replace('/\s+/u',' ',(string)$item['body'])??'',0,100,'…','UTF-8')).'</span></a></li>';
+        echo '<li><a class="'.($item['status']==='new'?'cms-mail-unread':'').'" href="'.h(splitMailInboxLink($folder,$filter,(int)$list['page'],(int)$item['validity'],(int)$item['uid'])).'"'.($active?' aria-current="true"':'').'><strong>'.h($item['subject']!==''?$item['subject']:'Ohne Betreff').'</strong><span>'.h($item['sender']).'</span><small>'.h($item['sent_date']).'</small><span class="cms-mail-snippet">'.h(mb_strimwidth(preg_replace('/\s+/u',' ',(string)$item['body'])??'',0,100,'…','UTF-8')).'</span></a></li>';
     }
     echo '</ul><nav aria-label="Mailseiten">Seite '.(int)$list['page'].' von '.(int)$list['pages'].' ';
-    if($list['page']>1)echo '<a href="'.h(splitMailInboxLink($filter,(int)$list['page']-1)).'">Zurück</a> ';
-    if($list['page']<$list['pages'])echo '<a href="'.h(splitMailInboxLink($filter,(int)$list['page']+1)).'">Weiter</a>';
+    if($list['page']>1)echo '<a href="'.h(splitMailInboxLink($folder,$filter,(int)$list['page']-1)).'">Zurück</a> ';
+    if($list['page']<$list['pages'])echo '<a href="'.h(splitMailInboxLink($folder,$filter,(int)$list['page']+1)).'">Weiter</a>';
     echo '</nav></div>';
     if($selected!==null){
         $i=$selected;$validity=(int)$i['validity'];$uid=(int)$i['uid'];
@@ -108,7 +123,12 @@ try {
         foreach(['Von'=>$headers['from']??$i['sender'],'An'=>$headers['to']??($i['to_header']??$config['username']),'Cc'=>$headers['cc']??($i['cc_header']??''),'Antwort an'=>$headers['reply-to']??($i['reply_to']??''),'Datum'=>$headers['date']??$i['sent_date']] as $label=>$value){
             if(is_string($value)&&$value!=='')echo '<dt>'.h($label).'</dt><dd>'.h($value).'</dd>';
         }
-        echo '</dl><div class="cms-mail-toolbar"><a class="cms-action-link" href="admin-mail-compose.php?validity='.$validity.'&amp;uid='.$uid.'">Antworten</a><form method="post" action="'.h(splitMailInboxLink($filter,(int)$list['page'],$validity,$uid)).'">'.$hidden.'<input type="hidden" name="action" value="read_full"><button'.($ready?'':' disabled').'>Vollständige Nachricht öffnen</button></form></div>';
+        echo '</dl><div class="cms-mail-toolbar">';
+        $readerLink=h(splitMailInboxLink($folder,$filter,(int)$list['page'],$validity,$uid));
+        if($i['folder']!=='trash')echo '<a class="cms-action-link" href="admin-mail-compose.php?validity='.$validity.'&amp;uid='.$uid.'">Antworten</a>';
+        $moves=$i['folder']==='inbox'?['archive'=>'Archivieren','trash'=>'Löschen (Papierkorb)']:($i['folder']==='archive'?['restore'=>'In Posteingang wiederherstellen','trash'=>'Löschen (Papierkorb)']:['restore'=>'Wiederherstellen ('.$folderLabels[$i['restore_folder']].')']);
+        foreach($moves as $move=>$label)echo '<form method="post" action="'.$readerLink.'">'.$hidden.'<input type="hidden" name="action" value="move_folder"><input type="hidden" name="move" value="'.$move.'"><input type="hidden" name="expected_folder" value="'.h($i['folder']).'"><button'.($move==='trash'?' class="cms-secondary-action"':'').'>'.h($label).'</button></form>';
+        echo '<form method="post" action="'.$readerLink.'">'.$hidden.'<input type="hidden" name="action" value="read_full"><button'.($ready?'':' disabled').'>Vollständige Nachricht öffnen</button></form></div>';
         $body=is_string($full['text']??null)?$full['text']:(string)$i['body'];
         if($body!=='')echo '<div class="cms-mail-message">'.h($body).'</div>';
         else echo '<p>Keine Textvorschau vorhanden. Öffne die vollständige Nachricht.</p>';
@@ -118,17 +138,17 @@ try {
             echo '<section class="cms-mail-attachments"><h3>Anhänge ('.count($full['attachments']).')</h3>';
             foreach($full['attachments'] as $a){
                 if(!is_string($a['part_id']??null)||!is_string($a['filename']??null))continue;
-                echo '<form method="post" action="'.h(splitMailInboxLink($filter,(int)$list['page'],$validity,$uid)).'">'.$hidden.'<input type="hidden" name="action" value="download"><input type="hidden" name="part_id" value="'.h($a['part_id']).'"><span>'.h($a['filename']).' · '.h((string)($a['mime_type']??'Datei')).'</span><button>Herunterladen</button></form>';
+                echo '<form method="post" action="'.h(splitMailInboxLink($folder,$filter,(int)$list['page'],$validity,$uid)).'">'.$hidden.'<input type="hidden" name="action" value="download"><input type="hidden" name="part_id" value="'.h($a['part_id']).'"><span>'.h($a['filename']).' · '.h((string)($a['mime_type']??'Datei')).'</span><button>Herunterladen</button></form>';
             }echo '</section>';
         }elseif($full===null)echo '<p><small>Anhänge erscheinen nach Öffnen der vollständigen Nachricht.</small></p>';
         else echo '<p>Keine Anhänge vorhanden.</p>';
-        echo '<details><summary>Redaktionelle Bearbeitung</summary><form method="post" action="'.h(splitMailInboxLink($filter,(int)$list['page'],$validity,$uid)).'">'.$hidden.'<input type="hidden" name="action" value="update"><label>Bearbeitung <select name="status">';
-        foreach(['new'=>'Neu','working'=>'In Bearbeitung','done'=>'Erledigt','discarded'=>'Lokale Kopie löschen']as $key=>$label)echo '<option value="'.$key.'"'.($i['status']===$key?' selected':'').'>'.h($label).'</option>';
+        echo '<details><summary>Redaktionelle Bearbeitung</summary><form method="post" action="'.h(splitMailInboxLink($folder,$filter,(int)$list['page'],$validity,$uid)).'">'.$hidden.'<input type="hidden" name="action" value="update"><label>Bearbeitung <select name="status">';
+        foreach(['new'=>'Neu','working'=>'In Bearbeitung','done'=>'Erledigt']as $key=>$label)echo '<option value="'.$key.'"'.($i['status']===$key?' selected':'').'>'.h($label).'</option>';
         echo '</select></label><label>Interne Notiz <textarea name="note" maxlength="4000" rows="3">'.h($i['note']).'</textarea></label><label>Rechteanfrage zuordnen <select name="rights_id"><option value="">Keine</option>';
         foreach($rights as $id=>$title)echo '<option value="'.$id.'"'.((int)$i['rights_id']===$id?' selected':'').'>#'.$id.' '.h($title).'</option>';
         echo '</select></label>';
         if($i['rights_id']!==null)echo '<a href="admin-rights.php?selected='.(int)$i['rights_id'].'">Rechteanfrage öffnen</a>';
-        echo '<label><input type="checkbox" name="confirm_discard" value="1"> Nur bei Löschung: lokale Kopie ausdrücklich löschen; die originale Mail bleibt erhalten.</label><button>Bearbeitung speichern</button></form></details></article>';
-    }else echo '<article class="cms-mail-reader"><p>Keine Nachricht ausgewählt. Falls noch keine Nachrichten vorliegen, rufe das Postfach ab.</p></article>';
+        echo '<button>Bearbeitung speichern</button></form></details></article>';
+    }else echo '<article class="cms-mail-reader"><p>Keine Nachricht in diesem Ordner ausgewählt.</p></article>';
     echo '</div></section>';splitHtmlEnd('',true);
 }catch(Throwable){http_response_code(500);exit('Der private E-Mail-Eingang ist derzeit nicht verfügbar.');}
