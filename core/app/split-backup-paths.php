@@ -34,6 +34,11 @@ function backupCheckLayout(string $root): void
             throw new RuntimeException('Ein erforderliches Instanzverzeichnis fehlt: ' . $directory);
         }
     }
+    // A bootstrap grant is ephemeral authorization, not backup/restore content.
+    $grant = $root . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPARATOR . 'owner-bootstrap.json';
+    if (file_exists($grant) || is_link($grant)) {
+        throw new RuntimeException('Die vorübergehende Eigentümer-Freigabe muss vor Sicherung/Wiederherstellung entfernt werden.');
+    }
     $manifest = $root . DIRECTORY_SEPARATOR . 'release-manifest.json';
     backupCheckedPath($manifest);
     if (!is_file($manifest)) {

@@ -22,23 +22,25 @@ require_once __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'app'
 
 $site = splitSiteInstance();
 $cms = splitCmsDatabase();
-$existingAdmin = $cms->prepare(
-    "SELECT 1 FROM cms_user_roles ur JOIN cms_users u "
-    . 'ON u.site_id = ur.site_id AND u.user_id = ur.user_id '
-    . "WHERE ur.site_id = :site_id AND ur.role_key = 'admin' AND u.status = 'active' LIMIT 1"
-);
-$existingAdmin->execute(['site_id' => $site['site_id']]);
-if ($existingAdmin->fetchColumn() !== false) {
-    throw new RuntimeException('Ein aktives Administratorkonto ist bereits vorhanden.');
-}
-
 $userId = bin2hex(random_bytes(16));
 $passwordHash = password_hash($password, PASSWORD_DEFAULT);
 if (!is_string($passwordHash)) {
     throw new RuntimeException('Das Administratorkennwort konnte nicht sicher gehasht werden.');
 }
-$cms->beginTransaction();
+$cms->exec('BEGIN IMMEDIATE');
 try {
+    // Serialize the existing CLI bootstrap with the optional first-owner web path.
+    $existingAdmin = $cms->prepare(
+        "SELECT 1 FROM cms_user_roles ur JOIN cms_users u "
+        . 'ON u.site_id = ur.site_id AND u.user_id = ur.user_id '
+        . "WHERE ur.site_id = :site_id AND ur.role_key = 'admin' AND u.status = 'active' LIMIT 1"
+    );
+    $existingAdmin->execute(['site_id' => $site['site_id']]);
+    $activeAdmin = $existingAdmin->fetchColumn() !== false;
+    $existingAdmin->closeCursor();
+    if ($activeAdmin) {
+        throw new RuntimeException('Ein aktives Administratorkonto ist bereits vorhanden.');
+    }
     $insertUser = $cms->prepare(
         'INSERT INTO cms_users '
         . '(site_id, user_id, login_name, display_name, password_hash, status, created_at, updated_at) '
@@ -63,11 +65,9 @@ try {
         'user_id' => $userId,
         'granted_at' => gmdate('Y-m-d\TH:i:s\Z'),
     ]);
-    $cms->commit();
+    $cms->exec('COMMIT');
 } catch (Throwable $exception) {
-    if ($cms->inTransaction()) {
-        $cms->rollBack();
-    }
+    try { $cms->exec('ROLLBACK'); } catch (Throwable) {}
     throw $exception;
 }
 
