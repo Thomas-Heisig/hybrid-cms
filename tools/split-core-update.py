@@ -1,0 +1,476 @@
+#!/usr/bin/env python3
+"""Prepare/activate/roll back a pinned, neutral Split-CMS program update (no data migration)."""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import hashlib
+import importlib.util
+import json
+import os
+from pathlib import Path, PurePosixPath
+import re
+import sqlite3
+import stat
+import subprocess
+import tempfile
+
+SOURCE = "https://github.com/Thomas-Heisig/hybrid-cms"
+REF = "refs/heads/main"
+SCHEMA = 5
+MAX_FILE = 16 * 1024 * 1024
+MAX_TOTAL = 256 * 1024 * 1024
+SHA = re.compile(r"[a-f0-9]{40}")
+HASH = re.compile(r"[a-f0-9]{64}")
+MANIFEST = "release-manifest.json"
+ADAPTERS = "content-data/site-config/core-adapters.json"
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def canonical(value):
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def blob_digest(data):
+    return hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest()
+
+
+def load_module(name, filename):
+    spec = importlib.util.spec_from_file_location(name, Path(__file__).with_name(filename))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+builder = load_module("split_update_builder", "build-split-distribution.py")
+guard = load_module("split_update_guard", "check-split-distribution.py")
+
+
+def linked(path):
+    if path.is_symlink() or getattr(path, "is_junction", lambda: False)(): return True
+    if os.name == "nt" and path.exists():
+        return bool(getattr(path.lstat(), "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+    return False
+
+
+def root_path(path):
+    require(path.is_dir() and not linked(path) and path.absolute() == path.resolve(), "Root muss regulär und ohne Verknüpfungen sein.")
+    return path.resolve()
+
+
+def safe(root, relative):
+    rel = PurePosixPath(relative)
+    require(not rel.is_absolute() and ".." not in rel.parts and rel.as_posix() == relative and "\\" not in relative,
+            "Unsicherer relativer Pfad.")
+    current = root
+    for part in rel.parts:
+        current = current / part
+        require(not linked(current), "Symbolische Verknüpfung oder Junction blockiert: " + relative)
+    require(current.resolve().is_relative_to(root), "Pfad außerhalb des erlaubten Roots.")
+    return current
+
+
+def regular_bytes(root, relative, limit=MAX_FILE):
+    path = safe(root, relative)
+    if not path.exists():
+        return None
+    require(path.is_file() and path.stat().st_size <= limit, "Nicht reguläre oder zu große Datei: " + relative)
+    data = path.read_bytes()
+    require(len(data) <= limit, "Dateigröße geändert: " + relative)
+    return data
+
+
+def program_path(path):
+    if path == MANIFEST:
+        return True
+    source = path if path.startswith("core/") else "split-distribution/" + path
+    try:
+        return (path.startswith("core/") or path.startswith("public/")) and builder.destination(source, False) == path
+    except ValueError:
+        return False
+
+
+def git(repo, *args, network=False, input_data=None):
+    # No inherited Git config, prompts, arbitrary protocol, hooks, or URL rewrites.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull, GIT_TERMINAL_PROMPT="0", GIT_CONFIG_COUNT="0")
+    command = ["git", "-c", "credential.helper=", "-c", "http.sslVerify=true", "-c", "http.followRedirects=false",
+               "-c", "protocol.file.allow=never", "-c", "protocol.ext.allow=never", "-c", "core.hooksPath=" + os.devnull]
+    if repo is not None:
+        command.extend(["-C", str(repo)])
+    command.extend(args)
+    return subprocess.check_output(command, env=env, input=input_data, timeout=600 if network else 60)
+
+
+def fetch_public(repo):
+    # Public, fixed source. The remote URL and branch are not user parameters.
+    git(None, "init", "--bare", str(repo))
+    git(repo, "fetch", "--no-tags", "--no-recurse-submodules", SOURCE + ".git", REF + ":refs/heads/verified-main", network=True)
+    commit = git(repo, "rev-parse", "refs/heads/verified-main^{commit}").decode().strip()
+    require(SHA.fullmatch(commit), "Ungültiger Main-Commit.")
+    git(repo, "fsck", "--connectivity-only", "--no-reflogs", commit, network=True)
+    return commit
+
+
+def upstream_tree(repo, commit):
+    require(SHA.fullmatch(commit), "Ungültiger Commit.")
+    raw = git(repo, "ls-tree", "-r", "-z", "--full-tree", commit, "--", "core", "split-distribution/public")
+    entries = {}
+    for record in raw.split(b"\0"):
+        if not record: continue
+        metadata, rawpath = record.split(b"\t", 1)
+        mode, kind, oid = metadata.decode().split(" ")
+        path = rawpath.decode("utf-8")
+        require(mode in ("100644", "100755") and kind == "blob" and SHA.fullmatch(oid), "Nicht regulärer Git-Eintrag.")
+        destination = builder.destination(path, False)
+        require(program_path(destination) and destination not in entries, "Unzulässiger oder doppelter Programmpfad.")
+        entries[destination] = {"mode": mode, "oid": oid}
+    require({"core/app/split-runtime.php", "core/database/schema/content-v5.sql", "public/index.php", "public/admin.php", "public/.htaccess"} <= entries.keys(),
+            "Core-Distribution unvollständig.")
+    require(len(entries) <= 4000, "Zu viele Programmdateien.")
+    return entries
+
+
+def object_bytes(repo, entry):
+    size = int(git(repo, "cat-file", "-s", entry["oid"]).decode())
+    require(0 <= size <= MAX_FILE, "Programmdatei zu groß.")
+    data = git(repo, "cat-file", "blob", entry["oid"])
+    require(len(data) == size and blob_digest(data) == entry["oid"], "Git-Blobprüfung fehlgeschlagen.")
+    return data
+
+
+def read_pin(site):
+    raw = regular_bytes(site, MANIFEST, 16384)
+    require(raw is not None, "Keine Split-Installation mit Release-Manifest.")
+    value = json.loads(raw)
+    require(isinstance(value, dict) and set(value) == {"coreVersion", "coreSourceRepository", "coreSourceCommit", "contentDataVersion", "schemaVersion"},
+            "Unbekanntes Release-Manifest.")
+    require(value["coreSourceRepository"] == SOURCE and isinstance(value["coreSourceCommit"], str) and SHA.fullmatch(value["coreSourceCommit"]) and value["schemaVersion"] == SCHEMA,
+            "Quelle, Pin oder Schema nicht kompatibel.")
+    require(value["coreVersion"] is None or isinstance(value["coreVersion"], str), "Ungültige Core-Version.")
+    return raw, value
+
+
+def db_compatibility(site):
+    # Inspect only schema header/integrity pragma, not any records or credentials.
+    for name, version in (("cms.sqlite", 1), ("content.sqlite", SCHEMA)):
+        path = safe(site, "private/state/" + name)
+        require(path.is_file(), "Initialisierung der Split-Datenbanken fehlt.")
+        with contextlib.closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+            require(db.execute("PRAGMA user_version").fetchone()[0] == version, "Datenbankschema nicht kompatibel: " + name)
+            require(db.execute("PRAGMA quick_check").fetchone()[0] == "ok", "Datenbankintegrität nicht bestätigt: " + name)
+
+
+def adapter_records(site):
+    raw = regular_bytes(site, ADAPTERS, 65536)
+    if raw is None: return {}, None
+    value = json.loads(raw)
+    require(isinstance(value, dict) and set(value) == {"schema", "adapters"} and value["schema"] == 1 and isinstance(value["adapters"], list) and len(value["adapters"]) <= 500,
+            "Ungültiges Adaptermanifest.")
+    records = {}
+    for entry in value["adapters"]:
+        require(isinstance(entry, dict) and set(entry) in ({"path", "kind", "reason"}, {"path", "kind", "reason", "blob"}), "Ungültiger Adapter.")
+        path, kind, reason = entry["path"], entry["kind"], entry["reason"]
+        require(isinstance(path, str) and path not in records and isinstance(reason, str) and 10 <= len(reason) <= 500, "Ungültiger Adapterpfad.")
+        locked = isinstance(entry.get("blob"), str) and SHA.fullmatch(entry["blob"])
+        require((kind == "site-artwork" and guard.ARTWORK.fullmatch(path) and ((path.endswith(".svg") and locked) or (not path.endswith(".svg") and "blob" not in entry)))
+                or (kind == "retired-site-code" and guard.RETIRED.fullmatch(path) and locked), "Adapterart nicht zulässig.")
+        data = regular_bytes(site, path, MAX_FILE)
+        require(data is not None and (not locked or blob_digest(data) == entry["blob"]), "Adapter fehlt oder weicht ab.")
+        records[path] = digest(data)
+    return records, digest(raw)
+
+
+def actual_program_paths(site):
+    result = set()
+    for prefix in ("core", "public"):
+        folder = safe(site, prefix)
+        require(folder.is_dir(), "Programmverzeichnis fehlt.")
+        def denied(error): raise error
+        for directory, dirs, files in os.walk(folder, followlinks=False, onerror=denied):
+            for name in dirs + files:
+                path = Path(directory) / name
+                require(not linked(path), "Verknüpfung im Programmbaum.")
+            for name in files:
+                path = Path(directory) / name
+                require(path.is_file(), "Nicht reguläre Programmdatei.")
+                result.add(path.relative_to(site).as_posix())
+    return result
+
+
+def entry_info(repo, tree):
+    # Batch Git object reads to keep scheduled checks practical even on Windows.
+    objects = sorted({entry["oid"] for entry in tree.values()})
+    request = ("\n".join(objects) + "\n").encode()
+    headers = git(repo, "cat-file", "--batch-check", input_data=request).decode().splitlines()
+    sizes = {}
+    require(len(headers) == len(objects), "Unvollständige Git-Objektliste.")
+    for oid, header in zip(objects, headers):
+        fields = header.split()
+        require(len(fields) == 3 and fields[0] == oid and fields[1] == "blob", "Ungültiges Git-Objekt.")
+        sizes[oid] = int(fields[2]); require(0 <= sizes[oid] <= MAX_FILE, "Programmdatei zu groß.")
+    require(sum(sizes[e["oid"]] for e in tree.values()) <= MAX_TOTAL, "Core-Distribution zu groß.")
+    raw = git(repo, "cat-file", "--batch", input_data=request)
+    position = 0; hashes = {}
+    for oid in objects:
+        end = raw.find(b"\n", position)
+        require(end >= 0 and raw[position:end].decode().split() == [oid, "blob", str(sizes[oid])], "Ungültiger Git-Blobheader.")
+        start = end + 1; position = start + sizes[oid]
+        data = raw[start:position]
+        require(raw[position:position + 1] == b"\n" and len(data) == sizes[oid] and blob_digest(data) == oid, "Git-Blobprüfung fehlgeschlagen.")
+        position += 1; hashes[oid] = digest(data)
+    require(position == len(raw), "Unerwartete Git-Objektdaten.")
+    return {path: {"sha256": hashes[entry["oid"]], "bytes": sizes[entry["oid"]], "mode": entry["mode"]} for path, entry in sorted(tree.items())}
+
+
+def verify_site(site, expected, adapters, related=None):
+    related = related or {}
+    paths = actual_program_paths(site)
+    managed = set(expected) - {MANIFEST}
+    require(not set(adapters) & (managed | (set(related) - {MANIFEST})), "Core kollidiert mit projektspezifischem Adapter.")
+    require(paths == managed | set(adapters), "Unklassifizierte, fehlende oder zusätzliche Programmdateien; keine automatische Übernahme.")
+    for path, info in expected.items():
+        data = regular_bytes(site, path)
+        require(data is not None and len(data) == info["bytes"] and digest(data) == info["sha256"], "Lokale Programmdatei weicht vom Pin ab: " + path)
+    for path, sha in adapters.items():
+        require(digest(regular_bytes(site, path)) == sha, "Adapter geändert: " + path)
+
+
+def info(data, mode="100644"):
+    return {"sha256": digest(data), "bytes": len(data), "mode": mode}
+
+
+def check_design_compatibility(repo, before, after):
+    # Existing theme identities/defaults and option contracts cannot disappear or change
+    # silently in the automated path. Core CSS can improve, site overrides remain untouched.
+    theme_manifest = re.compile(r"core/themes/[a-z0-9-]+/manifest\.json")
+    for path in sorted(p for p in before if theme_manifest.fullmatch(p)):
+        require(path in after, "Installierbares Theme entfällt: getrennte Gestaltungsprüfung erforderlich.")
+        if before[path] == after[path]: continue
+        old = json.loads(object_bytes(repo, before[path])); new = json.loads(object_bytes(repo, after[path]))
+        require(isinstance(old, dict) and isinstance(new, dict) and old.get("id") == new.get("id") and old.get("schema") == new.get("schema"),
+                "Theme-Manifestformat geändert: getrennte Gestaltungsprüfung erforderlich.")
+        old_schema, new_schema = old.get("config_schema"), new.get("config_schema")
+        require(isinstance(old_schema, dict) and isinstance(new_schema, dict), "Theme-Schema fehlt.")
+        for key, definition in old_schema.items():
+            target = new_schema.get(key)
+            require(isinstance(definition, dict) and isinstance(target, dict), "Bisherige Theme-Option entfällt: " + key)
+            # Labels may be improved; all other existing validation/display contracts are retained.
+            previous = {k:v for k,v in definition.items() if k not in ("label", "choices")}
+            current = {k:v for k,v in target.items() if k not in ("label", "choices")}
+            require(previous == current, "Theme-Standard oder Validierungsvertrag geändert: " + key)
+            if "choices" in definition:
+                require(isinstance(definition["choices"], dict) and isinstance(target.get("choices"), dict)
+                        and set(definition["choices"]) <= set(target["choices"]), "Bisherige Theme-Variante entfällt: " + key)
+    require(not any(p.startswith("public/") and p.endswith(".php") and p not in after for p in before),
+            "Öffentlicher Programmeinstieg entfällt: getrennte Prüfung erforderlich.")
+
+def plans(site, repo, target):
+    site = root_path(site)
+    pin_bytes, pin = read_pin(site)
+    old = pin["coreSourceCommit"]
+    require(git(repo, "rev-parse", old + "^{commit}").decode().strip() == old, "Installierter Core-Pin nicht im festen öffentlichen Main verfügbar.")
+    try: git(repo, "merge-base", "--is-ancestor", old, target)
+    except subprocess.CalledProcessError as error: raise ValueError("Core-Ziel ist kein Nachfolger des installierten Pins.") from error
+    before_tree, after_tree = upstream_tree(repo, old), upstream_tree(repo, target)
+    # No database schema/migration changes in this automatic path. Requires a separate tested migration.
+    schema_paths = lambda tree: {path: entry for path, entry in tree.items() if path.startswith("core/database/schema/")}
+    require(schema_paths(before_tree) == schema_paths(after_tree), "Änderung der Datenbankschemata: getrennte Migration erforderlich.")
+    check_design_compatibility(repo, before_tree, after_tree)
+    old_files = entry_info(repo, before_tree)
+    new_files = dict(old_files) if old == target else entry_info(repo, after_tree)
+    old_files[MANIFEST] = info(pin_bytes)
+    # With no actual release change preserve the exact original bytes.
+    new_pin = dict(pin); new_pin["coreSourceCommit"] = target
+    if old != target: new_pin["coreVersion"] = None  # Commit identity is authoritative, no invented version.
+    next_bytes = pin_bytes if old == target else (json.dumps(new_pin, ensure_ascii=False, indent=2) + "\n").encode()
+    new_files[MANIFEST] = info(next_bytes)
+    adapters, adapter_digest = adapter_records(site)
+    require(not set(new_files) & set(adapters), "Neuer Core-Pfad kollidiert mit Standortadapter.")
+    verify_site(site, old_files, adapters, new_files)
+    db_compatibility(site)
+    changes = sorted(p for p in set(old_files) | set(new_files) if old_files.get(p) != new_files.get(p))
+    plan = {"format": "hybrid-cms-split-core-update-v1", "site_root": str(site), "source": SOURCE, "ref": REF, "schema": SCHEMA,
+            "before_commit": old, "target_commit": target, "before": old_files, "after": new_files,
+            "adapters": adapters, "adapter_manifest": adapter_digest, "changes": changes}
+    plan["fingerprint"] = digest(canonical(plan))
+    return plan, before_tree, after_tree, pin_bytes, next_bytes
+
+
+def atomic_write(path, data, mode=0o644):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(prefix=".core-update-", suffix=".tmp", dir=path.parent)
+    temp = Path(name)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data); handle.flush(); os.fsync(handle.fileno())
+        os.chmod(temp, mode)
+        os.replace(temp, path)
+    finally:
+        if temp.exists(): temp.unlink()
+
+
+def write_bundle(site, repo, target, out):
+    plan, old_tree, new_tree, old_pin, new_pin = plans(site, repo, target)
+    require(not out.exists() and not linked(out) and out.parent.is_dir() and not linked(out.parent), "Staging-Ziel muss neu sein.")
+    out = out.absolute(); require(out.resolve() == out and not out.is_relative_to(site), "Staging muss außerhalb der Installation liegen.")
+    require(int(subprocess.check_output(["php", "-n", "-r", "echo PHP_VERSION_ID;"], timeout=30).decode().strip()) >= 80300, "PHP 8.3 oder neuer ist für die Staging-Prüfung erforderlich.")
+    out.mkdir(mode=0o700)
+    for side, tree, pin in (("before", old_tree, old_pin), ("after", new_tree, new_pin)):
+        (out / side).mkdir(mode=0o700)
+        for path in plan["changes"]:
+            if path not in plan[side]: continue
+            data = pin if path == MANIFEST else object_bytes(repo, tree[path])
+            expected = plan[side][path]
+            require(digest(data) == expected["sha256"], "Staging-Datei weicht ab.")
+            atomic_write(safe(out / side, path), data, 0o600)
+            if side == "after" and path.endswith(".php"):
+                subprocess.run(["php", "-n", "-l", str(safe(out / side, path))], check=True, stdout=subprocess.DEVNULL, timeout=30)
+    atomic_write(out / "plan.json", canonical(plan) + b"\n", 0o600)
+    return plan
+
+
+def verify_bundle(bundle, expected):
+    bundle = root_path(bundle)
+    raw = regular_bytes(bundle, "plan.json", MAX_FILE)
+    require(raw is not None and isinstance(expected, str) and HASH.fullmatch(expected), "Bestätigter Planfingerprint erforderlich.")
+    plan = json.loads(raw)
+    require(isinstance(plan, dict) and plan.get("fingerprint") == expected and digest(canonical({k:v for k,v in plan.items() if k != "fingerprint"})) == expected,
+            "Planfingerprint stimmt nicht überein.")
+    require(plan["format"] == "hybrid-cms-split-core-update-v1" and plan["source"] == SOURCE and plan["ref"] == REF and plan["schema"] == SCHEMA, "Planformat nicht zulässig.")
+    require(SHA.fullmatch(plan["before_commit"]) and SHA.fullmatch(plan["target_commit"]), "Ungültige Commit-ID.")
+    before, after = plan["before"], plan["after"]
+    require(isinstance(before, dict) and isinstance(after, dict) and MANIFEST in before and MANIFEST in after,
+            "Unvollständige Dateilisten.")
+    require(plan["changes"] == sorted(p for p in set(before) | set(after) if before.get(p) != after.get(p)), "Änderungsliste stimmt nicht.")
+    for side in ("before", "after"):
+        for path, record in plan[side].items():
+            require(program_path(path) and set(record) == {"sha256", "bytes", "mode"} and HASH.fullmatch(record["sha256"]) and type(record["bytes"]) is int and 0 <= record["bytes"] <= MAX_FILE and record["mode"] in ("100644", "100755"),
+                    "Ungültiger Plan-Dateieintrag.")
+            if path in plan["changes"]:
+                data = regular_bytes(bundle / side, path)
+                require(data is not None and info(data, record["mode"]) == record, "Staging-/Rollback-Datei fehlt oder wurde verändert.")
+    return plan
+
+
+@contextlib.contextmanager
+def installation_lock(site):
+    lock = safe(site, "private/state/.split-core-update.lock")
+    require(lock.parent.is_dir(), "Privates Laufzeitverzeichnis fehlt.")
+    with lock.open("a+b") as f:
+        if os.name == "nt":
+            import msvcrt
+            if f.seek(0, 2) == 0: f.write(b"0"); f.flush()
+            f.seek(0); msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+            try: yield
+            finally: f.seek(0); msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            try: yield
+            finally: fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+
+
+def unchanged_or_partial(site, plan):
+    before, after = plan["before"], plan["after"]
+    adapter, adapter_hash = adapter_records(site)
+    require(adapter == plan["adapters"] and adapter_hash == plan["adapter_manifest"], "Adapter oder Manifest wurden geändert.")
+    paths = actual_program_paths(site)
+    require(paths <= ((set(before) | set(after)) - {MANIFEST}) | set(adapter), "Unbekannte Dateien im Programmbaum.")
+    for path in set(before) | set(after):
+        current = regular_bytes(site, path)
+        sha = None if current is None else digest(current)
+        allowed = {before.get(path, {}).get("sha256"), after.get(path, {}).get("sha256")}
+        require(sha in allowed, "Abweichung außerhalb des Plans: " + path)
+
+
+def write_side(site, bundle, plan, side):
+    # Manifest last: only identifies the new release once its program files are complete.
+    for path in sorted(plan["changes"], key=lambda p: p == MANIFEST):
+        record = plan[side].get(path)
+        current = safe(site, path)
+        if record is None:
+            if current.exists(): current.unlink()
+        else:
+            data = regular_bytes(bundle / side, path)
+            require(data is not None and digest(data) == record["sha256"], "Datei hat sich seit der Prüfung verändert.")
+            atomic_write(current, data, 0o755 if record["mode"] == "100755" else 0o644)
+
+
+def activate(site, bundle, expected, rollback=False):
+    site, bundle = root_path(site), root_path(bundle)
+    plan = verify_bundle(bundle, expected)
+    require(plan["site_root"] == str(site) and not bundle.is_relative_to(site), "Plan ist für eine andere Installation bestimmt.")
+    if not plan["changes"]: return "already-current"
+    journal = safe(bundle, "activation.json")
+    with installation_lock(site):
+        # Never restore unrelated or changed content. The bundle stores no private site records.
+        db_compatibility(site)
+        if rollback:
+            raw = regular_bytes(bundle, "activation.json", 4096)
+            require(raw is not None, "Kein aktiviertes oder unterbrochenes Update vorhanden.")
+            state = json.loads(raw)
+            require(state.get("fingerprint") == expected and state.get("state") in ("applying", "applied", "rollback-required"), "Keine rücksetzbare Aktivierung.")
+            unchanged_or_partial(site, plan)
+            write_side(site, bundle, plan, "before")
+            verify_site(site, plan["before"], plan["adapters"], plan["after"])
+            atomic_write(journal, canonical({"fingerprint": expected, "state": "rolled-back"})+b"\n", 0o600)
+            return "rolled-back"
+        require(not journal.exists(), "Diese Aktivierung wurde bereits begonnen; Rücknahme oder neue Staging-Prüfung erforderlich.")
+        require(adapter_records(site) == (plan["adapters"], plan["adapter_manifest"]), "Adapter geändert.")
+        verify_site(site, plan["before"], plan["adapters"], plan["after"])
+        atomic_write(journal, canonical({"fingerprint": expected, "state": "applying"})+b"\n", 0o600)
+        try:
+            write_side(site, bundle, plan, "after")
+            verify_site(site, plan["after"], plan["adapters"], plan["before"])
+        except BaseException:
+            try:
+                unchanged_or_partial(site, plan)
+                write_side(site, bundle, plan, "before")
+                verify_site(site, plan["before"], plan["adapters"], plan["after"])
+                state = "rolled-back"
+            except BaseException:
+                state = "rollback-required"
+            atomic_write(journal, canonical({"fingerprint": expected, "state": state})+b"\n", 0o600)
+            raise
+        atomic_write(journal, canonical({"fingerprint": expected, "state": "applied"})+b"\n", 0o600)
+        return "applied"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=("check", "stage", "activate", "rollback"))
+    parser.add_argument("site", type=Path)
+    parser.add_argument("--bundle", type=Path)
+    parser.add_argument("--expected-plan")
+    parser.add_argument("--confirm-stopped", action="store_true", help="Betreiber bestätigt: Website, Worker und Dateischreibzugriffe sind vollständig gestoppt.")
+    args = parser.parse_args()
+    try:
+        site = root_path(args.site)
+        if args.action in ("activate", "rollback"):
+            require(args.confirm_stopped and args.bundle is not None and args.expected_plan is not None,
+                    "Aktivierung/Rücknahme nur bei gestoppter Website, privatem Bundle und bestätigtem Fingerprint.")
+            print(json.dumps({"status": activate(site, args.bundle, args.expected_plan, args.action == "rollback")}))
+            return 0
+        with tempfile.TemporaryDirectory(prefix="hybrid-verified-core-") as temp:
+            repo = Path(temp) / "source.git"; target = fetch_public(repo)
+            plan = write_bundle(site, repo, target, args.bundle) if args.action == "stage" and args.bundle is not None else plans(site, repo, target)[0]
+            require(args.action != "stage" or args.bundle is not None, "Staging-Ziel fehlt.")
+        print(json.dumps({"status": "update-available" if plan["changes"] else "current", "before_commit": plan["before_commit"],
+                          "target_commit": plan["target_commit"], "fingerprint": plan["fingerprint"], "changes": plan["changes"]}, ensure_ascii=False))
+        return 0
+    except (ValueError, OSError, subprocess.SubprocessError, sqlite3.Error) as error:
+        print(json.dumps({"status":"blocked", "reason": str(error)}, ensure_ascii=False))
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
