@@ -23,10 +23,11 @@ function splitProjectReadJson(string $path): ?array
 {
     if (is_link($path)) throw new SplitRuntimeException('Ungültige private Projektdatei.');
     if (!file_exists($path)) return null;
-    if (!is_file($path) || (PHP_OS_FAMILY !== 'Windows' && (fileperms($path) & 0077) !== 0)) {
+    $mode = PHP_OS_FAMILY === 'Windows' ? 0 : @fileperms($path);
+    if (!is_file($path) || !is_int($mode) || ($mode & 0077) !== 0) {
         throw new SplitRuntimeException('Projektdatei muss privat sein.');
     }
-    $bytes = file_get_contents($path, false, null, 262145);
+    $bytes = @file_get_contents($path, false, null, 0, 262145);
     if (!is_string($bytes) || strlen($bytes) > 262144) throw new SplitRuntimeException('Projektdatei ungültig.');
     $data = json_decode($bytes, true, 12, JSON_THROW_ON_ERROR);
     if (!is_array($data)) throw new SplitRuntimeException('Projektdatei ungültig.');
@@ -53,6 +54,16 @@ function splitProjectLaunchUrl(string $id, mixed $url, mixed $base): string
     if ($url !== $path && $url !== $absolute) throw new InvalidArgumentException('Projektadresse liegt nicht am freigegebenen Projektpfad.');
     return $absolute;
 }
+function splitProjectSha256(mixed $sha): bool { return is_string($sha) && preg_match('/\A[a-f0-9]{64}\z/D', $sha) === 1; }
+function splitProjectExternalUrl(mixed $host, mixed $url): string
+{
+    if (!is_string($host) || strlen($host)>253 || !str_contains($host,'.') || filter_var($host,FILTER_VALIDATE_IP)
+        || !filter_var($host,FILTER_VALIDATE_DOMAIN,FILTER_FLAG_HOSTNAME) || $host!==strtolower($host)
+        || !is_string($url) || strlen($url)>1024 || preg_match('~\Ahttps://' . preg_quote($host,'~') . '/(?:[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)?/)*(?:[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)?)?\z~D',$url)!==1) {
+        throw new InvalidArgumentException('Externe Projektadresse ungültig.');
+    }
+    return $url;
+}
 function splitProjectRegistry(): array
 {
     if (!splitProjectRegistryPresent()) return [];
@@ -60,26 +71,43 @@ function splitProjectRegistry(): array
     $site = splitSiteConfig();
     if ($data === null || array_diff(array_keys($data), ['schema_version','site_id','owner','projects']) !== []
         || ($data['schema_version'] ?? null) !== 1 || ($data['site_id'] ?? null) !== $site['site_id']
-        || !is_string($data['owner'] ?? null) || preg_match('/\A[A-Za-z0-9][A-Za-z0-9-]{0,38}\z/D', $data['owner']) !== 1
+        || (isset($data['owner']) && (!is_string($data['owner']) || preg_match('/\A[A-Za-z0-9][A-Za-z0-9-]{0,38}\z/D', $data['owner']) !== 1))
         || !is_array($data['projects'] ?? null) || !array_is_list($data['projects']) || count($data['projects']) > 64) {
         throw new InvalidArgumentException('Ungültiger Projekt-Freigabekatalog.');
     }
     $projects = []; $repositories = [];
+    $common=['id','source_type','launch_url','access','status','verified_at'];
     foreach ($data['projects'] as $entry) {
-        if (!is_array($entry) || array_diff(array_keys($entry), ['id','repository','branch','approved_commit','deployed_commit','launch_url','access','status','verified_at']) !== []
-            || !splitProjectId($entry['id'] ?? null) || isset($projects[$entry['id']])
-            || !is_string($entry['repository'] ?? null) || preg_match('~\A' . preg_quote($data['owner'],'~') . '/[A-Za-z0-9][A-Za-z0-9._-]{0,99}\z~D', $entry['repository']) !== 1
-            || isset($repositories[strtolower($entry['repository'])]) || ($entry['branch'] ?? null) !== 'main'
-            || !splitProjectCommit($entry['approved_commit'] ?? null)
-            || !array_key_exists('deployed_commit',$entry) || ($entry['deployed_commit'] !== null && !splitProjectCommit($entry['deployed_commit']))
+        if (!is_array($entry) || !splitProjectId($entry['id'] ?? null) || isset($projects[$entry['id']])
             || !in_array($entry['access'] ?? null, ['public','separate-auth'], true)
             || !in_array($entry['status'] ?? null, ['verified','pending','blocked'], true)
             || !array_key_exists('verified_at',$entry) || ($entry['verified_at'] !== null && !splitProjectDate($entry['verified_at']))
-            || ($entry['status'] === 'verified' && ($entry['approved_commit'] !== $entry['deployed_commit'] || $entry['verified_at'] === null))) {
+            || ($entry['status']==='verified' && $entry['verified_at']===null)) {
             throw new InvalidArgumentException('Ungültige Projektfreigabe.');
         }
-        $entry['launch_url'] = splitProjectLaunchUrl($entry['id'], $entry['launch_url'] ?? null, $site['public_base_url'] ?? null);
-        $projects[$entry['id']] = $entry; $repositories[strtolower($entry['repository'])] = true;
+        $source = array_key_exists('source_type',$entry) ? $entry['source_type'] : 'git';
+        $entry['source_type']=$source;
+        if ($source==='git') {
+            if (array_diff(array_keys($entry),array_merge($common,['repository','branch','approved_commit','deployed_commit']))!==[]
+                || !is_string($data['owner']??null) || !is_string($entry['repository']??null)
+                || preg_match('~\A' . preg_quote($data['owner'],'~') . '/[A-Za-z0-9][A-Za-z0-9._-]{0,99}\z~D', $entry['repository']) !== 1
+                || isset($repositories[strtolower($entry['repository'])]) || ($entry['branch']??null)!=='main'
+                || !splitProjectCommit($entry['approved_commit']??null) || !array_key_exists('deployed_commit',$entry)
+                || ($entry['deployed_commit']!==null && !splitProjectCommit($entry['deployed_commit']))
+                || ($entry['status']==='verified' && $entry['approved_commit']!==$entry['deployed_commit'])) throw new InvalidArgumentException('Ungültige Git-Projektfreigabe.');
+            $repositories[strtolower($entry['repository'])]=true;
+        } elseif ($source==='local-package') {
+            if (array_diff(array_keys($entry),array_merge($common,['package_kind','package_id','approved_sha256','deployed_sha256']))!==[]
+                || !in_array($entry['package_kind']??null,['directory','zip'],true) || !splitProjectId($entry['package_id']??null)
+                || !splitProjectSha256($entry['approved_sha256']??null) || !array_key_exists('deployed_sha256',$entry)
+                || ($entry['deployed_sha256']!==null && !splitProjectSha256($entry['deployed_sha256']))
+                || ($entry['status']==='verified' && $entry['approved_sha256']!==$entry['deployed_sha256'])) throw new InvalidArgumentException('Ungültige lokale Paketfreigabe.');
+        } elseif ($source==='external') {
+            if (array_diff(array_keys($entry),array_merge($common,['approved_host']))!==[]) throw new InvalidArgumentException('Externe Projekte werden nicht installiert.');
+            $entry['launch_url']=splitProjectExternalUrl($entry['approved_host']??null,$entry['launch_url']??null);
+        } else throw new InvalidArgumentException('Unbekannte Projektquelle.');
+        if ($source!=='external') $entry['launch_url']=splitProjectLaunchUrl($entry['id'],$entry['launch_url']??null,$site['public_base_url']??null);
+        $projects[$entry['id']]=$entry;
     }
     return $projects;
 }

@@ -19,7 +19,7 @@ try {
         redirect('admin-projects.php?saved=1');
     }
     splitAdminHtmlStart($site,'Projektkatalog',$user);
-    echo '<h1>Projektkatalog</h1><p>Unabhängige Anwendungen aus ausdrücklich freigegebenen Main-Repositories. Redaktionelle Angaben und Sichtbarkeit ändern; keine Git-Zugänge oder Programminstallation im Browser.</p>';
+    echo '<h1>Projektkatalog</h1><p>Unabhängige Anwendungen aus ausgewählten Main-Repositories, lokalen Paketen oder bestätigten externen Links. Redaktionelle Angaben und Sichtbarkeit ändern; keine Git-Zugänge oder Programminstallation im Browser.</p>';
     if (($_GET['saved']??null)==='1') echo '<p role="status">Projektbeschreibung gespeichert.</p>';
     if ($registry===[]) echo '<p>Kein Projekt freigegeben. Der Betreiber hinterlegt eine private Projekt-Freigabedatei gemäß Betriebsdokumentation.</p>';
     $revision=splitProjectCatalogRevision($registry,$state);
@@ -27,11 +27,15 @@ try {
         $meta=$state['entries'][$id]??['title'=>$id,'summary'=>'','category'=>'','listed'=>false];
         $public=$item['access']==='public' && $item['status']==='verified';
         $listed=$public && $meta['listed'];
-        echo '<article class="portfolio-card"><h2>'.h($meta['title']).'</h2><dl class="portfolio-meta">'
-            .'<dt>Repository (privat)</dt><dd>'.h($item['repository']).'</dd><dt>Branch</dt><dd>main</dd>'
+        echo '<article class="portfolio-card"><h2>'.h($meta['title']).'</h2><dl class="portfolio-meta">';
+        if ($item['source_type']==='git') echo '<dt>Repository (Betreiber)</dt><dd>'.h($item['repository']).'</dd><dt>Branch</dt><dd>main</dd>'
             .'<dt>Freigegebener Commit</dt><dd><code>'.h($item['approved_commit']).'</code></dd>'
-            .'<dt>Zuletzt bereitgestellter Commit</dt><dd><code>'.h($item['deployed_commit']??'Nicht bereitgestellt').'</code></dd>'
-            .'<dt>Betreiber-Nachweis (kein Live-Abruf)</dt><dd>'.h($item['status']).' · '.h($item['verified_at']??'Unbekannt').'</dd>'
+            .'<dt>Zuletzt bereitgestellter Commit</dt><dd><code>'.h($item['deployed_commit']??'Nicht bereitgestellt').'</code></dd>';
+        elseif ($item['source_type']==='local-package') echo '<dt>Eigenes Paket</dt><dd>'.h($item['package_id']).' ('.h($item['package_kind']).')</dd>'
+            .'<dt>Freigegebene SHA-256</dt><dd><code>'.h($item['approved_sha256']).'</code></dd>'
+            .'<dt>Bereitgestellte SHA-256</dt><dd><code>'.h($item['deployed_sha256']??'Nicht bereitgestellt').'</code></dd>';
+        else echo '<dt>Externer Link (keine Installation)</dt><dd>'.h($item['approved_host']).'</dd>';
+        echo '<dt>Betreiber-Nachweis (kein Live-Abruf)</dt><dd>'.h($item['status']).' · '.h($item['verified_at']??'Unbekannt').'</dd>'
             .'<dt>App-Zugang</dt><dd>'.($item['access']==='public'?'Öffentlich':'Getrennte Anmeldung; nicht öffentlich gelistet').'</dd></dl>';
         if ($item['status']==='verified') echo '<p><a rel="noopener noreferrer" target="_blank" href="'.h($item['launch_url']).'">Anwendung öffnen (eigene Sitzung)</a></p>';
         echo '<form method="post"><input type="hidden" name="csrf" value="'.h(csrfToken()).'"><input type="hidden" name="action" value="save">'

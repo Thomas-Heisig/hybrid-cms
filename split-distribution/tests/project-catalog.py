@@ -41,7 +41,10 @@ with tempfile.TemporaryDirectory(prefix='cms-project-fixture-') as work:
         require('href="admin-projects.php"' not in empty[1],'unconfigured nav link')
         registry=pc/'project-deployments.json';now=datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
         def item(id,access,status):return {'id':id,'repository':'TrustedOwner/private-'+id,'branch':'main','approved_commit':'a'*40,'deployed_commit':'a'*40 if status=='verified' else None,'launch_url':'/projekte/'+id+'/','access':access,'status':status,'verified_at':now if status=='verified' else None}
-        allowed={'schema_version':1,'site_id':'project-test','owner':'TrustedOwner','projects':[item('public-tool','public','verified'),item('private-tool','separate-auth','verified'),item('pending-tool','public','pending')]}
+        own={'id':'own-app','source_type':'local-package','package_kind':'directory','package_id':'own-release-1','approved_sha256':'c'*64,'deployed_sha256':'c'*64,'launch_url':'https://example.test/projekte/own-app/','access':'separate-auth','status':'verified','verified_at':now}
+        link={'id':'external-tool','source_type':'external','approved_host':'external.example','launch_url':'https://external.example/tools/','access':'public','status':'verified','verified_at':now}
+        zipapp=dict(own,id='zip-app',package_kind='zip',package_id='zip-release-1',launch_url='/projekte/zip-app/')
+        allowed={'schema_version':1,'site_id':'project-test','owner':'TrustedOwner','projects':[item('public-tool','public','verified'),item('private-tool','separate-auth','verified'),item('pending-tool','public','pending'),own,link,zipapp]}
         def write(data):registry.write_text(json.dumps(data),encoding='utf-8');registry.chmod(0o600)
         write(allowed)
         require(http('/projects.php')[0]==404,'no auto listing')
@@ -53,6 +56,12 @@ with tempfile.TemporaryDirectory(prefix='cms-project-fixture-') as work:
         require(http('/admin-projects.php',form('public-tool',csrf='bad'),session='project-fixture-admin')[0]==403,'CSRF bypass')
         require(http('/admin-projects.php',form('private-tool'),session='project-fixture-admin')[0]==400,'private listing accepted')
         require(http('/admin-projects.php',form('pending-tool'),session='project-fixture-admin')[0]==400,'unverified listing accepted')
+        require(http('/admin-projects.php',form('own-app'),session='project-fixture-admin')[0]==400,'private local package listed')
+        require(http('/admin-projects.php',form('own-app',listed='0'),session='project-fixture-admin')[0]==303,'local package metadata failed')
+        require(http('/admin-projects.php',form('zip-app',listed='0'),session='project-fixture-admin')[0]==303,'ZIP package metadata failed')
+        require(http('/admin-projects.php',form('external-tool',title='External tool'),session='project-fixture-admin')[0]==303,'external link metadata failed')
+        require('https://external.example/tools/' in http('/projects.php')[1],'approved external URL invisible')
+        require(http('/admin-projects.php',form('external-tool',listed='0'),session='project-fixture-admin')[0]==303,'external unlisting failed')
         require(http('/admin-projects.php',form('public-tool',title='<script>'),session='project-fixture-admin')[0]==400,'markup accepted')
         fields=form('public-tool');require(http('/admin-projects.php',fields,session='project-fixture-admin')[0]==303,'metadata save')
         require(http('/admin-projects.php',fields,session='project-fixture-admin')[0]==400,'stale edit accepted')
@@ -64,6 +73,8 @@ with tempfile.TemporaryDirectory(prefix='cms-project-fixture-') as work:
         require(registry.read_bytes()==original,'admin changed operator registry')
         for field,value in [('launch_url','https://evil.example/projekte/public-tool/'),('launch_url','/projekte/public-tool/?token=x'),('branch','dev'),('repository','OtherOwner/repo'),('deployed_commit','b'*40),('access','anything')]:
             altered=json.loads(original);altered['projects'][0][field]=value;write(altered);require(http('/projects.php')[0]==404,'invalid operator metadata published '+field)
+        for index,field,value in [(3,'approved_sha256','d'*64),(3,'package_kind','script'),(4,'launch_url','https://evil.example/'),(4,'launch_url','https://external.example/?token=x'),(4,'repository','TrustedOwner/private-tool'),(4,'approved_host','127.0.0.1')]:
+            altered=json.loads(original);altered['projects'][index][field]=value;write(altered);require(http('/projects.php')[0]==404,'invalid source metadata published '+field)
         write(allowed)
         # Revocation of operator public access overrides previously listed editorial record, without losing it.
         changed=json.loads(original);changed['projects'][0]['access']='separate-auth';write(changed);require(http('/projects.php')[0]==404,'restricted app still public')
@@ -71,6 +82,8 @@ with tempfile.TemporaryDirectory(prefix='cms-project-fixture-') as work:
         require(http('/admin-projects.php',form('public-tool',listed='0'),session='project-fixture-admin')[0]==303,'unlisting failed')
         require(http('/projects.php')[0]==404,'unlisting not immediate')
         if os.name!='nt':
+            registry.chmod(0o644);require(http('/admin-projects.php',session='project-fixture-admin')[0]==503,'nonprivate registry accepted');registry.chmod(0o600)
+        if os.name!='nt':
             require((state/'project-catalog.json').stat().st_mode & 0o777==0o600,'state not private')
-        print('Project catalog: disabled by default, admin/CSRF/revision, private registry and separate app access, exact host/main/commit, public projection and revocation passed.')
+        print('Project catalog: disabled by default, admin/CSRF/revision, private registry, Git Main, own package, external link, exact host and SHA, private access, public projection and revocation passed.')
     finally:server.terminate();server.wait(timeout=10)
