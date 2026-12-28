@@ -1,0 +1,37 @@
+/* Neutral microinteractions: never delay an action or simulate success. */
+:root { --ux-fast: 140ms; --ux-reveal: 180ms; --ux-ease: cubic-bezier(.2,.7,.25,1); }
+/* Fitts: prioritize the existing primary controls; leave dense, non-interactive content alone. */
+.cms-admin .cms-action-link, .cms-admin .cms-button--primary, .split-public .workshop-route-link[data-preferred="true"] { font-weight: 700; }
+@media (pointer:coarse) {
+  .cms-admin :is(button:not([hidden]), .cms-action-link, .cms-secondary-action, summary),
+  .split-public :is(button:not([hidden]), .workshop-route-link, .atlas-mobile-menu > summary, .atlas-search-disclosure > summary, .reader-preferences > summary) { min-block-size:44px; }
+  .cms-admin :is(.cms-action-link, .cms-secondary-action), .split-public .workshop-route-link { display:inline-flex; align-items:center; }
+  .cms-admin .cms-sidebar-toggle, .split-public :is(.atlas-mobile-menu > summary,.atlas-search-disclosure > summary,.reader-preferences > summary) { min-inline-size:44px; }
+}
+/* Crossfade two existing sidebar icons, retaining the control and accessible name. */
+.cms-admin .cms-sidebar-toggle :is(.cms-logo-letter,.cms-logo-menu) { display:grid; grid-area:1/1; pointer-events:none; }
+.cms-admin .cms-sidebar-toggle .cms-logo-letter { opacity:1; }
+.cms-admin .cms-sidebar-toggle .cms-logo-menu { opacity:0; }
+.cms-admin .cms-sidebar-toggle:is(:hover,:focus-visible,[aria-pressed="true"]) .cms-logo-letter { display:grid;opacity:0; }
+.cms-admin .cms-sidebar-toggle:is(:hover,:focus-visible,[aria-pressed="true"]) .cms-logo-menu { display:grid;opacity:1; }
+/* Real operation feedback, rather than a generic spinner on any action. */
+[data-ux-search-state] { display:block; font-size:.875em; min-block-size:1.2em; }
+[data-ux-search-state]:empty { display:none; }
+@media (prefers-reduced-motion:no-preference) {
+  .cms-admin .cms-sidebar-toggle :is(.cms-logo-letter,.cms-logo-menu) { transition:opacity var(--ux-fast) var(--ux-ease),filter var(--ux-fast) var(--ux-ease); }
+  .cms-admin .cms-sidebar-toggle .cms-logo-letter { filter:blur(0); }
+  .cms-admin .cms-sidebar-toggle .cms-logo-menu { filter:blur(1px); }
+  .cms-admin .cms-sidebar-toggle:is(:hover,:focus-visible,[aria-pressed="true"]) .cms-logo-letter { filter:blur(1px); }
+  .cms-admin .cms-sidebar-toggle:is(:hover,:focus-visible,[aria-pressed="true"]) .cms-logo-menu { filter:blur(0); }
+  /* Elastic press is explicitly limited to safe, short-lived controls, never page scrolling. */
+  :is(.cms-admin,.split-public) [data-ux-elastic] { transition:transform var(--ux-fast) var(--ux-ease); }
+  :is(.cms-admin,.split-public) [data-ux-elastic]:active { transform:scale(.97); }
+  /* Only user-opened native disclosures get the mask reveal. No delayed focus or hidden content. */
+  details[data-ux-revealed][open] > :not(summary) { animation:ux-disclosure-reveal var(--ux-reveal) var(--ux-ease) both; }
+  @keyframes ux-disclosure-reveal { from {opacity:.72;clip-path:inset(0 0 8% 0)} to {opacity:1;clip-path:inset(0)} }
+  :is(.calculator-alert--success,.plugin-alert--success,.redirect-alert--success,.theme-notice,[data-ux-success])[role="status"] { animation:ux-confirm 450ms ease-out 1; }
+  @keyframes ux-confirm { 0%,100% {box-shadow:0 0 0 0 transparent} 45% {box-shadow:0 0 0 .22rem currentColor} }
+}
+@media (prefers-reduced-motion:reduce) {
+  [data-ux-elastic],details[data-ux-revealed] > :not(summary),[data-ux-success],.cms-sidebar-toggle :is(.cms-logo-letter,.cms-logo-menu) { animation:none!important;transition:none!important;transform:none!important;filter:none!important; }
+}

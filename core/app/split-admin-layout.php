@@ -112,6 +112,7 @@ function splitAdminHtmlStart(array $site, string $title, ?array $user): void
         . '<title>' . h($title . ' · ' . $site['site_name']) . '</title>'
         . $faviconHtml . '<link rel="stylesheet" href="admin-assets.php?file=css">'
         . ($title === 'Themes' && $user !== null ? '<link rel="stylesheet" href="assets/admin-themes.css">' : '')
+        . '<link rel="stylesheet" href="assets/ux-interactions.css"><script src="assets/ux-interactions.js" defer></script>'
         . '<script src="admin-assets.php?file=js" defer></script></head>'
         . '<body class="cms-admin' . ($user === null ? ' cms-guest' : '') . '">'
         . '<a class="cms-skip" href="#inhalt">Zum Inhalt springen</a>';

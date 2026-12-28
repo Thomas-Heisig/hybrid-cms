@@ -920,6 +920,8 @@ function splitHtmlStart(
         . $themeStylesheet . ($preview === null ? '' : '<script src="' . h(splitPublicAssetHref('theme-preview.js')) . '" defer></script>')
         . '<link rel="stylesheet" href="' . h(splitPublicAssetHref('reader-preferences.css'))
         . '"><script src="' . h(splitPublicAssetHref('reader-preferences.js')) . '" defer></script>'
+        . '<link rel="stylesheet" href="' . h(splitPublicAssetHref('ux-interactions.css'))
+        . '"><script src="' . h(splitPublicAssetHref('ux-interactions.js')) . '" defer></script>'
         . '</head><body class="' . h($bodyClass) . '">'
         . '<a class="skip" href="#inhalt">Zum Inhalt springen</a>'
         . '<header class="header"><a class="brand" href="index.php">' . $logo . h($site['site_name']) . '</a>'
