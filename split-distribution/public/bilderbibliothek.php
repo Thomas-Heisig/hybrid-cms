@@ -179,7 +179,7 @@ try {
                 };
                 echo '<p class="media-credit">' . h($typeLabel) . '</p>';
             } else {
-                echo splitRenderPublicMedia($item['media']);
+                echo splitRenderPublicMedia($item['media'], compactCredit: true);
             }
             echo '<p><a href="bilderbibliothek.php?' . h(http_build_query([
                     'id' => $item['media']['media_id'],

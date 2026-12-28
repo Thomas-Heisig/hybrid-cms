@@ -230,9 +230,13 @@ try {
         && !str_contains($chronology, '1700') && str_contains($chronology, 'Ohne Ereignisdatum')
         && str_contains($chronology, 'Frühes Ereignis') && str_contains($chronology, 'Spätes Ereignis')
         && str_contains($chronology, 'Undatiertes Ereignis')
-        && strpos($chronology, 'Frühes Ereignis') < strpos($chronology, 'Spätes Ereignis')
-        && strpos($chronology, 'Spätes Ereignis') < strpos($chronology, 'Undatiertes Ereignis'),
+        && strpos($chronology, 'Spätes Ereignis') < strpos($chronology, 'Frühes Ereignis')
+        && strpos($chronology, 'Frühes Ereignis') < strpos($chronology, 'Undatiertes Ereignis'),
         'Die Chronik zeigt falsche Daten oder Reihenfolge.');
+    $ascendingChronology = file_get_contents($base . '?ansicht=chronik&sort=chronology', false, $options);
+    typeExpect(is_string($ascendingChronology)
+        && strpos($ascendingChronology, 'Frühes Ereignis') < strpos($ascendingChronology, 'Spätes Ereignis'),
+        'Manuelle aufsteigende Chronologie funktioniert nicht.');
     $topicPage = file_get_contents($base . '?seite=thema-eins', false, $options);
     typeExpect(is_string($topicPage) && str_contains($topicPage, 'Beitrag Eins')
         && str_contains($topicPage, 'Spätes Ereignis') && str_contains($topicPage, 'Altes Kapitel')

@@ -55,7 +55,7 @@ function splitWebsiteElementsValidate(mixed $value): array
                 || trim($entry['label']) === '' || strlen($entry['label']) > 400
                 || !mb_check_encoding($entry['label'], 'UTF-8')
                 || !is_string($entry['target'] ?? null)
-                || preg_match('/\A(?:route:(?:home|search|editor|contact|image-library|places|places-map|places-list|chronology|chronology-index|chronology-events|topics|all-topics|posts|latest-posts|all-posts|legends|journeys|sources|source-references|collections|all-content|workshop)|content:[a-f0-9]{32})\z/D', $entry['target']) !== 1) {
+                || preg_match('/\A(?:route:(?:home|search|editor|contact|image-library|places|places-map|places-list|chronology|chronology-index|chronology-events|topics|all-topics|people|posts|latest-posts|all-posts|legends|journeys|sources|source-references|collections|all-content|workshop)|content:[a-f0-9]{32})\z/D', $entry['target']) !== 1) {
                 throw new InvalidArgumentException('Ein Website-Link ist ungültig.');
             }
             if ($card && (!str_starts_with($entry['target'], 'content:')
@@ -212,7 +212,7 @@ function splitWebsiteElementsPublic(): ?array
         'route:chronology' => 'index.php?ansicht=chronik',
         'route:chronology-index' => 'index.php?ansicht=chronik',
         'route:chronology-events' => 'index.php?ansicht=chronik&art=event',
-        'route:topics' => 'index.php?ansicht=themen',
+        'route:topics' => 'index.php?ansicht=themen', 'route:people' => 'index.php?ansicht=personen',
         'route:all-topics' => 'index.php?ansicht=themen',
         'route:posts' => 'index.php?ansicht=beitraege', 'route:legends' => 'index.php?ansicht=sagen',
         'route:latest-posts' => 'index.php?ansicht=beitraege&sort=recent',

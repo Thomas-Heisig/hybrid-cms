@@ -20,6 +20,7 @@ require_once dirname(__DIR__) . '/core/app/split-atlas-places.php';
 require_once dirname(__DIR__) . '/core/app/split-atlas-topics.php';
 require_once dirname(__DIR__) . '/core/app/split-atlas-sources.php';
 require_once dirname(__DIR__) . '/core/app/split-atlas-editorial.php';
+require_once dirname(__DIR__) . '/core/app/split-person-directory.php';
 require_once dirname(__DIR__) . '/core/app/split-editorial-themes.php';
 
 try {
@@ -103,8 +104,8 @@ try {
             $pages = array_values(array_filter($pages, static fn(array $item): bool => $item['language'] === $language));
         }
     }
-    $invalidAtlasOverview = $themeId === 'heimatatlas' && $view !== null
-        && !splitAtlasOverviewParametersValid($view, $pages);
+    $invalidAtlasOverview = $view === 'personen' ? !splitPersonDirectoryParametersValid($pages)
+        : ($themeId === 'heimatatlas' && $view !== null && !splitAtlasOverviewParametersValid($view, $pages));
     if ($invalidAtlasOverview) {
         http_response_code(400);
     }
@@ -160,7 +161,7 @@ try {
         $site,
         is_array($page) ? $page['title'] : match ($view) {
             'beitraege' => 'Geschichten', 'sagen' => 'Sagen und Märchen', 'chronik' => 'Zeitreise', 'orte' => 'Orte', 'themen' => 'Themen',
-            'quellen' => 'Quellen', 'sammlungen' => 'Sammlungen', 'alle' => 'Alle Inhalte',
+            'personen' => 'Personenverzeichnis', 'quellen' => 'Quellen', 'sammlungen' => 'Sammlungen', 'alle' => 'Alle Inhalte',
             default => 'Startseite',
         },
         description: is_array($page) && is_string($page['summary']) ? $page['summary']
@@ -175,7 +176,7 @@ try {
     if ($themeId !== 'heimatatlas') {
     echo '<nav class="atlas-overviews" aria-label="Inhaltsübersichten">';
     $overviewLabels = ['beitraege' => 'Geschichten', 'sagen' => 'Sagen und Märchen', 'chronik' => 'Chronik', 'orte' => 'Orte',
-        'themen' => 'Themen', 'quellen' => 'Quellen', 'sammlungen' => 'Sammlungen', 'alle' => 'Alle Inhalte'];
+        'themen' => 'Themen', 'personen' => 'Personen', 'quellen' => 'Quellen', 'sammlungen' => 'Sammlungen', 'alle' => 'Alle Inhalte'];
     foreach ($overviewLabels as $overview => $label) {
         if ($overview !== 'beitraege') {
             echo ' · ';
@@ -206,6 +207,8 @@ try {
         ? splitAtlasOverviewBreadcrumb($view, $languageQuery) : '';
     if ($invalidAtlasOverview) {
         echo '<h1>Ungültige Übersicht</h1><p>Bitte Suchbegriff und Filter prüfen.</p>';
+    } elseif ($view === 'personen') {
+        splitRenderPersonDirectory($pages, $language);
     } elseif ($themeId === 'heimatatlas' && $view === 'orte') {
         splitRenderAtlasPlaces($pages, $language);
     } elseif ($themeId === 'heimatatlas' && $view === 'chronik') {
@@ -241,7 +244,7 @@ try {
             $page['body_format'], $page['public_media']);
         $bibliographyPage = ($page['page_layout']['type'] ?? '') === 'bibliografie';
         $coverId = $themeId === 'heimatatlas' && ($bibliographyPage
-            || in_array($page['role_key'], ['post', 'place', 'chronology', 'chapter', 'source'], true))
+            || in_array($page['role_key'], ['post', 'place', 'chronology', 'chapter', 'source', 'person'], true))
             ? ($page['public_media'][0]['media_id'] ?? null) : null;
         $readingImages = $themeId === 'heimatatlas'
             ? splitAtlasSupplementalImages($page['public_media'], $inlineMedia, $coverId) : [];
@@ -294,7 +297,7 @@ try {
             // Bibliographies are document indexes, not illustrated longreads.
             $coverId = $page['public_media'][0]['media_id'] ?? null;
         }
-        if ($themeId === 'heimatatlas' && !$bibliographyPage && in_array($page['role_key'], ['post', 'place', 'chronology', 'chapter', 'source'], true)) {
+        if ($themeId === 'heimatatlas' && !$bibliographyPage && in_array($page['role_key'], ['post', 'place', 'chronology', 'chapter', 'source', 'person'], true)) {
             $cover = $page['public_media'][0] ?? null;
             if (is_array($cover)) {
                 $coverId = $cover['media_id'];
@@ -519,7 +522,7 @@ function splitAtlasHomeHref(string $languageQuery): string
 function splitAtlasOverviewBreadcrumb(string $view, string $languageQuery): string
 {
     $labels = ['orte' => 'Orte', 'chronik' => 'Zeitreise', 'themen' => 'Themen', 'beitraege' => 'Geschichten',
-        'sagen' => 'Sagen und Märchen', 'quellen' => 'Quellen', 'sammlungen' => 'Sammlungen', 'alle' => 'Alle Inhalte'];
+        'sagen' => 'Sagen und Märchen', 'personen' => 'Personenverzeichnis', 'quellen' => 'Quellen', 'sammlungen' => 'Sammlungen', 'alle' => 'Alle Inhalte'];
     return '<nav class="atlas-breadcrumb atlas-overview-breadcrumb" aria-label="Brotkrumennavigation"><a href="'
         . splitAtlasHomeHref($languageQuery) . '">Startseite</a> / <span aria-current="page">'
         . h($labels[$view] ?? 'Alle Inhalte') . '</span></nav>';
@@ -529,7 +532,7 @@ function splitAtlasBreadcrumb(array $page, array $pages = [], string $languageQu
 {
     $views = ['place' => ['orte', 'Orte'], 'chronology' => ['chronik', 'Zeitreise'],
         'topic' => ['themen', 'Themen'], 'post' => ['beitraege', 'Geschichten'],
-        'source' => ['quellen', 'Quellen'], 'collection' => ['sammlungen', 'Sammlungen']];
+        'person' => ['personen', 'Personenverzeichnis'], 'source' => ['quellen', 'Quellen'], 'collection' => ['sammlungen', 'Sammlungen']];
     [$view, $label] = splitAtlasIsLore($page, $pages) ? ['sagen', 'Sagen und Märchen']
         : ($views[$page['role_key']] ?? ['alle', 'Alle Inhalte']);
     return '<a href="index.php?ansicht=' . $view . $languageQuery . '">' . h($label)
@@ -1018,12 +1021,12 @@ function splitRenderAtlasTopicMembers(array $page, array $members, array $pages,
     foreach ($members as $item) {
         $view = match ($item['role_key']) {
             'post' => splitAtlasIsLore($item, $pages) ? 'sagen' : 'beitraege',
-            'place' => 'orte', 'chronology' => 'chronik', 'source' => 'quellen', 'collection' => 'sammlungen', default => 'alle',
+            'place' => 'orte', 'chronology' => 'chronik', 'person' => 'personen', 'source' => 'quellen', 'collection' => 'sammlungen', default => 'alle',
         };
         $groups[$view][] = $item;
     }
     $labels = ['orte' => 'Orte und Bauwerke', 'chronik' => 'Zeitreise', 'beitraege' => 'Historische Geschichten',
-        'sagen' => 'Sagen und Märchen', 'quellen' => 'Quellen und Belege', 'sammlungen' => 'Sammlungen', 'alle' => 'Weitere Inhalte'];
+        'sagen' => 'Sagen und Märchen', 'personen' => 'Personenverzeichnis', 'quellen' => 'Quellen und Belege', 'sammlungen' => 'Sammlungen', 'alle' => 'Weitere Inhalte'];
     echo '<section class="atlas-topic-members atlas-related"><h2>Inhalte zu diesem Thema</h2>';
     if ($members === []) {
         echo '<p>Keine veröffentlichten Inhalte vorhanden.</p></section>';

@@ -609,7 +609,12 @@ function splitRenderPublicMedia(array $media, ?string $url = null, bool $decorat
             // Presentation may fail independently; the existing rights gate remains authoritative.
         }
     }
-    $image = '<img src="' . h($url) . '" alt="' . h($alt) . '" loading="lazy"'
+    $imageUrl = $url;
+    // Preview only: full-size image and rights-checked source remain available via the original link.
+    if (str_starts_with($url, 'media.php?id=') && ($compactCredit || $readingImage || $previewHref !== null)) {
+        $imageUrl .= '&thumb=' . ($readingImage ? '1280' : '640');
+    }
+    $image = '<img src="' . h($imageUrl) . '" alt="' . h($alt) . '" loading="lazy" decoding="async"'
         . ($photoClass === '' ? '' : ' class="' . h($photoClass) . '"') . '>';
     $readingImage = $readingImage && !$decorative;
     if (!$readingImage && $previewHref !== null) {

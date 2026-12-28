@@ -8,7 +8,7 @@ function splitContentTypeLabels(): array
         'topic' => 'Thema', 'chapter' => 'Kapitel', 'source' => 'Quelle',
         'reference' => 'Referenz', 'category' => 'Kategorie', 'place' => 'Ort',
         'collection' => 'Sammlung', 'navigation' => 'Navigation', 'project' => 'Projekt',
-        'service' => 'Leistung',
+        'service' => 'Leistung', 'person' => 'Person',
     ];
 }
 
@@ -39,7 +39,7 @@ function splitMissingRequiredFieldLabels(array $fields, bool $includeSensitive =
 function splitPublicOverviewTypes(): array
 {
     return ['beitraege' => 'post', 'sagen' => 'post', 'chronik' => 'chronology', 'orte' => 'place',
-        'themen' => 'topic', 'quellen' => 'source', 'sammlungen' => 'collection', 'alle' => ''];
+        'themen' => 'topic', 'personen' => 'person', 'quellen' => 'source', 'sammlungen' => 'collection', 'alle' => ''];
 }
 
 function splitContentMetadata(

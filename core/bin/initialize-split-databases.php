@@ -112,6 +112,7 @@ try {
                 throw new RuntimeException($filename . ' ist kein reguläres Datenbankfile.');
             }
             $previousVersion = verifyAndUpgradeDatabase($target, $definition);
+            if ($filename === 'content.sqlite') { ensureContentReadIndexes($target); }
             $message = $previousVersion === $definition['version']
                 ? ' bereits mit Schema '
                 : ' auf Schema ';
@@ -120,11 +121,28 @@ try {
         }
 
         initializeDatabase($target, $definition);
+        if ($filename === 'content.sqlite') { ensureContentReadIndexes($target); }
         fwrite(STDOUT, $filename . " mit Schema " . $definition['version'] . " erstellt.\n");
     }
 } finally {
     flock($lock, LOCK_UN);
     fclose($lock);
+}
+
+function ensureContentReadIndexes(string $target): void
+{
+    $database = new PDO('sqlite:' . $target, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+    $database->exec('PRAGMA busy_timeout = 5000');
+    $sql = file_get_contents(__DIR__ . '/../database/schema/content-performance.sql');
+    if ($sql === false) { throw new RuntimeException('Die Leistungsindizes sind nicht lesbar.'); }
+    $database->beginTransaction();
+    try {
+        $database->exec($sql);
+        $database->commit();
+    } catch (Throwable $error) {
+        $database->rollBack();
+        throw $error;
+    }
 }
 
 function initializeDatabase(string $target, array $definition): void

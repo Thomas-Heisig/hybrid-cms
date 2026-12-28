@@ -11,12 +11,18 @@ try {
     $site = splitSiteInstance();
     $mediaId = $_GET['id'] ?? null;
     $fileId = $_GET['file'] ?? null;
-    if (!is_string($mediaId) || !is_string($fileId)) {
+    $thumb = $_GET['thumb'] ?? null;
+    if (!is_string($mediaId) || !is_string($fileId)
+        || ($thumb !== null && (!is_string($thumb) || !in_array($thumb, ['320', '640', '1280'], true)))) {
         http_response_code(404);
         exit;
     }
     $record = splitPublicMediaRecord(splitContentDatabase(), $site['site_id'], $mediaId, $fileId);
     if (!is_array($record)) {
+        http_response_code(404);
+        exit;
+    }
+    if ($thumb !== null && !str_starts_with($record['mime_type'], 'image/')) {
         http_response_code(404);
         exit;
     }
@@ -93,9 +99,27 @@ try {
     if (!$image instanceof GdImage) {
         throw new SplitMediaIntegrityException('Die Mediendatei ist kein unterstütztes Bild.');
     }
+    $outputMime = 'image/png';
+    if ($thumb !== null) {
+        $scale = min(1.0, (int) $thumb / max($imageInfo[0], $imageInfo[1]));
+        $width = max(1, (int) round($imageInfo[0] * $scale));
+        $height = max(1, (int) round($imageInfo[1] * $scale));
+        $preview = imagecreatetruecolor($width, $height);
+        if (!$preview instanceof GdImage) { imagedestroy($image); throw new SplitRuntimeException('Vorschau nicht verfügbar.'); }
+        imagealphablending($preview, false);
+        imagesavealpha($preview, true);
+        imagefill($preview, 0, 0, imagecolorallocatealpha($preview, 0, 0, 0, 127));
+        if (!imagecopyresampled($preview, $image, 0, 0, 0, 0, $width, $height, $imageInfo[0], $imageInfo[1])) {
+            imagedestroy($preview); imagedestroy($image); throw new SplitRuntimeException('Vorschau nicht verfügbar.');
+        }
+        imagedestroy($image);
+        $image = $preview;
+        if ($record['mime_type'] === 'image/jpeg' && function_exists('imagejpeg')) { $outputMime = 'image/jpeg'; }
+    }
     ob_start();
     try {
-        if (!@imagepng($image, null, 6)) {
+        $encoded = $outputMime === 'image/jpeg' ? @imagejpeg($image, null, 85) : @imagepng($image, null, $thumb === null ? 6 : 4);
+        if (!$encoded) {
             throw new SplitRuntimeException('Das Bild konnte nicht sicher verarbeitet werden.');
         }
         $output = ob_get_contents();
@@ -110,7 +134,7 @@ try {
     header('X-Content-Type-Options: nosniff');
     header('Referrer-Policy: no-referrer');
     header('Cache-Control: no-store');
-    header('Content-Type: image/png');
+    header('Content-Type: ' . $outputMime);
     header('Content-Length: ' . strlen($output));
     echo $output;
 } catch (InvalidArgumentException) {

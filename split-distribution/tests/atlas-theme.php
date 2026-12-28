@@ -54,6 +54,18 @@ try {
     require_once $project . '/core/app/split-runtime.php';
     require_once $project . '/core/app/split-website-elements.php';
     require_once $project . '/core/app/split-atlas-chronology.php';
+    require_once $project . '/core/app/split-person-directory.php';
+    $personA = ['role_key'=>'person','content_id'=>'1','title'=>'Hinrich Ahlers','summary'=>'Stühe',
+        'topic_ids'=>[], 'public_fields'=>[['field_key'=>'person_sort_name','value'=>'Ahlers, Hinrich']]];
+    $personB = ['role_key'=>'person','content_id'=>'2','title'=>'Fritz Bultmann','summary'=>'Pastor',
+        'topic_ids'=>[], 'public_fields'=>[['field_key'=>'person_sort_name','value'=>'Bultmann, Fritz']]];
+    $hiddenPerson = array_replace($personA, ['content_id'=>'3','public_unlisted'=>true]);
+    $notPerson = array_replace($personA, ['role_key'=>'post','content_id'=>'4']);
+    $register = [$personB,$hiddenPerson,$notPerson,$personA];
+    atlasExpect(array_column(splitPersonDirectoryEntries($register), 'content_id') === ['1','2']
+        && array_column(splitPersonDirectoryEntries($register, '', true), 'content_id') === ['2','1']
+        && array_column(splitPersonDirectoryEntries($register, 'Pastor'), 'content_id') === ['2'],
+        'Personenregister: Namenssortierung, Suche oder Ausschluss nichtöffentlicher Einträge fehlerhaft.');
     // Regression: season dates must not be sorted before earlier exact dates of the same year.
     $actualDates = ['Sommer 2025', '2025-01-19', 'Herbst 2025', '2025-04-04', '2025-07-12', '', '2025-12-01', 'Frühjahr 2025', '2025-02'];
     $records = array_map(static fn(string $date): array => ['event_date' => $date, 'title' => 'Test ' . $date, 'content_id' => $date], $actualDates);

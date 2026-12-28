@@ -264,7 +264,7 @@ try {
     $targets = ['route:home' => 'Startseite', 'route:search' => 'Suche',
         'route:editor' => 'Redaktion', 'route:contact' => 'Kontakt (nur wenn aktiviert)',
         'route:image-library' => 'Bildarchiv', 'route:places' => 'Orte', 'route:chronology' => 'Zeitreise',
-        'route:topics' => 'Themen', 'route:all-topics' => 'Alle Themen',
+        'route:topics' => 'Themen', 'route:people' => 'Personenverzeichnis', 'route:all-topics' => 'Alle Themen',
         'route:legends' => 'Sagen und Märchen', 'route:posts' => 'Geschichten', 'route:latest-posts' => 'Neueste Beiträge',
         'route:all-posts' => 'Alle Beiträge', 'route:journeys' => 'Themenreisen',
         'route:sources' => 'Quellenhinweise', 'route:source-references' => 'Quellenhinweise',

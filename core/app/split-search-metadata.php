@@ -101,6 +101,7 @@ function splitSeoLandingMetadata(string $base, array $site, ?string $view, ?stri
         'themen' => ['Themen', 'Themen und zugehörige Inhalte entdecken'],
         'beitraege' => ['Geschichten', 'Veröffentlichte Beiträge und Geschichten'],
         'sagen' => ['Sagen und Märchen', 'Sagen, Märchen und Überlieferungen'],
+        'personen' => ['Personenverzeichnis', 'Belegte Personen und ihre Verbindungen entdecken'],
         'quellen' => ['Quellen', 'Quellen und Nachweise zu veröffentlichten Inhalten'],
         'sammlungen' => ['Sammlungen', 'Thematisch zusammengestellte Inhalte'],
         'alle' => ['Alle Inhalte', 'Übersicht der veröffentlichten Inhalte'],

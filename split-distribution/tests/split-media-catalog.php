@@ -428,6 +428,14 @@ try {
         'Sichere öffentliche Medienausgabe fehlgeschlagen: ' . implode(' | ', $publicHeaders)
             . ' ' . (is_string($publicBody) ? substr($publicBody, 0, 300) : 'keine Antwort')
             . ' ' . (string) file_get_contents($root . '/server.log'));
+    $thumbUrl = 'http://127.0.0.1:' . $port . '/media.php?id=' . $key . '&file=' . $fileId . '&thumb=320';
+    $thumb = file_get_contents($thumbUrl, false, stream_context_create(['http'=>['ignore_errors'=>true,'timeout'=>5]]));
+    $thumbInfo = is_string($thumb) ? getimagesizefromstring($thumb) : false;
+    mediaExpect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_array($thumbInfo)
+        && max($thumbInfo[0], $thumbInfo[1]) <= 320, 'Vorschau fehlt oder überschreitet die Bildgröße.');
+    file_get_contents(str_replace('thumb=320','thumb=999',$thumbUrl), false,
+        stream_context_create(['http'=>['ignore_errors'=>true,'timeout'=>5]]));
+    mediaExpect(str_contains(($http_response_header ?? [])[0] ?? '', '404'), 'Ungültige Vorschaugröße nicht abgewiesen.');
     $pageBody = file_get_contents('http://127.0.0.1:' . $port . '/index.php?seite=testseite', false,
         stream_context_create(['http' => ['ignore_errors' => true, 'timeout' => 5]]));
     $figurePosition = is_string($pageBody) ? strpos($pageBody, '<figure>') : false;
@@ -708,6 +716,8 @@ try {
         false, stream_context_create(['http' => ['ignore_errors' => true, 'timeout' => 5]]));
     mediaExpect(str_contains(($http_response_header ?? [])[0] ?? '', '404'),
         'Eingeschränktes Medium wurde öffentlich ausgeliefert.');
+    file_get_contents($thumbUrl, false, stream_context_create(['http'=>['ignore_errors'=>true,'timeout'=>5]]));
+    mediaExpect(str_contains(($http_response_header ?? [])[0] ?? '', '404'), 'Vorschaubild trotz zurückgezogener Freigabe öffentlich.');
     $restrictedPage = file_get_contents('http://127.0.0.1:' . $port . '/index.php?seite=testseite', false,
         stream_context_create(['http' => ['ignore_errors' => true, 'timeout' => 5]]));
     mediaExpect(is_string($restrictedPage) && !str_contains($restrictedPage, 'media.php?id=' . $key),
