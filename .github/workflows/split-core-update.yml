@@ -3,6 +3,8 @@ on:
   push:
     paths:
       - 'tools/split-core-update.py'
+      - 'tools/split-core-monitor.py'
+      - 'tests/split-core-monitor.py'
       - 'tools/build-split-distribution.py'
       - 'tools/check-split-distribution.py'
       - 'tests/split-core-update.py'
@@ -10,6 +12,8 @@ on:
   pull_request:
     paths:
       - 'tools/split-core-update.py'
+      - 'tools/split-core-monitor.py'
+      - 'tests/split-core-monitor.py'
       - 'tools/build-split-distribution.py'
       - 'tools/check-split-distribution.py'
       - 'tests/split-core-update.py'
@@ -33,3 +37,6 @@ jobs:
           coverage: none
       - name: Run offline synthetic update, failure, and rollback tests
         run: python tests/split-core-update.py
+
+      - name: Run offline multi-site observer isolation tests
+        run: python tests/split-core-monitor.py

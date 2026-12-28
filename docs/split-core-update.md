@@ -89,3 +89,5 @@ vorhandene Projekte bleiben unberührt. Er prüft Fingerprints, lokale
 Abweichungen, manipulierte Staging-Dateien, Hinzufügen/Entfernen neutraler Dateien,
 Rollback, unterbrochene Aktivierung, automatisches Recovery, Adapterkonflikte,
 Schemaänderung und unveränderte Standort-/Datenbankhashes.
+
+Fuer geplante, rein lesende Pruefung mehrerer getrennter Installationen siehe [Multi-Site-Monitor und Ausrollabnahme](split-core-monitor.md).
