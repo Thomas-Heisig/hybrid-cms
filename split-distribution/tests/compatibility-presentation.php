@@ -13,6 +13,12 @@ $record=['file'=>'templates/page.html','sha256'=>hash('sha256',$template),'conte
 file_put_contents($root.'/content-data/site-resources/templates/page.html',$template);
 file_put_contents($root.'/private/config/trusted-presentation.json',json_encode(['schema'=>1,'site_id'=>'fixture','pages'=>['index.html'=>$record],'assets'=>[]]));
 try {
+    $sample=splitCompatibilityDocument('<html><body><main><section id="main-hero"><h1>Original</h1><a class="button" href="#unchanged">First</a></section><a class="button" href="#other">Second</a><section class="discovery">Discover</section></main></body></html>');
+    $main=$sample->getElementsByTagName('main')->item(0);
+    $targets=['hero_title'=>['attribute'=>'tag','value'=>'h1','tag'=>'h1','within'=>'main-hero'],'hero_button'=>['attribute'=>'class','value'=>'button','tag'=>'a','within'=>'main-hero'],'discover'=>['attribute'=>'class','value'=>'discovery','tag'=>'section']];
+    splitCompatibilityApplyHomeDesign($main,$targets,['hero_title'=>'<script>safe</script>','hero_button'=>'Changed','discover'=>'off'],[]);
+    $output=$sample->saveHTML();
+    compatExpect(str_contains($output,'&lt;script&gt;safe&lt;/script&gt;')&&!str_contains($output,'<script>safe</script>')&&str_contains($output,'href="#unchanged">Changed</a>')&&str_contains($output,'href="#other">Second</a>')&&str_contains($output,'hidden'),'Mapped presentation text, scoped target and hide');
     $values=['s0001'=>'<script>alert(1)</script>','s0002'=>'https://example.invalid/?a=1&b=2'];
     $body=json_encode($values,JSON_THROW_ON_ERROR);
     compatExpect(splitCompatibilityRecord(str_repeat('a',32))===$record,'record binding');

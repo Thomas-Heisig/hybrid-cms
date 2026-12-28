@@ -36,6 +36,20 @@ function splitCompatibilityManifest(): ?array {
         || !isset($doc['assets'][$doc['theme_bridge']]))) {
         throw new SplitRuntimeException('Ungueltige Theme-Ressource.');
     }
+    if(isset($doc['home_design_targets'])){
+        if(!is_array($doc['home_design_targets']))throw new SplitRuntimeException('Ungueltige Design-Zielangaben.');
+        foreach($doc['home_design_targets'] as $key=>$target){
+            if(!in_array($key,['hero','hero_title','hero_intro','hero_label','hero_button','hero_art','hero_art_text','hero_art_caption','discover'],true)
+                ||!is_array($target)||!in_array($target['attribute']??null,['id','class','tag'],true)
+                ||!is_string($target['value']??null)||preg_match('/\A[a-zA-Z][a-zA-Z0-9_-]{0,63}\z/D',$target['value'])!==1
+                ||(isset($target['within'])&&(!is_string($target['within'])||preg_match('/\A[a-zA-Z][a-zA-Z0-9_-]{0,63}\z/D',$target['within'])!==1))
+                ||!in_array($target['tag']??'*',['*','section','h1','h2','p','a','div','span'],true))throw new SplitRuntimeException('Ungueltiges Design-Ziel.');
+        }
+    }
+    if(isset($doc['design_grid_classes'])){
+        if(!is_array($doc['design_grid_classes'])||count($doc['design_grid_classes'])>40)throw new SplitRuntimeException('Ungueltige Design-Raster.');
+        foreach($doc['design_grid_classes'] as $class)if(!is_string($class)||preg_match('/\A[a-zA-Z][a-zA-Z0-9_-]{0,63}\z/D',$class)!==1)throw new SplitRuntimeException('Ungueltiges Design-Raster.');
+    }
     $manifest = $doc;
     return $manifest;
 }
@@ -331,9 +345,50 @@ function splitCompatibilityNativeArticles(array $manifest,string $name,?array $p
     }
     return $articles;
 }
-function splitCompatibilityArticleList(array $articles):string {
+/** Defaults stay byte-exact. Only explicit, effective deviations invoke the native design. */
+function splitCompatibilityDesignOverrides(string $id):array {
+    $schema=splitThemeCatalog()[$id]['config_schema']??[];
+    $settings=splitThemeEffectiveSettings($id);
+    return array_filter($settings,static fn($value,$key)=>isset($schema[$key])&&$value!==$schema[$key]['default'],ARRAY_FILTER_USE_BOTH);
+}
+function splitCompatibilityHomeDesignKeys():array {
+    return ['hero','hero_title','hero_intro','hero_label','hero_button','hero_image','hero_art_text','hero_art_caption','discover','discover_title','recent','recent_title','home_layout'];
+}
+function splitCompatibilityDesignTarget(DOMElement $main,array $target):?DOMElement {
+    $tag=$target['tag']??'*';$value=$target['value'];$attr=$target['attribute'];
+    // Values are validated when the private manifest is loaded; no editor XPath or CSS is accepted.
+    $predicate=$attr==='tag'?'true()':($attr==='id'?"@id='".$value."'":"contains(concat(' ',normalize-space(@class),' '),' ".$value." ')");
+    if(isset($target['within']))$predicate.=' and ancestor::*[@id="'.$target['within'].'"]';
+    $matches=(new DOMXPath($main->ownerDocument))->query('.//'.$tag.'['.$predicate.']',$main);
+    return $matches!==false&&$matches->length===1&&$matches->item(0) instanceof DOMElement?$matches->item(0):null;
+}
+function splitCompatibilityApplyHomeDesign(DOMElement $main,array $targets,array $settings,array $published):void {
+    $doc=$main->ownerDocument;
+    foreach($targets as $key=>$target){
+        $node=splitCompatibilityDesignTarget($main,$target);if($node===null)continue;
+        if(in_array($key,['hero','discover'],true)&&($settings[$key]??'')==='off')$node->setAttribute('hidden','hidden');
+        if(in_array($key,['hero_title','hero_intro','hero_label','hero_button','hero_art_text','hero_art_caption'],true)&&($settings[$key]??'')!==''){
+            while($node->firstChild!==null)$node->removeChild($node->firstChild);
+            $node->appendChild($doc->createTextNode($settings[$key]));
+        }
+        if($key==='discover'&&($settings['discover_title']??'')!==''){
+            $heading=$doc->createElement('h2');$heading->appendChild($doc->createTextNode($settings['discover_title']));$node->insertBefore($heading,$node->firstChild);
+        }
+        if($key==='hero_art'&&isset($settings['hero_image'])){
+            $node->setAttribute('data-compat-art','1');
+            $url=splitThemeMediaUrl($settings['hero_image'],$published);
+            if($settings['hero_image']==='none')$node->setAttribute('hidden','hidden');
+            elseif($url!==null){
+                while($node->firstChild!==null)$node->removeChild($node->firstChild);
+                $node->removeAttribute('role');$node->removeAttribute('aria-label');
+                $image=$doc->createElement('img');$image->setAttribute('src',$url);$image->setAttribute('alt','');$node->appendChild($image);
+            }
+        }
+    }
+}
+function splitCompatibilityArticleList(array $articles,string $title='Weitere Beiträge'):string {
     if($articles===[])return '';
-    $html='<section class="wiki-section compatibility-related-posts" aria-labelledby="compat-related-posts-title"><h2 id="compat-related-posts-title">Weitere Beiträge</h2><div class="wiki-cards">';
+    $html='<section class="wiki-section compatibility-related-posts" aria-labelledby="compat-related-posts-title"><h2 id="compat-related-posts-title">'.h($title).'</h2><div class="wiki-cards">';
     foreach($articles as $item)$html.='<article class="wiki-card"><h3><a href="'.h($item['url']).'">'.h($item['title']).'</a></h3>'.($item['summary']===''?'':'<p>'.h($item['summary']).'</p>').'</article>';
     return $html.'</div><p><a href="index.php?ansicht=beitraege">Alle Beiträge entdecken</a></p></section>';
 }
@@ -361,19 +416,31 @@ function splitCompatibilityRenderPage(array $site,array $record,array $page,?str
     $layout=isset($page['metadata_json'])?splitContentLayoutPublic($page['metadata_json']):($page['page_layout']??null);
     $customLayout=$layout!==null&&($layout['type']!=='standard'||trim((string)$layout['intro'])!=='');
     $elements=splitWebsiteElementsPublic();
-    $native=$theme!==$manifest['default_theme']||$customLayout;
+    $overrides=splitCompatibilityDesignOverrides($theme);
+    $native=$theme!==$manifest['default_theme']||$customLayout||array_diff_key($overrides,array_flip(splitCompatibilityHomeDesignKeys()))!==[];
     $newContent=false;
     $mapped=array_fill_keys(array_column($manifest['pages'],'content_id'),true);
     $published=splitPublishedPages();
     foreach($published as $item)if(in_array($item['role_key'],['page','post','chapter','project'],true)&&!isset($mapped[$item['content_id']])){$newContent=true;break;}
     $route='';foreach($manifest['pages'] as $candidateName=>$candidate)if($candidate['content_id']===$record['content_id']){$route=$candidateName;break;}
+    $home=$route==='index.html';
+    if($home&&isset($manifest['home_design_targets'])&&array_intersect_key($overrides,array_flip(splitCompatibilityHomeDesignKeys()))!==[])$native=true;
     $articles=splitCompatibilityNativeArticles($manifest,$route,$published);
+    if($home&&($overrides['recent']??'')==='off')$articles=[];
     if(!$native&&$elements===null&&!$newContent&&($sectionOptions['changed']??false)===false&&$status===null&&$preview===null)return $original;
     $legacy=splitCompatibilityDocument($original);$legacyMain=$legacy->getElementsByTagName('main')->item(0);
     $legacyBody=$legacy->getElementsByTagName('body')->item(0);
     if(!$legacyMain instanceof DOMElement||!$legacyBody instanceof DOMElement)throw new SplitRuntimeException('Vorlagenhauptinhalt fehlt.');
     if(($sectionOptions['changed']??false)===true)splitCompatibilityApplySections($legacyMain,splitCompatibilityMainGroups($legacyMain),$sectionOptions);
     if($native){
+        foreach($legacyMain->getElementsByTagName('*') as $element){
+            $classes=preg_split('/\s+/',trim($element->getAttribute('class')));
+            if(array_intersect($classes,$manifest['design_grid_classes']??[])!==[]){
+                $element->setAttribute('data-compat-grid','1');
+                if($home)$element->setAttribute('data-compat-home-grid','1');
+            }
+        }
+        if($home&&isset($manifest['home_design_targets']))splitCompatibilityApplyHomeDesign($legacyMain,$manifest['home_design_targets'],$overrides,$published);
         ob_start();
         try {splitHtmlStart($site,$page['title'],description:$page['summary']??null,noindex:$preview!==null||$status!==null);splitHtmlEnd();$shell=(string)ob_get_contents();}
         finally{ob_end_clean();}
@@ -393,6 +460,10 @@ function splitCompatibilityRenderPage(array $site,array $record,array $page,?str
         }
         $link=$document->createElement('link');$link->setAttribute('rel','stylesheet');$link->setAttribute('href',splitPublicAssetHref('compatibility-theme.css'));$head->appendChild($link);
         if(isset($manifest['theme_bridge'])){$link=$document->createElement('link');$link->setAttribute('rel','stylesheet');$link->setAttribute('href',$manifest['theme_bridge']);$head->appendChild($link);}
+        if($overrides!==[]){
+            $link=$document->createElement('link');$link->setAttribute('rel','stylesheet');
+            $link->setAttribute('href','theme.php?compatibility=1'.($preview!==null?'&'.$preview['query']:''));$head->appendChild($link);
+        }
         foreach($legacy->getElementsByTagName('script') as $script){
             $src=$script->getAttribute('src');if(!isset($manifest['assets'][$src])||!str_ends_with($src,'.js'))continue;
             $copy=$document->createElement('script');$copy->setAttribute('src',$src);$copy->setAttribute('defer','defer');$body->appendChild($copy);
@@ -420,7 +491,7 @@ function splitCompatibilityRenderPage(array $site,array $record,array $page,?str
             if($target instanceof DOMElement){$links='';foreach($elements['footer_links'] as $entry)$links.='<a href="'.h($entry['href']).'">'.h($entry['label']).'</a>';splitCompatibilityReplaceChildren($target,$links);}
         }
     }
-    if($articles!==[])splitCompatibilityAppendHtml($main,splitCompatibilityArticleList($articles));
+    if($articles!==[])splitCompatibilityAppendHtml($main,splitCompatibilityArticleList($articles,$home?($overrides['recent_title']??'Weitere Beiträge'):'Weitere Beiträge'));
     if($newContent){$footer=$document->getElementsByTagName('footer')->item(0);if($footer instanceof DOMElement)splitCompatibilityAppendHtml($footer,'<a href="index.php?ansicht=alle">Weitere Seiten und Beiträge</a>');}
     if($preview!==null)splitCompatibilityPreviewLinks($document,$manifest,$preview);
     if($status!==null||($preview!==null&&!$native)){$notice=$document->createElement('p');$notice->setAttribute('role','status');$notice->appendChild($document->createTextNode($status??'Theme-Vorschau · Nicht aktiviert.'));$body->insertBefore($notice,$main);}
