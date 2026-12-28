@@ -1115,3 +1115,13 @@ html:has(body.design-heimatatlas)::-webkit-scrollbar-thumb:hover{background:#315
 /* Optional early history scope, independent of the date filters. */
 .design-heimatatlas .atlas-chronicle-scope{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem;margin:1rem 0;padding:.85rem 1rem;border:1px solid var(--atlas-line,#c8c0ab);border-radius:.5rem;background:var(--atlas-paper,#faf7ee)}
 .design-heimatatlas .atlas-chronicle-scope small{flex:1 1 16rem;line-height:1.5}
+
+/* Unified entry art; original photos in the text and media endpoint are untouched. */
+.design-heimatatlas .atlas-cover-motif {filter:var(--atlas-cover-filter,grayscale(1) sepia(.25))!important;}
+.design-heimatatlas .atlas-reading-cover .atlas-reading-image,.design-heimatatlas .atlas-reading-cover .atlas-image-zoom {background:var(--pub-bg);}
+.design-heimatatlas .atlas-reading-cover .atlas-image-zoom {display:block;}
+.design-heimatatlas .atlas-reading-cover .atlas-cover-motif {max-height:clamp(12rem,30vh,19rem);object-fit:contain;}
+.design-heimatatlas .atlas-article-flow > figure.atlas-reading-image img {filter:none;}
+.design-heimatatlas .atlas-cover-note {display:block;font:.73rem/1.35 system-ui,sans-serif;color:var(--pub-muted,var(--pub-ink));text-align:center;}
+@media print {.design-heimatatlas .atlas-cover-motif {filter:grayscale(1)!important;}}
+html[data-reader-contrast="high"] .design-heimatatlas .atlas-cover-motif {filter:none!important;}

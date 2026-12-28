@@ -92,6 +92,11 @@ try {
             && !str_contains($shortCredit, 'Foto &amp; Familie') && !str_contains($shortCredit, 'type="checkbox"'),
             'Kurze Urheberzeile und erreichbare Bildquelle fehlen.');
     }
+    $coverDrawing = splitRenderPublicMedia($creditMedia, compactCredit: true, readingImage: true, coverIllustration: true);
+    atlasExpect(str_contains($coverDrawing, 'atlas-cover-motif') && str_contains($coverDrawing, 'media.php?id=test&amp;file=test'),
+        'A cover illustration must retain the original media URL and credit.');
+    $originalImage = splitRenderPublicMedia($creditMedia, readingImage: true);
+    atlasExpect(!str_contains($originalImage, 'atlas-cover-motif'), 'Original photographs in the text must not be illustrated.');
     $unknownCredit = splitRenderPublicMedia(array_replace($creditMedia, ['creator' => 'Fotograf/in nicht angegeben; Bildquelle: Archiv']));
     atlasExpect(str_contains($unknownCredit, 'Urheber unbekannt') && !str_contains($unknownCredit, 'Archiv'),
         'Unbekannte Urheber dürfen keine langen Herkunftstexte im Bildrahmen erzeugen.');
@@ -302,7 +307,8 @@ try {
     $anchored = atlasRequest($base . 'index.php');
     atlasExpect(preg_match('~<ul class="atlas-grid atlas-discover-grid">(.*?)</ul>~s', $anchored, $customDiscover) === 1
         && str_contains(substr($customDiscover[1], 0, (int) strpos($customDiscover[1], '</article>')), 'ansicht=quellen')
-        && str_contains(atlasRequest($base . 'theme.php'), '--atlas-image-tone: none'),
+        && str_contains(atlasRequest($base . 'theme.php'), '--atlas-image-tone: none')
+        && str_contains(atlasRequest($base . 'theme.php'), 'assets/atlas-cover-drawing.svg#drawing'),
         'Konfigurierbare Einstiege und deaktivierbarer Bildfilter erwartet.');
     atlasExpect(preg_match('~<div class="atlas-timeline"[^>]*>(.*?)</div>~s', $anchored, $timeline) === 1
         && preg_match('~seite=item-1(?:&amp;|")~', $timeline[1]) === 1

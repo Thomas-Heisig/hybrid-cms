@@ -598,7 +598,7 @@ function splitSecurityHeaders(bool $admin = false): void
     header('Content-Type: text/html; charset=UTF-8');
 }
 
-function splitRenderPublicMedia(array $media, ?string $url = null, bool $decorative = false, bool $compactCredit = false, bool $hoverCredit = false, bool $readingImage = false, ?string $previewHref = null): string
+function splitRenderPublicMedia(array $media, ?string $url = null, bool $decorative = false, bool $compactCredit = false, bool $hoverCredit = false, bool $readingImage = false, ?string $previewHref = null, bool $coverIllustration = false): string
 {
     $url ??= 'media.php?id=' . rawurlencode($media['media_id']) . '&file=' . rawurlencode($media['file_id']);
     $alt = $decorative ? '' : (is_string($media['alt_text']) && $media['alt_text'] !== ''
@@ -610,6 +610,9 @@ function splitRenderPublicMedia(array $media, ?string $url = null, bool $decorat
         } catch (Throwable) {
             // Presentation may fail independently; the existing rights gate remains authoritative.
         }
+    }
+    if ($coverIllustration || $previewHref !== null) {
+        $photoClass = trim($photoClass . ' atlas-cover-motif');
     }
     $imageUrl = $url;
     // Preview only: full-size image and rights-checked source remain available via the original link.
@@ -1683,7 +1686,7 @@ function splitPublishedMediaUsages(PDO $database, string $siteId, string $versio
         . 'AND f2.byte_size BETWEEN 1 AND CASE WHEN f2.mime_type IN (\'audio/mpeg\', \'video/mp4\') THEN :av_max_size ELSE :max_size END ORDER BY f2.file_id LIMIT 1) '
         . 'WHERE u.site_id = :site_id AND u.version_id = :version_id '
         . 'AND a.status = :asset_status AND a.deleted = 0 AND a.rights_status = :rights_status '
-        . 'ORDER BY u.sort_order, u.usage_id'
+        . 'ORDER BY ' . ($attachments ? '' : "CASE WHEN u.usage_role = 'cover' THEN 0 ELSE 1 END, ") . 'u.sort_order, u.usage_id'
     );
     $query->execute([
         'site_id' => $siteId,

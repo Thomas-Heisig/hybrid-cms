@@ -97,6 +97,12 @@ try {
             default => 'sepia(.18) saturate(.72) contrast(.92)',
         };
         echo 'body.starter.design-heimatatlas { --atlas-image-tone: ' . $tone . "; }\n";
+        $coverFilter = match ($settings['cover_art'] ?? 'drawing') {
+            'original' => 'none',
+            'toned' => $tone,
+            default => 'url("assets/atlas-cover-drawing.svg#drawing")',
+        };
+        echo 'body.starter.design-heimatatlas { --atlas-cover-filter: ' . $coverFilter . "; }\n";
         $pages = null;
         foreach (['hero_image' => '--atlas-hero-image', 'landscape_art' => '--atlas-landscape-image'] as $key => $property) {
             $value = $settings[$key] ?? '';

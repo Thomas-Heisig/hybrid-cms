@@ -305,14 +305,20 @@ try {
             $cover = $page['public_media'][0] ?? null;
             if (is_array($cover)) {
                 $coverId = $cover['media_id'];
+                $drawing = ($themeSettings['cover_art'] ?? 'drawing') === 'drawing';
                 $readingCover = '<div class="atlas-reading-cover" id="atlas-title-image">'
-                    . splitRenderPublicMedia($cover, compactCredit: true, readingImage: true) . '</div>';
-                foreach ($inlineMedia as &$inlineItem) {
-                    if ($inlineItem['media_id'] === $coverId || $inlineItem['file_id'] === $cover['file_id']) {
-                        $inlineItem['atlas_cover_shown'] = true;
+                    . splitRenderPublicMedia($cover, compactCredit: true, readingImage: true, coverIllustration: true)
+                    . ($drawing ? '<small class="atlas-cover-note">Zeichnungsdarstellung nach dem Original</small>' : '')
+                    . '</div>';
+                // Keep an explicitly dated inline original at its editorial position when the cover is a drawing.
+                if (!$drawing) {
+                    foreach ($inlineMedia as &$inlineItem) {
+                        if ($inlineItem['media_id'] === $coverId || $inlineItem['file_id'] === $cover['file_id']) {
+                            $inlineItem['atlas_cover_shown'] = true;
+                        }
                     }
+                    unset($inlineItem);
                 }
-                unset($inlineItem);
             } else {
                 echo '<figure class="atlas-reading-placeholder"><div aria-hidden="true">▧</div><figcaption>Kein freigegebenes Titelbild hinterlegt</figcaption></figure>';
             }
