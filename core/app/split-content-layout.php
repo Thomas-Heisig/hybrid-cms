@@ -120,6 +120,13 @@ function splitContentLayoutMetadata(string $metadataJson, array $input): string
 /** Same content identity, optimistic copy-on-write, ordinary publish/review flow. */
 function splitSaveContentLayoutDraft(string $contentId, int $expectedVersion, array $input, string $actor): int
 {
+    return splitSaveContentMetadataDraft($contentId,$expectedVersion,$actor,
+        static fn(string $metadata):string=>splitContentLayoutMetadata($metadata,$input),'content.layout_change_requested','content.layout_changed');
+}
+
+/** Internal code-owned metadata edit; never a callable/action name supplied by an HTTP client. */
+function splitSaveContentMetadataDraft(string $contentId,int $expectedVersion,string $actor,callable $change,string $requestedAction,string $completedAction):int
+{
     if (preg_match('/\A[a-f0-9]{32}\z/D', $contentId) !== 1
         || $expectedVersion < 1 || $expectedVersion > 2147483646) {
         throw new InvalidArgumentException('Inhaltskennung oder Fassung ist ungültig.');
@@ -140,7 +147,7 @@ function splitSaveContentLayoutDraft(string $contentId, int $expectedVersion, ar
             || !in_array($latest['lifecycle'], ['draft', 'published'], true)) {
             throw new InvalidArgumentException('Der Inhalt wurde geändert oder kann nicht bearbeitet werden. Bitte neu laden.');
         }
-        $metadata = splitContentLayoutMetadata($latest['metadata_json'], $input);
+        $metadata = $change($latest['metadata_json']);
         if ($metadata === $latest['metadata_json']) {
             $database->commit();
             return $expectedVersion;
@@ -149,7 +156,7 @@ function splitSaveContentLayoutDraft(string $contentId, int $expectedVersion, ar
         $number = $expectedVersion + 1;
         $now = gmdate('Y-m-d\TH:i:s\Z');
         $details = ['version_id' => $version, 'version_no' => $number, 'base_version_id' => $latest['version_id']];
-        splitRecordAudit($cms, $site, $actor, 'content.layout_change_requested', 'content', $contentId, $details, $now);
+        splitRecordAudit($cms, $site, $actor, $requestedAction, 'content', $contentId, $details, $now);
         $insert = $database->prepare('INSERT INTO content_versions '
             . '(site_id,version_id,content_id,version_no,role_key,template_key,title,slug,summary,language,'
             . 'body_format,body_json,metadata_json,lifecycle,schema_version,created_by,created_at) '
@@ -170,7 +177,7 @@ function splitSaveContentLayoutDraft(string $contentId, int $expectedVersion, ar
         }
         throw $error;
     }
-    splitRecordAudit($cms, $site, $actor, 'content.layout_changed', 'content', $contentId, $details, $now);
+    splitRecordAudit($cms, $site, $actor, $completedAction, 'content', $contentId, $details, $now);
     return $number;
 }
 

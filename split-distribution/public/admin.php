@@ -307,6 +307,14 @@ try {
                 splitChangeDraftLanguage($contentId, (int) $versionNo, $language, $user['user_id']);
                 redirect('admin.php?bearbeiten=' . rawurlencode($contentId) . '&language=changed#editor');
             }
+            if ($action === 'save-compatibility-sections') {
+                require_once dirname(__DIR__).'/core/app/split-compatibility-presentation.php';
+                $contentId=$_POST['content_id']??null;$version=filter_var($_POST['version_no']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);$input=$_POST['sections']??null;
+                if(!is_string($contentId)||$version===false||!is_array($input))throw new InvalidArgumentException('Abschnittsangaben fehlen.');
+                $input['order']??=[];
+                splitSaveCompatibilitySectionsDraft($contentId,(int)$version,$input,$user['user_id']);
+                redirect('admin.php?bearbeiten='.rawurlencode($contentId).'&sections=changed#compatibility-sections');
+            }
             if ($action === 'save-page-layout') {
                 $contentId = $_POST['content_id'] ?? null;
                 $versionNo = filter_var($_POST['version_no'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
@@ -1016,6 +1024,7 @@ try {
             . '<p>Bitte zuerst Änderungen im Editor speichern. Die bisherige Fassung bleibt erhalten.</p></form>';
         if (in_array($editing['lifecycle'], ['draft', 'published'], true)) {
             echo splitContentLayoutForm($editing, ($_GET['layout'] ?? null) === 'changed');
+            echo splitCompatibilitySectionsForm($editing,($_GET['sections']??null)==='changed');
         if ($user['role_key'] === 'admin') echo '<p><a href="admin-captions.php?inhalt=' . rawurlencode($editing['content_id']) . '">Untertitel und Medien-Textspuren bearbeiten</a></p>';
         }
         if ($editing['lifecycle'] === 'draft') {

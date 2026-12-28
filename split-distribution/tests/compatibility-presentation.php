@@ -38,6 +38,14 @@ try {
     splitCompatibilityLayout($document->getElementsByTagName('main')->item(0),['type'=>'bibliografie','intro'=>'','search'=>true,'letters'=>true,'abbreviations'=>true]);
     $out=(string)$document->saveHTML();
     compatExpect(str_contains($out,'data-content-bibliography')&&str_contains($out,'data-bibliography-entry')&&str_contains($out,'data-bibliography-search')&&str_contains($out,'Example source'),'bibliography based on genuine source links');
+    $metadata=splitCompatibilitySectionsMetadata('{}',$record,2,['order'=>['1','0'],'sections'=>[['title'=>'New section','text'=>'New text <script>unsafe</script>','after'=>'0']]]);
+    $values=splitCompatibilitySectionsValues($record,2,$metadata);
+    compatExpect($values['order']===[1,0]&&$values['sections'][0]['title']==='New section','sections preserve intentional order');
+    $document=splitCompatibilityDocument('<!doctype html><html><body><main><section id="one"><p>Original one</p></section><section id="two"><form><input id="calculator" value="10"></form></section></main></body></html>');
+    $main=$document->getElementsByTagName('main')->item(0);splitCompatibilityApplySections($main,splitCompatibilityMainGroups($main),$values);$out=(string)$document->saveHTML();
+    compatExpect(strpos($out,'id="two"')<strpos($out,'id="one"')&&strpos($out,'id="one"')<strpos($out,'New section')&&str_contains($out,'id="calculator"')&&!str_contains($out,'<script>unsafe</script>'),'reorder preserves originals and escapes inserted content');
+    compatReject(fn()=>splitCompatibilitySectionsMetadata('{}',$record,2,['order'=>['0','0'],'sections'=>[]]),'duplicate order accepted');
+    compatReject(fn()=>splitCompatibilitySectionsMetadata('{}',$record,2,['order'=>['0','1'],'sections'=>[['title'=>'x','text'=>':::block faq {"frage":"x","antwort":"y"}','after'=>'0']]]),'unsupported extension block accepted');
     echo "Compatibility presentation: operator pin, canonical fields, unsafe context and URL refusal, escaped output and scoped editor passed.\n";
 }finally{
     // Remove only this self-created synthetic fixture.
