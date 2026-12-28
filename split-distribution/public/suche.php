@@ -174,22 +174,24 @@ try {
     }
 
     splitHtmlStart($site, 'Suche');
-    echo '<h1>Suche</h1><form class="public-search" method="get" role="search" aria-label="Erweiterte Suche">'
-        . '<label for="q">Suchbegriff</label><input type="search" id="q" name="q" maxlength="128" value="' . h($search) . '">'
-        . '<label for="typ">Bereich</label><select id="typ" name="typ">';
+    echo '<h1>Suche</h1><form class="public-search public-search-form" method="get" role="search" aria-label="Erweiterte Suche">'
+        . '<div class="public-search-field public-search-field--query"><label for="q">Suchbegriff</label>'
+        . '<input type="search" id="q" name="q" maxlength="128" value="' . h($search) . '"></div>'
+        . '<div class="public-search-field public-search-field--filter"><label for="typ">Bereich</label><select id="typ" name="typ">';
     foreach ($types as $typeValue => $typeLabel) {
         echo '<option value="' . h($typeValue) . '"' . ($type === $typeValue ? ' selected' : '') . '>'
             . h($typeLabel) . '</option>';
     }
-    echo '</select><label for="thema">Thema</label><select id="thema" name="thema">'
+    echo '</select></div><div class="public-search-field public-search-field--filter"><label for="thema">Thema</label><select id="thema" name="thema">'
         . '<option value="">Alle Themen</option>';
     foreach ($topicLabels as $id => $label) {
         echo '<option value="' . h($id) . '"' . ($topicId === $id ? ' selected' : '') . '>'
             . h($label) . '</option>';
     }
-    echo '</select><label for="von">Von Jahr</label><input id="von" name="von" type="number" min="1" max="9999"'
-        . ' value="' . h($from) . '"><label for="bis">Bis Jahr</label>'
-        . '<input id="bis" name="bis" type="number" min="1" max="9999" value="' . h($to) . '">'
+    echo '</select></div><div class="public-search-field"><label for="von">Von Jahr</label>'
+        . '<input id="von" name="von" type="number" min="1" max="9999" value="' . h($from) . '"></div>'
+        . '<div class="public-search-field"><label for="bis">Bis Jahr</label>'
+        . '<input id="bis" name="bis" type="number" min="1" max="9999" value="' . h($to) . '"></div>'
         . '<input type="hidden" name="ansicht" value="' . h($view) . '"><button type="submit">Suchen</button></form>';
     if (!$shouldSearch) {
         echo '<p>Gib einen Suchbegriff ein oder wähle einen Suchbereich, ein Thema oder einen Zeitraum.</p>';
@@ -210,7 +212,7 @@ try {
                     'id' => $item['media_id'],
                     'file' => $item['file_id'],
                 ]);
-                echo '<li><article class="public-search-card">';
+                echo '<li class="public-search-card"><article lang="' . h($result['source']['language']) . '" dir="auto">';
                 if ($view === 'karten') {
                     if (!isset($item['mime_type']) || str_starts_with($item['mime_type'], 'image/')) {
                         echo splitRenderPublicMedia($item, compactCredit: true, previewHref: $mediaUrl);
@@ -240,7 +242,7 @@ try {
                 $role = splitAtlasEditorialLabel($item, $allPages);
             }
             $href = 'index.php?seite=' . rawurlencode($item['slug']);
-            echo '<li><article class="public-search-card" lang="' . h($item['language']) . '" dir="auto">';
+            echo '<li class="public-search-card"><article lang="' . h($item['language']) . '" dir="auto">';
             if ($view === 'karten') {
                 // public_media is already rights-filtered and puts the explicit cover first.
                 if (isset($item['public_media'][0])) {

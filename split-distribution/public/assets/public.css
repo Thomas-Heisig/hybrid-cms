@@ -738,9 +738,10 @@ img.cms-photo-detail { filter: brightness(1.13) contrast(1.04) saturate(.95) !im
 .public-search-view a[aria-current="page"]{color:var(--pub-surface);background:var(--pub-primary);border-color:var(--pub-primary)}
 .public-search-view a:focus-visible,.public-search-card a:focus-visible{outline:3px solid var(--pub-primary);outline-offset:3px}
 .public-search-results{list-style:none;padding:0;margin:0 0 1.5rem;display:grid;gap:1rem}
-.public-search-results--karten{grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr))}
+.public-search-results--karten{grid-template-columns:repeat(3,minmax(0,1fr))}
 .public-search-results li{min-width:0}
-.public-search-card{height:100%;display:flex;flex-direction:column;min-width:0;border:1px solid var(--pub-line);border-radius:var(--pub-radius);background:var(--pub-surface);overflow-wrap:anywhere}
+.public-search-card{height:100%;min-width:0;border:1px solid var(--pub-line);border-radius:var(--pub-radius);background:var(--pub-surface);overflow-wrap:anywhere}
+.public-search-card>article{height:100%;display:flex;flex-direction:column;min-width:0}
 .public-search-card figure{margin:0;border-bottom:1px solid var(--pub-line);min-width:0}
 .public-search-card figure>a{display:grid;place-items:center;min-width:0;height:clamp(7.5rem,15vw,10rem);background:var(--pub-surface-soft)}
 .public-search-card figure img,.public-search-card figure svg{width:100%;height:100%;max-height:100%;object-fit:contain;object-position:center}
@@ -757,4 +758,11 @@ img.cms-photo-detail { filter: brightness(1.13) contrast(1.04) saturate(.95) !im
 .public-search-results--liste .public-search-copy{padding:.5rem .3rem}
 .public-search-results--liste .public-search-copy h2{font-size:1.05rem}
 .atlas-credit-divider{display:inline-block;margin-inline:.12em;color:var(--pub-muted);text-decoration:none;font-weight:400}
-@media(max-width:540px){.public-search-results--karten{grid-template-columns:1fr}}
+@media(max-width:850px){.public-search-results--karten{grid-template-columns:repeat(2,minmax(0,1fr))}} @media(max-width:600px){.public-search-results--karten{grid-template-columns:1fr}}
+/* Search filters use labelled vertical fields; dates never get separated from their labels. */
+body.split-public form.public-search-form{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.3fr) minmax(0,1.3fr) repeat(2,minmax(5.5rem,.75fr)) auto;gap:.65rem;align-items:end;margin:1.2rem 0;padding:.85rem;border:1px solid var(--pub-line);border-radius:var(--pub-radius);background:var(--pub-surface)}
+.public-search-form .public-search-field{display:flex;flex-direction:column;gap:.25rem;min-width:0}
+.public-search-form .public-search-field label{font-size:.8rem;font-weight:650;margin:0}
+.public-search-form .public-search-field :is(input,select),body.split-public .public-search-form button{width:100%;max-width:100%;min-width:0;min-height:44px;margin:0;box-sizing:border-box}
+@media(max-width:850px){body.split-public form.public-search-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:540px){.public-search-form :is(.public-search-field--query,.public-search-field--filter),.public-search-form button{grid-column:1/-1}}

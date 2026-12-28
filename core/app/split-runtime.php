@@ -787,6 +787,18 @@ function splitInlineGalleryItems(string $bodyJson, string $format, array $inline
     return $items;
 }
 
+function splitPublicAssetHref(string $name): string
+{
+    if (preg_match('/\A[a-z0-9][a-z0-9._-]{0,100}\z/D', $name) !== 1) {
+        throw new InvalidArgumentException('Ungültiger öffentlicher Assetname.');
+    }
+    $script = $_SERVER['SCRIPT_FILENAME'] ?? '';
+    $directory = is_string($script) && $script !== '' ? dirname($script) : dirname(__DIR__, 2) . '/public';
+    $path = $directory . DIRECTORY_SEPARATOR . 'assets' . DIRECTORY_SEPARATOR . $name;
+    $version = is_file($path) && is_readable($path) ? hash_file('sha256', $path) : false;
+    return 'assets/' . $name . (is_string($version) ? '?v=' . substr($version, 0, 16) : '');
+}
+
 function splitHtmlStart(
     array $site,
     string $title,
@@ -862,15 +874,16 @@ function splitHtmlStart(
         }
     }
     $navigationHtml = '<nav class="public-nav" aria-label="Hauptmenü">' . $navigation . '</nav>';
+    $headerActions = '';
     if (in_array($theme, ['heimatatlas', 'zahlenforum', 'werkportraet'], true)) {
         $mobileNavigation = $elements !== null && $elements['navigation'] !== []
             ? splitWebsiteNavigationHtml($elements['navigation'], $atlasSearch, 'mobile') : $navigation;
         // Separate native mobile disclosure avoids inaccessible CSS-only hidden navigation.
-        $navigationHtml = '<div class="atlas-desktop-menu">' . $navigationHtml . '</div>'
-            . '<details class="atlas-mobile-menu"><summary>Menü</summary><nav aria-label="Hauptmenü">'
+        $navigationHtml = '<div class="atlas-desktop-menu">' . $navigationHtml . '</div>';
+        $headerActions = '<details class="atlas-mobile-menu"><summary>Menü</summary><nav aria-label="Hauptmenü">'
              . $mobileNavigation . '</nav></details>';
         if ($atlasSearch) {
-            $navigationHtml .= '<details class="atlas-search-disclosure"><summary aria-label="Suche öffnen">'
+            $headerActions .= '<details class="atlas-search-disclosure"><summary aria-label="Suche öffnen">'
                 . '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>'
                 . '<span class="atlas-sr-only">Suche</span></summary>'
                 . '<form class="atlas-header-search" action="suche.php" method="get" role="search">'
@@ -879,6 +892,7 @@ function splitHtmlStart(
                 . '<button type="submit">Suchen</button></form></details>';
         }
     }
+    // Dynamic theme.php already sends no-store; only cacheable static assets need versioning.
     $themeStylesheet = $theme === null ? '' : '<link rel="stylesheet" href="theme.php'
         . ($preview === null ? '' : '?' . h($preview['query'])) . '">';
     $bodyClass = 'split-public' . ($theme === null ? '' : ' starter design-' . $theme);
@@ -901,13 +915,15 @@ function splitHtmlStart(
         . ($description !== null && trim($description) !== ''
             ? '<meta name="description" content="' . h($description) . '">' : '')
         . $seoHtml
-        . '<link rel="stylesheet" href="assets/public.css"><link rel="stylesheet" href="assets/style.css">'
-        . $themeStylesheet . ($preview === null ? '' : '<script src="assets/theme-preview.js" defer></script>')
-        . '<link rel="stylesheet" href="assets/reader-preferences.css"><script src="assets/reader-preferences.js" defer></script>'
+        . '<link rel="stylesheet" href="' . h(splitPublicAssetHref('public.css')) . '"><link rel="stylesheet" href="'
+        . h(splitPublicAssetHref('style.css')) . '">'
+        . $themeStylesheet . ($preview === null ? '' : '<script src="' . h(splitPublicAssetHref('theme-preview.js')) . '" defer></script>')
+        . '<link rel="stylesheet" href="' . h(splitPublicAssetHref('reader-preferences.css'))
+        . '"><script src="' . h(splitPublicAssetHref('reader-preferences.js')) . '" defer></script>'
         . '</head><body class="' . h($bodyClass) . '">'
         . '<a class="skip" href="#inhalt">Zum Inhalt springen</a>'
         . '<header class="header"><a class="brand" href="index.php">' . $logo . h($site['site_name']) . '</a>'
-        . $navigationHtml
+        . $navigationHtml . '<div class="public-header-actions">' . $headerActions
         . '<details class="reader-preferences reader-preferences--header" data-reader-preferences data-reader-site="'
         . h($site['site_id']) . '" data-reader-default-size="' . h($readerSize)
         . '" data-reader-default-contrast="' . h($readerContrast)
@@ -920,7 +936,7 @@ function splitHtmlStart(
         . '<option value="normal">Designstandard</option><option value="high">Hoher Kontrast</option></select></label>'
         . '<button type="button" data-reader-reset>Zurücksetzen</button>'
         . '<p class="reader-note">Ihre Auswahl bleibt nur in diesem Browser gespeichert; die Website-Gestaltung wird nicht geändert.</p>'
-        . '<p data-reader-status role="status" aria-live="polite"></p></div></details></header><main id="inhalt" class="starter-main">'
+        . '<p data-reader-status role="status" aria-live="polite"></p></div></details></div></header><main id="inhalt" class="starter-main">'
         . ($preview === null ? '' : '<p role="status">Theme-Vorschau · Nicht aktiviert. '
             . '<a href="admin-theme.php">Zur Theme-Verwaltung</a></p>'
             . '<noscript><p>Für die Navigation innerhalb der Vorschau ist JavaScript erforderlich.</p></noscript>');

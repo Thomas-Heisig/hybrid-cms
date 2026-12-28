@@ -56,3 +56,27 @@ html[data-reader-contrast="high"] body.split-public :is(.editorial-art-text,.edi
 .design-heimatatlas .header .reader-preferences--header>summary{width:2.6rem;height:2.6rem;padding:0}
 .design-heimatatlas .reader-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 @media(max-width:760px){.header .reader-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.header .reader-preferences--header>summary{padding:0;width:44px;height:44px}}
+/* Shared navigation actions remain together on narrow screens, even if the brand wraps. */
+.split-public .header .public-header-actions{display:flex;align-items:center;justify-content:flex-end;flex:0 0 auto;gap:.45rem;min-width:0;max-width:100%;margin-left:auto;position:relative}
+.split-public .header .public-header-actions:empty{display:none}
+.design-heimatatlas .header .public-header-actions{gap:clamp(.3rem,.8vw,.65rem)}
+.design-heimatatlas .header .atlas-desktop-menu{min-width:0;flex:1 1 32rem}
+.design-heimatatlas .header .atlas-desktop-menu .public-nav{display:flex;flex-flow:row wrap;gap:.25rem clamp(.35rem,.8vw,.9rem)}
+@media(max-width:1180px){
+  .design-heimatatlas .header .atlas-desktop-menu{display:none}
+  .design-heimatatlas .header .atlas-mobile-menu{display:block;position:relative}
+  .design-heimatatlas .header .atlas-mobile-menu>summary{cursor:pointer;min-height:44px;padding:.65rem;border:1px solid var(--pub-line-strong);border-radius:3px;list-style:none}
+  .design-heimatatlas .header .atlas-mobile-menu>summary::before{content:"☰ "}
+  .design-heimatatlas .header .atlas-mobile-menu>nav{display:grid;position:absolute;top:calc(100% + .45rem);right:0;z-index:25;min-width:13rem;max-width:calc(100vw - 2rem);background:var(--pub-surface);border:1px solid var(--pub-line);padding:.45rem;box-shadow:var(--pub-shadow);flex-wrap:nowrap}
+  .design-heimatatlas .header .atlas-mobile-menu>nav a,.design-heimatatlas .header .atlas-mobile-menu .website-nav-group summary{display:block;padding:.65rem;white-space:normal;overflow-wrap:anywhere}
+  body.starter.design-heimatatlas .header{flex-wrap:wrap}
+}
+@media(max-width:480px){
+  .design-heimatatlas .header .public-header-actions{gap:.3rem}
+  .design-heimatatlas .header .atlas-mobile-menu>summary{display:grid;place-items:center;min-width:44px;width:44px;height:44px;padding:0;font-size:0;line-height:1}
+  .design-heimatatlas .header .atlas-mobile-menu>summary::before{content:"☰";font-size:1.2rem}
+  .design-heimatatlas .header .atlas-mobile-menu>nav{right:auto;left:0;max-width:calc(100vw - 2rem)}
+}
+/* Mobile dropdowns align to the complete action cluster, not an individual icon. */
+.design-heimatatlas .header .public-header-actions .atlas-mobile-menu,.design-heimatatlas .header .public-header-actions .atlas-search-disclosure{position:static}
+.design-heimatatlas .header .public-header-actions .atlas-mobile-menu>nav,.design-heimatatlas .header .public-header-actions .atlas-search-disclosure[open] .atlas-header-search{left:auto;right:0}
