@@ -182,6 +182,16 @@ try {
         'csrf' => $loginToken, 'login_name' => 'reviewer', 'password' => 'overview-test-password',
     ]);
     overviewExpect(in_array('Location: admin-review.php', $headers, true), 'Prüfanmeldung führt nicht zur Prüfübersicht.');
+    $process = proc_open(['node', $project . '/tests/fixtures/content-list-browser.cjs', $base, $root],
+        [0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']], $browserPipes);
+    overviewExpect(is_resource($process), 'Responsive content-list browser failed to start.');
+    fclose($browserPipes[0]);
+    $browserOutput = stream_get_contents($browserPipes[1]);
+    $browserErrors = stream_get_contents($browserPipes[2]);
+    fclose($browserPipes[1]); fclose($browserPipes[2]);
+    $browserStatus = proc_close($process);
+    echo $browserOutput;
+    overviewExpect($browserStatus === 0, 'Responsive content-list regression: ' . $browserErrors);
     // Isolated aggregate counts for an old and a current day; no visitor records.
     $metricsDb=new PDO('sqlite:'.$state.DIRECTORY_SEPARATOR.'page-metrics.sqlite');
     $metricsDb->exec('CREATE TABLE page_hits(site_id TEXT,day TEXT,content_id TEXT,hits INTEGER,PRIMARY KEY(site_id,day,content_id)) WITHOUT ROWID; PRAGMA user_version=1');

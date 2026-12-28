@@ -103,7 +103,7 @@ jobs:
       - name: Build isolated split instance
         run: python3 tools/build-split-distribution.py "$RUNNER_TEMP/split-instance" --include-tests
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        if: matrix.suite == 'tablet-navigation.php'
+        if: matrix.suite == 'tablet-navigation.php' || matrix.suite == 'overview.php'
         with:
           node-version: '22'
       - name: HTTP and application integration fixture
