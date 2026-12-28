@@ -26,6 +26,16 @@ function splitCompatibilityManifest(): ?array {
             || !is_array($record['slots'] ?? null) || count($record['slots']) > 2000) throw new SplitRuntimeException('Ungueltige Vorlagenseite.');
         foreach ($record['slots'] as $token=>$type) if (!is_string($token) || !preg_match('/\As\d{4}\z/D',$token) || !in_array($type,['text','url'],true)) throw new SplitRuntimeException('Ungueltige Vorlagenfelder.');
     }
+    if (isset($doc['default_theme']) && (!is_string($doc['default_theme'])
+        || preg_match('/\A[a-z0-9][a-z0-9-]{0,63}\z/D',$doc['default_theme'])!==1
+        || !isset(splitThemeCatalog()[$doc['default_theme']]))) {
+        throw new SplitRuntimeException('Ungueltiges Kompatibilitaetstheme.');
+    }
+    if (isset($doc['theme_bridge']) && (!is_string($doc['theme_bridge'])
+        || !preg_match('/\A[a-z0-9][a-z0-9-]*\.css\z/D',$doc['theme_bridge'])
+        || !isset($doc['assets'][$doc['theme_bridge']]))) {
+        throw new SplitRuntimeException('Ungueltige Theme-Ressource.');
+    }
     $manifest = $doc;
     return $manifest;
 }
@@ -117,6 +127,174 @@ function splitCompatibilityRender(array $record,array $page): string {
     if(!is_string($output)||array_diff_key($values,$used)!==[])throw new SplitRuntimeException('Vorlagenfelder fehlen.');
     return $output;
 }
+/** The document is operator-pinned, with CMS values already escaped and URL-validated. */
+function splitCompatibilityDocument(string $html): DOMDocument {
+    $document=new DOMDocument('1.0','UTF-8');
+    $previous=libxml_use_internal_errors(true);
+    try{$ok=$document->loadHTML('<?xml encoding="UTF-8">'.$html,LIBXML_NONET|LIBXML_NOERROR|LIBXML_NOWARNING);}
+    finally{libxml_clear_errors();libxml_use_internal_errors($previous);}
+    if(!$ok)throw new SplitRuntimeException('Vorlagendokument ungueltig.');
+    foreach(iterator_to_array($document->childNodes) as $node)if($node->nodeType===XML_PI_NODE)$document->removeChild($node);
+    return $document;
+}
+function splitCompatibilityAppendHtml(DOMElement $target,string $html): void {
+    $fragment=splitCompatibilityDocument('<!doctype html><html><body><div id="compat-fragment">'.$html.'</div></body></html>');
+    $wrapper=$fragment->getElementById('compat-fragment');
+    if($wrapper===null)throw new SplitRuntimeException('Vorlagenfragment fehlt.');
+    foreach(iterator_to_array($wrapper->childNodes) as $node)$target->appendChild($target->ownerDocument->importNode($node,true));
+}
+function splitCompatibilityReplaceChildren(DOMElement $target,string $html): void {
+    while($target->firstChild!==null)$target->removeChild($target->firstChild);
+    splitCompatibilityAppendHtml($target,$html);
+}
+/** Only the exact registered local HTML routes receive the session-bound preview signature. */
+function splitCompatibilityPreviewLinks(DOMDocument $document,array $manifest,array $preview): void {
+    foreach($document->getElementsByTagName('a') as $link){
+        $href=$link->getAttribute('href');$parts=parse_url($href);
+        if(!is_array($parts)||isset($parts['scheme'],$parts['host'])||isset($parts['scheme'])||isset($parts['host'])
+            ||isset($parts['user'])||isset($parts['port'])||isset($parts['query']))continue;
+        if(!isset($manifest['pages'][$parts['path']??'']))continue;
+        $link->setAttribute('href',$parts['path'].'?'.$preview['query'].(isset($parts['fragment'])?'#'.$parts['fragment']:''));
+    }
+}
+function splitCompatibilityLegacyNavigation(DOMDocument $document,array $manifest): string {
+    $xpath=new DOMXPath($document);$html='';
+    foreach($xpath->query('//header//nav//a[@href]') as $link){
+        $href=$link->getAttribute('href');$parts=parse_url($href);
+        if(!is_array($parts)||isset($parts['scheme'])||isset($parts['host'])||isset($parts['user'])
+            ||isset($parts['port'])||isset($parts['query']))continue;
+        $path=$parts['path']??'';
+        if(!isset($manifest['pages'][$path])&&!isset($manifest['redirects'][$path]))continue;
+        $label=trim($link->textContent);if($label==='')continue;
+        $html.='<a href="'.h($href).'">'.h($label).'</a>';
+    }
+    return $html;
+}
+function splitCompatibilityLayout(DOMElement $main,?array $layout): void {
+    if($layout===null)return;
+    $type=$layout['type'];$main->setAttribute('data-content-layout',$type);
+    $main->setAttribute('data-compatibility-layout',$type);
+    $prefix='';$intro=trim((string)$layout['intro']);
+    if($intro!=='')$prefix.='<p class="lead compatibility-layout-intro">'.h($intro).'</p>';
+    $doc=$main->ownerDocument;$xp=new DOMXPath($doc);
+    if($type==='uebersicht'){
+        $items='';$i=0;
+        foreach($xp->query('.//h2|.//h3',$main) as $heading){
+            $label=trim($heading->textContent);if($label==='')continue;$id=$heading->getAttribute('id');
+            if($id===''){do{$id='compat-heading-'.(++$i);}while($doc->getElementById($id)!==null);$heading->setAttribute('id',$id);}
+            $items.='<li><a href="#'.h($id).'">'.h($label).'</a></li>';
+        }
+        if($items!=='')$prefix.='<nav class="contents-nav" aria-label="Inhaltsverzeichnis"><strong>Auf dieser Seite</strong><ol>'.$items.'</ol></nav>';
+    }
+    if($type==='bibliografie'){
+        // Keep the source article and its functional controls; build an additional searchable index of actual links.
+        $sources=[];
+        foreach($xp->query('.//a[@href]',$main) as $link){
+            $url=$link->getAttribute('href');$parts=parse_url($url);$label=trim($link->textContent);
+            if(!is_array($parts)||!in_array(strtolower((string)($parts['scheme']??'')),['http','https'],true)
+                ||empty($parts['host'])||isset($parts['user'])||isset($parts['pass'])||$label==='')continue;
+            $sources[$url]=$label;
+        }
+        if($sources!==[]){
+            asort($sources,SORT_NATURAL|SORT_FLAG_CASE);$groups=[];
+            foreach($sources as $url=>$label){$letter=mb_strtoupper(mb_substr($label,0,1,'UTF-8'),'UTF-8');$groups[$letter][$url]=$label;}
+            $index='';$entries='';
+            foreach($groups as $letter=>$links){
+                $id='compat-source-'.substr(hash('sha256',$letter),0,12);$index.='<li><a href="#'.$id.'">'.h($letter).'</a></li>';
+                $entries.='<section id="'.$id.'" data-bibliography-group><h3>'.h($letter).'</h3><ul>';
+                foreach($links as $url=>$label)$entries.='<li data-bibliography-entry><a href="'.h($url).'" rel="noreferrer">'.h($label).'</a></li>';
+                $entries.='</ul></section>';
+            }
+            $prefix.='<section class="content-bibliography" data-content-bibliography><h2>Literatur und Nachweise</h2><p>'.count($sources).' verlinkte Quellen</p>';
+            if($layout['search'])$prefix.='<div data-bibliography-controls hidden><label for="compat-bibliography-search">Bibliografie durchsuchen</label><input id="compat-bibliography-search" type="search" data-bibliography-search><button type="button" data-bibliography-reset>Filter zurücksetzen</button><p role="status" data-bibliography-status></p></div><script src="'.h(splitPublicAssetHref('content-layout.js')).'" defer></script>';
+            if($layout['letters'])$prefix.='<nav class="bibliography-index" aria-label="Alphabetisches Register"><ul>'.$index.'</ul></nav>';
+            $prefix.=$entries.'</section>';
+        }
+    }
+    if($prefix!==''){
+        $fragment=splitCompatibilityDocument('<!doctype html><html><body><div id="compat-fragment">'.$prefix.'</div></body></html>');
+        $wrapper=$fragment->getElementById('compat-fragment');$first=$main->firstChild;
+        foreach(iterator_to_array($wrapper->childNodes) as $node)$main->insertBefore($doc->importNode($node,true),$first);
+    }
+}
+/** Preserve the default pinned design. Other themes use the actual CMS shell and the same complete, trusted main content. */
+function splitCompatibilityRenderPage(array $site,array $record,array $page,?string $status=null,?array $preview=null): string {
+    require_once __DIR__.'/split-website-elements.php';
+    require_once __DIR__.'/split-content-layout.php';
+    $manifest=splitCompatibilityManifest();
+    $original=splitCompatibilityRender($record,$page);
+    if($manifest===null||!isset($manifest['default_theme'])){
+        // Existing operator manifests retain their exact historical behavior, without skipping preview authorization.
+        if($status===null&&$preview===null)return $original;
+        $document=splitCompatibilityDocument($original);
+        if($preview!==null)splitCompatibilityPreviewLinks($document,$manifest??['pages'=>[]],$preview);
+        if($status!==null){$body=$document->getElementsByTagName('body')->item(0);$notice=$document->createElement('p');$notice->setAttribute('role','status');$notice->appendChild($document->createTextNode($status));$body->insertBefore($notice,$body->firstChild);}
+        return (string)$document->saveHTML();
+    }
+    $theme=$preview['id']??splitThemeSelection()??$manifest['default_theme'];
+    $layout=isset($page['metadata_json'])?splitContentLayoutPublic($page['metadata_json']):($page['page_layout']??null);
+    $customLayout=$layout!==null&&($layout['type']!=='standard'||trim((string)$layout['intro'])!=='');
+    $elements=splitWebsiteElementsPublic();
+    $native=$theme!==$manifest['default_theme']||$customLayout;
+    $newContent=false;
+    $mapped=array_fill_keys(array_column($manifest['pages'],'content_id'),true);
+    foreach(splitPublishedPages() as $item)if(in_array($item['role_key'],['page','post','chapter','project'],true)&&!isset($mapped[$item['content_id']])){$newContent=true;break;}
+    if(!$native&&$elements===null&&!$newContent&&$status===null&&$preview===null)return $original;
+    $legacy=splitCompatibilityDocument($original);$legacyMain=$legacy->getElementsByTagName('main')->item(0);
+    $legacyBody=$legacy->getElementsByTagName('body')->item(0);
+    if(!$legacyMain instanceof DOMElement||!$legacyBody instanceof DOMElement)throw new SplitRuntimeException('Vorlagenhauptinhalt fehlt.');
+    if($native){
+        ob_start();
+        try {splitHtmlStart($site,$page['title'],description:$page['summary']??null,noindex:$preview!==null||$status!==null);splitHtmlEnd();$shell=(string)ob_get_contents();}
+        finally{ob_end_clean();}
+        $document=splitCompatibilityDocument($shell);$body=$document->getElementsByTagName('body')->item(0);$main=$document->getElementsByTagName('main')->item(0);
+        $head=$document->getElementsByTagName('head')->item(0);
+        $body->setAttribute('class',trim($body->getAttribute('class').' compatibility-presentation '.$legacyBody->getAttribute('class')));
+        foreach($manifest['pages'] as $name=>$candidate)if($candidate['content_id']===$record['content_id']){$body->setAttribute('data-legacy-path',$name);break;}
+        $main->setAttribute('class',trim($main->getAttribute('class').' compatibility-main '.$legacyMain->getAttribute('class')));
+        foreach(iterator_to_array($legacyMain->childNodes) as $node)$main->appendChild($document->importNode($node,true));
+        // Retain original CSS for functional grid, table and calculator geometry; the selected theme and pinned bridge follow it.
+        $firstStyle=(new DOMXPath($document))->query('//head/link[@rel="stylesheet"]')->item(0);
+        foreach($legacy->getElementsByTagName('link') as $link){
+            $href=$link->getAttribute('href');$rel=$link->getAttribute('rel');
+            if(!isset($manifest['assets'][$href])||!in_array($rel,['stylesheet','icon'],true))continue;
+            if($rel==='icon'&&(new DOMXPath($document))->query('//head/link[@rel="icon"]')->length>0)continue;
+            $head->insertBefore($document->importNode($link,true),$firstStyle);
+        }
+        $link=$document->createElement('link');$link->setAttribute('rel','stylesheet');$link->setAttribute('href',splitPublicAssetHref('compatibility-theme.css'));$head->appendChild($link);
+        if(isset($manifest['theme_bridge'])){$link=$document->createElement('link');$link->setAttribute('rel','stylesheet');$link->setAttribute('href',$manifest['theme_bridge']);$head->appendChild($link);}
+        foreach($legacy->getElementsByTagName('script') as $script){
+            $src=$script->getAttribute('src');if(!isset($manifest['assets'][$src])||!str_ends_with($src,'.js'))continue;
+            $copy=$document->createElement('script');$copy->setAttribute('src',$src);$copy->setAttribute('defer','defer');$body->appendChild($copy);
+        }
+        $xp=new DOMXPath($document);
+        if($elements===null||$elements['navigation']===[]){
+            $nav=splitCompatibilityLegacyNavigation($legacy,$manifest);
+            if($nav!=='')foreach($xp->query('//header//nav') as $target)splitCompatibilityReplaceChildren($target,$nav);
+        }
+        $footer=$document->getElementsByTagName('footer')->item(0);
+        if(($elements===null||$elements['footer_links']===[])&&$footer instanceof DOMElement){
+            $legacyFooter=$legacy->getElementsByTagName('footer')->item(0);
+            if($legacyFooter instanceof DOMElement)foreach(iterator_to_array($legacyFooter->childNodes) as $node)$footer->appendChild($document->importNode($node,true));
+        }
+        $top=$document->createElement('span');$top->setAttribute('id','seitenanfang');$top->setAttribute('aria-hidden','true');$body->insertBefore($top,$body->firstChild);
+        if($customLayout)splitCompatibilityLayout($main,$layout);
+    }else{
+        $document=$legacy;$body=$legacyBody;$main=$legacyMain;
+        if($elements!==null&&$elements['navigation']!==[]){
+            $target=(new DOMXPath($document))->query('//header//nav')->item(0);
+            if($target instanceof DOMElement)splitCompatibilityReplaceChildren($target,splitWebsiteNavigationHtml($elements['navigation'],false,''));
+        }
+        if($elements!==null&&$elements['footer_links']!==[]){
+            $target=(new DOMXPath($document))->query('//footer//nav')->item(0);
+            if($target instanceof DOMElement){$links='';foreach($elements['footer_links'] as $entry)$links.='<a href="'.h($entry['href']).'">'.h($entry['label']).'</a>';splitCompatibilityReplaceChildren($target,$links);}
+        }
+    }
+    if($newContent){$footer=$document->getElementsByTagName('footer')->item(0);if($footer instanceof DOMElement)splitCompatibilityAppendHtml($footer,'<a href="index.php?ansicht=alle">Weitere Seiten und Beiträge</a>');}
+    if($preview!==null)splitCompatibilityPreviewLinks($document,$manifest,$preview);
+    if($status!==null||($preview!==null&&!$native)){$notice=$document->createElement('p');$notice->setAttribute('role','status');$notice->appendChild($document->createTextNode($status??'Theme-Vorschau · Nicht aktiviert.'));$body->insertBefore($notice,$main);}
+    return (string)$document->saveHTML();
+}
 function splitCompatibilityHandle(array $site,string $path): bool {
     $manifest=splitCompatibilityManifest();if($manifest===null)return false;
     $name=ltrim($path,'/');
@@ -164,5 +342,5 @@ function splitCompatibilityHandle(array $site,string $path): bool {
     if($record===null)return false;
     if($page===null){$pages=splitPublishedPages(contentIds:[$record['content_id']]);$page=$pages[0]??null;}
     if(!is_array($page)){splitSecurityHeaders();http_response_code(404);echo 'Diese Seite ist nicht veroeffentlicht.';return true;}
-    $html=splitCompatibilityRender($record,$page);splitSecurityHeaders();if(($_SERVER['REQUEST_METHOD']??'GET')!=='HEAD')echo $html;return true;
+    splitSecurityHeaders();$preview=splitThemePreview();$html=splitCompatibilityRenderPage($site,$record,$page,preview:$preview);if(($_SERVER['REQUEST_METHOD']??'GET')!=='HEAD')echo $html;return true;
 }
