@@ -1377,3 +1377,9 @@ html[data-media-dialog="available"] .cms-media-items [data-media-details] { disp
 .cms-content-table td:last-child { min-width: 12rem; }
 .cms-content-table td:last-child a { white-space: nowrap; }
 .cms-content-table td:last-child button { white-space: normal; overflow-wrap: normal; word-break: normal; }
+
+.cms-main form:has(.cms-content-table-scroll) { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.cms-main form:has(.cms-content-table-scroll) > * { min-width: 0; max-width: 100%; }
+@media (max-width: 900px) {
+  .cms-shell:has(.cms-content-table-scroll) { grid-template-columns: minmax(0, 1fr); }
+}
