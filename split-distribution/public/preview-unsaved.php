@@ -53,6 +53,15 @@ try {
         }
         $format = $selectedFormat;
     }
+    require_once dirname(__DIR__) . '/core/app/split-compatibility-presentation.php';
+    $compatibilityRecord=splitCompatibilityRecord($contentId);
+    if($compatibilityRecord!==null && ($_POST['release_check'] ?? null) !== '1'){
+        try {
+            $html=splitCompatibilityRender($compatibilityRecord,['title'=>$title,'summary'=>$summary,'body_json'=>json_encode($body,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)]);
+            echo preg_replace('/(<body\b[^>]*>)/i','$1<p role="status">Geschützte Vorschau der aktuellen Eingaben. Nicht gespeichert.</p>',$html,1);
+        } catch (InvalidArgumentException|JsonException $error){http_response_code(400);echo h($error->getMessage());}
+        exit;
+    }
     if (($_POST['release_check'] ?? null) === '1') {
         require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'app'
             . DIRECTORY_SEPARATOR . 'split-release-check.php';

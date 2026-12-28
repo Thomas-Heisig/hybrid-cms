@@ -72,6 +72,7 @@ jobs:
           php tests/split-branding.php
           php tests/split-design-history.php
           php tests/content-templates.php
+          php tests/compatibility-presentation.php
           php tests/split-content-blocks.php
           php tests/media-captions.php
           php tests/dashboard-metrics.php

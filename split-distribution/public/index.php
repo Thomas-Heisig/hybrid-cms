@@ -38,6 +38,8 @@ try {
         exit('Ungültige Adresse.');
     }
     $localPath = '/' . ltrim(substr($path, strlen($mount)), '/');
+    require_once dirname(__DIR__) . '/core/app/split-compatibility-presentation.php';
+    if (splitCompatibilityHandle($site, $localPath)) return;
     $unmatchedPath = !in_array($localPath, ['/', '/index.php'], true);
     if ($unmatchedPath) {
         $query = parse_url($uri, PHP_URL_QUERY);
