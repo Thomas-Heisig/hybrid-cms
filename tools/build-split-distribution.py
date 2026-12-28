@@ -24,7 +24,7 @@ def destination(source: str, include_tests: bool) -> str:
         return source.removeprefix("split-distribution/")
     if re.fullmatch(r"split-distribution/tools/(?:build-media-catalog\.php|start-local\.ps1|scheduled-instance-backup\.ps1)", source):
         return source.removeprefix("split-distribution/")
-    if include_tests and re.fullmatch(r"split-distribution/tests/(?:[A-Za-z0-9._-]+\.(?:php|js|cjs|ps1|py)|fixtures/[A-Za-z0-9._-]+\.(?:php|mp3|mp4)|fixtures/theme-(?:settings-layout|card-preview-browser|design-tokens|custom-css)\.cjs)", source):
+    if include_tests and re.fullmatch(r"split-distribution/tests/(?:[A-Za-z0-9._-]+\.(?:php|js|cjs|ps1|py)|fixtures/[A-Za-z0-9._-]+\.(?:php|mp3|mp4)|fixtures/theme-(?:settings-layout|card-preview-browser|design-tokens|custom-css)\.cjs|fixtures/heimatatlas-home-cards\.cjs)", source):
         return source.removeprefix("split-distribution/")
     raise ValueError(f"Unzulässiger Distributionspfad: {source}")
 

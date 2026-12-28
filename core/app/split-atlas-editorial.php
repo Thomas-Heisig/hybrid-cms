@@ -131,7 +131,8 @@ function splitAtlasAttachmentGroups(array $attachments, bool $atlas = true, stri
             'video/mp4' => 'Video',
             default => 'PDF-Dokument',
         };
-        $player = '<figure class="atlas-media-player"><figcaption><span class="atlas-media-kind">' . $typeLabel
+        $player = '<figure class="atlas-media-player' . ($attachment['mime_type'] === 'audio/mpeg' ? ' atlas-media-player--audio' : '')
+            . '"><figcaption><span class="atlas-media-kind">' . $typeLabel
             . '</span><strong>' . h($title) . '</strong></figcaption>';
         if ($attachment['mime_type'] === 'audio/mpeg') {
             $player .= '<audio controls preload="none" aria-label="' . h('Audio: ' . $title)
