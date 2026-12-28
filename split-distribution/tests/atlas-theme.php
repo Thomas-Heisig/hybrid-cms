@@ -245,7 +245,7 @@ try {
     $db = null;
     atlasJson($config . '/theme-selection.json', ['schema_version'=>3,'site_id'=>'atlas-test','theme_id'=>'heimatatlas']);
     atlasJson($config . '/theme-settings.json', ['schema_version'=>1,'site_id'=>'atlas-test','themes'=>[
-        'heimatatlas' => ['hero_image'=>'siteasset:test-hero.png','logo'=>'siteasset:test-hero.png']]]);
+        'heimatatlas' => ['hero_image'=>'siteasset:test-hero.png','logo'=>'siteasset:test-hero.png','placeholder_1'=>'siteasset:test-hero.png']]]);
     file_put_contents($root . '/content-data/site-assets/test-hero.png',
         base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0yQAAAAASUVORK5CYII=', true));
     $elements = splitWebsiteElementsDefaults();
@@ -322,13 +322,13 @@ try {
         && str_contains($home,'Erinnerungen') && !str_contains($home,'Privates Ziel')
         && !str_contains($home,'Nicht veröffentlichtes Geheimnis'), 'Startseite, Menü oder Sichtbarkeitsgrenze fehlerhaft.');
     atlasJson($config . '/theme-settings.json', ['schema_version'=>1,'site_id'=>'atlas-test','themes'=>[
-        'heimatatlas' => ['hero_image'=>'siteasset:test-hero.png','logo'=>'siteasset:test-hero.png',
+        'heimatatlas' => ['hero_image'=>'siteasset:test-hero.png','logo'=>'siteasset:test-hero.png','placeholder_1'=>'siteasset:test-hero.png',
             'timeline_anchors'=>'item-1,item-2,item-3','discover_slot_1'=>'sources','image_tone'=>'original']]]);
     $anchored = atlasRequest($base . 'index.php');
     atlasExpect(preg_match('~<ul class="atlas-grid atlas-discover-grid">(.*?)</ul>~s', $anchored, $customDiscover) === 1
         && str_contains(substr($customDiscover[1], 0, (int) strpos($customDiscover[1], '</article>')), 'ansicht=quellen')
         && str_contains(atlasRequest($base . 'theme.php'), '--atlas-image-tone: none')
-        && str_contains(atlasRequest($base . 'theme.php'), 'assets/atlas-cover-drawing.svg#drawing'),
+        && str_contains(atlasRequest($base . 'theme.php'), 'assets/atlas-cover-drawing.svg?v=2#drawing'),
         'Konfigurierbare Einstiege und deaktivierbarer Bildfilter erwartet.');
     atlasExpect(preg_match('~<div class="atlas-timeline"[^>]*>(.*?)</div>~s', $anchored, $timeline) === 1
         && preg_match('~seite=item-1(?:&amp;|")~', $timeline[1]) === 1
@@ -543,6 +543,8 @@ try {
     atlasRequest($base . 'index.php?ansicht=alle&typ=unbekannt', 400);
     atlasRequest($base . 'index.php?ansicht=alle&typ%5B%5D=post', 400);
     $detail = atlasRequest($base . 'index.php?seite=item-1');
+    atlasExpect(str_contains($detail, 'class="atlas-placeholder-art"') && str_contains($detail, 'theme-asset.php?name=test-hero.png')
+        && str_contains($detail, 'kein historisches Bild hinterlegt'), 'Configured authentic-style placeholder must be used but not presented as a historical image.');
     atlasExpect(str_contains($detail,'Startseite</a> / <a href="index.php?ansicht=chronik">Zeitreise</a>')
         && str_contains($detail,'um 860') && str_contains($detail,'Ungefähre Datierung'), 'Detailansicht und Breadcrumb fehlerhaft.');
     atlasExpect(str_contains(atlasRequest($base . 'theme.php'),'--atlas-hero-image: url("theme-asset.php?name=test-hero.png")'),

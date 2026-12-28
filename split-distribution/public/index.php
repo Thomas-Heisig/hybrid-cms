@@ -320,7 +320,8 @@ try {
                     unset($inlineItem);
                 }
             } else {
-                echo '<figure class="atlas-reading-placeholder"><div aria-hidden="true">▧</div><figcaption>Kein freigegebenes Titelbild hinterlegt</figcaption></figure>';
+                $readingCover = '<div class="atlas-reading-cover atlas-reading-placeholder" id="atlas-title-image">'
+                    . splitAtlasCardPlaceholder(null, $page['slug']) . '</div>';
             }
             echo splitAtlasArticleTimeline($page, $pages);
         }
@@ -884,9 +885,36 @@ function splitAtlasHeroCredit(string $value, array $pages): string
     return '';
 }
 
-function splitAtlasCardPlaceholder(?string $href = null): string
+/** Configured site placeholder artwork is decorative, never a historical source.
+ * Choose a stable variation for each URL/content key, not an unrelated photo. */
+function splitAtlasPlaceholderArt(?string $key = null): ?string
 {
-    $art = '<svg viewBox="0 0 160 85" aria-hidden="true" focusable="false">'
+    static $urls = null;
+    if ($urls === null) {
+        $urls = [];
+        $settings = splitThemeEffectiveSettings('heimatatlas');
+        foreach (['placeholder_1', 'placeholder_2', 'placeholder_3'] as $name) {
+            $value = $settings[$name] ?? '';
+            if (is_string($value) && (str_starts_with($value, 'asset:') || str_starts_with($value, 'siteasset:'))) {
+                $url = splitThemeAssetUrl($value);
+                if ($url !== null) $urls[] = $url;
+            }
+        }
+        $urls = array_values(array_unique($urls));
+    }
+    if ($urls === []) return null;
+    $index = hexdec(substr(hash('sha256', $key ?? 'atlas-placeholder'), 0, 6)) % count($urls);
+    return '<img class="atlas-placeholder-art" src="' . h($urls[$index]) . '" alt="" loading="lazy" decoding="async">';
+}
+
+function splitAtlasCardPlaceholder(?string $href = null, ?string $key = null): string
+{
+    if ($key === null && $href !== null) {
+        $query = parse_url(html_entity_decode($href, ENT_QUOTES, 'UTF-8'), PHP_URL_QUERY);
+        parse_str(is_string($query) ? $query : '', $params);
+        $key = is_string($params['seite'] ?? null) ? $params['seite'] : $href;
+    }
+    $art = splitAtlasPlaceholderArt($key) ?? '<svg viewBox="0 0 160 85" aria-hidden="true" focusable="false">'
         . '<path d="M8 67Q29 50 52 66T92 65T152 67M12 72h136" fill="none" stroke="currentColor" stroke-width="1.4"/>'
         . '<path d="M29 61V38l19-15 19 15v23M38 61V47h10v14M93 61V33h19v28M89 33l14-20 13 20M100 48h7v13" '
         . 'fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>'

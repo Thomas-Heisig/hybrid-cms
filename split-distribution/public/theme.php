@@ -100,7 +100,7 @@ try {
         $coverFilter = match ($settings['cover_art'] ?? 'drawing') {
             'original' => 'none',
             'toned' => $tone,
-            default => 'url("assets/atlas-cover-drawing.svg#drawing")',
+            default => 'url("assets/atlas-cover-drawing.svg?v=2#drawing")',
         };
         echo 'body.starter.design-heimatatlas { --atlas-cover-filter: ' . $coverFilter . "; }\n";
         $pages = null;

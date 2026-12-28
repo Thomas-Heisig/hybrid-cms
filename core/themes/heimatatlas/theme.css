@@ -1160,3 +1160,10 @@ html[data-reader-contrast="high"] .design-heimatatlas .atlas-cover-motif {filter
 
 .design-heimatatlas .atlas-ai-symbol {font-family:system-ui,sans-serif;font-size:.95em;color:var(--pub-primary);white-space:nowrap;vertical-align:baseline;}
 .design-heimatatlas .atlas-credit-author {min-width:0;overflow-wrap:anywhere;}
+
+/* Reuse the theme's configured paper-and-ink placeholders, at the same scale as real cover motifs. */
+.design-heimatatlas .atlas-card-placeholder .atlas-placeholder-art {display:block;width:100%;height:auto;max-height:12rem;object-fit:contain;filter:none;}
+.design-heimatatlas .atlas-reading-cover.atlas-reading-placeholder {border:0;background:transparent;padding:0;}
+.design-heimatatlas .atlas-reading-cover .atlas-card-placeholder {padding:0;border:0;background:transparent;}
+.design-heimatatlas .atlas-reading-cover .atlas-card-placeholder .atlas-placeholder-art {max-height:clamp(10rem,25vh,16rem);}
+.design-heimatatlas .atlas-reading-cover .atlas-card-placeholder figcaption {max-width:none;padding:.25rem;font:.73rem/1.35 system-ui,sans-serif;}
