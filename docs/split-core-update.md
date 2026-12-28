@@ -47,8 +47,7 @@ Den zum geprüften Bundle angezeigten Fingerprint verwenden:
 python tools/split-core-update.py activate /PFAD/ZUR/SPLIT-INSTANZ --bundle /PRIVAT/NEUES-UPDATE-VERZEICHNIS --expected-plan FINGERPRINT --confirm-stopped
 ```
 
-Die geänderten neutralen Dateien werden einzeln atomar aktiviert; das
-Release-Manifest mit dem neuen Core-Commit folgt zuletzt. Alte Dateien bleiben im
+Die geänderten neutralen Dateien werden einzeln atomar aktiviert. Bei Installationen mit `split-program-manifest.json` folgen zuerst die streng erlaubten neutralen Werkzeuge und Programmdateien, dann das exakt neu erzeugte Programmanifest und zuletzt das Release-Manifest mit dem neuen Core-Commit. Alte Dateien bleiben im
 Bundle für die Rücknahme. Bei einem Schreibfehler wird die tatsächliche Dateilage
 geprüft und automatisch der frühere Programmstand wiederhergestellt, soweit kein
 externer Konflikt vorliegt. Ein unterbrochener Prozess lässt einen privaten
@@ -67,10 +66,7 @@ Programmdateien und den alten Commit-Pin zurück. Abweichungen außerhalb des
 Plans werden nie überschrieben. Andere Bundles und weitere Core-Updates bleiben
 getrennt. `content-data`, Standort-Designs, `private/config`, Datenbanken,
 Upload-Bestand und `contentDataVersion` werden nicht verändert. Nur eine private
-Updater-Sperrdatei wird in `private/state` angelegt. Das bei einer Erstinstallation
-erstellte `split-program-manifest.json` ist ein historischer Materialisierungsbeleg;
-die aktuelle Identität wird aus `release-manifest.json` und den Git-Objekten
-verifiziert.
+Updater-Sperrdatei wird in `private/state` angelegt. Ist das bei einer Erstinstallation erstellte `split-program-manifest.json` vorhanden, wird sein vollständiger Pin mit den öffentlichen Git-Objekten verglichen und bei Update oder Rücknahme synchron zum Release-Manifest geschrieben. Ein durch den früheren Updater zurückgelassener älterer, aber exakt verifizierbarer Pin wird nur repariert, wenn die tatsächlich vorhandenen neutralen Werkzeuge ebenfalls einem der beiden gültigen Pins entsprechen. Unbekannte oder veränderte Dateien blockieren. Ausschließlich die im Distributionsbuilder fest erlaubten neutralen Werkzeuge unter `tools/` werden in diesem Fall verwaltet; projektspezifische Werkzeuge bleiben unberührt. Ältere Instanzen ohne dieses zusätzliche Manifest behalten ihren begrenzten Core/Public-Updatepfad und erhalten keine ungeprüfte Werkzeugübernahme.
 
 Dieser CLI-Pfad aktiviert **kein** Hosting-Deployment und keinen Browser-Worker.
 Er bietet die überprüfbare Grundlage für einen späteren Klick-Update-Auftrag mit
@@ -88,6 +84,6 @@ Der Test erstellt nur synthetische Git-Objekte und eine temporäre Split-Instanz
 vorhandene Projekte bleiben unberührt. Er prüft Fingerprints, lokale
 Abweichungen, manipulierte Staging-Dateien, Hinzufügen/Entfernen neutraler Dateien,
 Rollback, unterbrochene Aktivierung, automatisches Recovery, Adapterkonflikte,
-Schemaänderung und unveränderte Standort-/Datenbankhashes.
+Schemaänderung, unveränderte Standort-/Datenbankhashes, exakte Programmanifest- und Werkzeugupdates einschließlich Stale-Pin-Reparatur sowie unveränderte projektspezifische Werkzeuge.
 
 Fuer geplante, rein lesende Pruefung mehrerer getrennter Installationen siehe [Multi-Site-Monitor und Ausrollabnahme](split-core-monitor.md).

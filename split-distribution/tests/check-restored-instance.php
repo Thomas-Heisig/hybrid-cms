@@ -205,6 +205,7 @@ try {
         'enabled' => 1, 'disabled' => 1, 'manifests_checked' => false,
     ] && $result['calculators'] === [
         'enabled' => false, 'draft' => 1, 'published' => 1, 'withdrawn' => 1,
+        'audited_registered'=>0,'audited_public'=>0,'audited_hidden'=>0,
     ] && $before === [hash_file('sha256', $pluginPath), hash_file('sha256', $calculatorPath)],
         'Plugin- oder Rechnerzustand wurde verändert oder falsch eingeordnet: ' . $error);
     $plugins['plugins'][0]['manifest_sha256'] = 'ungueltig';
@@ -217,7 +218,27 @@ try {
     [$code] = restoreTestCommand($args);
     restoreTestExpect($code !== 0, 'Ein ungültiger Rechnerstatus wurde akzeptiert.');
     unlink($calculatorPath);
+    // A preserved operator-pinned calculator is a separate verified public tool, not a generic formula.
+    $toolName='fixture-tool.js';$toolScript='/* reviewed fixture */';
+    $toolTemplate='<!doctype html><html><head><title>{{HCMS_TITLE}}</title></head><body><main><section id="calc"><form><input id="value"></form></section></main><script src="fixture-tool.js" defer></script></body></html>';
+    mkdir($restored.'/content-data/site-resources/templates',0700,true);mkdir($restored.'/content-data/site-resources/assets',0700,true);
+    file_put_contents($restored.'/content-data/site-resources/templates/page.html',$toolTemplate);file_put_contents($restored.'/content-data/site-resources/assets/'.$toolName,$toolScript);
+    $tool=['title'=>'Fixture tool','description'=>'Reviewed fixture','kind'=>'calculator','page'=>'index.html','anchor'=>'calc','scripts'=>[$toolName]];
+    $presentationPath=$restored.'/private/config/trusted-presentation.json';
+    file_put_contents($presentationPath,json_encode(['schema'=>1,'site_id'=>'restore-test','pages'=>['index.html'=>['file'=>'templates/page.html','sha256'=>hash('sha256',$toolTemplate),'content_id'=>$itemId,'slots'=>[]]],'assets'=>[$toolName=>['file'=>'assets/'.$toolName,'sha256'=>hash('sha256',$toolScript)]],'audited_tools'=>['fixture-visible'=>$tool,'fixture-hidden'=>$tool]],JSON_THROW_ON_ERROR));
+    $toolSettings=$siteConfig.'/audited-calculators.json';file_put_contents($toolSettings,json_encode(['schema_version'=>1,'site_id'=>'restore-test','hidden'=>['fixture-hidden']],JSON_THROW_ON_ERROR));
+    $db=new PDO('sqlite:'.$content);$versionId=str_repeat('9',32);$stamp='2020-01-01T00:00:00Z';
+    $db->prepare('INSERT INTO content_versions (site_id,version_id,content_id,version_no,role_key,template_key,title,slug,language,body_format,body_json,metadata_json,lifecycle,schema_version,created_by,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')->execute(['restore-test',$versionId,$itemId,1,'page','default','Fixture tool','fixture-tool','de','plain','"{}"','{}','published',1,str_repeat('8',32),$stamp]);
+    $db->prepare('INSERT INTO content_publications (site_id,content_id,version_id,published_at,route) VALUES (?,?,?,?,?)')->execute(['restore-test',$itemId,$versionId,$stamp,'/fixture-tool']);$db=null;
+    $toolBefore=[hash_file('sha256',$content),hash_file('sha256',$presentationPath),hash_file('sha256',$toolSettings)];
+    [$code,$stdout,$error]=restoreTestCommand($args);restoreTestExpect($code===0, $error);$toolResult=json_decode($stdout,true,16,JSON_THROW_ON_ERROR);
+    restoreTestExpect($code===0&&$toolResult['calculators']['audited_registered']===2&&$toolResult['calculators']['audited_public']===1&&$toolResult['calculators']['audited_hidden']===1,'Geprüfte Werkzeuge fehlen in Wiederherstellungsprüfung: '.$error);
+    restoreTestExpect($toolBefore===[hash_file('sha256',$content),hash_file('sha256',$presentationPath),hash_file('sha256',$toolSettings)],'Werkzeugprüfung verändert wiederhergestellte Daten.');
+    file_put_contents($restored.'/content-data/site-resources/assets/'.$toolName,'tampered');[$code]=restoreTestCommand($args);restoreTestExpect($code!==0,'Beschädigtes Werkzeugskript bei Wiederherstellung akzeptiert.');
+    unlink($presentationPath);unlink($toolSettings);
     $db = new PDO('sqlite:' . $content, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+    $db->exec('DELETE FROM content_publications');
+    $db->exec('DELETE FROM content_versions');
     $db->exec('DELETE FROM content_items');
     $db->exec('DELETE FROM media_assets');
     $db = null;
