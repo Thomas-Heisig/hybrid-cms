@@ -1299,3 +1299,15 @@ html[data-media-dialog="available"] .cms-media-items [data-media-details] { disp
   .workflow-stats,
   .proposal-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+
+/* Small editor thumbnails do not enlarge list rows or crop historical photos. */
+.cms-content-thumb { position: relative; display: inline-flex; flex: 0 0 5rem; width: 5rem; height: 3.5rem; vertical-align: middle; margin: .15rem .65rem .15rem 0; overflow: hidden; border: 1px solid #d5dadf; border-radius: .35rem; background: #f0f2f4; }
+.cms-content-thumb > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cms-content-thumb-generic { display: grid; place-items: center; color: #64748b; }
+.cms-content-thumb-generic svg { width: 1.65rem; height: 1.65rem; }
+.cms-content-thumb img { display: block; object-fit: contain; background: #f0f2f4; }
+.cms-content-thumb img[hidden] { display: none; }
+.cms-content-thumb-cover { z-index: 1; }
+.cms-content-title-with-thumb { display: flex; align-items: center; gap: .25rem; }
+.cms-content-title-with-thumb h3 { margin: 0; min-width: 0; }

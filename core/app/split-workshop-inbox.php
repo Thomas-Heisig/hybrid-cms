@@ -179,6 +179,64 @@ function splitWorkshopSubmissionPolicy(array $input, string $rights, int $now): 
     ];
 }
 
+/** GPS coordinates are private intake metadata, never a public map position. */
+function splitWorkshopCoordinate(mixed $value, float $limit): ?float
+{
+    if ((!is_string($value) && !is_int($value) && !is_float($value)) || !is_numeric($value)) {
+        return null;
+    }
+    $number = (float) $value;
+    return is_finite($number) && abs($number) <= $limit ? round($number, 7) : null;
+}
+
+function splitWorkshopExifCoordinate(mixed $values, mixed $ref, string $positive, string $negative, float $limit): ?float
+{
+    if (!is_array($values) || count($values) !== 3 || !in_array($ref, [$positive, $negative], true)) {
+        return null;
+    }
+    $parts = [];
+    foreach (array_values($values) as $value) {
+        if (!is_string($value) || preg_match('/\A(\d{1,12})(?:\/(\d{1,12}))?\z/D', $value, $match) !== 1) {
+            return null;
+        }
+        $denominator = (float) ($match[2] ?? 1);
+        if ($denominator <= 0) {
+            return null;
+        }
+        $parts[] = (float) $match[1] / $denominator;
+    }
+    if ($parts[1] >= 60 || $parts[2] >= 60) {
+        return null;
+    }
+    $number = $parts[0] + $parts[1] / 60 + $parts[2] / 3600;
+    return splitWorkshopCoordinate($ref === $negative ? -$number : $number, $limit);
+}
+
+function splitWorkshopPhotoLocation(array $input, ?array $file, int $now): ?array
+{
+    if (($input['location_consent'] ?? null) !== '1') {
+        return null;
+    }
+    $location = ['version' => 1, 'accepted_at' => gmdate('Y-m-d\TH:i:s\Z', $now)];
+    $latitude = splitWorkshopCoordinate($input['latitude'] ?? null, 90);
+    $longitude = splitWorkshopCoordinate($input['longitude'] ?? null, 180);
+    $accuracy = splitWorkshopCoordinate($input['accuracy'] ?? null, 10000000);
+    if ($latitude !== null && $longitude !== null) {
+        $location['browser'] = ['latitude' => $latitude, 'longitude' => $longitude,
+            'accuracy_m' => $accuracy !== null && $accuracy >= 0 ? $accuracy : null];
+    }
+    // EXIF support varies by PHP installation. Never reject a valid photo simply because GPS is unavailable.
+    if (($file['mime'] ?? null) === 'image/jpeg' && function_exists('exif_read_data')) {
+        $exif = @exif_read_data($file['path'], 'GPS', true, false);
+        $gps = is_array($exif) ? ($exif['GPS'] ?? []) : [];
+        $lat = splitWorkshopExifCoordinate($gps['GPSLatitude'] ?? null, $gps['GPSLatitudeRef'] ?? null, 'N', 'S', 90);
+        $lon = splitWorkshopExifCoordinate($gps['GPSLongitude'] ?? null, $gps['GPSLongitudeRef'] ?? null, 'E', 'W', 180);
+        if ($lat !== null && $lon !== null) {
+            $location['exif'] = ['latitude' => $lat, 'longitude' => $lon];
+        }
+    }
+    return $location;
+}
 function splitWorkshopSubmit(PDO $database, string $siteId, string $taskId, array $input, mixed $upload, int $now): void
 {
     if ($siteId !== splitSiteConfig()['site_id'] || !splitWorkshopKey($taskId) || $now < 0
@@ -196,6 +254,7 @@ function splitWorkshopSubmit(PDO $database, string $siteId, string $taskId, arra
     }
     $submissionPolicy = splitWorkshopSubmissionPolicy($input, $rights, $now);
     $file = splitWorkshopAttachment($upload);
+    $photoLocation = splitWorkshopPhotoLocation($input, $file, $now);
     if (($message === '' && $file === null) || ($file !== null && $source === '')) {
         throw new InvalidArgumentException('Bitte einen Hinweis oder eine Datei mit Herkunftsangabe übermitteln.');
     }
@@ -242,7 +301,7 @@ function splitWorkshopSubmit(PDO $database, string $siteId, string $taskId, arra
                 . 'VALUES (:site, :id, :task, :task_json, :received, :name, :email, :message, :source, :rights, 0, :file_name, :file_mime, :file_size, :file_checksum)'
             )->execute([
                 'site' => $siteId, 'id' => $id, 'task' => $taskId,
-                'task_json' => json_encode(array_merge($catalog['tasks'][$taskId], ['submission_policy' => $submissionPolicy]), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+                'task_json' => json_encode(array_merge($catalog['tasks'][$taskId], ['submission_policy' => $submissionPolicy, 'photo_location' => $photoLocation]), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
                 'received' => gmdate('Y-m-d\TH:i:s\Z', $now), 'name' => $name, 'email' => $email,
                 'message' => $message, 'source' => $source, 'rights' => $rights,
                 'file_name' => $file['name'] ?? null, 'file_mime' => $file['mime'] ?? null,

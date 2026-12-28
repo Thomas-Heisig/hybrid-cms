@@ -605,6 +605,8 @@ try {
         exit(h($exception->getMessage()));
     }
     $items = $listing['items'];
+    $coverUrls = splitOverviewCoverUrls($database, $site, array_merge($items, $historyVersions));
+    $themePlaceholder = splitOverviewThemePlaceholder($database, $site);
     $mergeReviewQuery = $database->prepare(
         'SELECT d.content_id, v.title FROM content_working_drafts d '
         . 'JOIN content_items i ON i.site_id = d.site_id AND i.content_id = d.content_id '
@@ -711,9 +713,11 @@ try {
         foreach ($historyVersions as $version) {
             $versionMetadata = json_decode($version['metadata_json'], true, 64, JSON_THROW_ON_ERROR);
             $legacySource = is_array($versionMetadata) && isset($versionMetadata['legacy_merge_source']);
-            echo '<li><article><h3>Fassung ' . (int) $version['version_no'] . ' · '
+            echo '<li><article><div class="cms-content-title-with-thumb">'
+                . splitOverviewThumbnailHtml($coverUrls[$version['version_id']] ?? null, $themePlaceholder)
+                . '<h3>Fassung ' . (int) $version['version_no'] . ' · '
                 . h($version['title']) . ($legacySource ? ' · Übernommener Altentwurf' : '')
-                . '</h3><p>' . h($version['created_at']) . ' · '
+                . '</h3></div><p>' . h($version['created_at']) . ' · '
                 . h($version['lifecycle']) . ' · ' . h($version['slug']) . ' · Sprache: ' . h($version['language']) . '</p>'
                 . '<p><a href="preview.php?inhalt=' . rawurlencode($historyContentId) . '&amp;fassung='
                 . rawurlencode($version['version_id']) . '">Gespeicherte Fassung ansehen</a></p>'
@@ -1415,7 +1419,9 @@ try {
     } else {
         echo '<ul class="content-list" data-cms-server-paginated>';
         foreach ($items as $item) {
-            echo '<li><article><h3>' . h($item['title']) . '</h3><p>'
+            echo '<li><article><div class="cms-content-title-with-thumb">'
+                . splitOverviewThumbnailHtml($coverUrls[$item['version_id']] ?? null, $themePlaceholder)
+                . '<h3>' . h($item['title']) . '</h3></div><p>'
                 . h($item['slug']) . ' · ' . h(splitContentTypeLabel($item['role_key']))
                 . ' · ' . (is_string($item['scheduled_at']) ? 'Geplant' : h($item['lifecycle'])) . ' · Version '
                 . (int) $item['version_no'] . '</p>';

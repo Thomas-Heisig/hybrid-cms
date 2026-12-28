@@ -61,7 +61,7 @@ function splitContentMetadata(
         $eventDate = trim($eventDate);
         require_once __DIR__ . '/chronology.php';
         if (!\HybridCms\Chronology\validEventDate($eventDate)) {
-            throw new InvalidArgumentException('Ungültiges Ereignisdatum. Erlaubt sind z. B. 0860, 2024-06-02, um 860 oder im 19. Jahrhundert.');
+            throw new InvalidArgumentException('Ungültiges Ereignisdatum. Erlaubt sind z. B. 0860, 2024-06-02, um 860, im 19. Jahrhundert oder 3500–2800 v. Chr.');
         }
         $metadata->chronology_event_date = $eventDate;
     }

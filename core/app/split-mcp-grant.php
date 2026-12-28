@@ -31,7 +31,7 @@ function cmsMcpGrantPath(): ?string
 
 function cmsMcpScopes(): array
 {
-    return ['content:read', 'content:draft', 'content:review', 'content:publish', 'maintenance:read'];
+    return ['content:read', 'content:draft', 'content:review', 'content:publish', 'media:read', 'maintenance:read'];
 }
 
 function cmsMcpValidateScopes(array $scopes): void

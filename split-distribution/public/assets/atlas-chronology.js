@@ -1,3 +1,7 @@
+document.querySelectorAll('[data-chronicle-scope] input[name="vorgeschichte"]').forEach((input) => {
+    input.addEventListener('change', () => input.form?.requestSubmit());
+});
+
 document.querySelectorAll('[data-chronicle-range]').forEach((container) => {
     const sliders = container.querySelector('.atlas-chronicle-sliders');
     const startSlider = container.querySelector('#chronicle-range-from');
@@ -7,6 +11,7 @@ document.querySelectorAll('[data-chronicle-range]').forEach((container) => {
     const output = container.querySelector('[data-chronicle-period]');
     if (!sliders || !startSlider || !endSlider || !start || !end || !output) return;
 
+    const yearLabel = (value) => Number(value) < 0 ? Math.abs(Number(value)) + ' v. Chr.' : value;
     const update = () => {
         startSlider.value = start.value;
         endSlider.value = end.value;
@@ -15,16 +20,16 @@ document.querySelectorAll('[data-chronicle-range]').forEach((container) => {
         const percent = (value) => span > 0 ? (Number(value) - minimum) * 100 / span : 0;
         sliders.style.setProperty('--range-start', `${percent(startSlider.value)}%`);
         sliders.style.setProperty('--range-end', `${percent(endSlider.value)}%`);
-        output.textContent = `Ausgewählter Zeitraum: ${start.value} – ${end.value}`;
+        output.textContent = `Ausgewählter Zeitraum: ${yearLabel(start.value)} - ${yearLabel(end.value)}`;
         end.setCustomValidity(start.value && end.value && Number(start.value) > Number(end.value)
             ? 'Das Anfangsjahr muss vor dem Endjahr liegen.' : '');
     };
     startSlider.addEventListener('input', () => {
-        start.value = startSlider.value;
+        start.value = Number(startSlider.value) === 0 ? 1 : startSlider.value;
         update();
     });
     endSlider.addEventListener('input', () => {
-        end.value = endSlider.value;
+        end.value = Number(endSlider.value) === 0 ? 1 : endSlider.value;
         update();
     });
     start.addEventListener('input', update);

@@ -1354,3 +1354,10 @@
     selectedCard?.querySelector('[data-media-dialog-open]')?.click();
   }
 })();
+
+
+/* Keep the theme fallback visible if a media file disappears or fails verification. */
+document.querySelectorAll('.cms-content-thumb img').forEach((image) => {
+    image.addEventListener('error', () => { image.hidden = true; });
+    if (image.complete && image.naturalWidth === 0) image.hidden = true;
+});

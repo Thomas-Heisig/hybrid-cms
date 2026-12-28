@@ -102,6 +102,7 @@ try {
         'login-throttle.sqlite' => [1],
         'contact.sqlite' => [1],
         'workshop-inbox.sqlite' => [1],
+        'page-metrics.sqlite' => [1],
     ];
     $checked = [];
     $optionalMissing = [];
@@ -161,6 +162,8 @@ try {
                 }
             }
             $markers = $content = null;
+        } elseif ($name === 'page-metrics.sqlite') {
+            $database->query('SELECT site_id, day, content_id, hits FROM page_hits LIMIT 0');
         } elseif ($name === 'editor-autosave.sqlite') {
             $database->query('SELECT site_id, user_id, role_key, content_id, version_no, snapshot_json, revision, updated_at '
                 . 'FROM editor_autosaves LIMIT 0');

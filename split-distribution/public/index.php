@@ -22,6 +22,7 @@ require_once dirname(__DIR__) . '/core/app/split-atlas-sources.php';
 require_once dirname(__DIR__) . '/core/app/split-atlas-editorial.php';
 require_once dirname(__DIR__) . '/core/app/split-person-directory.php';
 require_once dirname(__DIR__) . '/core/app/split-editorial-themes.php';
+require_once dirname(__DIR__) . '/core/app/split-page-metrics.php';
 
 try {
     $site = splitSiteInstance();
@@ -105,7 +106,7 @@ try {
         }
     }
     $invalidAtlasOverview = $view === 'personen' ? !splitPersonDirectoryParametersValid($pages)
-        : ($themeId === 'heimatatlas' && $view !== null && !splitAtlasOverviewParametersValid($view, $pages));
+        : (($themeId === 'heimatatlas' || $view === 'chronik') && $view !== null && !splitAtlasOverviewParametersValid($view, $pages));
     if ($invalidAtlasOverview) {
         http_response_code(400);
     }
@@ -231,8 +232,11 @@ try {
             && splitAtlasIsLore($item, $pages) === ($view === 'sagen'))));
     } elseif ($view === 'chronik') {
         $events = array_values(array_filter($pages, static fn(array $item): bool => $item['role_key'] === 'chronology'));
+        $early = ($_GET['vorgeschichte'] ?? '') === '1';
+        $events = splitChronologyScope($events, $early);
         usort($events, static fn(array $a, array $b): int => splitAtlasEventDateCompare($a, $b, ($_GET['sort'] ?? 'chronology_desc') !== 'chronology'));
         echo '<h1>Chronik</h1>';
+        splitRenderChronologyScope($language, ['sort' => $_GET['sort'] ?? 'chronology_desc'], $early);
         splitRenderTypeListing($events, true);
     } elseif (is_array($page)) {
         if ($themeId === 'heimatatlas') {
@@ -471,6 +475,8 @@ try {
     }
     $extraNav = $atlasFooterExtras === [] ? '' : '<nav aria-label="Weitere Angebote">' . implode('', $atlasFooterExtras) . '</nav>';
     splitHtmlEnd($extraNav . splitPluginSlot($plugins, 'public.footer.note'), breadcrumb: $breadcrumb);
+    splitRecordPageHit($site['site_id'], (string) ($_SERVER['REQUEST_METHOD'] ?? ''),
+        (int) (http_response_code() ?: 200), $page, $themePreview !== null);
 } catch (Throwable $error) {
     splitHttpError($error);
 }
@@ -1057,6 +1063,7 @@ function splitRenderAtlasTimeline(array $events, string $languageQuery, string $
 {
     $years = [];
     $bySlug = [];
+    $events = splitChronologyScope($events, false);
     foreach ($events as $event) {
         $range = \HybridCms\Chronology\eventDateYears($event['event_date']);
         if ($range !== null) {

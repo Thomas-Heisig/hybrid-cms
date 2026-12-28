@@ -370,6 +370,15 @@ try {
         && $thumbnailSize[0] === 1 && $thumbnailSize[1] === 1
         && str_contains(strtolower(implode("\n", $headers)), 'cache-control: no-store'),
         'Geschützte kleine Vorschau oder Sicherheitsheader fehlerhaft.');
+    [$coverThumbnail, $headers] = mediaRequest($port, '?asset=' . $key . '&file=cover&thumbnail=1', 'testeditor');
+    mediaExpect(str_contains($headers[0], '200') && $coverThumbnail === $body,
+        'Cover selector should return the same verified thumbnail.');
+    [, $headers] = mediaRequest($port, '?asset=' . $key . '&file=cover&thumbnail=1', '');
+    mediaExpect(str_contains($headers[0], '303'), 'Cover thumbnail was available without login.');
+    foreach (['?asset=' . $key . '&file=cover', '?asset=' . $key . '&file=cover&download=1'] as $invalidCoverRequest) {
+        [, $headers] = mediaRequest($port, $invalidCoverRequest, 'testeditor');
+        mediaExpect(str_contains($headers[0], '404'), 'Cover selector accepted outside thumbnail mode.');
+    }
     foreach (['?asset[]=' . $key . '&file=0', '?asset=' . $key . '&file=00',
         '?asset=' . $key . '&file=0&thumbnail=1&download=1', '?asset=' . $key] as $invalidFileRequest) {
         [, $headers] = mediaRequest($port, $invalidFileRequest, 'testeditor');

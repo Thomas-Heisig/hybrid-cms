@@ -128,3 +128,87 @@ function splitOverviewTime(string $value): string
     return '<time datetime="' . h($value) . '" title="' . h(date('d.m.Y H:i', $timestamp)) . '">'
         . h($relative) . '</time>';
 }
+
+/** Resolve only covers belonging to displayed, authenticated editor versions. */
+function splitOverviewCoverUrls(PDO $database, array $site, array $items): array
+{
+    $versions = array_values(array_unique(array_filter(array_column($items, 'version_id'),
+        static fn($id): bool => is_string($id) && preg_match('/\A[a-f0-9]{32}\z/D', $id) === 1)));
+    $urls = [];
+    foreach (array_chunk($versions, 100) as $chunk) {
+        $query = $database->prepare(
+            'SELECT u.version_id, u.media_id FROM content_media_usages u '
+            . 'JOIN media_assets a ON a.site_id = u.site_id AND a.media_id = u.media_id '
+            . "WHERE u.site_id = ? AND u.usage_role = 'cover' AND a.status = 'active' AND a.deleted = 0 "
+            . "AND EXISTS (SELECT 1 FROM media_files f WHERE f.site_id = a.site_id AND f.media_id = a.media_id "
+            . "AND f.mime_type IN ('image/jpeg','image/png','image/gif','image/webp') "
+            . 'AND f.byte_size BETWEEN 1 AND ?) AND u.version_id IN ('
+            . implode(',', array_fill(0, count($chunk), '?')) . ') ORDER BY u.sort_order, u.usage_id'
+        );
+        $query->execute([$site['site_id'], SPLIT_PUBLIC_MEDIA_LIMIT, ...$chunk]);
+        foreach ($query->fetchAll() as $row) {
+            $urls[$row['version_id']] ??= splitOverviewThumbnailUrl($row['media_id']);
+        }
+    }
+    return $urls;
+}
+
+function splitOverviewThumbnailUrl(string $mediaId): string
+{
+    return 'admin-media.php?' . http_build_query(['asset' => $mediaId, 'file' => 'cover', 'thumbnail' => '1']);
+}
+
+/** Use the actual installed theme setting, not a Preview theme or another site's content. */
+function splitOverviewThemePlaceholder(PDO $database, array $site): ?string
+{
+    try {
+        $theme = splitThemeSelection();
+        if ($theme === null) {
+            return null;
+        }
+        $settings = splitThemeEffectiveSettings($theme);
+        foreach (['placeholder_1', 'placeholder_2', 'placeholder_3'] as $key) {
+            $value = $settings[$key] ?? '';
+            if ($value === '' || $value === 'none') {
+                continue;
+            }
+            if (str_starts_with($value, 'asset:') || str_starts_with($value, 'siteasset:')) {
+                $url = splitThemeAssetUrl($value);
+                if ($url !== null) {
+                    return $url;
+                }
+                continue;
+            }
+            if (preg_match('/\A[a-f0-9]{32}\z/D', $value) !== 1) {
+                continue;
+            }
+            $query = $database->prepare(
+                'SELECT 1 FROM media_assets a WHERE a.site_id = :site AND a.media_id = :media '
+                . "AND a.status = 'active' AND a.rights_status = 'approved' AND a.deleted = 0 "
+                . "AND EXISTS (SELECT 1 FROM media_files f WHERE f.site_id = a.site_id AND f.media_id = a.media_id "
+                . "AND f.mime_type IN ('image/jpeg','image/png','image/gif','image/webp') "
+                . 'AND f.byte_size BETWEEN 1 AND :max)'
+            );
+            $query->execute(['site' => $site['site_id'], 'media' => $value, 'max' => SPLIT_PUBLIC_MEDIA_LIMIT]);
+            if ($query->fetchColumn() !== false) {
+                return splitOverviewThumbnailUrl($value);
+            }
+        }
+    } catch (RuntimeException | JsonException | InvalidArgumentException $error) {
+        error_log('Admin theme placeholder unavailable: ' . $error->getMessage());
+    }
+    return null;
+}
+
+function splitOverviewThumbnailHtml(?string $cover, ?string $placeholder): string
+{
+    return '<span class="cms-content-thumb" aria-hidden="true">'
+        . '<span class="cms-content-thumb-generic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        . 'stroke-width="1.5" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/>'
+        . '<circle cx="8" cy="9" r="1.5"/><path d="m3 17 5-5 4 4 3-3 6 6"/></svg></span>'
+        . ($placeholder === null ? '' : '<img class="cms-content-thumb-placeholder" src="' . h($placeholder)
+            . '" alt="" width="80" height="56" loading="lazy" decoding="async">')
+        . ($cover === null ? '' : '<img class="cms-content-thumb-cover" src="' . h($cover)
+            . '" alt="" width="80" height="56" loading="lazy" decoding="async">')
+        . '</span>';
+}

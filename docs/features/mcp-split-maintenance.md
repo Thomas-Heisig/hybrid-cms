@@ -8,6 +8,7 @@ Der neue, neutrale Endpunkt `public/mcp.php` nutzt **dieselbe split-CMS-Redaktio
 - `content:draft`: neue Entwürfe, versionierte Änderungen und Wiederherstellung älterer Fassungen als Entwurf. Die aktuelle Versionsnummer ist bei Änderungen zwingend. Medien/Felder bleiben beim Textupdate unverändert; die bestehenden nativen Regeln bleiben aktiv.
 - `content:review`: die aktuelle Entwurfsfassung zur Prüfung anfragen, **nicht** selbst freigeben.
 - `content:publish`: ausdrücklich einzeln veröffentlichen, nur mit bestätigtem Aufruf und der erwarteten Version; native Freigabe-, Pflichtfeld- und Textprüfungen bleiben wirksam. Diese Berechtigung erst erteilen, wenn sie wirklich benötigt wird.
+- `media:read` (optional, explizit freigeben): aktive Medien suchen und Metadaten sowie Rechtestatus lesen. Keine Dateiinhalte, privaten Pfade, beliebigen Metadaten, Uploads oder Rechtefreigaben. Bestehende Grants erweitern ihre Rechte nicht automatisch.
 - `maintenance:read`: Betriebsstatus, getrennte Datenzahlen und interner Linkaudit. Keine Sicherungsdaten, Zugangsdaten, personenbezogene Kontakt-Eingänge oder Serverkonfiguration.
 
 Programm- und Migrationsupdates bleiben beim kontrollierten, geprüften Git-Deployment; der MCP-Zugang ermöglicht keine Remote-Codeausführung, Selbstaktualisierung, Rohimport oder pauschale Veröffentlichung. Weitere Werkzeuge müssen in die feste Registrierungs- und Berechtigungsliste aufgenommen und isoliert getestet werden.

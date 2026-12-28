@@ -8,6 +8,7 @@ import pathlib
 import re
 import socket
 import sqlite3
+from contextlib import closing
 import subprocess
 import tempfile
 import time
@@ -55,13 +56,13 @@ with tempfile.TemporaryDirectory(prefix="cms-oauth-") as work:
     php([str(bins / "initialize-site.php")], env)
     php([str(bins / "bootstrap-admin.php"), "oauth-admin", "Admin"], env)
     cms = root / "private" / "state" / "cms.sqlite"
-    with sqlite3.connect(cms) as db:
+    with closing(sqlite3.connect(cms)) as db, db:
         admin = db.execute("SELECT user_id FROM cms_users WHERE login_name='oauth-admin'").fetchone()[0]
     runtime = PROJECT / "core" / "app" / "split-runtime.php"
     editor = php(["-r", "require $argv[1]; echo splitCreateUser('oauth-editor','Editor','',"
                   "'Isolated-Editor-Password-Only-Test','editor',$argv[2]);", str(runtime), admin], env)
     for uid, name in [(admin, "oauth-fixture-admin"), (editor, "oauth-fixture-editor")]:
-        php(["-d", f"session.save_path={sessions}", "-r", "require $argv[1]; session_id($argv[2]); session_start(); "
+        php(["-d", f"session.save_path={sessions}", "-d", "session.use_strict_mode=0", "-r", "require $argv[1]; session_id($argv[2]); session_start(); "
              "$q=splitCmsDatabase()->prepare('SELECT password_hash FROM cms_users WHERE user_id = ?'); "
              "$q->execute([$argv[3]]); $_SESSION=['split_admin_user_id'=>$argv[3], "
              "'split_password_version'=>hash('sha256',$q->fetchColumn()),'split_last_activity'=>time(),"
@@ -191,7 +192,7 @@ with tempfile.TemporaryDirectory(prefix="cms-oauth-") as work:
         require(consent(["content:publish"])[0] == 400, "consent scope escalation")
         require(consent([], "deny")[1]["error"] == ["access_denied"], "OAuth denial response")
         _, expired_code = consent(["content:read"])
-        with sqlite3.connect(oauth_db) as db:
+        with closing(sqlite3.connect(oauth_db)) as db, db:
             db.execute("UPDATE oauth_codes SET expires=1 WHERE used IS NULL")
         require(exchange(client, grant_type="authorization_code", code=expired_code["code"][0],
                          code_verifier=verifier, redirect_uri=REDIRECT)[0] == 400, "expired code accepted")
@@ -224,10 +225,10 @@ with tempfile.TemporaryDirectory(prefix="cms-oauth-") as work:
         require(status == 200 and not response["result"]["isError"], "native OAuth draft edit failed")
         require("error" in rpc(access, "tools/call", {"name": "content_publish", "arguments": {}})[1],
                 "OAuth scope publishes")
-        with sqlite3.connect(oauth_db) as db:
+        with closing(sqlite3.connect(oauth_db)) as db, db:
             db.execute("UPDATE oauth_grants SET site_id='wrong-site' WHERE revoked IS NULL")
         require(rpc(access, "ping")[0] == 401, "OAuth access cross site")
-        with sqlite3.connect(oauth_db) as db:
+        with closing(sqlite3.connect(oauth_db)) as db, db:
             db.execute("UPDATE oauth_grants SET site_id='oauth-test' WHERE revoked IS NULL")
         require(exchange(client, grant_type="refresh_token", refresh_token=refresh, scope="content:publish")[0] == 400,
                 "refresh scope escalation")
@@ -241,10 +242,10 @@ with tempfile.TemporaryDirectory(prefix="cms-oauth-") as work:
         _, answer = consent(["content:read"])
         status, pair = exchange(client, **dict(token_request, code=answer["code"][0]))
         require(status == 200, "new consent failed")
-        with sqlite3.connect(oauth_db) as db:
+        with closing(sqlite3.connect(oauth_db)) as db, db:
             db.execute("UPDATE oauth_access SET expires = 1")
         require(rpc(pair["access_token"], "ping")[0] == 401, "expired access accepted")
-        with sqlite3.connect(oauth_db) as db:
+        with closing(sqlite3.connect(oauth_db)) as db, db:
             db.execute("UPDATE oauth_refresh SET expires = 1")
         require(exchange(client, grant_type="refresh_token", refresh_token=pair["refresh_token"])[0] == 400,
                 "expired refresh accepted")
@@ -254,12 +255,12 @@ with tempfile.TemporaryDirectory(prefix="cms-oauth-") as work:
         status, page, _ = http("/admin-mcp-oauth.php", session="oauth-fixture-admin")
         require(status == 200 and "Test connector" in page, "admin OAuth grants unavailable")
         nonce = re.search(r'name="nonce" value="([a-f0-9]{64})"', page).group(1)
-        with sqlite3.connect(oauth_db) as db:
+        with closing(sqlite3.connect(oauth_db)) as db, db:
             grant_id = db.execute("SELECT grant_id FROM oauth_grants WHERE revoked IS NULL").fetchone()[0]
         status, _, _ = http("/admin-mcp-oauth.php", body={"csrf": "b" * 64, "nonce": nonce, "confirm": "1",
             "action": "revoke", "grant": grant_id}, session="oauth-fixture-admin")
         require(status == 303 and rpc(pair["access_token"], "ping")[0] == 401, "admin revocation failed")
-        with sqlite3.connect(cms) as db:
+        with closing(sqlite3.connect(cms)) as db, db:
             require(db.execute("SELECT COUNT(*) FROM cms_audit_events WHERE action='mcp.oauth_consent_requested'").fetchone()[0] >= 3,
                     "OAuth consent audit missing")
         print("OAuth discovery, exact callback, DCR, consent/PKCE/state/issuer, scoped MCP, expiry, refresh replay and revocation tests passed.")

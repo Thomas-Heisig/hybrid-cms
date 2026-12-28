@@ -7,6 +7,8 @@ require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARAT
     . DIRECTORY_SEPARATOR . 'split-overview.php';
 require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'app'
     . DIRECTORY_SEPARATOR . 'split-editorial-workflow.php';
+require_once dirname(__DIR__) . '/core/app/split-page-metrics.php';
+require_once dirname(__DIR__) . '/core/app/split-rights-requests.php';
 
 try {
     splitSecurityHeaders(true);
@@ -86,6 +88,21 @@ try {
     foreach ($counts->fetchAll() as $row) {
         $totals[$row['lifecycle']] = (int) $row['amount'];
     }
+    $publicContent = splitDashboardPublicContent($content, $site['site_id']);
+    $publicListed = count(array_filter($publicContent, static fn(array $p): bool => !(bool) $p['unlisted']));
+    $publicUnlisted = count($publicContent) - $publicListed;
+    $workingDrafts = null;
+    $pendingDrafts = null;
+    try {
+        $draftQuery = $content->prepare("SELECT COUNT(*) AS total, SUM(CASE WHEN resolution_status = 'pending-review' THEN 1 ELSE 0 END) AS pending FROM content_working_drafts WHERE site_id = :site");
+        $draftQuery->execute(['site' => $site['site_id']]);
+        $draftStats = $draftQuery->fetch();
+        $workingDrafts = (int) $draftStats['total'];
+        $pendingDrafts = (int) $draftStats['pending'];
+    } catch (PDOException $error) {
+        // Older installations can display their remaining figures without inventing draft counts.
+    }
+    $metrics = $user['role_key'] === 'admin' ? splitDashboardPageMetrics($site['site_id'], $publicContent) : null;
     $recent = [];
     $scheduled = [];
     $names = [];
@@ -168,12 +185,41 @@ try {
     }
     echo '</header>';
     echo '<section class="dashboard-overview" aria-label="Aktuelle Kennzahlen">'
-        . '<article><span>Veröffentlicht</span><strong>' . $totals['published'] . '</strong><small>Inhalte sichtbar</small></article>'
-        . '<article><span>Entwürfe</span><strong>' . $totals['draft'] . '</strong><small>Neueste Fassungen</small></article>'
+        . '<article><span>Öffentlich gelistet</span><strong>' . $publicListed . '</strong><small>Aktuell abrufbare Inhalte</small></article>'
+        . '<article><span>Nur Direktlink</span><strong>' . $publicUnlisted . '</strong><small>Nicht gelistete Veröffentlichungen</small></article>'
+        . '<article><span>Erhaltene Arbeitsentwürfe</span><strong>' . ($workingDrafts ?? '-') . '</strong><small>Davon offen: ' . ($pendingDrafts ?? '-') . '</small></article>'
+        . '<article><span>Entwürfe</span><strong>' . $totals['draft'] . '</strong><small>Neueste Fassungen im Entwurf</small></article>'
         . '<article><span>Geplant</span><strong>' . $totals['scheduled'] . '</strong><small>Nächste Veröffentlichungen</small></article>'
         . '<article><span>Prüfanfragen</span><strong>' . ($queueCount ?? '–') . '</strong><small>'
         . ($queueCount === null ? 'Derzeit nicht verfügbar' : 'Offene Entscheidungen') . '</small></article>'
         . '</section>';
+    echo '<p><small>Stand beim Laden: <time datetime="' . h(gmdate('Y-m-d\TH:i:s\Z')) . '">' . h(gmdate('d.m.Y H:i'))
+        . ' UTC</time> · Direkt aus der aktuellen Datenbank. <a href="admin-dashboard.php">Aktualisieren</a></small></p>';
+    if ($metrics !== null) {
+        echo '<section class="cms-dashboard-card" aria-label="Seitenaufrufe"><h2>Meistgelesene Inhalte</h2>';
+        if ($metrics['status'] === 'ready') {
+            echo '<p>' . (int) $metrics['total'] . ' erfasste Seitenaufrufe in den letzten 30 Kalendertagen (UTC). '
+                . 'Erfassung seit ' . h($metrics['first_day']) . ', zuletzt ' . h($metrics['last_day']) . '.</p>';
+            if ($metrics['top'] === []) {
+                echo '<p>Keine auswertbaren derzeit gelisteten Inhalte in diesem Zeitraum.</p>';
+            } else {
+                echo '<ol class="cms-dashboard-items">';
+                foreach ($metrics['top'] as $item) {
+                    echo '<li><a href="index.php?seite=' . rawurlencode($item['slug']) . '">' . h($item['title']) . '</a> '
+                        . '<small>' . h(splitContentTypeLabel($item['role_key'])) . ' · ' . (int) $item['hits'] . ' Aufrufe</small></li>';
+                }
+                echo '</ol>';
+            }
+        } else {
+            echo '<p>' . h(match ($metrics['status']) {
+                'disabled' => 'Die lokale Erfassung ist deaktiviert.',
+                'empty' => 'Noch keine Aufrufe erfasst. Die Zählung beginnt mit dem nächsten erfolgreichen öffentlichen Inhaltsaufruf.',
+                default => 'Statistik derzeit nicht verfügbar.',
+            }) . '</p>';
+        }
+        echo '<p><small>Lokale, datensparsame Zählung erfolgreicher Inhaltsaufrufe (inklusive wiederholter Aufrufe und möglicher Bots). '
+            . 'Keine Besucherprofile, IP-Adressen oder Cookies; keine rückwirkend geschätzten Daten.</small></p></section>';
+    }
     if (($_GET['preferences'] ?? null) === 'saved') {
         echo '<p role="status">Dashboard-Einstellungen gespeichert.</p>';
     }
@@ -337,6 +383,18 @@ try {
         if (in_array($key, $preferences['visible'], true) && isset($cards[$key])) {
             echo $cards[$key];
         }
+    }
+    if ($user['role_key'] === 'admin') {
+        echo '<article class="cms-dashboard-card"><h3>Rechteanfragen</h3>';
+        try {
+            $rights = splitRightsSummary(splitRightsRead());
+            echo '<p>' . (int)$rights['total'] . ' Anfragen · ' . (int)$rights['pending']
+                . ' offen · ' . (int)$rights['requested'] . ' angefragt · ' . (int)$rights['due'] . ' fällig.</p>';
+        } catch (Throwable $rightsError) {
+            echo '<p role="alert">Rechteanfragen konnten derzeit nicht gelesen werden.</p>';
+        }
+        echo '<p><a href="admin-rights.php">Rechteanfragen verwalten</a> · '
+            . '<a href="admin-rights.php?create=1#new-rights">Neue Anfrage</a></p></article>';
     }
     echo '</div></section><section data-cms-tab="Anpassen"><h2>Dashboard anpassen</h2>';
     if (!$workflowAvailable) {

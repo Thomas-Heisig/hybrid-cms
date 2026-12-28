@@ -22,7 +22,8 @@ try {
     }
     splitHtmlStart($site, 'Sicherung und Wiederherstellung', true);
     echo '<h1>Sicherung und Wiederherstellung</h1>'
-        . '<p>Diese Seite ist eine Anleitung. Sie erstellt, prüft oder verändert keine Sicherung.</p>'
+        . '<p>Diese Seite führt durch die vollständige externe Sicherung und Wiederherstellung. Aus Sicherheitsgründen werden die Offline-Werkzeuge nicht über einen Webrequest ausgeführt.</p>'
+        . '<p>Diese Seite erstellt, prüft oder verändert keine Sicherung; sie beschreibt die separaten Werkzeuge.</p>'
         . '<p class="admin-process-steps">Schreibprozesse stoppen · extern sichern · Kopie prüfen · Wiederherstellung separat testen</p>'
         . '<details class="admin-compact-create" open><summary>Manuelle Gesamtsicherung</summary><div class="admin-compact-body"><ol>'
         . '<li>Webserver und sämtliche anderen Schreibprozesse dieser Instanz stoppen.</li>'
@@ -55,13 +56,25 @@ try {
         . 'Plugin- und Rechnerzustände werden geprüft und gezählt, Plugin-Manifeste dabei aber nicht verglichen. '
         . 'Offene Verweise und ungeprüfte aktive Plugin-Manifeste erscheinen als Warnungen. '
         . 'Sie ersetzt keinen Anwendungstest und keine Prüfung der Mediendateien oder Rechte. '
-        . 'Nicht auf der laufenden Instanz oder dem einzigen Backup ausführen.</p></div></details>'
+        . 'Nicht auf der laufenden Instanz oder dem einzigen Backup ausführen.</p>'
+        . '<p><strong>Vorbereitung:</strong> <code>php core/bin/restore-instance-backup.php prepare &lt;Instanz&gt; &lt;Sicherung&gt; '
+        . '&lt;neue-Testkopie&gt; --confirm-stopped --confirm-encrypted-storage --confirm-private-target</code>. '
+        . 'Die Kopie wird dateiweise gegen das Original geprüft; SQLite und Konfigurationsbezug werden separat geprüft, '
+        . 'ohne die laufende Instanz anzutasten.</p>'
+        . '<p><strong>Bestehende Instanz wiederherstellen (nur nach Anwendungstest):</strong> '
+        . '<code>php core/bin/restore-instance-backup.php activate &lt;Instanz&gt; &lt;Sicherung&gt; &lt;neuer-Rollbackpfad&gt; '
+        . '--confirm-stopped --confirm-encrypted-storage --confirm-private-target --confirm-application-tested --confirm-full-state</code>. '
+        . 'Die Sicherung muss zur selben Website gehören. Der Rollbackpfad liegt neben der Instanz. '
+        . 'Die Originalinstanz bleibt vollständig erhalten; es werden keine einzelnen Dateien im laufenden Ordner überschrieben. '
+        . 'Offene Prüfwarnungen verhindern die Aktivierung, außer sie wurden nach dem Anwendungstest mit --confirm-reviewed-warnings gesondert bestätigt. Diese Gesamtsicherung stellt auch private Konfiguration, '
+        . 'Benutzerzugänge und lokale Statistik wieder her: keine Inhalte aus einer anderen Zielumgebung einspielen. '
+        . 'Nach dem Wechsel die Anwendung erneut testen; den Rollbackpfad verschlüsselt schützen.</p></div></details>'
         . '<details class="admin-compact-create"><summary>Zeitgesteuerte Windows-Sicherungen</summary><div class="admin-compact-body">'
         . '<p>Für optionale zeitgesteuerte Windows-Sicherungen steht '
         . '<code>tools/scheduled-instance-backup.ps1</code> bereit. Sie erfordern einen vom Betreiber '
         . 'eingerichteten und getesteten Wartungs-Hook, der alle Schreibprozesse anhält und den '
         . 'Offline-Zustand absichert. Ohne diesen Hook ist kein sicherer Zeitplan möglich; Einzelheiten '
-        . 'stehen in der Betriebsanleitung. Ein automatischer Austausch der laufenden Instanz ist nicht vorhanden.</p></div></details>';
+        . 'stehen in der Betriebsanleitung. Ein Austausch geschieht ausschließlich mit bestätigtem Offline-Werkzeug.</p></div></details>';
     splitHtmlEnd('', true);
 } catch (Throwable $error) {
     splitHttpError($error);

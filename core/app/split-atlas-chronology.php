@@ -12,7 +12,7 @@ function splitAtlasEventDateCompare(array $a, array $b, bool $descending = false
 
 function splitAtlasYearParameter(mixed $value): bool
 {
-    return is_string($value) && ($value === '' || preg_match('/\A[1-9][0-9]{0,3}\z/D', $value) === 1);
+    return is_string($value) && ($value === '' || preg_match('/\A(?:[1-9][0-9]{0,3}|-[1-9][0-9]{0,5})\z/D', $value) === 1);
 }
 
 function splitAtlasPageParameter(mixed $value): bool
@@ -43,10 +43,55 @@ function splitAtlasChronologyParametersValid(): bool
     $to = $_GET['bis'] ?? '';
     $kind = $_GET['art'] ?? '';
     $hide = $_GET['bestaetigt'] ?? '';
+    $early = $_GET['vorgeschichte'] ?? '';
     return splitAtlasYearParameter($from) && splitAtlasYearParameter($to)
         && ($from === '' || $to === '' || (int) $from <= (int) $to)
         && is_string($kind) && ($kind === '' || isset(\HybridCms\Chronology\KINDS[$kind]))
-        && is_string($hide) && in_array($hide, ['', '1'], true);
+        && is_string($hide) && in_array($hide, ['', '1'], true)
+        && is_string($early) && in_array($early, ['', '1'], true);
+}
+
+/** The beginning of documented history is configured per site, not in the theme. */
+function splitChronologyDefaultFrom(): ?int
+{
+    return splitSiteConfig()['chronology_default_from'] ?? null;
+}
+
+function splitChronologyScope(array $events, bool $includeEarly): array
+{
+    $cutoff = splitChronologyDefaultFrom();
+    if ($cutoff === null || $includeEarly) { return $events; }
+    return array_values(array_filter($events, static function (array $item) use ($cutoff): bool {
+        $years = \HybridCms\Chronology\eventDateYears($item['event_date']);
+        return $years === null || $years[0] >= $cutoff;
+    }));
+}
+
+function splitAtlasYearLabel(int $year): string
+{
+    return $year < 0 ? abs($year) . ' v. Chr.' : (string)$year;
+}
+
+/** Separate GET form resets only the date range when changing chronological scope. */
+function splitRenderChronologyScope(?string $language, array $filters, bool $early): void
+{
+    $cutoff = splitChronologyDefaultFrom();
+    if ($cutoff === null) { return; }
+    echo '<form method="get" action="index.php" class="atlas-chronicle-scope" data-chronicle-scope>'
+        . '<input type="hidden" name="ansicht" value="chronik">';
+    if ($language !== null || array_key_exists('sprache', $_GET)) {
+        echo '<input type="hidden" name="sprache" value="' . h($language ?? '') . '">';
+    }
+    foreach (['q','sort','thema','art','bestaetigt'] as $name) {
+        if (($filters[$name] ?? '') !== '') {
+            echo '<input type="hidden" name="' . h($name) . '" value="' . h($filters[$name]) . '">';
+        }
+    }
+    echo '<label class="atlas-chronicle-checkbox"><input type="checkbox" name="vorgeschichte" value="1"'
+        . ($early ? ' checked' : '') . '> Vorgeschichte und frühe Besiedlungsspuren einbeziehen</label> '
+        . '<button type="submit">Übernehmen</button><small> '
+        . h($early ? 'Erweiterte Zeitreise ab den frühesten belegten Spuren.' : 'Standard: ab der ersten schriftlichen Nennung (' . $cutoff . ').')
+        . ' Beim Umschalten wird der Datumsbereich zurückgesetzt.</small></form>';
 }
 
 function splitAtlasChronologyHref(?string $language, array $filters, int $page): string
@@ -108,6 +153,8 @@ function splitRenderAtlasChronology(array $pages, ?string $language): void
     $legendOnly = ($_GET['art'] ?? '') === 'legend';
     $loreCount = count(array_filter($events, static fn(array $item): bool => ($item['chronology_details']['kind'] ?? '') === 'legend'));
     $events = array_values(array_filter($events, static fn(array $item): bool => (($item['chronology_details']['kind'] ?? '') === 'legend') === $legendOnly));
+    $early = ($_GET['vorgeschichte'] ?? '') === '1';
+    $events = splitChronologyScope($events, $early);
     $verifiedCount = count(array_filter($events, static fn(array $item): bool =>
         ($item['chronology_details']['verification'] ?? '') === 'verified'));
     $dated = array_values(array_filter($events, static fn(array $item): bool =>
@@ -120,8 +167,12 @@ function splitRenderAtlasChronology(array $pages, ?string $language): void
         'thema' => $_GET['thema'] ?? '', 'jahr' => $_GET['jahr'] ?? '',
         'von' => $_GET['von'] ?? '', 'bis' => $_GET['bis'] ?? '',
         'art' => $_GET['art'] ?? '', 'bestaetigt' => $_GET['bestaetigt'] ?? '',
+        'vorgeschichte' => $early ? '1' : '',
     ];
     $from = $filters['von'] === '' ? ($bounds['min'] ?? null) : (int) $filters['von'];
+    if (!$early && splitChronologyDefaultFrom() !== null && $from !== null) {
+        $from = max($from, splitChronologyDefaultFrom());
+    }
     $to = $filters['bis'] === '' ? ($bounds['max'] ?? null) : (int) $filters['bis'];
     $restricted = $bounds === null ? ($filters['von'] !== '' || $filters['bis'] !== '')
         : (($from !== null && $from > $bounds['min']) || ($to !== null && $to < $bounds['max']));
@@ -151,19 +202,22 @@ function splitRenderAtlasChronology(array $pages, ?string $language): void
         $items = array_reverse($items);
     }
 
+    $scopeQuery = $early ? '&amp;vorgeschichte=1' : '';
     $languageQuery = $language === null ? (array_key_exists('sprache', $_GET) ? '&amp;sprache=' : '') : '&amp;sprache=' . rawurlencode($language);
     echo '<section class="atlas-chronicle"><header class="atlas-chronicle-hero"><div class="atlas-chronicle-copy">'
         . '<p class="atlas-eyebrow">Zeitreise durch die Geschichte</p><h1>Chronologie und Quellen</h1>'
         . '<p class="atlas-chronicle-intro">' . ($legendOnly ? 'Sagenüberlieferung: Dokumentation von Erzählungen, keine historischen Ereignisse.' : 'Historische Ereignisse und Orte im vorhandenen Quellenstand. Nicht geprüfte Angaben sind ausdrücklich gekennzeichnet.') . '</p></div></header>'
-        . '<div class="atlas-chronicle-overview"><nav class="atlas-lane-switch" aria-label="Chronologie und Überlieferung"><a href="index.php?ansicht=chronik' . $languageQuery . '"'
+        . '<div class="atlas-chronicle-overview"><nav class="atlas-lane-switch" aria-label="Chronologie und Überlieferung"><a href="index.php?ansicht=chronik' . $languageQuery . $scopeQuery . '"'
         . (!$legendOnly && $filters['bestaetigt'] !== '1' ? ' aria-current="page"' : '') . '>Historische Chronik</a>'
-        . '<a href="index.php?ansicht=chronik&amp;bestaetigt=1' . $languageQuery . '"'
+        . '<a href="index.php?ansicht=chronik&amp;bestaetigt=1' . $languageQuery . $scopeQuery . '"'
         . (!$legendOnly && $filters['bestaetigt'] === '1' ? ' aria-current="page"' : '') . '>Quellengeprüft</a>'
         . '<a href="index.php?ansicht=sagen' . $languageQuery . '">Sagen und Märchen (' . $loreCount . ' Chroniküberlieferungen)</a></nav>'
         . '<p class="atlas-chronicle-stats"><strong>' . count($events) . ' Einträge</strong><span>'
         . count($dated) . ' mit Datierung</span><span>' . (count($events) - count($dated)) . ' ohne Datierung</span><span>'
         . $verifiedCount . ' quellengeprüft</span><span>' . (count($events) - $verifiedCount) . ' Prüfung offen oder unbestätigt</span></p></div>';
+    splitRenderChronologyScope($language, $filters, $early);
     echo '<form method="get" action="index.php" class="atlas-chronicle-form"><input type="hidden" name="ansicht" value="chronik">';
+    if ($early) { echo '<input type="hidden" name="vorgeschichte" value="1">'; }
     if ($language !== null || array_key_exists('sprache', $_GET)) {
         echo '<input type="hidden" name="sprache" value="' . h($language ?? '') . '">';
     }
@@ -183,7 +237,7 @@ function splitRenderAtlasChronology(array $pages, ?string $language): void
         $step = max(1, (int) (ceil($span / (5 * $stepBase)) * $stepBase));
         $ticks = [$bounds['min']];
         for ($year = (int) (ceil(($bounds['min'] + 1) / $step) * $step); $year < $bounds['max']; $year += $step) {
-            if ($year - $bounds['min'] >= $span * .06 && $bounds['max'] - $year >= $span * .06) {
+            if ($year !== 0 && $year - $bounds['min'] >= $span * .06 && $bounds['max'] - $year >= $span * .06) {
                 $ticks[] = $year;
             }
         }
@@ -195,7 +249,7 @@ function splitRenderAtlasChronology(array $pages, ?string $language): void
             $position = number_format($x, 2, '.', '');
             echo '<line x1="' . $position . '" y1="2" x2="' . $position . '" y2="14"/><text x="' . $position
                 . '" y="35" text-anchor="' . ($index === 0 ? 'start' : ($index === count($ticks) - 1 ? 'end' : 'middle'))
-                . '">' . $year . '</text>';
+                . '">' . h(splitAtlasYearLabel($year)) . '</text>';
         }
         foreach ($indices as $index) {
             $year = \HybridCms\Chronology\eventDateYears($dated[$index]['event_date'])[0];
@@ -204,8 +258,8 @@ function splitRenderAtlasChronology(array $pages, ?string $language): void
                 . h(splitAtlasChronologyDate($dated[$index]['event_date']) . ': ' . $dated[$index]['title'])
                 . '</title></circle>';
         }
-        echo '</svg><p class="atlas-chronicle-axis-mobile"><span>' . $bounds['min'] . '</span><span>'
-            . $bounds['max'] . '</span></p><div class="atlas-chronicle-range" data-chronicle-range><div class="atlas-chronicle-sliders" hidden>'
+        echo '</svg><p class="atlas-chronicle-axis-mobile"><span>' . h(splitAtlasYearLabel($bounds['min'])) . '</span><span>'
+            . h(splitAtlasYearLabel($bounds['max'])) . '</span></p><div class="atlas-chronicle-range" data-chronicle-range><div class="atlas-chronicle-sliders" hidden>'
             . '<label class="atlas-sr-only" for="chronicle-range-from">Zeitraum ab Jahr</label>'
             . '<input id="chronicle-range-from" type="range" min="' . $bounds['min'] . '" max="' . $bounds['max']
             . '" value="' . max($bounds['min'], min($bounds['max'], $from)) . '">'
@@ -213,10 +267,10 @@ function splitRenderAtlasChronology(array $pages, ?string $language): void
             . '<input id="chronicle-range-to" type="range" min="' . $bounds['min'] . '" max="' . $bounds['max']
             . '" value="' . max($bounds['min'], min($bounds['max'], $to)) . '"></div>'
             . '<div class="atlas-chronicle-range-inputs">'
-            . '<label>Von <input type="number" name="von" min="1" max="9999" value="' . h((string) $from) . '"></label>'
-            . '<label>Bis <input type="number" name="bis" min="1" max="9999" value="' . h((string) $to) . '"></label>'
-            . '<span data-chronicle-period>Ausgewählter Zeitraum: ' . h((string) $from) . ' – ' . h((string) $to) . '</span></div>'
-            . '<small>Ungefähre Zeiträume werden nach ihrem Beginn einsortiert; undatierte Einträge stehen am Ende.</small></div>';
+            . '<label>Von <input type="number" name="von" min="' . ($bounds['min'] < 0 ? '-999999' : '1') . '" max="9999" value="' . h((string) $from) . '"></label>'
+            . '<label>Bis <input type="number" name="bis" min="' . ($bounds['min'] < 0 ? '-999999' : '1') . '" max="9999" value="' . h((string) $to) . '"></label>'
+            . '<span data-chronicle-period>Ausgewählter Zeitraum: ' . h(splitAtlasYearLabel($from)) . ' - ' . h(splitAtlasYearLabel($to)) . '</span></div>'
+            . '<small>Ungefähre Zeiträume werden nach ihrem Beginn einsortiert; undatierte Einträge stehen am Ende. Negative Jahreszahlen bedeuten vor Christus; es gibt kein Jahr null.</small></div>';
     }
     echo '<div class="atlas-chronicle-filters"><label><span>Chronologie durchsuchen</span>'
         . '<input type="search" name="q" maxlength="128" placeholder="Chronologie durchsuchen" value="' . h($filters['q']) . '"></label>'

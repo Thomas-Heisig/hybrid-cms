@@ -6,6 +6,7 @@ import pathlib
 import re
 import socket
 import sqlite3
+from contextlib import closing
 import subprocess
 import tempfile
 import time
@@ -45,7 +46,7 @@ with tempfile.TemporaryDirectory(prefix="cms-mcp-") as work:
     run_php([str(bins / "initialize-split-databases.php"), str(root)], env)
     run_php([str(bins / "initialize-site.php")], env)
     run_php([str(bins / "bootstrap-admin.php"), "mcp-admin", "Admin"], env)
-    with sqlite3.connect(root / "private" / "state" / "cms.sqlite") as db:
+    with closing(sqlite3.connect(root / "private" / "state" / "cms.sqlite")) as db, db:
         admin = db.execute("SELECT user_id FROM cms_users WHERE login_name='mcp-admin'").fetchone()[0]
     runtime = PROJECT / "core" / "app" / "split-runtime.php"
     editor = run_php(["-r", "require $argv[1]; echo splitCreateUser('mcp-editor','Editor','',"
@@ -60,7 +61,7 @@ with tempfile.TemporaryDirectory(prefix="cms-mcp-") as work:
     sessions = pathlib.Path(work) / "sessions"
     sessions.mkdir(mode=0o700)
     for uid, name in [(admin, "mcp-fixture-admin"), (editor, "mcp-fixture-editor")]:
-        run_php(["-d", f"session.save_path={sessions}", "-r", "require $argv[1]; "
+        run_php(["-d", f"session.save_path={sessions}", "-d", "session.use_strict_mode=0", "-r", "require $argv[1]; "
                  "session_id($argv[2]); session_start(); "
                  "$q=splitCmsDatabase()->prepare('SELECT password_hash FROM cms_users WHERE user_id = ?'); "
                  "$q->execute([$argv[3]]); "
@@ -116,7 +117,7 @@ with tempfile.TemporaryDirectory(prefix="cms-mcp-") as work:
             return result["isError"], json.loads(result["content"][0]["text"])
 
         def count_content():
-            with sqlite3.connect(root / "private" / "state" / "content.sqlite") as db:
+            with closing(sqlite3.connect(root / "private" / "state" / "content.sqlite")) as db, db:
                 return db.execute("SELECT COUNT(*) FROM content_versions").fetchone()[0]
 
         for attempt in range(60):
@@ -163,6 +164,31 @@ with tempfile.TemporaryDirectory(prefix="cms-mcp-") as work:
                 "preview unexpectedly writes")
         denied = request(rpc("tools/call", {"name": "content_create_draft", "arguments": example}), read)[1]
         require("error" in denied and count_content() == before, "scope bypass")
+        # Explicit media scope: no implicit grant expansion, cross-site records or private paths.
+        require("media_search" not in names and "media_get" not in names, "implicit media privilege")
+        require("error" in request(rpc("tools/call", {"name": "media_search", "arguments": {}}), read)[1],
+                "ungranted media read")
+        with closing(sqlite3.connect(root / "private" / "state" / "content.sqlite")) as db, db:
+            for site, mid, title, deleted in [
+                ("mcp-test", "1" * 32, "Fixture portrait", 0),
+                ("another-site", "2" * 32, "Fixture private other site", 0),
+                ("mcp-test", "3" * 32, "Fixture deleted", 1),
+            ]:
+                db.execute("INSERT INTO media_assets (site_id, media_id, storage_key, media_type, mime_type, "
+                           "title, rights_status, created_at, deleted) VALUES (?, ?, ?, 'image', 'image/jpeg', ?, 'unknown', ?, ?)",
+                           (site, mid, "secret-storage-" + mid, title, "2026-01-01", deleted))
+        media = issue("media:read")
+        _, response = request(rpc("tools/list"), media)
+        require({t["name"] for t in response["result"]["tools"]} == {"media_search", "media_get"},
+                "media scope exceeds requested tools")
+        failed, matches = call(media, "media_search", {"q": "Fixture"})
+        require(not failed and len(matches["data"]) == 1 and matches["data"][0]["media_id"] == "1" * 32,
+                "media site/deletion isolation")
+        failed, detail = call(media, "media_get", {"media_id": "1" * 32})
+        require(not failed and "storage_key" not in detail["data"] and "metadata_json" not in detail["data"],
+                "private media fields exposed")
+        require(call(media, "media_get", {"media_id": "2" * 32})[0], "cross-site media")
+        require(call(media, "media_get", {"media_id": "3" * 32})[0], "deleted media")
         editor_token = issue("content:read,content:draft,content:review,maintenance:read")
         require(request(rpc("ping"), read)[0] == 401, "rotation did not revoke previous credential")
         notification = {"jsonrpc": "2.0", "method": "tools/call",
@@ -200,7 +226,7 @@ with tempfile.TemporaryDirectory(prefix="cms-mcp-") as work:
                 "canonical publication fails after independent review")
         failed, links = call(editor_token, "maintenance_link_check", {})
         require(not failed and links["sources"] >= 1, "public link audit unavailable")
-        with sqlite3.connect(root / "private" / "state" / "cms.sqlite") as db:
+        with closing(sqlite3.connect(root / "private" / "state" / "cms.sqlite")) as db, db:
             require(db.execute("SELECT COUNT(*) FROM cms_audit_events WHERE action='mcp.completed'").fetchone()[0] >= 5,
                     "missing MCP audit")
             require(db.execute("SELECT COUNT(*) FROM cms_audit_events WHERE action='content.published'").fetchone()[0] == 1,

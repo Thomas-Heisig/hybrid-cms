@@ -340,6 +340,60 @@ try {
     ]);
     check(str_contains($headers[0], '400'), 'Veraltete Rechteanfrage wurde akzeptiert.');
 
+    // The production UI can create its own private registry with no historical import.
+    $priorRightsBytes = file_get_contents($rightsPath);
+    check(unlink($rightsPath), 'Test rights registry could not be removed.');
+    try {
+        $create = [
+            'csrf' => $token, 'action' => 'create', 'subject' => 'New photograph <test>',
+            'owner' => 'Example archive', 'request_type' => 'Web use', 'source_url' => 'https://example.test/photo',
+            'contact_reference' => 'archive@example.test', 'request_draft' => 'May we publish?',
+            'followup_date' => '2024-01-01', 'linked_content_id' => '', 'linked_media_id' => '',
+        ];
+        [, $headers] = request($base . 'admin-rights.php', array_replace($create, ['csrf' => 'invalid']));
+        check(str_contains($headers[0], '403') && !file_exists($rightsPath), 'Creation accepted invalid CSRF.');
+        [, $headers] = request($base . 'admin-rights.php', array_replace($create, ['source_url' => 'javascript:alert(1)']));
+        check(str_contains($headers[0], '400') && !file_exists($rightsPath), 'Unsafe source URL accepted.');
+        [, $headers] = request($base . 'admin-rights.php', array_replace($create, ['followup_date' => '2024-02-31']));
+        check(str_contains($headers[0], '400') && !file_exists($rightsPath), 'Invalid followup accepted.');
+        [, $headers] = request($base . 'admin-rights.php', $create);
+        $created = json_decode((string) file_get_contents($rightsPath), true, 64, JSON_THROW_ON_ERROR);
+        check(str_contains($headers[0], '303') && $created['requests'][0]['status'] === 'pending'
+            && $created['next_id'] === 2 && $created['requests'][0]['contact_reference'] === 'archive@example.test'
+            && $created['requests'][0]['request_sent_date'] === '', 'Private pending request creation failed.');
+        [, $headers] = request($base . 'admin-rights.php', array_replace($create, ['subject' => 'Other photograph']));
+        $created = json_decode((string) file_get_contents($rightsPath), true, 64, JSON_THROW_ON_ERROR);
+        check(str_contains($headers[0], '303') && count($created['requests']) === 2
+            && $created['next_id'] === 3, 'Subsequent request did not retain the first one.');
+        [$filtered, $headers] = request($base . 'admin-rights.php?q=New%20photograph&due=1');
+        check(str_contains($headers[0], '200') && str_contains($filtered, 'New photograph &lt;test&gt;')
+            && !str_contains($filtered, 'Other photograph') && str_contains($filtered, 'May we publish?'),
+            'Search, followup filtering or escaping failed.');
+        $createdEntry = $created['requests'][0];
+        $updateRights = [
+            'csrf' => $token, 'action' => 'update', 'id' => '1',
+            'revision' => hash('sha256', json_encode($createdEntry, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)),
+            'status' => 'confirmed', 'confirmation' => '', 'confirmation_date' => '', 'scope' => '', 'notes' => '',
+            'request_draft' => 'May we publish?', 'linked_content_id' => '', 'linked_media_id' => '',
+        ];
+        [, $headers] = request($base . 'admin-rights.php', $updateRights);
+        check(str_contains($headers[0], '400'), 'A productive confirmation without evidence was accepted.');
+        [, $headers] = request($base . 'admin-rights.php', array_replace($updateRights, [
+            'confirmation' => 'Archive permission 123', 'confirmation_date' => '2024-01-02', 'scope' => 'Web use only',
+            'request_sent_date' => '2024-01-01', 'response_date' => '2024-01-02',
+        ]));
+        $confirmed = json_decode((string) file_get_contents($rightsPath), true, 64, JSON_THROW_ON_ERROR);
+        check(str_contains($headers[0], '303') && $confirmed['requests'][0]['status'] === 'confirmed'
+            && $confirmed['requests'][0]['scope'] === 'Web use only'
+            && $confirmed['requests'][0]['response_date'] === '2024-01-02',
+            'Documented response could not be stored.');
+        [$filtered] = request($base . 'admin-rights.php?due=1');
+        check(!str_contains($filtered, 'New photograph &lt;test&gt;') && str_contains($filtered, 'Other photograph'),
+            'Completed request incorrectly appears on the followup queue.');
+    } finally {
+        file_put_contents($rightsPath, $priorRightsBytes);
+    }
+
     $db = new PDO('sqlite:' . $state . DIRECTORY_SEPARATOR . 'cms.sqlite');
     $insertEvent = $db->prepare('INSERT INTO cms_audit_events '
         . '(event_id, site_id, actor_id, action, object_type, object_id, created_at, details_json) '

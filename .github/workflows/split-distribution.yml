@@ -55,6 +55,9 @@ jobs:
         working-directory: ${{ runner.temp }}/split-instance
         run: |
           php tests/theme-governance.php
+          php tests/theme-live-preview.php
+          php tests/dashboard-metrics.php
+          php tests/workshop-photo-location.php
           php tests/atlas-theme.php
       - name: Scoped MCP transport and OAuth consent
         working-directory: ${{ runner.temp }}/split-instance

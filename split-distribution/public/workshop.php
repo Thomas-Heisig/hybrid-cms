@@ -260,6 +260,14 @@ try {
                     . '<label>Rechte / Herkunft der Datei<select name="rights"><option value="unknown">Rechte ungeklärt – nicht veröffentlichen</option><option value="own">Eigene Aufnahme oder eigener Text</option><option value="licensed">Nutzungserlaubnis vorhanden</option></select></label>'
                     . '<label>Ihr Name für Rückfragen (optional, privat)<input name="name" maxlength="80" autocomplete="name"></label>'
                     . '<label>E-Mail für Rückfragen (optional, privat)<input name="email" type="email" maxlength="254" autocomplete="email"></label></div>'
+                    . '<fieldset class="workshop-rights" data-workshop-location><legend>Aufnahmeort (freiwillig)</legend>'
+                    . '<p>Wenn Sie direkt am Objekt stehen, können Sie den aktuellen Geräte-Standort übernehmen. Vorhandene GPS-Daten aus JPEG-Fotos können ebenfalls gelesen werden. Beide Angaben bleiben im privaten Werkstatteingang; sie werden nicht automatisch veröffentlicht.</p>'
+                    . '<label class="workshop-consent"><input type="checkbox" name="location_consent" value="1"> Ich stimme der privaten Verarbeitung des Standorts zu.</label>'
+                    . '<button type="button" data-location-request>Aktuellen Standort übernehmen</button> '
+                    . '<button type="button" data-location-clear>Standort entfernen</button>'
+                    . '<input type="hidden" name="latitude"><input type="hidden" name="longitude"><input type="hidden" name="accuracy">'
+                    . '<p data-location-status role="status" aria-live="polite">Kein Geräte-Standort ausgewählt. Ohne GPS kann die Ortsangabe im Herkunftsfeld erfolgen.</p>'
+                    . '<p>iPhone: Kamera unter Einstellungen → Datenschutz &amp; Sicherheit → Ortungsdienste zulassen. Bitte JPEG wählen (Kamera → Formate → Maximale Kompatibilität); HEIC wird noch nicht angenommen. Hochgeladene Originale können eigene Metadaten enthalten und bleiben privat.</p></fieldset>'
                     . '<fieldset class="workshop-rights"><legend>Urhebernennung und Veröffentlichung</legend>'
                     . '<label>Gewünschte Urhebernennung<select name="credit_preference"><option value="undecided">Noch ungeklärt / erst nach Rücksprache</option><option value="named">Name des Urhebers soll genannt werden</option><option value="anonymous">Keine Namensnennung gewünscht (nur wenn berechtigt)</option></select></label>'
                     . '<label>Öffentlicher Urhebername (bei Namensnennung)<input name="credit_name" maxlength="80"></label>'
@@ -276,6 +284,7 @@ try {
         echo '</section></div>';
     }
     echo '</div>';
+    echo '<script src="assets/workshop-location.js" defer></script>';
     splitHtmlEnd();
 } catch (Throwable $error) {
     splitHttpError($error);

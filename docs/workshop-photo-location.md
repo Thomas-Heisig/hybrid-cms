@@ -1,0 +1,7 @@
+# Aufnahmeort in der Themenwerkstatt
+
+Bei einer Einsendung freiwillig die Standortfreigabe anklicken. Mit „Aktuellen Standort übernehmen“ wird ausschließlich auf ausdrückliche Aktion hin die HTTPS-Browser-Ortung gestartet. Auf iPhones am Objekt Safari-Standortzugriff zulassen. Ein JPEG-Foto kann zudem GPS-Metadaten enthalten; bei ausdrücklicher Standort-Einwilligung und verfügbarer PHP-EXIF-Erweiterung werden diese separat gelesen. Der Geräte-Standort bezeichnet den Ort zum Zeitpunkt der Einsendung; das JPEG-EXIF bezeichnet den angegebenen Aufnahmeort, ist aber nicht unabhängig geprüft. Bei fehlender Erlaubnis oder Ortung den Standort im Herkunftsfeld beschreiben. Die Koordinaten, Genauigkeit und Zustimmung bleiben ausschließlich im privaten Werkstatteintrag und werden nicht automatisch veröffentlicht oder einer Karte hinzugefügt. Die Quarantänedatei bleibt im Original einschließlich etwaiger Metadaten; die Redaktion muss private Metadaten vor einer Veröffentlichung prüfen/entfernen.
+
+Auf iPhones bei Kamera → Formate „Maximale Kompatibilität“ wählen (JPEG); HEIC/HEIF ist aufgrund fehlender zuverlässiger Validierung weiterhin nicht zugelassen. Bestehende Uploadgrenzen gelten unverändert (10 MiB, max. 8.000 px je Seite, max. 20 Megapixel). Für große Fotos gegebenenfalls eine kleinere JPEG-Version verwenden.
+
+Test: `php tests/workshop-photo-location.php`; umfasst GPS-Einwilligung, Wertebereich, DMS-Koordinaten und ein künstliches JPEG mit GPS-EXIF. Keine Live-Einsendung erforderlich.

@@ -648,14 +648,19 @@ function splitSaveThemeSettings(string $id, array $settings, string $expected, s
     });
 }
 
-function splitThemePreviewUrl(string $id): string
+function splitThemePreviewUrl(string $id, bool $embedded = false): string
 {
     if (!isset(splitThemeCatalog()[$id])) {
         throw new InvalidArgumentException('Das gewählte Theme ist nicht installiert.');
     }
     $expires = (string) (time() + 1200);
-    $signature = hash_hmac('sha256', splitSiteConfig()['site_id'] . '|' . $id . '|' . $expires, csrfToken());
-    return 'index.php?' . http_build_query(['theme_preview' => $id, 'expires' => $expires, 'signature' => $signature]);
+    $signature = hash_hmac('sha256', splitSiteConfig()['site_id'] . '|' . $id . '|' . $expires
+        . ($embedded ? '|embed' : ''), csrfToken());
+    $query = ['theme_preview' => $id, 'expires' => $expires, 'signature' => $signature];
+    if ($embedded) {
+        $query['embed'] = '1';
+    }
+    return 'index.php?' . http_build_query($query);
 }
 
 function splitThemePreview(): ?array
@@ -666,18 +671,34 @@ function splitThemePreview(): ?array
     $id = $_GET['theme_preview'];
     $expires = $_GET['expires'] ?? null;
     $signature = $_GET['signature'] ?? null;
+    $embedded = ($_GET['embed'] ?? null) === '1';
     $user = splitCurrentUser();
     if ($user === null || $user['role_key'] !== 'admin' || !is_string($id)
         || !isset(splitThemeCatalog()[$id]) || !is_string($expires)
         || preg_match('/\A[0-9]{10}\z/D', $expires) !== 1 || (int) $expires < time()
         || (int) $expires > time() + 1200 || !is_string($signature)
-        || !hash_equals(hash_hmac('sha256', splitSiteConfig()['site_id'] . '|' . $id . '|' . $expires, csrfToken()), $signature)) {
+        || (array_key_exists('embed', $_GET) && (!$embedded
+            || ($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET'
+            || basename((string) ($_SERVER['SCRIPT_NAME'] ?? '')) !== 'index.php'))
+        || !hash_equals(hash_hmac('sha256', splitSiteConfig()['site_id'] . '|' . $id . '|' . $expires
+            . ($embedded ? '|embed' : ''), csrfToken()), $signature)) {
+        splitSecurityHeaders();
         http_response_code(403);
         exit('Die Theme-Vorschau ist ungültig oder abgelaufen.');
     }
+    // Only the signed authenticated embed is a read-only document, not a general framing exception.
+    if ($embedded) {
+        header("Content-Security-Policy: default-src 'self'; base-uri 'none'; frame-ancestors 'self'; form-action 'none'; object-src 'none'; sandbox allow-same-origin");
+        header('X-Frame-Options: SAMEORIGIN');
+        header('Cache-Control: no-store');
+    }
     header('Referrer-Policy: no-referrer');
     header('X-Robots-Tag: noindex, nofollow');
-    return ['id' => $id, 'query' => http_build_query(['theme_preview' => $id, 'expires' => $expires, 'signature' => $signature])];
+    // Stylesheet requests use the regular preview signature, never the document-only embed token.
+    $resourceSignature = $embedded
+        ? hash_hmac('sha256', splitSiteConfig()['site_id'] . '|' . $id . '|' . $expires, csrfToken())
+        : $signature;
+    return ['id' => $id, 'query' => http_build_query(['theme_preview' => $id, 'expires' => $expires, 'signature' => $resourceSignature])];
 }
 
 function splitThemeCompatibility(array $pages, ?PDO $database = null, ?string $siteId = null): array

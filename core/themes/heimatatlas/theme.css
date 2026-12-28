@@ -1111,3 +1111,7 @@ html:has(body.design-heimatatlas)::-webkit-scrollbar-thumb:hover{background:#315
   .design-heimatatlas .atlas-mobile-menu .website-nav-item>.website-nav-group>summary{box-sizing:border-box;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;}
   .design-heimatatlas .atlas-mobile-menu nav a{min-height:44px;display:flex;align-items:center;box-sizing:border-box;}
 }
+
+/* Optional early history scope, independent of the date filters. */
+.design-heimatatlas .atlas-chronicle-scope{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem;margin:1rem 0;padding:.85rem 1rem;border:1px solid var(--atlas-line,#c8c0ab);border-radius:.5rem;background:var(--atlas-paper,#faf7ee)}
+.design-heimatatlas .atlas-chronicle-scope small{flex:1 1 16rem;line-height:1.5}

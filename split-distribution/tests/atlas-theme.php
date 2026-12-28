@@ -38,7 +38,7 @@ function atlasRequest(string $url, int $status = 200): string
 
 try {
     atlasJson($config . '/site.json', ['schema_version' => 1, 'site_id' => 'atlas-test',
-        'site_key' => 'atlas-test', 'site_name' => 'Atlas-Test', 'language' => 'de']);
+        'site_key' => 'atlas-test', 'site_name' => 'Atlas-Test', 'language' => 'de', 'chronology_default_from' => 860]);
     putenv('CMS_INSTANCE_ROOT=' . $root);
     putenv('CMS_BOOTSTRAP_PASSWORD=' . bin2hex(random_bytes(24)));
     foreach ([['initialize-split-databases.php', $root], ['initialize-site.php'],
@@ -214,6 +214,8 @@ try {
         splitContentMetadata($db, 'atlas-test', $old, '{}', '2024-02-31', null);
         throw new RuntimeException('Ungültiger Tag akzeptiert.');
     } catch (InvalidArgumentException $expected) {}
+    $add('Fruehe Testspur','chronology','3500–2800 v. Chr.');
+    $add('Kirche vor Ersterwaehnung','chronology','um 850');
     unset($add);
     $db = null;
     atlasJson($config . '/theme-selection.json', ['schema_version'=>3,'site_id'=>'atlas-test','theme_id'=>'heimatatlas']);
@@ -308,6 +310,17 @@ try {
         && preg_match('~seite=item-3(?:&amp;|")~', $timeline[1]) === 0,
         'Konfigurierte Zeitpunkte müssen veröffentlicht und historisch datiert sein.');
     $chrono = atlasRequest($base . 'index.php?ansicht=chronik');
+    atlasExpect(str_contains($chrono, 'name="vorgeschichte"') && !str_contains($chrono, 'Fruehe Testspur')
+        && !str_contains($chrono, 'Kirche vor Ersterwaehnung'), 'Vorgeschichte ist standardmäßig ausgeblendet.');
+    $early = atlasRequest($base . 'index.php?ansicht=chronik&sort=chronology&vorgeschichte=1');
+    atlasExpect(str_contains($early, '34 Einträge') && str_contains($early, 'Fruehe Testspur')
+        && str_contains($early, 'Kirche vor Ersterwaehnung') && str_contains($early, 'vorgeschichte=1'),
+        'Vorgeschichte muss optional und chronologisch sichtbar sein.');
+    $earlyFilter = atlasRequest($base . 'index.php?ansicht=chronik&vorgeschichte=1&jahr=-3000');
+    atlasExpect(str_contains($earlyFilter, '1 Eintrag in der Auswahl') && str_contains($earlyFilter, 'Fruehe Testspur'),
+        'Jahresfilter vor Christus muss historische Zeiträume berücksichtigen.');
+    atlasRequest($base . 'index.php?ansicht=chronik&vorgeschichte[]=1',400);
+    atlasRequest($base . 'index.php?ansicht=chronik&jahr=0',400);
     atlasExpect(preg_match('~<ol class="atlas-chronicle-results">\s*<li>.*?<h2><a[^>]*>Ereignis 1940</a></h2>~s', $chrono) === 1
         && str_contains($chrono, 'value="chronology_desc" selected'), 'Zeitreise muss standardmäßig mit dem jüngsten Ereignis beginnen.');
     $ascending = atlasRequest($base . 'index.php?ansicht=chronik&sort=chronology');

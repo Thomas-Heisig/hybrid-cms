@@ -27,7 +27,7 @@ function cmsMcpTool(string $name, string $description, string $scope, array $fie
     return ['name' => $name, 'description' => $description, 'scope' => $scope,
         'inputSchema' => ['type' => 'object', 'properties' => (object) $fields,
             'required' => $required, 'additionalProperties' => false],
-        'annotations' => ['readOnlyHint' => in_array($scope, ['content:read', 'maintenance:read'], true),
+        'annotations' => ['readOnlyHint' => in_array($scope, ['content:read', 'media:read', 'maintenance:read'], true),
             'destructiveHint' => $scope === 'content:publish', 'openWorldHint' => false]];
 }
 
@@ -67,6 +67,10 @@ function cmsMcpToolCatalog(): array
         cmsMcpTool('content_publish', 'Veröffentliche ausdrücklich die angegebene aktuelle Entwurfsfassung. Der native Freigabecheck bleibt verbindlich.',
             'content:publish', $expected + ['confirm' => ['type' => 'boolean', 'const' => true]],
             ['content_id', 'version_no', 'confirm']),
+        cmsMcpTool('media_search', 'Suche redaktionelle Medienmetadaten und Rechtestatus; maximal 50 pro Seite, keine Dateien.',
+            'media:read', ['q' => cmsMcpString(200), 'page' => $page]),
+        cmsMcpTool('media_get', 'Lies Metadaten und Rechtestatus einer konkreten aktiven Medienkennung; keine Dateien.',
+            'media:read', ['media_id' => $id], ['media_id']),
         cmsMcpTool('maintenance_status', 'Lies Schema, Betriebsbereitschaft und Inhaltszahlen. Keine Konfigurations- oder Sicherungsdaten.',
             'maintenance:read', []),
         cmsMcpTool('maintenance_link_check', 'Prüfe interne Links veröffentlichter Inhalte ohne externen Netzwerkabruf; Ausgabe begrenzt.',
@@ -159,6 +163,43 @@ function cmsMcpPublish(array $args, array $grant): array
     return ['content_id' => $args['content_id'], 'version_no' => $args['version_no'] + 1, 'lifecycle' => 'published'];
 }
 
+/** Read-only intentionally excludes storage keys, private files and arbitrary metadata JSON. */
+function cmsMcpReadMedia(array $args, string $site): array
+{
+    $db = splitContentDatabase();
+    $columns = 'media_id, media_type, mime_type, title, alt_text, creator, license, rights_status, status, created_at';
+    $sql = 'SELECT ' . $columns . ' FROM media_assets WHERE site_id = :site AND deleted = 0';
+    $parameters = ['site' => $site];
+    if (isset($args['media_id'])) {
+        $query = $db->prepare($sql . ' AND media_id = :id LIMIT 1');
+        $query->execute($parameters + ['id' => $args['media_id']]);
+        $row = $query->fetch();
+        if (!is_array($row)) {
+            throw new InvalidArgumentException('Media not available.');
+        }
+        return ['data' => $row];
+    }
+    $page = $args['page'] ?? 1;
+    $q = trim($args['q'] ?? '');
+    if ($q !== '') {
+        $sql .= " AND (instr(lower(coalesce(title, '')), lower(:q)) > 0"
+            . " OR instr(lower(coalesce(alt_text, '')), lower(:q)) > 0"
+            . " OR instr(lower(coalesce(creator, '')), lower(:q)) > 0)";
+        $parameters['q'] = $q;
+    }
+    $query = $db->prepare($sql . ' ORDER BY title COLLATE NOCASE, media_id LIMIT 51 OFFSET :offset');
+    foreach ($parameters as $key => $value) {
+        $query->bindValue(':' . $key, $value);
+    }
+    $query->bindValue(':offset', ($page - 1) * 50, PDO::PARAM_INT);
+    $query->execute();
+    $rows = $query->fetchAll();
+    $more = count($rows) > 50;
+    return ['data' => array_slice($rows, 0, 50), 'meta' => [
+        'page' => $page, 'page_size' => 50, 'has_more' => $more,
+    ]];
+}
+
 function cmsMcpStatus(string $site): array
 {
     $db = splitContentDatabase();
@@ -198,6 +239,7 @@ function cmsMcpExecuteTool(string $name, array $args, array $grant): array
         'content_restore_draft' => cmsMcpRestore($args, $grant),
         'content_request_review' => cmsMcpReview($args, $grant),
         'content_publish' => cmsMcpPublish($args, $grant),
+        'media_search', 'media_get' => cmsMcpReadMedia($args, $grant['site']),
         'maintenance_status' => cmsMcpStatus($grant['site']),
         'maintenance_link_check' => cmsMcpLinkCheck(),
         default => throw new LogicException('Tool not allowed.'),

@@ -73,6 +73,8 @@ try {
         'from' => $input['von'], 'to' => $input['bis'], 'sort' => $input['sortierung'],
         'direction' => $input['richtung'], 'limit' => (int) $input['anzahl'], 'page' => (int) $input['seite'],
     ]);
+    $coverUrls = splitOverviewCoverUrls($content, $site, $result['items']);
+    $themePlaceholder = splitOverviewThemePlaceholder($content, $site);
     $url = static function (array $changes) use ($input): string {
         return 'admin-content.php?' . http_build_query(array_merge($input, $changes), '', '&', PHP_QUERY_RFC3986);
     };
@@ -269,6 +271,7 @@ try {
                     ? '<label><input type="checkbox" name="content[]" value="' . h($item['content_id'])
                         . ':' . (int) $item['version_no'] . '"> <span class="cms-visually-hidden">Entwurf auswählen: '
                         . h($item['title']) . '</span></label> ' : '')
+                . splitOverviewThumbnailHtml($coverUrls[$item['version_id']] ?? null, $themePlaceholder)
                 . '<a href="' . h($target) . '">' . h($item['title']) . '</a><br><small>'
                 . h(splitContentTypeLabel($item['role_key'])) . ' · ' . h($item['slug']) . '</small></td>'
                 . '<td>' . splitOverviewBadge($item['lifecycle']) . '</td><td>'
@@ -319,6 +322,7 @@ try {
                     ? '<label><input type="checkbox" name="content[]" value="' . h($item['content_id'])
                         . ':' . (int) $item['version_no'] . '"> <span class="cms-visually-hidden">Entwurf auswählen: '
                         . h($item['title']) . '</span></label> ' : '')
+                . splitOverviewThumbnailHtml($coverUrls[$item['version_id']] ?? null, $themePlaceholder)
                 . '<a href="' . h($target) . '">' . h($item['title']) . '</a></h2><p>'
                 . splitOverviewBadge($item['lifecycle']) . ' · ' . h(splitContentTypeLabel($item['role_key']))
                 . ' · ' . h($item['language']) . '</p><p>' . h($names[$item['created_by']] ?? 'Unbekannt')

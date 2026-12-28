@@ -223,6 +223,22 @@ try {
         } else {
             echo '<p><strong>Nutzungsfreigabe:</strong> Keine ausdrückliche Nutzungsfreigabe erfasst (ältere Einsendung).</p>';
         }
+        $location = $task['photo_location'] ?? null;
+        if (is_array($location) && ($location['version'] ?? null) === 1) {
+            echo '<p><strong>Privater Aufnahmeort (ungeprüft):</strong> Keine automatische Veröffentlichung.</p>';
+            foreach (['browser' => 'Gerätestandort bei Einsendung', 'exif' => 'GPS im JPEG-Foto'] as $kind => $label) {
+                $point = $location[$kind] ?? null;
+                if (!is_array($point) || !is_numeric($point['latitude'] ?? null) || !is_numeric($point['longitude'] ?? null)) {
+                    continue;
+                }
+                echo '<p>' . h($label) . ': ' . h((string) $point['latitude']) . ', ' . h((string) $point['longitude']);
+                if ($kind === 'browser' && is_numeric($point['accuracy_m'] ?? null)) {
+                    echo ' (ca. ' . h((string) $point['accuracy_m']) . ' m Genauigkeit)';
+                }
+                echo '</p>';
+            }
+            echo '<p><small>Standorteinwilligung: ' . h((string) ($location['accepted_at'] ?? '')) . '</small></p>';
+        }
         if ($entry['file_name'] !== null) {
             echo '<p>Ungeprüfte Quarantänedatei: ' . h($entry['file_name']) . ' · '
                 . (int) $entry['file_size'] . ' Bytes. Vor dem Öffnen gesondert prüfen. '

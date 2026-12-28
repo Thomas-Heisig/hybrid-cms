@@ -255,7 +255,8 @@ try {
             $thumbnail = $_GET['thumbnail'] ?? null;
             $download = $_GET['download'] ?? null;
             if (!is_string($mediaId) || preg_match('/\A[a-f0-9]{32}\z/D', $mediaId) !== 1
-                || !is_string($fileIndex) || preg_match('/\A(?:0|[1-9][0-9]?)\z/D', $fileIndex) !== 1
+                || !is_string($fileIndex) || (preg_match('/\A(?:0|[1-9][0-9]?)\z/D', $fileIndex) !== 1
+                    && !($fileIndex === 'cover' && $thumbnail === '1' && $download === null))
                 || ($thumbnail !== null && $thumbnail !== '1') || ($download !== null && $download !== '1')
                 || ($thumbnail !== null && $download !== null)) {
                 throw new InvalidArgumentException('Mediendatei nicht gefunden.');
@@ -263,6 +264,18 @@ try {
             $asset = splitMediaAssetByKey(splitRuntimeRoot(), $site, $mediaId);
             if ($asset === null || $asset['deleted']) {
                 throw new InvalidArgumentException('Mediendatei nicht gefunden.');
+            }
+            if ($fileIndex === 'cover') {
+                foreach ($asset['files'] as $index => $candidate) {
+                    if (in_array($candidate['mime_type'], ['image/jpeg', 'image/png', 'image/gif', 'image/webp'], true)
+                        && $candidate['byte_size'] > 0 && $candidate['byte_size'] <= SPLIT_MEDIA_PREVIEW_LIMIT) {
+                        $fileIndex = (string) $index;
+                        break;
+                    }
+                }
+                if ($fileIndex === 'cover') {
+                    throw new InvalidArgumentException('Mediendatei nicht gefunden.');
+                }
             }
             $uploaded = ($asset['origin'] ?? null) === 'upload';
             if ($contentDatabase === null && $uploaded) {

@@ -84,6 +84,7 @@ function splitSiteConfig(): array
     $requiredFields = array_key_exists('require_complete_fields_before_publish', $decoded)
         ? $decoded['require_complete_fields_before_publish'] : false;
     $themeApproval = $decoded['require_theme_approval'] ?? false;
+    $chronologyStart = $decoded['chronology_default_from'] ?? null;
     if (($decoded['schema_version'] ?? null) !== 1
         || !is_string($decoded['site_id'] ?? null)
         || preg_match('/\A[a-z0-9][a-z0-9._-]{0,62}\z/D', $decoded['site_id']) !== 1
@@ -98,6 +99,7 @@ function splitSiteConfig(): array
         || !is_string($mediaCatalogFormat)
         || preg_match('/\A[a-z0-9][a-z0-9.-]{0,80}\z/D', $mediaCatalogFormat) !== 1
         || !is_bool($reviewRequired) || !is_bool($separateReviewer) || !is_bool($themeApproval) || !is_bool($requiredFields)
+        || ($chronologyStart !== null && (!is_int($chronologyStart) || $chronologyStart < 1 || $chronologyStart > 9999))
         || ($separateReviewer && !$reviewRequired)) {
         throw new SplitRuntimeException('Die Website-Konfiguration enthält ungültige Werte.');
     }

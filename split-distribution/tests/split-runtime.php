@@ -1666,7 +1666,7 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
         imagedestroy($image);
         expect(is_string($workshopPng), 'Das Werkstatt-Testbild fehlt.');
         $boundary = 'test' . bin2hex(random_bytes(12));
-        $parts = array_replace($submission, ['message' => '', 'source' => 'Eigene Aufnahme']);
+        $parts = array_replace($submission, ['message' => '', 'source' => 'Eigene Aufnahme', 'location_consent' => '1', 'latitude' => '53.04', 'longitude' => '8.57', 'accuracy' => '12']);
         $multipart = '';
         foreach ($parts as $field => $value) {
             $multipart .= "--$boundary\r\nContent-Disposition: form-data; name=\"$field\"\r\n\r\n$value\r\n";
@@ -1701,6 +1701,11 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
         expect(str_contains((string) $workshopBody, '&lt;script&gt;Privat&lt;/script&gt;')
             && !str_contains((string) $workshopBody, '<script>Privat</script>'),
             'Private Werkstatteingaben wurden nicht sicher angezeigt.');
+        expect(str_contains((string) $workshopBody, '53.04, 8.57') && str_contains((string) $workshopBody, '12 m'),
+            'Private Standortdaten konnten nicht im Admin eingesehen werden.');
+        $visitorLocationResponse = file_get_contents($publicWorkshop . '?aufgabe=aufgabe-zwei', false, stream_context_create(['http' => ['timeout' => 5]]));
+        expect(is_string($visitorLocationResponse) && !str_contains($visitorLocationResponse, '53.04, 8.57'),
+            'Private Standortdaten wurden öffentlich angezeigt.');
         $download = file_get_contents($workshopUrl . '?download=' . $attachmentId, false, stream_context_create($workshopOptions));
         $downloadHeaders = $http_response_header ?? [];
         expect(str_contains($downloadHeaders[0] ?? '', '200') && $download === $workshopPng
@@ -2583,6 +2588,12 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
             && str_contains($draftList, 'name="version_no" value="1"')
             && preg_match('/name="csrf" value="([a-f0-9]+)"/', $draftList, $publishCsrf) === 1,
             'Das Veröffentlichungsformular enthält keine erwartete Fassung.');
+        foreach (['/admin.php?suche=redaktionsentwurf', '/admin-content.php?suche=redaktionsentwurf',
+            '/admin-content.php?suche=redaktionsentwurf&ansicht=karten'] as $noCoverPath) {
+            $noCover = file_get_contents('http://127.0.0.1:' . $port . $noCoverPath, false, stream_context_create($options));
+            expect(is_string($noCover) && str_contains($noCover, 'cms-content-thumb-generic'),
+                'A missing cover has no placeholder.');
+        }
         $draftQuery = $content->prepare('SELECT version_id, title FROM content_versions WHERE content_id = ? ORDER BY version_no DESC LIMIT 1');
         $draftQuery->execute([$draftId]);
         $draftVersion = $draftQuery->fetch(PDO::FETCH_ASSOC);
@@ -3453,10 +3464,11 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
             'theme_id' => 'heimatatlas', 'revision' => $atlasRevision[1],
             'custom' => ['hero_title' => '1', 'hero' => '1', 'logo' => '1', 'hero_image' => '1',
                 'language_selector' => '1', 'language_default' => '1', 'place_art' => '1',
-                'landscape_art' => '1', 'places_title' => '1'],
+                'landscape_art' => '1', 'places_title' => '1', 'placeholder_1' => '1'],
             'values' => ['hero_title' => 'Mein Titel', 'hero' => 'off', 'logo' => 'siteasset:site-image.png', 'hero_image' => 'none',
                 'language_selector' => 'on', 'language_default' => 'site', 'place_art' => 'siteasset:site-image.png',
-                'landscape_art' => 'siteasset:site-image.png', 'places_title' => 'Orte vor Ort']]);
+                'landscape_art' => 'siteasset:site-image.png', 'places_title' => 'Orte vor Ort',
+                'placeholder_1' => 'siteasset:site-image.png']]);
         file_get_contents('http://127.0.0.1:' . $port . '/admin-theme.php', false, stream_context_create($post));
         expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'), 'Heimatatlas-Einstellungen konnten nicht gespeichert werden.');
         $atlasBody = file_get_contents($atlasUrl, false, stream_context_create($options));
@@ -3488,6 +3500,25 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
                 false, stream_context_create($publicOptions));
             expect(str_contains(($http_response_header ?? [])[0] ?? '', '404'),
                 'Eine nicht ausgewählte oder ungültige Website-Datei wurde ausgeliefert.');
+        }
+        // Activate temporarily: listings must use the active theme's placeholder, not a preview.
+        $post['http']['content'] = http_build_query(['csrf' => $token[1], 'action' => 'activate',
+            'theme_id' => 'heimatatlas', 'expected_theme_id' => 'nordlicht']);
+        file_get_contents('http://127.0.0.1:' . $port . '/admin-theme.php', false, stream_context_create($post));
+        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'), 'Cannot activate the fixture theme.');
+        try {
+            foreach (['/admin.php?suche=redaktionsentwurf', '/admin-content.php?suche=redaktionsentwurf',
+                '/admin-content.php?suche=redaktionsentwurf&ansicht=karten'] as $listingPath) {
+                $activePlaceholder = file_get_contents('http://127.0.0.1:' . $port . $listingPath,
+                    false, stream_context_create($options));
+                expect(is_string($activePlaceholder) && str_contains($activePlaceholder,
+                    'class="cms-content-thumb-placeholder" src="theme-asset.php?name=site-image.png"'),
+                    'Active theme placeholder missing in admin listing.');
+            }
+        } finally {
+            $post['http']['content'] = http_build_query(['csrf' => $token[1], 'action' => 'activate',
+                'theme_id' => 'nordlicht', 'expected_theme_id' => 'heimatatlas']);
+            file_get_contents('http://127.0.0.1:' . $port . '/admin-theme.php', false, stream_context_create($post));
         }
         $customPlaces = file_get_contents($atlasUrl . '&ansicht=orte', false, stream_context_create($options));
         expect(is_string($customPlaces) && str_contains($customPlaces, '<h1>Orte vor Ort</h1>')
@@ -3853,6 +3884,28 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
         expect(is_string($coverEditor) && str_contains($coverEditor, 'name="cover_media_id"')
             && str_contains($coverEditor, 'Bestehende Zuordnung beibehalten (1)'),
             'Die Titelbildauswahl oder die bestehende Zuordnung fehlt im Editor.');
+        $coverListUrl = 'http://127.0.0.1:' . $port . '/admin.php?suche=titelbild-im-editor';
+        $coverThumb = 'admin-media.php?asset=' . $mediaId . '&amp;file=cover&amp;thumbnail=1';
+        $coverDraftRights = $content->prepare('SELECT rights_status FROM media_assets WHERE media_id = ?');
+        $coverDraftRights->execute([$mediaId]);
+        $savedDraftRights = $coverDraftRights->fetchColumn();
+        $coverDraftRights->closeCursor();
+        $content->prepare("UPDATE media_assets SET rights_status = 'restricted' WHERE media_id = ?")->execute([$mediaId]);
+        try {
+            foreach ([$coverListUrl, 'http://127.0.0.1:' . $port . '/admin-content.php?suche=titelbild-im-editor',
+                'http://127.0.0.1:' . $port . '/admin-content.php?suche=titelbild-im-editor&ansicht=karten'] as $listingUrl) {
+                $coverListing = file_get_contents($listingUrl, false, stream_context_create($options));
+                expect(is_string($coverListing) && str_contains($coverListing, 'cms-content-thumb-cover')
+                    && str_contains($coverListing, $coverThumb),
+                    'An authenticated listing does not show the restricted draft cover.');
+            }
+            $publicCoverDraft = file_get_contents('http://127.0.0.1:' . $port . '/index.php?seite=titelbild-im-editor',
+                false, stream_context_create($publicOptions));
+            expect(is_string($publicCoverDraft) && !str_contains($publicCoverDraft, $coverThumb),
+                'Protected cover URL leaked on the public page.');
+        } finally {
+            $content->prepare('UPDATE media_assets SET rights_status = ? WHERE media_id = ?')->execute([$savedDraftRights, $mediaId]);
+        }
         $coverForm['action'] = 'save-draft';
         $coverForm['content_id'] = $coverDraft['content_id'];
         unset($coverForm['role_key']);
@@ -3907,6 +3960,12 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
         file_put_contents($siteConfigFile, json_encode($coverSiteConfig, JSON_THROW_ON_ERROR));
         $content->prepare("UPDATE media_assets SET rights_status = 'approved' WHERE media_id = ?")->execute([$mediaId]);
         try {
+            foreach ([$coverListUrl, 'http://127.0.0.1:' . $port . '/admin-content.php?suche=titelbild-im-editor',
+                'http://127.0.0.1:' . $port . '/admin-content.php?suche=titelbild-im-editor&ansicht=karten'] as $listingUrl) {
+                $coverListing = file_get_contents($listingUrl, false, stream_context_create($options));
+                expect(is_string($coverListing) && str_contains($coverListing, $coverThumb),
+                    'An approved, published cover is missing from an admin listing.');
+            }
             $publishedCoverPage = file_get_contents(
                 'http://127.0.0.1:' . $port . '/index.php?seite=titelbild-im-editor',
                 false, stream_context_create($publicOptions)

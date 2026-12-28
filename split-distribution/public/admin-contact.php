@@ -67,7 +67,9 @@ try {
     echo '<div class="cms-tab-container" data-cms-tabs="Kontakt-Eingang">'
         . '<section id="kontakt-einstellungen" data-cms-tab="Einstellungen"'
         . ($settingsActive ? ' data-cms-tab-active' : '') . '><div class="contact-section-heading"><div><h2>Einstellungen</h2>'
-        . '<p>Verfügbarkeit des öffentlichen Kontaktformulars.</p></div></div>'
+        . '<p>Verfügbarkeit des öffentlichen Kontaktformulars dieser Installation.</p></div></div>'
+        . '<p>Der private Posteingang und diese Freigabe bleiben bei Programm- und Inhaltsupdates geschützt und '
+        . 'werden bewusst nicht über Git synchronisiert. Die Freigabe daher auf jeder Installation prüfen.</p>'
         . '<div class="contact-settings-card"><span class="contact-settings-icon" aria-hidden="true">' . ($enabled ? '✓' : '—') . '</span>'
         . '<div><strong>' . ($enabled ? 'Kontaktformular aktiv' : 'Kontaktformular deaktiviert') . '</strong>'
         . '<p>' . ($enabled ? 'Neue Nachrichten können über die öffentliche Seite eingehen.' : 'Das Formular ist aktuell nicht verfügbar.') . '</p></div>'
@@ -76,8 +78,9 @@ try {
         . ($enabled ? '1' : '0') . '"><input type="hidden" name="enabled" value="'
         . ($enabled ? '0' : '1') . '">'
         . '<button class="contact-settings-button">' . ($enabled ? 'Deaktivieren' : 'Aktivieren') . '</button></form></div>';
-    if ($enabled) {
-        echo '<a class="cms-secondary-action contact-form-link" href="contact.php">Kontaktformular öffnen</a>';
+    echo '<a class="cms-secondary-action contact-form-link" href="contact.php">Öffentliche Kontaktseite prüfen</a>';
+    if (splitPublicLegalHref('privacy') === null) {
+        echo '<p role="status">Hinweis: Vor der öffentlichen Freigabe eine veröffentlichte Datenschutzerklärung bereitstellen.</p>';
     }
     echo '</section><section id="kontakt-nachrichten" data-cms-tab="Nachrichten"'
         . (!$settingsActive ? ' data-cms-tab-active' : '') . '>'

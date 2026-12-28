@@ -80,6 +80,13 @@ try {
     if ($themePreview !== null) {
         echo '<p>Das Kontaktformular ist in der Theme-Vorschau deaktiviert.</p>';
     } else {
+        $privacyHref = splitPublicLegalHref('privacy');
+        echo '<p>Ihre Nachricht wird im geschützten Posteingang der Redaktion gespeichert. '
+            . 'Name und E-Mail-Adresse werden zur Bearbeitung Ihrer Anfrage verwendet.';
+        if ($privacyHref !== null) {
+            echo ' <a href="' . h($privacyHref) . '">Datenschutzerklärung</a>';
+        }
+        echo '</p>';
         echo '<form method="post"><input type="hidden" name="csrf" value="' . h(csrfToken()) . '">'
             . '<label>Name <input name="name" maxlength="80" required autocomplete="name"></label>'
             . '<label>E-Mail <input type="email" name="email" maxlength="254" required autocomplete="email"></label>'

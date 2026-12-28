@@ -104,6 +104,13 @@ try {
     $settings = splitThemeSettings();
     $confirm = $_GET['confirm'] ?? null;
     $configure = $_GET['configure'] ?? null;
+    $livePreview = $_GET['live_preview'] ?? null;
+    $previewSize = $_GET['preview_size'] ?? 'desktop';
+    if (($livePreview !== null && (!is_string($livePreview) || !isset($catalog[$livePreview])))
+        || !is_string($previewSize) || !in_array($previewSize, ['desktop', 'mobile'], true)) {
+        http_response_code(400);
+        exit('Unbekannte Theme-Vorschau.');
+    }
     if (($confirm !== null && (!is_string($confirm) || ($confirm !== '' && !isset($catalog[$confirm]))))
         || ($configure !== null && (!is_string($configure) || !isset($catalog[$configure])))) {
         http_response_code(400);
@@ -170,6 +177,27 @@ try {
             . '<button class="theme-button" type="submit">'
             . ($site['require_theme_approval'] ? 'Freigabe anfordern' : 'Wechsel bestätigen')
             . '</button></form></div></section>';
+    }
+
+    if ($livePreview !== null) {
+        $previewName = $catalog[$livePreview]['name'];
+        $previewLink = 'admin-theme.php?live_preview=' . rawurlencode($livePreview);
+        echo '<section class="theme-panel theme-live-panel" id="live-preview" aria-labelledby="theme-live-heading">'
+            . '<div class="theme-page-head"><div><p class="theme-eyebrow">Live-Vorschau</p><h2 id="theme-live-heading">'
+            . h($previewName) . '</h2><p>Die echte Website mit ihren aktuellen veröffentlichten Inhalten und gespeicherten '
+            . 'Theme-Einstellungen. Nur Ansicht, keine Aktivierung.</p></div><div class="theme-actions">'
+            . '<a class="theme-button theme-button--secondary" href="' . h($previewLink . '&preview_size=desktop#live-preview')
+            . '"' . ($previewSize === 'desktop' ? ' aria-current="true"' : '') . '>Desktop</a>'
+            . '<a class="theme-button theme-button--secondary" href="' . h($previewLink . '&preview_size=mobile#live-preview')
+            . '"' . ($previewSize === 'mobile' ? ' aria-current="true"' : '') . '>Mobil</a>'
+            . '<a class="theme-button theme-button--secondary" target="_blank" rel="noopener noreferrer" href="'
+            . h(splitThemePreviewUrl($livePreview)) . '">Interaktiv im neuen Tab öffnen</a>'
+            . '<a href="admin-theme.php">Schließen</a></div></div>'
+            . '<div class="theme-live-viewport theme-live-viewport--' . h($previewSize) . '"><iframe title="'
+            . h('Live-Vorschau: ' . $previewName) . '" src="' . h(splitThemePreviewUrl($livePreview, true))
+            . '" sandbox="allow-same-origin" referrerpolicy="no-referrer" loading="eager"></iframe></div>'
+            . '<p><small>Die eingebettete Vorschau dient nur zur visuellen Prüfung. Navigation und interaktive Elemente '
+            . 'stehen in der Vorschau im neuen Tab zur Verfügung. Nach 20 Minuten bitte neu öffnen.</small></p></section>';
     }
 
     if ($configure !== null) {
@@ -342,7 +370,10 @@ try {
     foreach ($catalog as $theme) {
         $id = $theme['id'];
         echo '<article class="theme-card" data-theme-card-search="' . h(mb_strtolower($theme['name'] . ' ' . $theme['description'] . ' ' . $id)) . '">'
-            . splitThemeCardImage($id, $theme['name']) . '<div class="theme-card-body"><div class="theme-card-title"><h3>' . h($theme['name'])
+            . '<a class="theme-card-preview-link" href="admin-theme.php?live_preview=' . rawurlencode($id)
+            . '#live-preview" aria-label="' . h('Echte Website-Vorschau: ' . $theme['name']) . '">'
+            . splitThemeCardImage($id, $theme['name']) . '<span>Live-Vorschau öffnen</span></a>'
+            . '<div class="theme-card-body"><div class="theme-card-title"><h3>' . h($theme['name'])
             . '</h3>' . ($id === $selected ? '<span class="theme-badge">Aktiv</span>' : '') . '</div><p>v'
             . h($theme['version']) . ' · Core-Team</p><p>' . h($theme['description']) . '</p><p>'
             . (isset($settings[$id]) ? 'Website-Overrides gespeichert' : 'Theme-Defaults')
@@ -380,7 +411,7 @@ try {
         }
         echo '</div></div></article>';
     }
-    echo '</div><p>Die Screenshots der bisherigen Themes zeigen den Stand vom 26.12.2026; aktuelle Inhalte und Overrides sind in der Vorschau sichtbar.</p></section><section class="theme-panel"><h2>Regionen &amp; Kompatibilität</h2>'
+    echo '</div><p>Die Vorschaubilder sind unverbindliche Orientierung. Jede Theme-Karte öffnet eine echte Vorschau der aktuellen Website. Damit die Übersicht schnell bleibt, wird immer nur das ausgewählte Theme geladen.</p></section><section class="theme-panel"><h2>Regionen &amp; Kompatibilität</h2>'
         . '<p>Hauptnavigation: Links · Startseite: Inhaltskarten · Fußzeile: Hinweis und Links. '
         . '<a href="admin-website.php">Website-Bausteine bearbeiten</a>.</p>'
         . '<p>Unterstützte Funktionsblöcke: FAQ, Öffnungszeiten, Person und Quellenhinweis. '

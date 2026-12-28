@@ -76,10 +76,46 @@ try {
     [$code, $stdout, $error] = restoreTestCommand($args);
     $result = json_decode($stdout, true, 16, JSON_THROW_ON_ERROR);
     restoreTestExpect($code === 0 && $result['status'] === 'checks_passed'
-        && count($result['databases']) === 2 && count($result['optional_missing']) === 7,
+        && count($result['databases']) === 2 && count($result['optional_missing']) === 8,
         'Eine intakte Testkopie wurde nicht geprüft: ' . $error);
     restoreTestExpect($before === [hash_file('sha256', $cms), hash_file('sha256', $content)],
         'Die Prüfung hat eine Datenbankdatei verändert.');
+    // Real offline backup, isolated restore, and replacement with rollback in a disposable deployment.
+    $backupPath = $fixture . DIRECTORY_SEPARATOR . 'backup directory';
+    $testCopy = $fixture . DIRECTORY_SEPARATOR . 'checked copy';
+    $rollbackPath = $fixture . DIRECTORY_SEPARATOR . 'rollback deployment';
+    $flags = ['--confirm-stopped', '--confirm-encrypted-storage', '--confirm-private-target'];
+    $restoreTool = $bin . 'restore-instance-backup.php';
+    $mediaDir = $restored . '/content-data/media'; mkdir($mediaDir, 0700);
+    file_put_contents($mediaDir . '/photo.png', random_bytes(2048));
+    file_put_contents($restored . '/private/config/fixture-secret.txt', 'opaque offline fixture only');
+    file_put_contents($restored . '/content-data/site-config/page-options.json', '{"title":"Original"}');
+    $metrics = new PDO('sqlite:' . $state . '/page-metrics.sqlite');
+    $metrics->exec('CREATE TABLE page_hits(site_id TEXT, day TEXT, content_id TEXT, hits INTEGER); PRAGMA user_version=1; INSERT INTO page_hits VALUES (\'restore-test\',\'2026-12-28\',\'fixture\',7)');
+    $metrics = null;
+    file_put_contents($live . '/private/config/fixture-secret.txt', 'different target fixture');
+    [$code, , $error] = restoreTestCommand([$bin . 'create-instance-backup.php', $restored, $backupPath, ...$flags]);
+    restoreTestExpect($code === 0, 'Vollständige Sicherung fehlgeschlagen: ' . $error);
+    [$code] = restoreTestCommand([$restoreTool, 'activate', $live, $backupPath, $rollbackPath, ...$flags]);
+    restoreTestExpect($code === 2 && !file_exists($rollbackPath), 'Aktivierung ohne gesonderte Freigaben möglich.');
+    [$code, $out, $error] = restoreTestCommand([$restoreTool, 'prepare', $live, $backupPath, $testCopy, ...$flags]);
+    $prepared = json_decode($out, true, 16, JSON_THROW_ON_ERROR);
+    restoreTestExpect($code === 0 && $prepared['status'] === 'prepared_not_activated'
+        && file_get_contents($live . '/private/config/fixture-secret.txt') === 'different target fixture'
+        && hash_file('sha256',$testCopy . '/content-data/media/photo.png') === hash_file('sha256',$restored . '/content-data/media/photo.png')
+        && in_array(['name'=>'page-metrics.sqlite','schema_version'=>1],$prepared['check']['databases'],true), 'Isolierte Wiederherstellung fehlgeschlagen: ' . $error);
+    [$code, $out, $error] = restoreTestCommand([$restoreTool, 'activate', $live, $backupPath, $rollbackPath, ...$flags,
+        '--confirm-application-tested','--confirm-full-state']);
+    $activated = json_decode($out, true, 16, JSON_THROW_ON_ERROR);
+    restoreTestExpect($code === 0 && $activated['status'] === 'activated_original_retained'
+        && file_get_contents($rollbackPath . '/private/config/fixture-secret.txt') === 'different target fixture'
+        && file_get_contents($live . '/private/config/fixture-secret.txt') === 'opaque offline fixture only'
+        && hash_file('sha256',$live . '/private/state/content.sqlite') === hash_file('sha256',$backupPath . '/private/state/content.sqlite')
+        && hash_file('sha256',$live . '/private/state/cms.sqlite') === hash_file('sha256',$backupPath . '/private/state/cms.sqlite')
+        && hash_file('sha256',$live . '/private/state/page-metrics.sqlite') === hash_file('sha256',$backupPath . '/private/state/page-metrics.sqlite')
+        && file_get_contents($live . '/content-data/site-config/page-options.json') === '{"title":"Original"}', 'Wiederherstellung bestehender Instanz fehlgeschlagen: ' . $error);
+    // Reset disposable comparison fixture's optional metrics to preserve subsequent pre-existing test expectations.
+    unlink($restored . '/private/state/page-metrics.sqlite');
     $itemId = str_repeat('a', 32);
     $deletedId = str_repeat('b', 32);
     $missingId = str_repeat('c', 32);

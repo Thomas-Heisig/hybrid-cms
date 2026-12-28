@@ -63,9 +63,25 @@ function validDate(string $value, bool $mustHaveDay = false): bool
         checkdate((int)($parts[2] ?? 1), (int)($parts[3] ?? 1), (int)$parts[1]);
 }
 
+/** Historic era notation: no year zero; year ranges keep their stated precision. */
+function explicitEraDateYears(string $value): ?array
+{
+    if (preg_match('/\A(?:um )?([1-9][0-9]{0,5})(?:\s*[-–]\s*([1-9][0-9]{0,5}))? (v|n)\. Chr\.\z/uD', $value, $parts)) {
+        $sign = $parts[3] === 'v' ? -1 : 1;
+        $first = $sign * (int)$parts[1];
+        if ($sign === 1 && ((int)$parts[1] > 9999 || (int)($parts[2] ?? 0) > 9999)) { return null; }
+        $last = isset($parts[2]) && $parts[2] !== '' ? $sign * (int)$parts[2] : $first;
+        return $first <= $last ? [$first, $last] : null;
+    }
+    if (preg_match('/\A([1-9][0-9]{0,5}) v\. Chr\. bis ([1-9][0-9]{0,3}) n\. Chr\.\z/D', $value, $parts)) {
+        return [-(int)$parts[1], (int)$parts[2]];
+    }
+    return null;
+}
+
 function validEventDate(string $value): bool
 {
-    if (validDate($value)) { return true; }
+    if (validDate($value) || explicitEraDateYears($value) !== null) { return true; }
     if (preg_match('/\A(?:um|ab|nach) ([0-9]{1,4})\z/D', $value, $parts)) {
         $year = (int)$parts[1];
         return $year >= 1 && ($parts[0] !== 'nach 9999');
@@ -212,10 +228,10 @@ function compareEntries(array $a, array $b, string $key, int $direction): int
 
 function isApproximateDate(string $value): bool
 {
-    return validEventDate($value) && preg_match(
+    return explicitEraDateYears($value) !== null || (validEventDate($value) && preg_match(
         '/\A(?:(?:um|ab|nach) [0-9]{1,4}|(?:Frühjahr|Sommer|Herbst) [0-9]{4}|[0-9]{3}0er-Jahre|(?:im )?[1-9][0-9]?\. Jahrhundert)\z/ui',
         $value
-    ) === 1;
+    ) === 1);
 }
 
 function eventDateYears(string $value): ?array
@@ -223,6 +239,8 @@ function eventDateYears(string $value): ?array
     // Blank metadata means unknown, not year zero. Reject malformed values
     // before deriving a year or it can accidentally enter the timeline.
     if ($value === '' || !validEventDate($value)) { return null; }
+    $era = explicitEraDateYears($value);
+    if ($era !== null) { return $era; }
     if (validDate($value)) {
         return [(int)substr($value, 0, 4), (int)substr($value, 0, 4)];
     }
@@ -260,9 +278,10 @@ function eventDateSortKey(string $value): ?string
     $years = eventDateYears($value);
     if ($years === null) { return null; }
     if (validDate($value)) {
-        return match (strlen($value)) {
+        $date = match (strlen($value)) {
             4 => $value . '-01-01', 7 => $value . '-01', default => $value,
         };
+        return sprintf('%07d', 1000000 + $years[0]) . substr($date, 4);
     }
     $month = match (true) {
         preg_match('/\AFr\x{00FC}hjahr /ui', $value) === 1 => 3,
@@ -270,7 +289,7 @@ function eventDateSortKey(string $value): ?string
         preg_match('/\AHerbst /ui', $value) === 1 => 9,
         default => 1,
     };
-    return sprintf('%04d-%02d-01', $years[0], $month);
+    return sprintf('%07d-%02d-01', 1000000 + $years[0], $month);
 }
 
 /** Unknown dates always follow dated events, in both directions. */
@@ -300,7 +319,7 @@ function eventYearBounds(array $entries): ?array
 
 function eventDateIncludesYear(string $value, int $year): bool
 {
-    if ($year < 1 || $year > 9999) { return false; }
+    if ($year === 0 || $year < -999999 || $year > 9999) { return false; }
     $years = eventDateYears($value);
     return $years !== null && $year >= $years[0] && ($years[1] === null || $year <= $years[1]);
 }

@@ -16,8 +16,9 @@ $year = $_GET['jahr'] ?? $_GET['event_year'] ?? '';
 $query = $_GET['q'] ?? '';
 $language = $_GET['sprache'] ?? null;
 $sort = $_GET['sort'] ?? 'chronology_desc';
+$early = $_GET['vorgeschichte'] ?? '';
 if (!splitAtlasYearParameter($year) || !is_string($query) || strlen($query) > 128
-    || !mb_check_encoding($query, 'UTF-8') || !is_string($sort)
+    || !mb_check_encoding($query, 'UTF-8') || !is_string($sort) || !in_array($early, ['', '1'], true)
     || ($language !== null && (!is_string($language) || ($language !== ''
         && preg_match('/\A[a-z]{2}(?:-[A-Z]{2})?\z/D', $language) !== 1)))) {
     http_response_code(400);
@@ -32,6 +33,7 @@ $parameters['sort'] = match ($sort) {
 if ($year !== '') {
     $parameters['jahr'] = $year;
 }
+if ($early === '1') { $parameters['vorgeschichte'] = '1'; }
 if ($query !== '') {
     $parameters['q'] = $query;
 }
