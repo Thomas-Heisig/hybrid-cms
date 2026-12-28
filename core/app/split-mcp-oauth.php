@@ -135,6 +135,11 @@ function cmsMcpOAuthConfigValues(string $issuer, string $path, string $redirect,
  */
 function cmsMcpOAuthPrepareLocal(string $issuer, string $redirect, string $actor, array $scopes, array $admin): void
 {
+    // A copied root URL may have one trailing slash. Remove only that slash; paths,
+    // queries, fragments, other hosts and callbacks remain strictly rejected.
+    if (preg_match('~\A(?:https://[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?|http://127\.0\.0\.1:[1-9][0-9]{0,4})/\z~D', $issuer) === 1) {
+        $issuer = substr($issuer, 0, -1);
+    }
     $site = splitSiteConfig()['site_id'];
     if (($admin['role_key'] ?? '') !== 'admin' || cmsMcpOAuthEnvironmentPresent()
         || cmsMcpEditorPasswordVersion($site, $actor) === null) {
@@ -149,9 +154,12 @@ function cmsMcpOAuthPrepareLocal(string $issuer, string $redirect, string $actor
         && preg_match('~\Ahttp://127\.0\.0\.1:[1-9][0-9]{0,4}\z~D', $issuer) === 1
         && ($_SERVER['REMOTE_ADDR'] ?? '') === '127.0.0.1';
     $tls = in_array(strtolower((string) ($_SERVER['HTTPS'] ?? '')), ['on','1'], true);
-    if ((!$tls && !$local) || (!$local && preg_match('~\Ahttps://[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\z~D', $issuer) !== 1) || !cmsMcpOAuthRequestHostMatches(['issuer' => $issuer])
-        || preg_match('~\Ahttps://chatgpt\.com/(?:connector_platform_oauth_redirect|connector/oauth/[a-zA-Z0-9_-]{1,200})\z~D', $redirect) !== 1) {
-        throw new InvalidArgumentException('Invalid canonical HTTPS issuer or callback.');
+    if ((!$tls && !$local) || (!$local && preg_match('~\Ahttps://[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\z~D', $issuer) !== 1)
+        || !cmsMcpOAuthRequestHostMatches(['issuer' => $issuer])) {
+        throw new InvalidArgumentException('Invalid canonical HTTPS issuer.');
+    }
+    if (preg_match('~\Ahttps://chatgpt\.com/(?:connector_platform_oauth_redirect|connector/oauth/[a-zA-Z0-9_-]{1,200})\z~D', $redirect) !== 1) {
+        throw new InvalidArgumentException('Invalid ChatGPT callback.');
     }
     $dir = cmsMcpOAuthLocalDirectory();
     $path = $dir . DIRECTORY_SEPARATOR . '.env.cms-mcp-oauth.json';
