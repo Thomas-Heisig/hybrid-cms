@@ -43,7 +43,7 @@ with tempfile.TemporaryDirectory(prefix="cms-oauth-") as work:
     (root / "private" / "state").mkdir(parents=True)
     (config / "site.json").write_text(json.dumps({
         "schema_version": 1, "site_id": "oauth-test", "site_key": "oauth-test",
-        "site_name": "OAuth Test", "language": "de"
+        "site_name": "OAuth Test", "language": "de", "public_base_url": "https://oauth-fixture.example/"
     }), encoding="utf-8")
     grant_dir = private / "oauth"
     grant_dir.mkdir(mode=0o700)
@@ -103,7 +103,12 @@ with tempfile.TemporaryDirectory(prefix="cms-oauth-") as work:
         else:
             raise AssertionError("setup server unreachable")
         require(setup_http(ui, session="oauth-fixture-editor")[0] == 403, "editor can configure OAuth")
-        def setup_post(action, **changes):
+        page = setup_http(ui, session="oauth-fixture-admin", extra={"Host": "oauth-fixture.example"})[1]
+        require('name="issuer" value="https://oauth-fixture.example"' in page, "configured issuer not prefilled")
+        require('name="redirect" value="' + REDIRECT + '"' in page, "callback input not prefilled")
+        page = setup_http(ui, session="oauth-fixture-admin", extra={"Host": "evil.example"})[1]
+        require('name="issuer" value=""' in page, "issuer inferred from a mismatched request host")
+        def setup_post(action, expected_message=None, **changes):
             code, page, _ = setup_http(ui, session="oauth-fixture-admin")
             require(code == 200, "setup page unavailable")
             nonce = re.search(r'name="nonce" value="([a-f0-9]{64})"', page).group(1)
@@ -111,18 +116,29 @@ with tempfile.TemporaryDirectory(prefix="cms-oauth-") as work:
             if action == "prepare":
                 fields.update(issuer=issuer, redirect=REDIRECT, actor=editor, **{"scopes[]": ["content:read", "media:read"]})
             fields.update(changes)
-            return setup_http(ui, fields, session="oauth-fixture-admin")[0]
+            status, body, _ = setup_http(ui, fields, session="oauth-fixture-admin")
+            if expected_message:
+                require(expected_message in body and "Einrichtung neu öffnen" in body and "https://evil.example" not in body,
+                        "unsafe or missing setup error feedback")
+            return status
         require(setup_post("prepare", csrf="wrong") == 403, "setup CSRF bypass")
-        require(setup_post("prepare", issuer="https://evil.example") == 400, "setup host bypass")
-        require(setup_post("prepare", redirect="https://evil.example") == 400, "setup callback bypass")
-        require(setup_post("prepare", actor=admin) == 400, "setup admin account accepted")
+        require(setup_post("prepare", expected_message="Die HTTPS-Adresse stimmt nicht", issuer="https://evil.example") == 400, "setup host bypass")
+        require(setup_post("prepare", expected_message="Die ChatGPT-Rücksprungadresse ist ungültig", redirect="https://evil.example") == 400, "setup callback bypass")
+        require(setup_post("prepare", expected_message="separates aktives Redaktionskonto", actor=admin) == 400, "setup admin account accepted")
         require(setup_post("prepare", **{"scopes[]": ["content:read", "content:publish"]}) == 400,
                 "setup permits publication scope")
-        require(setup_post("prepare") in (302, 303), "private setup failed")
+        # Reproduce copied root URL behavior. The stored issuer must be canonical, not /mcp.php or a double slash.
+        require(setup_post("prepare", issuer=issuer + "/path") == 400, "setup accepts path")
+        require(setup_post("prepare", issuer=issuer + "//") == 400, "setup accepts double slash")
+        require(setup_post("prepare", issuer=issuer + "?q=1") == 400, "setup accepts query")
+        require(setup_post("prepare", redirect=REDIRECT + "/") == 400, "setup normalizes callback")
+        require(setup_post("prepare", expected_message="Formular ist abgelaufen", confirm="0") == 400, "setup confirmation bypass")
+        require(setup_post("prepare", issuer=issuer + "/") in (302, 303), "private setup with copied root URL failed")
         local_dir = next(private.glob(".hybrid-cms-mcp-*"))
         local_config, local_db = local_dir / ".env.cms-mcp-oauth.json", local_dir / ".env.cms-mcp-oauth.sqlite"
         require(local_dir.parent == root.parent and local_config.is_file() and not local_db.exists(),
                 "setup did not preserve external isolation / initialization separation")
+        require(json.loads(local_config.read_text(encoding="utf-8"))["issuer"] == issuer, "noncanonical stored issuer")
         if os.name != "nt":
             require(local_dir.stat().st_mode & 0o777 == 0o700 and local_config.stat().st_mode & 0o777 == 0o600,
                     "private setup permissions")

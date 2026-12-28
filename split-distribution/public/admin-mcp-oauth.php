@@ -81,10 +81,18 @@ try {
         if ($editors === []) {
             echo '<p>Zuerst in der Benutzerverwaltung ein separates aktives Redaktionskonto anlegen.</p>';
         } else {
+            $configuredBase = splitSiteConfig()['public_base_url'] ?? '';
+            $issuerSuggestion = is_string($configuredBase) && preg_match('~\Ahttps://[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?/?\z~D', $configuredBase) === 1
+                ? rtrim($configuredBase, '/') : '';
+            if ($issuerSuggestion !== '' && !cmsMcpOAuthRequestHostMatches(['issuer' => $issuerSuggestion])) {
+                $issuerSuggestion = '';
+            }
             echo '<form method="post">' . $hidden . '<input type="hidden" name="action" value="prepare">'
-                . '<p><label>Kanonische HTTPS-Adresse <input type="url" name="issuer" placeholder="https://www.example.org" required></label></p>'
+                . '<p><label>Kanonische HTTPS-Adresse <input type="url" name="issuer" value="' . h($issuerSuggestion) . '" placeholder="https://www.example.org" required></label> '
+                . 'Genau die aktuell aufgerufene HTTPS-Domain, mit oder ohne abschließenden Schrägstrich, ohne weiteren Pfad.</p>'
                 . '<p><label>Exakte ChatGPT-Ruecksprungadresse <input type="url" name="redirect" '
-                . 'placeholder="https://chatgpt.com/connector_platform_oauth_redirect" required></label></p>'
+                . 'value="https://chatgpt.com/connector_platform_oauth_redirect" required></label> '
+                . 'Nur ändern, wenn ChatGPT eine abweichende exakte Rücksprungadresse anzeigt.</p>'
                 . '<p><label>Separates Redaktionskonto <select name="actor" required><option value="">Bitte waehlen</option>';
             foreach ($editors as $editor) {
                 echo '<option value="' . h($editor['user_id']) . '">' . h($editor['display_name'] . ' (' . $editor['login_name'] . ')') . '</option>';
@@ -130,8 +138,24 @@ try {
         }
     }
     splitHtmlEnd('', true);
-} catch (InvalidArgumentException) {
+} catch (InvalidArgumentException $error) {
     http_response_code(400);
+    // Only fixed, reviewed messages; never reflect submitted data, paths or arbitrary exceptions.
+    $message = match ($error->getMessage()) {
+        'Ungültige Bestätigung.' => 'Das Formular ist abgelaufen oder die Bestätigung fehlt. Bitte neu öffnen und ausdrücklich bestätigen.',
+        'Invalid canonical HTTPS issuer.' => 'Die HTTPS-Adresse stimmt nicht mit der aktuell aufgerufenen Domain überein. Bitte nur die Domain angeben (kein Pfad, keine Abfrage).',
+        'Invalid ChatGPT callback.' => 'Die ChatGPT-Rücksprungadresse ist ungültig. Bitte die genaue in ChatGPT angezeigte Adresse verwenden.',
+        'OAuth setup not permitted.', 'Das konfigurierte Redaktionskonto ist nicht aktiv.' => 'Bitte ein separates aktives Redaktionskonto ohne Adminrolle auswählen. Bei einer vorhandenen Hostkonfiguration muss der Betreiber diese prüfen.',
+        'Invalid MCP scope list.', 'Publishing scope is not available in local setup.' => 'Bitte zulässige Berechtigungen auswählen. Veröffentlichungsrechte sind hier nicht verfügbar.',
+        'OAuth configuration already exists.', 'OAuth setup required.', 'Ungültige Aktion.' => 'Der Einrichtungsstand hat sich geändert. Bitte neu öffnen und den aktuellen Schritt wählen.',
+        default => 'Ungültige OAuth-Verwaltungsanfrage. Bitte Angaben prüfen.',
+    };
+    if (isset($site, $admin) && is_array($admin)) {
+        splitAdminHtmlStart($site, 'OAuth-Verbindungen', $admin);
+        echo '<h1>OAuth-Verbindungen</h1><p role="alert">' . h($message) . '</p><p><a href="admin-mcp-oauth.php">Einrichtung neu öffnen</a></p>';
+        splitHtmlEnd('', true);
+        exit;
+    }
     exit('Ungültige OAuth-Verwaltungsanfrage. Seite neu laden.');
 } catch (Throwable $error) {
     error_log('MCP OAuth admin failed: ' . get_class($error));

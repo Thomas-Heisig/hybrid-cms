@@ -82,7 +82,7 @@ OpenAI Authentifizierung: https://developers.openai.com/plugins/build/auth
 Wenn auf dem Host **keine** OAuth-Umgebungsvariablen gesetzt sind, kann ein Admin
 unter `admin-mcp-oauth.php` die explizite Konfiguration vorbereiten:
 1. Separates aktives Redaktionskonto (kein Admin) in der Benutzerverwaltung anlegen.
-2. Exakte eigene kanonische HTTPS-Adresse und die in ChatGPT angezeigte exakte Callback-Adresse eintragen.
+2. Exakte eigene kanonische HTTPS-Adresse und die in ChatGPT angezeigte exakte Callback-Adresse eintragen. Die HTTPS-Adresse darf mit einem einzelnen abschließenden Schrägstrich kopiert werden; gespeichert wird die kanonische Adresse ohne Schrägstrich. Keine Pfade oder Abfragen. Der Website-Basiswert wird nur vorgeschlagen, wenn sein Host dem aktuellen Aufruf exakt entspricht. Die ChatGPT-Rücksprungadresse selbst wird nicht umgeschrieben.
 3. Maximale Rechte auswaehlen, bestaetigen und privaten Speicher im zweiten Schritt initialisieren.
 4. Discovery-Endpunkte sowie 401-Challenge pruefen; erst dann Connector registrieren und im separaten OAuth-Dialog freigeben.
 
