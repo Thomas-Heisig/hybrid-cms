@@ -24,6 +24,7 @@ try {
         exit;
     }
     $state = splitCalculatorState();
+    $toolCatalog=splitAuditedCalculatorCatalog();$toolSettings=splitAuditedCalculatorSettings($toolCatalog);
     $revision = splitCalculatorRevision($state);
     $error = '';
     $preview = null;
@@ -34,6 +35,11 @@ try {
         checkCsrf();
         try {
             $action = $_POST['action'] ?? null;
+            if($action==='audited-tools'){
+                $visible=$_POST['visible']??[];$expectedTools=$_POST['tool_revision']??null;
+                if(!is_array($visible)||!is_string($expectedTools))throw new InvalidArgumentException('Ungültige Werkzeugauswahl.');
+                splitSaveAuditedCalculatorSettings($visible,$expectedTools,$user['user_id']);redirect('admin-calculators.php?tools=saved');
+            }
             $expected = $_POST['revision'] ?? null;
             if (!is_string($expected)) {
                 throw new InvalidArgumentException('Die Bearbeitungsrevision fehlt.');
@@ -158,6 +164,14 @@ try {
     } elseif (($_GET['saved'] ?? null) === 'audit-fehler') {
         echo '<div class="calculator-alert calculator-alert--error" role="alert">Die Rechnerkonfiguration wurde gespeichert, '
             . 'aber der Auditabschluss konnte nicht protokolliert werden. Bitte das Server-Log prüfen.</div>';
+    }
+    if($toolCatalog!==[]){
+        $publicTools=splitPublicAuditedCalculatorTools($toolCatalog,$toolSettings);
+        echo '<section><h2>Geprüfte Projekt-Werkzeuge</h2><p>Diese Rechner und Visualisierungen verwenden geprüfte, gepinnte Originalskripte. Die Anzeige im öffentlichen Rechnerverzeichnis kann unabhängig von ihren bestehenden Seitenlinks geändert werden. Programmcode und Berechnungsregeln sind hier nicht editierbar.</p>';
+        if(($_GET['tools']??null)==='saved')echo '<p role="status">Werkzeuganzeige gespeichert.</p>';
+        echo '<form method="post"><input type="hidden" name="csrf" value="'.h(csrfToken()).'"><input type="hidden" name="action" value="audited-tools"><input type="hidden" name="tool_revision" value="'.h(splitAuditedCalculatorRevision($toolCatalog,$toolSettings)).'"><ul>';
+        foreach($toolCatalog as $id=>$tool){echo '<li><label><input type="checkbox" name="visible[]" value="'.h($id).'"'.(!in_array($id,$toolSettings['hidden'],true)?' checked':'').'> '.h($tool['title']).'</label> <a href="'.h($tool['href']).'">Werkzeug öffnen</a><p>'.h($tool['description']).' – '.(isset($publicTools[$id])?'Im öffentlichen Verzeichnis':'Nicht im öffentlichen Verzeichnis').'</p></li>';}
+        echo '</ul><button type="submit">Werkzeuganzeige speichern</button></form></section>';
     }
     echo '<section class="calculator-output"><div><h2>Öffentliche Ausgabe</h2>'
         . '<p>' . ($state['enabled']

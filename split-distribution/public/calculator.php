@@ -11,8 +11,9 @@ try {
     splitSecurityHeaders();
     $state = splitCalculatorState();
     $items = splitPublicCalculatorDefinitions($state);
+    $tools = splitPublicAuditedCalculatorTools();
     $id = $_GET['id'] ?? null;
-    if ($items === [] || ($id !== null && (!is_string($id) || strlen($id) > 80))) {
+    if (($items === [] && $tools === []) || ($id !== null && (!is_string($id) || strlen($id) > 80))) {
         http_response_code(404);
         exit('Nicht verfügbar.');
     }
@@ -63,6 +64,7 @@ try {
                 . h($item['title']) . '</a></li>';
         }
         echo '</ul>';
+        if($tools!==[]){echo '<section><h2>Geprüfte interaktive Werkzeuge</h2><ul>';foreach($tools as $tool)echo '<li><a href="'.h($tool['href']).'">'.h($tool['title']).'</a><p>'.h($tool['description']).'</p></li>';echo '</ul></section>';}
     } else {
         echo '<h1>' . h($selected['title']) . '</h1>';
         if ($selected['kind'] === 'table') {

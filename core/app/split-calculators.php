@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'calculator.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-site-config.php';
+require_once __DIR__.'/split-calculator-tools.php';
 
 function splitCalculatorState(): array
 {
@@ -84,6 +85,10 @@ function splitPublicCalculatorDefinitions(?array $state = null): array
     return array_values(array_filter($state['definitions'], static fn(array $item): bool =>
         $item['status'] === 'published' && ($item['kind'] === 'calculator' || $item['rows'] !== [])
     ));
+}
+
+function splitPublicCalculatorAvailable():bool {
+    return splitPublicCalculatorDefinitions()!==[]||splitPublicAuditedCalculatorTools()!==[];
 }
 
 function splitCalculatorRevision(array $state): string
