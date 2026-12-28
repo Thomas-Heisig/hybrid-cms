@@ -65,5 +65,12 @@ try {
     echo "Website branding: validation, legacy migration, role, revision, safe media and opt-in passed\n";
 } finally {
     foreach ([$path,$stateDir.'/.website-elements.lock'] as $file) if (is_file($file)) unlink($file);
+    $historyDir = $stateDir . '/design-history';
+    if (is_dir($historyDir) && !is_link($historyDir)) {
+        foreach (new FilesystemIterator($historyDir, FilesystemIterator::SKIP_DOTS) as $entry) {
+            if ($entry->isFile() && !$entry->isLink() && preg_match('/^website-elements-[0-9-]+-[a-f0-9]{24}\\.json$/D', $entry->getFilename())) unlink($entry->getPathname());
+        }
+        rmdir($historyDir);
+    }
     foreach ([$configDir,$fixture.'/content-data',$stateDir,$fixture.'/private',$fixture] as $dir) rmdir($dir);
 }

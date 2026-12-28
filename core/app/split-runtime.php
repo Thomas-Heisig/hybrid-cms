@@ -2371,6 +2371,8 @@ function splitCreateDraft(
     $contentId = bin2hex(random_bytes(16));
     $versionId = bin2hex(random_bytes(16));
     $metadata = splitContentMetadata($database, $siteId, $contentId, '{}', $eventDate, $topicIds);
+    require_once __DIR__ . '/split-content-templates.php';
+    $metadata = splitApplyNewContentTemplate($metadata, $roleKey);
     $now = gmdate('Y-m-d\TH:i:s\Z');
     $auditDetails = ['version_id' => $versionId, 'version_no' => 1];
     splitRecordAudit($cms, $siteId, $userId, 'content.create_requested', 'content', $contentId, $auditDetails, $now);
