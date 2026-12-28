@@ -16,7 +16,7 @@ try {
         http_response_code(404);
         exit;
     }
-    splitSiteInstance();
+    $site = splitSiteInstance();
     $base = splitPublicBaseUrl();
     if ($base === null) {
         http_response_code(404);
@@ -24,11 +24,12 @@ try {
     }
     if ($document === 'llms') {
         require_once dirname(__DIR__) . '/core/app/split-ai-index.php';
-        if (!splitAiIndexEnabled(splitSiteConfig()) || array_keys($_GET) !== ['document']) {
+        $site['public_llms_index'] = splitWebsiteElements()['public_llms_index'];
+        if (!splitAiIndexEnabled($site) || array_keys($_GET) !== ['document']) {
             http_response_code(404);
             exit;
         }
-        $body = splitAiIndexText($base, splitSiteConfig(), splitContentDatabase(), gmdate('Y-m-d\TH:i:s\Z'));
+        $body = splitAiIndexText($base, $site, splitContentDatabase(), gmdate('Y-m-d\TH:i:s\Z'));
     } else {
         $body = $document === 'robots' ? splitRobotsText($base) : splitSitemapXml($base);
     }

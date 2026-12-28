@@ -54,6 +54,9 @@ function splitRankPublicSearchResults(array $results, string $search): array
 /** Only public, validated theme artwork is considered for decorative placeholders. */
 function splitPublicSearchPlaceholders(array $settings): array
 {
+    require_once __DIR__ . '/split-website-elements.php';
+    $default = splitWebsiteDefaultImageUrl();
+    if ($default !== null) return [$default];
     $urls = [];
     foreach (['placeholder_1', 'placeholder_2', 'placeholder_3'] as $name) {
         $value = $settings[$name] ?? '';
@@ -74,7 +77,7 @@ function splitPublicSearchPlaceholder(array $urls, string $key, string $href, st
         : '<img class="atlas-placeholder-art" src="' . h($urls[hexdec(substr(hash('sha256', $key), 0, 6)) % count($urls)])
             . '" alt="" loading="lazy" decoding="async">';
     return '<figure class="public-search-placeholder"><a class="public-search-visual-link" href="' . h($href)
-        . '" aria-label="Zum Eintrag">' . $art . '</a><figcaption>' . h($label) . '</figcaption></figure>';
+        . '" aria-label="Zum Eintrag">' . $art . '</a><figcaption>'  . h($label) . splitWebsiteDefaultImageCredit() . '</figcaption></figure>';
 }
 
 /** Summary first; otherwise a short plain-text extract without rendering source markup. */

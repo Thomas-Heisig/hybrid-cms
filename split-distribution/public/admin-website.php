@@ -208,6 +208,8 @@ try {
                     throw new InvalidArgumentException('Die Vorbelegung muss bestätigt werden und einen aktuellen Stand verwenden.');
                 }
                 [$values, $skipped, $images] = websiteLegacyProposal($legacy, $published);
+                $values['branding'] = $saved['branding'];
+                $values['public_llms_index'] = $saved['public_llms_index'];
                 $notice = 'Vorbelegung erstellt, nicht gespeichert und nicht aktiviert. '
                     . $skipped . ' alte Links konnten nicht eindeutig übernommen werden; '
                     . $images . ' Bildzuordnungen müssen geprüft und selbst ausgewählt werden. '
@@ -250,6 +252,36 @@ try {
                     'home_cards' => websiteRows($_POST['home_cards'] ?? null, true),
                     'archive_heading' => trim($_POST['archive_heading']),
                     'archive_cards' => websiteRows($_POST['archive_cards'] ?? null, true)];
+                $updated['branding'] = $saved['branding'];
+                $updated['public_llms_index'] = $saved['public_llms_index'];
+                if (array_key_exists('public_llms_index', $_POST)) {
+                    if (!in_array($_POST['public_llms_index'], ['0','1'], true)) {
+                        throw new InvalidArgumentException('Ungültige KI-Index-Einstellung.');
+                    }
+                    $updated['public_llms_index'] = $values['public_llms_index'] = $_POST['public_llms_index'] === '1';
+                }
+                if (array_key_exists('branding', $_POST)) {
+                    $raw = $_POST['branding'];
+                    if (!is_array($raw) || !in_array($raw['enabled'] ?? null, ['0','1'], true)
+                        || !is_array($raw['social_links'] ?? null) || count($raw['social_links']) > 8) {
+                        throw new InvalidArgumentException('Ungültige Markenangaben.');
+                    }
+                    $brand = ['enabled' => $raw['enabled'] === '1'];
+                    foreach (['name','claim','email','phone','address','default_image'] as $field) {
+                        if (!is_string($raw[$field] ?? null)) throw new InvalidArgumentException('Ungültige Markenangabe.');
+                        $brand[$field] = trim($raw[$field]);
+                    }
+                    $brand['social_links'] = [];
+                    foreach ($raw['social_links'] as $row) {
+                        if (!is_array($row) || !is_string($row['label'] ?? null) || !is_string($row['url'] ?? null)) {
+                            throw new InvalidArgumentException('Ungültiger Social-Link.');
+                        }
+                        if (trim($row['label']) === '' && trim($row['url']) === '') continue;
+                        $brand['social_links'][] = ['label' => trim($row['label']), 'url' => trim($row['url'])];
+                    }
+                    $values['branding'] = $brand;
+                    $updated['branding'] = splitWebsiteBrandingValidate($brand);
+                }
                 splitSaveWebsiteElements($updated, $expected, $user['user_id']);
                 redirect('admin-website.php?saved=1');
             } catch (InvalidArgumentException $exception) {
@@ -272,10 +304,13 @@ try {
         'route:chronology-index' => 'Chronologie', 'route:chronology-events' => 'Ereignisse und Überlieferungen',
         'route:all-content' => 'Alle Inhalte'];
     $mediaTargets = [];
+    $brandImages = [];
     foreach ($published as $page) {
         $targets['content:' . $page['content_id']] = $page['title'] . ' · ' . $page['slug'];
         foreach ($page['public_media'] as $media) {
             $mediaTargets[$media['media_id']] = ($media['title'] ?: $media['media_id']) . ' · ' . $page['title'];
+            // public_media already excludes audio, video, documents and unapproved images.
+            $brandImages[$page['content_id'] . ':' . $media['media_id']] = $mediaTargets[$media['media_id']];
         }
     }
     $targetStatuses = splitWebsiteUnavailableContentTargets(splitContentDatabase(), $site['site_id'], $values, $targets);
@@ -314,7 +349,40 @@ try {
         . '<option value="0"' . (!$values['enabled'] ? ' selected' : '') . '>Bisherige Darstellung</option>'
         . '<option value="1"' . ($values['enabled'] ? ' selected' : '') . '>Diese Bausteine verwenden</option></select>';
     websiteRowInputs('navigation', $values['navigation'], $targets, [], $targetStatuses);
-    echo '</div><div data-cms-tab="Fußzeile">';
+    echo '</div><div data-cms-tab="Website &amp; Marke">';
+    $brand = $values['branding'];
+    echo '<p>Diese optionalen Angaben gelten unabhängig vom Menü und Theme. Der öffentliche Anzeigename ändert weder Website-ID noch Adresse. Nur zur Veröffentlichung bestimmte Kontaktdaten eintragen.</p>'
+        . '<label for="branding-enabled">Markenangaben</label><select name="branding[enabled]" id="branding-enabled">'
+        . '<option value="0"' . (!$brand['enabled'] ? ' selected' : '') . '>Deaktiviert</option>'
+        . '<option value="1"' . ($brand['enabled'] ? ' selected' : '') . '>Aktiviert</option></select>';
+    foreach (['name'=>['Website-Anzeigename',120,'text'], 'claim'=>['Untertitel / Claim',400,'text'],
+        'email'=>['Öffentliche E-Mail',254,'email'], 'phone'=>['Öffentliche Telefonnummer',64,'tel'],
+        'address'=>['Öffentliche Kontaktanschrift',600,'text']] as $field => [$label,$max,$type]) {
+        echo '<label for="branding-' . h($field) . '">' . h($label) . '</label><input id="branding-' . h($field)
+            . '" type="' . h($type) . '" maxlength="' . $max . '" name="branding[' . h($field) . ']" value="' . h($brand[$field]) . '">';
+    }
+    echo '<label for="branding-image">Standardbild für Inhalte ohne Bild</label><select name="branding[default_image]" id="branding-image">'
+        . '<option value="">Theme-eigene Platzhalter beibehalten</option>';
+    if ($brand['default_image'] !== '' && !isset($brandImages[$brand['default_image']])) {
+        echo '<option selected value="' . h($brand['default_image']) . '">Nicht mehr öffentlich verfügbar</option>';
+    }
+    foreach ($brandImages as $id => $label) {
+        echo '<option value="' . h($id) . '"' . ($id === $brand['default_image'] ? ' selected' : '') . '>' . h($label) . '</option>';
+    }
+    echo '</select><fieldset><legend>Social-Media-Profile</legend><p>Direkte HTTPS-Links ohne Trackingparameter, keine Einbettung. Leere Zeilen werden nicht gespeichert.</p>';
+    for ($i=0; $i<8; $i++) {
+        $link = $brand['social_links'][$i] ?? ['label'=>'','url'=>''];
+        echo '<div class="website-link-row"><label for="brand-social-label-' . $i . '">Name ' . ($i+1) . '</label>'
+            . '<input id="brand-social-label-' . $i . '" name="branding[social_links][' . $i . '][label]" maxlength="100" value="' . h($link['label']) . '">'
+            . '<label for="brand-social-url-' . $i . '">HTTPS-Adresse ' . ($i+1) . '</label>'
+            . '<input id="brand-social-url-' . $i . '" type="url" name="branding[social_links][' . $i . '][url]" maxlength="1024" value="' . h($link['url']) . '"></div>';
+    }
+    echo '</fieldset><label for="website-llms-index">KI-Inhaltsindex (nur veröffentlichte gelistete Inhalte)</label>'
+        . '<select name="public_llms_index" id="website-llms-index"><option value="0"'
+        . (!$values['public_llms_index'] ? ' selected' : '') . '>Aus</option><option value="1"'
+        . ($values['public_llms_index'] ? ' selected' : '') . '>Ein</option></select>'
+        . '<p>Diese Einstellung steuert nur den öffentlichen Inhaltsindex; keine Änderung an robots.txt oder KI-Trainingsfreigaben.</p>'
+        . '</div><div data-cms-tab="Fußzeile">';
     websiteRowInputs('footer_links', $values['footer_links'], $targets, [], $targetStatuses);
     echo '<label for="website-footer-note">Fußzeilenhinweis</label><input id="website-footer-note" '
         . 'name="footer_note" maxlength="180" data-character-limit="180" value="' . h($values['footer_note']) . '"></div>'

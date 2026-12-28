@@ -32,7 +32,7 @@ function splitRenderEditorialCards(array $cards, string $title, string $id, stri
         }
         if (is_array($card['media'] ?? null)) {
             echo splitRenderPublicMedia($card['media'], compactCredit: true);
-        }
+        } else { echo splitWebsiteDefaultImageHtml(); }
         echo '<h3><a href="' . h($card['href']) . '">' . h($card['label']) . '</a></h3>';
         if (is_string($card['summary'] ?? null) && trim($card['summary']) !== '') {
             echo '<p>' . h($card['summary']) . '</p>';
@@ -211,7 +211,7 @@ function splitRenderStoneCards(array $cards, string $title, string $id, string $
         echo '<li><article class="stone-card">';
         if (is_array($card['media'] ?? null)) {
             echo splitRenderPublicMedia($card['media'], compactCredit: true, previewHref: $card['href']);
-        }
+        } else { echo splitWebsiteDefaultImageHtml(); }
         echo '<h3><a href="' . h($card['href']) . '">' . h($card['label']) . '</a></h3>';
         if (is_string($card['summary'] ?? null) && trim($card['summary']) !== '') {
             echo '<p>' . h($card['summary']) . '</p>';

@@ -344,6 +344,7 @@ try {
             }
         }
         if ($themeId !== 'heimatatlas') {
+            if ($page['public_media'] === []) echo splitWebsiteDefaultImageHtml();
             echo splitRenderPublicFields($page['public_fields']);
         }
         $bodyLayout = $page['page_layout'];
@@ -438,7 +439,7 @@ try {
                 echo '<li><article lang="' . h($site['language']) . '" dir="auto">';
                 if (is_array($card['media'])) {
                     echo splitRenderPublicMedia($card['media']);
-                }
+                } else { echo splitWebsiteDefaultImageHtml(); }
                 echo '<h3><a href="' . h($card['href']) . '">' . h($card['label']) . '</a></h3>';
                 if (is_string($card['summary']) && $card['summary'] !== '') {
                     echo '<p>' . h($card['summary']) . '</p>';
@@ -456,7 +457,8 @@ try {
     } else {
         echo '<h1>' . h($site['site_name']) . '</h1><ul class="content-list">';
         foreach ($pages as $item) {
-            echo '<li><article lang="' . h($item['language']) . '" dir="auto"><h2><a href="index.php?seite=' . rawurlencode($item['slug']) . '">'
+            echo '<li><article lang="' . h($item['language']) . '" dir="auto">'
+                . ($item['public_media'] === [] ? splitWebsiteDefaultImageHtml() : '') . '<h2><a href="index.php?seite=' . rawurlencode($item['slug']) . '">'
                 . h($item['title']) . '</a></h2>';
             if (is_string($item['summary']) && $item['summary'] !== '') {
                 echo '<p>' . h($item['summary']) . '</p>';
@@ -896,6 +898,8 @@ function splitAtlasHeroCredit(string $value, array $pages): string
  * Choose a stable variation for each URL/content key, not an unrelated photo. */
 function splitAtlasPlaceholderArt(?string $key = null): ?string
 {
+    $default = splitWebsiteDefaultImageUrl();
+    if ($default !== null) return '<img class="atlas-placeholder-art" src="' . h($default) . '" alt="" loading="lazy" decoding="async">';
     static $urls = null;
     if ($urls === null) {
         $urls = [];
@@ -931,7 +935,7 @@ function splitAtlasCardPlaceholder(?string $href = null, ?string $key = null): s
         $art = '<a class="atlas-preview-image-link" href="' . h($href) . '" aria-label="Zum Beitrag">' . $art . '</a>';
     }
     return '<figure class="atlas-card-placeholder">' . $art
-        . '<figcaption>Illustration · kein historisches Bild hinterlegt</figcaption></figure>';
+        . '<figcaption>Illustration · kein historisches Bild hinterlegt' . splitWebsiteDefaultImageCredit() . '</figcaption></figure>';
 }
 
 function splitAtlasLinkHref(string $href, string $languageQuery): string

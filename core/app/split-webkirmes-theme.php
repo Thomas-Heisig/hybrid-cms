@@ -11,7 +11,7 @@ function splitRenderKirmesCards(array $cards, string $title, string $id, string 
         echo '<li><article class="kirmes-card">';
         if (is_array($card['media'] ?? null)) {
             echo splitRenderPublicMedia($card['media'], compactCredit: true, previewHref: $card['href']);
-        }
+        } else { echo splitWebsiteDefaultImageHtml(); }
         echo '<h3><span aria-hidden="true" class="kirmes-pixel"></span><a href="' . h($card['href']) . '">' . h($card['label']) . '</a></h3>';
         if (is_string($card['summary'] ?? null) && trim($card['summary']) !== '') echo '<p>' . h($card['summary']) . '</p>';
         echo '<a class="kirmes-more" href="' . h($card['href']) . '" aria-label="' . h($card['label'] . ' weiterlesen') . '">Weiterlesen &gt;</a></article></li>';

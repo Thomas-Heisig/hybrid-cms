@@ -8,7 +8,136 @@ function splitWebsiteElementsDefaults(): array
     return ['schema_version' => 1, 'site_id' => splitSiteConfig()['site_id'], 'enabled' => false,
         'navigation' => [], 'footer_links' => [], 'footer_note' => '',
         'home_enabled' => false, 'home_heading' => '', 'home_cards' => [],
-        'archive_heading' => '', 'archive_cards' => []];
+        'archive_heading' => '', 'archive_cards' => [], 'branding' => splitWebsiteBrandingDefaults(),
+        'public_llms_index' => (splitSiteConfig()['public_llms_index'] ?? false) === true];
+}
+
+function splitWebsiteBrandingDefaults(): array
+{
+    return ['enabled' => false, 'name' => '', 'claim' => '', 'email' => '', 'phone' => '',
+        'address' => '', 'social_links' => [], 'default_image' => ''];
+}
+
+function splitWebsiteBrandingValidate(mixed $value): array
+{
+    $defaults = splitWebsiteBrandingDefaults();
+    if (!is_array($value) || count($value) !== count($defaults)
+        || array_diff(array_keys($value), array_keys($defaults)) !== []
+        || !is_bool($value['enabled'] ?? null)) {
+        throw new InvalidArgumentException('Ungültige Website-Markenangaben.');
+    }
+    foreach (['name' => 120, 'claim' => 400, 'email' => 254, 'phone' => 64, 'address' => 600] as $field => $limit) {
+        if (!is_string($value[$field] ?? null) || strlen($value[$field]) > $limit
+            || !mb_check_encoding($value[$field], 'UTF-8') || preg_match('/[\x00-\x1f\x7f]/', $value[$field])) {
+            throw new InvalidArgumentException('Ungültige öffentliche Marken- oder Kontaktangabe.');
+        }
+    }
+    if ($value['email'] !== '' && !filter_var($value['email'], FILTER_VALIDATE_EMAIL)
+        || $value['phone'] !== '' && !preg_match('/\A[+0-9][0-9+(). \/-]{2,63}\z/D', $value['phone'])) {
+        throw new InvalidArgumentException('E-Mail oder Telefonnummer ungültig.');
+    }
+    if (!is_string($value['default_image'] ?? null)
+        || ($value['default_image'] !== '' && !preg_match('/\A[a-f0-9]{32}:[a-f0-9]{32}\z/D', $value['default_image']))) {
+        throw new InvalidArgumentException('Ungültiges Standardbild.');
+    }
+    if (!is_array($value['social_links'] ?? null) || !array_is_list($value['social_links']) || count($value['social_links']) > 8) {
+        throw new InvalidArgumentException('Ungültige Social-Media-Liste.');
+    }
+    foreach ($value['social_links'] as $link) {
+        $url = is_array($link) && is_string($link['url'] ?? null) ? $link['url'] : '';
+        $parts = parse_url($url);
+        if (!is_array($link) || count($link) !== 2 || !is_string($link['label'] ?? null)
+            || trim($link['label']) === '' || strlen($link['label']) > 100
+            || !mb_check_encoding($link['label'], 'UTF-8') || preg_match('/[\x00-\x1f\x7f]/', $link['label'])
+            || strlen($url) > 1024 || !filter_var($url, FILTER_VALIDATE_URL) || !is_array($parts)
+            || ($parts['scheme'] ?? '') !== 'https' || !isset($parts['host'])
+            || !filter_var($parts['host'], FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME)
+            || !str_contains($parts['host'], '.') || filter_var($parts['host'], FILTER_VALIDATE_IP)
+            || isset($parts['user']) || isset($parts['pass']) || isset($parts['port'])
+            || isset($parts['query']) || isset($parts['fragment']) || str_contains($url, '\\')) {
+            throw new InvalidArgumentException('Social-Links benötigen eine direkte HTTPS-Profiladresse ohne Zusatzparameter.');
+        }
+    }
+    return $value;
+}
+
+/** The stored name is only a public display label; site_id, site_key and canonical address stay unchanged. */
+function splitWebsiteBranding(): array
+{
+    static $branding = null;
+    return $branding ??= splitWebsiteElements()['branding'];
+}
+
+function splitWebsiteDisplayName(string $fallback): string
+{
+    $brand = splitWebsiteBranding();
+    return $brand['enabled'] && trim($brand['name']) !== '' ? $brand['name'] : $fallback;
+}
+
+/** Default artwork resolves only from a published, rights-filtered media reference on this site. */
+function splitWebsiteDefaultImage(): ?array
+{
+    static $loaded = false;
+    static $result = null;
+    if ($loaded) return $result;
+    $loaded = true;
+    $brand = splitWebsiteBranding();
+    if (!$brand['enabled'] || $brand['default_image'] === '') return null;
+    [$content, $mediaId] = explode(':', $brand['default_image']);
+    foreach (splitPublishedPages(contentIds: [$content]) as $page) {
+        foreach ($page['public_media'] as $media) {
+            if ($media['media_id'] === $mediaId) {
+                return $result = $media;
+            }
+        }
+    }
+    return null;
+}
+
+function splitWebsiteDefaultImageUrl(): ?string
+{
+    $media = splitWebsiteDefaultImage();
+    return $media === null ? null : 'media.php?id=' . rawurlencode($media['media_id']) . '&file=' . rawurlencode($media['file_id']);
+}
+
+function splitWebsiteDefaultImageCredit(): string
+{
+    $media = splitWebsiteDefaultImage();
+    if ($media === null) return '';
+    $label = trim((string) ($media['creator'] ?? ''));
+    $license = trim((string) ($media['license'] ?? ''));
+    if ($license !== '') $label .= ($label === '' ? '' : ' · ') . $license;
+    if ($label === '') $label = str_starts_with(splitSiteConfig()['language'], 'en') ? 'Image source' : 'Bildquelle';
+    return ' · <a href="bilderbibliothek.php?id=' . h(rawurlencode($media['media_id']))
+        . '&amp;file=' . h(rawurlencode($media['file_id'])) . '">' . h($label) . '</a>';
+}
+
+function splitWebsiteDefaultImageHtml(): string
+{
+    $url = splitWebsiteDefaultImageUrl();
+    return $url === null ? '' : '<figure class="website-default-image"><img class="atlas-placeholder-art" src="'
+        . h($url) . '" alt="" loading="lazy" decoding="async"><figcaption>'
+        . (str_starts_with(splitSiteConfig()['language'], 'en') ? 'Site illustration' : 'Website-Illustration') . splitWebsiteDefaultImageCredit() . '</figcaption></figure>';
+}
+
+function splitWebsiteBrandFooter(): string
+{
+    $brand = splitWebsiteBranding();
+    if (!$brand['enabled']) return '';
+    $english = str_starts_with(splitSiteConfig()['language'], 'en');
+    $links = '';
+    if ($brand['email'] !== '') $links .= '<a href="mailto:' . h($brand['email']) . '">' . h($brand['email']) . '</a> ';
+    if ($brand['phone'] !== '') $links .= '<a href="tel:' . h(preg_replace('/[^+0-9]/', '', $brand['phone'])) . '">' . h($brand['phone']) . '</a> ';
+    if ($brand['address'] !== '') $links .= '<span>' . h($brand['address']) . '</span>';
+    $html = $links === '' ? '' : '<div class="website-public-contact" aria-label="' . ($english ? 'Contact' : 'Kontakt') . '">' . $links . '</div>';
+    if ($brand['social_links'] !== []) {
+        $html .= '<nav class="website-social-links" aria-label="Social Media">';
+        foreach ($brand['social_links'] as $link) {
+            $html .= '<a rel="noopener noreferrer" href="' . h($link['url']) . '">' . h($link['label']) . '</a>';
+        }
+        $html .= '</nav>';
+    }
+    return $html;
 }
 
 function splitWebsiteElementsValidate(mixed $value): array
@@ -30,11 +159,18 @@ function splitWebsiteElementsValidate(mixed $value): array
             }
         }
     }
-    if (!is_array($value) || count($value) !== 11 || ($value['schema_version'] ?? null) !== 1
+    if (is_array($value) && !array_key_exists('branding', $value)) {
+        $value['branding'] = splitWebsiteBrandingDefaults();
+    }
+    if (is_array($value) && !array_key_exists('public_llms_index', $value)) {
+        $value['public_llms_index'] = (splitSiteConfig()['public_llms_index'] ?? false) === true;
+    }
+    if (!is_array($value) || count($value) !== 13 || !is_bool($value['public_llms_index'] ?? null) || ($value['schema_version'] ?? null) !== 1
         || ($value['site_id'] ?? null) !== splitSiteConfig()['site_id'] || !is_bool($value['enabled'] ?? null)
         || !is_bool($value['home_enabled'] ?? null)) {
         throw new InvalidArgumentException('Ungültige Website-Bausteine.');
     }
+    $value['branding'] = splitWebsiteBrandingValidate($value['branding'] ?? null);
     foreach (['footer_note', 'home_heading', 'archive_heading'] as $field) {
         if (!is_string($value[$field] ?? null) || strlen($value[$field]) > 720
             || !mb_check_encoding($value[$field], 'UTF-8')) {
@@ -143,18 +279,26 @@ function splitSaveWebsiteElements(array $elements, string $expected, string $act
     $published = splitPublishedPages();
     $available = array_fill_keys(array_column($published, 'content_id'), true);
     $availableMedia = [];
+    $brandImages = [];
     foreach ($published as $page) {
         foreach ($page['public_media'] as $media) {
             $availableMedia['content:' . $page['content_id'] . ':' . $media['media_id']] = true;
+            // public_media already contains rights-filtered image types only.
+            $brandImages[$page['content_id'] . ':' . $media['media_id']] = true;
         }
     }
     $path = splitSiteConfigFile('website-elements.json');
     splitAtomicSiteConfigUpdate($path, 'website-elements', static function () use (
-        $elements, $expected, $actorId, $siteId, $cms, $available, $availableMedia
+        $elements, $expected, $actorId, $siteId, $cms, $available, $availableMedia, $brandImages
     ): ?string {
         $previous = splitWebsiteElements();
         if (!hash_equals(splitWebsiteElementsRevision($previous), $expected)) {
             throw new InvalidArgumentException('Die Website-Bausteine wurden geändert. Bitte neu laden.');
+        }
+        $brandImage = $elements['branding']['default_image'];
+        if ($brandImage !== '' && !isset($brandImages[$brandImage])
+            && $brandImage !== $previous['branding']['default_image']) {
+            throw new InvalidArgumentException('Standardbild muss freigegeben und einer veröffentlichten Fassung zugeordnet sein.');
         }
         $previousTargets = array_column(array_merge(
             $previous['navigation'], $previous['footer_links'], $previous['home_cards'], $previous['archive_cards']

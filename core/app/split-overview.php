@@ -162,6 +162,9 @@ function splitOverviewThumbnailUrl(string $mediaId): string
 function splitOverviewThemePlaceholder(PDO $database, array $site): ?string
 {
     try {
+        require_once __DIR__ . '/split-website-elements.php';
+        $default = splitWebsiteDefaultImage();
+        if ($default !== null) return splitOverviewThumbnailUrl($default['media_id']);
         $theme = splitThemeSelection();
         if ($theme === null) {
             return null;

@@ -212,6 +212,8 @@ function splitSiteInstance(): array
         || (int) $instance['data_schema_version'] !== 5) {
         throw new SplitRuntimeException('Die CMS-Instanz ist noch nicht eingerichtet oder stimmt nicht überein.');
     }
+    require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-website-elements.php';
+    $config['site_name'] = splitWebsiteDisplayName($config['site_name']);
     return $config;
 }
 
@@ -822,6 +824,9 @@ function splitHtmlStart(
     $theme = $preview['id'] ?? splitThemeSelection();
     require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-website-elements.php';
     $elements = splitWebsiteElementsPublic();
+    $brand = splitWebsiteBranding();
+    $site['site_name'] = splitWebsiteDisplayName($site['site_name']);
+    $claim = $brand['enabled'] && $brand['claim'] !== '' ? '<small class="website-brand-claim">' . h($brand['claim']) . '</small>' : '';
     $navigation = '<a href="index.php">Startseite</a><a href="suche.php">Suche</a>'
         . '<a href="admin.php">Redaktion</a>';
     $atlasSearch = false;
@@ -924,7 +929,7 @@ function splitHtmlStart(
         . '"><script src="' . h(splitPublicAssetHref('ux-interactions.js')) . '" defer></script>'
         . '</head><body class="' . h($bodyClass) . '">'
         . '<a class="skip" href="#inhalt">Zum Inhalt springen</a>'
-        . '<header class="header"><a class="brand" href="index.php">' . $logo . h($site['site_name']) . '</a>'
+        . '<header class="header"><a class="brand" href="index.php">' . $logo . ($claim === '' ? h($site['site_name']) : '<span>' . h($site['site_name']) . ' ' . $claim . '</span>') . '</a>'
         . $navigationHtml . '<div class="public-header-actions">' . $headerActions
         . '<details class="reader-preferences reader-preferences--header" data-reader-preferences data-reader-site="'
         . h($site['site_id']) . '" data-reader-default-size="' . h($readerSize)
@@ -955,7 +960,7 @@ function splitHtmlEnd(string $publicFooter = '', bool $admin = false, bool $gues
     $preview = splitThemePreview();
     $footerTheme = $preview['id'] ?? splitThemeSelection();
     $footer = $footerTheme === 'heimatatlas'
-        ? '<span>' . h(splitSiteConfig()['site_name']) . ' · Digitaler Heimatatlas</span>'
+        ? '<span>' . h(splitWebsiteDisplayName(splitSiteConfig()['site_name'])) . ' · Digitaler Heimatatlas</span>'
         : '<span>Website-CMS</span>';
     if ($elements !== null) {
         $footer = $elements['footer_note'] === '' ? '' : '<span>' . h($elements['footer_note']) . '</span>';
@@ -967,7 +972,7 @@ function splitHtmlEnd(string $publicFooter = '', bool $admin = false, bool $gues
             $footer .= '</nav>';
         }
     }
-    echo '</main><footer class="starter-footer">' . $breadcrumb . $footer . $publicFooter . '</footer></body></html>';
+    echo '</main><footer class="starter-footer">' . $breadcrumb . $footer . splitWebsiteBrandFooter() . $publicFooter . '</footer></body></html>';
 }
 
 function splitCurrentUser(): ?array
