@@ -37,6 +37,52 @@ function installUxInteractions(root, view) {
             }
         }
     }
+    // Heimatatlas with an unusually long menu or logo: a single unclipped row
+    // or the complete native mobile disclosure. Measure the rendered controls,
+    // not a guessed count of links. No content/setting changes are made.
+    const header = root.querySelector?.('body.design-heimatatlas > .header');
+    const desktop = header?.querySelector('.atlas-desktop-menu');
+    const navigation = desktop?.querySelector('.public-nav');
+    const mobile = header?.querySelector('.atlas-mobile-menu');
+    const brand = header?.querySelector('.brand');
+    const actions = header?.querySelector('.public-header-actions');
+    if (header && desktop && navigation && mobile && brand && actions) {
+        let pending = false;
+        const updateNavigation = () => {
+            pending = false;
+            const wasCompact = header.hasAttribute('data-nav-compact');
+            const wasDesktopFocused = desktop.contains(root.activeElement);
+            // Temporarily measure in desktop mode. The fixed media/reader
+            // fallback still applies; only an automatic collapse is removed.
+            header.removeAttribute('data-nav-compact');
+            if (view.getComputedStyle(desktop).display === 'none') return;
+            const left = brand.getBoundingClientRect().right;
+            const right = actions.getBoundingClientRect().left;
+            const items = [...navigation.children].map(item => item.getBoundingClientRect());
+            const compact = navigation.scrollWidth > navigation.clientWidth + 1
+                || items.some(item => item.left < left - 1 || item.right > right + 1)
+                || (items.length > 1 && Math.max(...items.map(item => item.top))
+                    - Math.min(...items.map(item => item.top)) > 8);
+            if (compact) {
+                header.setAttribute('data-nav-compact','');
+                if (!wasCompact && wasDesktopFocused) mobile.querySelector('summary')?.focus({preventScroll:true});
+            } else if (wasCompact && mobile.open) {
+                mobile.open = false;
+                navigation.querySelector('a')?.focus({preventScroll:true});
+            }
+        };
+        const schedule = () => {
+            if (!pending) { pending = true; view.requestAnimationFrame(updateNavigation); }
+        };
+        view.addEventListener('resize', schedule);
+        for (const image of brand.querySelectorAll('img')) image.addEventListener('load', schedule);
+        root.fonts?.ready.then(schedule);
+        if (typeof view.MutationObserver === 'function') {
+            new view.MutationObserver(schedule).observe(root.documentElement,
+                {attributes:true,attributeFilter:['data-reader-size']});
+        }
+        schedule();
+    }
     // Opt in only harmless momentary controls; not destructive actions or arbitrary links.
     for (const control of root.querySelectorAll('.cms-sidebar-toggle,.atlas-mobile-menu > summary,.atlas-search-disclosure > summary')) {
         control.setAttribute('data-ux-elastic','');

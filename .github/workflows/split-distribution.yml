@@ -90,7 +90,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [split-runtime.php, overview.php, backend-page-tabs.php, public-search-display.php]
+        suite: [split-runtime.php, overview.php, backend-page-tabs.php, public-search-display.php, tablet-navigation.php]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -102,6 +102,10 @@ jobs:
           coverage: none
       - name: Build isolated split instance
         run: python3 tools/build-split-distribution.py "$RUNNER_TEMP/split-instance" --include-tests
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        if: matrix.suite == 'tablet-navigation.php'
+        with:
+          node-version: '22'
       - name: HTTP and application integration fixture
         working-directory: ${{ runner.temp }}/split-instance
         run: php tests/${{ matrix.suite }}
