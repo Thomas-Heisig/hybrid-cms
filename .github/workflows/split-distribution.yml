@@ -73,6 +73,7 @@ jobs:
           php tests/split-design-history.php
           php tests/content-templates.php
           php tests/split-content-blocks.php
+          php tests/media-captions.php
           php tests/dashboard-metrics.php
           php tests/workshop-photo-location.php
           php tests/media-picker-pagination.php
