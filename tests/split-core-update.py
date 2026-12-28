@@ -42,6 +42,7 @@ with tempfile.TemporaryDirectory(prefix="split-core-update-test-") as temp:
         "split-distribution/public/index.php": b"<?php\n// previous public\n",
         "split-distribution/public/admin.php": b"<?php\n// admin\n",
         "split-distribution/public/.htaccess": b"# document root\n",
+        "split-distribution/tools/start-local.ps1": b"# old neutral tool\n",
     }
     for path, data in files.items(): write(repo / path, data)
     old = commit(repo, "Initial neutral core")
@@ -53,13 +54,16 @@ with tempfile.TemporaryDirectory(prefix="split-core-update-test-") as temp:
     write(site / update.ADAPTERS, json.dumps({"schema":1,"adapters":[{"path":"public/assets/site-photo.png","kind":"site-artwork","reason":"Project photo kept separately"}]}).encode())
     write(site / "content-data/site-config/theme-settings.json", b'{"site-style":"independent"}')
     write(site / "private/config/secret.txt", b"synthetic-private-not-real")
+    write(site / "tools/project-only.py", b"# independently owned project tool")
     state = site / "private/state"; state.mkdir(parents=True)
     for path, version in ((state / "cms.sqlite", 1), (state / "content.sqlite", 5)):
         db = sqlite3.connect(path); db.execute(f"PRAGMA user_version={version}"); db.execute("CREATE TABLE fixture (id INTEGER)"); db.commit(); db.close()
-    protected = {p: hashlib.sha256((site/p).read_bytes()).hexdigest() for p in (update.ADAPTERS,"content-data/site-config/theme-settings.json","public/assets/site-photo.png","private/config/secret.txt","private/state/cms.sqlite","private/state/content.sqlite")}
+    protected = {p: hashlib.sha256((site/p).read_bytes()).hexdigest() for p in (update.ADAPTERS,"content-data/site-config/theme-settings.json","public/assets/site-photo.png","private/config/secret.txt","private/state/cms.sqlite","private/state/content.sqlite","tools/start-local.ps1","tools/project-only.py")}
     assert update.plans(site, repo, old)[0]["changes"] == []
     write(repo / "core/app/split-runtime.php", b"<?php\n// successor\n"); (repo / "core/app/old.php").unlink()
     write(repo / "core/app/new.php", b"<?php\n// added\n")
+    write(repo / "split-distribution/tools/start-local.ps1", b"# new neutral tool\n")
+    write(repo / "split-distribution/tools/scheduled-instance-backup.ps1", b"# new backup tool\n")
     new = commit(repo, "Reviewed new neutral core")
     bundle = tmp / "bundle"
     plan = update.write_bundle(site, repo, new, bundle)
@@ -127,4 +131,36 @@ with tempfile.TemporaryDirectory(prefix="split-core-update-test-") as temp:
         {"path":"public/assets/site-photo.png","kind":"site-artwork","reason":"Project photo kept separately"},
         {"path":"public/assets/theme-fixture-preview.png","kind":"site-artwork","reason":"Approved distinct project artwork"}]}).encode())
     refused(lambda: update.plans(site, repo, collision), "Adapter collision accepted")
-    print("Split-Core update: fixed pin/plan, staging, local divergence, hash tampering, exact program apply, rollback including interrupted state, site data unchanged, schema/design/adapter gates passed.")
+    # A full, manifest-bearing distribution updates BOTH exact manifests and ONLY neutral tools.
+    full = tmp / "manifest-site"; full.mkdir()
+    for path, data in files.items(): write(full / path.removeprefix("split-distribution/"), data)
+    write(full / update.MANIFEST, json.dumps(pin).encode())
+    old_tree_full = update.upstream_tree(repo, old, include_tools=True)
+    old_info_full = update.entry_info(repo, old_tree_full)
+    old_program_bytes = update.program_document_bytes(old, old_info_full)
+    write(full / update.PROGRAM_MANIFEST, old_program_bytes)
+    write(full / "tools/project-only.py", b"# independent project tool, never update")
+    write(full / "content-data/site-config/theme-settings.json", b'{"site-style":"independent"}')
+    for name in ("cms.sqlite", "content.sqlite"):
+        write(full / "private/state" / name, (site / "private/state" / name).read_bytes())
+    full_protected = {p: hashlib.sha256((full/p).read_bytes()).hexdigest() for p in ("tools/project-only.py", "content-data/site-config/theme-settings.json", "private/state/cms.sqlite", "private/state/content.sqlite")}
+    assert update.plans(full,repo,old)[0]["changes"] == []
+    full_bundle=tmp/"full-bundle"; full_plan=update.write_bundle(full,repo,new,full_bundle)
+    assert set(full_plan["changes"]) == {"core/app/split-runtime.php","core/app/old.php","core/app/new.php","tools/start-local.ps1","tools/scheduled-instance-backup.ps1",update.MANIFEST,update.PROGRAM_MANIFEST}
+    assert update.activate(full,full_bundle,full_plan["fingerprint"])=="applied"
+    new_program_bytes=update.program_document_bytes(new,update.entry_info(repo,update.upstream_tree(repo,new,include_tools=True)))
+    assert (full/update.PROGRAM_MANIFEST).read_bytes()==new_program_bytes and (full/"tools/start-local.ps1").read_bytes()==b"# new neutral tool\n" and (full/"tools/scheduled-instance-backup.ps1").exists()
+    for p, sha in full_protected.items(): assert hashlib.sha256((full/p).read_bytes()).hexdigest()==sha
+    assert update.activate(full,full_bundle,full_plan["fingerprint"],rollback=True)=="rolled-back" and (full/update.PROGRAM_MANIFEST).read_bytes()==old_program_bytes and not (full/"tools/scheduled-instance-backup.ps1").exists()
+    # Previous updater changed only core/public and release manifest; its stale exact program manifest can be recovered.
+    write(full/"core/app/split-runtime.php",b"<?php\n// successor\n");(full/"core/app/old.php").unlink();write(full/"core/app/new.php",b"<?php\n// added\n")
+    write(full/update.MANIFEST,json.dumps({**pin,"coreSourceCommit":new}).encode());stale=tmp/"stale-bundle";stale_plan=update.write_bundle(full,repo,new,stale)
+    assert set(stale_plan["changes"])=={"tools/start-local.ps1","tools/scheduled-instance-backup.ps1",update.PROGRAM_MANIFEST}
+    assert update.activate(full,stale,stale_plan["fingerprint"])=="applied" and (full/update.PROGRAM_MANIFEST).read_bytes()==new_program_bytes
+    assert update.activate(full,stale,stale_plan["fingerprint"],rollback=True)=="rolled-back" and (full/update.PROGRAM_MANIFEST).read_bytes()==old_program_bytes
+    bad=json.loads(old_program_bytes);bad["files"]["tools/start-local.ps1"]["sha256"]="0"*64;write(full/update.PROGRAM_MANIFEST,json.dumps(bad).encode())
+    refused(lambda:update.plans(full,repo,new),"Tampered distribution manifest accepted");write(full/update.PROGRAM_MANIFEST,old_program_bytes)
+    write(full/"tools/start-local.ps1",b"# unknown local replacement");refused(lambda:update.plans(full,repo,new),"Unknown neutral tool overwritten")
+    write(full/"tools/start-local.ps1",files["split-distribution/tools/start-local.ps1"])
+    for p, sha in full_protected.items(): assert hashlib.sha256((full/p).read_bytes()).hexdigest()==sha
+    print("Split-Core update: fixed pin/plan, staging, local divergence, hash tampering, exact program apply, rollback including interrupted state, site data unchanged, schema/design/adapter gates, exact program manifest and neutral tools including stale recovery passed.")

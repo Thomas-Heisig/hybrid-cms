@@ -23,6 +23,8 @@ MAX_TOTAL = 256 * 1024 * 1024
 SHA = re.compile(r"[a-f0-9]{40}")
 HASH = re.compile(r"[a-f0-9]{64}")
 MANIFEST = "release-manifest.json"
+PROGRAM_MANIFEST = "split-program-manifest.json"
+MANIFESTS = {MANIFEST, PROGRAM_MANIFEST}
 ADAPTERS = "content-data/site-config/core-adapters.json"
 
 
@@ -89,11 +91,11 @@ def regular_bytes(root, relative, limit=MAX_FILE):
 
 
 def program_path(path):
-    if path == MANIFEST:
+    if path in MANIFESTS:
         return True
     source = path if path.startswith("core/") else "split-distribution/" + path
     try:
-        return (path.startswith("core/") or path.startswith("public/")) and builder.destination(source, False) == path
+        return path.startswith(("core/", "public/", "tools/")) and builder.destination(source, False) == path
     except ValueError:
         return False
 
@@ -120,9 +122,10 @@ def fetch_public(repo):
     return commit
 
 
-def upstream_tree(repo, commit):
+def upstream_tree(repo, commit, include_tools=False):
     require(SHA.fullmatch(commit), "Ungültiger Commit.")
-    raw = git(repo, "ls-tree", "-r", "-z", "--full-tree", commit, "--", "core", "split-distribution/public")
+    scopes = ["core", "split-distribution/public"] + (["split-distribution/tools"] if include_tools else [])
+    raw = git(repo, "ls-tree", "-r", "-z", "--full-tree", commit, "--", *scopes)
     entries = {}
     for record in raw.split(b"\0"):
         if not record: continue
@@ -189,7 +192,7 @@ def adapter_records(site):
     return records, digest(raw)
 
 
-def actual_program_paths(site):
+def actual_program_paths(site, include_tools=False):
     result = set()
     for prefix in ("core", "public"):
         folder = safe(site, prefix)
@@ -203,6 +206,16 @@ def actual_program_paths(site):
                 path = Path(directory) / name
                 require(path.is_file(), "Nicht reguläre Programmdatei.")
                 result.add(path.relative_to(site).as_posix())
+    if include_tools:
+        folder = safe(site, "tools")
+        if folder.exists():
+            require(folder.is_dir(), "Neutraler Werkzeugpfad ist kein Verzeichnis.")
+            # Only the builder's exact neutral tool allowlist is managed. Project tools may coexist.
+            for path in folder.iterdir():
+                relative = "tools/" + path.name
+                if not program_path(relative): continue
+                require(not linked(path) and path.is_file(), "Nicht reguläres neutrales Werkzeug: " + relative)
+                result.add(relative)
     return result
 
 
@@ -233,9 +246,9 @@ def entry_info(repo, tree):
 
 def verify_site(site, expected, adapters, related=None):
     related = related or {}
-    paths = actual_program_paths(site)
-    managed = set(expected) - {MANIFEST}
-    require(not set(adapters) & (managed | (set(related) - {MANIFEST})), "Core kollidiert mit projektspezifischem Adapter.")
+    paths = actual_program_paths(site, PROGRAM_MANIFEST in expected or PROGRAM_MANIFEST in related)
+    managed = set(expected) - MANIFESTS
+    require(not set(adapters) & (managed | (set(related) - MANIFESTS)), "Core kollidiert mit projektspezifischem Adapter.")
     require(paths == managed | set(adapters), "Unklassifizierte, fehlende oder zusätzliche Programmdateien; keine automatische Übernahme.")
     for path, info in expected.items():
         data = regular_bytes(site, path)
@@ -246,6 +259,48 @@ def verify_site(site, expected, adapters, related=None):
 
 def info(data, mode="100644"):
     return {"sha256": digest(data), "bytes": len(data), "mode": mode}
+
+
+def program_document(commit, entries):
+    """Exactly the public builder's program manifest, never project content or adapters."""
+    return {"format": "hybrid-cms-split-program", "source_commit": commit, "schema_version": SCHEMA,
+            "files": {path: {"sha256": entry["sha256"], "bytes": entry["bytes"]}
+                      for path, entry in sorted(entries.items()) if path not in MANIFESTS}}
+
+
+def program_document_bytes(commit, entries):
+    return (json.dumps(program_document(commit, entries), indent=2) + "\n").encode("utf-8")
+
+
+def verified_program_manifest(site, repo, installed_commit, current_tree):
+    raw = regular_bytes(site, PROGRAM_MANIFEST)
+    if raw is None: return None, current_tree
+    value = json.loads(raw)
+    require(isinstance(value, dict) and set(value) == {"format", "source_commit", "schema_version", "files"}
+            and isinstance(value.get("source_commit"), str) and SHA.fullmatch(value["source_commit"]),
+            "Ungültiges Split-Programmanifest.")
+    pinned = value["source_commit"]
+    require(git(repo, "rev-parse", pinned + "^{commit}").decode().strip() == pinned,
+            "Programmanifest-Pin ist nicht aus der festen Quelle verfügbar.")
+    try: git(repo, "merge-base", "--is-ancestor", pinned, installed_commit)
+    except subprocess.CalledProcessError as error: raise ValueError("Programmanifest gehört nicht zum installierten Core-Verlauf.") from error
+    pinned_tree = upstream_tree(repo, pinned, include_tools=True)
+    require(value == program_document(pinned, entry_info(repo, pinned_tree)),
+            "Programmanifest stimmt nicht mit dem gepinnten öffentlichen Core überein.")
+    # Earlier updaters only managed core/public. If the optional manifest is stale, all old tools
+    # must independently match either their earlier manifest pin or current release pin.
+    # This permits recovery of a previously valid stale manifest without accepting unknown bytes.
+    actual_tree = {path: entry for path, entry in current_tree.items() if not path.startswith("tools/")}
+    for path in sorted({p for p in set(pinned_tree) | set(current_tree) if p.startswith("tools/")}):
+        data = regular_bytes(site, path)
+        candidates = [pinned_tree.get(path), current_tree.get(path)]
+        if data is None:
+            require(None in candidates, "Neutrales Werkzeug fehlt: " + path)
+            continue
+        actual = next((entry for entry in candidates if entry is not None and blob_digest(data) == entry["oid"]), None)
+        require(actual is not None, "Lokales neutrales Werkzeug weicht von beiden verifizierten Pins ab: " + path)
+        actual_tree[path] = actual
+    return raw, actual_tree
 
 
 def check_design_compatibility(repo, before, after):
@@ -280,19 +335,28 @@ def plans(site, repo, target):
     require(git(repo, "rev-parse", old + "^{commit}").decode().strip() == old, "Installierter Core-Pin nicht im festen öffentlichen Main verfügbar.")
     try: git(repo, "merge-base", "--is-ancestor", old, target)
     except subprocess.CalledProcessError as error: raise ValueError("Core-Ziel ist kein Nachfolger des installierten Pins.") from error
-    before_tree, after_tree = upstream_tree(repo, old), upstream_tree(repo, target)
+    has_program_manifest = regular_bytes(site, PROGRAM_MANIFEST) is not None
+    before_tree, after_tree = upstream_tree(repo, old, has_program_manifest), upstream_tree(repo, target, has_program_manifest)
+    old_program_bytes, before_tree = verified_program_manifest(site, repo, old, before_tree)
     # No database schema/migration changes in this automatic path. Requires a separate tested migration.
     schema_paths = lambda tree: {path: entry for path, entry in tree.items() if path.startswith("core/database/schema/")}
     require(schema_paths(before_tree) == schema_paths(after_tree), "Änderung der Datenbankschemata: getrennte Migration erforderlich.")
     check_design_compatibility(repo, before_tree, after_tree)
     old_files = entry_info(repo, before_tree)
-    new_files = dict(old_files) if old == target else entry_info(repo, after_tree)
+    new_files = dict(old_files) if before_tree == after_tree else entry_info(repo, after_tree)
     old_files[MANIFEST] = info(pin_bytes)
     # With no actual release change preserve the exact original bytes.
     new_pin = dict(pin); new_pin["coreSourceCommit"] = target
     if old != target: new_pin["coreVersion"] = None  # Commit identity is authoritative, no invented version.
     next_bytes = pin_bytes if old == target else (json.dumps(new_pin, ensure_ascii=False, indent=2) + "\n").encode()
     new_files[MANIFEST] = info(next_bytes)
+    before_metadata, after_metadata = {MANIFEST: pin_bytes}, {MANIFEST: next_bytes}
+    if old_program_bytes is not None:
+        old_files[PROGRAM_MANIFEST] = info(old_program_bytes)
+        next_program = program_document_bytes(target, new_files)
+        if json.loads(old_program_bytes) == json.loads(next_program): next_program = old_program_bytes
+        new_files[PROGRAM_MANIFEST] = info(next_program)
+        before_metadata[PROGRAM_MANIFEST], after_metadata[PROGRAM_MANIFEST] = old_program_bytes, next_program
     adapters, adapter_digest = adapter_records(site)
     require(not set(new_files) & set(adapters), "Neuer Core-Pfad kollidiert mit Standortadapter.")
     verify_site(site, old_files, adapters, new_files)
@@ -302,7 +366,7 @@ def plans(site, repo, target):
             "before_commit": old, "target_commit": target, "before": old_files, "after": new_files,
             "adapters": adapters, "adapter_manifest": adapter_digest, "changes": changes}
     plan["fingerprint"] = digest(canonical(plan))
-    return plan, before_tree, after_tree, pin_bytes, next_bytes
+    return plan, before_tree, after_tree, before_metadata, after_metadata
 
 
 def atomic_write(path, data, mode=0o644):
@@ -319,16 +383,16 @@ def atomic_write(path, data, mode=0o644):
 
 
 def write_bundle(site, repo, target, out):
-    plan, old_tree, new_tree, old_pin, new_pin = plans(site, repo, target)
+    plan, old_tree, new_tree, old_metadata, new_metadata = plans(site, repo, target)
     require(not out.exists() and not linked(out) and out.parent.is_dir() and not linked(out.parent), "Staging-Ziel muss neu sein.")
     out = out.absolute(); require(out.resolve() == out and not out.is_relative_to(site), "Staging muss außerhalb der Installation liegen.")
     require(int(subprocess.check_output(["php", "-n", "-r", "echo PHP_VERSION_ID;"], timeout=30).decode().strip()) >= 80300, "PHP 8.3 oder neuer ist für die Staging-Prüfung erforderlich.")
     out.mkdir(mode=0o700)
-    for side, tree, pin in (("before", old_tree, old_pin), ("after", new_tree, new_pin)):
+    for side, tree, metadata in (("before", old_tree, old_metadata), ("after", new_tree, new_metadata)):
         (out / side).mkdir(mode=0o700)
         for path in plan["changes"]:
             if path not in plan[side]: continue
-            data = pin if path == MANIFEST else object_bytes(repo, tree[path])
+            data = metadata[path] if path in MANIFESTS else object_bytes(repo, tree[path])
             expected = plan[side][path]
             require(digest(data) == expected["sha256"], "Staging-Datei weicht ab.")
             atomic_write(safe(out / side, path), data, 0o600)
@@ -350,6 +414,8 @@ def verify_bundle(bundle, expected):
     before, after = plan["before"], plan["after"]
     require(isinstance(before, dict) and isinstance(after, dict) and MANIFEST in before and MANIFEST in after,
             "Unvollständige Dateilisten.")
+    require((PROGRAM_MANIFEST in before) == (PROGRAM_MANIFEST in after), "Programmanifest-Paar fehlt.")
+    require(not any(p.startswith("tools/") for p in set(before) | set(after)) or PROGRAM_MANIFEST in before, "Neutraler Werkzeugplan ohne Programmanifest.")
     require(plan["changes"] == sorted(p for p in set(before) | set(after) if before.get(p) != after.get(p)), "Änderungsliste stimmt nicht.")
     for side in ("before", "after"):
         for path, record in plan[side].items():
@@ -383,8 +449,8 @@ def unchanged_or_partial(site, plan):
     before, after = plan["before"], plan["after"]
     adapter, adapter_hash = adapter_records(site)
     require(adapter == plan["adapters"] and adapter_hash == plan["adapter_manifest"], "Adapter oder Manifest wurden geändert.")
-    paths = actual_program_paths(site)
-    require(paths <= ((set(before) | set(after)) - {MANIFEST}) | set(adapter), "Unbekannte Dateien im Programmbaum.")
+    paths = actual_program_paths(site, PROGRAM_MANIFEST in before or PROGRAM_MANIFEST in after)
+    require(paths <= ((set(before) | set(after)) - MANIFESTS) | set(adapter), "Unbekannte Dateien im Programmbaum.")
     for path in set(before) | set(after):
         current = regular_bytes(site, path)
         sha = None if current is None else digest(current)
@@ -393,8 +459,8 @@ def unchanged_or_partial(site, plan):
 
 
 def write_side(site, bundle, plan, side):
-    # Manifest last: only identifies the new release once its program files are complete.
-    for path in sorted(plan["changes"], key=lambda p: p == MANIFEST):
+    # Neutral files first, exact distribution manifest next, authoritative release pin last.
+    for path in sorted(plan["changes"], key=lambda p: (2 if p == MANIFEST else 1 if p == PROGRAM_MANIFEST else 0, p)):
         record = plan[side].get(path)
         current = safe(site, path)
         if record is None:

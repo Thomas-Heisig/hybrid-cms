@@ -216,6 +216,11 @@ try {
     foreach ($calculatorState['definitions'] as $definition) {
         $calculators[$definition['status']]++;
     }
+    $auditedTools=splitAuditedCalculatorCatalog();
+    $auditedSettings=$auditedTools===[]?['hidden'=>[]]:splitAuditedCalculatorSettings($auditedTools);
+    $calculators['audited_registered']=count($auditedTools);
+    $calculators['audited_public']=count(splitPublicAuditedCalculatorTools($auditedTools,$auditedSettings));
+    $calculators['audited_hidden']=count(array_intersect(array_keys($auditedTools),$auditedSettings['hidden']));
     $warnings = [];
     if ($websiteReferences['content']['missing'] > 0 || $websiteReferences['content']['deleted'] > 0) {
         $warnings[] = 'website_content_unresolved';
