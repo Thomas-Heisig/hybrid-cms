@@ -5,6 +5,8 @@ require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARAT
     . DIRECTORY_SEPARATOR . 'split-runtime.php';
 require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'app'
     . DIRECTORY_SEPARATOR . 'split-login-throttle.php';
+require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'app'
+    . DIRECTORY_SEPARATOR . 'split-login-identity.php';
 
 try {
     $site = splitSiteInstance();
@@ -23,24 +25,20 @@ try {
         if (!is_string($address)) {
             throw new SplitRuntimeException('Die Anmeldeadresse ist nicht verfügbar.');
         }
+        $identity = splitLoginIdentity($_POST['login_name'] ?? null);
+        // Throttle is site/IP scoped, shared by every spelling and malformed name.
         $retryAfter = splitLoginThrottle($site['site_id'], $address, time());
         if ($retryAfter > 0) {
             http_response_code(429);
             header('Retry-After: ' . $retryAfter);
             $error = 'Zu viele Anmeldeversuche. Bitte später erneut versuchen.';
         } else {
-            $loginName = $_POST['login_name'] ?? null;
             $password = $_POST['password'] ?? null;
             $user = null;
-            if (!is_string($loginName) || !is_string($password) || strlen($loginName) > 64 || strlen($password) > 4096) {
+            if ($identity === null || !is_string($password) || strlen($password) > 4096) {
                 $error = 'Anmeldung fehlgeschlagen.';
             } else {
-                $query = $cms->prepare(
-                    "SELECT user_id, login_name, display_name, password_hash FROM cms_users "
-                    . "WHERE site_id = :site_id AND login_name = :login_name AND status = 'active'"
-                );
-                $query->execute(['site_id' => $site['site_id'], 'login_name' => $loginName]);
-                $user = $query->fetch();
+                $user = splitFindLoginUser($cms, $site['site_id'], $identity);
                 $roles = $cms->prepare(
                     "SELECT role_key FROM cms_user_roles WHERE site_id = :site_id AND user_id = :user_id "
                     . "AND role_key IN ('admin', 'editor', 'reviewer') ORDER BY role_key LIMIT 1"
