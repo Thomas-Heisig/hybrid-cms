@@ -83,4 +83,62 @@ for (const width of [390,768,1280]) {
     throw Error('Diagnosis '+width+'px: '+JSON.stringify(result));
   console.log('Diagnosis '+width+'px: '+JSON.stringify(result));
 }
+// Switch real navigation editor between list and tree; all fields remain submitted,
+// including rows hidden by filtering or pagination. No fixture save is made.
+for(const width of [390,1280]){
+  await rpc('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
+  await navigate(base+'admin-website.php');
+  const result=await evaluate(`(()=>{const container=document.querySelector('[data-website-navigation]'),form=container?.closest('form');
+  if(!container||!form)return {missing:true};const controls=container.parentElement.querySelector('.website-navigation-controls'),tree=container.parentElement.querySelector('.website-navigation-tree');
+  const rows=[...container.children],mode=controls.querySelector('select'),size=controls.querySelectorAll('select')[1],search=controls.querySelector('input[type=search]');
+  const fields=(row)=>[...row.querySelectorAll('input,select')];
+  for(const [index,label,target,parent] of [[0,'Alpha','route:home',''],[1,'Bravo','route:search',''],[2,'Charlie','route:topics','route:home']]){
+    const [l,t,p]=fields(rows[index]);l.value=label;t.value=target;p.value=parent;
+  }
+  const snapshot=()=>JSON.stringify([...new FormData(form)].filter(([k])=>k.startsWith('navigation[')));
+  const before=snapshot(), change=(c,v)=>{c.value=v;c.dispatchEvent(new Event('change',{bubbles:true}));};
+  change(size,'all');const all=rows.filter(row=>!row.hidden).length;
+  change(mode,'tree');const nested=tree.querySelector('ul ul button')?.textContent;
+  const unchangedTree=before===snapshot();tree.querySelector('ul ul button').click();
+  const childEditable=!rows[2].hidden&&rows.filter(row=>!row.hidden).length===1&&document.activeElement===fields(rows[2])[0];
+  const moveDelete=!!rows[2].querySelector('[data-website-move=up]:not([hidden])')&&!!rows[2].querySelector('[data-website-clear]:not([hidden])');
+  search.value='Charlie';search.dispatchEvent(new Event('input',{bubbles:true}));
+  const hierarchyRetained=tree.textContent.includes('Alpha')&&tree.textContent.includes('Charlie')&&!tree.textContent.includes('Bravo');
+  change(mode,'list');const filtered=rows.filter(row=>!row.hidden).length;
+  search.value='';search.dispatchEvent(new Event('input',{bubbles:true}));change(size,'10');
+  const ten=rows.filter(row=>!row.hidden).length,unchanged=before===snapshot();
+  const bounds=controls.getBoundingClientRect();
+  return {all,nested,unchangedTree,childEditable,moveDelete,hierarchyRetained,filtered,ten,unchanged,width:bounds.width,scroll:controls.scrollWidth,client:controls.clientWidth};
+  })()`);
+  if(result.missing||result.all!==40||result.nested!=='Charlie'||!result.unchangedTree||!result.childEditable||!result.moveDelete||
+    !result.hierarchyRetained||result.filtered!==1||result.ten!==10||!result.unchanged||result.scroll>result.client+2)
+    throw Error('Navigation '+width+'px: '+JSON.stringify(result));
+  console.log('Navigation '+width+'px: '+JSON.stringify(result));
+}
+
+// Real compact Website & Marke panel; choose a platform without changing the address,
+// verify collapsed additional slots remain included, and inspect responsive bounds.
+for(const width of [390,768,1280]){
+  await rpc('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
+  await navigate(base+'admin-website.php');
+  const result=await evaluate(`(()=>{const tab=[...document.querySelectorAll('button[role=tab]')].find(x=>x.textContent.trim()==='Website & Marke');
+    if(!tab)return {missing:true};tab.click();
+    const panel=document.querySelector('[data-cms-tab="Website & Marke"]'), box=panel?.querySelector('.website-social-fieldset'), grid=panel?.querySelector('.website-branding-grid');
+    if(!box||!grid)return {missing:true};
+    const row=box.querySelector('[data-website-social-row]'), preset=row.querySelector('[data-social-preset]'), label=row.querySelector('[data-social-label]'), url=row.querySelector('[data-social-url]');
+    url.value='https://example.org/unchanged';preset.value='GitHub';preset.dispatchEvent(new Event('change',{bubbles:true}));
+    const fields=[...new FormData(panel.closest('form'))].filter(([key])=>key.startsWith('branding[social_links]'));
+    const rect=box.getBoundingClientRect(), gridRect=grid.getBoundingClientRect();
+    const bounds=[...row.querySelectorAll('input,select')].map(e=>{const b=e.getBoundingClientRect();return {left:b.left,right:b.right,width:b.width};});
+    const more=box.querySelector('details');const closed=!more.open;more.open=true;
+    const spare=more.querySelector('[data-social-url]').getBoundingClientRect();
+    return {preset:label.value,url:url.value,fields:fields.length,closed,spare:spare.width,
+      rect:{left:rect.left,right:rect.right,width:rect.width},grid:{left:gridRect.left,right:gridRect.right,width:gridRect.width},bounds};
+  })()`);
+  if(result.missing||result.preset!=='GitHub'||result.url!=='https://example.org/unchanged'||result.fields!==16||!result.closed||
+    result.spare<=0||result.rect.width<=0||result.rect.left<0||result.rect.right>width+2||result.grid.right>width+2||
+    result.bounds.some(b=>b.width<=0||b.left<result.rect.left-2||b.right>result.rect.right+2))
+    throw Error('Website & Marke '+width+'px: '+JSON.stringify(result));
+  console.log('Website & Marke '+width+'px: '+JSON.stringify(result));
+}
 }finally{socket?.close();await stopBrowser(child);}})().catch(e=>{console.error(e);process.exitCode=1;});
