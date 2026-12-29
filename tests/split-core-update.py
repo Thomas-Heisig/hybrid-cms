@@ -182,3 +182,82 @@ with tempfile.TemporaryDirectory(prefix="split-core-update-test-") as temp:
     write(full/"tools/start-local.ps1",files["split-distribution/tools/start-local.ps1"])
     for p, sha in full_protected.items(): assert hashlib.sha256((full/p).read_bytes()).hexdigest()==sha
     print("Split-Core update: fixed pin/plan, staging, local divergence, hash tampering, exact program apply, rollback including interrupted state, site data unchanged, schema/design/adapter gates, exact program manifest and neutral tools including stale recovery passed.")
+
+
+    # A neutral release introduced a new Theme directory. Old runtime catalogs
+    # require every directory to contain a complete package, not just a set of
+    # correct file hashes. Rehearse exact directory closure both ways.
+    dir_repo = tmp / "directory-source"; dir_repo.mkdir(); git(dir_repo, "init", "-q")
+    dir_site = tmp / "directory-site"; dir_site.mkdir()
+    dir_files = dict(files)
+    dir_files["core/app/old-branch/nested/old.php"] = b"<?php // old nested package"
+    for path, data in dir_files.items():
+        write(dir_repo / path, data)
+        write(dir_site / path.removeprefix("split-distribution/"), data)
+    dir_old = commit(dir_repo, "Pinned old package")
+    write(dir_site / update.MANIFEST, json.dumps({**pin, "coreSourceCommit": dir_old}).encode())
+    write(dir_site / "public/assets/site-photo.png", b"site-owned adapter")
+    write(dir_site / update.ADAPTERS, json.dumps({"schema":1,"adapters":[
+        {"path":"public/assets/site-photo.png","kind":"site-artwork","reason":"Site-owned artwork stays in shared parent"}]}).encode())
+    write(dir_site / "content-data/site-config/theme-settings.json", b'{"theme":"fixture"}')
+    write(dir_site / "private/config/fixture.txt", b"synthetic config unchanged")
+    for name in ("cms.sqlite", "content.sqlite"):
+        write(dir_site / "private/state" / name, (site / "private/state" / name).read_bytes())
+    # Directory without any managed path: not a candidate for cleanup.
+    (dir_site / "core/app/unmanaged-empty").mkdir()
+    dir_protected = {p: hashlib.sha256((dir_site/p).read_bytes()).hexdigest()
+                     for p in (update.ADAPTERS,"public/assets/site-photo.png","content-data/site-config/theme-settings.json",
+                               "private/config/fixture.txt","private/state/cms.sqlite","private/state/content.sqlite")}
+    new_paths = {
+        "core/themes/theme-builder/manifest.json": b'{"id":"theme-builder","schema":2,"config_schema":{}}',
+        "core/themes/theme-builder/theme.css": b"/* synthetic theme */",
+        "core/themes/theme-builder/release.json": b'{"version":"1.0.0"}',
+        "core/app/new-branch/deep/new.php": b"<?php // added nested package",
+        "split-distribution/public/assets/theme-fixture-preview.png": b"new neutral artwork",
+    }
+    for path, data in new_paths.items(): write(dir_repo / path, data)
+    (dir_repo / "core/app/old-branch/nested/old.php").unlink()
+    dir_new = commit(dir_repo, "New Theme and nested program package")
+    dir_bundle = tmp / "directory-bundle"
+    dplan = update.write_bundle(dir_site, dir_repo, dir_new, dir_bundle)
+    theme_dir = dir_site / "core/themes/theme-builder"
+    shared_dir = dir_site / "public/assets"
+    assert update.activate(dir_site,dir_bundle,dplan["fingerprint"])=="applied"
+    assert theme_dir.is_dir() and not (dir_site/"core/app/old-branch").exists()
+    assert (dir_site/"core/app/new-branch/deep/new.php").is_file()
+    # Do not silently erase unknown nonempty content while rolling back.
+    write(theme_dir / "unmanaged.txt", b"unclassified file")
+    refused(lambda: update.activate(dir_site,dir_bundle,dplan["fingerprint"],rollback=True),"Unknown program file was removed")
+    assert (theme_dir/"unmanaged.txt").read_bytes()==b"unclassified file"
+    assert (theme_dir/"manifest.json").is_file()
+    (theme_dir/"unmanaged.txt").unlink()
+    # A nonempty obsolete directory may contain only an untracked empty
+    # child. Never recurse into it; fail closed before writing the old pin.
+    unknown_dir = theme_dir / "unmanaged-empty-child"; unknown_dir.mkdir()
+    refused(lambda: update.activate(dir_site,dir_bundle,dplan["fingerprint"],rollback=True),"Nonempty obsolete directory silently accepted")
+    assert unknown_dir.is_dir() and json.loads((dir_site/update.MANIFEST).read_bytes())["coreSourceCommit"]==dir_new
+    unknown_dir.rmdir()
+    # Resume a partial rollback: file removals happened but final empty dir
+    # did not. Cleanup does not rely on the removed file still being present.
+    assert update.activate(dir_site,dir_bundle,dplan["fingerprint"],rollback=True)=="rolled-back"
+    assert not theme_dir.exists() and not (dir_site/"core/app/new-branch").exists()
+    assert (dir_site/"core/app/old-branch/nested/old.php").is_file()
+    assert shared_dir.is_dir() and (dir_site/"core/app/unmanaged-empty").is_dir()
+    assert (dir_site/"core/themes/fixture").is_dir()
+    for path, sha in dir_protected.items(): assert hashlib.sha256((dir_site/path).read_bytes()).hexdigest()==sha
+    assert update.plans(dir_site,dir_repo,dir_old)[0]["changes"]==[]
+    interrupted_bundle = tmp/"directory-interrupted"; interrupted = update.write_bundle(dir_site,dir_repo,dir_new,interrupted_bundle)
+    update.atomic_write(interrupted_bundle/"activation.json",update.canonical({"fingerprint":interrupted["fingerprint"],"state":"applying"}))
+    theme_dir.mkdir() # interrupted immediately after creating the new package directory
+    write(dir_site/"core/app/new-branch/deep/new.php",new_paths["core/app/new-branch/deep/new.php"])
+    assert update.activate(dir_site,interrupted_bundle,interrupted["fingerprint"],rollback=True)=="rolled-back"
+    assert not theme_dir.exists() and not (dir_site/"core/app/new-branch").exists()
+    assert shared_dir.is_dir() and (dir_site/"core/app/unmanaged-empty").is_dir()
+    for path, sha in dir_protected.items(): assert hashlib.sha256((dir_site/path).read_bytes()).hexdigest()==sha
+    # A later clean retry must be able to stage, activate and roll back again.
+    retry_bundle = tmp/"directory-retry"; retry = update.write_bundle(dir_site,dir_repo,dir_new,retry_bundle)
+    assert update.activate(dir_site,retry_bundle,retry["fingerprint"])=="applied"
+    assert update.activate(dir_site,retry_bundle,retry["fingerprint"],rollback=True)=="rolled-back"
+    assert not theme_dir.exists() and not (dir_site/"core/app/new-branch").exists()
+    assert shared_dir.is_dir() and (dir_site/"core/app/unmanaged-empty").is_dir()
+    print("Directory rollback: exact managed package closure, interrupted recovery, repeated update, unknown content protected and no private data change passed.")
