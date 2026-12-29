@@ -77,3 +77,12 @@ python tests/split-core-monitor.py
 ```
 
 Synthetische Git- und Site-Fixtures nutzen echte PHP-Sicherungs-/Vergleichswerkzeuge, Git-Blobprüfung, Dateisicherung und Wiederherstellung. Es werden ein erfolgreicher Wechsel, ein fehlerhafter neuer Gesundheitscheck, unvollständiger/abgelehnter Backup-Schritt, manipuliertes Staging, falscher Hash, manipuliertes Hostskript, unbekannte lokale Änderungen, unterbrochene Aktivierung und unveränderte private Daten getestet. Der CI-Test läuft zusätzlich unter Windows/Linux; **keine konkrete produktive Instanz wird dadurch automatisch für Updates freigegeben.**
+
+
+Ein vollständiger zusätzlicher Rehearsal mit tatsächlich gebautem neutralem Core, echten SQLite-Datenbanken und HTTP-Server auf einem kurzlebigen Loopback-Port kann mit zwei lokal verfügbaren, unveränderlichen Commit-IDs reproduziert werden:
+
+```sh
+python tests/split-core-rehearsal.py --from d8d212b4c08d245a47cf2ad273f53f220cb49477 --to b34299b6729c3d4e4893a62823b112f28539a421
+```
+
+Dieser Rehearsal bestand am 29.12.2026 unter Linux/PHP 8.4: voller Core-Wechsel mit HTTP-Health, Startseite und Login; absichtlich nach der echten HTTP-Prüfung ausgelöster Fehler; Rücknahme und erneuter erfolgreicher HTTP-Test der alten Fassung. Vollständiges Backup und synthetische private Testdaten überprüft. Die Host-Gate-Steuerung ist in diesem Rehearsal isoliert, kein Nachweis einer tatsächlichen Shared-Hosting-Wartungsfunktion.
