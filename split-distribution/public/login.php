@@ -97,6 +97,10 @@ try {
     if (($_GET['password'] ?? null) === 'changed') {
         echo '<p role="status">Das Kennwort wurde geändert. Bitte melden Sie sich erneut an.</p>';
     }
+    if (!$needsAdmin && ($_GET['setup'] ?? null) === 'complete') {
+        echo '<p role="status">Die neue Website ist eingerichtet. Melden Sie sich mit Ihrem Eigentümerkonto an. '
+            . 'Optionale E-Mail-Einstellungen stehen anschließend im Administrationsbereich bereit.</p>';
+    }
     if ($needsAdmin) {
         echo '<p>Es ist noch kein Administratorkonto eingerichtet.</p>'
             . '<p>Richten Sie es einmalig über die Kommandozeile ein: '

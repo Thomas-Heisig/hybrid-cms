@@ -28,6 +28,8 @@ jobs:
         run: python3 tools/build-split-distribution.py "$RUNNER_TEMP/split-instance" --include-tests
       - name: Test release and explicit adapter boundary
         run: python3 tests/split-distribution-boundary.py
+      - name: Verify separate private Web setup package and owner key
+        run: python3 tests/web-setup-package.py
       - name: Independently rebuild and hash the pinned neutral Core
         run: python3 tools/verify-split-release.py --ref HEAD
       - name: PHP syntax (all program files)
@@ -95,6 +97,7 @@ jobs:
         working-directory: ${{ runner.temp }}/split-instance
         run: |
           python3 tests/owner-bootstrap.py
+          python3 tests/web-setup.py
           python3 tests/mcp-transport.py
           python3 tests/mcp-oauth.py
           python3 tests/project-catalog.py

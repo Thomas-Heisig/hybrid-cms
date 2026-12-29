@@ -11,3 +11,11 @@ __pycache__/
 
 # Versehentliche Windows-Systemdateien im Checkout
 /%SystemDrive%/
+
+# Temporary one-time setup authorization; never version an instance grant.
+**/private/config/web-setup.json
+**/private/config/web-setup-attempts.json
+**/private/config/web-setup-journal.json
+**/private/config/.web-setup-*
+**/private/state/.web-setup-*
+**/content-data/site-config/.web-setup-*
