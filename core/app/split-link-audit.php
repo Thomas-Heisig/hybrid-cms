@@ -51,14 +51,6 @@ function splitAuditPublicLinks(): array
         $report['complete'] = false;
         array_pop($redirects);
     }
-    $redirectIndex = [];
-    foreach ($redirects as $redirect) {
-        if ($redirect['resolution_status'] !== 'resolved') {
-            $report['unresolved_redirects']++;
-            continue;
-        }
-        $redirectIndex[splitRedirectSource($redirect['old_path'])][] = $redirect;
-    }
     $finding = static function (array $entry) use (&$report): void {
         if (count($report['findings']) < 1000) {
             $report['findings'][] = $entry;
@@ -66,6 +58,22 @@ function splitAuditPublicLinks(): array
             $report['findings_truncated'] = true;
         }
     };
+    $redirectIndex = [];
+    foreach ($redirects as $redirect) {
+        if ($redirect['resolution_status'] !== 'resolved') {
+            $report['unresolved_redirects']++;
+            continue;
+        }
+        try { $source = splitRedirectSource($redirect['old_path']); }
+        catch (InvalidArgumentException) {
+            if ($report['complete']) {
+                $report['broken']++;
+                $finding(['kind' => 'redirect', 'id' => $redirect['redirect_id'], 'status' => 'broken']);
+            }
+            continue;
+        }
+        $redirectIndex[$source][] = $redirect;
+    }
     foreach ($redirectIndex as $entries) {
         foreach ($entries as $entry) {
             $target = $byId[$entry['target_content_id'] ?? ''] ?? null;
