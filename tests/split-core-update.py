@@ -434,3 +434,39 @@ with tempfile.TemporaryDirectory(prefix="split-core-update-test-") as temp:
     cr_bad_schema=commit(cr_repo,"Schema change")
     refused(lambda:update.plans(cr_site,cr_repo,cr_bad_schema,**options),"Schema gate relaxed by manual compatibility")
     print("Explicit CRLF operator mode: strict default, canonical Git proof, exact raw rollback, unchanged target normalization, host control scope/drift and exact manual target passed.")
+
+    # First explicit prerelease creates only an exact core/public manifest for an older project.
+    alpha_repo = tmp / "alpha-source"; alpha_repo.mkdir(); git(alpha_repo,"init","-q")
+    alpha_site = tmp / "alpha-site"; alpha_site.mkdir()
+    for path,data in files.items():
+        write(alpha_repo/path,data); write(alpha_site/path.removeprefix("split-distribution/"),data)
+    alpha_old = commit(alpha_repo,"Unversioned legacy core")
+    historic_pin = json.dumps({**pin,"coreSourceCommit":alpha_old}).encode()
+    write(alpha_site/update.MANIFEST,historic_pin)
+    for name in ("cms.sqlite","content.sqlite"): write(alpha_site/"private/state"/name,(site/"private/state"/name).read_bytes())
+    write(alpha_site/"tools/start-local.ps1",b"# keep project-specific script, not attested")
+    write(alpha_site/"core/.htaccess",b"# site host control")
+    write(alpha_site/"content-data/site-config/theme-settings.json",b"data stays untouched")
+    alpha_safe = {path:(alpha_site/path).read_bytes() for path in ("tools/start-local.ps1","core/.htaccess","private/state/cms.sqlite","private/state/content.sqlite","content-data/site-config/theme-settings.json")}
+    write(alpha_repo/update.builder.CORE_RELEASE,b'{"schema_version":1,"version":"0.1.0-alpha.1"}')
+    alpha = commit(alpha_repo,"First explicit alpha release")
+    alpha_bundle = tmp/"alpha-bundle"; aplan=update.write_bundle(alpha_site,alpha_repo,alpha,alpha_bundle,preserve_host_controls=("core/.htaccess",))
+    assert set(aplan['changes'])=={update.builder.CORE_RELEASE,update.MANIFEST,update.PROGRAM_MANIFEST}
+    assert update.activate(alpha_site,alpha_bundle,aplan['fingerprint'])=='applied'
+    assert json.loads((alpha_site/update.MANIFEST).read_bytes())=={**pin,"coreSourceCommit":alpha,"coreVersion":"0.1.0-alpha.1"}
+    manifest=json.loads((alpha_site/update.PROGRAM_MANIFEST).read_bytes())
+    assert manifest==update.program_document(alpha,update.entry_info(alpha_repo,update.upstream_tree(alpha_repo,alpha)))
+    assert update.plans(alpha_site,alpha_repo,alpha,preserve_host_controls=("core/.htaccess",))[0]['changes']==[]
+    assert all((alpha_site/p).read_bytes()==v for p,v in alpha_safe.items())
+    # Source declaration, not stale pin or latest branch metadata, supplies the next version.
+    write(alpha_repo/update.builder.CORE_RELEASE,b'{"schema_version":1,"version":"0.1.0-beta.1"}')
+    beta=commit(alpha_repo,"Next beta")
+    beta_bundle=tmp/"beta-bundle"; bplan=update.write_bundle(alpha_site,alpha_repo,beta,beta_bundle,preserve_host_controls=("core/.htaccess",))
+    assert update.activate(alpha_site,beta_bundle,bplan['fingerprint'])=='applied'
+    assert json.loads((alpha_site/update.MANIFEST).read_bytes())['coreVersion']=='0.1.0-beta.1'
+    assert update.activate(alpha_site,beta_bundle,bplan['fingerprint'],rollback=True)=='rolled-back'
+    assert json.loads((alpha_site/update.MANIFEST).read_bytes())['coreVersion']=='0.1.0-alpha.1'
+    assert update.activate(alpha_site,alpha_bundle,aplan['fingerprint'],rollback=True)=='rolled-back'
+    assert (alpha_site/update.MANIFEST).read_bytes()==historic_pin and not (alpha_site/update.PROGRAM_MANIFEST).exists() and not (alpha_site/update.builder.CORE_RELEASE).exists()
+    assert all((alpha_site/p).read_bytes()==v for p,v in alpha_safe.items())
+    print("Explicit alpha/beta version from exact target, legacy project-only attestation and rollback tested.")

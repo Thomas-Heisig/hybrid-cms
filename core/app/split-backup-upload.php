@@ -142,8 +142,9 @@ function splitBackupZipInspect(string $path,array $site): array
             $name=$entry['name']; $directory=str_ends_with($name,'/'); $clean=rtrim($name,'/'); $parts=explode('/',$clean);
             if(strlen($clean)>512 || !preg_match('//u',$clean) || preg_match('/[\x00-\x1f\x7f\\\\:]/',$clean) || count($parts)>32
                 || array_filter($parts,static fn($p)=>$p===''||$p==='.'||$p==='..'||str_ends_with($p,'.')||str_ends_with($p,' '))!==[]
-                || !in_array($parts[0],['core','public','content-data','private','release-manifest.json'],true)
-                || ($parts[0]==='release-manifest.json' && (count($parts)!==1||$directory))
+                || !in_array($parts[0],['core','public','content-data','private','release-manifest.json','split-program-manifest.json','tools'],true)
+                || (in_array($parts[0],['release-manifest.json','split-program-manifest.json'],true) && (count($parts)!==1||$directory))
+                || ($parts[0]==='tools' && ($directory||count($parts)!==2||!in_array($parts[1],['build-media-catalog.php','export-static.py','start-local.ps1','scheduled-instance-backup.ps1'],true)))
                 || backupEphemeralSetupPath($clean) || str_starts_with(strtolower($clean),'private/backups/') || strtolower($clean)==='private/backups') throw new RuntimeException('Unzulässiger Archivpfad.');
             if (preg_match('/(?:^|\/)(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|\/|$)/i',$clean)) throw new RuntimeException('Nicht portabler Archivpfad.');
             $key=mb_strtolower($clean,'UTF-8'); if(isset($paths[$key])) throw new RuntimeException('Doppelter Archivpfad.'); $paths[$key]=$directory?'dir':'file';
@@ -160,6 +161,31 @@ function splitBackupZipInspect(string $path,array $site): array
         $config=json_decode((string)$zip->getFromName('content-data/site-config/site.json',8193),true,8,JSON_THROW_ON_ERROR);
         $manifest=json_decode((string)$zip->getFromName('release-manifest.json',8193),true,16,JSON_THROW_ON_ERROR);
         if(($config['site_id']??null)!==($site['site_id']??null)||($config['site_key']??null)!==($site['site_key']??null)||($manifest['schemaVersion']??null)!==5) throw new RuntimeException('Website oder Schema der Sicherung stimmen nicht überein.');
+        $programStat=$zip->statName('split-program-manifest.json');
+        $programFiles=[];
+        if(is_array($programStat)){
+            require_once __DIR__.'/split-backup-program-manifest.php';
+            if($programStat['size']>2097152)throw new RuntimeException('Programmanifest der Sicherung zu groß.');
+            $raw=$zip->getFromName('split-program-manifest.json',2097153);
+            if(!is_string($raw)||!is_array($manifest))throw new RuntimeException('Programmanifest der Sicherung nicht lesbar.');
+            $programFiles=splitBackupProgramRecords($manifest,$raw);
+            foreach($programFiles as $name=>$record){
+                $stat=$zip->statName($name);
+                if(!is_array($stat)||$stat['size']!==$record['bytes']||($paths[mb_strtolower($name,'UTF-8')]??null)!=='file')throw new RuntimeException('Programmdatei fehlt in der Sicherung oder Größe weicht ab.');
+                $handle=$zip->getStream($name);
+                if(!is_resource($handle))throw new RuntimeException('Programmdatei der Sicherung nicht lesbar.');
+                $hash=hash_init('sha256');$count=0;
+                try{while(!feof($handle)){$chunk=fread($handle,65536);if($chunk===false||($chunk===''&&!feof($handle)))throw new RuntimeException('Programmdatei der Sicherung nicht lesbar.');$count+=strlen($chunk);if($count>$record['bytes'])throw new RuntimeException('Programmdateigröße weicht ab.');hash_update($hash,$chunk);}}
+                finally{fclose($handle);}
+                if($count!==$record['bytes']||!hash_equals($record['sha256'],hash_final($hash)))throw new RuntimeException('Programmdatei stimmt nicht mit Sicherungsmanifest überein.');
+            }
+            $metaPath='core/config/core-release.json';
+            if(isset($programFiles[$metaPath])||$zip->locateName($metaPath)!==false){
+                if(!isset($programFiles[$metaPath])||$programFiles[$metaPath]['bytes']>1024
+                    ||!splitCmsReleaseMetadataMatches(json_decode((string)$zip->getFromName($metaPath,1025),true,8),$manifest['coreVersion']??null))throw new RuntimeException('Core-Version der Sicherung stimmt nicht überein.');
+            }
+        }
+        foreach($entries as $entry)if(str_starts_with($entry['name'],'tools/')&&!isset($programFiles[$entry['name']]))throw new RuntimeException('Nicht manifestgebundenes Werkzeug in der Sicherung.');
         return ['entries'=>$entries,'expanded_bytes'=>$total];
     } finally { $zip->close(); }
 }

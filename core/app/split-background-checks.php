@@ -20,7 +20,7 @@ function splitJobProgramPath(string $relative): bool
     if (strlen($relative)>240 || in_array('..',explode('/',$relative),true) || in_array('.',explode('/',$relative),true))return false;
     // Same positive program boundary as the Split distribution builder. Tests,
     // content-data, private state, credentials and arbitrary site assets are not admitted.
-    return preg_match('~\A(?:core/(?:app/(?:[A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+\.php|bin/[A-Za-z0-9._-]+\.php|admin/[A-Za-z0-9._-]+\.(?:css|js)|config/plugins/(?:manifests/)?[A-Za-z0-9._-]+\.json|database/schema/[A-Za-z0-9._-]+\.sql|themes/[a-z0-9-]+/(?:manifest\.json|release\.json|theme\.css))|public/(?:[A-Za-z0-9_-]+\.php|\.htaccess|assets/[A-Za-z0-9_-]+\.(?:css|js)|assets/design/heimatatlas-(?:bildmarke|landschaft)\.webp|assets/atlas-cover-drawing\.svg|assets/theme-[a-z0-9-]+-preview\.png)|tools/(?:build-media-catalog\.php|export-static\.py|start-local\.ps1|scheduled-instance-backup\.ps1))\z~D',$relative)===1;
+    return preg_match('~\A(?:core/(?:app/(?:[A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+\.php|bin/[A-Za-z0-9._-]+\.php|admin/[A-Za-z0-9._-]+\.(?:css|js)|config/(?:core-release\.json|plugins/(?:manifests/)?[A-Za-z0-9._-]+\.json)|database/schema/[A-Za-z0-9._-]+\.sql|themes/[a-z0-9-]+/(?:manifest\.json|release\.json|theme\.css))|public/(?:[A-Za-z0-9_-]+\.php|\.htaccess|assets/[A-Za-z0-9_-]+\.(?:css|js)|assets/design/heimatatlas-(?:bildmarke|landschaft)\.webp|assets/atlas-cover-drawing\.svg|assets/theme-[a-z0-9-]+-preview\.png)|tools/(?:build-media-catalog\.php|export-static\.py|start-local\.ps1|scheduled-instance-backup\.ps1))\z~D',$relative)===1;
 }
 /** Local regular, nonlinked program bytes only, with each parent kept below the instance root. */
 function splitJobProgramFile(string $root,string $relative): ?string
@@ -89,6 +89,13 @@ function splitJobProgramIntegrity(float $deadline): array
             else $checked++;
         }catch(OverflowException $error){throw $error;}catch(Throwable $error){$mismatch++;}
         finally{if(is_resource($handle))fclose($handle);}
+    }
+    // An explicit version must also agree with the exact installed declaration.
+    $metadataPath='core/config/core-release.json';
+    if(isset($files[$metadataPath]) || file_exists($root.DIRECTORY_SEPARATOR.$metadataPath) || is_link($root.DIRECTORY_SEPARATOR.$metadataPath)) {
+        require_once __DIR__.'/split-cms-version.php';
+        try { if(!isset($files[$metadataPath]) || !splitCmsReleaseMetadataMatches(splitJobManifest($root,$metadataPath,1024),$release['coreVersion']??null)) $mismatch++; }
+        catch(Throwable $error) { $mismatch++; }
     }
     // Also reject a manifest change while the hash check was running.
     try{if(splitJobManifest($root,'split-program-manifest.json',2097152)!==$manifest||splitJobManifest($root,'release-manifest.json',16384)!==$release)$mismatch++;}

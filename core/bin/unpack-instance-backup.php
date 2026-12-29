@@ -27,6 +27,8 @@ try {
             }finally{fclose($input);fclose($output);}
         }}finally{$zip->close();}
         backupCheckLayout($target);
+        require_once dirname(__DIR__).'/app/split-backup-program-manifest.php';
+        splitBackupProgramDirectory($target);
         if(!unlink($marker))throw new RuntimeException('Unvollständigkeitsmarker nicht entfernt.');$marker=null;
     }finally{umask($mask);}
     echo json_encode(['status'=>'unpacked_not_activated','files'=>count($inspection['entries']),'bytes'=>$inspection['expanded_bytes']],JSON_THROW_ON_ERROR)."\n";

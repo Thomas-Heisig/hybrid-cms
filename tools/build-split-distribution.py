@@ -17,12 +17,28 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = 5
+CORE_RELEASE = "core/config/core-release.json"
+# Bounded SemVer subset: released numeric versions or explicit alpha/beta/rc.
+CORE_VERSION = re.compile(r"(?:0|[1-9][0-9]{0,2})\.(?:0|[1-9][0-9]{0,2})\.(?:0|[1-9][0-9]{0,2})(?:-(?:alpha|beta|rc)\.(?:0|[1-9][0-9]{0,3}))?")
+
+def source_release_version(raw: bytes | None) -> str | None:
+    if raw is None:
+        return None  # Historical commits have no declared release label.
+    if len(raw) > 1024:
+        raise ValueError("Core-Release-Metadaten zu groß.")
+    value = json.loads(raw)
+    if (not isinstance(value, dict) or set(value) != {"schema_version", "version"}
+            or type(value["schema_version"]) is not int or value["schema_version"] != 1
+            or not isinstance(value["version"], str) or not CORE_VERSION.fullmatch(value["version"])):
+        raise ValueError("Ungültige Core-Release-Metadaten.")
+    return value["version"]
+
 
 def git(*args: str) -> bytes:
     return subprocess.check_output(["git", "-C", str(ROOT), *args])
 
 def destination(source: str, include_tests: bool) -> str:
-    if re.fullmatch(r"core/(?:app/(?:[A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+\.php|bin/[A-Za-z0-9._-]+\.php|admin/[A-Za-z0-9._-]+\.(?:css|js)|config/plugins/(?:manifests/)?[A-Za-z0-9._-]+\.json|database/schema/[A-Za-z0-9._-]+\.sql|themes/[a-z0-9-]+/(?:manifest\.json|release\.json|theme\.css))", source):
+    if re.fullmatch(r"core/(?:app/(?:[A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+\.php|bin/[A-Za-z0-9._-]+\.php|admin/[A-Za-z0-9._-]+\.(?:css|js)|config/(?:core-release\.json|plugins/(?:manifests/)?[A-Za-z0-9._-]+\.json)|database/schema/[A-Za-z0-9._-]+\.sql|themes/[a-z0-9-]+/(?:manifest\.json|release\.json|theme\.css))", source):
         return source
     if re.fullmatch(r"split-distribution/public/(?:[A-Za-z0-9_-]+\.php|\.htaccess|assets/[A-Za-z0-9_-]+\.(?:css|js)|assets/design/heimatatlas-(?:bildmarke|landschaft)\.webp|assets/atlas-cover-drawing\.svg|assets/theme-[a-z0-9-]+-preview\.png)", source):
         return source.removeprefix("split-distribution/")
@@ -135,8 +151,10 @@ def materialize(output: Path, ref: str, include_tests: bool, demo: bool,
                       "site_name": "Hybrid CMS · Demo", "language": "de"}
             (stage / "content-data/site-config/site.json").write_bytes(
                 (json.dumps(config, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+        version_path = stage / CORE_RELEASE
+        core_version = source_release_version(version_path.read_bytes() if CORE_RELEASE in entry_map else None)
         (stage / "release-manifest.json").write_bytes((json.dumps({
-            "coreVersion": None, "coreSourceCommit": commit,
+            "coreVersion": core_version, "coreSourceCommit": commit,
             "coreSourceRepository": "https://github.com/Thomas-Heisig/hybrid-cms",
             "contentDataVersion": None, "schemaVersion": SCHEMA,
         }, indent=2) + "\n").encode("utf-8"))

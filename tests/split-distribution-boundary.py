@@ -187,6 +187,30 @@ with tempfile.TemporaryDirectory() as work:
         raise AssertionError("Existing instance was overwritten")
     except ValueError:
         pass
+    # Explicit version metadata is read from the exact selected commit, not the current workspace.
+    release_bytes = json.dumps({"schema_version":1,"version":"0.1.0-alpha.1"})
+    put(upstream,builder.CORE_RELEASE,release_bytes); put(project,builder.CORE_RELEASE,release_bytes)
+    alpha = commit(upstream)
+    allowed["adapters"].pop()  # Remove earlier intentionally invalid adapter test.
+    put(project,guard.ADAPTER_FILE,json.dumps(allowed))
+    release_pin={"coreVersion":"0.1.0-alpha.1","coreSourceRepository":packager.SOURCE,"coreSourceCommit":alpha,"contentDataVersion":None,"schemaVersion":5}
+    put(project,"release-manifest.json",json.dumps(release_pin)); project_alpha=commit(project)
+    alpha_zip=home/"alpha.zip";packager.package(upstream,project,project_alpha,alpha_zip)
+    with zipfile.ZipFile(alpha_zip) as zipped:
+        assert json.loads(zipped.read("release-manifest.json"))==release_pin
+        alpha_program=json.loads(zipped.read("split-program-manifest.json"))
+        assert alpha_program["source_commit"]==alpha and builder.CORE_RELEASE in alpha_program["files"]
+        assert set(alpha_program["files"])==set(guard.manifest(upstream,alpha,"split-distribution/"))
+    put(project,"release-manifest.json",json.dumps({**release_pin,"coreVersion":"0.1.0-beta.1"})); mismatched=commit(project)
+    try:
+        packager.package(upstream,project,mismatched,home/"wrong-version.zip")
+        raise AssertionError("Mismatched explicit source version accepted")
+    except ValueError: pass
+    # Workspace has different metadata; both old ref and alpha remain reproducible.
+    put(upstream,builder.CORE_RELEASE,json.dumps({"schema_version":1,"version":"0.1.0-beta.1"}))
+    second_alpha=home/"alpha-built";builder.materialize(second_alpha,alpha,False,False)
+    assert json.loads((second_alpha/"release-manifest.json").read_bytes())["coreVersion"]=="0.1.0-alpha.1"
+    assert json.loads((output/"release-manifest.json").read_bytes())["coreVersion"] is None
     put(upstream, "core/unknown.sqlite", "must be rejected")
     unsafe = commit(upstream)
     try:
