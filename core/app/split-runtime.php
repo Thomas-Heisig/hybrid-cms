@@ -521,6 +521,22 @@ function splitPublicFields(PDOStatement $query, string $siteId, string $versionI
     }, $query->fetchAll());
 }
 
+/** Renderable, complete HTTP(S) address only. This never fetches a resource,
+ * and no credentials, control characters, backslashes or relative URLs become links. */
+function splitPublicFieldHttpUrl(mixed $value): ?string
+{
+    if (!is_string($value) || $value === '' || strlen($value) > 20000 || !mb_check_encoding($value, 'UTF-8')
+        || preg_match('~[\x00-\x20\x7f\\\\]~', $value) === 1 || filter_var($value, FILTER_VALIDATE_URL) === false) {
+        return null;
+    }
+    $parts = parse_url($value);
+    if (!is_array($parts) || !in_array(strtolower((string) ($parts['scheme'] ?? '')), ['http', 'https'], true)
+        || !is_string($parts['host'] ?? null) || $parts['host'] === '' || isset($parts['user']) || isset($parts['pass'])) {
+        return null;
+    }
+    return $value;
+}
+
 function splitRenderPublicFields(array $fields): string
 {
     if ($fields === []) {
@@ -536,7 +552,10 @@ function splitRenderPublicFields(array $fields): string
         } else {
             $text = json_encode($value, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
         }
-        $html .= '<dt>' . h($field['label']) . '</dt><dd>' . h($text) . '</dd>';
+        $url = ($field['value_type'] ?? null) === 'url' ? splitPublicFieldHttpUrl($value) : null;
+        $display = $url === null ? h($text) : '<a class="public-field-url" href="' . h($url)
+            . '" rel="noopener noreferrer" aria-label="' . h($field['label'] . ': ' . $url) . '">' . h($text) . '</a>';
+        $html .= '<dt>' . h($field['label']) . '</dt><dd>' . $display . '</dd>';
     }
     return $html . '</dl>';
 }

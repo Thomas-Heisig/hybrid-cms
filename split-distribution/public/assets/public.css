@@ -820,3 +820,6 @@ body.split-public.design-heimatatlas .atlas-overviews{display:none}
 @media print{.cms-content-gallery>li{break-inside:avoid}}
 /* Keep responsive source selection transparent to existing figure/card layouts. */
 .responsive-public-image{display:contents}
+
+/* Long, typed public source addresses remain fully visible and keyboard accessible. */
+body.split-public a.public-field-url{white-space:normal;overflow-wrap:anywhere;word-break:normal;text-decoration:underline}
