@@ -12,6 +12,7 @@ if (($argv[1] ?? null) === '--attachment-child') {
     exit(0);
 }
 
+runCommand([PHP_BINARY, __DIR__ . '/split-login-identity.php']);
 runCommand([PHP_BINARY, __DIR__ . '/split-public-search.php']);
 runCommand([PHP_BINARY, __DIR__ . '/split-person-portrait.php']);
 
@@ -898,6 +899,9 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
             'csrf' => $loginToken, 'login_name' => 'runtime-admin', 'password' => 'invalid',
         ]);
         for ($attempt = 0; $attempt < 10; $attempt++) {
+            $loginOptions['http']['content'] = http_build_query([
+                'csrf' => $loginToken, 'login_name' => $attempt % 2 === 0 ? 'runtime-admin' : 'RUNTIME-ADMIN', 'password' => 'invalid',
+            ]);
             $body = file_get_contents($loginUrl, false, stream_context_create($loginOptions));
             expect(str_contains(($http_response_header ?? [])[0] ?? '', '200')
                 && is_string($body) && str_contains($body, 'Anmeldung fehlgeschlagen.'),
@@ -913,7 +917,7 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
         $throttle->exec('UPDATE login_windows SET window_start = 1');
         $throttle = null;
         $loginOptions['http']['content'] = http_build_query([
-            'csrf' => $loginToken, 'login_name' => 'runtime-admin', 'password' => getenv('CMS_BOOTSTRAP_PASSWORD'),
+            'csrf' => $loginToken, 'login_name' => 'Runtime-Admin', 'password' => getenv('CMS_BOOTSTRAP_PASSWORD'),
         ]);
         file_get_contents($loginUrl, false, stream_context_create($loginOptions));
         expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
