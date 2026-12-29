@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise the installed Split renderer and prove public-only static export."""
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -10,6 +11,16 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("static_export",ROOT/"tools/export-static.py")
+export = importlib.util.module_from_spec(spec); spec.loader.exec_module(export)
+for invalid in ('<input list="javascript:alert(1)">','<div list="content-languages"></div>',
+                '<datalist id="content-languages" onclick="alert(1)"></datalist>',
+                '<datalist id="content-languages"><script src="assets/reader-preferences.js"></script></datalist>',
+                '<datalist id="content-languages"><option href="https://example.test/">en</option></datalist>'):
+    parser=export.StaticHTML(None,"index.php","index.html")
+    try: parser.feed(invalid)
+    except ValueError: pass
+    else: raise AssertionError("Unsafe localized selector accepted")
 
 def run(root, *command, expected=0, **env):
     p = subprocess.run(command, cwd=root, env={**os.environ, "CMS_INSTANCE_ROOT": str(root), **env},
@@ -76,6 +87,7 @@ with tempfile.TemporaryDirectory(prefix="split-export-test-") as temp:
     for marker in (b"PRIVATE_DRAFT", b"UNLISTED_SENTINEL", b"UNLISTED_BODY", b"PRIVATE_MAIL_RESEARCH_SENTINEL", b"RESTRICTED_MEDIA_SENTINEL", b"UNLISTED_MEDIA_SENTINEL", b"fixture-not-a-real-account-password"):
         assert marker not in all_bytes, marker
     assert b"Public body marker" in files["seite-listed.html"]
+    assert b'list="content-languages"' in files["index.html"] and b'<datalist id="content-languages">' in files["index.html"]
     assert b"https://static.example.test/archive/seite-listed.html" in files["seite-listed.html"]
     assert b"https://editor.example.test/" in files["seite-listed.html"]
     assert b"Listed public heading" in files["suche.html"]
@@ -92,6 +104,13 @@ with tempfile.TemporaryDirectory(prefix="split-export-test-") as temp:
     build(no_backend, False)
     assert b"Interaktive Serverfunktionen stehen in dieser Ausgabe nicht zur Verf" in (no_backend / "seite-listed.html").read_bytes()
     assert not (no_backend / "admin.php").exists()
+    assert b'<datalist' not in (no_backend/"index.html").read_bytes()
+    (root / "content-data/site-config/localization.json").write_text(json.dumps({"schema_version":1,"site_id":site["site_id"],"enabled_locales":["de"],"default_locale":"de","content_mode":"default","ui_mode":"en"}))
+    localized=work/"localized"
+    build(localized)
+    local_html=(localized/"index.html").read_bytes()
+    assert b'<html lang="en"' in local_html and b'Reading preferences' in local_html and b'<datalist id="content-languages">' in local_html
+    (root / "content-data/site-config/localization.json").unlink()
     # The static output is additive; native renderer still returns the published page, and rejects private content.
     raw = run(root, "php", "core/bin/split-static-source.php", "render", "index.php", "seite=listed")
     assert "Public body marker" in raw and 'admin.php' in raw

@@ -380,7 +380,7 @@ class Release:
 class StaticHTML(HTMLParser):
     # The public renderer is already an escaped projection. This second boundary excludes active HTML,
     # executable uploads, arbitrary scripts and resource URLs not mapped through the release allowlist.
-    TAGS = set("html head title meta link body a header main aside details summary dl dt dd time p h1 h2 h3 h4 h5 h6 ul ol li article section div br footer nav span strong em b i blockquote code pre img figure figcaption hr small sup sub table caption thead tbody tfoot tr th td address abbr mark s del ins kbd samp var q cite bdi bdo wbr audio video source track picture form noscript label input button select option optgroup textarea fieldset legend output progress meter svg g path rect circle ellipse line polyline polygon text tspan image defs use symbol title desc".split())
+    TAGS = set("html head title meta link body a header main aside details summary dl dt dd time p h1 h2 h3 h4 h5 h6 ul ol li article section div br footer nav span strong em b i blockquote code pre img figure figcaption hr small sup sub table caption thead tbody tfoot tr th td address abbr mark s del ins kbd samp var q cite bdi bdo wbr audio video source track picture form noscript label input button select option optgroup datalist textarea fieldset legend output progress meter svg g path rect circle ellipse line polyline polygon text tspan image defs use symbol title desc".split())
     VOID = set("meta link br img hr input source track wbr".split())
     ATTRS = set("lang dir charset name content property rel href src srcset sizes type class id tabindex role datetime start scope title width height alt loading decoding aria-label aria-labelledby aria-current aria-hidden aria-describedby data-sticky data-sticky-header data-sticky-footer data-footer-mode data-site-design data-design-custom data-a11y-purpose hidden open controls preload kind srclang label default target download method action for value checked selected disabled readonly required placeholder maxlength minlength min max step pattern multiple size autocomplete autofocus novalidate formnovalidate rows cols colspan rowspan scope headers align defer async referrerpolicy poster loop muted playsinline autocapitalize inputmode spellcheck viewbox d fill stroke stroke-width stroke-linecap stroke-linejoin x y x1 y1 x2 y2 cx cy r rx ry points transform opacity preserveaspectratio focusable xmlns hreflang fetchpriority media text-anchor dominant-baseline font-size stroke-dasharray vector-effect dx dy fill-rule stroke-opacity font-weight".split())
 
@@ -394,6 +394,7 @@ class StaticHTML(HTMLParser):
         self.schema_text = ""
         self.seen_head = False
         self.form_depth = 0
+        self.in_datalist = False
 
     def handle_comment(self, data):
         pass
@@ -408,6 +409,9 @@ class StaticHTML(HTMLParser):
             return
         values = dict(attrs)
         require(len(values) == len(attrs), "Doppelte HTML-Attribute.")
+        if self.in_datalist:
+            require(tag == "option" and set(values) <= {"value", "label", "disabled"},
+                    "Nicht freigegebener Inhalt einer statischen Auswahlliste.")
         if tag == "script":
             if values == {"type": "application/ld+json"} and self.schema is None:
                 self.suppress = "schema"
@@ -427,6 +431,13 @@ class StaticHTML(HTMLParser):
             values["action"] = target
             attrs = list(values.items())
         require(tag in self.TAGS, "Nicht freigegebenes HTML-Element: " + tag)
+        # A published language selector may use an inert datalist. Nothing in
+        # this element or its input reference may create a resource or script.
+        if tag == "datalist":
+            require(set(values) <= {"id", "class", "lang", "dir", "aria-label", "aria-labelledby"}
+                    and re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,100}", values.get("id", "")),
+                    "Ungültige statische Auswahlliste.")
+            self.in_datalist = True
         if tag == "head":
             require(not self.seen_head, "Mehrere Kopfbereiche.")
             self.seen_head = True
@@ -439,6 +450,11 @@ class StaticHTML(HTMLParser):
             return
         cleaned = {}
         for attr, value in attrs:
+            if attr == "list":
+                require(tag == "input" and isinstance(value, str) and re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,100}", value),
+                        "Ungültiger statischer Auswahllistenverweis.")
+                cleaned[attr] = value
+                continue
             require(attr in self.ATTRS or re.fullmatch(r"(?:aria|data)-[a-z0-9_-]+", attr), "Nicht freigegebenes HTML-Attribut: " + attr)
             if attr in {"href", "src", "poster"}:
                 # Preserve CSS/link, image, audio and video references only through approved local bytes.
@@ -505,6 +521,9 @@ class StaticHTML(HTMLParser):
                 self.suppress = None
             return
         require(tag in self.TAGS and tag not in self.VOID, "Ungültiges öffentliches HTML-Ende.")
+        if self.in_datalist:
+            require(tag in {"option", "datalist"}, "Ungültiger Abschluss einer statischen Auswahlliste.")
+            if tag == "datalist": self.in_datalist = False
         if tag == "a":
             require(bool(self.anchor_stack), "Ungültiger Linkaufbau.")
             tag = self.anchor_stack.pop()
