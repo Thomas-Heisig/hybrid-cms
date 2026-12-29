@@ -212,14 +212,17 @@ try {
     foreach (['beitraege' => 'post', 'chronik' => 'chronology', 'orte' => 'place', 'themen' => 'topic', 'alle' => ''] as $view => $type) {
         $overview = file_get_contents($base . '?ansicht=' . $view . '&sprache=de', false, $options);
         typeExpect(is_string($overview)
-            && str_contains($overview, 'index.php?ansicht=' . $view . '&amp;sprache=de" aria-current="page"')
+            && str_contains(($http_response_header ?? [])[0] ?? '', '200')
+            && ($view === 'orte' || str_contains($overview, 'index.php?ansicht=' . $view . '&amp;sprache=de" aria-current="page"'))
             && str_contains($overview, 'admin-content.php?typ=' . $type . '&amp;sprache=de')
             && !str_contains($overview, 'Geheimer Entwurf'),
             'Öffentliche Übersicht oder ihr geschützter Redaktionslink ist fehlerhaft: ' . $view);
-        foreach (['beitraege', 'chronik', 'orte', 'themen', 'alle'] as $other) {
+        foreach (['beitraege', 'chronik', 'themen', 'alle'] as $other) {
             typeExpect(str_contains($overview, 'index.php?ansicht=' . $other . '&amp;sprache=de'),
                 'Öffentliche Übersichtsnavigation verliert Ansicht oder Sprache: ' . $other);
         }
+        typeExpect(!str_contains($overview, 'index.php?ansicht=orte&amp;sprache=de'),
+            'Ein Ort fehlt im veröffentlichten Testbestand; die direkte Übersicht bleibt aufrufbar, aber kein automatischer Link darf erscheinen.');
     }
     $noRedirect = stream_context_create(['http' => ['ignore_errors' => true, 'follow_location' => 0, 'timeout' => 5]]);
     file_get_contents('http://127.0.0.1:' . $port . '/admin-content.php?typ=topic&sprache=de', false, $noRedirect);

@@ -61,6 +61,7 @@ function splitAiIndexText(string $base, array $site, PDO $database, string $now)
     }
     $query->closeCursor();
     foreach (splitPublicOverviewTypes() as $view => $role) {
+        if ($view === 'sagen' && (!isset($roles['post']) || !splitDiscoveryLoreAvailable($database, $site['site_id'], $now))) continue;
         if (($role === '' && $seen !== []) || isset($roles[$role])) {
             $body .= '- [' . splitAiIndexLabel($view) . '](' . splitSeoLandingUrl($base, $view, $site, null) . ")\n";
         }

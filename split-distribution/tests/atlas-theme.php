@@ -38,7 +38,8 @@ function atlasRequest(string $url, int $status = 200): string
 
 try {
     atlasJson($config . '/site.json', ['schema_version' => 1, 'site_id' => 'atlas-test',
-        'site_key' => 'atlas-test', 'site_name' => 'Atlas-Test', 'language' => 'de', 'chronology_default_from' => 860]);
+        'site_key' => 'atlas-test', 'site_name' => 'Atlas-Test', 'language' => 'de', 'chronology_default_from' => 860,
+        'public_base_url' => 'https://atlas.test/']);
     putenv('CMS_INSTANCE_ROOT=' . $root);
     putenv('CMS_BOOTSTRAP_PASSWORD=' . bin2hex(random_bytes(24)));
     foreach ([['initialize-split-databases.php', $root], ['initialize-site.php'],
@@ -54,6 +55,7 @@ try {
     require_once $project . '/core/app/split-runtime.php';
     require_once $project . '/core/app/split-website-elements.php';
     require_once $project . '/core/app/split-atlas-chronology.php';
+    require_once $project . '/core/app/split-atlas-editorial.php';
     require_once $project . '/core/app/split-person-directory.php';
     $personA = ['role_key'=>'person','content_id'=>'1','title'=>'Hinrich Ahlers','summary'=>'Stühe',
         'topic_ids'=>[], 'public_fields'=>[['field_key'=>'person_sort_name','value'=>'Ahlers, Hinrich']]];
@@ -549,6 +551,48 @@ try {
         && str_contains($detail,'um 860') && str_contains($detail,'Ungefähre Datierung'), 'Detailansicht und Breadcrumb fehlerhaft.');
     atlasExpect(str_contains(atlasRequest($base . 'theme.php'),'--atlas-hero-image: url("theme-asset.php?name=test-hero.png")'),
         'Bühnenbild wurde nicht aus der vorgesehenen Website-Konfiguration geladen.');
+    // No installation identifier or historical subject controls the generic role links.
+    $explicitNone = ['navigation'=>[], 'footer_links'=>[]];
+    $miniPage = static fn(string $role, string $id): array => ['role_key'=>$role, 'content_id'=>$id,
+        'slug'=>$id,'topic_ids'=>[], 'public_fields'=>[]];
+    $mineral = [$miniPage('collection','minerals'), $miniPage('topic','gems'), $miniPage('page','imprint')];
+    $tax = [$miniPage('post','tax-proposal'), $miniPage('source','statistical-data')];
+    $hidden = array_replace($miniPage('person','hidden'), ['public_unlisted'=>true]);
+    $explicit = ['navigation'=>[['href'=>'index.php?ansicht=orte&darstellung=karte']], 'footer_links'=>[]];
+    atlasExpect(array_keys(splitAtlasOverviewAvailability($mineral, $explicitNone)) === ['themen','sammlungen','alle'], 'Mineral atlas should not advertise chronicle, lore, people or places.');
+    $taxAvailable = splitAtlasOverviewAvailability($tax, $explicitNone);
+    atlasExpect(isset($taxAvailable['beitraege'],$taxAvailable['quellen'],$taxAvailable['alle']) && count($taxAvailable) === 3, 'Tax website should only offer present roles.');
+    atlasExpect(splitAtlasOverviewAvailability([$hidden], $explicitNone) === [], 'Unlisted records cannot enable overview links.');
+    atlasExpect(splitAtlasOverviewAvailability([], $explicit) === ['orte'=>true], 'An explicitly selected map route remains available before content publication.');
+    // Actual public routes: a published story enables this lane, but only on the current site.
+    $loreNav = 'href="index.php?ansicht=sagen';
+    atlasExpect(str_contains($home, $loreNav), 'Published lore should keep the Heimatatlas entry.');
+    atlasExpect(str_contains(atlasRequest($base . 'search-metadata.php?document=sitemap'), 'ansicht=sagen'), 'Public lore missing from sitemap.');
+    $loreDb = new PDO('sqlite:' . $state . '/content.sqlite');
+    $loreDb->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    // Same editorial record withdrawn from public lists, not deleted. Direct route stays valid.
+    $previousMetadata = $loreDb->query("SELECT metadata_json FROM content_versions WHERE version_id='$legendPost'")->fetchColumn();
+    $unlisted = json_decode($previousMetadata, true, 64, JSON_THROW_ON_ERROR);
+    $unlisted['public_unlisted'] = true;
+    $loreDb->prepare('UPDATE content_versions SET metadata_json=? WHERE version_id=?')->execute([json_encode($unlisted), $legendPost]);
+    atlasExpect(!str_contains(atlasRequest($base . 'index.php'), $loreNav), 'Unlisted lore must not advertise a new lane.');
+    atlasExpect(!str_contains(atlasRequest($base . 'search-metadata.php?document=sitemap'), 'ansicht=sagen'), 'Unlisted lore must not enable sitemap route.');
+    atlasExpect(!str_contains(atlasRequest($base . 'index.php?ansicht=beitraege'), $loreNav), 'Neutral stories must not advertise lore.');
+    atlasExpect(str_contains(atlasRequest($base . 'index.php?ansicht=sagen'), 'Sagen und Märchen'), 'Direct lore route must remain valid.');
+    foreach (['klar','steinwerk','zahlenforum'] as $neutralTheme) {
+        atlasJson($config . '/theme-selection.json', ['schema_version'=>3,'site_id'=>'atlas-test','theme_id'=>$neutralTheme]);
+        $neutral = atlasRequest($base . 'index.php');
+        atlasExpect(str_contains($neutral, 'design-' . $neutralTheme) && !str_contains($neutral, $loreNav)
+            && str_contains($neutral, 'href="index.php?ansicht=orte'), 'Theme must keep the actual published places link, but not hidden lore: ' . $neutralTheme);
+    }
+    $elements['navigation'][] = ['label'=>'Bewusst angelegte Überlieferung','target'=>'route:legends'];
+    atlasJson($config . '/website-elements.json', $elements);
+    atlasExpect(str_contains(atlasRequest($base . 'index.php'), 'Bewusst angelegte Überlieferung'), 'Explicit navigation must remain available.');
+    array_pop($elements['navigation']);
+    atlasJson($config . '/website-elements.json', $elements);
+    $loreDb->prepare('UPDATE content_versions SET metadata_json=? WHERE version_id=?')->execute([$previousMetadata, $legendPost]);
+    atlasExpect(str_contains(atlasRequest($base . 'index.php'), $loreNav), 'A newly listed lore entry enables this lane.');
+    $loreDb = null;
     echo "Heimatatlas: Navigation, Rechte, Zeitreise, Filter, Seiten und Quellen geprüft.\n";
 } catch (Throwable $error) {
     if (is_file($root . '/server.log')) {

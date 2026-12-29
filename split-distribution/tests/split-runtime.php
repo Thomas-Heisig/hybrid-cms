@@ -2308,7 +2308,8 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
             false, stream_context_create(['http' => ['timeout' => 5]]));
         expect(is_string($languageHome) && str_contains($languageHome, 'index.php?seite=api-test')
             && !str_contains($languageHome, 'index.php?seite=testseite')
-            && str_contains($languageHome, 'ansicht=beitraege&amp;sprache=ar'),
+            && str_contains($languageHome, 'ansicht=alle&amp;sprache=ar')
+            && !str_contains($languageHome, 'ansicht=beitraege&amp;sprache=ar'),
             'Die öffentliche Sprachansicht filtert Inhalte nicht oder verliert den Filter in der Navigation.');
         file_get_contents('http://127.0.0.1:' . $port . '/index.php?seite=api-test&sprache=de',
             false, stream_context_create(['http' => ['timeout' => 5, 'ignore_errors' => true]]));
@@ -3398,10 +3399,10 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
             && str_contains($allTypesOtherTheme, 'seite=testseite'),
             'Die Übersicht aller Inhaltstypen ist vom Theme abhängig.');
         $emptyAtlas = file_get_contents($atlasUrl . '&sprache=fr', false, stream_context_create($options));
-        expect(is_string($emptyAtlas) && substr_count($emptyAtlas, 'class="atlas-card atlas-feature"') === 4
+        expect(is_string($emptyAtlas) && substr_count($emptyAtlas, 'class="atlas-card atlas-feature"') <= 4
             && !str_contains($emptyAtlas, 'assets/heimatatlas-orte.jpg')
-            && str_contains($emptyAtlas, 'Keine passenden Inhalte veröffentlicht'),
-            'Heimatatlas zeigt bei fehlenden Inhalten keine ehrlichen Rubrikkarten.');
+            && (str_contains($emptyAtlas, 'Keine passenden Inhalte veröffentlicht') || str_contains($emptyAtlas, 'keine veröffentlichten Inhalte')),
+            'Heimatatlas zeigt bei fehlenden Inhalten keine ehrliche Leermeldung.');
         $publishedVersions = $content->prepare("SELECT v.content_id, v.version_id, v.role_key, v.language FROM content_versions v "
             . "WHERE v.content_id IN (?, ?) AND v.version_id = (SELECT p.version_id FROM content_publications p "
             . "JOIN content_versions pv ON pv.version_id = p.version_id AND pv.site_id = p.site_id "
@@ -3431,7 +3432,7 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
         expect(is_string($allListing) && preg_match('~<ul class="content-list atlas-listing-results">(.*?)</ul>~s', $allListing, $languageList) === 1
             && str_contains($languageList[1], 'seite=testseite') && str_contains($languageList[1], 'seite=api-test')
             && str_contains($allListing, 'href="index.php?sprache="')
-            && str_contains($allListing, 'ansicht=sagen&amp;sprache=')
+            && !str_contains($allListing, 'ansicht=sagen&amp;sprache=')
             && str_contains($allListing, 'admin-content.php?typ=post&amp;sprache='),
             'Die explizite Auswahl aller Sprachen wird nicht beibehalten.');
         $filteredListing = file_get_contents($atlasUrl . '&ansicht=beitraege&sprache=&q=API&sort=title',

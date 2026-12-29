@@ -95,7 +95,7 @@ function splitRenderEditorialHome(string $theme, array $site, array $pages, arra
     $discover = ($settings['discover'] ?? 'on') === 'on' && $cards !== [];
     $showArchive = ($settings['discover'] ?? 'on') === 'on' && $archive !== [];
     $showRecent = ($settings['recent'] ?? 'on') === 'on' && $recent !== [];
-    $target = $discover ? '#editorial-discover' : ($showArchive ? '#editorial-collections' : ($showRecent ? '#editorial-recent' : 'index.php?ansicht=alle'));
+    $target = $discover ? '#editorial-discover' : ($showArchive ? '#editorial-collections' : ($showRecent ? '#editorial-recent' : ($pages !== [] ? 'index.php?ansicht=alle' : 'suche.php')));
     echo '<div class="editorial-home editorial-home-' . h($theme) . '">';
     if (($settings['hero'] ?? 'on') === 'on') {
         echo '<section class="editorial-hero"><div class="editorial-hero-copy">';
@@ -140,7 +140,7 @@ function splitRenderEditorialHome(string $theme, array $site, array $pages, arra
             $numbered ? '03 · Aktuell' : 'Aktuell', $numbered);
     }
     if (!$discover && !$showArchive && !$showRecent) {
-        echo '<section class="editorial-section"><h2>Inhalte entdecken</h2><p><a href="index.php?ansicht=alle">Alle veröffentlichten Inhalte ansehen</a></p></section>';
+        echo '<section class="editorial-section"><h2>Inhalte entdecken</h2><p>' . ($pages !== [] ? '<a href="index.php?ansicht=alle">Alle veröffentlichten Inhalte ansehen</a>' : splitL('content.none')) . '</p></section>';
     }
     echo '</div>';
 }
@@ -254,7 +254,7 @@ function splitRenderSpecializedThemeHome(string $theme, array $site, array $page
     $discoverTitle = trim($settings['discover_title'] ?? '') ?: ($elements['home_heading'] ?? '') ?: 'Inhalte entdecken';
     $archiveTitle = ($elements['archive_heading'] ?? '') ?: 'Sammlungen';
     $recentTitle = trim($settings['recent_title'] ?? '') ?: 'Neue Inhalte';
-    $target = $discover !== [] ? '#theme-discover' : ($archive !== [] ? '#theme-archive' : ($recent !== [] ? '#theme-recent' : 'index.php?ansicht=alle'));
+    $target = $discover !== [] ? '#theme-discover' : ($archive !== [] ? '#theme-archive' : ($recent !== [] ? '#theme-recent' : ($pages !== [] ? 'index.php?ansicht=alle' : 'suche.php')));
     $button = trim($settings['hero_button'] ?? '') ?: 'Inhalte entdecken';
     [$heroUrl, $heroMedia] = splitSpecializedThemeHeroImage($pages, $settings);
     $artText = trim($settings['hero_art_text'] ?? '');
@@ -284,7 +284,7 @@ function splitRenderSpecializedThemeHome(string $theme, array $site, array $page
         splitRenderStoneCards($discover, $discoverTitle, 'theme-discover', 'Überblick');
         splitRenderStoneCards($archive, $archiveTitle, 'theme-archive', 'Sammlungen', true);
         splitRenderStoneCards($recent, $recentTitle, 'theme-recent', 'Aktuell', true);
-        if ($discover === [] && $archive === [] && $recent === []) echo '<p><a class="stone-textlink" href="index.php?ansicht=alle">Alle veröffentlichten Inhalte ansehen</a></p>';
+        if ($discover === [] && $archive === [] && $recent === []) echo '<p>' . ($pages !== [] ? '<a class="stone-textlink" href="index.php?ansicht=alle">Alle veröffentlichten Inhalte ansehen</a>' : splitL('content.none')) . '</p>';
         echo '</div>';
         return;
     }
@@ -300,15 +300,15 @@ function splitRenderSpecializedThemeHome(string $theme, array $site, array $page
         if ($artText !== '' || $artCaption !== '') echo '<p>' . h(trim($artText . ' ' . $artCaption)) . '</p>';
     }
     echo '<p class="hypertext-actions"><a href="' . h($target) . '">' . h($button) . '</a>'
-        . '<a href="suche.php">Suche</a><a href="index.php?ansicht=alle">Alle veröffentlichten Inhalte</a></p></header>'
+        . '<a href="suche.php">Suche</a>' . ($pages !== [] ? '<a href="index.php?ansicht=alle">Alle veröffentlichten Inhalte</a>' : '') . '</p></header>'
         . '<div class="hypertext-index"><nav class="hypertext-directory" aria-label="Inhaltsverzeichnis"><h2>Inhaltsverzeichnis</h2><ul>';
     if ($discover !== []) echo '<li><a href="#theme-discover">' . h($discoverTitle) . '</a></li>';
     if ($archive !== []) echo '<li><a href="#theme-archive">' . h($archiveTitle) . '</a></li>';
     if ($recent !== []) echo '<li><a href="#theme-recent">' . h($recentTitle) . '</a></li>';
-    echo '<li><a href="index.php?ansicht=alle">Alle Inhalte</a></li><li><a href="suche.php">Suche</a></li></ul></nav><div>';
+    echo ($pages !== [] ? '<li><a href="index.php?ansicht=alle">Alle Inhalte</a></li>' : '') . '<li><a href="suche.php">Suche</a></li></ul></nav><div>';
     splitRenderHypertextEntries($discover, $discoverTitle, 'theme-discover');
     splitRenderHypertextEntries($archive, $archiveTitle, 'theme-archive');
     splitRenderHypertextEntries($recent, $recentTitle, 'theme-recent');
-    if ($discover === [] && $archive === [] && $recent === []) echo '<p><a href="index.php?ansicht=alle">Veröffentlichte Inhalte ansehen</a></p>';
+    if ($discover === [] && $archive === [] && $recent === []) echo '<p>' . ($pages !== [] ? '<a href="index.php?ansicht=alle">Veröffentlichte Inhalte ansehen</a>' : splitL('content.none')) . '</p>';
     echo '</div></div></div>';
 }

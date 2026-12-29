@@ -113,7 +113,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [split-runtime.php, overview.php, backend-page-tabs.php, public-search-display.php, tablet-navigation.php]
+        suite: [split-runtime.php, overview.php, backend-page-tabs.php, public-search-display.php, tablet-navigation.php, theme-card-previews.php]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -126,12 +126,19 @@ jobs:
       - name: Build isolated split instance
         run: python3 tools/build-split-distribution.py "$RUNNER_TEMP/split-instance" --include-tests
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        if: matrix.suite == 'tablet-navigation.php' || matrix.suite == 'overview.php'
+        if: matrix.suite == 'tablet-navigation.php' || matrix.suite == 'overview.php' || matrix.suite == 'theme-card-previews.php'
         with:
           node-version: '22'
       - name: HTTP and application integration fixture
         working-directory: ${{ runner.temp }}/split-instance
-        run: php tests/${{ matrix.suite }}
+        run: |
+          if [ "${{ matrix.suite }}" = "theme-card-previews.php" ]; then
+            mkdir -p "$RUNNER_TEMP/neutral-previews"
+            if command -v google-chrome; then export CMS_TEST_CHROME="$(command -v google-chrome)"; fi
+            php tests/theme-card-previews.php "$RUNNER_TEMP/neutral-previews"
+          else
+            php tests/${{ matrix.suite }}
+          fi
   admin-js:
     runs-on: ubuntu-latest
     steps:

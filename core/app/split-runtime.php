@@ -839,7 +839,8 @@ function splitHtmlStart(
     bool $guest = false,
     ?string $description = null,
     ?array $seoMetadata = null,
-    bool $noindex = false
+    bool $noindex = false,
+    ?array $publicPages = null
 ): void
 {
     if ($admin) {
@@ -904,12 +905,21 @@ function splitHtmlStart(
     }
     if ($theme === 'heimatatlas') {
         if ($elements === null || $elements['navigation'] === []) {
-            $navigation = '';
-            foreach (['orte','chronik','themen','beitraege'] as $view) {
+            require_once __DIR__ . '/split-atlas-editorial.php';
+            $publicPages ??= splitPublishedPages();
+            $availability = splitAtlasOverviewAvailability($publicPages, $elements);
+            $navigation = '<a href="' . h(splitLocaleListingHref()) . '">' . splitL('nav.home') . '</a>';
+            foreach (['orte','chronik','themen','beitraege','sagen','personen','quellen','sammlungen','alle'] as $view) {
+                if (!isset($availability[$view])) continue;
                 $navigation .= '<a href="' . h(splitLocaleListingHref($view)) . '"'
                     . (($_GET['ansicht'] ?? null) === $view ? ' aria-current="page"' : '') . '>' . h(splitLocaleViewLabel($view,true)) . '</a>';
             }
-            $navigation .= '<a href="bilderbibliothek.php">' . splitL('nav.sources_media') . '</a>';
+            foreach ($publicPages as $item) {
+                if (($item['public_media'] ?? []) !== []) {
+                    $navigation .= '<a href="bilderbibliothek.php">' . splitL('nav.sources_media') . '</a>';
+                    break;
+                }
+            }
             $atlasSearch = true;
         }
     }

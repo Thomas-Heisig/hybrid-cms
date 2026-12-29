@@ -69,7 +69,7 @@ function splitRenderThemeBuilderHome(array $site, array $pages, array $settings)
             if (trim($settings['hero_label']??'')!=='') echo '<p class="editorial-kicker">'.h($settings['hero_label']).'</p>';
             echo '<'.$headingTag.'>'.h($heading).'</'.$headingTag.'>';
             if ($description!=='') echo '<p class="lead">'.h($description).'</p>';
-            echo '<a class="editorial-button" href="index.php?ansicht=alle">'.h(trim($settings['hero_button']??'')?:'Entdecken').'</a></div>'
+            echo '<a class="editorial-button" href="'.($pages !== [] ? 'index.php?ansicht=alle' : 'suche.php').'">'.h(trim($settings['hero_button']??'')?:'Entdecken').'</a></div>'
                 .'<div class="builder-hero-art">';
             if ($media!==null) echo splitRenderPublicMedia($media,compactCredit:true);
             elseif ($imageUrl!==null) echo '<img src="'.h($imageUrl).'" alt="" fetchpriority="high">';
@@ -123,7 +123,7 @@ function splitRenderThemeBuilderHome(array $site, array $pages, array $settings)
             echo '</div>';$rendered++;
         }
     }
-    if ($rendered===0) echo '<p><a href="index.php?ansicht=alle">Alle veröffentlichten Inhalte ansehen</a></p>';
+    if ($rendered===0) echo '<p>'.($pages !== [] ? '<a href="index.php?ansicht=alle">Alle veröffentlichten Inhalte ansehen</a>' : splitL('content.none')).'</p>';
     echo '</div>';
 }
 

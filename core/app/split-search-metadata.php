@@ -217,10 +217,15 @@ function splitPublishedSeoHtml(array $metadata): string
 }
 
 /** Lightweight publication selection shared by public discovery documents. */
-function splitPublicDiscoveryRows(PDO $database, string $siteId, string $now): PDOStatement
+function splitPublicDiscoveryRows(PDO $database, string $siteId, string $now, bool $loreProjection = false): PDOStatement
 {
     $query = $database->prepare(
-        'SELECT v.slug, v.role_key, v.title, v.language FROM content_publications p '
+        'SELECT v.slug, v.role_key, v.title, v.language'
+        . ($loreProjection ? ', v.content_id, v.metadata_json, (SELECT f.value_json FROM content_field_values f '
+            . 'JOIN content_field_definitions d ON d.site_id = f.site_id AND d.field_key = f.field_key '
+            . "WHERE f.site_id = v.site_id AND f.version_id = v.version_id AND d.role_key = 'post' "
+            . "AND d.field_key = 'inhaltsart' AND f.value_status = 'provided' AND d.public_visible = 1 AND d.sensitive = 0 LIMIT 1) AS lore_kind" : '')
+        . ' FROM content_publications p '
         . 'JOIN content_versions v ON v.site_id = p.site_id AND v.version_id = p.version_id '
         . 'AND v.content_id = p.content_id '
         . 'JOIN content_items i ON i.site_id = p.site_id AND i.content_id = p.content_id AND i.deleted_at IS NULL '
@@ -235,6 +240,7 @@ function splitPublicDiscoveryRows(PDO $database, string $siteId, string $now): P
         . 'AND (p2.expires_at IS NULL OR p2.expires_at > :inner_expiry) '
         . 'ORDER BY COALESCE(p2.published_at, p2.scheduled_at) DESC, v2.version_no DESC LIMIT 1) '
         . "AND COALESCE(json_type(v.metadata_json, '$.public_unlisted'), '') <> 'true' "
+        . ($loreProjection ? "AND (v.role_key = 'post' OR (v.role_key = 'topic' AND v.slug = 'sagen-und-legenden')) " : '')
         . 'ORDER BY v.content_id LIMIT 50001'
     );
     $query->execute(['site' => $siteId, 'now' => $now, 'expiry' => $now,
@@ -242,9 +248,39 @@ function splitPublicDiscoveryRows(PDO $database, string $siteId, string $now): P
     return $query;
 }
 
+/** No bodies, private fields, or unlisted versions are hydrated to decide discovery links. */
+function splitDiscoveryLoreAvailable(PDO $database, string $siteId, string $now): bool
+{
+    require_once __DIR__ . '/split-atlas-editorial.php';
+    require_once __DIR__ . '/split-content-types.php';
+    $query = splitPublicDiscoveryRows($database, $siteId, $now, true);
+    $topics = [];
+    $fallback = [];
+    while (($row = $query->fetch(PDO::FETCH_ASSOC)) !== false) {
+        if ($row['role_key'] === 'topic') {
+            $topics[] = $row;
+            continue;
+        }
+        $kind = $row['lore_kind'] === null ? null : json_decode($row['lore_kind'], true, 32, JSON_THROW_ON_ERROR);
+        $row['public_fields'] = [['field_key' => 'inhaltsart', 'value' => $kind]];
+        if (splitAtlasIsLore($row)) { $query->closeCursor(); return true; }
+        if (!is_string($kind) || trim($kind) === '') $fallback[] = $row;
+    }
+    $query->closeCursor();
+    if ($topics === []) return false;
+    foreach ($fallback as $row) {
+        $row['topic_ids'] = splitContentTopicIds($database, $siteId, $row['content_id'], $row['metadata_json']);
+        if (splitAtlasIsLore($row, $topics)) return true;
+    }
+    return false;
+}
+
 function splitSitemapXml(string $base): string
 {
-    $query = splitPublicDiscoveryRows(splitContentDatabase(), splitSiteConfig()['site_id'], gmdate('Y-m-d\TH:i:s\Z'));
+    $database = splitContentDatabase();
+    $siteId = splitSiteConfig()['site_id'];
+    $now = gmdate('Y-m-d\TH:i:s\Z');
+    $query = splitPublicDiscoveryRows($database, $siteId, $now);
     $locations = [$base => true];
     $roles = [];
     $count = 0;
@@ -260,7 +296,9 @@ function splitSitemapXml(string $base): string
         }
         $locations[$base . 'index.php?seite=' . rawurlencode($slug)] = true;
     }
+    $query->closeCursor();
     foreach (splitPublicOverviewTypes() as $view => $role) {
+        if ($view === 'sagen' && (!isset($roles['post']) || !splitDiscoveryLoreAvailable($database, $siteId, $now))) continue;
         if (($role === '' && $count > 0) || isset($roles[$role])) {
             $locations[splitSeoLandingUrl($base, $view, splitSiteConfig(), null)] = true;
         }
