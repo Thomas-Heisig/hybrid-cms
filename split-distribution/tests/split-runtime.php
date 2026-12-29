@@ -479,7 +479,57 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
                 . '&file=' . str_repeat('d', 64), false, stream_context_create($publicOptions));
             expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && $coverResponse === $testImageBytes,
                 'Das veröffentlichte SEO-Titelbild ist nicht abrufbar.');
+            // Historical id-only URLs use the very same delivery handler, but require a listed current publication.
+            $legacyMediaUrl = 'http://127.0.0.1:' . $port . '/media.php?id=' . $mediaId;
+            $legacyRead = static function (string $url, string $method = 'GET') use ($publicOptions): array {
+                $options = $publicOptions; $options['http']['method'] = $method;
+                $body = file_get_contents($url, false, stream_context_create($options));
+                return [(string)$body, implode("\n", $http_response_header ?? [])];
+            };
+            [$legacyBody, $legacyHeaders] = $legacyRead($legacyMediaUrl);
+            expect($legacyBody === $coverResponse && str_contains($legacyHeaders, ' 200 ')
+                && str_contains($legacyHeaders, 'Cache-Control: no-store')
+                && str_contains($legacyHeaders, 'X-Content-Type-Options: nosniff'), 'Legacy media delivery parity failed.');
+            [$legacyHead, $legacyHeadHeaders] = $legacyRead($legacyMediaUrl, 'HEAD');
+            expect($legacyHead === '' && str_contains($legacyHeadHeaders, ' 200 '), 'Legacy media HEAD failed.');
+            foreach ([$legacyMediaUrl.'&thumb=320', $legacyMediaUrl.'&x=1', $legacyMediaUrl.'&id='.$mediaId,
+                str_replace('id=', 'id%5B%5D=', $legacyMediaUrl), str_replace('id=', '%69d=', $legacyMediaUrl),
+                str_replace($mediaId, strtoupper($mediaId), $legacyMediaUrl),
+                str_replace($mediaId, str_repeat('f', 32), $legacyMediaUrl)] as $invalidLegacy) {
+                expect(str_contains($legacyRead($invalidLegacy)[1], ' 404 '), 'Invalid legacy media alias accepted.');
+            }
+            expect(str_contains($legacyRead($legacyMediaUrl, 'POST')[1], ' 404 '), 'Legacy media accepted POST.');
+            $mediaUsageMetadata=$content->prepare('SELECT DISTINCT v.version_id,v.metadata_json FROM content_media_usages u JOIN content_versions v ON v.site_id=u.site_id AND v.version_id=u.version_id WHERE u.site_id=? AND u.media_id=?');
+            $mediaUsageMetadata->execute(['runtime-test',$mediaId]); $mediaUsageRows=$mediaUsageMetadata->fetchAll(PDO::FETCH_ASSOC);
+            $mediaUsageMetadata->closeCursor();
+            try {
+                foreach($mediaUsageRows as $row){
+                    $unlistedMediaMetadata=json_decode($row['metadata_json'],false,64,JSON_THROW_ON_ERROR);
+                    $unlistedMediaMetadata->public_unlisted=true;
+                    $metadataUpdate->execute([json_encode($unlistedMediaMetadata,JSON_THROW_ON_ERROR),$row['version_id']]);
+                }
+                expect(str_contains($legacyRead($legacyMediaUrl)[1],' 404 ')
+                    && str_contains($legacyRead($legacyMediaUrl.'&file='.str_repeat('d',64))[1],' 200 '),
+                    'Legacy unlisted media disclosed or explicit known file URL changed.');
+            } finally {
+                foreach($mediaUsageRows as $row)$metadataUpdate->execute([$row['metadata_json'],$row['version_id']]);
+            }
+            $content->prepare("UPDATE media_files SET variant_key='thumbnail' WHERE file_id=?")->execute([str_repeat('d',64)]);
+            expect(str_contains($legacyRead($legacyMediaUrl)[1],' 404 '), 'Non-original media selected.');
+            $content->prepare("UPDATE media_files SET variant_key='original' WHERE file_id=?")->execute([str_repeat('d',64)]);
+            $duplicateFileId=str_repeat('a',64);
+            $content->prepare('INSERT INTO media_files (site_id,file_id,media_id,variant_key,storage_key,mime_type,byte_size,checksum) VALUES (?,?,?,?,?,?,?,?)')
+                ->execute(['runtime-test',$duplicateFileId,$mediaId,'original','media/'.$mediaId.'/duplicate.png','image/png',strlen($testImageBytes),hash('sha256',$testImageBytes)]);
+            expect(str_contains($legacyRead($legacyMediaUrl)[1],' 404 '), 'Ambiguous original media alias accepted.');
+            $content->prepare('DELETE FROM media_files WHERE file_id=?')->execute([$duplicateFileId]);
+            $legacyPath=$mediaDirectory.DIRECTORY_SEPARATOR.'original.png';
+            file_put_contents($legacyPath,'corrupt');
+            expect(str_contains($legacyRead($legacyMediaUrl)[1],' 404 '), 'Corrupt legacy media delivered.');
+            file_put_contents($legacyPath,$testImageBytes);
+            $content->prepare("UPDATE media_assets SET rights_status='unverified' WHERE media_id=?")->execute([$mediaId]);
+            expect(str_contains($legacyRead($legacyMediaUrl)[1],' 404 '), 'Unverified legacy media delivered.');
             $content->prepare("UPDATE media_assets SET rights_status = 'restricted' WHERE media_id = ?")->execute([$mediaId]);
+            expect(str_contains($legacyRead($legacyMediaUrl)[1],' 404 '), 'Revoked legacy media remained accessible.');
             $restrictedSeo = file_get_contents($seoPageUrl, false, stream_context_create($publicOptions));
             expect(is_string($restrictedSeo) && !str_contains($restrictedSeo, 'property="og:image"')
                 && !str_contains($restrictedSeo, 'name="twitter:image"'),

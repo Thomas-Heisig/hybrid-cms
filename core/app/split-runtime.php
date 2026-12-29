@@ -1875,7 +1875,18 @@ function splitSetMediaRightsStatus(
     }
 }
 
-function splitPublicMediaRecord(PDO $database, string $siteId, string $mediaId, string $fileId): ?array
+/** Historic media ID-only links may resolve only a single canonical original file.
+ * Explicit file-ID requests continue to use their existing authorization rules. */
+function splitPublicMediaOriginalAliasFileId(PDO $database, string $siteId, string $mediaId): ?string
+{
+    if (preg_match('/\A[a-f0-9]{32}\z/D', $mediaId) !== 1) return null;
+    $query = $database->prepare("SELECT file_id FROM media_files WHERE site_id=:site AND media_id=:media AND variant_key='original' LIMIT 2");
+    $query->execute(['site'=>$siteId,'media'=>$mediaId]);
+    $ids = $query->fetchAll(PDO::FETCH_COLUMN);
+    return count($ids) === 1 && is_string($ids[0]) && preg_match('/\A[a-f0-9]{64}\z/D', $ids[0]) === 1 ? $ids[0] : null;
+}
+
+function splitPublicMediaRecord(PDO $database, string $siteId, string $mediaId, string $fileId, bool $listedOnly = false): ?array
 {
     if (preg_match('/\A[a-f0-9]{32}\z/D', $mediaId) !== 1
         || preg_match('/\A[a-f0-9]{64}\z/D', $fileId) !== 1) {
@@ -1899,6 +1910,7 @@ function splitPublicMediaRecord(PDO $database, string $siteId, string $mediaId, 
         . 'JOIN content_items i ON i.site_id = p.site_id AND i.content_id = p.content_id '
         . 'AND i.deleted_at IS NULL '
         . 'WHERE u.site_id = f.site_id AND u.media_id = f.media_id AND v.lifecycle = :lifecycle '
+        . ($listedOnly ? "AND COALESCE(json_type(v.metadata_json, '$.public_unlisted'), '') <> 'true' " : '')
         . 'AND COALESCE(p.published_at, p.scheduled_at) <= :published_before '
         . 'AND (p.expires_at IS NULL OR p.expires_at > :not_expired) '
         . 'AND p.version_id = ('
