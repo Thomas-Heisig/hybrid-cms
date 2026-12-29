@@ -470,3 +470,93 @@ with tempfile.TemporaryDirectory(prefix="split-core-update-test-") as temp:
     assert (alpha_site/update.MANIFEST).read_bytes()==historic_pin and not (alpha_site/update.PROGRAM_MANIFEST).exists() and not (alpha_site/update.builder.CORE_RELEASE).exists()
     assert all((alpha_site/p).read_bytes()==v for p,v in alpha_safe.items())
     print("Explicit alpha/beta version from exact target, legacy project-only attestation and rollback tested.")
+
+    # An operator-confirmed staging gate occupies the exact standard public
+    # .htaccess path. Preserve it even across manifest upgrades, never treat
+    # its bytes as a canonical upstream file, and never write it in a bundle.
+    policy_path = update.PUBLIC_HOST_POLICY
+    strict = files['split-distribution/public/.htaccess']
+    raw_policy = b'# Synthetic protected staging rule\r\nRequire all denied\r\n'
+    root_policy = b'# Synthetic separate host root\r\nRequire all denied\r\n'
+    write(alpha_site/policy_path,raw_policy); write(alpha_site/".htaccess",root_policy)
+    policy_hash=hashlib.sha256(raw_policy).hexdigest()
+    options={"preserve_public_policy":policy_hash,"preserve_host_controls":("core/.htaccess",)}
+    refused(lambda:update.plans(alpha_site,alpha_repo,alpha,preserve_host_controls=("core/.htaccess",)),"Default strict accepted public policy drift")
+    for wrong in ('0'*64,'not-a-hash','A'*64):
+        refused(lambda:update.plans(alpha_site,alpha_repo,alpha,preserve_public_policy=wrong,preserve_host_controls=("core/.htaccess",)),"Unconfirmed host policy accepted")
+    write(alpha_site/policy_path,strict)
+    refused(lambda:update.plans(alpha_site,alpha_repo,alpha,preserve_public_policy=hashlib.sha256(strict).hexdigest(),preserve_host_controls=("core/.htaccess",)),"Unnecessary neutral override accepted")
+    write(alpha_site/policy_path,raw_policy)
+    write(alpha_repo/'split-distribution/public/.htaccess',b'# New stock policy\nRequire all granted\n')
+    changed_policy=commit(alpha_repo,"Changed canonical policy")
+    refused(lambda:update.plans(alpha_site,alpha_repo,changed_policy,**options),"New canonical .htaccess suppressed")
+    def fake_policy_fetch(destination):
+        shutil.copytree(alpha_repo,destination)
+        return changed_policy
+    cli_result=io.StringIO()
+    with patch.object(update,"fetch_public",side_effect=fake_policy_fetch),patch.object(sys,"argv",[
+         "split-core-update.py","check",str(alpha_site),"--target-commit",alpha,
+         "--preserve-host-control","core/.htaccess","--preserve-public-host-policy",policy_hash]),contextlib.redirect_stdout(cli_result):
+        assert update.main()==0
+    cli_policy=json.loads(cli_result.getvalue())
+    assert cli_policy['target_commit']==alpha and cli_policy['preserved_public_host_policy']=={'path':policy_path,'sha256':policy_hash}
+    for action in ('activate','rollback','verify-stage'):
+        cli_result=io.StringIO()
+        with patch.object(sys,"argv",["split-core-update.py",action,str(alpha_site),"--preserve-public-host-policy",policy_hash]),contextlib.redirect_stdout(cli_result):
+            assert update.main()==2 and json.loads(cli_result.getvalue())["status"]=="blocked"
+    # Altering guard bytes between planning and completed staging must abort
+    # the complete bundle; no partial public policy override is persisted.
+    verify_original=update.verify_bundle
+    def during_stage(*args):
+        result=verify_original(*args)
+        write(alpha_site/policy_path,root_policy)
+        return result
+    with patch.object(update,"verify_bundle",side_effect=during_stage):
+        refused(lambda:update.write_bundle(alpha_site,alpha_repo,alpha,tmp/'stale-public-gate-bundle',**options),"Stale staged gate accepted")
+    assert not (tmp/'stale-public-gate-bundle').exists(); write(alpha_site/policy_path,raw_policy)
+    policy_bundle=tmp/'public-host-policy-bundle'; pplan=update.write_bundle(alpha_site,alpha_repo,alpha,policy_bundle,**options)
+    assert pplan['public_host_policy']=={'canonical':update.info(strict),'raw':update.info(raw_policy),'git_blob':update.blob_digest(strict)}
+    assert pplan['before'][policy_path]==pplan['after'][policy_path]==update.info(raw_policy)
+    assert policy_path not in pplan['changes'] and not (policy_bundle/'before'/policy_path).exists() and not (policy_bundle/'after'/policy_path).exists()
+    expected_manifest=update.program_document(alpha,update.entry_info(alpha_repo,update.upstream_tree(alpha_repo,alpha)))
+    assert json.loads((policy_bundle/'after'/update.PROGRAM_MANIFEST).read_bytes())==expected_manifest
+    assert update.verify_staged(alpha_site,policy_bundle,pplan['fingerprint'])==pplan
+    write(alpha_site/policy_path,root_policy)
+    refused(lambda:update.verify_staged(alpha_site,policy_bundle,pplan['fingerprint']),"Concurrent public gate drift admitted")
+    refused(lambda:update.activate(alpha_site,policy_bundle,pplan['fingerprint']),"Activation with stale gate admitted")
+    assert not (policy_bundle/'activation.json').exists(); write(alpha_site/policy_path,raw_policy)
+    assert update.activate(alpha_site,policy_bundle,pplan['fingerprint'])=='applied'
+    assert (alpha_site/policy_path).read_bytes()==raw_policy and (alpha_site/'.htaccess').read_bytes()==root_policy
+    assert json.loads((alpha_site/update.PROGRAM_MANIFEST).read_bytes())==expected_manifest
+    # Future check reads the canonical pinned program manifest, not a forged local one.
+    assert update.plans(alpha_site,alpha_repo,alpha,**options)[0]['changes']==[]
+    same_bundle=tmp/'public-host-policy-noop'; same=update.write_bundle(alpha_site,alpha_repo,alpha,same_bundle,**options)
+    write(alpha_site/policy_path,strict)
+    refused(lambda:update.activate(alpha_site,same_bundle,same['fingerprint']),"No-op skipped raw gate verification")
+    refused(lambda:update.activate(alpha_site,policy_bundle,pplan['fingerprint'],rollback=True),"Rollback touched a changed gate")
+    assert (alpha_site/policy_path).read_bytes()==strict
+    write(alpha_site/policy_path,raw_policy)
+    assert update.activate(alpha_site,policy_bundle,pplan['fingerprint'],rollback=True)=='rolled-back'
+    assert (alpha_site/policy_path).read_bytes()==raw_policy and (alpha_site/'.htaccess').read_bytes()==root_policy
+    assert all((alpha_site/p).read_bytes()==v for p,v in alpha_safe.items())
+    assert (alpha_site/update.MANIFEST).read_bytes()==historic_pin and not (alpha_site/update.PROGRAM_MANIFEST).exists()
+    # With a legacy full neutral program manifest, the same exact proof works
+    # and preserves the separate public guard alongside the legacy tool set.
+    full_policy=tmp/'full-host-policy'; full_policy.mkdir()
+    for path in update.upstream_tree(alpha_repo,alpha_old,include_tools=True):
+        original=update.object_bytes(alpha_repo,update.upstream_tree(alpha_repo,alpha_old,include_tools=True)[path])
+        write(full_policy/path,original)
+    write(full_policy/update.MANIFEST,historic_pin)
+    full_entries=update.entry_info(alpha_repo,update.upstream_tree(alpha_repo,alpha_old,include_tools=True))
+    write(full_policy/update.PROGRAM_MANIFEST,update.program_document_bytes(alpha_old,full_entries))
+    write(full_policy/policy_path,raw_policy)
+    for name in ('cms.sqlite','content.sqlite'): write(full_policy/'private/state'/name,(site/'private/state'/name).read_bytes())
+    full_bundle=tmp/'full-host-policy-bundle'; full_plan=update.write_bundle(full_policy,alpha_repo,alpha,full_bundle,preserve_public_policy=policy_hash)
+    assert full_plan['public_host_policy']['raw']['sha256']==policy_hash
+    assert update.activate(full_policy,full_bundle,full_plan['fingerprint'])=='applied'
+    assert (full_policy/policy_path).read_bytes()==raw_policy
+    assert update.plans(full_policy,alpha_repo,alpha,preserve_public_policy=policy_hash)[0]['changes']==[]
+    assert update.activate(full_policy,full_bundle,full_plan['fingerprint'],rollback=True)=='rolled-back'
+    assert (full_policy/policy_path).read_bytes()==raw_policy
+    assert (full_policy/update.PROGRAM_MANIFEST).read_bytes()==update.program_document_bytes(alpha_old,full_entries)
+    print('Explicit public staging gate: raw SHA locked, canonical .htaccess unchanged, legacy and alpha program manifests preserved, drift blocked and rollback safe.')
