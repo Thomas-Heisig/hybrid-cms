@@ -1,0 +1,9 @@
+# Öffentliche URL-Felder
+
+Ein strukturiertes Feld mit dem Datentyp `url` wird in der öffentlichen Inhaltsansicht und der authentifizierten Vorschau als normaler, tastaturbedienbarer Link ausgegeben, wenn es eine vollständige gültige HTTP- oder HTTPS-Adresse enthält. Der Wert bleibt vollständig als sichtbarer Linktext erhalten; der zugängliche Name kombiniert Feldbezeichnung und Adresse. Der Link öffnet nicht ungefragt einen neuen Tab und trägt `rel="noopener noreferrer"`. Lange Adressen können in schmalen Ansichten umbrechen. Der CMS-Server ruft die Adresse nicht ab.
+
+Nur Felder aus der bereits vorhandenen öffentlichen Projektion (`public_visible=1`, `sensitive=0`, Wert vorhanden) durchlaufen diesen Renderer. Textfelder werden nicht automatisch verlinkt. Historisch importierte ungültige URL-Werte (bspw. `javascript:`, `data:`, relative/protokoll-relative Adressen, Leer-/Steuerzeichen, Backslash oder URL mit Zugangsdaten) bleiben als maskierter Klartext erhalten, werden aber niemals als `href` ausgegeben. Alle gespeicherten Werte, Autorenangaben, Quellenbeziehungen und Rechteinformationen bleiben unverändert.
+
+Das Heimatatlas-Quellenverzeichnis unterstützt weiterhin den etablierten semantischen Feldschlüssel `source_url` und zusätzlich den typisierten generischen Originalquellen-Schlüssel `url` bei Quelleninhalten. Beide unterliegen derselben Prüfung auf vollständige sichere HTTP(S)-Adressen. So bleibt der interne Quellenbeleg mit der Originalquelle verbunden, ohne aus beliebigen Textfeldern Links zu erraten.
+
+Regression: `php tests/public-field-urls.php` prüft die tatsächliche öffentliche HTTP-Darstellung ohne Theme, mit Klar und Heimatatlas, veröffentlichte Quellenverknüpfungen, vollständige externe URLs, Linktext/ARIA/rel, private Felder, unveränderte Altwerte und das Quellenverzeichnis. Die HTTP-Testserver verwenden ausschließlich synthetische Daten und greifen die angegebenen externen URLs nicht auf.

@@ -13,9 +13,17 @@ function splitAtlasSourceField(array $page, string $key): string
 
 function splitAtlasSourceOriginalUrl(array $page): string
 {
-    $url = splitAtlasSourceField($page, 'source_url');
-    return filter_var($url, FILTER_VALIDATE_URL) !== false
-        && in_array(parse_url($url, PHP_URL_SCHEME), ['http', 'https'], true) ? $url : '';
+    // Preserve the established semantic heritage-source key; also accept explicitly
+    // typed original-source fields from installations using the generic `url` key.
+    $url = splitPublicFieldHttpUrl(splitAtlasSourceField($page, 'source_url'));
+    if ($url !== null) return $url;
+    if (($page['role_key'] ?? '') !== 'source') return '';
+    foreach ($page['public_fields'] ?? [] as $field) {
+        if (($field['field_key'] ?? '') === 'url' && ($field['value_type'] ?? '') === 'url') {
+            return splitPublicFieldHttpUrl($field['value'] ?? null) ?? '';
+        }
+    }
+    return '';
 }
 
 function splitRenderAtlasSourceDirectory(array $pages, array $languageParams, string $query): void
