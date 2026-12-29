@@ -126,6 +126,7 @@ function splitWebSetupStage(array $paths,array $grant): string
 function splitWebSetupTargets(): array
 {
     return ['private/state/cms.sqlite'=>'state/cms.sqlite','private/state/content.sqlite'=>'state/content.sqlite',
+        'content-data/content/cms/media-catalog.json'=>'media-catalog.json',
         'content-data/site-config/theme-selection.json'=>'theme-selection.json',
         'content-data/site-config/site.json'=>'site.json'];
 }
@@ -169,6 +170,36 @@ function splitWebSetupJournal(array $paths,array $grant): ?array
     return $j;
 }
 
+/** The address is fixed. Before a journal exists no media folder is allowed;
+ * during publication/recovery only the reserved empty directories and the
+ * journal-verified owned catalog may exist. Never accept old media content. */
+function splitWebSetupMediaLayout(array $paths,bool $journaled): bool
+{
+    $content=$paths['content'].'/content';$cms=$content.'/cms';
+    if(!splitWebSetupExists($content))return true;
+    if(!$journaled||!splitWebSetupRegularDirectory($content)
+        ||!splitWebSetupAllowedEntries($content,[],['cms']))return false;
+    if(PHP_OS_FAMILY!=='Windows'&&(($mode=fileperms($content))===false||($mode&0022)!==0))return false;
+    if(!splitWebSetupExists($cms))return true;
+    if(!splitWebSetupRegularDirectory($cms)
+        ||!splitWebSetupAllowedEntries($cms,['media-catalog.json']))return false;
+    // The catalog itself, if present, was verified as an owned hardlink by
+    // splitWebSetupJournal(), not merely a matching filename.
+    return PHP_OS_FAMILY==='Windows'||(($mode=fileperms($cms))!==false&&($mode&0022)===0);
+}
+
+function splitWebSetupPrepareMediaDirectories(array $paths): void
+{
+    $content=$paths['content'].'/content';$cms=$content.'/cms';
+    if(!splitWebSetupMediaLayout($paths,true))throw new RuntimeException('Vorhandener Medienbestand wird nicht ersetzt.');
+    foreach([$content,$cms] as $directory){
+        if(!splitWebSetupExists($directory)&&!@mkdir($directory,0700))
+            throw new RuntimeException('Neues privates Medienverzeichnis konnte nicht erstellt werden.');
+        if(!splitWebSetupRegularDirectory($directory))throw new RuntimeException('Medienpfad wurde geändert.');
+    }
+    if(!splitWebSetupMediaLayout($paths,true))throw new RuntimeException('Medienpfad wurde geändert.');
+}
+
 /** Never offer a setup/reset path for existing content, configuration or accounts. */
 function splitWebSetupInspect(array $paths,array $grant): ?array
 {
@@ -178,7 +209,8 @@ function splitWebSetupInspect(array $paths,array $grant): ?array
     $protection=['.htaccess','.gitkeep'];
     $stageName=basename(splitWebSetupStage($paths,$grant));
     if(!splitWebSetupAllowedEntries($paths['private'],$protection,['config','state'])
-        ||!splitWebSetupAllowedEntries($paths['content'],$protection,['site-config'])
+        ||!splitWebSetupAllowedEntries($paths['content'],$protection,$journal===null?['site-config']:['site-config','content'])
+        ||!splitWebSetupMediaLayout($paths,$journal!==null)
         ||!splitWebSetupAllowedEntries($paths['config'],array_merge($protection,
             [SPLIT_WEB_SETUP_GRANT,SPLIT_WEB_SETUP_LEDGER,SPLIT_WEB_SETUP_LOCK,SPLIT_WEB_SETUP_JOURNAL]),
             $journal===null?[]:[$stageName])
@@ -308,7 +340,7 @@ function splitWebSetupAuthorize(array $paths,array $grant,string $key): array
 function splitWebSetupCleanupStage(string $stage): void
 {
     if(!splitWebSetupRegularDirectory($stage))return;
-    foreach(['state/cms.sqlite','state/content.sqlite','state/.split-databases.lock','theme-selection.json','site.json'] as $name){
+    foreach(['state/cms.sqlite','state/content.sqlite','state/.split-databases.lock','media-catalog.json','theme-selection.json','site.json'] as $name){
         $file=$stage.'/'.$name;if(splitWebSetupRegularFile($file,true))@unlink($file);
     }
     if(splitWebSetupRegularDirectory($stage.'/state'))@rmdir($stage.'/state');
@@ -347,6 +379,7 @@ function splitWebSetupPrepare(array $paths,array $grant,array $input): array
             $cms->exec('COMMIT');
         }catch(Throwable $error){try{$cms->exec('ROLLBACK');}catch(Throwable){}throw $error;}
         $cms=null;
+        splitWebSetupWriteExclusive($stage.'/media-catalog.json',splitFreshMediaCatalogBytes($site));
         splitWebSetupWriteExclusive($stage.'/site.json',splitWebSetupJson($site));
         splitWebSetupWriteExclusive($stage.'/theme-selection.json',splitThemeStateJson(['theme_id'=>$input['theme_id'],
             'previous_theme_id'=>null,'activated_at'=>$now,'actor_id'=>$actor,'pending_change'=>null],$site['site_id']));
@@ -367,6 +400,7 @@ function splitWebSetupPublish(array $paths,array $grant,array $journal): void
     $stage=splitWebSetupStage($paths,$grant);
     foreach(splitWebSetupTargets() as $target=>$relative){
         $source=$stage.'/'.$relative;$destination=$paths['root'].'/'.$target;
+        if($relative==='media-catalog.json')splitWebSetupPrepareMediaDirectories($paths);
         if(!hash_equals($journal['files'][$target],splitWebSetupFileDigest($source)))throw new RuntimeException('Vorbereitung geändert.');
         if(!splitWebSetupExists($destination)&&!@link($source,$destination))throw new RuntimeException('Zieldatei konnte nicht sicher angelegt werden.');
         if(!splitWebSetupOwnLink($source,$destination)||!hash_equals($journal['files'][$target],splitWebSetupFileDigest($destination)))
