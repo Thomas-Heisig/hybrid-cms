@@ -54,6 +54,7 @@ jobs:
           php tests/split-media-catalog.php
           php tests/split-mail.php
           php tests/split-mail-inbox.php
+          python3 tests/split-mail-http.py
           php tests/split-mail-provider.php
           php tests/split-mail-mime.php
           php tests/split-mail-attachments.php
