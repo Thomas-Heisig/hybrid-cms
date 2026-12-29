@@ -118,8 +118,8 @@ if(splitLocaleNormalize('../en')!==null||splitLocaleNormalize('EN_us')!=='en-US'
         require(saved==locale_path.read_bytes(),"stale form changed policy")
         status,body,headers=req("index.php?ansicht=beitraege",accept="en-US;q=0.9, de-DE;q=0.2")
         require(status==200 and '<html lang="en-GB"' in body and 'English content' in body and 'Deutscher Inhalt' not in body
-                and 'Skip to content' in body and 'aria-label="Reading preferences"' in body and '<h1>Stories</h1>' in body
-                and 'Published articles and stories on Locale Test.' in body
+                and 'Skip to content' in body and 'aria-label="Reading preferences"' in body and '<h1>Posts</h1>' in body
+                and 'Published posts on Locale Test.' in body
                 and 'Accept-Language' in headers.get('Vary',''),"configured browser selection or English UI failed")
         require('value="en-GB"' in body and '<option value="ar"' not in body and '<option value="fr"' not in body,
                 "selector exposed disabled or draft locales")
