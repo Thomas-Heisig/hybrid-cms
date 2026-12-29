@@ -61,7 +61,7 @@ test('live preview is opt-in, sends only text fields and renders in the isolated
   let request;
   const page = setup(async (url, options) => {
     request = { url, options };
-    return { ok: true, headers: { get: () => 'text/html; charset=UTF-8' },
+    return { ok: true, headers: { get: (name) => name==='x-cms-preview'?'unsaved-v1':'text/html; charset=UTF-8' },
       text: async () => '<html><head></head><body>Ungespeicherte Vorschau:</body></html>' };
   });
   assert.equal(page.toggle.hidden, false);
@@ -90,11 +90,35 @@ test('stale or failed previews never replace current content', async () => {
   page.toggle.listeners.click();
   const pending = page.runTimer();
   page.change();
-  resolveFirst({ ok: true, headers: { get: () => 'text/html' },
+  resolveFirst({ ok: true, headers: { get: (name) => name==='x-cms-preview'?'unsaved-v1':'text/html' },
     text: async () => '<head></head>Ungespeicherte Vorschau:' });
   await pending;
   assert.equal(page.frame.hidden, true);
   await page.runTimer();
   assert.equal(page.frame.hidden, true);
   assert.match(page.status.textContent, /nicht verfügbar/);
+});
+
+test('valid pinned compatibility preview does not depend on translated notice text', async () => {
+  const page=setup(async()=>({ok:true,headers:{get:(name)=>name==='x-cms-preview'?'unsaved-v1':'text/html; charset=UTF-8'},
+    text:async()=>'<html><HEAD lang="de"></HEAD><body>Geschützte Vorschau der aktuellen Eingaben. Nicht gespeichert.</body></html>'}));
+  page.toggle.listeners.click();await page.runTimer();
+  assert.equal(page.frame.hidden,false);
+  assert.match(page.frame.srcdoc,/HEAD lang="de"><meta http-equiv="Content-Security-Policy"/);
+  assert.match(page.frame.srcdoc,/Geschützte Vorschau/);
+  assert.match(page.frame.srcdoc,/form-action 'none'/);
+});
+
+test('rejects login, error, non-HTML or missing document head even with misleading content',async()=>{
+  for(const [ok,marker,type,body] of [
+    [true,null,'text/html','<head></head>Ungespeicherte Vorschau: Login'],
+    [false,'unsaved-v1','text/html','<head></head>Forbidden'],
+    [true,'unsaved-v1','application/json','<head></head>'],
+    [true,'unsaved-v1','text/html','Unauthorized'],
+  ]){
+    const page=setup(async()=>({ok,headers:{get:(name)=>name==='x-cms-preview'?marker:type},text:async()=>body}));
+    page.toggle.listeners.click();await page.runTimer();
+    assert.equal(page.frame.hidden,true);assert.equal(page.frame.srcdoc,undefined);
+    assert.match(page.status.textContent,/nicht verfügbar/);
+  }
 });

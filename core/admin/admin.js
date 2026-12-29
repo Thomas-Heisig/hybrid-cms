@@ -1426,18 +1426,20 @@
             const response = await fetch('preview-unsaved.php', {
               method: 'POST', body: data, credentials: 'same-origin', redirect: 'error', signal: controller.signal,
             });
-            if (!response.ok || !(response.headers.get('content-type') || '').includes('text/html')) {
+            if (!response.ok || !(response.headers.get('content-type') || '').includes('text/html')
+                || response.headers.get('x-cms-preview') !== 'unsaved-v1') {
               throw new Error('Vorschau konnte nicht geladen werden');
             }
             const html = await response.text();
-            if (!html.includes('<head>') || !html.includes('Ungespeicherte Vorschau:')) {
-              throw new Error('Ungültige Vorschau');
-            }
+            // The authenticated endpoint marks a successful rendering independent
+            // of translated notice text (native and operator-pinned templates).
+            const head = /<head(?:\\s[^>]*)?>/i;
+            if (!head.test(html)) throw new Error('Ungültige Vorschau');
             if (!active || current !== generation) return;
             const policy = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
               + 'style-src \'self\'; font-src \'self\'; form-action \'none\'; base-uri \'none\'">'
               + '<meta name="referrer" content="no-referrer">';
-            frame.srcdoc = html.replace('<head>', `<head>${policy}`);
+            frame.srcdoc = html.replace(head, (tag) => tag + policy);
             frame.hidden = false;
             status.textContent = 'Aktuelle Textvorschau. Medien, Themen und Zusatzfelder sind nicht enthalten; es wird nichts gespeichert.';
           } catch (error) {
