@@ -12,6 +12,35 @@ function mediaExpect(bool $condition, string $message): void
     }
 }
 
+mediaExpect(splitPublicThumbWantsWebp('image/avif,image/webp,image/png,*/*;q=0.8')
+    && splitPublicThumbWantsWebp('IMAGE/WEBP; q=0.5'), 'WebP negotiation failed.');
+foreach ([null, ['image/webp'], '*/*', 'image/jpeg,image/*', 'image/webp;q=0',
+    'image/webp;q=bad', 'image/webp;q=1.1', 'image/webp;q=0.9;q=0', 'image/webp,image/webp;q=0'] as $unsupported) {
+    mediaExpect(!splitPublicThumbWantsWebp($unsupported), 'Unsupported or excluded WebP accepted.');
+}
+$oldQuality = getenv('CMS_PUBLIC_THUMB_WEBP_QUALITY');
+try {
+    putenv('CMS_PUBLIC_THUMB_WEBP_QUALITY=70');
+    mediaExpect(splitPublicThumbWebpQuality() === 70, 'Configured thumbnail quality ignored.');
+    putenv('CMS_PUBLIC_THUMB_WEBP_QUALITY=100');
+    mediaExpect(splitPublicThumbWebpQuality() === 82, 'Invalid thumbnail quality accepted.');
+} finally {
+    putenv($oldQuality === false ? 'CMS_PUBLIC_THUMB_WEBP_QUALITY' : 'CMS_PUBLIC_THUMB_WEBP_QUALITY=' . $oldQuality);
+}
+
+if (function_exists('imagewebp') && (gd_info()['WebP Support'] ?? false)) {
+    $rgba = imagecreatetruecolor(2, 2);
+    imagealphablending($rgba, false);
+    imagesavealpha($rgba, true);
+    imagefill($rgba, 0, 0, imagecolorallocatealpha($rgba, 20, 40, 60, 127));
+    $compact = splitEncodePublicThumbWebp($rgba);
+    imagedestroy($rgba);
+    $decoded = is_string($compact) ? imagecreatefromstring($compact) : false;
+    mediaExpect($decoded instanceof GdImage && (($decoded === false ? 0 : imagecolorat($decoded, 0, 0)) >> 24 & 0x7f) === 127,
+        'WebP thumbnail lost the transparent source pixels.');
+    imagedestroy($decoded);
+}
+
 $photoReview = ['rights_status' => 'approved', 'catalog_snapshot' => ['legacy_record' => [
     'photoDisplay' => 'night', 'photoLocation' => ['public' => true, 'address' => 'Öffentlicher Ort',
         'precision' => 'Ungefähr', 'latitude' => 53.0, 'longitude' => 8.0,
@@ -499,10 +528,34 @@ try {
                 && [$safeSize[0],$safeSize[1]] === $dimensions && !str_contains($safe, $secret)
                 && $safe !== $jpeg, 'JPEG rendition not safely re-encoded.');
         }
+        $webpOptions = stream_context_create(['http'=>['ignore_errors'=>true,'timeout'=>5,
+            'header'=>'Accept: image/avif,image/webp,image/jpeg,*/*;q=0.8']]);
+        $fallbackOptions = stream_context_create(['http'=>['ignore_errors'=>true,'timeout'=>5,
+            'header'=>'Accept: image/webp;q=0,image/jpeg']]);
+        $preferWebp = function_exists('imagewebp') && (gd_info()['WebP Support'] ?? false);
+        foreach (['&thumb=320' => [320,240], '&thumb=640' => [640,480], '&thumb=1280' => [640,480]] as $suffix => $dimensions) {
+            $safe = file_get_contents($url . $suffix, false, $webpOptions);
+            $safeHeaders = strtolower(implode("\n", $http_response_header ?? []));
+            $safeSize = is_string($safe) ? getimagesizefromstring($safe) : false;
+            $mime = $preferWebp ? 'image/webp' : 'image/jpeg';
+            mediaExpect(is_string($safe) && str_contains($safeHeaders,'content-type: ' . $mime)
+                && str_contains($safeHeaders,'vary: accept') && str_contains($safeHeaders,'cache-control: no-store')
+                && is_array($safeSize) && ($safeSize['mime'] ?? null) === $mime
+                && [$safeSize[0],$safeSize[1]] === $dimensions && !str_contains($safe,$secret),
+                'Negotiated preview invalid, upscaled or exposed private metadata.');
+        }
+        $fallback = file_get_contents($url . '&thumb=320', false, $fallbackOptions);
+        mediaExpect(is_string($fallback) && str_contains(strtolower(implode("\n", $http_response_header ?? [])), 'content-type: image/jpeg'),
+            'Explicitly excluded WebP did not preserve JPEG fallback.');
+        $full = file_get_contents($url, false, $webpOptions);
+        mediaExpect(is_string($full) && str_contains(strtolower(implode("\n", $http_response_header ?? [])), 'content-type: image/jpeg'),
+            'Full-size rendition changed format by negotiation.');
         mediaExpect(file_get_contents($jpegPath) === $jpeg, 'Protected JPEG original was modified.');
         $testDb->prepare("UPDATE media_assets SET rights_status='restricted' WHERE site_id=? AND media_id=?")->execute(['test-site',$key]);
         file_get_contents($url, false, stream_context_create(['http'=>['ignore_errors'=>true,'timeout'=>5]]));
         mediaExpect(str_contains(($http_response_header ?? [])[0] ?? '', '404'), 'Previously served JPEG bypassed current restricted rights.');
+        file_get_contents($url . '&thumb=320', false, $webpOptions);
+        mediaExpect(str_contains(($http_response_header ?? [])[0] ?? '', '404'), 'Optimized thumbnail bypassed revoked rights.');
     } finally {
         $testDb->prepare("UPDATE media_assets SET rights_status='approved' WHERE site_id=? AND media_id=?")->execute(['test-site',$key]);
         $rewrite->execute(['media/' . $key . '/original.png', 'image/png', strlen($png), hash('sha256', $png), 'test-site', $fileId]);

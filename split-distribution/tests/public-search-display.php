@@ -121,6 +121,8 @@ try {
     previewExpect(str_contains($headers,' 200 ') && str_contains($headers,'noindex, follow')
         && str_contains($html,'public-search-results--karten') && str_contains($html,'27 Treffer')
         && str_contains($html,'media.php?id='.$cover.'&amp;file='.$coverFile.'&amp;thumb=640')
+        && str_contains($html,'<picture class="responsive-public-image">')
+        && str_contains($html,'srcset="media.php?id='.$cover.'&amp;file='.$coverFile.'&amp;thumb=320"')
         && !str_contains($html,'media.php?id='.$inline) && !str_contains($html,'media.php?id='.$restricted)
         && !str_contains($html,'Fixture private') && str_contains($html,'theme-asset.php?name=placeholder.png')
         && str_contains($html,'A short introduction without a real photograph.')

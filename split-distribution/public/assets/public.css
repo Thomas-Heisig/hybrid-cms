@@ -744,7 +744,7 @@ img.cms-photo-detail { filter: brightness(1.13) contrast(1.04) saturate(.95) !im
 .public-search-card>article{height:100%;display:flex;flex-direction:column;min-width:0}
 .public-search-card figure{margin:0;border-bottom:1px solid var(--pub-line);min-width:0}
 .public-search-card figure>a{display:flex;align-items:center;justify-content:center;min-width:0;height:clamp(7.5rem,15vw,10rem);overflow:hidden;background:var(--pub-surface-soft)}
-.public-search-card figure>a>img,.public-search-card figure>a>svg{display:block;width:100%;min-height:0;min-width:0;max-width:100%;height:clamp(7.5rem,15vw,10rem);max-height:100%;object-fit:contain;object-position:center}
+.public-search-card figure>a>img,.public-search-card figure>a>picture>img,.public-search-card figure>a>svg{display:block;width:100%;min-height:0;min-width:0;max-width:100%;height:clamp(7.5rem,15vw,10rem);max-height:100%;object-fit:contain;object-position:center}
 .public-search-card figure svg{width:min(80%,12rem);color:var(--pub-muted)}
 .public-search-card figcaption{font-size:.72rem;color:var(--pub-muted);padding:.25rem .65rem;overflow-wrap:anywhere}
 .public-search-card .atlas-image-credit{display:flex;gap:.2rem .45rem;align-items:baseline;flex-wrap:wrap}
@@ -818,3 +818,5 @@ body.split-public.design-heimatatlas .atlas-overviews{display:none}
 .cms-content-gallery figure img{display:block;width:100%;height:auto;max-height:18rem;object-fit:contain;object-position:center}
 .cms-content-gallery figcaption{overflow-wrap:anywhere}
 @media print{.cms-content-gallery>li{break-inside:avoid}}
+/* Keep responsive source selection transparent to existing figure/card layouts. */
+.responsive-public-image{display:contents}
