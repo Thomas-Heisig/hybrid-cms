@@ -1363,11 +1363,166 @@ try {
     $contentDb = new PDO('sqlite:' . $root . '/private/state/content.sqlite');
     $contentDb->prepare("UPDATE media_assets SET status = 'trashed' WHERE media_id = ?")->execute([$purgeIds[1]]);
     $contentDb = null;
+    // Real private image editing: upload a new asymmetric raster, preview without persistence,
+    // create a distinct draft copy, then test rights gating on both derivative and source.
+    $editImage = imagecreatetruecolor(800, 600);
+    imagealphablending($editImage, false); imagesavealpha($editImage, true);
+    imagefill($editImage, 0, 0, imagecolorallocatealpha($editImage, 0, 0, 0, 127));
+    imagefilledrectangle($editImage, 200, 150, 599, 449, imagecolorallocatealpha($editImage, 40, 100, 170, 0));
+    ob_start(); imagepng($editImage); $editSourceBytes = ob_get_clean(); imagedestroy($editImage);
+    $editSourceChecksum = hash('sha256', $editSourceBytes);
+    [, $headers] = mediaUpload($port, 'testadmin', 'bildbearbeitung-original.png', $editSourceBytes, 'test-csrf-token');
+    mediaExpect(str_contains($headers[0], '303'), 'Bildbearbeitungsoriginal konnte nicht hochgeladen werden.');
+    $contentDb = new PDO('sqlite:' . $root . '/private/state/content.sqlite');
+    $editSourceId = $contentDb->query("SELECT media_id FROM media_assets WHERE title='bildbearbeitung-original.png'")->fetchColumn();
+    mediaExpect(is_string($editSourceId), 'Originaldatensatz fehlt.');
+    $editSourcePath = $root . '/content-data/content/cms/uploads/' . $editSourceId . '/original.png';
+    $editSourceFile = hash('sha256', $editSourceId . "\0uploads/" . $editSourceId . '/original.png');
+    $contentDb = null;
+    [, $headers] = $http('/admin-media.php', 'testadmin', 'POST', ['csrf'=>'test-csrf-token','media_id'=>$editSourceId,
+        'rights_status'=>'approved','expected_status'=>'unverified']);
+    mediaExpect(str_contains($headers[0], '303'), 'Original-Rechteprüfung fehlgeschlagen.');
+    $contentDb = new PDO('sqlite:' . $root . '/private/state/content.sqlite');
+    $rows = $contentDb->prepare('SELECT rights_status,title,alt_text,creator,license FROM media_assets WHERE media_id=?');
+    $rows->execute([$editSourceId]); $sourceRow = $rows->fetch(PDO::FETCH_ASSOC); $rows = null;
+    $contentDb = null;
+    [, $headers] = $http('/admin-media.php', 'testadmin', 'POST', ['csrf'=>'test-csrf-token','action'=>'metadata','media_id'=>$editSourceId,
+        'expected_revision'=>splitMediaMetadataRevision($sourceRow),'title'=>'Bearbeitungsquelle','alt_text'=>'Synthetisches Testbild',
+        'creator'=>'Bildurheber Test','license'=>'CC BY 4.0']);
+    mediaExpect(str_contains($headers[0], '303'), 'Original-Urheberangaben konnten nicht gespeichert werden.');
+    [$sourceAdmin, $headers] = $http('/admin-media.php?q=' . $editSourceId, 'testadmin');
+    mediaExpect(str_contains($headers[0], '200') && str_contains($sourceAdmin, 'admin-image-edit.php?media_id=' . $editSourceId)
+        && str_contains($sourceAdmin, 'Bild bearbeiten'), 'Der Einstieg zur Bildbearbeitung fehlt.');
+    $editorUrl = '/admin-image-edit.php?media_id=' . $editSourceId . '&file=0';
+    [, $headers] = $http($editorUrl);
+    mediaExpect(str_contains($headers[0], '303'), 'Private Bildbearbeitung ohne Anmeldung erreichbar.');
+    [, $headers] = $http($editorUrl, 'testeditor');
+    mediaExpect(str_contains($headers[0], '403'), 'Redakteur konnte ohne Adminrolle Bilder bearbeiten.');
+    [$editForm, $headers] = $http($editorUrl, 'testadmin');
+    mediaExpect(str_contains($headers[0], '200') && str_contains($editForm, $editSourceChecksum)
+        && str_contains($editForm, 'Private Vorschau öffnen') && str_contains($editForm, 'name="brightness"')
+        && str_contains($editForm, 'name="crop_left"'), 'Werkzeugoptionen oder Originalidentität fehlen.');
+    $ops = array_replace(splitImageEditDefaults(), ['rotate'=>90,'crop_left'=>10,'crop_right'=>10,
+        'brightness'=>15,'contrast'=>10,'max_edge'=>320]);
+    $editPost = ['csrf'=>'test-csrf-token','media_id'=>$editSourceId,'file'=>'0','expected_checksum'=>$editSourceChecksum,
+        'action'=>'preview'] + $ops;
+    [, $headers] = $http('/admin-image-edit.php', 'testadmin', 'POST', array_replace($editPost, ['csrf'=>'invalid']));
+    mediaExpect(str_contains($headers[0], '403'), 'Bildbearbeitung ohne CSRF-Schutz zugelassen.');
+    [, $headers] = $http('/admin-image-edit.php', 'testadmin', 'POST', array_replace($editPost, ['expected_checksum'=>str_repeat('f',64)]));
+    mediaExpect(str_contains($headers[0], '400'), 'Veraltete Bildquelle akzeptiert.');
+    [, $headers] = $http('/admin-image-edit.php', 'testadmin', 'POST', array_replace($editPost, ['brightness'=>999]));
+    mediaExpect(str_contains($headers[0], '400'), 'Ungültige Bildbearbeitungswerte akzeptiert.');
+    $contentDb = new PDO('sqlite:' . $root . '/private/state/content.sqlite');
+    $countBeforeEdit = (int) $contentDb->query('SELECT COUNT(*) FROM media_assets')->fetchColumn();
+    $contentDb = null;
+    [$previewBytes, $headers] = $http('/admin-image-edit.php', 'testadmin', 'POST', $editPost);
+    $previewSize = is_string($previewBytes) ? getimagesizefromstring($previewBytes) : false;
+    mediaExpect(str_contains($headers[0], '200') && str_contains(strtolower(implode("\n", $headers)), 'cache-control: no-store')
+        && is_array($previewSize) && [$previewSize[0],$previewSize[1]] === [300,320],
+        'Drehung, Zuschnitt, Ausgabegröße oder geschützte Vorschau sind fehlerhaft.');
+    $previewImage = imagecreatefromstring($previewBytes);
+    mediaExpect($previewImage instanceof GdImage && ((imagecolorat($previewImage, 0, 0) >> 24) & 127) === 127
+        && imagecolorat($previewImage, 150, 160) !== imagecolorallocate($previewImage,40,100,170),
+        'Transparenz oder Farbkorrektur ging verloren.');
+    imagedestroy($previewImage);
+    $contentDb = new PDO('sqlite:' . $root . '/private/state/content.sqlite');
+    mediaExpect((int) $contentDb->query('SELECT COUNT(*) FROM media_assets')->fetchColumn() === $countBeforeEdit
+        && hash_file('sha256', $editSourcePath) === $editSourceChecksum, 'Vorschau veränderte Daten oder Original.');
+    $contentDb = null;
+    [, $headers] = $http('/admin-image-edit.php', 'testadmin', 'POST', array_replace($editPost, ['action'=>'save']));
+    mediaExpect(str_contains($headers[0], '400'), 'Speichern ohne ausdrückliche Bestätigung zugelassen.');
+    [$saved, $headers] = $http('/admin-image-edit.php', 'testadmin', 'POST', array_replace($editPost, ['action'=>'save','confirm'=>'1']));
+    mediaExpect(str_contains($headers[0], '200') && preg_match('/admin-media.php\?selected=([a-f0-9]{32})/', (string)$saved, $derivedMatch) === 1,
+        'Bildkopie wurde nicht angelegt: ' . implode(' | ', $headers) . ' ' . substr((string)$saved,0,500));
+    $derivedId = $derivedMatch[1];
+    $derivedFileId = hash('sha256', $derivedId . "\0uploads/" . $derivedId . '/original.png');
+    $derivedPath = $root . '/content-data/content/cms/uploads/' . $derivedId . '/original.png';
+    $contentDb = new PDO('sqlite:' . $root . '/private/state/content.sqlite');
+    $rows = $contentDb->prepare('SELECT rights_status,title,alt_text,creator,license,metadata_json FROM media_assets WHERE media_id=?');
+    $rows->execute([$derivedId]); $derivedRow = $rows->fetch(PDO::FETCH_ASSOC); $rows = null;
+    $record = json_decode($derivedRow['metadata_json'],true,16,JSON_THROW_ON_ERROR);
+    mediaExpect($derivedId !== $editSourceId && $derivedRow['rights_status'] === 'unverified'
+        && $derivedRow['creator'] === 'Bildurheber Test' && $derivedRow['license'] === 'CC BY 4.0'
+        && $derivedRow['alt_text'] === 'Synthetisches Testbild' && $record['imageEdit']['source_media_id'] === $editSourceId
+        && $record['imageEdit']['source_file_id'] === $editSourceFile && $record['imageEdit']['source_sha256'] === $editSourceChecksum
+        && $record['imageEdit']['operations'] === $ops && file_get_contents($derivedPath) === $previewBytes
+        && hash_file('sha256', $editSourcePath) === $editSourceChecksum,
+        'Bearbeitung verlor Herkunftsangaben, änderte Original oder übernahm Freigabe.');
+    $rows = $contentDb->prepare('SELECT COUNT(*) FROM content_media_usages WHERE media_id=?');
+    $rows->execute([$derivedId]); mediaExpect((int)$rows->fetchColumn() === 0, 'Bildbearbeitung wurde automatisch in Inhalte eingefügt.');
+    $rows=null;
+    $contentDb->prepare('INSERT INTO content_media_usages(site_id,usage_id,media_id,content_id,version_id,sort_order,usage_role) VALUES (?,?,?,?,?,?,?)')
+        ->execute(['test-site',bin2hex(random_bytes(16)),$derivedId,$contentId,$versionId,99,'body']);
+    $contentDb = null;
+    $publicDerived = '/media.php?id=' . $derivedId . '&file=' . $derivedFileId;
+    [, $headers] = $http($publicDerived);
+    mediaExpect(str_contains($headers[0], '404'), 'Ungeprüfte Bildkopie trotz Verwendungsbezug öffentlich.');
+    [, $headers] = $http('/admin-image-edit.php?media_id=' . $derivedId . '&file=0', 'testadmin');
+    mediaExpect(str_contains($headers[0], '400'), 'Unkontrollierte Bearbeitungskette zulässig.');
+    $rightsForm = ['csrf'=>'test-csrf-token', 'media_id'=>$editSourceId, 'expected_status'=>'approved', 'rights_status'=>'restricted'];
+    [, $headers] = $http('/admin-media.php', 'testadmin', 'POST', $rightsForm);
+    mediaExpect(str_contains($headers[0], '303'), 'Originalrechte nicht widerrufbar.');
+    $approveDerived = ['csrf'=>'test-csrf-token','media_id'=>$derivedId,'expected_status'=>'unverified','rights_status'=>'approved','confirm_image_edit_rights'=>'1'];
+    [, $headers] = $http('/admin-media.php', 'testadmin', 'POST', $approveDerived);
+    mediaExpect(str_contains($headers[0], '400'), 'Bildkopie mit gesperrtem Original freigegeben.');
+    [, $headers] = $http('/admin-media.php', 'testadmin', 'POST', array_replace($rightsForm, ['expected_status'=>'restricted','rights_status'=>'approved']));
+    mediaExpect(str_contains($headers[0], '303'), 'Originalfreigabe nicht wiederherstellbar.');
+    [, $headers] = $http('/admin-media.php', 'testadmin', 'POST', array_replace($approveDerived,['confirm_image_edit_rights'=>'0']));
+    mediaExpect(str_contains($headers[0], '400'), 'Bearbeitung ohne ausdrückliche Bestätigung der Bearbeitungsrechte freigegeben.');
+    [$derivedAdmin,$headers] = $http('/admin-media.php?q=' . $derivedId,'testadmin');
+    mediaExpect(str_contains($headers[0], '200') && str_contains($derivedAdmin,'confirm_image_edit_rights')
+        && str_contains($derivedAdmin,'Originalmedium öffnen'), 'Bearbeitungsrechte oder Herkunft nicht im Admin erkennbar.');
+    [, $headers] = $http('/admin-media.php', 'testadmin', 'POST', $approveDerived);
+    mediaExpect(str_contains($headers[0], '303'), 'Bildkopie konnte mit Originalfreigabe nicht geprüft werden.');
+    [$publicBytes, $headers] = $http($publicDerived);
+    mediaExpect(str_contains($headers[0], '200') && is_string($publicBytes), 'Geprüfte Bildkopie nicht öffentlich abrufbar.');
+    $derivedRow['rights_status'] = 'approved';
+    [, $headers] = $http('/admin-media.php','testadmin','POST',['csrf'=>'test-csrf-token','action'=>'metadata','media_id'=>$derivedId,
+        'expected_revision'=>splitMediaMetadataRevision($derivedRow),'title'=>$derivedRow['title'],'alt_text'=>$derivedRow['alt_text'],
+        'creator'=>'Unzulässige neue Zuschreibung','license'=>$derivedRow['license']]);
+    mediaExpect(str_contains($headers[0], '400'), 'Freigegebene Bearbeitung konnte Urheber des Originals umgehen.');
+    [$detail, $headers] = $http('/bilderbibliothek.php?id=' . $derivedId . '&file=' . $derivedFileId);
+    mediaExpect(str_contains($headers[0], '200') && str_contains($detail, 'Digital bearbeitete Bildkopie')
+        && !str_contains($detail, $editSourceId), 'Öffentliche Bearbeitungskennzeichnung fehlt oder verrät private Herkunfts-ID.');
+    $contentDb = new PDO('sqlite:' . $root . '/private/state/content.sqlite');
+    $sourceUsage = bin2hex(random_bytes(16));
+    $contentDb->prepare('INSERT INTO content_media_usages(site_id,usage_id,media_id,content_id,version_id,sort_order,usage_role) VALUES (?,?,?,?,?,?,?)')
+        ->execute(['test-site',$sourceUsage,$editSourceId,$contentId,$versionId,98,'body']);
+    $contentDb = null;
+    [$detail, $headers] = $http('/bilderbibliothek.php?id=' . $derivedId . '&file=' . $derivedFileId);
+    mediaExpect(str_contains($headers[0], '200') && str_contains($detail, 'bilderbibliothek.php?id=' . $editSourceId . '&amp;file=' . $editSourceFile),
+        'Eigenständig veröffentlichtes Original wurde nicht als Quelle verlinkt.');
+    $contentDb = new PDO('sqlite:' . $root . '/private/state/content.sqlite');
+    $contentDb->prepare('DELETE FROM content_media_usages WHERE usage_id=?')->execute([$sourceUsage]);
+    $contentDb = null;
+    [, $headers] = $http('/admin-media.php', 'testadmin', 'POST', $rightsForm);
+    mediaExpect(str_contains($headers[0], '303'), 'Originalrechte nicht erneut widerrufbar.');
+    [, $headers] = $http($publicDerived);
+    mediaExpect(str_contains($headers[0], '404'), 'Bildkopie blieb nach Rechtewiderruf beim Original öffentlich.');
+    [$page, $headers] = $http('/index.php?seite=testseite');
+    mediaExpect(!str_contains($page, $derivedId), 'Wieder entzogene Bildkopie blieb im öffentlichen Inhalt verknüpft.');
+    [$code, , $error] = mediaCommand($recovery);
+    mediaExpect($code === 0, 'Recovery kann Bildkopie nicht verifizieren: ' . $error);
+    // Pure image helpers: reject animation and retain original format policies.
+    mediaReject(fn()=>splitImageEditRender($editSourceBytes, 'image/gif', $ops), 'Nicht unterstütztes Animationsformat bearbeitet.');
+    mediaReject(fn()=>splitImageEditRender($editSourceBytes, 'image/png', splitImageEditDefaults()), 'Unveränderte leere Bearbeitung akzeptiert.');
+    $jpegImage = imagecreatetruecolor(400,200);
+    ob_start(); imagejpeg($jpegImage); $editJpeg = ob_get_clean(); imagedestroy($jpegImage);
+    $marker = 'PRIVATE-EDIT-EXIF-TEST'; $exif = "Exif\0\0" . $marker;
+    $editJpeg = substr($editJpeg,0,2) . "\xff\xe1" . pack('n',strlen($exif)+2) . $exif . substr($editJpeg,2);
+    $jpegEdit = splitImageEditRender($editJpeg,'image/jpeg',array_replace(splitImageEditDefaults(), ['rotate'=>90]));
+    mediaExpect($jpegEdit['mime_type'] === 'image/jpeg' && $jpegEdit['width'] === 200 && $jpegEdit['height'] === 400
+        && !str_contains($jpegEdit['bytes'],$marker), 'JPEG-Bearbeitung übernahm private EXIF-Daten oder änderte das Ausgabeformat.');
+    [, $headers] = $http('/admin-media.php', 'testadmin', 'POST', ['csrf'=>'test-csrf-token','action'=>'trash','media_id'=>$editSourceId,'confirm'=>'1']);
+    mediaExpect(str_contains($headers[0], '303'), 'Original mit Bearbeitung konnte nicht in den wiederherstellbaren Papierkorb verschoben werden.');
     proc_terminate($server);
     proc_close($server);
     $server = null;
 
     $purgeScript = dirname(__DIR__) . '/core/bin/purge-upload-media.php';
+    [$code, , $error] = mediaCommand([PHP_BINARY, $purgeScript, $root, $editSourceId, '--dry-run', '--confirm-stopped', '--confirm-independent-backup']);
+    mediaExpect($code !== 0 && str_contains($error,'digitale Bildbearbeitung') && is_file($editSourcePath),
+        'Endgültige Löschprüfung übersah bestehende Bildbearbeitung: ' . $error);
     [$purgeId, $interruptedId] = $purgeIds;
     $purge = [PHP_BINARY, $purgeScript, $root, $purgeId, '--dry-run',
         '--confirm-stopped', '--confirm-independent-backup'];

@@ -268,7 +268,8 @@ try {
             if ($asset === null) {
                 throw new InvalidArgumentException('Das Medium wurde nicht im Katalog gefunden.');
             }
-            splitSaveMediaReview($contentDatabase, $site['site_id'], $asset, $rightsStatus, $expectedStatus, $user['user_id']);
+            splitSaveMediaReview($contentDatabase, $site['site_id'], $asset, $rightsStatus, $expectedStatus, $user['user_id'],
+                ($_POST['confirm_image_edit_rights'] ?? null) === '1');
         } catch (InvalidArgumentException $exception) {
             http_response_code(400);
             exit(h($exception->getMessage()));
@@ -687,6 +688,7 @@ try {
         $actionUrl = 'admin-media.php?' . http_build_query($catalogQuery + ['selected' => $asset['asset_key']]);
         $canReview = $user['role_key'] === 'admin' && is_string($rightsStatus)
             && !$asset['deleted'] && !$isTrashed;
+        $imageEdit = splitImageEditProvenance($asset);
         $canArchive = $user['role_key'] === 'admin' && $mediaRecord !== null && !$asset['deleted'] && !$isPurging
             && (($mediaRecord['status'] === 'active' && (int) $mediaRecord['deleted'] === 0)
                 || ($isArchived && $isTrashed));
@@ -771,7 +773,8 @@ try {
         echo '<button type="button" class="cms-media-open-button" data-media-dialog-open hidden>'
             . 'Details öffnen</button>'
             . '<div class="cms-media-quick-actions">';
-        if ($canReview && in_array($rightsStatus, ['unverified', 'approved'], true)) {
+        if ($canReview && in_array($rightsStatus, ['unverified', 'approved'], true)
+            && ($rightsStatus !== 'unverified' || $imageEdit === null)) {
             $quickStatus = $rightsStatus === 'unverified' ? 'approved' : 'unverified';
             echo '<form method="post" action="' . h($actionUrl) . '">'
                 . '<input type="hidden" name="csrf" value="' . h(csrfToken()) . '">'
@@ -894,6 +897,12 @@ try {
                         echo '<a href="' . h($fileUrl) . '" target="_blank" rel="noopener">Vorschau öffnen</a> · ';
                     }
                     echo '<a href="' . h($downloadUrl) . '">Original herunterladen</a>';
+                    if ($canReview && ($mediaRecord['status'] ?? null) === 'active'
+                        && splitEditableImageMime($file['mime_type']) && $imageEdit === null) {
+                        echo ' · <a href="' . h('admin-image-edit.php?' . http_build_query(['media_id'=>$asset['asset_key'], 'file'=>$index]))
+                            . '">Bild bearbeiten</a>';
+                    }
+
                 } elseif (!$asset['deleted'] && !$isTrashed) {
                     echo '<span>Download wegen Dateigröße nicht verfügbar</span>';
                 }
@@ -929,6 +938,12 @@ try {
         echo '</section><section class="cms-media-tab-panel" role="tabpanel" data-media-tab-panel="edit"'
             . ' id="' . h($tabPrefix . '-panel-edit') . '" aria-labelledby="'
             . h($tabPrefix . '-tab-edit') . '"><h3>Bearbeitung</h3><div class="cms-media-detail-options">';
+        if ($canReview && ($mediaRecord['status'] ?? null) === 'active' && $previewIndex !== null
+            && splitEditableImageMime($asset['files'][$previewIndex]['mime_type']) && $imageEdit === null) {
+            echo '<section><h4>Bilddatei bearbeiten</h4><p>Zuschnitt, Drehung, Helligkeit, Kontrast und Ausgabegröße. Das Original bleibt erhalten.</p><a class="cms-media-small-button" href="'
+                . h('admin-image-edit.php?' . http_build_query(['media_id'=>$asset['asset_key'], 'file'=>$previewIndex]))
+                . '">Bildbearbeitung öffnen</a></section>';
+        }
         if ($user['role_key'] === 'admin' && $contentDatabase !== null && !$asset['deleted'] && !$isTrashed) {
             echo '<form method="post" action="' . h($actionUrl) . '"><input type="hidden" name="csrf" value="'
                 . h(csrfToken()) . '"><input type="hidden" name="action" value="organization">'
@@ -951,7 +966,8 @@ try {
                     . '<option value="approved"' . ($rightsStatus === 'approved' ? ' selected' : '')
                     . '>Freigegeben</option><option value="restricted"'
                     . ($rightsStatus === 'restricted' ? ' selected' : '') . '>Eingeschränkt</option>'
-                    . '</select><button type="submit">Rechtestatus speichern</button></form>';
+                    . '</select>' . ($imageEdit === null ? '' : '<label><input type="checkbox" name="confirm_image_edit_rights" value="1"> Die Lizenz bzw. Freigabe erlaubt diese digitale Bearbeitung und ihre Veröffentlichung (nur bei Freigabe erforderlich).</label>')
+                    . '<button type="submit">Rechtestatus speichern</button></form>';
                 if ($metadata !== null) {
                     echo '<form method="post" action="' . h($actionUrl) . '"><input type="hidden" name="csrf" value="'
                         . h(csrfToken()) . '"><input type="hidden" name="action" value="metadata">'
@@ -977,6 +993,12 @@ try {
             echo '<div><dt>' . h($label) . '</dt><dd>'
                 . (is_string($value) && trim($value) !== '' ? nl2br(h($value)) : '<span>Keine Angabe</span>')
                 . '</dd></div>';
+        }
+        if ($imageEdit !== null) {
+            echo '<div><dt>Digitale Bearbeitung</dt><dd><a href="admin-media.php?selected=' . h($imageEdit['source_media_id'])
+                . '">Originalmedium öffnen</a> · SHA-256 der Quelle <code>' . h($imageEdit['source_sha256'])
+                . '</code><br>Bearbeitungswerte: <code>' . h(json_encode($imageEdit['operations'], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR))
+                . '</code><br>Freigabe setzt das unveränderte, freigegebene Original voraus.</dd></div>';
         }
         echo '</dl><h3>'
             . (($asset['origin'] ?? null) === 'upload' ? 'Ursprüngliche Upload-Angaben' : 'Historische Katalogangaben')

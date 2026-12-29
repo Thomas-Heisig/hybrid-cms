@@ -123,6 +123,10 @@ function splitMediaReviewAllowsPublic(string $siteId, string $mediaId, array $me
                 error_log('Media upload metadata mismatch for asset ' . $mediaId . '; public output blocked.');
                 return false;
             }
+            if (!splitImageEditSourceAllowsPublic(splitContentDatabase(), $siteId, $upload, $metadata)) {
+                error_log('Image edit source approval missing for asset ' . $mediaId . '; public output blocked.');
+                return false;
+            }
         } catch (RuntimeException | JsonException $error) {
             error_log('Media upload metadata unavailable for asset ' . $mediaId . '; public output blocked: '
                 . $error->getMessage());
@@ -146,7 +150,8 @@ function splitSaveMediaReview(
     array $asset,
     string $status,
     string $expectedStatus,
-    string $actorId
+    string $actorId,
+    bool $confirmedImageEditRights = false
 ): void {
     $mediaId = $asset['asset_key'] ?? null;
     if (!is_string($mediaId) || preg_match('/\A[a-f0-9]{32}\z/D', $mediaId) !== 1
@@ -158,12 +163,15 @@ function splitSaveMediaReview(
     }
     $cms = splitCmsDatabase();
     splitAssertAdminActor($cms, $siteId, $actorId);
+    if ($status === 'approved' && splitImageEditProvenance($asset) !== null && !$confirmedImageEditRights) {
+        throw new InvalidArgumentException('Bitte ausdrücklich bestätigen, dass die Lizenz oder Freigabe die konkrete digitale Bearbeitung und Veröffentlichung erlaubt.');
+    }
     $path = splitMediaReviewPath($mediaId, true);
     if ($path === null) {
         throw new SplitMediaIntegrityException('Das Medienmetadatenverzeichnis ist nicht verfügbar.');
     }
     splitAtomicSiteConfigUpdate($path, 'media-review-' . $mediaId, static function () use (
-        $database, $siteId, $mediaId, $status, $expectedStatus, $cms, $actorId, $asset
+        $database, $siteId, $mediaId, $status, $expectedStatus, $cms, $actorId, $asset, $confirmedImageEditRights
     ): string {
         $query = $database->prepare(
             'SELECT rights_status, title, alt_text, creator, license FROM media_assets '
@@ -190,6 +198,9 @@ function splitSaveMediaReview(
         if ($currentAsset !== $asset) {
             throw new InvalidArgumentException('Der Medienkatalog wurde geändert. Bitte neu laden.');
         }
+        if ($status === 'approved' && !splitImageEditSourceAllowsPublic($database, $siteId, $asset, $current, true)) {
+            throw new InvalidArgumentException('Die Bearbeitung kann nur mit freigegebenem, unverändertem Original und übereinstimmenden Urheber- und Lizenzangaben freigegeben werden.');
+        }
         $previousReview = splitMediaReview($siteId, $mediaId);
         $metadata = $previousReview['editorial_metadata'] ?? [
             'title' => $current['title'], 'alt_text' => $current['alt_text'],
@@ -197,8 +208,12 @@ function splitSaveMediaReview(
         ];
         splitValidateEditorialMediaMetadata($metadata);
         $now = gmdate('Y-m-d\TH:i:s\Z');
-        splitRecordAudit($cms, $siteId, $actorId, 'media.rights.review_requested', 'media_asset', $mediaId,
-            ['previous' => $current['rights_status'], 'rights_status' => $status], $now);
+        $audit = ['previous' => $current['rights_status'], 'rights_status' => $status];
+        $imageEdit = splitImageEditProvenance($asset);
+        if ($imageEdit !== null && $status === 'approved' && $confirmedImageEditRights) {
+            $audit += ['image_edit_rights_confirmed' => true, 'source_media_id' => $imageEdit['source_media_id']];
+        }
+        splitRecordAudit($cms, $siteId, $actorId, 'media.rights.review_requested', 'media_asset', $mediaId, $audit, $now);
         $json = json_encode([
             'format' => 'hybrid-cms-media-review', 'schema_version' => 1,
             'site_id' => $siteId, 'media_id' => $mediaId, 'rights_status' => $status,
@@ -264,6 +279,10 @@ function splitSaveMediaMetadata(
         $review = splitMediaReview($siteId, $mediaId);
         if ($review === null || $review['rights_status'] !== $current['rights_status']) {
             throw new InvalidArgumentException('Bitte zuerst den Rechtestatus erneut prüfen und abgleichen.');
+        }
+        if ($current['rights_status'] === 'approved'
+            && !splitImageEditSourceAllowsPublic($database, $siteId, $review['catalog_snapshot'], $metadata)) {
+            throw new InvalidArgumentException('Eine freigegebene Bearbeitung benötigt übereinstimmende Urheber- und Lizenzangaben des freigegebenen Originals.');
         }
         $previous = $current;
         $review['editorial_metadata'] = $metadata;
