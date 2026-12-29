@@ -8,10 +8,11 @@ if (PHP_SAPI !== 'cli') {
 require_once __DIR__ . DIRECTORY_SEPARATOR . '..' . DIRECTORY_SEPARATOR . 'app'
     . DIRECTORY_SEPARATOR . 'split-runtime.php';
 
+require_once __DIR__ . '/../app/split-initialize.php';
+splitAssertSqliteRuntime();
 $site = splitSiteConfig();
 $cms = splitCmsDatabase();
 $content = splitContentDatabase();
-require_once __DIR__ . '/../app/split-initialize.php';
 if (in_array('--fresh-media-catalog', $argv, true)) {
     if ($argc !== 2 || $argv[1] !== '--fresh-media-catalog') {
         throw new RuntimeException('Der explizite Erstinstallationsmodus benötigt genau --fresh-media-catalog.');

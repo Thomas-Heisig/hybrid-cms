@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/split-runtime.php';
 require_once __DIR__ . '/split-site-config.php';
+require_once __DIR__ . '/split-sqlite-capabilities.php';
 
 /** A preference, never a command to disable the installed dynamic PHP site. */
 function splitDeliveryDefaults(): array
@@ -76,7 +77,8 @@ function splitDeliveryHostScan(bool $probe = false): array
     $directory = splitDeliveryStateDirectory();
     $config = dirname(splitSiteConfigFile('public-delivery.json'));
     $functions = function_exists('hash_file') && function_exists('flock') && function_exists('rename') && function_exists('fopen');
-    $sqlite = extension_loaded('pdo_sqlite');
+    $sqliteRuntime = splitSqliteCapabilities();
+    $sqlite = $sqliteRuntime['available'];
     $databaseReady = false;
     try { $databaseReady = (int)splitContentDatabase()->query('SELECT 1')->fetchColumn() === 1
             && (int)splitCmsDatabase()->query('SELECT 1')->fetchColumn() === 1; }
@@ -92,9 +94,12 @@ function splitDeliveryHostScan(bool $probe = false): array
     $compatibility = file_exists(splitRuntimeRoot().'/private/config/trusted-presentation.json') || is_link(splitRuntimeRoot().'/private/config/trusted-presentation.json');
     $existingCacheDir = $directory === null ? null : $directory.DIRECTORY_SEPARATOR.'public-html-cache';
     $cacheDirectorySafe = $existingCacheDir!==null && !is_link($existingCacheDir) && (!file_exists($existingCacheDir) || (is_dir($existingCacheDir) && realpath($existingCacheDir)===$existingCacheDir && is_writable($existingCacheDir) && (PHP_OS_FAMILY==='Windows'||((fileperms($existingCacheDir)?:0)&0077)===0)));
-    $cacheReady = !$compatibility && $cacheDirectorySafe && $cacheCode && $phpReady && $sqlite && $databaseReady && $writeReady && $spaceReady && $functions && $probeResult !== false;
+    $cacheReady = !$compatibility && $cacheDirectorySafe && $cacheCode && $phpReady && $sqliteRuntime['ready'] && $databaseReady && $writeReady && $spaceReady && $functions && $probeResult !== false;
     return [
-        'php'=>PHP_VERSION,'sapi'=>PHP_SAPI,'php_ready'=>$phpReady,'sqlite'=>$sqlite,'databases'=>$databaseReady,
+        'php'=>PHP_VERSION,'sapi'=>PHP_SAPI,'php_ready'=>$phpReady,'sqlite'=>$sqlite,'sqlite_version'=>$sqliteRuntime['version'],'sqlite_minimum'=>$sqliteRuntime['minimum'],
+        'sqlite_version_ready'=>$sqliteRuntime['version_ready'],'sqlite_json'=>$sqliteRuntime['json'],'sqlite_upsert'=>$sqliteRuntime['upsert'],
+        'sqlite_window'=>$sqliteRuntime['window'],'sqlite_foreign_keys'=>$sqliteRuntime['foreign_keys'],'sqlite_ready'=>$sqliteRuntime['ready'],
+        'cli_candidates'=>splitSqliteInterpreterCandidates(),'databases'=>$databaseReady,
         'gd'=>extension_loaded('gd'),'webp'=>function_exists('imagewebp'),'avif'=>function_exists('imageavif'),
         'dom'=>extension_loaded('dom'),'mbstring'=>extension_loaded('mbstring'),'zip'=>extension_loaded('zip'),
         'finfo'=>extension_loaded('fileinfo'),'zlib'=>extension_loaded('zlib'),'write_ready'=>$writeReady,

@@ -5,6 +5,9 @@ if (PHP_SAPI !== 'cli') {
     throw new RuntimeException('Dieses Werkzeug darf nur über die Kommandozeile ausgeführt werden.');
 }
 
+require_once __DIR__ . '/../app/split-sqlite-capabilities.php';
+splitAssertSqliteRuntime();
+
 $loginName = $argv[1] ?? '';
 $displayName = $argv[2] ?? '';
 $password = getenv('CMS_BOOTSTRAP_PASSWORD');

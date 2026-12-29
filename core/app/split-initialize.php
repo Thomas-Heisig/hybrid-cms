@@ -1,9 +1,11 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/split-sqlite-capabilities.php';
 
 /** Shared, local SQLite initialization. Web setup uses an isolated, empty candidate directory. */
 function splitInitializeDatabaseDirectory(string $stateDirectory, bool $allowExisting): array
 {
+    splitAssertSqliteRuntime();
     $messages = [];
     if (!is_dir($stateDirectory) || is_link($stateDirectory) || realpath($stateDirectory) !== $stateDirectory) {
         throw new RuntimeException('Das Laufzeitverzeichnis ist nicht verfügbar.');
@@ -288,6 +290,7 @@ function splitAssertFreshInitializationDirectory(string $directory,array $files,
  * No reconstruction of a missing catalog in any already registered installation. */
 function splitInitializeFreshSiteWithMedia(PDO $cms,PDO $content,array $site,string $root): void
 {
+    splitAssertSqliteRuntime();
     $protection=['.htaccess','.gitkeep'];
     $base=$root.'/content-data';
     $dirs=[$base.'/content',$base.'/content/cms'];
@@ -340,6 +343,7 @@ function splitInitializeFreshSiteWithMedia(PDO $cms,PDO $content,array $site,str
 /** Initialize the existing neutral site and role schema, against an explicitly supplied PDO. */
 function splitInitializeSiteRecord(PDO $cms, array $site, ?callable $prepareFresh = null): void
 {
+    splitAssertSqliteRuntime();
     $cms->beginTransaction();
     try {
         $select = $cms->prepare('SELECT site_key, site_name, core_schema_version, data_schema_version '

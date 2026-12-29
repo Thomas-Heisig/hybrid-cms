@@ -45,10 +45,29 @@ def fixture(root):
     return source
 
 with tempfile.TemporaryDirectory(prefix='delivery-fixture-') as tmp:
+    # The standalone preflight works before any instance exists and uses this actual PHP's memory SQLite.
+    probe_root=Path(tmp)/'unsupported';probe_root.mkdir();(probe_root/'private/state').mkdir(parents=True)
+    env={**os.environ,'CMS_INSTANCE_ROOT':str(probe_root)}
+    preflight=subprocess.run(['php',str(ROOT/'core/bin/check-host-capabilities.php'),'--sqlite-only'],env=env,capture_output=True,text=True,timeout=30)
+    assert preflight.returncode==0,(preflight.stdout,preflight.stderr)
+    sqlite=json.loads(preflight.stdout)['sqlite']
+    assert sqlite['ready'] and sqlite['version_ready'] and sqlite['json'] and sqlite['upsert'] and sqlite['window'] and sqlite['foreign_keys']
+    missing=subprocess.run(['php','-n',str(ROOT/'core/bin/check-host-capabilities.php'),'--sqlite-only'],env=env,capture_output=True,text=True,timeout=30)
+    # On a build with statically compiled PDO/JSON, -n may still be fully compatible.
+    # Otherwise prove actual unsupported runtime is rejected before creating even a lock file.
+    if missing.returncode==2:
+        assert not json.loads(missing.stdout)['sqlite']['ready']
+        for command in [['initialize-split-databases.php',str(probe_root)],['initialize-site.php'],['bootstrap-admin.php','probe-admin','Probe Admin']]:
+            refusal=subprocess.run(['php','-n',str(ROOT/'core/bin'/command[0]),*command[1:]],env=env,capture_output=True,text=True,timeout=30)
+            assert refusal.returncode!=0 and 'PDO SQLite' in (refusal.stdout+refusal.stderr),(command,refusal.stdout,refusal.stderr)
+        assert not list((probe_root/'private/state').iterdir())
+    else:
+        assert missing.returncode==0 and json.loads(missing.stdout)['sqlite']['ready']
+    assert not list((probe_root/'private/state').iterdir())
     root=Path(tmp)/'instance';root.mkdir();manifest=fixture(root)
     config=root/'content-data/site-config/public-delivery.json';state=root/'private/state'
     scan=json.loads(run(root,'php','core/bin/check-host-capabilities.php'))
-    assert scan['databases'] and scan['sqlite'] and scan['atomic_probe'] is True and scan['cli_php'] is True
+    assert scan['databases'] and scan['sqlite'] and scan['sqlite_ready'] and scan['sqlite_version']==sqlite['version'] and scan['atomic_probe'] is True and scan['cli_php'] is True
     assert not list(state.glob('.delivery-probe-*')) and not config.exists()
     with socket.socket() as sock:
         sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
@@ -76,6 +95,7 @@ with tempfile.TemporaryDirectory(prefix='delivery-fixture-') as tmp:
         request(guest,'/admin-performance.php',status=303)
         login=request(admin,'/login.php');request(admin,'/login.php',{'csrf':token(login),'login_name':'delivery-admin','password':'synthetic-private-password-2026'},303)
         page=request(admin,'/admin-performance.php'); assert 'Hosting-Scanner' in page and 'type="range"' in page and 'Dynamisch (0)' in page and not config.exists()
+        assert 'SQLite-Version dieser PHP-Laufzeit' in page and scan['sqlite_version'] in page and 'Web-PHP und PHP-Kommandozeile' in page and 'SQLite JSON (Publikationsschutz)' in page
         before=sha(root/'private/state/content.sqlite')
         request(admin,'/admin-performance.php',{'csrf':token(page),'action':'scan'})
         assert not list(state.glob('.delivery-probe-*')) and not config.exists()

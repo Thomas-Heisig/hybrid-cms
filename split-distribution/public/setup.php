@@ -70,9 +70,10 @@ function setupInstallPage(array $grant,array $paths,array $state,string $error):
     echo '<h2>Voraussetzungen</h2><ul class="checks"><li>HTTPS, Website-Adresse und getrennte private Verzeichnisse: bestätigt</li>';
     foreach($capabilities as $label=>$ready)
         echo '<li>'.h($label).': <strong>'.($ready?'verfügbar':'fehlt').'</strong></li>';
-    echo '</ul>';
+    $sqlite=splitSqliteCapabilities();
+    echo '<li>SQLite-Version des Web-PHP: <strong>'.h($sqlite['version']??'nicht verfügbar').'</strong></li></ul>';
     if(in_array(false,$capabilities,true)){
-        echo '<p class="error" role="alert">Bitte lassen Sie die fehlenden Voraussetzungen beim Hosting freischalten. Danach diese Seite neu laden.</p>';
+        echo '<p class="error" role="alert">Bitte lassen Sie die fehlenden Voraussetzungen beim Hosting freischalten. Web-PHP und Kommandozeile können unterschiedliche SQLite-Versionen verwenden. Danach diese Seite neu laden.</p>';
         return;
     }
     if($state['journal']!==null){
