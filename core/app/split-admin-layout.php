@@ -163,6 +163,7 @@ function splitAdminHtmlStart(array $site, string $title, ?array $user): void
         echo '<main id="inhalt" class="cms-login">';
         return;
     }
+    require_once __DIR__ . '/split-cms-version.php';
     $navigation = splitAdminNavigation($user);
     $reviewer = $user['role_key'] === 'reviewer';
     $overview = $reviewer ? 'admin-review.php' : 'admin-dashboard.php';
@@ -191,7 +192,7 @@ function splitAdminHtmlStart(array $site, string $title, ?array $user): void
         . '</aside><div class="cms-frame"><header class="cms-topbar">'
         . '<details class="cms-mobile-menu"><summary>Menü</summary>'
         . '<nav aria-label="Redaktionsnavigation mobil" data-cms-tabs="Navigationsbereiche">' . $navigation . '</nav></details>'
-        . '<div class="cms-breadcrumb"><span>Redaktion</span><strong>' . h($title) . '</strong></div>'
+        . '<div class="cms-breadcrumb"><span>Redaktion</span><strong>' . h($title) . '</strong>' . splitCmsVersionAdminBadge() . '</div>'
         . '<form class="cms-top-search" action="' . $search . '" method="get" role="search">'
         . '<label class="cms-visually-hidden" for="cms-top-search">Inhalte suchen</label>'
         . '<input id="cms-top-search" name="suche" maxlength="128" placeholder="Inhalte suchen">'

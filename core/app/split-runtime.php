@@ -1016,7 +1016,8 @@ function splitHtmlEnd(string $publicFooter = '', bool $admin = false, bool $gues
             $footer .= '</nav>';
         }
     }
-    echo '</main><footer class="starter-footer">' . $breadcrumb . $footer . splitWebsiteBrandFooter() . $publicFooter . '</footer></body></html>';
+    require_once __DIR__ . '/split-cms-version.php';
+    echo '</main><footer class="starter-footer">' . $breadcrumb . $footer . splitWebsiteBrandFooter() . $publicFooter . splitCmsVersionPublicBadge() . '</footer></body></html>';
 }
 
 function splitCurrentUser(): ?array

@@ -435,21 +435,33 @@ function splitCompatibilityCanonicalHtml(string $original,?string $canonical):st
     return substr_replace($original,$projected,$offset,strlen($source));
 }
 
+function splitCompatibilityVersionFooter(DOMDocument $document,string $badge):void {
+    $footer=$document->getElementsByTagName('footer')->item(0);
+    if(!$footer instanceof DOMElement){
+        $body=$document->getElementsByTagName('body')->item(0);
+        if(!$body instanceof DOMElement)return;
+        $footer=$document->createElement('footer');$body->appendChild($footer);
+    }
+    splitCompatibilityAppendHtml($footer,$badge);
+}
 /** Preserve the default pinned design. Other themes use the actual CMS shell and the same complete, trusted main content. */
 function splitCompatibilityRenderPage(array $site,array $record,array $page,?string $status=null,?array $preview=null): string {
     require_once __DIR__.'/split-website-elements.php';
     require_once __DIR__.'/split-content-layout.php';
     $manifest=splitCompatibilityManifest();
     $original=splitCompatibilityRender($record,$page);
+    require_once __DIR__.'/split-cms-version.php';
+    $versionBadge=splitCmsVersionPublicBadge();
     $private=$status!==null||$preview!==null;
     $canonical=$private?null:splitCompatibilityCanonicalUrl($manifest,$record);
     if($manifest===null||!isset($manifest['default_theme'])){
         // Existing operator manifests retain their exact historical behavior, without skipping preview authorization.
-        if(!$private)return splitCompatibilityCanonicalHtml($original,$canonical);
+        if(!$private&&$versionBadge==='')return splitCompatibilityCanonicalHtml($original,$canonical);
         $document=splitCompatibilityDocument($original);
         if($preview!==null)splitCompatibilityPreviewLinks($document,$manifest??['pages'=>[]],$preview);
         if($status!==null){$body=$document->getElementsByTagName('body')->item(0);$notice=$document->createElement('p');$notice->setAttribute('role','status');$notice->appendChild($document->createTextNode($status));$body->insertBefore($notice,$body->firstChild);}
-        splitCompatibilityProjectHead($document,null,true);
+        splitCompatibilityProjectHead($document,$canonical,$private);
+        if($versionBadge!=='')splitCompatibilityVersionFooter($document,$versionBadge);
         return (string)$document->saveHTML();
     }
     $theme=$preview['id']??splitThemeSelection()??$manifest['default_theme'];
@@ -474,7 +486,7 @@ function splitCompatibilityRenderPage(array $site,array $record,array $page,?str
     if($home&&isset($manifest['home_design_targets'])&&array_intersect_key($overrides,array_flip(splitCompatibilityHomeDesignKeys()))!==[])$native=true;
     $articles=splitCompatibilityNativeArticles($manifest,$route,$published);
     if($home&&($overrides['recent']??'')==='off')$articles=[];
-    if(!$native&&$elements===null&&!$newContent&&($sectionOptions['changed']??false)===false&&!$private)return splitCompatibilityCanonicalHtml($original,$canonical);
+    if(!$native&&$elements===null&&!$newContent&&($sectionOptions['changed']??false)===false&&!$private&&$versionBadge==='')return splitCompatibilityCanonicalHtml($original,$canonical);
     $legacy=splitCompatibilityDocument($original);$legacyMain=$legacy->getElementsByTagName('main')->item(0);
     $legacyBody=$legacy->getElementsByTagName('body')->item(0);
     if(!$legacyMain instanceof DOMElement||!$legacyBody instanceof DOMElement)throw new SplitRuntimeException('Vorlagenhauptinhalt fehlt.');
@@ -538,6 +550,7 @@ function splitCompatibilityRenderPage(array $site,array $record,array $page,?str
             if($target instanceof DOMElement){$links='';foreach($elements['footer_links'] as $entry)$links.='<a href="'.h($entry['href']).'">'.h($entry['label']).'</a>';splitCompatibilityReplaceChildren($target,$links);}
         }
     }
+    if(!$native&&$versionBadge!=='')splitCompatibilityVersionFooter($document,$versionBadge);
     if($articles!==[])splitCompatibilityAppendHtml($main,splitCompatibilityArticleList($articles,$home?($overrides['recent_title']??'Weitere Beiträge'):'Weitere Beiträge'));
     if($newContent){$footer=$document->getElementsByTagName('footer')->item(0);if($footer instanceof DOMElement)splitCompatibilityAppendHtml($footer,'<a href="index.php?ansicht=alle">Weitere Seiten und Beiträge</a>');}
     if($preview!==null)splitCompatibilityPreviewLinks($document,$manifest,$preview);
