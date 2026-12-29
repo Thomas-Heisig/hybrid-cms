@@ -27,7 +27,7 @@ MANIFEST = "release-manifest.json"
 PROGRAM_MANIFEST = "split-program-manifest.json"
 MANIFESTS = {MANIFEST, PROGRAM_MANIFEST}
 ADAPTERS = "content-data/site-config/core-adapters.json"
-SITE_PROGRAM = "content-data/site-config/site-owned-program.json"
+SITE_PROGRAM = "private/config/site-owned-program.json"
 SITE_CONFIG = "content-data/site-config/site.json"
 APPLICATION_REGISTRY = "private/config/application-routes.json"
 PROJECT_REGISTRY = "private/config/project-deployments.json"
@@ -260,10 +260,19 @@ def site_program_json(raw):
     return json.loads(raw, object_pairs_hook=unique)
 
 
+def site_program_private_mode(site, path):
+    info = safe(site, path).stat()
+    mode = stat.S_IMODE(info.st_mode)
+    require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and mode <= 0o777
+            and (os.name == "nt" or mode & 0o077 == 0), "Standorteigene Programmfreigabe muss privat sein: " + path)
+    return mode
+
+
 def site_program_records(site):
     raw = regular_bytes(site, SITE_PROGRAM, 512 * 1024)
     if raw is None:
         return None
+    manifest_mode = site_program_private_mode(site, SITE_PROGRAM)
     document = site_program_json(raw)
     require(isinstance(document, dict) and set(document) == {"schema", "site_id", "files"} and type(document["schema"]) is int and document["schema"] == 1
             and isinstance(document["site_id"], str) and SITE_ID.fullmatch(document["site_id"])
@@ -282,7 +291,7 @@ def site_program_records(site):
                     and registry.get("site_id") == document["site_id"] and isinstance(registry.get(key), list)
                     and len(registry[key]) <= 64 and all(isinstance(x, dict) for x in registry[key]),
                     "Standorteigene Anwendungs-/Projektregistrierung fehlt oder ist ungültig.")
-            authorities[path] = (digest(raw_registry), registry[key])
+            authorities[path] = ({"sha256": digest(raw_registry), "mode": site_program_private_mode(site, path)}, registry[key])
         return authorities[path][1]
     for entry in document["files"]:
         require(isinstance(entry, dict) and set(entry) == {"path", "kind", "sha256"}
@@ -312,7 +321,7 @@ def site_program_records(site):
         mode = stat.S_IMODE(actual.stat().st_mode)
         require(mode <= 0o777, "Standorteigene Programmdatei hat unzulässigen Sondermodus: " + path)
         records[path] = {"kind": entry["kind"], "sha256": entry["sha256"], "mode": mode}
-    return {"manifest": digest(raw), "site_id": document["site_id"], "files": records,
+    return {"manifest": digest(raw), "manifest_mode": manifest_mode, "site_id": document["site_id"], "files": records,
             "authorities": {p: value[0] for p, value in authorities.items()}}
 
 
@@ -714,11 +723,14 @@ def verify_bundle(bundle, expected):
             "Ungültige oder kollidierende geschützte Hostkontrollen im Plan.")
     owned = plan.get("site_owned_program")
     if owned is not None:
-        require(isinstance(owned, dict) and set(owned) == {"manifest", "site_id", "files", "authorities"}
+        require(isinstance(owned, dict) and set(owned) == {"manifest", "manifest_mode", "site_id", "files", "authorities"}
                 and isinstance(owned["manifest"], str) and HASH.fullmatch(owned["manifest"])
+                and type(owned["manifest_mode"]) is int and 0 <= owned["manifest_mode"] <= 0o777
                 and isinstance(owned["site_id"], str) and SITE_ID.fullmatch(owned["site_id"])
                 and isinstance(owned["authorities"], dict) and set(owned["authorities"]) <= {APPLICATION_REGISTRY, PROJECT_REGISTRY}
-                and all(isinstance(v, str) and HASH.fullmatch(v) for v in owned["authorities"].values())
+                and all(isinstance(v, dict) and set(v) == {"sha256", "mode"}
+                        and isinstance(v["sha256"], str) and HASH.fullmatch(v["sha256"])
+                        and type(v["mode"]) is int and 0 <= v["mode"] <= 0o777 for v in owned["authorities"].values())
                 and isinstance(owned["files"], dict) and 0 < len(owned["files"]) <= 2000
                 and all(isinstance(v, dict) and set(v) == {"kind", "sha256", "mode"}
                         and site_program_path(p, v["kind"]) and isinstance(v["sha256"], str) and HASH.fullmatch(v["sha256"])

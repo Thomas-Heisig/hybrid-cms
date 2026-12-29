@@ -169,6 +169,7 @@ with tempfile.TemporaryDirectory(prefix="auto-core-test-") as temp:
         write(s/u.APPLICATION_REGISTRY,u.canonical({'schema_version':1,'site_id':'owned-site','applications':[{'kind':'adapter','route':'/example.php','sha256':u.digest((s/wrapper).read_bytes())}]}))
         write(s/u.PROJECT_REGISTRY,u.canonical({'schema_version':1,'site_id':'owned-site','projects':[{'id':'example','source_type':'git'}]}))
         write(s/u.SITE_PROGRAM,u.canonical({'schema':1,'site_id':'owned-site','files':[{'path':path,'kind':kind,'sha256':u.digest((s/path).read_bytes())} for path,kind in ((asset,'application-asset'),(wrapper,'application-entry'),(legacy,'legacy-entry'))]}))
+        for path in (u.APPLICATION_REGISTRY,u.PROJECT_REGISTRY,u.SITE_PROGRAM): (s/path).chmod(0o600)
         p.update({path:u.digest((s/path).read_bytes()) for path in (asset,wrapper,legacy,u.SITE_CONFIG,u.APPLICATION_REGISTRY,u.PROJECT_REGISTRY,u.SITE_PROGRAM)})
         if suffix.endswith('rollback'): (op/'fail').write_text('healthy '+new)
         outcome=run(op,s,d); assert outcome['status']==('rolled-back' if suffix.endswith('rollback') else 'applied'),outcome

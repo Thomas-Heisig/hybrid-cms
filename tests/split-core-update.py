@@ -7,6 +7,7 @@ import json
 import sqlite3
 import subprocess
 import tempfile
+import os
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("split_update", ROOT / "tools/split-core-update.py")
@@ -588,7 +589,8 @@ with tempfile.TemporaryDirectory(prefix="split-core-update-test-") as temp:
     project_registry={'schema_version':1,'site_id':'fixture-site','projects':[{'id':'voice','source_type':'git'},{'id':'voice-demo','source_type':'local-package'}]}
     write(owned/update.PROJECT_REGISTRY,update.canonical(project_registry))
     manifest=owned/update.SITE_PROGRAM
-    def set_manifest(doc=document): write(manifest,update.canonical(doc))
+    for path in (update.APPLICATION_REGISTRY,update.PROJECT_REGISTRY): (owned/path).chmod(0o600)
+    def set_manifest(doc=document): write(manifest,update.canonical(doc)); manifest.chmod(0o600)
     refused(lambda:update.plans(owned,alpha_repo,alpha), 'Unclassified active site routes accepted')
     set_manifest()
     write(owned/update.PROJECT_REGISTRY,update.canonical(dict(project_registry,projects=[{'id':'voice','source_type':'external'},{'id':'voice-demo','source_type':'local-package'}])))
@@ -600,6 +602,8 @@ with tempfile.TemporaryDirectory(prefix="split-core-update-test-") as temp:
     ob=tmp/'site-owned-bundle'; op=update.write_bundle(owned,alpha_repo,alpha,ob)
     assert len(op['site_owned_program']['files'])==415 and not set(op['changes']) & set(extras)
     assert update.verify_staged(owned,ob,op['fingerprint'])==op
+    if os.name!='nt':
+        manifest.chmod(0o644); refused(lambda:update.plans(owned,alpha_repo,alpha),'Non-private manifest accepted'); manifest.chmod(0o600)
     write(owned/update.PROJECT_REGISTRY,update.canonical(project_registry)+b'\n'); refused(lambda:update.verify_staged(owned,ob,op['fingerprint']),'Authority drift accepted'); write(owned/update.PROJECT_REGISTRY,update.canonical(project_registry))
     p='public/bibliothek.php'; write(owned/p,b'tampered'); refused(lambda:update.verify_staged(owned,ob,op['fingerprint']),'Site-owned wrapper drift accepted'); write(owned/p,owned_bytes[p])
     import os

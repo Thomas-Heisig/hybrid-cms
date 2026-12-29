@@ -46,7 +46,7 @@ Medienbibliotheken, Datenbanken, Zugänge oder Standortkonfiguration.
 Eine bestehende Anwendung, ein Rechner oder eine historische Weiterleitungsdatei
 ist kein stillgelegter Adapter und gehört nicht in eine Core-Distribution. Der
 Betreiber kann solche **bereits bestehenden, separat geprüften** Dateien im
-standortgebundenen `content-data/site-config/site-owned-program.json` attestieren.
+standortgebundenen `private/config/site-owned-program.json` attestieren.
 Dies ist eine private Update-Schutzliste, kein Programm-Installationsformat,
 keine Freigabe zur Ausführung und keine Option zum Überschreiben des Core. Das
 natürliche Beispiel verwendet nur den SHA-256 der vorhandenen Datei:
@@ -58,7 +58,7 @@ natürliche Beispiel verwendet nur den SHA-256 der vorhandenen Datei:
 ]}
 ```
 
-Das Manifest muss exakt zur lokalen `site.json` passen. Jeder eigene PHP-Einstieg
+Das Manifest muss privat sein (Unix-Modus 0600) und exakt zur lokalen `site.json` passen. Jeder eigene PHP-Einstieg
 im Webroot muss bereits in der privaten `application-routes.json` als Adapter mit
 identischer Route und SHA-256 registriert sein. Projektdateien unter
 `public/projekte/<id>/` oder `projects/<id>/app/` müssen zu einer bestehenden
