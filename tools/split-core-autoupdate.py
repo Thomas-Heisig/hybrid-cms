@@ -111,8 +111,7 @@ def read_run(run, site, data):
     return state
 
 def verify_program(site, plan, side):
-    update.require(update.adapter_records(site) == (plan["adapters"], plan["adapter_manifest"]), "Site adapter changed.")
-    update.verify_site(site, plan[side], plan["adapters"], plan["after" if side=="before" else "before"])
+    update.verify_site(site, plan[side], update.plan_protected_records(site, plan), plan["after" if side=="before" else "before"])
     update.db_compatibility(site)
 
 def recover(operator, site, data, run, state):

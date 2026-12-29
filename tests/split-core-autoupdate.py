@@ -159,4 +159,19 @@ with tempfile.TemporaryDirectory(prefix="auto-core-test-") as temp:
     op,s,d,p=fixture("local-divergence")
     write(s/"public/index.php",b"<?php echo 'local';")
     refuse(lambda:run(op,s,d));assert not (op/"calls").exists()
+    # Automated success and rollback must verify independent site application
+    # files exactly, not only the neutral core after reopening.
+    for suffix in ('owned-success','owned-rollback'):
+        op,s,d,p=fixture(suffix)
+        asset='public/projekte/example/asset.js'; wrapper='public/example.php'; legacy='public/2025/01/01/example/index.php'
+        for path in (asset,wrapper,legacy): write(s/path,b'/* synthetic application bytes */')
+        write(s/u.SITE_CONFIG,b'{"site_id":"owned-site"}')
+        write(s/u.APPLICATION_REGISTRY,u.canonical({'schema_version':1,'site_id':'owned-site','applications':[{'kind':'adapter','route':'/example.php','sha256':u.digest((s/wrapper).read_bytes())}]}))
+        write(s/u.PROJECT_REGISTRY,u.canonical({'schema_version':1,'site_id':'owned-site','projects':[{'id':'example','source_type':'git'}]}))
+        write(s/u.SITE_PROGRAM,u.canonical({'schema':1,'site_id':'owned-site','files':[{'path':path,'kind':kind,'sha256':u.digest((s/path).read_bytes())} for path,kind in ((asset,'application-asset'),(wrapper,'application-entry'),(legacy,'legacy-entry'))]}))
+        p.update({path:u.digest((s/path).read_bytes()) for path in (asset,wrapper,legacy,u.SITE_CONFIG,u.APPLICATION_REGISTRY,u.PROJECT_REGISTRY,u.SITE_PROGRAM)})
+        if suffix.endswith('rollback'): (op/'fail').write_text('healthy '+new)
+        outcome=run(op,s,d); assert outcome['status']==('rolled-back' if suffix.endswith('rollback') else 'applied'),outcome
+        verify(s,p,old if suffix.endswith('rollback') else new); assert (op/'gate').read_text()=='open'
+        backup=op/'runs'/(suffix+'-'+new)/'backup';verify(backup,p,old)
 print("Automatic Core update: read-only modes, independently pinned release/hook, real full backup + verify, controlled restricted startup/health, success, rollback, recovery without network, no private data changes and fail-closed gates passed.")
