@@ -1385,3 +1385,8 @@ html[data-media-dialog="available"] .cms-media-items [data-media-details] { disp
 }
 
 .cms-main:has(.cms-content-table-scroll) select { min-width: 0; max-width: 100%; }
+
+/* Website-Diagnose uses ordinary page links, including without JavaScript. */
+.cms-admin .cms-diagnosis-tabs{display:flex;flex-wrap:wrap;gap:.45rem;min-width:0;margin-block:0 1rem}
+.cms-admin .cms-diagnosis-tabs a{min-width:0;max-width:100%;overflow-wrap:anywhere;box-sizing:border-box;min-height:44px;display:inline-flex;align-items:center}
+.cms-admin .cms-diagnosis-tabs a:focus-visible{outline:2px solid currentColor;outline-offset:3px}

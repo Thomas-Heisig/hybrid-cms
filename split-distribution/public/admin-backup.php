@@ -21,6 +21,7 @@ try {
         exit;
     }
     splitHtmlStart($site, 'Sicherung und Wiederherstellung', true);
+    splitWebsiteDiagnosisTabs('backup');
     echo '<h1>Sicherung und Wiederherstellung</h1>'
         . '<p>Diese Seite führt durch die vollständige externe Sicherung und Wiederherstellung. Aus Sicherheitsgründen werden die Offline-Werkzeuge nicht über einen Webrequest ausgeführt.</p>'
         . '<p>Der Browser überträgt und prüft das ZIP nur in der Quarantäne. Die Aktivierung erfolgt ausschließlich offline.</p>'

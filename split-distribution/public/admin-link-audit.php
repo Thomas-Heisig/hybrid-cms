@@ -29,6 +29,7 @@ try {
     }
     splitSecurityHeaders(true);
     splitHtmlStart($site, 'Linkprüfung', true);
+    splitWebsiteDiagnosisTabs('links');
     echo '<header class="link-audit-header"><div><h1>Linkprüfung</h1>'
         . '<p>Öffentliche Verlinkungen und Weiterleitungen lokal überprüfen.</p></div>'
         . '<a class="cms-secondary-action" href="admin.php">Zur Redaktion</a></header>'

@@ -43,12 +43,12 @@ try {
                 'summary' => \HybridCms\Verification\verificationSummary($findings)];
         }
     }
-    splitHtmlStart($site, 'Website prüfen', true);
+    splitHtmlStart($site, 'Website-Diagnose', true);
+    splitWebsiteDiagnosisTabs('website');
     $compatibility = splitThemeCompatibility(splitPublishedPages(), splitContentDatabase(), $site['site_id']);
     $compatibilityOk = $compatibility === [];
-    echo '<header class="site-check-header"><div><h1>Website prüfen</h1>'
+    echo '<header class="site-check-header"><div><h1>Website-Diagnose</h1><h2>Öffentliche Website prüfen</h2>'
         . '<p>Veröffentlichten Stand, Theme-Kompatibilität und erreichbare Detailseiten prüfen.</p></div>'
-        . '<a class="cms-secondary-action" href="admin-background-jobs.php">Hintergrundaufträge</a> '
         . '<a class="cms-secondary-action" href="admin.php">Zur Redaktion</a></header>';
     echo '<section class="site-check-notice"><strong>Geprüfter Umfang</strong>'
         . '<p>Nur auf ausdrücklichen Start werden die konfigurierte HTTPS-Adresse und Detailseiten abgerufen. '
