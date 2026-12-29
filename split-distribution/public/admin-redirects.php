@@ -34,7 +34,7 @@ try {
     $statusLabels=['all'=>'Alle Status','public'=>'Zugeordnet · Ziel veröffentlicht','inactive'=>'Zugeordnet · Ziel nicht veröffentlicht','unresolved'=>'Offen','other'=>'Sonstiger Status','resolved'=>'Alle zugeordneten'];
     splitSecurityHeaders(true);splitHtmlStart($site,'Weiterleitungen',true);
     echo '<link rel="stylesheet" href="'.h(splitPublicAssetHref('admin-redirects.css')).'"><div class="redirect-admin">';
-    echo '<header class="cms-page-header"><div><h1>Weiterleitungen</h1><p>Alte Webadressen geordnet verwalten, ihre tatsächlichen Zielinhalte prüfen und Zuordnungen korrigieren.</p></div><div class="cms-page-actions"><a class="cms-secondary-action" href="admin-link-audit.php">Linkprüfung öffnen</a><a class="cms-primary-action" href="admin.php">Zur Redaktion</a></div></header>';
+    echo '<header class="cms-page-header"><div><h1>Weiterleitungen</h1><p>Alte Webadressen geordnet verwalten, ihre tatsächlichen Zielinhalte prüfen und Zuordnungen korrigieren.</p></div><div class="cms-page-actions"><a class="cms-secondary-action" href="admin-link-audit.php">Linkprüfung öffnen</a> · <a class="cms-secondary-action" href="admin-content-sync.php">Zuordnungen abgleichen</a><a class="cms-primary-action" href="admin.php">Zur Redaktion</a></div></header>';
     echo '<section class="redirect-stats" aria-label="Weiterleitungsübersicht">';
     foreach(['all'=>array_sum($counts),'public'=>$counts['public'],'inactive'=>$counts['inactive'],'unresolved'=>$counts['unresolved']] as $key=>$count){
         echo '<article><a href="'.h($url(['status'=>$key,'art'=>'all','suche'=>'','seite'=>1])).'"><span>'.h($key==='all'?'Alle Adressen':$statusLabels[$key]).'</span><strong>'.$count.'</strong></a></article>';

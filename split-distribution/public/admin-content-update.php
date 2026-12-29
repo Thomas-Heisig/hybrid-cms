@@ -97,6 +97,9 @@ try {
     if (is_file(ROOT . '/public/admin-git-editorial.php') && !is_link(ROOT . '/public/admin-git-editorial.php')) {
         echo '<p><a href="admin-git-editorial.php">Optionale Git-Redaktion: veröffentlichte Texte exportieren und Änderungen feldgenau vergleichen</a></p>';
     }
+    if (is_file(ROOT . '/public/admin-content-sync.php') && !is_link(ROOT . '/public/admin-content-sync.php')) {
+        echo '<p><a href="admin-content-sync.php">Gezielter Abgleich bestehender Inhalte und Altadressen zwischen Installationen</a></p>';
+    }
     echo '<h1>Inhaltspakete importieren</h1><p>JSON-Pakete zunächst prüfen. Nach Bestätigung werden nur freie Adressen '
         . 'als Entwürfe angelegt. Bestehende Inhalte und alte Weiterleitungen werden nicht überschrieben; '
         . 'es wird nichts veröffentlicht. Nur der ausdrücklich gestartete GitHub-Abruf kontaktiert einen externen Dienst.</p>'
