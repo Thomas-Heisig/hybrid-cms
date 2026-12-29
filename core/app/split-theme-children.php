@@ -105,7 +105,7 @@ function splitThemeChildLayout(?string $themeId, string $role, ?array $explicit)
     if ($theme === null || $theme['child_templates'] === []) {
         return null;
     }
-    $child = splitThemeChildForSettings($theme, splitThemeSettings()[$themeId] ?? []);
+    $child = splitThemeChildForSettings($theme, splitThemePresentationStored($themeId, $theme));
     $type = $child['layouts'][$role] ?? null;
     if ($type === null) {
         return null;
@@ -120,7 +120,7 @@ function splitThemeChildLayout(?string $themeId, string $role, ?array $explicit)
  */
 function splitSaveThemeChildTemplate(
     string $parent, string $id, string $name, string $version, array $layouts,
-    string $expectedCatalog, string $expectedSettings, string $actor
+    string $expectedCatalog, string $expectedSettings, string $actor, ?array $draftOverrides = null
 ): void {
     $siteId = splitSiteConfig()['site_id'];
     $cms = splitCmsDatabase();
@@ -132,7 +132,7 @@ function splitSaveThemeChildTemplate(
     $layouts = array_filter($layouts, static fn($value): bool => $value !== '');
     splitAtomicSiteConfigUpdate(splitSiteConfigFile('theme-child-templates.json'), 'theme-child-templates',
         static function () use ($parent, $id, $name, $version, $layouts, $reference, $expectedCatalog,
-            $expectedSettings, $siteId, $cms, $actor): string {
+            $expectedSettings, $siteId, $cms, $actor, $draftOverrides): string {
             $catalog = splitThemeCatalog();
             $theme = $catalog[$parent] ?? null;
             if ($theme === null || $theme['child_templates_invalid']
@@ -150,7 +150,7 @@ function splitSaveThemeChildTemplate(
             if (isset($profiles[$reference])) {
                 throw new InvalidArgumentException('Diese Kindvorlagen-Version existiert bereits. Bitte eine neue Version wählen.');
             }
-            $defaults = splitThemeLayeredOverrides($theme, $allSettings[$parent] ?? []);
+            $defaults = $draftOverrides ?? splitThemeLayeredOverrides($theme, $allSettings[$parent] ?? []);
             unset($defaults['child_template']);
             $profiles[$reference] = ['id' => $id, 'name' => trim($name), 'version' => $version, 'extends' => $parent,
                 'defaults' => $defaults, 'layouts' => $layouts];

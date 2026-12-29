@@ -4,7 +4,7 @@ declare(strict_types=1);
 /** Two editorial layouts; they consume only the shared public CMS projection. */
 function splitEditorialTheme(string|null $theme): bool
 {
-    return in_array($theme, ['zahlenforum', 'werkportraet', 'steinwerk', 'www1991', 'webkirmes'], true);
+    return in_array($theme, ['zahlenforum', 'werkportraet', 'steinwerk', 'www1991', 'webkirmes', 'theme-builder'], true);
 }
 
 function splitEditorialPageCard(array $item): array
@@ -45,6 +45,11 @@ function splitRenderEditorialCards(array $cards, string $title, string $id, stri
 
 function splitRenderEditorialHome(string $theme, array $site, array $pages, array $settings): void
 {
+    if ($theme === 'theme-builder') {
+        require_once __DIR__ . '/split-theme-builder.php';
+        splitRenderThemeBuilderHome($site, $pages, $settings);
+        return;
+    }
     if ($theme === 'webkirmes') {
         require_once __DIR__ . '/split-webkirmes-theme.php';
         splitRenderKirmesHome($site, $pages, $settings);
