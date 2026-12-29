@@ -8,7 +8,7 @@ function compatReject(callable $fn,string $label):void{try{$fn();}catch(InvalidA
 $root=sys_get_temp_dir().'/cms-compatibility-'.bin2hex(random_bytes(6));
 foreach(['/content-data/site-config','/content-data/site-resources/templates','/private/config'] as $folder)mkdir($root.$folder,0700,true);
 putenv('CMS_INSTANCE_ROOT='.$root);
-file_put_contents($root.'/content-data/site-config/site.json',json_encode(['schema_version'=>1,'site_id'=>'fixture','site_key'=>'fixture','site_name'=>'Fixture','language'=>'de']));
+file_put_contents($root.'/content-data/site-config/site.json',json_encode(['schema_version'=>1,'site_id'=>'fixture','site_key'=>'fixture','site_name'=>'Fixture','language'=>'de','public_base_url'=>'https://example.test/']));
 $template='<!doctype html><html><head><title>{{HCMS_TITLE}}</title><meta name="description" content="{{HCMS_SUMMARY}}"></head><body><main><p>{{HCMS_s0001}}</p><a href="{{HCMS_s0002}}">Source</a></main></body></html>';
 $record=['file'=>'templates/page.html','sha256'=>hash('sha256',$template),'content_id'=>str_repeat('a',32),'slots'=>['s0001'=>'text','s0002'=>'url']];
 file_put_contents($root.'/content-data/site-resources/templates/page.html',$template);
@@ -28,6 +28,26 @@ try {
     $page=['title'=>'Headline','summary'=>'Summary', 'body_json'=>json_encode($body,JSON_THROW_ON_ERROR)];
     $html=splitCompatibilityRender($record,$page);
     compatExpect(str_contains($html,'&lt;script&gt;alert(1)&lt;/script&gt;')&&!str_contains($html,'<script>alert(1)</script>')&&str_contains($html,'?a=1&amp;b=2'),'escaped text and source URL');
+    // Default pinned public rendering must keep the original body byte-for-byte, and
+    // canonical targets come from the manifest, not arbitrary request hosts or queries.
+    $_SERVER['HTTP_HOST']='attacker.invalid';$_SERVER['REQUEST_URI']='/index.php?theme_preview=secret';
+    $projected=splitCompatibilityRenderPage(splitSiteConfig(),$record,$page);
+    $dom=splitCompatibilityDocument($projected);$xp=new DOMXPath($dom);
+    compatExpect($xp->query('//head/link[@rel="canonical"]')->length===1
+        &&$xp->query('//head/link[@rel="canonical"]')->item(0)->getAttribute('href')==='https://example.test/'
+        &&substr($projected,strpos($projected,'<body>'))===substr($html,strpos($html,'<body>'))
+        &&!str_contains($projected,'attacker.invalid')&&!str_contains($projected,'theme_preview=secret'),'canonical home and body preservation');
+    $detail=splitCompatibilityCanonicalUrl(['pages'=>['detail.html'=>$record]],$record);
+    compatExpect($detail==='https://example.test/detail.html','canonical detail route from manifest');
+    $duplicates=str_replace('</head>','<link rel="canonical" href="https://old.invalid/"><link rel="CANONICAL" href="https://duplicate.invalid/"></head>',$html);
+    $single=splitCompatibilityCanonicalHtml($duplicates,$detail);
+    $xp=new DOMXPath(splitCompatibilityDocument($single));
+    compatExpect($xp->query('//head/link[@rel="canonical"]')->length===1&&!str_contains($single,'old.invalid')&&!str_contains($single,'duplicate.invalid'),'replace historical duplicate canonical tags');
+    $preview=splitCompatibilityRenderPage(splitSiteConfig(),$record,$page,'Private preview',['id'=>'fixture','query'=>'theme_preview=fixture&signature=synthetic']);
+    $xp=new DOMXPath(splitCompatibilityDocument($preview));
+    compatExpect($xp->query('//head/link[@rel="canonical"]')->length===0
+        &&$xp->query('//head/meta[@name="robots"]')->item(0)->getAttribute('content')==='noindex, nofollow'
+        &&str_contains($preview,'Private preview'),'private preview has no canonical and is noindex');
     foreach(['javascript:alert(1)','https://user@example.invalid/path','https://example.invalid/a b'] as $invalid){$bad=$values;$bad['s0002']=$invalid;compatReject(fn()=>splitCompatibilitySlotValues(json_encode($bad),$record['slots']),'unsafe URL accepted');}
     compatReject(fn()=>splitCompatibilitySlotValues(json_encode(['s0001'=>'missing']),$record['slots']),'missing slot accepted');
     foreach(['<script>{{HCMS_s0001}}</script>','<style>{{HCMS_s0001}}</style>','<img alt="{{HCMS_s0001}}">','<!--{{HCMS_s0001}}-->','<a onclick="{{HCMS_s0001}}">X</a>','<a href="prefix{{HCMS_s0002}}">X</a>'] as $invalid)compatReject(fn()=>splitCompatibilityValidateTemplate($invalid,$record['slots']),'unsafe template context accepted');

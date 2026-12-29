@@ -392,18 +392,64 @@ function splitCompatibilityArticleList(array $articles,string $title='Weitere Be
     foreach($articles as $item)$html.='<article class="wiki-card"><h3><a href="'.h($item['url']).'">'.h($item['title']).'</a></h3>'.($item['summary']===''?'':'<p>'.h($item['summary']).'</p>').'</article>';
     return $html.'</div><p><a href="index.php?ansicht=beitraege">Alle Beiträge entdecken</a></p></section>';
 }
+/** Stable compatibility routes, not request hosts, query strings or preview signatures, define canonical URLs. */
+function splitCompatibilityCanonicalUrl(?array $manifest,array $record):?string {
+    require_once __DIR__.'/split-search-metadata.php';
+    if($manifest===null)return null;
+    $route=null;
+    foreach($manifest['pages'] as $name=>$candidate)if($candidate['content_id']===$record['content_id']){$route=$name;break;}
+    if($route===null)return null;
+    try{$base=splitPublicBaseUrl();}catch(SplitRuntimeException){return null;}
+    return $base===null?null:$base.($route==='index.html'?'':$route);
+}
+
+/** For previews remove any pinned canonical and disallow indexing. Public output has exactly one canonical. */
+function splitCompatibilityProjectHead(DOMDocument $document,?string $canonical,bool $private=false):void {
+    if($canonical===null&&!$private)return;
+    $head=$document->getElementsByTagName('head')->item(0);
+    if(!$head instanceof DOMElement)throw new SplitRuntimeException('Vorlagenkopf fehlt.');
+    foreach(iterator_to_array($head->getElementsByTagName('link')) as $link){
+        $relations=preg_split('/\\s+/',strtolower(trim($link->getAttribute('rel'))));
+        if(in_array('canonical',$relations,true))$link->parentNode->removeChild($link);
+    }
+    if($private){
+        foreach(iterator_to_array($head->getElementsByTagName('meta')) as $meta)
+            if(strtolower($meta->getAttribute('name'))==='robots')$meta->parentNode->removeChild($meta);
+        $meta=$document->createElement('meta');$meta->setAttribute('name','robots');$meta->setAttribute('content','noindex, nofollow');$head->appendChild($meta);
+    }elseif($canonical!==null){
+        $link=$document->createElement('link');$link->setAttribute('rel','canonical');$link->setAttribute('href',$canonical);$head->appendChild($link);
+    }
+}
+
+/** Default compatibility output should keep every byte outside its explicitly pinned HTML head. */
+function splitCompatibilityCanonicalHtml(string $original,?string $canonical):string {
+    if($canonical===null)return $original;
+    $document=splitCompatibilityDocument($original);
+    splitCompatibilityProjectHead($document,$canonical);
+    $head=$document->getElementsByTagName('head')->item(0);
+    if(preg_match_all('~<head\\b[^>]*>.*?</head\\s*>~is',$original,$matches,PREG_OFFSET_CAPTURE)!==1)
+        throw new SplitRuntimeException('Vorlagenkopf nicht eindeutig.');
+    [$source,$offset]=$matches[0][0];
+    $projected=$document->saveHTML($head);
+    if(!is_string($projected))throw new SplitRuntimeException('Vorlagenkopf konnte nicht projiziert werden.');
+    return substr_replace($original,$projected,$offset,strlen($source));
+}
+
 /** Preserve the default pinned design. Other themes use the actual CMS shell and the same complete, trusted main content. */
 function splitCompatibilityRenderPage(array $site,array $record,array $page,?string $status=null,?array $preview=null): string {
     require_once __DIR__.'/split-website-elements.php';
     require_once __DIR__.'/split-content-layout.php';
     $manifest=splitCompatibilityManifest();
     $original=splitCompatibilityRender($record,$page);
+    $private=$status!==null||$preview!==null;
+    $canonical=$private?null:splitCompatibilityCanonicalUrl($manifest,$record);
     if($manifest===null||!isset($manifest['default_theme'])){
         // Existing operator manifests retain their exact historical behavior, without skipping preview authorization.
-        if($status===null&&$preview===null)return $original;
+        if(!$private)return splitCompatibilityCanonicalHtml($original,$canonical);
         $document=splitCompatibilityDocument($original);
         if($preview!==null)splitCompatibilityPreviewLinks($document,$manifest??['pages'=>[]],$preview);
         if($status!==null){$body=$document->getElementsByTagName('body')->item(0);$notice=$document->createElement('p');$notice->setAttribute('role','status');$notice->appendChild($document->createTextNode($status));$body->insertBefore($notice,$body->firstChild);}
+        splitCompatibilityProjectHead($document,null,true);
         return (string)$document->saveHTML();
     }
     $theme=$preview['id']??splitThemeSelection()??$manifest['default_theme'];
@@ -428,7 +474,7 @@ function splitCompatibilityRenderPage(array $site,array $record,array $page,?str
     if($home&&isset($manifest['home_design_targets'])&&array_intersect_key($overrides,array_flip(splitCompatibilityHomeDesignKeys()))!==[])$native=true;
     $articles=splitCompatibilityNativeArticles($manifest,$route,$published);
     if($home&&($overrides['recent']??'')==='off')$articles=[];
-    if(!$native&&$elements===null&&!$newContent&&($sectionOptions['changed']??false)===false&&$status===null&&$preview===null)return $original;
+    if(!$native&&$elements===null&&!$newContent&&($sectionOptions['changed']??false)===false&&!$private)return splitCompatibilityCanonicalHtml($original,$canonical);
     $legacy=splitCompatibilityDocument($original);$legacyMain=$legacy->getElementsByTagName('main')->item(0);
     $legacyBody=$legacy->getElementsByTagName('body')->item(0);
     if(!$legacyMain instanceof DOMElement||!$legacyBody instanceof DOMElement)throw new SplitRuntimeException('Vorlagenhauptinhalt fehlt.');
@@ -496,6 +542,7 @@ function splitCompatibilityRenderPage(array $site,array $record,array $page,?str
     if($newContent){$footer=$document->getElementsByTagName('footer')->item(0);if($footer instanceof DOMElement)splitCompatibilityAppendHtml($footer,'<a href="index.php?ansicht=alle">Weitere Seiten und Beiträge</a>');}
     if($preview!==null)splitCompatibilityPreviewLinks($document,$manifest,$preview);
     if($status!==null||($preview!==null&&!$native)){$notice=$document->createElement('p');$notice->setAttribute('role','status');$notice->appendChild($document->createTextNode($status??'Theme-Vorschau · Nicht aktiviert.'));$body->insertBefore($notice,$main);}
+    splitCompatibilityProjectHead($document,$canonical,$private);
     return (string)$document->saveHTML();
 }
 function splitCompatibilityHandle(array $site,string $path): bool {
