@@ -181,6 +181,11 @@ try {
         $actor = $query->fetchColumn();
     }
     splitHtmlStart($site, 'Themes', true);
+    echo '<p><a class="theme-button" href="admin-theme-builder.php">Theme Builder · eigene Themes erstellen</a>';
+    if (is_file(__DIR__.'/admin-performance.php')&&!is_link(__DIR__.'/admin-performance.php')) {
+        echo ' · <a href="admin-performance.php">Ausgabe, Vor-Rendering und Cache</a>';
+    }
+    echo '</p>';
     $overrideCount = count(array_intersect(array_keys($settings), array_keys($catalog)));
     echo '<div class="theme-page"><header class="theme-page-head"><div><p class="theme-eyebrow">Website · Gestaltung</p>'
         . '<h1>Themes</h1><p>Website: ' . h($site['site_name']) . ' · Auswahl gilt nur für diese Website.</p></div>'
@@ -564,12 +569,28 @@ try {
         echo '</ul></details><div class="theme-actions"><a href="' . h(splitThemePreviewUrl($id))
             . '" target="_blank" rel="noopener">Vorschau ↗</a><a href="admin-theme.php?configure=' . rawurlencode($id)
             . '#konfiguration">Konfigurieren</a>';
+        if ($id === 'theme-builder') {
+            echo '<a class="theme-button" href="admin-theme-builder.php">Builder öffnen</a>';
+        }
         if (!$activeCard) {
             echo '<a class="theme-button" href="admin-theme.php?confirm=' . rawurlencode($id) . '">Aktivieren</a>';
         }
         echo '</div></div></article>';
     }
-    echo '</div><p>Die Vorschaubilder sind unverbindliche Orientierung. Jede Theme-Karte öffnet eine echte Vorschau der aktuellen Website. Damit die Übersicht schnell bleibt, wird immer nur das ausgewählte Theme geladen.</p></section><section class="theme-panel"><h2>Regionen &amp; Kompatibilität</h2>'
+    echo '</div><p>Die Vorschaubilder sind unverbindliche Orientierung. Jede Theme-Karte öffnet eine echte Vorschau der aktuellen Website. Damit die Übersicht schnell bleibt, wird immer nur das ausgewählte Theme geladen.</p></section>';
+    echo '<section class="theme-panel"><h2>Eigene Themes</h2><p>Im Theme Builder erstellte Versionen behalten ihre Basis und sind vor Aktivierung einzeln prüfbar.</p><div class="theme-grid">';
+    foreach ($catalog as $parent => $baseTheme) {
+        foreach ($baseTheme['child_templates'] as $reference => $profile) {
+            $chosen = ($settings[$parent]['child_template'] ?? null) === $reference;
+            echo '<article class="theme-card"><div class="theme-card-body"><h3>' . h($profile['name']) . '</h3><p>v'
+                . h($profile['version']) . ' · Basis: ' . h($baseTheme['name'])
+                . ($chosen ? ($selected === $parent ? ' · Aktiv' : ' · Für Basis ausgewählt') : '') . '</p>'
+                . '<p><a target="_blank" rel="noopener noreferrer" href="' . h(splitThemePreviewUrl($parent,false,$reference))
+                . '">Echte Vorschau ↗</a></p><a class="theme-button" href="admin-theme-builder.php?base='
+                . rawurlencode($parent) . '&amp;profile=' . rawurlencode($reference) . '">Version bearbeiten / auswählen</a></div></article>';
+        }
+    }
+    echo '</div><a href="admin-theme-builder.php">Neues Theme erstellen</a></section><section class="theme-panel"><h2>Regionen &amp; Kompatibilität</h2>'
         . '<p>Hauptnavigation: Links · Startseite: Inhaltskarten · Fußzeile: Hinweis und Links. '
         . '<a href="admin-website.php">Website-Bausteine bearbeiten</a>.</p>'
         . '<p>Unterstützte Funktionsblöcke: FAQ, Öffnungszeiten, Person und Quellenhinweis. '

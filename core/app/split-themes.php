@@ -6,6 +6,7 @@ require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-content-types.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-theme-design-tokens.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-theme-custom-css.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-theme-children.php';
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-theme-builder.php';
 
 function splitThemeCatalog(): array
 {
@@ -54,6 +55,9 @@ function splitThemeCatalog(): array
         $manifest['config_schema'] = array_replace($manifest['config_schema'], $sharedSchema);
         if ($id === 'heimatatlas') {
             $manifest['config_schema'] += splitThemeAtlasSchema();
+        }
+        if ($id === 'theme-builder') {
+            $manifest['config_schema'] += splitThemeBuilderSchema();
         }
         if (in_array($id, ['klar', 'nordlicht'], true)) {
             $manifest['config_schema']['palette'] = ['label' => 'Farbvariante Klar', 'type' => 'choice',
@@ -382,7 +386,14 @@ function splitThemeAssetUrl(string $value): ?string
             error_log('Konfigurierte Website-Bilddatei ist nicht verfügbar: ' . $match[1]);
             return null;
         }
-        return 'theme-asset.php?name=' . rawurlencode($match[1]);
+        $url = 'theme-asset.php?name=' . rawurlencode($match[1]);
+        // A saved-but-not-selected child profile may contain a site-owned image.
+        // Its image route requires the exact same authenticated profile signature.
+        if (isset($_GET['theme_profile'], $_GET['theme_preview'])) {
+            $preview = splitThemePreview();
+            if (isset($preview['profile'])) $url .= '&' . $preview['query'];
+        }
+        return $url;
     }
     if (preg_match('/\Aasset:([a-z0-9][a-z0-9_-]{0,100}\.(?:png|jpg|webp))\z/D', $value, $match) !== 1) {
         return null;
@@ -415,6 +426,19 @@ function splitThemeMediaUrl(string $value, array $pages): ?string
     return null;
 }
 
+/** An authenticated, version-pinned profile preview does not use or overwrite live overrides. */
+function splitThemePresentationStored(string $id, array $theme): array
+{
+    if (isset($_GET['theme_profile'], $_GET['theme_preview'])) {
+        $preview = splitThemePreview();
+        if (($preview['id'] ?? null) === $id && isset($preview['profile'])
+            && isset($theme['child_templates'][$preview['profile']])) {
+            return ['child_template' => $preview['profile']];
+        }
+    }
+    return splitThemeSettings()[$id] ?? [];
+}
+
 function splitThemeEffectiveSettings(string $id): array
 {
     $catalog = splitThemeCatalog();
@@ -422,7 +446,7 @@ function splitThemeEffectiveSettings(string $id): array
         throw new InvalidArgumentException('Das gewählte Theme ist nicht installiert.');
     }
     $defaults = array_map(static fn(array $field): string => $field['default'], $catalog[$id]['config_schema']);
-    $stored = splitThemeLayeredOverrides($catalog[$id], splitThemeSettings()[$id] ?? []);
+    $stored = splitThemeLayeredOverrides($catalog[$id], splitThemePresentationStored($id, $catalog[$id]));
     $palette = splitThemePalette($id, $stored['palette'] ?? $defaults['palette'] ?? '');
     if ($palette !== null) {
         $defaults = array_replace($defaults, array_intersect_key($palette, array_flip(['accent','background','font'])));
@@ -726,15 +750,18 @@ function splitSaveThemeSettings(string $id, array $settings, string $expected, s
     });
 }
 
-function splitThemePreviewUrl(string $id, bool $embedded = false): string
+function splitThemePreviewUrl(string $id, bool $embedded = false, ?string $profile = null): string
 {
-    if (!isset(splitThemeCatalog()[$id])) {
+    $catalog = splitThemeCatalog();
+    if (!isset($catalog[$id]) || ($profile !== null && !isset($catalog[$id]['child_templates'][$profile]))) {
         throw new InvalidArgumentException('Das gewählte Theme ist nicht installiert.');
     }
     $expires = (string) (time() + 1200);
-    $signature = hash_hmac('sha256', splitSiteConfig()['site_id'] . '|' . $id . '|' . $expires
+    $suffix = $profile === null ? '' : '|profile:' . $profile;
+    $signature = hash_hmac('sha256', splitSiteConfig()['site_id'] . '|' . $id . '|' . $expires . $suffix
         . ($embedded ? '|embed' : ''), csrfToken());
     $query = ['theme_preview' => $id, 'expires' => $expires, 'signature' => $signature];
+    if ($profile !== null) $query['theme_profile'] = $profile;
     if ($embedded) {
         $query['embed'] = '1';
     }
@@ -749,13 +776,15 @@ function splitThemePreview(): ?array
     $id = $_GET['theme_preview'];
     $expires = $_GET['expires'] ?? null;
     $signature = $_GET['signature'] ?? null;
+    $profile = $_GET['theme_profile'] ?? null;
+    $suffix = is_string($profile) ? '|profile:' . $profile : '';
     $embedded = ($_GET['embed'] ?? null) === '1';
     // The public footer also needs the selected design, after HTML has already been sent.
     // Never open a session or send headers again at that point. Only reuse a preview
     // authenticated for these exact request parameters before the first output.
     static $validatedPreview = null;
     static $validatedRequest = null;
-    $request = [$id, $expires, $signature, $_GET['embed'] ?? null, array_key_exists('embed', $_GET),
+    $request = [$id, $expires, $signature, $profile, array_key_exists('theme_profile', $_GET), $_GET['embed'] ?? null, array_key_exists('embed', $_GET),
         $_SERVER['REQUEST_METHOD'] ?? null, $_SERVER['SCRIPT_NAME'] ?? null];
     if (headers_sent()) {
         if ($validatedPreview !== null && $request === $validatedRequest) {
@@ -766,13 +795,15 @@ function splitThemePreview(): ?array
     }
     $user = splitCurrentUser();
     if ($user === null || $user['role_key'] !== 'admin' || !is_string($id)
-        || !isset(splitThemeCatalog()[$id]) || !is_string($expires)
+        || !isset(splitThemeCatalog()[$id])
+        || (array_key_exists('theme_profile', $_GET) && (!is_string($profile)
+            || !isset(splitThemeCatalog()[$id]['child_templates'][$profile]))) || !is_string($expires)
         || preg_match('/\A[0-9]{10}\z/D', $expires) !== 1 || (int) $expires < time()
         || (int) $expires > time() + 1200 || !is_string($signature)
         || (array_key_exists('embed', $_GET) && (!$embedded
             || ($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET'
             || basename((string) ($_SERVER['SCRIPT_NAME'] ?? '')) !== 'index.php'))
-        || !hash_equals(hash_hmac('sha256', splitSiteConfig()['site_id'] . '|' . $id . '|' . $expires
+        || !hash_equals(hash_hmac('sha256', splitSiteConfig()['site_id'] . '|' . $id . '|' . $expires . $suffix
             . ($embedded ? '|embed' : ''), csrfToken()), $signature)) {
         splitSecurityHeaders();
         http_response_code(403);
@@ -788,12 +819,15 @@ function splitThemePreview(): ?array
     header('X-Robots-Tag: noindex, nofollow');
     // Stylesheet requests use the regular preview signature, never the document-only embed token.
     $resourceSignature = $embedded
-        ? hash_hmac('sha256', splitSiteConfig()['site_id'] . '|' . $id . '|' . $expires, csrfToken())
+        ? hash_hmac('sha256', splitSiteConfig()['site_id'] . '|' . $id . '|' . $expires . $suffix, csrfToken())
         : $signature;
     // Reapply security headers on every pre-output invocation: index.php sets the general
     // site headers between the first preview lookup and splitHtmlStart().
     $validatedRequest = $request;
-    $validatedPreview = ['id' => $id, 'query' => http_build_query(['theme_preview' => $id, 'expires' => $expires, 'signature' => $resourceSignature])];
+    $query = ['theme_preview' => $id, 'expires' => $expires, 'signature' => $resourceSignature];
+    if ($profile !== null) $query['theme_profile'] = $profile;
+    $validatedPreview = ['id' => $id, 'query' => http_build_query($query)];
+    if ($profile !== null) $validatedPreview['profile'] = $profile;
     return $validatedPreview;
 }
 

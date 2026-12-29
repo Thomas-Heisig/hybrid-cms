@@ -225,6 +225,41 @@ try {
     [$code] = restoreTestCommand($args);
     restoreTestExpect($code !== 0, 'Ein ungültiger Rechnerstatus wurde akzeptiert.');
     unlink($calculatorPath);
+    // Portable plugin authorization is preserved alongside the plugin pin.
+    $portablePath = $siteConfig . DIRECTORY_SEPARATOR . 'portable-plugins.json';
+    $portableHash = static fn(array $value): string => hash('sha256', json_encode($value,
+        JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+    $portableManifest = ['schema' => 1, 'id' => 'ext-wordpress-fixture', 'name' => 'Fixture',
+        'version' => '1.0.0', 'license' => 'MIT', 'capabilities' => ['public.notice'],
+        'settings' => ['public.notice' => ['text' => 'A fixture notice']]];
+    $portableRecord = ['package_kind' => 'json', 'package_sha256' => str_repeat('c', 64),
+        'adapter_sha256' => str_repeat('c', 64),
+        'source' => ['system' => 'wordpress', 'slug' => 'fixture', 'version' => '1.0',
+            'url' => 'https://example.test/fixture', 'license' => 'MIT'],
+        'manifest' => $portableManifest, 'manifest_sha256' => $portableHash($portableManifest),
+        'approved_at' => '2026-01-01T00:00:00Z'];
+    $portableRecord['approval_sha256'] = $portableHash($portableRecord);
+    $portableRegistry = ['schema_version' => 1, 'site_id' => 'restore-test', 'releases' => [$portableRecord]];
+    file_put_contents($pluginPath, json_encode(['schema_version' => 1, 'site_id' => 'restore-test', 'plugins' => [[
+        'id' => $portableManifest['id'], 'enabled' => false, 'manifest_sha256' => $portableRecord['manifest_sha256'],
+    ]]], JSON_THROW_ON_ERROR));
+    file_put_contents($portablePath, json_encode($portableRegistry, JSON_THROW_ON_ERROR));
+    $portablePreimage = hash_file('sha256', $portablePath);
+    [$code, $stdout, $error] = restoreTestCommand($args);
+    $result = json_decode($stdout, true, 16, JSON_THROW_ON_ERROR);
+    restoreTestExpect($code === 0 && $result['plugins']['portable_approved'] === 1
+        && $result['plugins']['portable_pins_checked'] === 1 && hash_file('sha256', $portablePath) === $portablePreimage,
+        'Externe Paketfreigabe wurde nicht lesend geprüft: ' . $error);
+    unlink($portablePath);
+    [$code] = restoreTestCommand($args);
+    restoreTestExpect($code !== 0, 'Installierte externe Fassung ohne Freigabe wurde akzeptiert.');
+    unlink($pluginPath);
+    $portableRegistry['releases'][0]['source']['license'] = 'Tampered';
+    file_put_contents($portablePath, json_encode($portableRegistry, JSON_THROW_ON_ERROR));
+    [$code] = restoreTestCommand($args);
+    restoreTestExpect($code !== 0, 'Beschädigte externe Freigabe wurde akzeptiert.');
+    unlink($portablePath);
+
     // A preserved operator-pinned calculator is a separate verified public tool, not a generic formula.
     $toolName='fixture-tool.js';$toolScript='/* reviewed fixture */';
     $toolTemplate='<!doctype html><html><head><title>{{HCMS_TITLE}}</title></head><body><main><section id="calc"><form><input id="value"></form></section></main><script src="fixture-tool.js" defer></script></body></html>';

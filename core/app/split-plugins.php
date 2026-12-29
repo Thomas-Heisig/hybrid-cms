@@ -5,8 +5,19 @@ require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-site-config.php';
 
 function splitPluginCatalog(): array
 {
-    require_once __DIR__ . DIRECTORY_SEPARATOR . 'plugins.php';
-    return \HybridCms\Plugins\loadCatalog(true);
+    require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-portable-plugins.php';
+    $core = \HybridCms\Plugins\loadCatalog(true);
+    foreach ($core['entries'] as $entry) {
+        if (str_starts_with($entry['id'], 'ext-')) {
+            $core['problems'][] = 'Der Core-Katalog verwendet die reservierte externe Plugin-Kennung: ' . $entry['id'];
+        }
+    }
+    $portable = splitPortablePluginCatalog($core['entries']);
+    $core['entries'] = array_merge($core['entries'], $portable['entries']);
+    // A corrupt unused external catalog must not disable verified native plugins.
+    // Missing active pins are still rejected by the normal graph validation.
+    $core['portable_problems'] = $portable['problems'];
+    return $core;
 }
 
 function splitPluginState(): array
@@ -146,7 +157,42 @@ function splitPluginGraph(array $plugins, array $catalog): array
     return ['manifests' => $issues === [] ? array_values($ordered) : [], 'issues' => $issues];
 }
 
-function splitActivePlugins(): array
+/**
+ * Isolate only failures caused by externally imported releases. Existing native
+ * catalog/pin integrity errors stay fail-closed. No persisted selection changes.
+ */
+function splitIsolatePortablePluginGraph(array $plugins, array $catalog): array
+{
+    $isolated = [];
+    $maxPasses = count($plugins);
+    for ($pass = 0; $pass <= $maxPasses; $pass++) {
+        $graph = splitPluginGraph($plugins, $catalog);
+        if ($graph['issues'] === []) {
+            if ($isolated !== []) {
+                error_log('Portable plugins unavailable for this request: ' . implode(', ', array_keys($isolated)));
+            }
+            return $graph['manifests'];
+        }
+        $remove = [];
+        foreach ($graph['issues'] as $key => $issue) {
+            [$kind, $id, $dependency] = array_pad(explode(':', $key, 3), 3, '');
+            $external = str_starts_with($id, 'ext-')
+                || ($kind === 'dependency' && (str_starts_with($dependency, 'ext-') || isset($isolated[$dependency])));
+            if (!$external) {
+                // A native independent fault must still block just as before.
+                throw new SplitRuntimeException($issue);
+            }
+            $remove[$id] = true;
+        }
+        foreach ($remove as $id => $_) {
+            unset($plugins[$id]);
+            $isolated[$id] = true;
+        }
+    }
+    throw new SplitRuntimeException('Externe Plugin-Abhängigkeiten konnten nicht isoliert werden.');
+}
+
+function splitActivePlugins(bool $isolatePortableFailures = false): array
 {
     $plugins = splitPluginState();
     if (array_filter($plugins, static fn(array $plugin): bool => $plugin['enabled']) === []) {
@@ -158,6 +204,9 @@ function splitActivePlugins(): array
     }
     $graph = splitPluginGraph($plugins, $catalog);
     if ($graph['issues'] !== []) {
+        if ($isolatePortableFailures) {
+            return splitIsolatePortablePluginGraph($plugins, $catalog);
+        }
         throw new SplitRuntimeException(reset($graph['issues']));
     }
     return $graph['manifests'];

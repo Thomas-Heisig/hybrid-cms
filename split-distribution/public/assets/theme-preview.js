@@ -2,6 +2,7 @@
   const params = new URLSearchParams(location.search);
   const keys = ['theme_preview', 'expires', 'signature'];
   if (!keys.every((key) => params.has(key))) return;
+  if (params.has('theme_profile')) keys.push('theme_profile');
   const pages = new Set(['', 'index.php', 'suche.php', 'calculator.php', 'contact.php',
     'gallery.php', 'bilderbibliothek.php', 'workshop.php']);
   const mount = location.pathname.slice(0, location.pathname.lastIndexOf('/') + 1);

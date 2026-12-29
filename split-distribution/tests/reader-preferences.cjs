@@ -50,12 +50,19 @@ test('invalid saved values and unavailable browser storage fail safely', () => {
 test('public markup links local assets and native labelled controls', () => {
   const localCore = path.join(__dirname, '..', 'core','app','split-runtime.php');
   const php = fs.readFileSync(fs.existsSync(localCore) ? localCore : path.join(__dirname, '..', '..', 'core','app','split-runtime.php'),'utf8');
-  for(const str of ['reader-preferences.js','reader-preferences.css','data-reader-preferences','aria-label="Lesedarstellung"','reader-preferences--header','data-reader-default-size','data-reader-visible','name="reader_size"','name="reader_contrast"','data-reader-reset','aria-live="polite"']){
+  for(const str of ['reader-preferences.js','reader-preferences.css','data-reader-preferences','aria-label="',"splitL('reader.title')",'data-reader-messages','reader-preferences--header','data-reader-default-size','data-reader-visible','name="reader_size"','name="reader_contrast"','data-reader-reset','aria-live="polite"']){
     assert.ok(php.includes(str),str);
   }
   assert.match(css, /html\[data-reader-size="150"\]\{font-size:150%\}/);
   assert.match(css, /@media\(forced-colors:active\)/);
   assert.match(css, /@media print/);
+});
+
+test('reader status uses validated locale messages with a safe German fallback',()=>{
+  const a=boot(null,false,{readerMessages:JSON.stringify({adjusted:'Reading preferences updated.'})});
+  a.size.value='125';a.events['size:change']();assert.equal(a.status.textContent,'Reading preferences updated.');
+  const b=boot(null,false,{readerMessages:'{bad json'});
+  b.size.value='125';b.events['size:change']();assert.equal(b.status.textContent,'Lesedarstellung angepasst.');
 });
 
 test('theme defaults are applied and reset independently from visibility and browser override', () => {

@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "min_core": null,
+  "max_core": null,
+  "deprecation": null,
+  "changelog": [
+    {
+      "version": "1.0.0",
+      "breaking": false,
+      "note": "Modularer Theme Builder mit konfigurierbaren Seitenregionen und unveränderlichen Kindvorlagen."
+    }
+  ]
+}

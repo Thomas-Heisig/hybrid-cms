@@ -71,9 +71,10 @@ try {
     splitHtmlStart($site, 'Plugins', true);
     echo '<header class="plugin-page-header"><div><h1>Plugins</h1>'
         . '<p>Geprüfte Erweiterungen verwalten und aktivieren.</p></div>'
-        . '<a class="cms-secondary-action" href="admin.php">Zur Redaktion</a></header>';
+        . '<div><a class="cms-secondary-action" href="admin-plugin-import.php">Drittanbieter importieren</a> '
+        . '<a class="cms-secondary-action" href="admin.php">Zur Redaktion</a></div></header>';
     echo '<div class="plugin-info"><strong>Sicherer Erweiterungsbereich</strong>'
-        . '<p>Der Core verwendet ausschließlich deklarative Plugins aus dem lokalen, geprüften Katalog. '
+        . '<p>Der Core verwendet ausschließlich deklarative Plugins aus dem lokalen, geprüften Core- und Adapterkatalog. '
         . 'Es werden keine Dateien heruntergeladen und kein fremder PHP-Code ausgeführt.</p></div>';
     echo '<section class="plugin-stats" aria-label="Plugin-Übersicht">'
         . '<article><span>Installiert</span><strong>' . $installedCount . '</strong></article>'
@@ -91,6 +92,13 @@ try {
             echo '<li>' . h($problem) . '</li>';
         }
         echo '</ul></section>';
+    }
+    if (($catalog['portable_problems'] ?? []) !== []) {
+        echo '<section class="plugin-catalog-errors" role="alert"><h2>Externe Katalogfreigaben</h2><ul>';
+        foreach ($catalog['portable_problems'] as $problem) {
+            echo '<li>' . h($problem) . '</li>';
+        }
+        echo '</ul><a href="admin-plugin-import.php">Externe Pakete prüfen</a></section>';
     }
     if ($graph['issues'] !== []) {
         echo '<section class="plugin-catalog-errors" role="alert"><h2>Aktive Modulabhängigkeiten</h2><ul>';
@@ -185,6 +193,12 @@ try {
                     echo '<span>' . h($capability) . '</span>';
                 }
                 echo '</div></div>';
+                if (isset($entry['portable_source'])) {
+                    $source = $entry['portable_source'];
+                    echo '<p>Portabler Adapter · ' . h($source['system']) . ' / ' . h($source['slug'])
+                        . ' · Ursprungsfassung ' . h($source['version']) . ' · Lizenz ' . h($source['license'])
+                        . '</p><p><a href="admin-plugin-import.php#portable-releases">Paketfreigabe und SHA-256</a></p>';
+                }
                 $dependencies = $entry['manifest']['dependencies'] ?? [];
                 if ($dependencies !== []) {
                     echo '<div class="plugin-capabilities"><span>Abhängigkeiten dieser Version</span><ul>';

@@ -19,6 +19,17 @@ Die [Architektur für dynamische und statische Veröffentlichung](docs/architect
 - [Modulversionen und Abhängigkeiten](docs/features/extensions/erweiterungen.md): kontrollierte, separat aktualisierbare deklarative Erweiterungen.
 - [Sichere Core-Releases](docs/split-core-update.md): reproduzierbare Builds, geprüfte Programmpakete und Rückkehr zum vorherigen Stand.
 
+## Optionale Betriebs- und Redaktionsfunktionen
+
+Der Core stellt grundlegende CMS-Funktionen ohne verpflichtende kostenpflichtige Add-ons bereit. Bestehende Websites behalten ihren Modus; Zusatzfunktionen werden ausdrücklich je Installation ausgewählt.
+
+- [Hosting-Scanner und Betriebsmodus](docs/architecture/public-delivery-options.md), einschließlich realer Release-Hashprüfung und optionalem Einsteiger-/Expertenmodus.
+- [Live-HTML-Cache und Vor-Rendering](docs/architecture/public-html-cache.md) für geeignete öffentliche Leseartikel; standardmäßig aus.
+- [Nichtdestruktive Bildbearbeitung](docs/features/non-destructive-image-editor.md), [Kindartikel](docs/features/child-articles.md) und [Theme Builder](docs/theme-builder.md).
+- [Lokalisierung](docs/architecture/localization.md) und [Drittanbieter-Adapter](docs/features/extensions/erweiterungen.md), keine ungeprüfte fremde Programmausführung.
+- [Hintergrundprüfungen und Warteschlange](docs/architecture/background-jobs.md) für unabhängige lokale Wartung; standardmäßig aus.
+- [Optionale Git-Redaktion](docs/features/git-editorial-option.md) mit explizitem Text-Export und feldgenauer Entwurfsübernahme.
+
 ## Neue Split-Distribution (Integrationsstand)
 
 Der gemeinsame neutrale Split-Core liegt in `core/`; die zugehörigen HTTP-Einstiege und ausgelieferten Programmassets liegen unter `split-distribution/public/`. Die [Split-Distribution und Migrationsgrenze](docs/architecture/split-distribution.md) beschreibt den isolierten Testbetrieb und den exakten Abgleich mit einem Projekt. Die bestehende Demo und die alte Distribution bleiben bis zur nachgewiesenen Migration kompatibel. Kein produktiver Cutover und keine Übernahme echter Website-Daten.

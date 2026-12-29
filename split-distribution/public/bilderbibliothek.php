@@ -91,6 +91,15 @@ try {
         }
         // Original sources are optional in older media schemas; upload review snapshots retain their provenance.
         $review = splitMediaReview($site['site_id'], $mediaId);
+        $imageEdit = $review === null ? null : splitImageEditProvenance($review['catalog_snapshot']);
+        if ($imageEdit !== null) {
+            echo '<p><strong>Digital bearbeitete Bildkopie.</strong> Das unveränderte Original wird im Medienarchiv erhalten.</p>';
+            // Never disclose the ID or link of a source that is not independently public.
+            if (splitPublicMediaRecord(splitContentDatabase(), $site['site_id'], $imageEdit['source_media_id'], $imageEdit['source_file_id']) !== null) {
+                echo '<p><a href="' . h('bilderbibliothek.php?' . http_build_query(['id'=>$imageEdit['source_media_id'], 'file'=>$imageEdit['source_file_id']]))
+                    . '">Originalbild und Quellennachweis ansehen</a></p>';
+            }
+        }
         $sourceUrl = $review['catalog_snapshot']['legacy_record']['sourceUrl'] ?? '';
         if ($sourceUrl === '') {
             $database = splitContentDatabase();

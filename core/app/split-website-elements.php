@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-site-config.php';
+require_once __DIR__ . '/split-localization.php';
 
 function splitWebsiteElementsDefaults(): array
 {
@@ -526,10 +527,14 @@ function splitWebsiteNavigationLink(array $link): string
             }
         }
     }
-    $language = $_GET['sprache'] ?? null;
-    if (($parts['path'] ?? '') === 'index.php' && is_string($language)
-        && ($language === '' || preg_match('/\A[a-z]{2}(?:-[A-Z]{2})?\z/D', $language) === 1)) {
-        $href .= (str_contains($href, '?') ? '&' : '?') . 'sprache=' . rawurlencode($language);
+    // Only listing routes carry a content filter. A direct content link must
+    // remain reachable even when its own language differs from the current view.
+    if (($parts['path'] ?? '') === 'index.php') {
+        parse_str($parts['query'] ?? '', $targetParameters);
+        $filter = splitLocaleFilterQuery();
+        if (!array_key_exists('seite',$targetParameters) && !array_key_exists('sprache',$targetParameters) && $filter !== []) {
+            $href .= (str_contains($href, '?') ? '&' : '?') . http_build_query($filter,'','&',PHP_QUERY_RFC3986);
+        }
     }
     return '<a href="' . h($href) . '"' . ($active ? ' aria-current="page"' : '') . '>'
         . h($link['label']) . '</a>';

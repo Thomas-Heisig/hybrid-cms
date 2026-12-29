@@ -41,6 +41,18 @@ function purgeAssertNoReferences(PDO $database, string $site, string $id): void
             throw new SplitMediaIntegrityException('Das Medium besitzt Inhalts-, Herkunfts- oder Versionsreferenzen.');
         }
     }
+    // A surviving image edit keeps its original even when the edited copy is still private or trashed.
+    $query = $database->prepare("SELECT 1 FROM media_assets WHERE site_id=:site AND "
+        . "CASE WHEN json_valid(metadata_json) THEN json_extract(metadata_json, '$.imageEdit.source_media_id') END = :media LIMIT 1");
+    $query->execute(['site'=>$site, 'media'=>$id]);
+    if ($query->fetchColumn() !== false) {
+        throw new SplitMediaIntegrityException('Eine digitale Bildbearbeitung verweist auf dieses Original.');
+    }
+    foreach (splitUploadedMediaAssets(splitRuntimeRoot(), $site) as $candidate) {
+        if ((splitImageEditProvenance($candidate)['source_media_id'] ?? null) === $id) {
+            throw new SplitMediaIntegrityException('Eine digitale Bildbearbeitung verweist auf dieses Original.');
+        }
+    }
     $rights = splitRightsRead();
     foreach ($rights['requests'] ?? [] as $request) {
         if (($request['linked_media_id'] ?? '') === $id) {

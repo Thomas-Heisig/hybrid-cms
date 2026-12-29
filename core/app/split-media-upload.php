@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-media-catalog.php';
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-image-edit.php';
 
 function splitUploadMediaExtensions(): array
 {
@@ -60,6 +61,7 @@ function splitUploadedMediaAssetFromDirectory(string $root, string $siteId, stri
             throw new SplitMediaIntegrityException('Die Upload-Metadaten sind ungültig.');
         }
     }
+    splitImageEditProvenance($asset);
     return $asset;
 }
 
@@ -265,7 +267,23 @@ function splitSaveUploadedMedia(PDO $database, array $site, string $path, string
     if ($bytes === false) {
         throw new InvalidArgumentException('Die hochgeladene Datei ist nicht lesbar.');
     }
+    return splitStoreMediaBytes($database, $site, $bytes, $name, $actorId);
+}
+
+/** Store authenticated upload bytes or server-generated raster edit bytes as a new, unverified media asset. */
+function splitStoreMediaBytes(PDO $database, array $site, string $bytes, string $name, string $actorId, ?array $provenance = null): string
+{
+    if ($site['site_id'] !== splitSiteConfig()['site_id'] || $name === '' || strlen($name) > 1000
+        || !mb_check_encoding($name, 'UTF-8') || mb_strlen($name, 'UTF-8') > 255
+        || preg_match('~[\x00-\x1f\x7f/\\\\]~', $name)) {
+        throw new InvalidArgumentException('Ungültiger Dateiname.');
+    }
+    $cms = splitCmsDatabase();
+    splitAssertAdminActor($cms, $site['site_id'], $actorId);
     $mime = splitValidateUploadedMedia($bytes);
+    if ($provenance !== null && !splitEditableImageMime($mime)) {
+        throw new InvalidArgumentException('Nur Rasterbilder dürfen aus der Bildbearbeitung gespeichert werden.');
+    }
     $extensions = splitUploadMediaExtensions();
     $root = splitRuntimeRoot();
     if (count(splitAllMediaAssets($root, $site)) >= 5000) {
@@ -280,10 +298,23 @@ function splitSaveUploadedMedia(PDO $database, array $site, string $path, string
         'legacy_record' => ['title' => $name, 'originalName' => $name, 'createdAt' => $created],
         'files' => [$file],
     ];
+    if ($provenance !== null) {
+        $asset['legacy_record']['imageEdit'] = $provenance;
+        splitImageEditProvenance($asset);
+        $asset['legacy_record']['altText'] = $provenance['source_attribution']['alt_text'];
+        $asset['legacy_record']['creator'] = $provenance['source_attribution']['creator'];
+        $asset['legacy_record']['license'] = $provenance['source_attribution']['license'];
+    }
     $record = ['format' => 'hybrid-cms-upload', 'schema_version' => 1, 'site_id' => $site['site_id'], 'asset' => $asset];
     $json = json_encode($record, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . "\n";
-    splitRecordAudit($cms, $site['site_id'], $actorId, 'media.upload.requested', 'media_asset', $id,
-        ['mime_type' => $mime, 'byte_size' => strlen($bytes)], $created);
+    if (strlen($json) > 65536) {
+        throw new InvalidArgumentException('Die Bild- oder Upload-Metadaten sind zu groß.');
+    }
+    $audit = ['mime_type' => $mime, 'byte_size' => strlen($bytes)];
+    if ($provenance !== null) {
+        $audit += ['image_edit' => true, 'source_media_id' => $provenance['source_media_id'], 'operations' => $provenance['operations']];
+    }
+    splitRecordAudit($cms, $site['site_id'], $actorId, 'media.upload.requested', 'media_asset', $id, $audit, $created);
 
     $parent = splitMediaPath($root, 'content-data/content/cms');
     $directory = $parent . DIRECTORY_SEPARATOR . 'uploads';
@@ -317,24 +348,25 @@ function splitSaveUploadedMedia(PDO $database, array $site, string $path, string
         umask($oldMask);
     }
     splitRecordAudit($cms, $site['site_id'], $actorId, 'media.upload.completed', 'media_asset', $id,
-        ['mime_type' => $mime, 'byte_size' => strlen($bytes)], gmdate('Y-m-d\TH:i:s\Z'));
+        $audit, gmdate('Y-m-d\TH:i:s\Z'));
     return $id;
 }
 
 function splitInsertUploadedMedia(PDO $database, string $siteId, array $asset): void
 {
     $file = $asset['files'][0];
+    $attribution = splitImageEditProvenance($asset)['source_attribution'] ?? ['alt_text'=>null, 'creator'=>null, 'license'=>null];
     $database->prepare(
         'INSERT INTO media_assets (site_id, media_id, storage_key, media_type, mime_type, checksum, title, '
-        . 'rights_status, created_at, status, deleted, metadata_json) '
-        . "VALUES (:site, :media, :storage, :type, :mime, :checksum, :title, 'unverified', :created, 'active', 0, :metadata)"
+        . 'alt_text, creator, license, rights_status, created_at, status, deleted, metadata_json) '
+        . "VALUES (:site, :media, :storage, :type, :mime, :checksum, :title, :alt_text, :creator, :license, 'unverified', :created, 'active', 0, :metadata)"
     )->execute([
         'site' => $siteId, 'media' => $asset['asset_key'], 'storage' => $asset['asset_key'],
         'type' => splitUploadMediaType($file['mime_type']),
         'mime' => $file['mime_type'], 'checksum' => $file['sha256'], 'title' => $asset['legacy_record']['title'],
         'created' => $asset['legacy_record']['createdAt'],
         'metadata' => json_encode($asset['legacy_record'], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
-    ]);
+    ] + $attribution);
     $database->prepare(
         'INSERT INTO media_files (site_id, file_id, media_id, variant_key, storage_key, mime_type, byte_size, checksum) '
         . "VALUES (:site, :file, :media, 'original', :storage, :mime, :size, :checksum)"
