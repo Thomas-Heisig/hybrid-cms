@@ -8,7 +8,7 @@ final class ImapFixtureStream {
     public $context;public static string $response='';public static string $sent='';private int $offset=0;private string $buffer='';
     function stream_open($path,$mode,$options,&$opened_path){return true;}
     function stream_read($count){$s=substr($this->buffer,$this->offset,$count);$this->offset+=strlen($s);return $s;}
-    function stream_write($data){self::$sent.=$data;$tag=substr($data,0,strpos($data,' '));$lines=preg_split('/(?<=\r\n)(?=M[0-9]+ OK)/',self::$response,2);$end=strpos(self::$response,"\r\n",strpos(self::$response,$tag.' OK')?:0);if($end===false)$end=strlen(self::$response)-2;$this->buffer=substr(self::$response,0,$end+2);self::$response=substr(self::$response,$end+2);$this->offset=0;return strlen($data);}
+    function stream_write($data){self::$sent.=$data;$tag=substr($data,0,strpos($data,' '));$tagAt=stripos(self::$response,$tag.' OK');$end=$tagAt===false?false:strpos(self::$response,"\r\n",$tagAt);if($end===false)$end=strlen(self::$response)-2;$this->buffer=substr(self::$response,0,$end+2);self::$response=substr(self::$response,$end+2);$this->offset=0;return strlen($data);}
     function stream_eof(){return false;}
     function stream_stat(){return [];}
 }
@@ -41,6 +41,26 @@ try{
     $client=new SplitReadOnlyImap(fopen('mailfixture://test','r+b'));expect($client->examine()===['validity'=>44,'next'=>101],'EXAMINE response');expect($client->search(90,100)===[98,99],'UID SEARCH response');$mail=$client->message(98);$client->close();
     expect($mail['subject']==='Grüße'&&$mail['body']===$body&&$mail['body_status']==='plain'&&$mail['attachments'][0]['part_id']==='2','Plain text & attachment metadata read');
     expect(str_contains(ImapFixtureStream::$sent,'EXAMINE INBOX')&&str_contains(ImapFixtureStream::$sent,'BODY.PEEK[1]')&&!str_contains(ImapFixtureStream::$sent,'BODY.PEEK[2]')&&!preg_match('/\b(?:STORE|EXPUNGE|DELETE|SELECT|MOVE|COPY)\b/',ImapFixtureStream::$sent),'No remote writes or attachment fetches');
+    // Actual IMAP warning/unsolicited responses can interleave with SEARCH. A valid
+    // SEARCH must not depend on adjacency to tagged completion.
+    ImapFixtureStream::$response="* SEARCH 98 99\r\n* 3 EXISTS\r\n* 1 RECENT\r\nM1 ok Search completed\r\n";
+    $client=new SplitReadOnlyImap(fopen('mailfixture://test','r+b'));expect($client->search(90,100)===[98,99],'Interleaved SEARCH response');$client->close();
+    ImapFixtureStream::$response="* ESEARCH (TAG \"M1\") UID ALL 98:99 COUNT 2 MIN 98 MAX 99\r\n* 3 EXISTS\r\nM1 OK search\r\n";
+    $client=new SplitReadOnlyImap(fopen('mailfixture://test','r+b'));expect($client->search(90,100)===[98,99],'ESEARCH range response');$client->close();
+    ImapFixtureStream::$response="* SEARCH 98 99 (MODSEQ 500)\r\nM1 OK search\r\n";
+    $client=new SplitReadOnlyImap(fopen('mailfixture://test','r+b'));expect($client->search(90,100)===[98,99],'SEARCH MODSEQ response');$client->close();
+    ImapFixtureStream::$response="* ESEARCH (TAG \"M1\") UID COUNT 0\r\nM1 OK search\r\n";
+    $client=new SplitReadOnlyImap(fopen('mailfixture://test','r+b'));expect($client->search(90,100)===[],'ESEARCH zero new messages');$client->close();
+    foreach(["* ESEARCH (TAG \"M2\") UID ALL 98:99\r\nM1 OK search\r\n","* ESEARCH UID ALL 1:999999999\r\nM1 OK search\r\n","* SEARCH 98\r\n* SEARCH 99\r\nM1 OK search\r\n","* ESEARCH UID COUNT 3\r\nM1 OK search\r\n"] as $bad){
+        ImapFixtureStream::$response=$bad;$client=new SplitReadOnlyImap(fopen('mailfixture://test','r+b'));reject(fn()=>$client->search(90,100),'Unbound or oversized search accepted');$client->close();
+    }
+    // UID may appear after the literal. Unsolicited FETCH flags are separate frames.
+    ImapFixtureStream::$response="* 4 FETCH (UID 97 FLAGS (\\Seen))\r\n* 1 FETCH (BODY[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID)]<0> {".strlen($oldHeader)."}\r\n".$oldHeader." UID 98)\r\n* 1 FETCH (UID 98 FLAGS ())\r\nM1 OK fetch\r\n"
+        ."* 1 FETCH (BODYSTRUCTURE ".$structure." UID 98)\r\nM2 OK fetch\r\n"
+        ."* 1 FETCH (BODY[1]<0> {".strlen($body)."}\r\n".$body." UID 98)\r\nM3 OK fetch\r\n";
+    $client=new SplitReadOnlyImap(fopen('mailfixture://test','r+b'));expect($client->message(98)['body']===$body,'FETCH UID after literal and unrelated flags');$client->close();
+    ImapFixtureStream::$response="* 1 FETCH (UID 97 BODY[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID)]<0> {".strlen($oldHeader)."}\r\n".$oldHeader.")\r\n* 2 FETCH (UID 98 FLAGS ())\r\nM1 OK fetch\r\n";
+    $client=new SplitReadOnlyImap(fopen('mailfixture://test','r+b'));reject(fn()=>$client->message(98),'Literal from different UID accepted');$client->close();
     ImapFixtureStream::$response="* OK [UIDVALIDITY 44]\r\n* OK [UIDNEXT 101]\r\nM1 OK [READ-WRITE] bad\r\n";$client=new SplitReadOnlyImap(fopen('mailfixture://test','r+b'));reject(fn()=>$client->examine(),'Writable mailbox accepted');$client->close();
     ImapFixtureStream::$response="* 1 FETCH {999999999}\r\n";$client=new SplitReadOnlyImap(fopen('mailfixture://test','r+b'));reject(fn()=>$client->examine(),'Oversized literal accepted');$client->close();
     $attachmentRaw=base64_encode('binary fixture');$attachmentStructure=str_replace('4096 NIL',strlen($attachmentRaw).' NIL',$structure);

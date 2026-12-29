@@ -11,6 +11,25 @@ const SPLIT_INCOMING_FULL_BODY_BYTES = 1048576;
 const SPLIT_INCOMING_FULL_TEXT_BYTES = 500000;
 const SPLIT_INCOMING_MAX_ROWS = 10000;
 
+/** Safe diagnostic categories. No provider replies, credentials or message text leave the transport. */
+final class SplitIncomingFailure extends RuntimeException {
+    public function __construct(public readonly string $reason){parent::__construct('IMAP: '.$reason);}
+}
+function splitIncomingFailureText(Throwable $error):string {
+    return match($error instanceof SplitIncomingFailure?$error->reason:'other'){
+        'connect'=>'Verbindung zum Mailserver fehlgeschlagen. DNS, TLS-Zertifikat und Port 993 prüfen.',
+        'authentication'=>'Anmeldung am Mailserver fehlgeschlagen. Benutzername und Passwort bzw. App-Passwort prüfen.',
+        'readonly'=>'Der Mailserver hat kein eindeutig schreibgeschütztes Postfach bestätigt; Abruf abgebrochen.',
+        'search'=>'Der Mailserver hat keine eindeutige UID-Suchantwort geliefert. Es wurden keine UIDs übersprungen.',
+        'message'=>'Eine Nachrichtenantwort war unvollständig, zu groß oder nicht eindeutig zuordenbar. Bitte erneut abrufen.',
+        'busy'=>'Ein anderer Abruf läuft bereits. Bitte kurz warten und erneut versuchen.',
+        'storage'=>'Der lokale Posteingang ist nicht verfügbar oder voll. Lokalen Speicher prüfen.',
+        'cursor'=>'Der Mailserver meldet einen unerwarteten UID-Stand. Der bisherige Abrufstand bleibt erhalten.',
+        'password'=>'Kein passendes Postfachpasswort gespeichert. Posteingang in den Einstellungen verbinden.',
+        default=>'Abruf oder Aktion nicht abgeschlossen. Verbindung und lokalen Posteingang prüfen. Der Mailserver wurde nicht verändert.'
+    };
+}
+
 function splitIncomingConfig(string $root,string $siteId): ?array
 {
     foreach ([$root.'/private/state/mail-incoming-config.json',$root.'/content-data/site-config/mail-incoming.json'] as $path) {
@@ -101,45 +120,117 @@ final class SplitReadOnlyImap
     public static function connect(array $config,string $password):self
     {
         if(($config['port']??null)!==993)throw new RuntimeException('IMAP-Port nicht unterstützt.');
-        $stream=splitMailProviderConnect($config['host'],993,true);$client=new self($stream);
-        try{$greeting=$client->line();if(!str_starts_with($greeting,'* OK'))throw new RuntimeException('Postfachbegrüßung ungültig.');
+        try{$stream=splitMailProviderConnect($config['host'],993,true);}catch(Throwable){throw new SplitIncomingFailure('connect');}$client=new self($stream);
+        try{$greeting=$client->line();if(!preg_match('/\A\* OK(?: |\z)/iD',$greeting))throw new RuntimeException('Postfachbegrüßung ungültig.');
             $client->command('LOGIN '.self::quote($config['username']).' '.self::quote($password));return $client;
-        }catch(Throwable $error){$client->close();throw new RuntimeException('Anmeldung am Postfach fehlgeschlagen. TLS, Zugangsdaten und Mailserver prüfen.');}
+        }catch(Throwable $error){$client->close();throw new SplitIncomingFailure('authentication');}
     }
     private static function quote(string $value):string{if(preg_match('/[\x00-\x1f\x7f]/',$value))throw new RuntimeException('IMAP-Eingabe ungültig.');return '"'.str_replace(['\\','"'],['\\\\','\\"'],$value).'"';}
     private function line():string{if($this->deadline>0&&microtime(true)>$this->deadline)throw new RuntimeException('IMAP-Zeitlimit überschritten.');$line=fgets($this->stream,8194);if($line===false||!str_ends_with($line,"\r\n")||strlen($line)>8192)throw new RuntimeException('IMAP-Antwort unvollständig oder zu lang.');return substr($line,0,-2);}
     private function literal(int $length):string{$value='';while(strlen($value)<$length){if(microtime(true)>$this->deadline)throw new RuntimeException('IMAP-Zeitlimit überschritten.');$part=fread($this->stream,min(16384,$length-strlen($value)));if($part===false||$part==='')throw new RuntimeException('IMAP-Datenstrom unterbrochen.');$value.=$part;}return $value;}
     private function command(string $command,int $maxBytes=262144):array
     {
-        $this->deadline=microtime(true)+12; $tag='M'.(++$this->counter);$payload=$tag.' '.$command."\r\n";if(fwrite($this->stream,$payload)!==strlen($payload))throw new RuntimeException('IMAP-Verbindung unterbrochen.');
-        $lines=[];$literals=[];$total=0;
+        $this->deadline=microtime(true)+12; $tag='M'.(++$this->counter);$payload=$tag.' '.$command."\r\n";
+        $offset=0;while($offset<strlen($payload)){if(microtime(true)>$this->deadline)throw new RuntimeException('IMAP-Schreibzeit überschritten.');$written=fwrite($this->stream,substr($payload,$offset));if($written===false||$written===0)throw new RuntimeException('IMAP-Verbindung unterbrochen.');$offset+=$written;}
+        $responses=[];$frame=null;$total=0;
         for($i=0;$i<256;$i++){
             $line=$this->line();$total+=strlen($line);if($total>$maxBytes)throw new RuntimeException('IMAP-Antwort überschreitet das Limit.');
-            if(str_starts_with($line,$tag.' ')){if(!preg_match('/\A'.preg_quote($tag,'/').' OK(?: |\z)/D',$line))throw new RuntimeException('IMAP-Befehl fehlgeschlagen.');$lines[]=$line;return ['text'=>implode(' ',$lines),'literals'=>$literals];}
-            if(str_starts_with($line,'+')||str_starts_with($line,'* BYE'))throw new RuntimeException('IMAP-Antwort nicht unterstützt.');
-            if(preg_match('/\{([0-9]{1,10})\}\z/D',$line,$m)){$length=(int)$m[1];$total+=$length;if($total>$maxBytes)throw new RuntimeException('IMAP-Literal überschreitet das Limit.');$lines[]=substr($line,0,-strlen($m[0])).' NIL';$literals[]=$this->literal($length);}else{$lines[]=$line;}
+            if(str_starts_with($line,$tag.' ')){
+                if($frame!==null||!preg_match('/\A'.preg_quote($tag,'/').' OK(?: |\z)/iD',$line))throw new RuntimeException('IMAP-Befehl fehlgeschlagen.');
+                return ['tag'=>$tag,'completion'=>$line,'responses'=>$responses];
+            }
+            if($frame===null){
+                if(!str_starts_with($line,'* ')||preg_match('/\A\* BYE(?: |\z)/iD',$line))throw new RuntimeException('IMAP-Antwort nicht unterstützt.');
+                $frame=['text'=>'','literals'=>[]];
+            }
+            if(preg_match('/\{([0-9]{1,10})\}\z/D',$line,$m)){
+                $length=(int)$m[1];$total+=$length;if($total>$maxBytes)throw new RuntimeException('IMAP-Literal überschreitet das Limit.');
+                $frame['text'].=($frame['text']===''?'':' ').substr($line,0,-strlen($m[0])).' NIL';
+                $frame['literals'][]=$this->literal($length);
+            }else{
+                $frame['text'].=($frame['text']===''?'':' ').$line;
+                $responses[]=$frame;$frame=null;
+            }
         }
         throw new RuntimeException('IMAP-Antwort überschreitet das Zeilenlimit.');
     }
     public function examine():array
     {
-        $response=$this->command('EXAMINE INBOX');$text=$response['text'];
+        try{$response=$this->command('EXAMINE INBOX');}catch(Throwable){throw new SplitIncomingFailure('readonly');}
+        // UID response codes must be server status responses, not text in a FETCH or message literal.
+        $codes=[];foreach($response['responses'] as $frame)if(preg_match('/\A\* OK(?: |\z)/iD',$frame['text']))$codes[]=$frame['text'];
+        $codes[]=$response['completion'];$text=implode(' ',$codes);
         if(!preg_match('/\[UIDVALIDITY ([1-9][0-9]{0,9})\]/i',$text,$v)||!preg_match('/\[UIDNEXT ([1-9][0-9]{0,9})\]/i',$text,$n)
-            ||!str_contains(strtoupper($text),'[READ-ONLY]'))throw new RuntimeException('Schreibgeschütztes Postfach nicht bestätigt.');
+            ||!preg_match('/\A'.preg_quote($response['tag'],'/').' OK \[READ-ONLY\](?: |\z)/iD',$response['completion']))throw new SplitIncomingFailure('readonly');
         return ['validity'=>(int)$v[1],'next'=>(int)$n[1]];
     }
     public function search(int $start,int $end):array
     {
-        if($start<1||$end<$start||$end-$start>=SPLIT_INCOMING_UID_WINDOW)throw new RuntimeException('UID-Bereich ungültig.');
-        $response=$this->command('UID SEARCH UID '.$start.':'.$end,32768);$text=$response['text'];
-        if(!preg_match('/\* SEARCH(?: ([0-9 ]+))?(?: M[0-9]+ OK)/i',$text,$m))throw new RuntimeException('UID-Suche nicht lesbar.');
-        $uids=[];foreach(preg_split('/ +/',trim($m[1]??''),-1,PREG_SPLIT_NO_EMPTY)?:[] as $uid){if(!ctype_digit($uid)||(int)$uid<$start||(int)$uid>$end)throw new RuntimeException('UID-Suche außerhalb des Bereichs.');$uids[]=(int)$uid;}
-        $uids=array_values(array_unique($uids));sort($uids,SORT_NUMERIC);return $uids;
+        if($start<1||$end<$start||$end-$start>=SPLIT_INCOMING_UID_WINDOW)throw new SplitIncomingFailure('search');
+        try{$response=$this->command('UID SEARCH UID '.$start.':'.$end,32768);}catch(Throwable){throw new SplitIncomingFailure('search');}
+        $matches=[];foreach($response['responses'] as $frame)if(preg_match('/\A\* (?:SEARCH|ESEARCH)(?:[ \t]|\z)/iD',$frame['text']))$matches[]=$frame;
+        if(count($matches)!==1||$matches[0]['literals']!==[])throw new SplitIncomingFailure('search');
+        $text=$matches[0]['text'];$uids=[];$count=null;
+        if(preg_match('/\A\* SEARCH(?:[ \t]+([0-9]+(?:[ \t]+[0-9]+)*))?(?:[ \t]+\(MODSEQ [0-9]+\))?[ \t]*\z/iD',$text,$m)){
+            foreach(preg_split('/[ \t]+/',trim($m[1]??''),-1,PREG_SPLIT_NO_EMPTY)?:[] as $uid)$uids[]=(int)$uid;
+        }elseif(preg_match('/\A\* ESEARCH(?: \(TAG "([A-Z0-9]+)"\))? UID(?:[ \t]+(.+))?[ \t]*\z/iD',$text,$m)){
+            if(($m[1]??'')!==''&&$m[1]!==$response['tag'])throw new SplitIncomingFailure('search');
+            $tokens=preg_split('/[ \t]+/',trim($m[2]??''),-1,PREG_SPLIT_NO_EMPTY)?:[];$seen=[];
+            if(count($tokens)%2!==0)throw new SplitIncomingFailure('search');
+            for($i=0;$i<count($tokens);$i+=2){$field=strtoupper($tokens[$i]);$value=$tokens[$i+1];
+                if(isset($seen[$field]))throw new SplitIncomingFailure('search');$seen[$field]=$value;
+                if($field==='ALL'){
+                    foreach(explode(',',$value) as $range){
+                        if(!preg_match('/\A([1-9][0-9]{0,9})(?::([1-9][0-9]{0,9}))?\z/D',$range,$r))throw new SplitIncomingFailure('search');
+                        $a=(int)$r[1];$z=(int)($r[2]??$r[1]);if(min($a,$z)<$start||max($a,$z)>$end)throw new SplitIncomingFailure('search');
+                        foreach(range(min($a,$z),max($a,$z)) as $uid){$uids[]=$uid;if(count($uids)>SPLIT_INCOMING_UID_WINDOW)throw new SplitIncomingFailure('search');}
+                    }
+                }elseif(in_array($field,['COUNT','MIN','MAX','MODSEQ'],true)&&ctype_digit($value)&&strlen($value)<=20){
+                    if($field==='COUNT')$count=(int)$value;
+                }else throw new SplitIncomingFailure('search');
+            }
+            if(!isset($seen['ALL'])&&(($count??0)!==0||isset($seen['MIN'])||isset($seen['MAX'])))throw new SplitIncomingFailure('search');
+            if(isset($seen['MIN'])&&($uids===[]||min($uids)!==(int)$seen['MIN']))throw new SplitIncomingFailure('search');
+            if(isset($seen['MAX'])&&($uids===[]||max($uids)!==(int)$seen['MAX']))throw new SplitIncomingFailure('search');
+        }else throw new SplitIncomingFailure('search');
+        foreach($uids as $uid)if($uid<$start||$uid>$end)throw new SplitIncomingFailure('search');
+        $uids=array_values(array_unique($uids));sort($uids,SORT_NUMERIC);
+        if(count($uids)>SPLIT_INCOMING_UID_WINDOW||($count!==null&&$count!==count($uids)))throw new SplitIncomingFailure('search');return $uids;
+    }
+    /** Read the outer UID attribute, never quoted or nested MIME text. */
+    private static function fetchInfo(string $text):?array
+    {
+        if(!preg_match('/\A\* [1-9][0-9]* FETCH \(/iD',$text,$m))return null;
+        $depth=1;$brackets=0;$uid=null;$attributes=[];$length=strlen($text);
+        for($i=strlen($m[0]);$i<$length;$i++){
+            $char=$text[$i];
+            if($char==='"'){for($i++;$i<$length;$i++){if($text[$i]==='\\'){$i++;continue;}if($text[$i]==='"')break;}if($i>=$length)throw new SplitIncomingFailure('message');continue;}
+            if($char==='['){$brackets++;continue;}if($char===']'){if($brackets===0)throw new SplitIncomingFailure('message');$brackets--;continue;}
+            if($brackets>0)continue;
+            if($char==='('){$depth++;continue;}
+            if($char===')'){if(--$depth===0){if(trim(substr($text,$i+1))!=='')throw new SplitIncomingFailure('message');return ['uid'=>$uid,'attributes'=>$attributes];}continue;}
+            if($depth===1&&($i===strlen($m[0])||ctype_space($text[$i-1]))){
+                if(preg_match('/\GUID[ \t]+([1-9][0-9]{0,9})(?=[ \t)])/i',$text,$match,0,$i)){
+                    if($uid!==null)throw new SplitIncomingFailure('message');$uid=(int)$match[1];$i+=strlen($match[0])-1;continue;
+                }
+                if(preg_match('/\GBODYSTRUCTURE(?=[ \t]+\()/i',$text,$match,0,$i)){$attributes[]='BODYSTRUCTURE';$i+=strlen($match[0])-1;continue;}
+                if(preg_match('/\GBODY\[([^\]\r\n]{1,2048})\](?:<([0-9]+)>)?/i',$text,$match,0,$i)){
+                    $attributes[]=strtoupper($match[0]);$i+=strlen($match[0])-1;continue;
+                }
+            }
+        }
+        throw new SplitIncomingFailure('message');
     }
     private function fetch(int $uid,string $section,int $limit):array
     {
-        if($uid<1)throw new RuntimeException('UID ungültig.');$response=$this->command('UID FETCH '.$uid.' (UID '.$section.')',$limit);
-        if(!preg_match('/\bUID '.preg_quote((string)$uid,'/').'(?:\D|\z)/D',$response['text'])||!str_contains($response['text'],'FETCH'))throw new RuntimeException('UID-Antwort stimmt nicht überein.');return $response;
+        if($uid<1)throw new SplitIncomingFailure('message');
+        try{$response=$this->command('UID FETCH '.$uid.' (UID '.$section.')',$limit);}catch(Throwable){throw new SplitIncomingFailure('message');}
+        $header=str_starts_with($section,'BODY.PEEK[HEADER.FIELDS');
+        $needle=$section==='BODYSTRUCTURE'?'BODYSTRUCTURE':($header?'BODY[HEADER.FIELDS ':'BODY['.substr($section,10,strpos($section,']')-10).']<0>');
+        $matches=[];foreach($response['responses'] as $frame){$info=self::fetchInfo($frame['text']);if(($info['uid']??null)!==$uid)continue;
+            foreach($info['attributes'] as $attribute)if(($header&&str_starts_with($attribute,$needle)&&str_ends_with($attribute,']<0>'))||(!$header&&$attribute===$needle)){$matches[]=$frame;break;}
+        }
+        if(count($matches)!==1)throw new SplitIncomingFailure('message');return $matches[0];
     }
     private function structure(int $uid):array
     {
@@ -339,30 +430,30 @@ function splitIncomingSync(PDO $db,array $config,object $client):array
     $site=$config['site_id'];$mailbox=splitIncomingMailboxKey($config);$cursor=$db->prepare('SELECT validity,next_uid FROM mail_cursor WHERE site_id=? AND mailbox_key=?');$cursor->execute([$site,$mailbox]);$old=$cursor->fetch();
     $status=$client->examine();$validity=$status['validity'];$next=$status['next'];if(!is_int($validity)||$validity<1||$validity>4294967295||!is_int($next)||$next<1||$next>4294967295)throw new RuntimeException('UID-Status ungültig.');
     $start=is_array($old)&&(int)$old['validity']===$validity?(int)$old['next_uid']:max(1,$next-SPLIT_INCOMING_UID_WINDOW);
-    if($start>$next)throw new RuntimeException('Postfach-UID wurde unerwartet zurückgesetzt.');
+    if($start>$next)throw new SplitIncomingFailure('cursor');
     $end=min($next-1,$start+SPLIT_INCOMING_UID_WINDOW-1);$uids=$end>=$start?$client->search($start,$end):[];
-    $new=0;$examined=0;$position=$start;$interrupted=false;$deadline=microtime(true)+15;
+    $new=0;$examined=0;$position=$start;$interrupted=false;$interruption=null;$deadline=microtime(true)+15;
     $count=$db->prepare('SELECT COUNT(*) FROM mail_messages WHERE site_id=? AND mailbox_key=? AND status<>\'discarded\'');$count->execute([$site,$mailbox]);$stored=(int)$count->fetchColumn();
     $exists=$db->prepare('SELECT 1 FROM mail_messages WHERE site_id=? AND mailbox_key=? AND validity=? AND uid=?');
     $insert=$db->prepare('INSERT OR IGNORE INTO mail_messages(site_id,mailbox_key,validity,uid,imported_at,sender,subject,sent_date,message_id,body,body_status,to_header,cc_header,reply_to,in_reply_to,references_header,attachments_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
     foreach($uids as $uid){if(!is_int($uid)||$uid<$position||$uid>$end)throw new RuntimeException('UID-Bereich ungültig.');if($examined>=SPLIT_INCOMING_LIMIT||microtime(true)>$deadline)break;
         $exists->execute([$site,$mailbox,$validity,$uid]);if($exists->fetchColumn()!==false){$position=$uid+1;$examined++;continue;}
-        if($stored>=SPLIT_INCOMING_MAX_ROWS)throw new RuntimeException('Lokaler Posteingang voll; nicht benötigte Kopien entfernen.');
-        try{$m=$client->message($uid);}catch(Throwable){$interrupted=true;break;}
+        if($stored>=SPLIT_INCOMING_MAX_ROWS)throw new SplitIncomingFailure('storage');
+        try{$m=$client->message($uid);}catch(Throwable $error){$interrupted=true;$interruption=splitIncomingFailureText($error instanceof SplitIncomingFailure?$error:new SplitIncomingFailure('message'));break;}
         $insert->execute([$site,$mailbox,$validity,$uid,gmdate('Y-m-d\TH:i:s\Z'),...splitIncomingMessageValues($m)]);
         $new+=$insert->rowCount();$stored+=$insert->rowCount();$position=$uid+1;$examined++;
     }
     if($examined===count($uids)&&!$interrupted)$position=max($position,$end+1);
     $save=$db->prepare('INSERT INTO mail_cursor(site_id,mailbox_key,validity,next_uid,last_sync) VALUES(?,?,?,?,?) ON CONFLICT(site_id,mailbox_key) DO UPDATE SET validity=excluded.validity,next_uid=excluded.next_uid,last_sync=excluded.last_sync');
     $save->execute([$site,$mailbox,$validity,$position,gmdate('Y-m-d\TH:i:s\Z')]);
-    return ['imported'=>$new,'more'=>$position<$next,'interrupted'=>$interrupted,'new_validity'=>is_array($old)&&(int)$old['validity']!==$validity];
+    return ['imported'=>$new,'more'=>$position<$next,'interrupted'=>$interrupted,'interruption'=>$interruption,'new_validity'=>is_array($old)&&(int)$old['validity']!==$validity];
 }
 function splitIncomingRunSync(string $root,array $config,string $password):array
 {
     $lockPath=$root.'/private/state/mail-incoming-sync.lock';if(is_link($lockPath))throw new RuntimeException('Posteingangssperre ungültig.');
     $mask=umask(0077);try{$lock=fopen($lockPath,'c+b');}finally{umask($mask);}if($lock===false)throw new RuntimeException('Posteingangssperre nicht verfügbar.');
-    try{if(!flock($lock,LOCK_EX|LOCK_NB))throw new RuntimeException('Eine Synchronisation läuft bereits.');$client=SplitReadOnlyImap::connect($config,$password);
-        try{return splitIncomingSync(splitIncomingDatabase($root,true),$config,$client);}finally{$client->close();}
+    try{if(!flock($lock,LOCK_EX|LOCK_NB))throw new SplitIncomingFailure('busy');$client=SplitReadOnlyImap::connect($config,$password);
+        try{try{$db=splitIncomingDatabase($root,true);}catch(Throwable){throw new SplitIncomingFailure('storage');}return splitIncomingSync($db,$config,$client);}finally{$client->close();}
     }finally{fclose($lock);}
 }
 /** Local folders are independent of editorial status and do not involve IMAP commands. */

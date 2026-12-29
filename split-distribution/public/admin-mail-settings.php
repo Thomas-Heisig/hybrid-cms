@@ -34,11 +34,11 @@ try {
                 splitMailSignatureSave($_POST,$user['user_id']);redirect('admin-mail-settings.php?signature_saved=1#mail-signature');
             }elseif($action==='test_imap'){
                 if($incoming===null)throw new InvalidArgumentException('Zuerst IMAP konfigurieren.');
-                $password=splitIncomingPassword($root,$incoming);if($password===null)throw new InvalidArgumentException('Postfachpasswort fehlt.');
+                $password=splitIncomingPassword($root,$incoming);if($password===null)throw new SplitIncomingFailure('password');
                 if(session_status()===PHP_SESSION_ACTIVE)session_write_close();
                 $client=SplitReadOnlyImap::connect($incoming,$password);try{$client->examine();$notice='TLS-Anmeldung und schreibgeschütztes Postfach bestätigt.';}finally{$client->close();unset($password);}
             }else throw new InvalidArgumentException('Unbekannte Aktion.');
-        }catch(Throwable $e){unset($_POST['password'],$password);$error=$e instanceof InvalidArgumentException?$e->getMessage():'Einstellungen nicht vollständig übernommen. Bitte Anbieter, Zugangsdaten und geschützte Speicherung prüfen.';}
+        }catch(Throwable $e){unset($_POST['password'],$password);$error=$e instanceof InvalidArgumentException?$e->getMessage():($action==='test_imap'?splitIncomingFailureText($e):'Einstellungen nicht vollständig übernommen. Bitte Anbieter, Zugangsdaten und geschützte Speicherung prüfen.');}
     }
     if(($_GET['saved']??null)==='1')$notice='Einstellungen gespeichert. Neue Verbindungen bitte prüfen; das Passwort wird nicht angezeigt.';
     if(($_GET['verified']??null)==='1')$notice='Zustelltest als tatsächlich geprüft gespeichert. Der Versand ist freigegeben.';
