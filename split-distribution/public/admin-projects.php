@@ -21,7 +21,7 @@ try {
     splitAdminHtmlStart($site,'Projektkatalog',$user);
     echo '<h1>Projektkatalog</h1><p>Unabhängige Anwendungen aus ausgewählten Main-Repositories, lokalen Paketen oder bestätigten externen Links. Redaktionelle Angaben und Sichtbarkeit ändern; keine Git-Zugänge oder Programminstallation im Browser.</p>';
     if (($_GET['saved']??null)==='1') echo '<p role="status">Projektbeschreibung gespeichert.</p>';
-    if ($registry===[]) echo '<p>Kein Projekt freigegeben. Der Betreiber hinterlegt eine private Projekt-Freigabedatei gemäß Betriebsdokumentation.</p>';
+    if ($registry===[]) echo '<p>Kein Projekt freigegeben. Der Katalog ist im Backend erreichbar; die öffentliche Projektliste bleibt deaktiviert. Für Git, eigene Ordner/ZIP-Pakete und externe Links hinterlegt der Betreiber eine private Projekt-Freigabedatei gemäß Betriebsdokumentation.</p>';
     $revision=splitProjectCatalogRevision($registry,$state);
     foreach ($registry as $id=>$item) {
         $meta=$state['entries'][$id]??['title'=>$id,'summary'=>'','category'=>'','listed'=>false];

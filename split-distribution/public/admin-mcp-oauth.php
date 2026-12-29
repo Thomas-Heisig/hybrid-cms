@@ -52,6 +52,8 @@ try {
             cmsMcpOAuthDatabase($config, true);
             splitRecordAudit(splitCmsDatabase(), $site['site_id'], $admin['user_id'], 'mcp.oauth_store_initialized',
                 'mcp_oauth', 'store', [], gmdate('Y-m-d\TH:i:s\Z'));
+        } elseif (($_POST['action'] ?? '') === 'restrict' && is_string($_POST['grant'] ?? null) && is_array($_POST['scopes'] ?? null)) {
+            cmsMcpOAuthRestrictAdmin($config, $admin['user_id'], $_POST['grant'], $_POST['scopes']);
         } elseif (($_POST['action'] ?? '') === 'revoke' && is_string($_POST['grant'] ?? null)) {
             cmsMcpOAuthRevokeAdmin($config, $admin['user_id'], $_POST['grant']);
         } else {
@@ -117,22 +119,33 @@ try {
         $db = cmsMcpOAuthDatabase($config);
         echo '<p>Ressource: <code>' . h($config['resource']) . '</code></p><p>Maximale Berechtigungen: '
             . h(implode(', ', $config['scopes'])) . '</p>';
-        $query = $db->prepare('SELECT g.grant_id,g.scope_json,g.expires,g.revoked,c.name FROM oauth_grants g '
+        $query = $db->prepare('SELECT g.*,c.name FROM oauth_grants g '
             . 'JOIN oauth_clients c ON c.client_id=g.client_id WHERE g.site_id=? ORDER BY g.created DESC LIMIT 100');
         $query->execute([$site['site_id']]);
         $rows = $query->fetchAll();
+        $active = count(array_filter($rows, static fn(array $row): bool => cmsMcpOAuthGrantValid($config, $row)));
+        echo '<h2>Verbindungen verwalten</h2><p role="status">' . $active . ' gültige Freigaben unter den letzten ' . count($rows) . ' Einträgen. Der Status zeigt die Freigabe, nicht die Erreichbarkeit eines Clients.</p>'
+            . '<details><summary>Weitere Verbindung anlegen oder Berechtigungen erweitern</summary><p>Im gewünschten MCP-Client einen neuen Connector mit der oben angegebenen Ressource einrichten. Eine neue Autorisierung mit Administrator-Anmeldung und ausdrücklicher Auswahl der Rechte ist erforderlich. Bestehende Freigaben anderer Clients bleiben erhalten. Zum Erweitern eines bereits verbundenen Clients diesen erneut autorisieren; es gilt die konfigurierte Rechteobergrenze.</p></details>';
         if ($rows === []) {
             echo '<p>Noch keine freigegebene Verbindung.</p>';
         }
         foreach ($rows as $row) {
-            echo '<article><h2>' . h($row['name']) . '</h2><p>' . h(implode(', ', cmsMcpOAuthStoredScopes($row['scope_json'])))
-                . '</p><p>' . ($row['revoked'] !== null ? 'Widerrufen' : ((int) $row['expires'] <= time()
-                    ? 'Abgelaufen' : 'Freigegeben bis ' . h(gmdate('Y-m-d H:i', (int) $row['expires'])) . ' UTC')) . '</p>';
-            if ($row['revoked'] === null && (int) $row['expires'] > time()) {
+            $valid = cmsMcpOAuthGrantValid($config, $row);
+            $scopes = cmsMcpOAuthStoredScopes($row['scope_json']);
+            $state = $row['revoked'] !== null ? '✗ Widerrufen' : ((int) $row['expires'] <= time()
+                ? '✗ Abgelaufen' : ($valid ? '✓ Aktiv' : '! Gesperrt – Konto oder Konfiguration geändert'));
+            echo '<article><h2>' . h($row['name']) . '</h2><p><strong>' . h($state) . '</strong> · Gültig bis ' . h(gmdate('Y-m-d H:i', (int)$row['expires'])) . ' UTC</p><p>Berechtigungen: ' . h(implode(', ', $scopes)) . '</p>';
+            if ($valid) {
+                echo '<details><summary>Berechtigungen einschränken</summary><form method="post">' . $hidden . '<input type="hidden" name="action" value="restrict">'
+                    . '<input type="hidden" name="grant" value="' . h($row['grant_id']) . '"><fieldset><legend>Verbleibende Berechtigungen</legend>';
+                foreach ($scopes as $scope) echo '<label><input type="checkbox" name="scopes[]" value="' . h($scope) . '" checked> ' . h($scope) . '</label>';
+                echo '</fieldset><p>Abgewählte Rechte entfallen sofort. Für zusätzliche Rechte ist eine erneute Autorisierung nötig. Für eine vollständige Sperre widerrufen.</p><label><input type="checkbox" name="confirm" value="1" required> Rechte dieser Verbindung reduzieren.</label><button>Berechtigungen speichern</button></form></details>';
+            }
+            if ($row['revoked'] === null) {
                 echo '<form method="post">' . $hidden . '<input type="hidden" name="action" value="revoke">'
                     . '<input type="hidden" name="grant" value="' . h($row['grant_id']) . '">'
                     . '<label><input type="checkbox" name="confirm" value="1" required> Diese Verbindung widerrufen.</label>'
-                    . '<button>Widerrufen</button></form>';
+                    . '<button>Verbindung sperren / widerrufen</button></form>';
             }
             echo '</article>';
         }
@@ -146,7 +159,8 @@ try {
         'Invalid canonical HTTPS issuer.' => 'Die HTTPS-Adresse stimmt nicht mit der aktuell aufgerufenen Domain überein. Bitte nur die Domain angeben (kein Pfad, keine Abfrage).',
         'Invalid ChatGPT callback.' => 'Die ChatGPT-Rücksprungadresse ist ungültig. Bitte die genaue in ChatGPT angezeigte Adresse verwenden.',
         'OAuth setup not permitted.', 'Das konfigurierte Redaktionskonto ist nicht aktiv.' => 'Bitte ein separates aktives Redaktionskonto ohne Adminrolle auswählen. Bei einer vorhandenen Hostkonfiguration muss der Betreiber diese prüfen.',
-        'Invalid MCP scope list.', 'Publishing scope is not available in local setup.' => 'Bitte zulässige Berechtigungen auswählen. Veröffentlichungsrechte sind hier nicht verfügbar.',
+        'Invalid MCP scope list.', 'Publishing scope is not available in local setup.' => 'Bitte zulässige Berechtigungen auswählen. Für eine vollständige Sperre Verbindung widerrufen.',
+        'OAuth scope expansion requires renewed consent.' => 'Diese Verbindung ist nicht mehr gültig oder es wurden zusätzliche Rechte ausgewählt. Zusätzliche Rechte benötigen eine neue OAuth-Autorisierung.',
         'OAuth configuration already exists.', 'OAuth setup required.', 'Ungültige Aktion.' => 'Der Einrichtungsstand hat sich geändert. Bitte neu öffnen und den aktuellen Schritt wählen.',
         default => 'Ungültige OAuth-Verwaltungsanfrage. Bitte Angaben prüfen.',
     };

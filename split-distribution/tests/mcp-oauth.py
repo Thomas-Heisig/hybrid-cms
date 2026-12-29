@@ -351,16 +351,28 @@ with tempfile.TemporaryDirectory(prefix="cms-oauth-") as work:
             db.execute("UPDATE oauth_refresh SET expires = 1")
         require(exchange(client, grant_type="refresh_token", refresh_token=pair["refresh_token"])[0] == 400,
                 "expired refresh accepted")
-        _, answer = consent(["content:read"])
+        _, answer = consent(["content:read", "content:draft"])
         status, pair = exchange(client, **dict(token_request, code=answer["code"][0]))
         require(status == 200, "second new consent failed")
-        status, page, _ = http("/admin-mcp-oauth.php", session="oauth-fixture-admin")
-        require(status == 200 and "Test connector" in page, "admin OAuth grants unavailable")
-        nonce = re.search(r'name="nonce" value="([a-f0-9]{64})"', page).group(1)
+        def admin_nonce():
+            status, page, _ = http("/admin-mcp-oauth.php", session="oauth-fixture-admin")
+            require(status == 200 and "Test connector" in page and "✓ Aktiv" in page, "admin OAuth grants unavailable")
+            return re.search(r'name="nonce" value="([a-f0-9]{64})"', page).group(1)
         with closing(sqlite3.connect(oauth_db)) as db, db:
             grant_id = db.execute("SELECT grant_id FROM oauth_grants WHERE revoked IS NULL").fetchone()[0]
-        status, _, _ = http("/admin-mcp-oauth.php", body={"csrf": "b" * 64, "nonce": nonce, "confirm": "1",
+        def restrict(scopes):
+            return http("/admin-mcp-oauth.php", body={"csrf":"b"*64, "nonce":admin_nonce(), "confirm":"1",
+                "action":"restrict", "grant":grant_id, "scopes[]":scopes}, session="oauth-fixture-admin")[0]
+        require(restrict(["content:read"]) == 303, "admin restriction failed")
+        status, result, _ = rpc(pair["access_token"], "tools/list")
+        require(status == 200 and "content_create_draft" not in {t["name"] for t in result["result"]["tools"]},
+                "existing access token kept removed scopes")
+        require(restrict(["content:read", "content:draft"]) == 400, "admin scope expansion bypassed consent")
+        status, rotated = exchange(client, grant_type="refresh_token", refresh_token=pair["refresh_token"])
+        require(status == 200 and rotated["scope"] == "content:read", "refresh restored removed scopes")
+        status, _, _ = http("/admin-mcp-oauth.php", body={"csrf": "b" * 64, "nonce": admin_nonce(), "confirm": "1",
             "action": "revoke", "grant": grant_id}, session="oauth-fixture-admin")
+        pair = rotated
         require(status == 303 and rpc(pair["access_token"], "ping")[0] == 401, "admin revocation failed")
         with closing(sqlite3.connect(cms)) as db, db:
             require(db.execute("SELECT COUNT(*) FROM cms_audit_events WHERE action='mcp.oauth_consent_requested'").fetchone()[0] >= 3,
