@@ -8,10 +8,45 @@ function splitRedirectPublishedSlugIsSafe(mixed $slug): bool
     return is_string($slug) && preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D', $slug) === 1;
 }
 
+/** Exact, bounded, local historical query identities. Native route selectors, extra
+ * parameters, duplicate keys, encodings and arbitrary search strings are never aliases.
+ * Order-independent unique keys match the same identity, not a prefix or wildcard. */
+function splitRedirectQueryAliasSource(string $path): ?string
+{
+    if ($path === '' || strlen($path) > 255 || str_starts_with($path, '//')
+        || preg_match('~[\x00-\x20\x7f\\\\#%]~', $path) === 1) return null;
+    if (!str_contains($path, '?')) return null;
+    [$pathname, $rawQuery] = explode('?', $path, 2);
+    if ($pathname === '') return null;
+    $pathname = '/' . ltrim($pathname, '/');
+    if (!in_array($pathname, ['/', '/index.php', '/bibliothek.php'], true)) return null;
+    $params = [];
+    foreach (explode('&', $rawQuery) as $pair) {
+        if (preg_match('/\A([a-z_]+)=([a-z0-9][a-z0-9_-]{0,99})\z/D', $pair, $match) !== 1
+            || array_key_exists($match[1], $params)) return null;
+        $params[$match[1]] = $match[2];
+    }
+    ksort($params, SORT_STRING);
+    $keys = array_keys($params);
+    if ($pathname === '/bibliothek.php') {
+        if ($keys !== ['kapitel']) return null;
+    } elseif (count($params) === 1 && in_array($keys[0] ?? '', ['id', 'p', 'page_id'], true)) {
+        if (preg_match('/\A[0-9]{1,20}\z/D', reset($params)) !== 1) return null;
+    } elseif ($keys !== ['view'] && $keys !== ['archiv'] && $keys !== ['thema', 'view']
+        && $keys !== ['archiv', 'thema']) {
+        return null;
+    }
+    return $pathname . '?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986);
+}
+
 function splitRedirectSource(string $path): string
 {
+    if (str_starts_with($path, '//')) throw new InvalidArgumentException('Die alte Adresse ist ungültig oder reserviert.');
+    $alias = splitRedirectQueryAliasSource($path);
+    if ($alias !== null) return $alias;
     $normalized = \HybridCms\Redirects\sourceKey($path);
     if ($normalized === '' || in_array($normalized, ['/', '/index.php'], true)
+        || preg_match('~\A/(?:index\.php|bibliothek\.php)?\?~D', $normalized) === 1
         || preg_match('~\A/(?:assets|admin|login|logout|media|api|health|theme)(?:/|\.|$)~i', $normalized) === 1) {
         throw new InvalidArgumentException('Die alte Adresse ist ungültig oder reserviert.');
     }
@@ -64,7 +99,9 @@ function splitSetRedirectTarget(
             );
             $other->execute(['site' => $siteId, 'id' => $redirectId]);
             foreach ($other->fetchAll() as $row) {
-                if (splitRedirectSource($row['old_path']) === $source) {
+                try { $otherSource = splitRedirectSource($row['old_path']); }
+                catch (InvalidArgumentException) { continue; }
+                if ($otherSource === $source) {
                     throw new InvalidArgumentException('Für diese alte Adresse existiert bereits eine aktive Zuordnung.');
                 }
             }
@@ -102,14 +139,16 @@ function splitRedirectTarget(string $requestPath): ?string
     $database = splitContentDatabase();
     $query = $database->prepare(
         "SELECT r.old_path, r.target_content_id FROM content_redirects r "
-        . "JOIN content_items i ON i.site_id = r.site_id AND i.content_id = r.target_content_id "
-        . "WHERE r.site_id = :site AND r.resolution_status = 'resolved' AND i.deleted_at IS NULL"
+        . "WHERE r.site_id = :site AND r.resolution_status = 'resolved'"
     );
     $query->execute(['site' => splitSiteConfig()['site_id']]);
     $targetId = null;
+    $matches = 0;
     foreach ($query->fetchAll() as $row) {
-        if (splitRedirectSource($row['old_path']) === $source) {
-            if ($targetId !== null) {
+        try { $oldSource = splitRedirectSource($row['old_path']); }
+        catch (InvalidArgumentException) { continue; }
+        if ($oldSource === $source) {
+            if (++$matches > 1) {
                 throw new SplitRuntimeException('Mehrdeutige aktive Weiterleitung.');
             }
             $targetId = $row['target_content_id'];

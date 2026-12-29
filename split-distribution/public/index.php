@@ -44,6 +44,20 @@ try {
         exit('Ungültige Adresse.');
     }
     $localPath = '/' . ltrim(substr($path, strlen($mount)), '/');
+    // Explicit, local historical query identities must be resolved ahead of the
+    // generic index/home and pinned presentation handlers. Native queries are excluded.
+    $rawQuery = parse_url($uri, PHP_URL_QUERY);
+    $legacyQuerySource = is_string($rawQuery) ? splitRedirectQueryAliasSource($localPath . '?' . $rawQuery) : null;
+    if ($legacyQuerySource !== null && in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)) {
+        $target = splitRedirectTarget($legacyQuerySource);
+        if ($target !== null) {
+            splitSecurityHeaders();
+            header('Cache-Control: no-store');
+            // Validated installation configuration, never the incoming Host/Forwarded headers.
+            header('Location: ' . (splitPublicBaseUrl() ?? $mount) . 'index.php?seite=' . rawurlencode($target), true, 302);
+            exit;
+        }
+    }
     require_once dirname(__DIR__) . '/core/app/split-compatibility-presentation.php';
     if (splitCompatibilityHandle($site, $localPath)) return;
     $unmatchedPath = !in_array($localPath, ['/', '/index.php'], true);
