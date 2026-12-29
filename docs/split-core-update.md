@@ -40,6 +40,60 @@ manipulierte Bundles stoppen die Übernahme. Das Bundle muss in einem
 zugriffsbeschränkten privaten Verzeichnis liegen; es enthält keine Inhalte,
 Medienbibliotheken, Datenbanken, Zugänge oder Standortkonfiguration.
 
+
+### Ausdrücklicher Betreiberpfad für ausschließlich CRLF-Abweichungen
+
+Der Standard bleibt bytegenau und verweigert bereits eine reine CRLF-Abweichung.
+Nur beim manuellen `check` oder `stage` kann der Betreiber die Ausnahme
+`--allow-crlf-normalization` ausdrücklich einschalten. Sie gilt ausschließlich
+für verwaltete UTF-8-Dateien in `core/` und `public/` mit den Endungen PHP,
+JSON, SQL, CSS und JS. Jedes abweichende Original muss nach Ersetzen von
+CRLF durch LF **exakt** dem unabhängig geprüften Git-Blob des alten Pins
+entsprechen; binäre Steuerzeichen, ungültiges UTF-8, einzelne CR,
+inhaltliche Abweichungen, fremde Pfade, Standortadapter und neutrale
+Werkzeuge werden dadurch nicht akzeptiert. Auch Dateien mit unverändertem
+Zielblob werden dann in den Plan aufgenommen, um den exakten Zielstand zu
+installieren. Plan und Ergebnis benennen alle betroffenen Pfade; der
+Planfingerprint umfasst die Rohdaten-Hashes und den geprüften alten
+kanonischen Git-Nachweis. Das private Bundle enthält die tatsächlichen
+Rohbytes für eine bytegenaue Rücknahme, nicht nur den normalisierten
+Git-Stand. Eine zwischenzeitliche Änderung, selbst zwischen LF und CRLF,
+stoppt Staging-Verifikation, Aktivierung oder Rücknahme.
+
+Falls die Instanz exakt die beiden zusätzlich fest definierten Hostkontrollen
+enthält, können diese einzeln mit
+`--preserve-host-control core/.htaccess` und/oder
+`--preserve-host-control core/deployment-access-probe.txt` ausdrücklich
+geschützt werden. Ihre Existenz und tatsächlichen Rohdatenhashes werden
+gebunden und erneut geprüft. Sie gelangen niemals in das Programmbundle
+und werden nicht geändert. Andere Zusatzdateien, ausgelassene vorhandene
+Hostkontrollen, doppelte oder fehlende Angaben und Kollisionen stoppen
+die Prüfung; keine Globs oder frei wählbare Ausnahmen sind zulässig.
+
+Der optionale `--target-commit` erlaubt bei manuellem `check`/`stage`
+eine exakte, vollständige 40-stellige Commit-ID innerhalb des frisch
+aufgelösten und verifizierten festen öffentlichen Main-Verlaufs. Auch
+dabei muss der installierte Core-Pin Vorfahr des Ziels bleiben. Ohne diese
+Angabe gilt unverändert Main. Das erlaubt den Einsatz neuer Betreiberwerkzeuge
+für einen separat freigegebenen älteren Programmstand. Beispiel (die
+Platzhalter durch den unabhängig freigegebenen Commit und private Pfade ersetzen):
+
+```sh
+python tools/split-core-update.py check /PFAD/ZUR/SPLIT-INSTANZ \
+  --allow-crlf-normalization --target-commit <EXAKTE-COMMIT-SHA>
+python tools/split-core-update.py stage /PFAD/ZUR/SPLIT-INSTANZ \
+  --bundle /PRIVAT/NEUES-UPDATE-VERZEICHNIS \
+  --allow-crlf-normalization --target-commit <EXAKTE-COMMIT-SHA>
+```
+
+Explizit benötigte Hostkontroll-Optionen müssen in beiden Aufrufen identisch
+angegeben werden. `verify-stage`, `activate` und `rollback` verwenden
+ausschließlich den bereits bestätigten, exakt gebundenen Plan; die
+Ausnahmeoptionen sind dort unzulässig. Der automatische Update- und
+Monitoringpfad bleibt streng bytegenau und akzeptiert keine dieser
+manuellen Optionen. Sicherung, gestoppte Schreibzugriffe,
+Staging-Verifikation sowie Health- und Rücknahmeprüfung bleiben obligatorisch.
+
 **Vor einer tatsächlichen Aktivierung:** Die gesamte Installation privat sichern
 und das Update in einer getrennten Testkopie prüfen. Alle Webzugriffe, Worker und
 anderen Schreibzugriffe vollständig stoppen. Der explizite Schalter bestätigt

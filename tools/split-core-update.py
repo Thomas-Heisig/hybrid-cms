@@ -27,6 +27,9 @@ MANIFEST = "release-manifest.json"
 PROGRAM_MANIFEST = "split-program-manifest.json"
 MANIFESTS = {MANIFEST, PROGRAM_MANIFEST}
 ADAPTERS = "content-data/site-config/core-adapters.json"
+# Manual compatibility only, limited to neutral UTF-8 source/configuration types.
+CRLF_TEXT_SUFFIXES = frozenset({".php", ".json", ".sql", ".css", ".js"})
+HOST_CONTROL_PATHS = frozenset({"core/.htaccess", "core/deployment-access-probe.txt"})
 
 
 def require(condition, message):
@@ -143,6 +146,20 @@ def upstream_tree(repo, commit, include_tools=False):
     return entries
 
 
+def manual_target(repo, verified_main, requested):
+    if requested is None:
+        return verified_main
+    require(isinstance(requested, str) and SHA.fullmatch(requested),
+            "Manueller Core-Zielcommit muss eine vollständige 40-stellige Git-SHA sein.")
+    try:
+        require(git(repo, "rev-parse", "--verify", requested + "^{commit}").decode().strip() == requested,
+                "Manueller Core-Zielcommit ist keine exakte Commit-ID.")
+        git(repo, "merge-base", "--is-ancestor", requested, verified_main)
+    except subprocess.CalledProcessError as error:
+        raise ValueError("Manueller Core-Zielcommit liegt nicht im verifizierten öffentlichen Main-Verlauf.") from error
+    return requested
+
+
 def object_bytes(repo, entry):
     size = int(git(repo, "cat-file", "-s", entry["oid"]).decode())
     require(0 <= size <= MAX_FILE, "Programmdatei zu groß.")
@@ -191,6 +208,32 @@ def adapter_records(site):
         require(data is not None and (not locked or blob_digest(data) == entry["blob"]), "Adapter fehlt oder weicht ab.")
         records[path] = digest(data)
     return records, digest(raw)
+
+
+def host_control_records(site, paths):
+    # No wildcard or editable allowlist. These are unrelated host controls, not
+    # program files. Explicitly named files must exist; only their raw hashes
+    # enter the plan, never their bytes or a normalization candidate.
+    require(isinstance(paths, (tuple, list, set, frozenset)) and all(isinstance(p, str) for p in paths),
+            "Ungültige Liste geschützter Hostkontrollen.")
+    requested = set(paths)
+    require(len(requested) == len(paths) and requested <= HOST_CONTROL_PATHS,
+            "Nur die fest definierten Hostkontrollen dürfen ausdrücklich geschützt werden.")
+    records = {}
+    for path in sorted(requested):
+        data = regular_bytes(site, path, 65536)
+        require(data is not None, "Ausdrücklich geschützte Hostkontrolle fehlt: " + path)
+        records[path] = digest(data)
+    return records
+
+
+def plan_protected_records(site, plan):
+    adapters, adapter_hash = adapter_records(site)
+    require((adapters, adapter_hash) == (plan["adapters"], plan["adapter_manifest"]), "Adapter oder Manifest wurden geändert.")
+    expected_controls = plan.get("host_controls", {})
+    controls = host_control_records(site, tuple(expected_controls))
+    require(controls == expected_controls, "Geschützte Hostkontrolle wurde geändert.")
+    return {**adapters, **controls}
 
 
 def actual_program_paths(site, include_tools=False):
@@ -329,7 +372,49 @@ def check_design_compatibility(repo, before, after):
     require(not any(p.startswith("public/") and p.endswith(".php") and p not in after for p in before),
             "Öffentlicher Programmeinstieg entfällt: getrennte Prüfung erforderlich.")
 
-def plans(site, repo, target):
+def crlf_source_path(path):
+    return path.startswith(("core/", "public/")) and program_path(path) and PurePosixPath(path).suffix in CRLF_TEXT_SUFFIXES
+
+
+def canonical_crlf_bytes(path, raw):
+    require(crlf_source_path(path), "CRLF-Ausnahme ist für diese Programmdatei nicht zulässig: " + path)
+    try:
+        decoded = raw.decode("utf-8", errors="strict")
+    except UnicodeError as error:
+        raise ValueError("CRLF-Ausnahme erfordert gültigen UTF-8-Text: " + path) from error
+    require(re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]", decoded) is None,
+            "CRLF-Ausnahme akzeptiert keine binären Steuerzeichen: " + path)
+    normalized = raw.replace(b"\r\n", b"\n")
+    require(normalized != raw and b"\r" not in normalized,
+            "CRLF-Ausnahme erlaubt ausschließlich CRLF-Zeilenenden ohne einzelnes CR: " + path)
+    return normalized
+
+
+def preserve_crlf_sources(site, repo, before_tree, old_files):
+    # Only exact managed paths, compared against independently verified Git
+    # objects from the installed pin. Keep raw source bytes as rollback material.
+    normalizations, raw_overrides = {}, {}
+    raw_total = sum(record["bytes"] for record in old_files.values())
+    for path, entry in sorted(before_tree.items()):
+        pinned_info = old_files[path]
+        raw = regular_bytes(site, path)
+        require(raw is not None, "Lokale Programmdatei fehlt: " + path)
+        actual = info(raw, pinned_info["mode"])
+        if actual == pinned_info:
+            continue
+        normalized = canonical_crlf_bytes(path, raw)
+        pinned = object_bytes(repo, entry)
+        require(normalized == pinned and info(pinned, pinned_info["mode"]) == pinned_info,
+                "Lokale Programmdatei unterscheidet sich nicht nur durch CRLF vom verifizierten Pin: " + path)
+        raw_total += actual["bytes"] - pinned_info["bytes"]
+        require(raw_total <= MAX_TOTAL, "Rohdaten der installierten Core-Distribution zu groß.")
+        normalizations[path] = {**pinned_info, "git_blob": entry["oid"]}
+        raw_overrides[path] = raw
+        old_files[path] = actual
+    return normalizations, raw_overrides
+
+
+def plans(site, repo, target, *, allow_crlf=False, preserve_host_controls=()):
     site = root_path(site)
     pin_bytes, pin = read_pin(site)
     old = pin["coreSourceCommit"]
@@ -359,13 +444,25 @@ def plans(site, repo, target):
         new_files[PROGRAM_MANIFEST] = info(next_program)
         before_metadata[PROGRAM_MANIFEST], after_metadata[PROGRAM_MANIFEST] = old_program_bytes, next_program
     adapters, adapter_digest = adapter_records(site)
-    require(not set(new_files) & set(adapters), "Neuer Core-Pfad kollidiert mit Standortadapter.")
-    verify_site(site, old_files, adapters, new_files)
+    controls = host_control_records(site, preserve_host_controls)
+    require(not set(controls) & (set(adapters) | set(old_files) | set(new_files)),
+            "Geschützte Hostkontrolle kollidiert mit einem verifizierten Programm- oder Adapterpfad.")
+    protected = {**adapters, **controls}
+    require(not set(new_files) & set(protected), "Neuer Core-Pfad kollidiert mit Standortadapter oder Hostkontrolle.")
+    normalizations = {}
+    if allow_crlf:
+        normalizations, raw_overrides = preserve_crlf_sources(site, repo, before_tree, old_files)
+        before_metadata.update(raw_overrides)
+    verify_site(site, old_files, protected, new_files)
     db_compatibility(site)
     changes = sorted(p for p in set(old_files) | set(new_files) if old_files.get(p) != new_files.get(p))
     plan = {"format": "hybrid-cms-split-core-update-v1", "site_root": str(site), "source": SOURCE, "ref": REF, "schema": SCHEMA,
             "before_commit": old, "target_commit": target, "before": old_files, "after": new_files,
             "adapters": adapters, "adapter_manifest": adapter_digest, "changes": changes}
+    if allow_crlf:
+        plan["crlf_normalizations"] = normalizations
+    if controls:
+        plan["host_controls"] = controls
     plan["fingerprint"] = digest(canonical(plan))
     return plan, before_tree, after_tree, before_metadata, after_metadata
 
@@ -383,8 +480,9 @@ def atomic_write(path, data, mode=0o644):
         if temp.exists(): temp.unlink()
 
 
-def write_bundle(site, repo, target, out):
-    plan, old_tree, new_tree, old_metadata, new_metadata = plans(site, repo, target)
+def write_bundle(site, repo, target, out, *, allow_crlf=False, preserve_host_controls=()):
+    plan, old_tree, new_tree, old_metadata, new_metadata = plans(
+        site, repo, target, allow_crlf=allow_crlf, preserve_host_controls=preserve_host_controls)
     require(not out.exists() and not linked(out) and out.parent.is_dir() and not linked(out.parent), "Staging-Ziel muss neu sein.")
     out = out.absolute(); require(out.resolve() == out and not out.is_relative_to(site), "Staging muss außerhalb der Installation liegen.")
     require(int(subprocess.check_output(["php", "-n", "-r", "echo PHP_VERSION_ID;"], timeout=30).decode().strip()) >= 80300, "PHP 8.3 oder neuer ist für die Staging-Prüfung erforderlich.")
@@ -397,14 +495,19 @@ def write_bundle(site, repo, target, out):
             (stage / side).mkdir(mode=0o700)
             for path in plan["changes"]:
                 if path not in plan[side]: continue
-                data = metadata[path] if path in MANIFESTS else object_bytes(repo, tree[path])
+                # Raw CRLF before-images are verified source bytes, not
+                # regenerated from Git; rollback must restore them byte for byte.
+                data = metadata[path] if path in metadata else object_bytes(repo, tree[path])
                 expected = plan[side][path]
                 require(digest(data) == expected["sha256"], "Staging-Datei weicht ab.")
                 atomic_write(safe(stage / side, path), data, 0o600)
                 if side == "after" and path.endswith(".php"):
                     subprocess.run(["php", "-n", "-l", str(safe(stage / side, path))], check=True, stdout=subprocess.DEVNULL, timeout=30)
         atomic_write(stage / "plan.json", canonical(plan) + b"\n", 0o600)
-        verify_bundle(stage, plan["fingerprint"])
+        if allow_crlf or preserve_host_controls:
+            verify_staged(site, stage, plan["fingerprint"])
+        else:
+            verify_bundle(stage, plan["fingerprint"])
         require(not out.exists() and not linked(out), "Staging-Ziel wurde zwischenzeitlich angelegt.")
         stage.rename(out)
     finally:
@@ -428,6 +531,15 @@ def verify_bundle(bundle, expected):
     require((PROGRAM_MANIFEST in before) == (PROGRAM_MANIFEST in after), "Programmanifest-Paar fehlt.")
     require(not any(p.startswith("tools/") for p in set(before) | set(after)) or PROGRAM_MANIFEST in before, "Neutraler Werkzeugplan ohne Programmanifest.")
     require(plan["changes"] == sorted(p for p in set(before) | set(after) if before.get(p) != after.get(p)), "Änderungsliste stimmt nicht.")
+    controls = plan.get("host_controls", {})
+    require(isinstance(controls, dict) and set(controls) <= HOST_CONTROL_PATHS
+            and all(isinstance(sha, str) and HASH.fullmatch(sha) for sha in controls.values())
+            and not set(controls) & (set(before) | set(after) | set(plan["adapters"])),
+            "Ungültige oder kollidierende geschützte Hostkontrollen im Plan.")
+    normalizations = plan.get("crlf_normalizations", {})
+    require(isinstance(normalizations, dict)
+            and all(crlf_source_path(path) and path in before and path in plan["changes"] for path in normalizations),
+            "Unzulässige CRLF-Ausnahme im Plan.")
     for side in ("before", "after"):
         side_root = root_path(safe(bundle, side))
         expected_paths = {path for path in plan[side] if path in plan["changes"]}
@@ -447,6 +559,15 @@ def verify_bundle(bundle, expected):
             if path in plan["changes"]:
                 data = regular_bytes(side_root, path)
                 require(data is not None and info(data, record["mode"]) == record, "Staging-/Rollback-Datei fehlt oder wurde verändert.")
+    for path, pinned in normalizations.items():
+        require(isinstance(pinned, dict) and set(pinned) == {"sha256", "bytes", "mode", "git_blob"}
+                and isinstance(pinned["git_blob"], str) and SHA.fullmatch(pinned["git_blob"])
+                and pinned["mode"] == before[path]["mode"], "Ungültiger CRLF-Pin-Nachweis: " + path)
+        raw_before = regular_bytes(root_path(safe(bundle, "before")), path)
+        normalized = canonical_crlf_bytes(path, raw_before)
+        require(info(normalized, pinned["mode"]) == {k:v for k,v in pinned.items() if k != "git_blob"}
+                and blob_digest(normalized) == pinned["git_blob"],
+                "CRLF-Rohdaten stimmen nicht mit dem bestätigten Pin-Nachweis überein: " + path)
     return plan
 
 
@@ -456,8 +577,7 @@ def verify_staged(site, bundle, expected):
     plan = verify_bundle(bundle, expected)
     require(plan["site_root"] == str(site) and not bundle.is_relative_to(site), "Plan ist für eine andere Installation bestimmt.")
     require(not safe(bundle, "activation.json").exists(), "Dieses Bundle wurde bereits zur Aktivierung verwendet.")
-    require(adapter_records(site) == (plan["adapters"], plan["adapter_manifest"]), "Adapter geändert.")
-    verify_site(site, plan["before"], plan["adapters"], plan["after"])
+    verify_site(site, plan["before"], plan_protected_records(site, plan), plan["after"])
     db_compatibility(site)
     return plan
 
@@ -482,10 +602,9 @@ def installation_lock(site):
 
 def unchanged_or_partial(site, plan):
     before, after = plan["before"], plan["after"]
-    adapter, adapter_hash = adapter_records(site)
-    require(adapter == plan["adapters"] and adapter_hash == plan["adapter_manifest"], "Adapter oder Manifest wurden geändert.")
+    protected = plan_protected_records(site, plan)
     paths = actual_program_paths(site, PROGRAM_MANIFEST in before or PROGRAM_MANIFEST in after)
-    require(paths <= ((set(before) | set(after)) - MANIFESTS) | set(adapter), "Unbekannte Dateien im Programmbaum.")
+    require(paths <= ((set(before) | set(after)) - MANIFESTS) | set(protected), "Unbekannte Dateien im Programmbaum.")
     for path in set(before) | set(after):
         current = regular_bytes(site, path)
         sha = None if current is None else digest(current)
@@ -499,7 +618,7 @@ def prune_obsolete_program_dirs(site, plan, side):
     # complete package. Only consider ancestor directories of exact managed
     # paths removed by this plan; keep every parent of a destination file or
     # registered site adapter, as well as the top-level program directories.
-    retained = set(plan[side]) | set(plan["adapters"])
+    retained = set(plan[side]) | set(plan["adapters"]) | set(plan.get("host_controls", {}))
     required = {parent for path in retained for parent in PurePosixPath(path).parents}
     candidates = {
         parent
@@ -543,7 +662,11 @@ def activate(site, bundle, expected, rollback=False):
     site, bundle = root_path(site), root_path(bundle)
     plan = verify_bundle(bundle, expected)
     require(plan["site_root"] == str(site) and not bundle.is_relative_to(site), "Plan ist für eine andere Installation bestimmt.")
-    if not plan["changes"]: return "already-current"
+    if not plan["changes"]:
+        if "crlf_normalizations" in plan or "host_controls" in plan:
+            db_compatibility(site)
+            verify_site(site, plan["before"], plan_protected_records(site, plan), plan["after"])
+        return "already-current"
     journal = safe(bundle, "activation.json")
     with installation_lock(site):
         # Never restore unrelated or changed content. The bundle stores no private site records.
@@ -555,21 +678,20 @@ def activate(site, bundle, expected, rollback=False):
             require(state.get("fingerprint") == expected and state.get("state") in ("applying", "applied", "rollback-required"), "Keine rücksetzbare Aktivierung.")
             unchanged_or_partial(site, plan)
             write_side(site, bundle, plan, "before")
-            verify_site(site, plan["before"], plan["adapters"], plan["after"])
+            verify_site(site, plan["before"], plan_protected_records(site, plan), plan["after"])
             atomic_write(journal, canonical({"fingerprint": expected, "state": "rolled-back"})+b"\n", 0o600)
             return "rolled-back"
         require(not journal.exists(), "Diese Aktivierung wurde bereits begonnen; Rücknahme oder neue Staging-Prüfung erforderlich.")
-        require(adapter_records(site) == (plan["adapters"], plan["adapter_manifest"]), "Adapter geändert.")
-        verify_site(site, plan["before"], plan["adapters"], plan["after"])
+        verify_site(site, plan["before"], plan_protected_records(site, plan), plan["after"])
         atomic_write(journal, canonical({"fingerprint": expected, "state": "applying"})+b"\n", 0o600)
         try:
             write_side(site, bundle, plan, "after")
-            verify_site(site, plan["after"], plan["adapters"], plan["before"])
+            verify_site(site, plan["after"], plan_protected_records(site, plan), plan["before"])
         except BaseException:
             try:
                 unchanged_or_partial(site, plan)
                 write_side(site, bundle, plan, "before")
-                verify_site(site, plan["before"], plan["adapters"], plan["after"])
+                verify_site(site, plan["before"], plan_protected_records(site, plan), plan["after"])
                 state = "rolled-back"
             except BaseException:
                 state = "rollback-required"
@@ -585,10 +707,19 @@ def main():
     parser.add_argument("site", type=Path)
     parser.add_argument("--bundle", type=Path)
     parser.add_argument("--expected-plan")
+    parser.add_argument("--allow-crlf-normalization", action="store_true",
+                        help="Nur check/stage: verwaltete UTF-8-Dateien mit ausschließlich verifizierter CRLF-Abweichung normalisieren.")
+    parser.add_argument("--target-commit",
+                        help="Nur check/stage: exakter älterer Commit innerhalb des verifizierten öffentlichen Main-Verlaufs.")
+    parser.add_argument("--preserve-host-control", action="append", default=[], choices=sorted(HOST_CONTROL_PATHS),
+                        help="Nur check/stage: eine der zwei fest definierten Hostkontrollen unverändert schützen.")
     parser.add_argument("--confirm-stopped", action="store_true", help="Betreiber bestätigt: Website, Worker und Dateischreibzugriffe sind vollständig gestoppt.")
     args = parser.parse_args()
     try:
         site = root_path(args.site)
+        require(args.action in ("check", "stage") or
+                (not args.allow_crlf_normalization and args.target_commit is None and not args.preserve_host_control),
+                "CRLF-Ausnahme, manueller Core-Zielcommit und Hostkontrollen sind nur bei check/stage zulässig.")
         if args.action == "verify-stage":
             require(args.bundle is not None and args.expected_plan is not None, "Bundle und bestätigter Fingerprint erforderlich.")
             plan = verify_staged(site, args.bundle, args.expected_plan)
@@ -600,11 +731,19 @@ def main():
             print(json.dumps({"status": activate(site, args.bundle, args.expected_plan, args.action == "rollback")}))
             return 0
         with tempfile.TemporaryDirectory(prefix="hybrid-verified-core-") as temp:
-            repo = Path(temp) / "source.git"; target = fetch_public(repo)
-            plan = write_bundle(site, repo, target, args.bundle) if args.action == "stage" and args.bundle is not None else plans(site, repo, target)[0]
+            repo = Path(temp) / "source.git"
+            target = manual_target(repo, fetch_public(repo), args.target_commit)
+            options = {"allow_crlf": args.allow_crlf_normalization, "preserve_host_controls": args.preserve_host_control}
+            plan = (write_bundle(site, repo, target, args.bundle, **options)
+                    if args.action == "stage" and args.bundle is not None else plans(site, repo, target, **options)[0])
             require(args.action != "stage" or args.bundle is not None, "Staging-Ziel fehlt.")
-        print(json.dumps({"status": "update-available" if plan["changes"] else "current", "before_commit": plan["before_commit"],
-                          "target_commit": plan["target_commit"], "fingerprint": plan["fingerprint"], "changes": plan["changes"]}, ensure_ascii=False))
+        result = {"status": "update-available" if plan["changes"] else "current", "before_commit": plan["before_commit"],
+                  "target_commit": plan["target_commit"], "fingerprint": plan["fingerprint"], "changes": plan["changes"]}
+        if "crlf_normalizations" in plan:
+            result["crlf_normalized_paths"] = sorted(plan["crlf_normalizations"])
+        if "host_controls" in plan:
+            result["preserved_host_controls"] = sorted(plan["host_controls"])
+        print(json.dumps(result, ensure_ascii=False))
         return 0
     except (ValueError, OSError, subprocess.SubprocessError, sqlite3.Error) as error:
         print(json.dumps({"status":"blocked", "reason": str(error)}, ensure_ascii=False))
