@@ -1433,7 +1433,7 @@
             const html = await response.text();
             // The authenticated endpoint marks a successful rendering independent
             // of translated notice text (native and operator-pinned templates).
-            const head = /<head(?:\\s[^>]*)?>/i;
+            const head = /<head(?:\s[^>]*)?>/i;
             if (!head.test(html)) throw new Error('Ungültige Vorschau');
             if (!active || current !== generation) return;
             const policy = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
