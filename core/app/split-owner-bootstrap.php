@@ -70,12 +70,33 @@ function splitOwnerBootstrapFresh(PDO $db, string $siteId): bool
 function splitOwnerBootstrapValidateFields(mixed $token,mixed $login,mixed $name,mixed $password,mixed $confirmation): bool
 {
     return is_string($token) && preg_match('/\A[a-f0-9]{64}\z/D',$token) === 1
-        && is_string($login) && preg_match('/\A[a-zA-Z0-9._-]{1,64}\z/D',$login) === 1
+        && splitOwnerAccountFieldsValid($login,$name,$password,$confirmation);
+}
+
+function splitOwnerAccountFieldsValid(mixed $login,mixed $name,mixed $password,mixed $confirmation): bool
+{
+    return is_string($login) && preg_match('/\A[a-zA-Z0-9._-]{1,64}\z/D',$login) === 1
         && is_string($name) && trim($name) !== '' && strlen($name) <= 120 && mb_check_encoding($name,'UTF-8')
         && preg_match('/[\x00-\x1f\x7f]/',$name) !== 1
         && is_string($password) && is_string($confirmation) && hash_equals($password,$confirmation)
         && strlen($password) <= 72 && !str_contains($password,"\0") && mb_check_encoding($password,'UTF-8')
         && mb_strlen($password,'UTF-8') >= 16;
+}
+
+/** Caller must hold a fresh, authorized first-owner write transaction. */
+function splitOwnerInsertFirstAdmin(PDO $db,string $siteId,string $login,string $name,string $password,string $now): string
+{
+    if (!splitOwnerAccountFieldsValid($login,$name,$password,$password) || !splitOwnerBootstrapFresh($db,$siteId)) {
+        throw new RuntimeException('Eine erste Eigentümer-Einrichtung ist nicht verfügbar.');
+    }
+    $hash=password_hash($password,PASSWORD_DEFAULT);
+    if (!is_string($hash)) throw new RuntimeException('Kennwort konnte nicht gehasht werden.');
+    $user=bin2hex(random_bytes(16));
+    $insert=$db->prepare('INSERT INTO cms_users (site_id,user_id,login_name,display_name,password_hash,status,created_at,updated_at) VALUES (:site,:id,:login,:name,:hash,\'active\',:created,:updated)');
+    $insert->execute(['site'=>$siteId,'id'=>$user,'login'=>$login,'name'=>trim($name),'hash'=>$hash,'created'=>$now,'updated'=>$now]);
+    $grant=$db->prepare("INSERT INTO cms_user_roles (site_id,user_id,role_key,granted_by,granted_at) VALUES (:site,:id,'admin',NULL,:created)");
+    $grant->execute(['site'=>$siteId,'id'=>$user,'created'=>$now]);
+    return $user;
 }
 
 /** The one-use ledger and admin/role are committed in the same SQLite write transaction.
@@ -101,13 +122,7 @@ function splitOwnerBootstrapConsume(PDO $db,string $siteId,string $expectedProvi
         if (!hash_equals($cfg['token_sha256'],hash('sha256',$token))) {
             $db->exec('COMMIT'); return 'denied';
         }
-        $hash=password_hash($password,PASSWORD_DEFAULT);
-        if (!is_string($hash)) throw new RuntimeException('Kennwort konnte nicht gehasht werden.');
-        $user=bin2hex(random_bytes(16));
-        $insert=$db->prepare('INSERT INTO cms_users (site_id,user_id,login_name,display_name,password_hash,status,created_at,updated_at) VALUES (:site,:id,:login,:name,:hash,\'active\',:created,:updated)');
-        $insert->execute(['site'=>$siteId,'id'=>$user,'login'=>$login,'name'=>trim($name),'hash'=>$hash,'created'=>$now,'updated'=>$now]);
-        $grant=$db->prepare("INSERT INTO cms_user_roles (site_id,user_id,role_key,granted_by,granted_at) VALUES (:site,:id,'admin',NULL,:created)");
-        $grant->execute(['site'=>$siteId,'id'=>$user,'created'=>$now]);
+        $user=splitOwnerInsertFirstAdmin($db,$siteId,$login,$name,$password,$now);
         splitRecordAudit($db,$siteId,$user,SPLIT_OWNER_BOOTSTRAP_COMPLETE,'user',$user,[],$now);
         $db->exec('COMMIT'); return 'created';
     } catch (Throwable $error) {

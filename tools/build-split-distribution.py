@@ -4,12 +4,16 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import ipaddress
 import json
+import os
 from pathlib import Path, PurePosixPath
 import re
+import secrets
 import shutil
 import subprocess
 import tempfile
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = 5
@@ -28,12 +32,59 @@ def destination(source: str, include_tests: bool) -> str:
         return source.removeprefix("split-distribution/")
     raise ValueError(f"Unzulässiger Distributionspfad: {source}")
 
-def materialize(output: Path, ref: str, include_tests: bool, demo: bool) -> None:
+def web_setup_parameters(output: Path, host: str, site_id: str, key_file: Path) -> tuple[str, str, Path]:
+    if len(host) > 253 or not re.fullmatch(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", host):
+        raise ValueError("Nur der exakte kleingeschriebene HTTPS-Hostname ohne Port oder Pfad ist erlaubt.")
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        pass
+    else:
+        raise ValueError("Für die Ersteinrichtung ist ein konkreter Domainname erforderlich.")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}", site_id):
+        raise ValueError("Ungültiger eindeutiger Website-Schlüssel.")
+    key_file = key_file.absolute()
+    if key_file.exists() or key_file.is_symlink() or not key_file.parent.is_dir() or key_file.parent.resolve() != key_file.parent:
+        raise ValueError("Die private Schlüsseldestination muss neu und ihr Verzeichnis regulär sein.")
+    if output == key_file or output in key_file.parents or ROOT == key_file or ROOT in key_file.parents:
+        raise ValueError("Der Einmalcode darf weder in das Website-Paket noch in das Git-Checkout gelangen.")
+    return host, site_id, key_file
+
+
+def prepare_web_setup(stage: Path, host: str, site_id: str, key_file: Path) -> None:
+    # The URL contains no credential. Only the owner receives the raw, random
+    # code in a separate, exclusive local file, never in the website or stdout.
+    raw = secrets.token_hex(32)
+    now = int(time.time())
+    grant = {"schema": 1, "host": host, "site_id": site_id, "provision_id": secrets.token_hex(16),
+             "token_sha256": hashlib.sha256(raw.encode("ascii")).hexdigest(),
+             "issued_at": now, "expires_at": now + 7200}
+    for directory in ("private", "private/config", "private/state"):
+        if os.name != "nt": (stage / directory).chmod(0o700)
+    path = stage / "private/config/web-setup.json"
+    with os.fdopen(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w", encoding="utf-8") as handle:
+        json.dump(grant, handle, indent=2); handle.write("\n")
+    created = False
+    try:
+        fd = os.open(key_file, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        created = True
+        with os.fdopen(fd, "w", encoding="ascii") as handle:
+            handle.write(raw + "\n"); handle.flush(); os.fsync(handle.fileno())
+    except BaseException:
+        if created and key_file.is_file() and not key_file.is_symlink(): key_file.unlink()
+        raise
+
+
+def materialize(output: Path, ref: str, include_tests: bool, demo: bool,
+                web_setup: tuple[str, str, Path] | None = None) -> None:
     if output.exists() or output.is_symlink() or not output.parent.is_dir():
         raise ValueError("Das Ziel muss ein neues Verzeichnis in einem vorhandenen Elternverzeichnis sein.")
     output = output.resolve()
     if output == ROOT or ROOT in output.parents:
         raise ValueError("Die neue Instanz muss außerhalb des Quell-Checkouts liegen.")
+    if web_setup is not None:
+        if demo: raise ValueError("Demo und geschützte Web-Ersteinrichtung sind getrennte Betriebsarten.")
+        web_setup = web_setup_parameters(output, *web_setup)
     commit = git("rev-parse", "--verify", "--end-of-options", ref + "^{commit}").decode().strip()
     scopes = ["core", "split-distribution/public", "split-distribution/tools"]
     if include_tests:
@@ -60,9 +111,12 @@ def materialize(output: Path, ref: str, include_tests: bool, demo: bool) -> None
         "public/admin.php",
         "public/.htaccess",
     }
+    if web_setup is not None:
+        required.update({"public/setup.php", "public/assets/setup.css", "core/app/split-web-setup.php", "core/app/split-initialize.php"})
     if not required <= entry_map.keys():
         raise ValueError("Die Distribution ist unvollständig.")
     stage = Path(tempfile.mkdtemp(prefix=".split-cms-", dir=output.parent))
+    created_key = None
     try:
         # A new empty instance; never inspect or overwrite production data or secrets.
         manifest = {}
@@ -90,10 +144,16 @@ def materialize(output: Path, ref: str, include_tests: bool, demo: bool) -> None
             "format": "hybrid-cms-split-program", "source_commit": commit,
             "schema_version": SCHEMA, "files": manifest,
         }, indent=2) + "\n").encode("utf-8"))
+        if web_setup is not None:
+            prepare_web_setup(stage, *web_setup)
+            created_key = web_setup[2]
         if output.exists() or output.is_symlink():
             raise ValueError("Das Ziel wurde während der Paketbildung angelegt; nichts überschrieben.")
         stage.rename(output)
+        created_key = None
     finally:
+        if created_key is not None and created_key.is_file() and not created_key.is_symlink():
+            created_key.unlink()
         if stage.exists():
             shutil.rmtree(stage)
 
@@ -103,9 +163,17 @@ def main() -> None:
     parser.add_argument("--ref", default="HEAD")
     parser.add_argument("--include-tests", action="store_true")
     parser.add_argument("--demo", action="store_true", help="legt nur eine neutrale Demo-Site-Konfiguration an")
+    parser.add_argument("--web-setup-host", help="Exakter HTTPS-Hostname einer neuen Installation")
+    parser.add_argument("--web-setup-site-id", help="Eindeutiger Website-Schlüssel, an den die Freigabe gebunden wird")
+    parser.add_argument("--web-setup-key-file", type=Path, help="Neue private Datei außerhalb von Website-Paket und Checkout")
     args = parser.parse_args()
-    materialize(args.output, args.ref, args.include_tests, args.demo)
+    setup = (args.web_setup_host, args.web_setup_site_id, args.web_setup_key_file)
+    if any(value is not None for value in setup) and any(value is None for value in setup):
+        parser.error("Alle drei Web-Ersteinrichtungs-Optionen müssen gemeinsam angegeben werden.")
+    materialize(args.output, args.ref, args.include_tests, args.demo, setup if all(setup) else None)
     print(f"Split-Distribution erstellt ({args.output}).")
+    if all(setup):
+        print("Private einmalige Web-Freigabe erstellt (120 Minuten). Die getrennte Schlüsseldatei bleibt ausschließlich beim Eigentümer.")
 
 if __name__ == "__main__":
     main()

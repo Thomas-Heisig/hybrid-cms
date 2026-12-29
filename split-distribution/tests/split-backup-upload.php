@@ -48,6 +48,12 @@ try{
     foreach(['../escape','public/../../escape','public\\evil','private/backups/received.zip','private/BACKUPS/received.zip','public/CON','public/evil:alternate'] as $name){
         $makeSmallArchive($bad,$site,static fn($z)=>$z->addFromString($name,'x'));
         reject(fn()=>splitBackupZipInspect($bad,$site),'Traversal accepted: '.$name);}
+    foreach(['private/config/owner-bootstrap.json','private/config/web-setup.json',
+        'private/config/web-setup-attempts.json','private/config/web-setup-journal.json',
+        'private/config/.web-setup-stage-fixture/state/cms.sqlite','private/state/.web-setup-probe-fixture',
+        'content-data/site-config/.web-setup-probe-fixture'] as $name){
+        $makeSmallArchive($bad,$site,static fn($z)=>$z->addFromString($name,'fixture-only'));
+        reject(fn()=>splitBackupZipInspect($bad,$site),'Ephemeral setup authorization accepted: '.$name);}
     $makeSmallArchive($bad,$site,static function($z){$z->addFromString('public/bomb',str_repeat('A',2097152));$z->setCompressionName('public/bomb',ZipArchive::CM_DEFLATE,9);});
     reject(fn()=>splitBackupZipInspect($bad,$site),'ZIP bomb accepted');
     $makeSmallArchive($bad,$site,static function($z){$z->addFromString('public/Link','../../escape');$index=$z->locateName('public/Link');$z->setExternalAttributesIndex($index,ZipArchive::OPSYS_UNIX,0120777<<16);});
@@ -58,6 +64,7 @@ try{
     // Endpoint authorization and CSRF guards are tested against stub identity only; no real user records.
     $http=$root.'/http';mkdir($http.'/public',0700,true);mkdir($http.'/core/app',0700,true);
     copy($project.'/public/admin-backup-upload.php',$http.'/public/admin-backup-upload.php');copy($project.'/core/app/split-backup-upload.php',$http.'/core/app/split-backup-upload.php');
+    copy($project.'/core/app/split-backup-paths.php',$http.'/core/app/split-backup-paths.php');
     file_put_contents($http.'/core/app/split-runtime.php', '<?php function splitSecurityHeaders($admin){} function splitSiteInstance(){return ["site_id"=>"fixture"];} function splitCurrentUser(){return getenv("FIXTURE_ROLE")==="none"?null:["role_key"=>getenv("FIXTURE_ROLE"),"user_id"=>"fixture"]; } function csrfToken(){return "correct";} function splitRuntimeRoot(){return getenv("FIXTURE_ROOT");}');
     $guard=$http.'/guard.php';file_put_contents($guard,'<?php putenv("FIXTURE_ROLE=".$argv[1]); putenv("FIXTURE_ROOT=".$argv[3]); $_SERVER=["REQUEST_METHOD"=>"POST","HTTP_X_BACKUP_ACTION"=>"status","HTTP_X_CSRF_TOKEN"=>$argv[2]]; require __DIR__."/public/admin-backup-upload.php";');
     foreach([['none','correct'],['editor','correct'],['admin','incorrect']] as [$role,$token]){[$code,$out]=cmd([$guard,$role,$token,$http]);$response=json_decode($out,true,8,JSON_THROW_ON_ERROR);expect(isset($response['error'])&&!is_dir($http.'/private/backups'),'Unauthorized endpoint wrote state');}
