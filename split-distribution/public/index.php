@@ -23,6 +23,10 @@ require_once dirname(__DIR__) . '/core/app/split-atlas-editorial.php';
 require_once dirname(__DIR__) . '/core/app/split-person-directory.php';
 require_once dirname(__DIR__) . '/core/app/split-editorial-themes.php';
 require_once dirname(__DIR__) . '/core/app/split-page-metrics.php';
+require_once dirname(__DIR__) . '/core/app/split-public-html-cache.php';
+
+$publicHtmlCache = splitPublicHtmlCacheBegin();
+if (isset($publicHtmlCache['hit'])) { splitPublicHtmlCacheServe($publicHtmlCache); return; }
 
 try {
     $site = splitSiteInstance();
@@ -498,6 +502,7 @@ try {
     splitHtmlEnd($extraNav . splitPluginSlot($plugins, 'public.footer.note'), breadcrumb: $breadcrumb);
     splitRecordPageHit($site['site_id'], (string) ($_SERVER['REQUEST_METHOD'] ?? ''),
         (int) (http_response_code() ?: 200), $page, $themePreview !== null);
+    splitPublicHtmlCacheFinish($publicHtmlCache, $page, $themePreview !== null);
 } catch (Throwable $error) {
     splitHttpError($error);
 }
