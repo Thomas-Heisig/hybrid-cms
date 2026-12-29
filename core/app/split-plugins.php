@@ -6,7 +6,7 @@ require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-site-config.php';
 function splitPluginCatalog(): array
 {
     require_once __DIR__ . DIRECTORY_SEPARATOR . 'plugins.php';
-    return \HybridCms\Plugins\loadCatalog();
+    return \HybridCms\Plugins\loadCatalog(true);
 }
 
 function splitPluginState(): array
@@ -64,6 +64,12 @@ function splitPluginVersions(array $catalog): array
     return $versions;
 }
 
+/** Keep incompatible future releases visible, but never activate them. */
+function splitCompatiblePluginVersions(array $entries): array
+{
+    return array_values(array_filter($entries, static fn(array $entry): bool => $entry['compatible'] ?? true));
+}
+
 /** Find exactly the release approved by this installation, not merely the newest one. */
 function splitPluginPinnedEntry(array $versions, array $state): ?array
 {
@@ -91,6 +97,10 @@ function splitPluginGraph(array $plugins, array $catalog): array
         $entry = splitPluginPinnedEntry($versions, $state);
         if ($entry === null) {
             $issues['pin:' . $id] = 'Das aktive Plugin ' . $id . ' fehlt im geprüften Katalog oder hat sich geändert.';
+            continue;
+        }
+        if (!($entry['compatible'] ?? true)) {
+            $issues['php:' . $id] = $id . ' benötigt PHP ' . $entry['manifest']['requires_php'] . '.';
             continue;
         }
         $active[$id] = $entry['manifest'];
@@ -197,7 +207,8 @@ function splitChangePluginState(string $id, string $action, string $expectedRevi
                 }
             } else {
                 foreach ($versions[$id] ?? [] as $release) {
-                    if ($targetVersion === null || $release['version'] === $targetVersion) {
+                    if (($targetVersion === null && ($release['compatible'] ?? true))
+                        || $release['version'] === $targetVersion) {
                         $entry = $release;
                         break;
                     }
@@ -205,6 +216,9 @@ function splitChangePluginState(string $id, string $action, string $expectedRevi
             }
             if ($catalog['problems'] !== [] || !is_array($entry)) {
                 throw new InvalidArgumentException('Die Plugin-Version ist nicht im fehlerfreien, geprüften Katalog verfügbar.');
+            }
+            if (!($entry['compatible'] ?? true)) {
+                throw new InvalidArgumentException('Diese Plugin-Version benötigt PHP ' . $entry['manifest']['requires_php'] . '.');
             }
             $digest = \HybridCms\Plugins\manifestDigest($entry['manifest']);
             $plugins[$id] = [

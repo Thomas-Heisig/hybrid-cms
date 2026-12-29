@@ -57,7 +57,7 @@ try {
             $activeCount++;
         }
         $pinned = splitPluginPinnedEntry($versions, $installed);
-        $latest = $versions[$id][0] ?? null;
+        $latest = splitCompatiblePluginVersions($versions[$id] ?? [])[0] ?? null;
         if ($pinned === null || ($latest !== null && $pinned['version'] !== $latest['version'])) {
             $changedCount++;
         }
@@ -147,11 +147,13 @@ try {
             }
             $releases = $versions[$id] ?? [];
             $latest = $releases[0] ?? null;
+            $compatibleReleases = splitCompatiblePluginVersions($releases);
+            $latestCompatible = $compatibleReleases[0] ?? null;
             $installed = $state[$id] ?? null;
             $pinned = $installed === null ? null : splitPluginPinnedEntry($versions, $installed);
-            $entry = $pinned ?? $latest;
+            $entry = $pinned ?? $latestCompatible ?? $latest;
             $changed = $installed !== null && $pinned === null;
-            $alternativeReleases = array_values(array_filter($releases, static fn(array $release): bool =>
+            $alternativeReleases = array_values(array_filter($compatibleReleases, static fn(array $release): bool =>
                 $pinned === null || $release['version'] !== $pinned['version']));
             $haystack = mb_strtolower($id . ' ' . ($entry['name'] ?? '') . ' '
                 . ($entry['description'] ?? '') . ' ' . implode(' ', $entry['capabilities'] ?? []));
@@ -164,7 +166,7 @@ try {
             if ($installed !== null) {
                 $status = $changed ? 'update' : ($installed['enabled'] ? 'aktiv' : 'deaktiviert');
                 $statusLabel = $changed ? 'Update nötig' : ($installed['enabled'] ? 'Aktiv' : 'Deaktiviert');
-                if (!$changed && $latest !== null && $pinned['version'] !== $latest['version']) {
+                if (!$changed && $latestCompatible !== null && $pinned['version'] !== $latestCompatible['version']) {
                     $statusLabel .= ' · Update verfügbar';
                 }
             }
@@ -204,6 +206,10 @@ try {
                     foreach ($releases as $release) {
                         echo '<li><strong>' . h($release['version']) . '</strong>: '
                             . h(implode(', ', $release['capabilities']));
+                        if (isset($release['manifest']['requires_php'])) {
+                            echo '<br>PHP ≥ ' . h($release['manifest']['requires_php'])
+                                . (($release['compatible'] ?? true) ? ' – kompatibel' : ' – nicht kompatibel');
+                        }
                         foreach ($release['manifest']['dependencies'] ?? [] as $dependency) {
                             echo '<br>' . h($dependency['id']) . ': ≥ ' . h($dependency['min_version'])
                                 . ', &lt; ' . h($dependency['max_version_exclusive']);
@@ -217,7 +223,11 @@ try {
             }
             if ($installed === null) {
                 echo '<div class="plugin-card-actions">';
-                $button($id, 'install', 'Installieren', $releases);
+                if ($compatibleReleases !== []) {
+                    $button($id, 'install', 'Installieren', $compatibleReleases);
+                } else {
+                    echo '<p>Keine Version ist mit dieser PHP-Version kompatibel.</p>';
+                }
                 echo '</div>';
             } else {
                 if ($installed['enabled'] && !$changed && $catalog['problems'] === [] && $graph['issues'] === []
@@ -228,7 +238,7 @@ try {
                 echo '<div class="plugin-card-actions">';
                 if ($installed['enabled']) {
                     $button($id, 'disable', 'Deaktivieren');
-                } elseif (is_array($entry) && !$changed) {
+                } elseif (is_array($entry) && !$changed && ($entry['compatible'] ?? true)) {
                     $button($id, 'enable', 'Aktivieren');
                 }
                 if ($alternativeReleases !== []) {

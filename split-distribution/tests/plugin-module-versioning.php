@@ -83,6 +83,7 @@ $manifest = static function (string $id, string $version, array $dependencies = 
 };
 $manifests = [
     $manifest('basis-modul', '1.0.0'), $manifest('basis-modul', '1.1.0'), $manifest('basis-modul', '2.0.0'),
+    $manifest('basis-modul', '3.0.0') + ['requires_php' => '99.0'],
     $manifest('abhaengiges-modul', '1.0.0', [$dependency('basis-modul', '1.0.0', '2.0.0')]),
     $manifest('zyklus-a', '1.0.0'),
     $manifest('zyklus-a', '2.0.0', [$dependency('zyklus-b', '1.0.0', '2.0.0')]),
@@ -115,8 +116,10 @@ file_put_contents($catalogFile, $catalogBytes);
 $catalog = splitPluginCatalog();
 pluginModuleExpect($catalog['problems'] === [] && count($catalog['entries']) === count($entries),
     'Mehrere Versionen eines Moduls können nicht gleichzeitig im Katalog liegen.');
-pluginModuleExpect(array_column(splitPluginVersions($catalog)['basis-modul'], 'version') === ['2.0.0', '1.1.0', '1.0.0'],
+pluginModuleExpect(array_column(splitPluginVersions($catalog)['basis-modul'], 'version') === ['3.0.0', '2.0.0', '1.1.0', '1.0.0'],
     'Modulversionen nicht korrekt sortiert.');
+pluginModuleExpect(array_column(splitCompatiblePluginVersions(splitPluginVersions($catalog)['basis-modul']), 'version')
+    === ['2.0.0', '1.1.0', '1.0.0'], 'Nicht kompatible PHP-Version wurde zur Installation angeboten.');
 file_put_contents($catalogFile, json_encode(['schema' => 1, 'plugins' => [...$entries, $entries[0]]], JSON_THROW_ON_ERROR));
 pluginModuleExpect(splitPluginCatalog()['problems'] !== [], 'Doppelte Release-Identität akzeptiert.');
 file_put_contents($catalogFile, $catalogBytes);
@@ -167,13 +170,15 @@ $change('basis-modul', 'update', '1.1.0');
 pluginModuleExpect($activeVersion('basis-modul') === '1.1.0' && $activeVersion('abhaengiges-modul') === '1.0.0',
     'Kompatible Aktualisierung hat eines der Module deaktiviert.');
 $reject('basis-modul', 'update', '2.0.0');
+$reject('basis-modul', 'update', '3.0.0');
 $reject('basis-modul', 'disable');
 $reject('basis-modul', 'remove');
 $reject('basis-modul', 'update', '9.0.0');
 $change('basis-modul', 'update', '1.0.0');
 pluginModuleExpect($activeVersion('basis-modul') === '1.0.0', 'Explizite Rückkehr zur vorherigen Version funktioniert nicht.');
 $change('abhaengiges-modul', 'disable');
-$change('basis-modul', 'update', '2.0.0');
+$change('basis-modul', 'update');
+pluginModuleExpect($activeVersion('basis-modul') === '2.0.0', 'Standardwechsel wählte inkompatible zukünftige Version.');
 $reject('abhaengiges-modul', 'enable');
 $change('basis-modul', 'disable');
 $change('basis-modul', 'remove');

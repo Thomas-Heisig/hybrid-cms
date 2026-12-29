@@ -100,7 +100,7 @@ function settingValue(array $spec, mixed $value): array
  *
  * @return array{problems:list<string>,manifest:?array<string,mixed>}
  */
-function inspectManifest(mixed $value): array
+function inspectManifest(mixed $value, bool $checkRuntime = true): array
 {
     $problems = [];
     if (!is_array($value) || array_is_list($value)) {
@@ -144,7 +144,7 @@ function inspectManifest(mixed $value): array
         $requires = $value['requires_php'];
         if (!is_string($requires) || preg_match(PHP_PATTERN, $requires) !== 1) {
             problem($problems, '"requires_php" muss eine PHP-Version wie 8.3 sein.');
-        } elseif (version_compare(PHP_VERSION, $requires, '<')) {
+        } elseif ($checkRuntime && version_compare(PHP_VERSION, $requires, '<')) {
             problem($problems, 'Diese Installation erfüllt PHP ' . $requires . ' nicht.');
         }
     }
@@ -256,7 +256,7 @@ function manifestDigest(array $manifest): string
 }
 
 /** @return array{entries:list<array<string,mixed>>,problems:list<string>} */
-function loadCatalog(): array
+function loadCatalog(bool $allowIncompatible = false): array
 {
     $problems = [];
     if (!is_file(CATALOG_FILE)) {
@@ -339,7 +339,7 @@ function loadCatalog(): array
             problem($problems, $label . ': Manifest enthält ungültiges JSON.');
             continue;
         }
-        $inspected = inspectManifest($manifest);
+        $inspected = inspectManifest($manifest, !$allowIncompatible);
         if ($inspected['manifest'] === null) {
             foreach ($inspected['problems'] as $detail) {
                 problem($problems, $label . ': ' . $detail);
@@ -359,6 +359,8 @@ function loadCatalog(): array
             'homepage' => $inspected['manifest']['homepage'] ?? null,
             'license' => $inspected['manifest']['license'] ?? null,
             'capabilities' => $inspected['manifest']['capabilities'],
+            'compatible' => !isset($inspected['manifest']['requires_php'])
+                || version_compare(PHP_VERSION, $inspected['manifest']['requires_php'], '>='),
             'file_sha256' => $digest,
             'manifest' => $inspected['manifest'],
         ];

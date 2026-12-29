@@ -112,7 +112,9 @@ Katalog liegen, jeweils mit eigenem Manifestpfad und exakt passender
 Dateiprüfsumme. Identische IDs **und** Versionsnummern sind dagegen ungültig.
 Der Core liefert ausschließlich die ausdrücklich ausgewählte, per
 Manifest-Hash festgehaltene Version aus; ein neuer Katalogeintrag ändert
-keine aktive Fassung. Alte Manifeste müssen deshalb während eines Updates
+keine aktive Fassung. Eine zukünftige Katalogversion mit höherer PHP-Mindestversion
+bleibt sichtbar, aber nicht aktivierbar; ältere kompatible Fassungen laufen
+weiter. Alte Manifeste müssen deshalb während eines Updates
 im Katalog bleiben, solange eine Installation diese Fassung nutzt.
 
 Ein Manifest kann optional weitere bereits aktive Module und kompatible
