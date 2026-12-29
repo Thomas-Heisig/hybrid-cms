@@ -43,7 +43,7 @@ erneutes Einrichten möglich.
   hochladen. Der tatsächliche Web-Stamm (DocumentRoot) muss `public/` sein.
   `core/`, `private/` und `content-data/` sind Geschwister außerhalb
   des öffentlichen Web-Stamms. Keine Alias-/Symlink-Freigaben dieser Ordner.
-* PHP 8.3 oder neuer, PDO SQLite, mbstring und Sitzungen aktivieren. Der
+* PHP 8.3 oder neuer, [PDO SQLite mindestens 3.26.0 mit geprüften SQL-Funktionen](split-host-requirements.md), mbstring und Sitzungen aktivieren. Der
   PHP-Prozess benötigt Schreibrechte für die neuen privaten Verzeichnisse;
   private Freigabedatei 0600, private Verzeichnisse nicht von anderen Benutzern
   beschreibbar. Dateiübertragungen dürfen die privaten Rechte nicht aufheben.

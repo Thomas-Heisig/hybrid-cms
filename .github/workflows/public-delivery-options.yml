@@ -3,9 +3,12 @@ on:
   push:
     paths:
       - 'core/app/split-public-delivery.php'
+      - 'core/app/split-sqlite-capabilities.php'
+      - 'core/app/split-initialize.php'
       - 'core/bin/check-host-capabilities.php'
       - 'split-distribution/public/admin-performance.php'
       - 'split-distribution/tests/public-delivery-options.py'
+      - 'split-distribution/tests/sqlite-capability-preflight.php'
       - '.github/workflows/public-delivery-options.yml'
   pull_request:
   workflow_dispatch:
@@ -25,4 +28,6 @@ jobs:
           coverage: none
       - run: python3 tools/build-split-distribution.py "$RUNNER_TEMP/split-instance" --include-tests
       - working-directory: ${{ runner.temp }}/split-instance
-        run: python3 tests/public-delivery-options.py
+        run: |
+          php tests/sqlite-capability-preflight.php
+          python3 tests/public-delivery-options.py

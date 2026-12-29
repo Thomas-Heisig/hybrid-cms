@@ -222,7 +222,10 @@ function splitWebSetupInspect(array $paths,array $grant): ?array
 
 function splitWebSetupCapabilities(array $paths): array
 {
-    return ['PHP 8.3 oder neuer'=>PHP_VERSION_ID>=80300,'SQLite (PDO)'=>class_exists(PDO::class)&&in_array('sqlite',PDO::getAvailableDrivers(),true),
+    $sqlite = splitSqliteCapabilities();
+    return ['PHP 8.3 oder neuer'=>PHP_VERSION_ID>=80300,'SQLite (PDO) mindestens '.SPLIT_SQLITE_MINIMUM=>$sqlite['available']&&$sqlite['version_ready'],
+        'SQLite JSON (Publikationsschutz)'=>$sqlite['json'],'SQLite UPSERT (Einrichtung und Redaktion)'=>$sqlite['upsert'],
+        'SQLite Fensterfunktionen und Fremdschlüssel'=>$sqlite['window']&&$sqlite['foreign_keys'],
         'UTF-8 und Sitzungen'=>extension_loaded('mbstring')&&extension_loaded('session'),
         'Dateisystem und Sperren'=>function_exists('link')&&function_exists('flock')&&function_exists('hash_file')
              &&is_writable($paths['config'])&&is_writable($paths['state'])&&is_writable($paths['site'])];
