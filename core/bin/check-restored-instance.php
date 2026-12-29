@@ -172,6 +172,8 @@ try {
             if ($database->query("SELECT 1 FROM mail_messages WHERE folder IS NULL OR folder NOT IN ('inbox','archive','trash') OR restore_folder IS NULL OR restore_folder NOT IN ('inbox','archive') LIMIT 1")->fetch() !== false) {
                 throw new RuntimeException('Die wiederhergestellte Mailordnerstruktur ist ungültig.');
             }
+        } elseif ($name === 'editorial-research.sqlite') {
+            $database->query('SELECT site_id, content_id, revision, notes, links, questions, author_id, updated_at FROM research_versions LIMIT 0');
         } elseif ($name === 'editor-autosave.sqlite') {
             $database->query('SELECT site_id, user_id, role_key, content_id, version_no, snapshot_json, revision, updated_at '
                 . 'FROM editor_autosaves LIMIT 0');

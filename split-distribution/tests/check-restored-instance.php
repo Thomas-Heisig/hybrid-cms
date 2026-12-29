@@ -76,7 +76,7 @@ try {
     [$code, $stdout, $error] = restoreTestCommand($args);
     $result = json_decode($stdout, true, 16, JSON_THROW_ON_ERROR);
     restoreTestExpect($code === 0 && $result['status'] === 'checks_passed'
-        && count($result['databases']) === 2 && count($result['optional_missing']) === 10,
+        && count($result['databases']) === 2 && count($result['optional_missing']) === 11,
         'Eine intakte Testkopie wurde nicht geprüft: ' . $error);
     restoreTestExpect($before === [hash_file('sha256', $cms), hash_file('sha256', $content)],
         'Die Prüfung hat eine Datenbankdatei verändert.');
@@ -109,6 +109,9 @@ try {
     $metrics = new PDO('sqlite:' . $state . '/page-metrics.sqlite');
     $metrics->exec('CREATE TABLE page_hits(site_id TEXT, day TEXT, content_id TEXT, hits INTEGER); PRAGMA user_version=1; INSERT INTO page_hits VALUES (\'restore-test\',\'2026-12-28\',\'fixture\',7)');
     $metrics = null;
+    $research = new PDO('sqlite:' . $state . '/editorial-research.sqlite');
+    $research->exec("CREATE TABLE research_versions (site_id TEXT NOT NULL, content_id TEXT NOT NULL, revision INTEGER NOT NULL, notes TEXT NOT NULL, links TEXT NOT NULL, questions TEXT NOT NULL, author_id TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY(site_id,content_id,revision)); PRAGMA user_version=1; INSERT INTO research_versions VALUES ('restore-test','fixture',1,'private synthetic marker','','','fixture','2026-12-29')");
+    $research=null;
     file_put_contents($live . '/private/config/fixture-secret.txt', 'different target fixture');
     [$code, , $error] = restoreTestCommand([$bin . 'create-instance-backup.php', $restored, $backupPath, ...$flags]);
     restoreTestExpect($code === 0, 'Vollständige Sicherung fehlgeschlagen: ' . $error);
@@ -119,7 +122,9 @@ try {
     restoreTestExpect($code === 0 && $prepared['status'] === 'prepared_not_activated'
         && file_get_contents($live . '/private/config/fixture-secret.txt') === 'different target fixture'
         && hash_file('sha256',$testCopy . '/content-data/media/photo.png') === hash_file('sha256',$restored . '/content-data/media/photo.png')
-        && in_array(['name'=>'page-metrics.sqlite','schema_version'=>1],$prepared['check']['databases'],true), 'Isolierte Wiederherstellung fehlgeschlagen: ' . $error);
+        && in_array(['name'=>'page-metrics.sqlite','schema_version'=>1],$prepared['check']['databases'],true)
+        && in_array(['name'=>'editorial-research.sqlite','schema_version'=>1],$prepared['check']['databases'],true)
+        && hash_file('sha256',$testCopy . '/private/state/editorial-research.sqlite')===hash_file('sha256',$restored . '/private/state/editorial-research.sqlite'), 'Isolierte Wiederherstellung fehlgeschlagen: ' . $error);
     [$code, $out, $error] = restoreTestCommand([$restoreTool, 'activate', $live, $backupPath, $rollbackPath, ...$flags,
         '--confirm-application-tested','--confirm-full-state']);
     $activated = json_decode($out, true, 16, JSON_THROW_ON_ERROR);
@@ -129,9 +134,11 @@ try {
         && hash_file('sha256',$live . '/private/state/content.sqlite') === hash_file('sha256',$backupPath . '/private/state/content.sqlite')
         && hash_file('sha256',$live . '/private/state/cms.sqlite') === hash_file('sha256',$backupPath . '/private/state/cms.sqlite')
         && hash_file('sha256',$live . '/private/state/page-metrics.sqlite') === hash_file('sha256',$backupPath . '/private/state/page-metrics.sqlite')
+        && hash_file('sha256',$live . '/private/state/editorial-research.sqlite') === hash_file('sha256',$backupPath . '/private/state/editorial-research.sqlite')
         && file_get_contents($live . '/content-data/site-config/page-options.json') === '{"title":"Original"}', 'Wiederherstellung bestehender Instanz fehlgeschlagen: ' . $error);
     // Reset disposable comparison fixture's optional metrics to preserve subsequent pre-existing test expectations.
     unlink($restored . '/private/state/page-metrics.sqlite');
+    unlink($restored . '/private/state/editorial-research.sqlite');
     $itemId = str_repeat('a', 32);
     $deletedId = str_repeat('b', 32);
     $missingId = str_repeat('c', 32);
