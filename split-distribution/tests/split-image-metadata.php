@@ -56,4 +56,47 @@ metaExpect(splitImageMetadataXmpCoordinate('17,99N','N','S',90)===null,'Invalid 
 metaExpect(splitImageMetadataXmpCoordinate('53,2.4E','N','S',90)===null,'Wrong XMP hemisphere allowed.');
 metaExpect(splitImageMetadataXmp('<!DOCTYPE x [<!ENTITY x SYSTEM "file:///synthetic-private-fixture">]><x>&x;</x>')===null,'DTD accepted.');
 $plain=splitOriginalImageMetadata(metaImage('jpeg'),'image/jpeg');metaExpect($plain['gps']===[]&&$plain['technical']['Format']==='image/jpeg','Plain image must remain inspectable.');
+// Coordinates in different RDF resources are never combined. Embedded IPTC roles and
+// top-level camera metadata are distinct, and visitor entrances are not image metadata.
+if(class_exists('DOMDocument')){
+    $wrap=static fn(string $body):string=>'<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" '
+        .'xmlns:exif="http://ns.adobe.com/exif/1.0/" xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/">'.$body.'</rdf:RDF>';
+    $loc=static fn(string $role,string $body):string=>'<Iptc4xmpExt:'.$role.'><rdf:Bag>'.$body.'</rdf:Bag></Iptc4xmpExt:'.$role.'>';
+    $item=static fn(string $content):string=>'<rdf:li rdf:parseType="Resource">'.$content.'</rdf:li>';
+    $lat=static fn(string $v):string=>'<exif:GPSLatitude>'.$v.'</exif:GPSLatitude>';
+    $lon=static fn(string $v):string=>'<exif:GPSLongitude>'.$v.'</exif:GPSLongitude>';
+    $asImage=static function(string $packet):string{
+        $image=metaImage('jpeg');return substr($image,0,2).metaJpegSegment(0xe1,"Exif\0\0".metaTiff())
+            .metaJpegSegment(0xe1,"http://ns.adobe.com/xap/1.0/\0".$packet).substr($image,2);
+    };
+    $bytes=$asImage($wrap('<rdf:Description exif:GPSLatitude="53,2.4N" exif:GPSLongitude="8,34.2E">'
+        .$loc('LocationCreated',$item($lat('40,30N').$lon('10,30E')))
+        .$loc('LocationShown',$item($lat('41,15N').$lon('11,15E')).$item($lat('42,30N').$lon('12,30E')))
+        .'</rdf:Description>'));
+    $before=hash('sha256',$bytes);$data=splitOriginalImageMetadata($bytes,'image/jpeg');$points=$data['gps_contexts'];
+    metaExpect(count($points)===4,'Repeated location resources lost.');
+    metaExpect(array_column($points,'role')===['capture','created','shown','shown'],'Location roles conflated.');
+    metaExpect(array_column($points,'latitude')===[53.04,40.5,41.25,42.5]&&array_column($points,'longitude')===[8.57,10.5,11.25,12.5],'Location coordinates or grouping incorrect.');
+    metaExpect(array_column($points,'status')===array_fill(0,4,'complete'),'Complete paired points not recognized.');
+    metaExpect($data['gps']['XMP']===['latitude'=>53.04,'longitude'=>8.57],'Generic camera pair must be exclusively top-level.');
+    metaExpect(hash('sha256',$bytes)===$before,'Location inspector changed original.');
+    $sparse=$asImage($wrap('<rdf:Description>'
+        .$loc('LocationCreated',$item($lat('40,30N')))
+        .$loc('LocationShown',$item($lon('11,15E'))).'</rdf:Description>'
+        .'<rdf:Description exif:GPSLatitude="50,0N"/><rdf:Description exif:GPSLongitude="20,0E"/>'));
+    $data=splitOriginalImageMetadata($sparse,'image/jpeg');$points=$data['gps_contexts'];
+    metaExpect(!isset($data['gps']['XMP'])&&count($points)===4,'Sparse resources fabricated camera pair.');
+    metaExpect(array_column($points,'status')===array_fill(0,4,'incomplete'),'Sparse resources incorrectly merged.');
+    metaExpect($points[0]['latitude']===40.5&&$points[0]['longitude']===null&&$points[1]['latitude']===null&&$points[1]['longitude']===11.25,'Original incomplete components not retained.');
+    $conflict=$asImage($wrap('<rdf:Description exif:GPSLatitude="48,0N" exif:GPSLongitude="16,0E">'
+        .$lat('49,0N').$loc('LocationCreated',$item($lat('99,0N').$lon('10,0E')))
+        .'</rdf:Description>'));
+    $data=splitOriginalImageMetadata($conflict,'image/jpeg');$points=$data['gps_contexts'];
+    metaExpect(!isset($data['gps']['XMP'])&&$points[0]['status']==='ambiguous'&&$points[0]['latitude']===null,'Conflicting same-resource coordinate accepted.');
+    metaExpect($points[1]['status']==='incomplete'&&$points[1]['latitude']===null&&$points[1]['latitude_values']===['99,0N'],'Invalid bounds not explained.');
+    // Entrance is a separate editorial value; a generic property must never be treated as capture.
+    $unknown=$asImage($wrap('<rdf:Description xmlns:fixture="urn:synthetic"><fixture:VisitorEntrance>'
+        .$lat('42,45N').$lon('12,45E').'</fixture:VisitorEntrance></rdf:Description>'));
+    $data=splitOriginalImageMetadata($unknown,'image/jpeg');metaExpect($data['gps_contexts']===[]&&!isset($data['gps']['XMP']),'Unknown nested property interpreted as a camera or entrance.');
+}
 echo "Private original image metadata passed.\n";

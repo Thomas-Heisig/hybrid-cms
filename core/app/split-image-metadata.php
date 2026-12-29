@@ -150,7 +150,81 @@ function splitImageMetadataXmpCoordinate(?string $value,string $positive,string 
     return round($m[3]===$negative?-$n:$n,7);
 }
 
-function splitImageMetadataXmp(string $packet): ?array
+/** Pair geographic coordinates only inside one RDF resource; never merge different descriptions/roles. */
+function splitImageMetadataXmpLocation(DOMElement $resource,string $role,int $index): ?array
+{
+    $namespace='http://ns.adobe.com/exif/1.0/';
+    $rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#';
+    $coordinate=static function(string $name,string $positive,string $negative,float $limit) use ($resource,$namespace,$rdf): array {
+        $raw=[];$invalid=false;$occurrences=0;
+        $add=static function(string $value) use (&$raw,&$invalid,&$occurrences): void {
+            $occurrences++;
+            $value=splitImageMetadataText($value,80);
+            if($value===null){$invalid=true;return;}
+            if(count($raw)<8&&!in_array($value,$raw,true))$raw[]=$value;
+            elseif(!in_array($value,$raw,true))$invalid=true;
+        };
+        if($resource->hasAttributeNS($namespace,$name))$add($resource->getAttributeNS($namespace,$name));
+        foreach($resource->childNodes as $child){
+            if(!$child instanceof DOMElement||$child->namespaceURI!==$namespace||$child->localName!==$name)continue;
+            // No concatenation of descendants or unrelated RDF resources into a scalar.
+            if($child->childElementCount!==0||$child->hasAttributeNS($rdf,'resource')){$occurrences++;$invalid=true;continue;}
+            $add($child->textContent);
+        }
+        $parsed=count($raw)===1&&!$invalid?splitImageMetadataXmpCoordinate($raw[0],$positive,$negative,$limit):null;
+        return ['present'=>$occurrences>0,'values'=>$raw,'coordinate'=>$parsed,'ambiguous'=>$invalid||count($raw)>1];
+    };
+    $lat=$coordinate('GPSLatitude','N','S',90);$lon=$coordinate('GPSLongitude','E','W',180);
+    if(!$lat['present']&&!$lon['present'])return null;
+    return ['role'=>$role,'resource'=>$index,'latitude'=>$lat['coordinate'],'longitude'=>$lon['coordinate'],
+        'latitude_values'=>$lat['values'],'longitude_values'=>$lon['values'],
+        'status'=>$lat['ambiguous']||$lon['ambiguous']?'ambiguous':
+            ($lat['coordinate']!==null&&$lon['coordinate']!==null?'complete':'incomplete')];
+}
+
+/** Scope only top-level camera descriptions and embedded IPTC location resources, not arbitrary descendants. */
+function splitImageMetadataXmpLocations(DOMDocument $doc,array &$warnings): array
+{
+    $xpath=new DOMXPath($doc);$rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#';
+    $iptc='http://iptc.org/std/Iptc4xmpExt/2008-02-29/';
+    $xpath->registerNamespace('rdf',$rdf);$xpath->registerNamespace('x','adobe:ns:meta/');
+    $descriptions=$xpath->query('/rdf:RDF/rdf:Description | /x:xmpmeta/rdf:RDF/rdf:Description');
+    $result=[];$counts=['capture'=>0,'created'=>0,'shown'=>0];$truncated=false;
+    $add=static function(DOMElement $resource,string $role) use (&$result,&$counts,&$truncated): void {
+        if(++$counts[$role]>16){$truncated=true;return;}
+        $point=splitImageMetadataXmpLocation($resource,$role,$counts[$role]);
+        if($point!==null)$result[]=$point;
+    };
+    foreach($descriptions?:[] as $description){
+        if(!$description instanceof DOMElement)continue;
+        $add($description,'capture');
+        // LocationCreated/Shown are direct properties of this top-level description.
+        foreach($description->childNodes as $property){
+            if(!$property instanceof DOMElement||$property->namespaceURI!==$iptc||!in_array($property->localName,['LocationCreated','LocationShown'],true))continue;
+            $role=$property->localName==='LocationCreated'?'created':'shown';
+            $resources=[];
+            foreach($property->childNodes as $container){
+                if(!$container instanceof DOMElement||$container->namespaceURI!==$rdf)continue;
+                if(in_array($container->localName,['Bag','Seq'],true)){
+                    foreach($container->childNodes as $item){if($item instanceof DOMElement&&$item->namespaceURI===$rdf&&$item->localName==='li')$resources[]=$item;}
+                }elseif($container->localName==='Description')$resources[]=$container;
+            }
+            // Direct parseType="Resource" and compact property representations are also legitimate.
+            if($resources===[])$resources=[$property];
+            foreach($resources as $resource){
+                // A list item may wrap one direct rdf:Description. Never combine wrapper and child values.
+                $nested=[];
+                foreach($resource->childNodes as $child){if($child instanceof DOMElement&&$child->namespaceURI===$rdf&&$child->localName==='Description')$nested[]=$child;}
+                if($nested!==[]){$add($resource,$role);foreach($nested as $child)$add($child,$role);}
+                else $add($resource,$role);
+            }
+        }
+    }
+    if($truncated)$warnings[]='Die begrenzte XMP-Ortssuche wurde beendet; weitere Ressourcen bleiben im Original erhalten.';
+    return $result;
+}
+
+function splitImageMetadataXmp(string $packet, ?array &$locations=null, ?array &$locationWarnings=null): ?array
 {
     if (!class_exists('DOMDocument')||strlen($packet)>SPLIT_IMAGE_METADATA_CHUNK_LIMIT||!mb_check_encoding($packet,'UTF-8')
         ||preg_match('/<!\s*(?:DOCTYPE|ENTITY)\b/i',$packet))return null;
@@ -165,7 +239,6 @@ function splitImageMetadataXmp(string $packet): ?array
         ['http://ns.adobe.com/photoshop/1.0/','State','Region'],['http://ns.adobe.com/photoshop/1.0/','Country','Land'],
         ['http://ns.adobe.com/photoshop/1.0/','Credit','Credit'],['http://ns.adobe.com/photoshop/1.0/','Source','Quelle'],
         ['http://ns.adobe.com/photoshop/1.0/','DateCreated','Aufnahmedatum'],
-        ['http://ns.adobe.com/exif/1.0/','GPSLatitude','GPSLatitude'],['http://ns.adobe.com/exif/1.0/','GPSLongitude','GPSLongitude'],
     ];
     $result=[];$descriptions=$doc->getElementsByTagNameNS('http://www.w3.org/1999/02/22-rdf-syntax-ns#','Description');
     foreach($fields as [$namespace,$local,$label]){
@@ -184,6 +257,7 @@ function splitImageMetadataXmp(string $packet): ?array
         }
         if($values!==[])$result[$label]=array_values(array_unique($values));
     }
+    $warnings=[];$locations=splitImageMetadataXmpLocations($doc,$warnings);$locationWarnings=$warnings;
     return $result;
 }
 
@@ -196,7 +270,7 @@ function splitOriginalImageMetadata(string $bytes,string $mime): array
     if(!is_array($image)||($image['mime']??null)!==$mime||$image[0]<1||$image[1]<1||$image[0]>8000||$image[1]>8000||$image[0]*$image[1]>20000000)
         throw new SplitMediaIntegrityException('Die Bildabmessungen sind ungültig oder zu groß.');
     $packets=splitImageMetadataPackets($bytes,$mime);
-    $result=['technical'=>['Abmessungen'=>$image[0].' × '.$image[1].' px','Format'=>$mime], 'exif'=>[], 'iptc'=>[], 'xmp'=>[], 'gps'=>[], 'warnings'=>$packets['warnings']];
+    $result=['technical'=>['Abmessungen'=>$image[0].' × '.$image[1].' px','Format'=>$mime], 'exif'=>[], 'iptc'=>[], 'xmp'=>[], 'gps'=>[], 'gps_contexts'=>[], 'warnings'=>$packets['warnings']];
     if($packets['exif']!==null){
         $data=splitImageMetadataExif($packets['exif']);
         if($data===null)$result['warnings'][]='EXIF konnte nicht gelesen werden (Erweiterung fehlt oder Format ist nicht unterstützt); das Original bleibt erhalten.';
@@ -226,13 +300,16 @@ function splitOriginalImageMetadata(string $bytes,string $mime): array
         }
     }
     if($packets['xmp']!==null){
-        $data=splitImageMetadataXmp($packets['xmp']);
+        $contexts=[];$locationWarnings=[];
+        $data=splitImageMetadataXmp($packets['xmp'],$contexts,$locationWarnings);
         if($data===null)$result['warnings'][]='XMP konnte nicht sicher gelesen werden (XML-Erweiterung fehlt oder Block nicht unterstützt); das Original bleibt erhalten.';
         else{
-            $lat=splitImageMetadataXmpCoordinate($data['GPSLatitude'][0]??null,'N','S',90);
-            $lon=splitImageMetadataXmpCoordinate($data['GPSLongitude'][0]??null,'E','W',180);
-            if($lat!==null&&$lon!==null)$result['gps']['XMP']=['latitude'=>$lat,'longitude'=>$lon];
-            unset($data['GPSLatitude'],$data['GPSLongitude']);$result['xmp']=$data;
+            $result['gps_contexts']=$contexts;$result['warnings']=array_merge($result['warnings'],$locationWarnings);
+            // Compatibility for one unambiguous top-level camera pair only (never IPTC Created/Shown).
+            $capture=array_values(array_filter($contexts,static fn(array $point):bool=>$point['role']==='capture'));
+            if(count($capture)===1&&$capture[0]['status']==='complete')
+                $result['gps']['XMP']=['latitude'=>$capture[0]['latitude'],'longitude'=>$capture[0]['longitude']];
+            $result['xmp']=$data;
         }
     }
     if($mime==='image/gif')$result['warnings'][]='GIF: Nur technische Bilddaten werden angezeigt; proprietäre Metadaten bleiben im Original erhalten.';
