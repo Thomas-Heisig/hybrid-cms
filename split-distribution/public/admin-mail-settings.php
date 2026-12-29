@@ -84,5 +84,6 @@ try {
         echo '<label>'.h($label).' <input name="'.h($key).'" maxlength="250" value="'.h($signature[$key]).'"></label>';
     }
     echo '<p class="cms-mail-signature-preview">'.nl2br(h(splitMailSignatureText($signature)),false).'</p><label><input type="checkbox" name="confirm" value="1" required> Diese Signatur und Darstellung verwenden.</label><button>Signatur speichern</button></form></section>';
+    echo '<section><h2>Lokale Maildaten wiederherstellen</h2><p>Fehlende lokale Kopien und Versandnachweise aus einem privat gepinnten Betreiberpaket additiv wieder aufnehmen, ohne Passwort- oder Mailserverzugriff.</p><a href="admin-mail-recovery.php">Mail-Wiederherstellung</a></section>';
     splitHtmlEnd('',true);
 }catch(Throwable $e){splitHttpError($e);}
