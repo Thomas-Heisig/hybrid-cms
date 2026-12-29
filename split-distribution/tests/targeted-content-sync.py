@@ -110,6 +110,18 @@ with tempfile.TemporaryDirectory(prefix='targeted-sync-') as tmp:
         assert ids_state(target)==original
         with contextlib.closing(db(target)) as conn:
             conn.execute('UPDATE content_versions SET title=? WHERE version_id=?',('Canonical article',IDS[0]));conn.commit()
+        # A genuinely ambiguous public slug or already active old path
+        # must block the delta even though both content IDs exist.
+        with contextlib.closing(db(target)) as conn:
+            conn.execute('UPDATE content_versions SET slug=? WHERE version_id=?',('canonical',IDS[2]));conn.commit()
+        review=preview();assert review.count('Ziel ist nicht eindeutig öffentlich gelistet')==2
+        with contextlib.closing(db(target)) as conn:
+            conn.execute('UPDATE content_versions SET slug=? WHERE version_id=?',('other',IDS[2]))
+            conn.execute('INSERT INTO content_redirects(site_id,redirect_id,legacy_namespace,legacy_source_id,old_path,new_path,source,created_at,target_content_id,resolution_status) VALUES(?,?,?,?,?,?,?,?,?,?)',(SITE,'d'*32,'classic','duplicate','/legacy-0','/other','fixture',STAMP,IDS[2],'resolved'));conn.commit()
+        review=preview();assert 'weitere aktive Zuordnung' in review
+        with contextlib.closing(db(target)) as conn:
+            conn.execute('DELETE FROM content_redirects WHERE redirect_id=?',('d'*32,));conn.commit()
+        assert ids_state(target)==original
         # A non-public proposed target never becomes eligible, and can't be selected.
         bad=json.loads(delta);bad['rows'][0]['proposed_target']=IDS[3]
         review=preview(json.dumps(bad));assert 'Ziel ist nicht eindeutig öffentlich gelistet' in review
