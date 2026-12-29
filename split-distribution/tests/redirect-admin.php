@@ -203,6 +203,48 @@ try {
     previewExpect(str_contains($headers,' 200 ') && str_contains($body,'Pinned home body'),'Unregistered query shadowed pinned home.');
     [, $headers]=previewRequest($base.'index.php?id=123');
     previewExpect(str_contains($headers,' 302 ')&&str_contains($headers,'Location: https://canonical.test/subdir/index.php?seite=preview-published'),'Exact alias did not take priority over compatibility homepage.');
+    // Site-owned opt-in generic legacy views never override explicit content aliases.
+    [, $headers]=previewRequest($base.'index.php?view=suche');
+    previewExpect(!str_contains($headers,'Location:'),'Legacy overview aliases enabled without opt-in.');
+    $viewRegistry=$root.'/private/config/legacy-view-routes.json';
+    $viewData=['schema_version'=>1,'site_id'=>'preview-test','views'=>['themen','beitraege','seiten','galerie','suche']];
+    file_put_contents($viewRegistry,json_encode($viewData,JSON_THROW_ON_ERROR)); chmod($viewRegistry,0600);
+    $expectedViews=['themen'=>'index.php?ansicht=themen','beitraege'=>'index.php?ansicht=beitraege','seiten'=>'index.php?ansicht=alle','galerie'=>'bilderbibliothek.php','suche'=>'suche.php'];
+    foreach($expectedViews as $old=>$new){
+        [, $headers]=previewRequest($base.'index.php?view='.$old,'','GET',"Host: attacker.invalid\r\n");
+        previewExpect(str_contains($headers,' 302 ') && str_contains($headers,'Location: https://canonical.test/subdir/'.$new)
+            && str_contains($headers,'Cache-Control: no-store'),'Registered legacy overview failed: '.$old);
+    }
+    foreach(['suche','galerie'] as $old){
+        [, $headers]=previewRequest($base.'index.php?suche=Gr%C3%BCn+%26+Stein&view='.$old);
+        previewExpect(str_contains($headers,'Location: https://canonical.test/subdir/'.$expectedViews[$old].'?q=Gr%C3%BCn%20%26%20Stein'),'Legacy search query encoding failed.');
+    }
+    foreach(['view=themen&suche=a','view=suche&suche=%00','view=suche&suche=%ZZ','view=suche&suche=%FF',
+        'view=suche&suche='.str_repeat('a',129),'view=suche&view=suche','view=suche&suche=x&suche=y',
+        'view=suche&q=private','view=suche&seite=hidden','view[]=suche','view=unregistered',
+        'view=themen&thema=missing'] as $query){
+        [, $headers]=previewRequest($base.'index.php?'.$query);
+        previewExpect(!str_contains($headers,'Location:'),'Invalid legacy overview input redirected: '.$query);
+    }
+    [, $headers]=previewRequest($base.'index.php?view=suche','','POST');
+    previewExpect(!str_contains($headers,'Location:'),'Legacy overview POST redirected.');
+    $aliasRecord('/index.php?view=themen',$publishedId);
+    [, $headers]=previewRequest($base.'index.php?view=themen');
+    previewExpect(str_contains($headers,'Location: https://canonical.test/subdir/index.php?seite=preview-published'),'Explicit published alias lost precedence.');
+    $aliasRecord('/index.php?view=seiten',$draftId);
+    $aliasRecord('/index.php?view=galerie',$unlistedId);
+    $aliasRecord('/index.php?view=beitraege',null);
+    foreach(['seiten','galerie','beitraege'] as $old){
+        [, $headers]=previewRequest($base.'index.php?view='.$old);
+        previewExpect(!str_contains($headers,'Location:'),'Private/unresolved explicit alias fell through to overview.');
+    }
+    foreach([['site_id'=>'foreign-site'],['views'=>['suche','suche']],['views'=>['suche','admin']],['views'=>['suche','https://evil.invalid']]] as $change){
+        file_put_contents($viewRegistry,json_encode(array_replace($viewData,$change),JSON_THROW_ON_ERROR));
+        [, $headers]=previewRequest($base.'index.php?view=suche');
+        previewExpect(!str_contains($headers,'Location:'),'Invalid/foreign view registry enabled.');
+    }
+    file_put_contents($viewRegistry,json_encode($viewData,JSON_THROW_ON_ERROR));
+    if(PHP_OS_FAMILY!=='Windows'){chmod($viewRegistry,0644);[, $headers]=previewRequest($base.'index.php?view=suche');previewExpect(!str_contains($headers,'Location:'),'Unprotected view registry accepted.');chmod($viewRegistry,0600);}
     $report = splitAuditPublicLinks();
     previewExpect($report['complete'] && $report['broken'] > 0, 'Invalid stored aliases must be reported, not crash link audit.');
     $db = null;
