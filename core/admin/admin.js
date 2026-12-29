@@ -567,7 +567,9 @@
           } else {
             uploading = false;
             status.textContent = 'Alle Dateien gespeichert. Der Medienkatalog wird aktualisiert …';
-            window.location.assign(endpoint);
+            const uploadedId = request.getResponseHeader?.('X-CMS-Upload-Media-Id') ?? '';
+            window.location.assign(files.length === 1 && /^[a-f0-9]{32}$/.test(uploadedId)
+              ? endpoint + '?selected=' + uploadedId + '&tab=edit' : endpoint);
           }
         });
         request.addEventListener('error', () => fail('Verbindung unterbrochen.'));
@@ -1514,7 +1516,7 @@
           selectTab(tabs[nextIndex], true);
         });
       });
-      selectTab(tabs[0]);
+      selectTab(tabs.find((tab) => tab.dataset.mediaTabButton === tabSet.dataset.mediaInitialTab) ?? tabs[0]);
     });
     const dialogTitle = catalogDialog.querySelector('[data-media-dialog-title]');
     const dialogContent = catalogDialog.querySelector('[data-media-dialog-content]');

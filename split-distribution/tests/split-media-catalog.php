@@ -254,7 +254,7 @@ try {
     $db = null;
     $contentDb = new PDO('sqlite:' . $root . '/private/state/content.sqlite');
     $contentDb->exec('PRAGMA user_version=5');
-    $contentDb->exec('CREATE TABLE media_assets (site_id TEXT, media_id TEXT, status TEXT, deleted INTEGER, deleted_at TEXT, rights_status TEXT, alt_text TEXT, title TEXT, creator TEXT, license TEXT, storage_key TEXT, media_type TEXT, mime_type TEXT, checksum TEXT, created_at TEXT, metadata_json TEXT)');
+    $contentDb->exec('CREATE TABLE media_assets (site_id TEXT, media_id TEXT, status TEXT, deleted INTEGER, deleted_at TEXT, rights_status TEXT, alt_text TEXT, title TEXT, creator TEXT, license TEXT, storage_key TEXT, media_type TEXT, mime_type TEXT, checksum TEXT, created_at TEXT, metadata_json TEXT, source_url TEXT)');
     $contentDb->exec('CREATE TABLE media_files (site_id TEXT, file_id TEXT, media_id TEXT, variant_key TEXT, storage_key TEXT, mime_type TEXT, byte_size INTEGER, checksum TEXT)');
     $contentDb->exec('CREATE TABLE media_asset_sources (site_id TEXT, media_id TEXT, source_system TEXT, legacy_id TEXT, source_path TEXT)');
     $contentDb->exec('CREATE TABLE media_asset_versions (site_id TEXT, media_version_id TEXT, media_id TEXT, version_no INTEGER, snapshot_json TEXT)');
