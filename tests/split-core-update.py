@@ -261,3 +261,176 @@ with tempfile.TemporaryDirectory(prefix="split-core-update-test-") as temp:
     assert not theme_dir.exists() and not (dir_site/"core/app/new-branch").exists()
     assert shared_dir.is_dir() and (dir_site/"core/app/unmanaged-empty").is_dir()
     print("Directory rollback: exact managed package closure, interrupted recovery, repeated update, unknown content protected and no private data change passed.")
+
+
+    # Operator compatibility is opt-in and based on the exact immutable old
+    # neutral source, never a permissive text comparison or an adapter rewrite.
+    import contextlib
+    import io
+    import shutil
+    import sys
+    from unittest.mock import patch
+
+    cr_repo = tmp / "crlf-source"; cr_repo.mkdir(); git(cr_repo, "init", "-q")
+    cr_site = tmp / "crlf-site"; cr_site.mkdir()
+    cr_files = dict(files)
+    cr_files["core/app/crlf-unchanged.php"] = "<?php\n// Maß – unveränderte UTF-8-Quelle\n".encode("utf-8")
+    cr_files["split-distribution/public/assets/theme-fixture-preview.png"] = b"\x89PNG\nfixture\n"
+    for path, data in cr_files.items():
+        write(cr_repo/path,data);write(cr_site/path.removeprefix("split-distribution/"),data)
+    cr_old = commit(cr_repo,"Pinned canonical old UTF-8 source")
+    write(cr_site/update.MANIFEST,json.dumps({**pin,"coreSourceCommit":cr_old}).encode())
+    controls = {"core/.htaccess":b"# synthetic host protection\r\n",
+                "core/deployment-access-probe.txt":b"synthetic host probe\r\n"}
+    for path, data in controls.items():write(cr_site/path,data)
+    locked_art = b'<svg xmlns="http://www.w3.org/2000/svg"><title>Fixture</title></svg>\n'
+    write(cr_site/"public/assets/locked.svg",locked_art)
+    write(cr_site/update.ADAPTERS,json.dumps({"schema":1,"adapters":[{
+        "path":"public/assets/locked.svg","kind":"site-artwork","reason":"Site-owned artwork protected",
+        "blob":update.blob_digest(locked_art)}]}).encode())
+    write(cr_site/"content-data/site-config/theme-settings.json",b'{"theme":"fixture"}')
+    write(cr_site/"private/config/fixture.txt",b"synthetic private data only")
+    for name in ("cms.sqlite","content.sqlite"):
+        write(cr_site/"private/state"/name,(site/"private/state"/name).read_bytes())
+    raw_sources = {
+        "core/app/split-runtime.php":cr_files["core/app/split-runtime.php"].replace(b"\n",b"\r\n"),
+        "core/app/crlf-unchanged.php":cr_files["core/app/crlf-unchanged.php"].replace(b"\n",b"\r\n",1),
+    }
+    for path,data in raw_sources.items():write(cr_site/path,data)
+    write(cr_repo/"core/app/split-runtime.php",b"<?php\n// new canonical program\n")
+    for path,data in {
+        "core/themes/theme-builder/manifest.json":b'{"id":"theme-builder","schema":2,"config_schema":{}}',
+        "core/themes/theme-builder/theme.css":b"/* synthetic theme */\n",
+        "core/themes/theme-builder/release.json":b'{"version":"1.0.0"}',
+    }.items():write(cr_repo/path,data)
+    cr_new = commit(cr_repo,"Updated program and new theme")
+    options = {"allow_crlf":True,"preserve_host_controls":list(controls)}
+    fixed_protected = {p:hashlib.sha256((cr_site/p).read_bytes()).hexdigest() for p in
+        (*controls,update.ADAPTERS,"public/assets/locked.svg","content-data/site-config/theme-settings.json",
+         "private/config/fixture.txt","private/state/cms.sqlite","private/state/content.sqlite")}
+    refused(lambda:update.plans(cr_site,cr_repo,cr_new),"Default strict plan accepted unknown controls and CRLF")
+    refused(lambda:update.plans(cr_site,cr_repo,cr_new,preserve_host_controls=list(controls)),"Unapproved CRLF accepted")
+    refused(lambda:update.plans(cr_site,cr_repo,cr_new,allow_crlf=True),"Host controls implicitly whitelisted")
+    refused(lambda:update.plans(cr_site,cr_repo,cr_new,allow_crlf=True,preserve_host_controls=["core/.htaccess"]),"Omitted host control accepted")
+    refused(lambda:update.plans(cr_site,cr_repo,cr_new,allow_crlf=True,preserve_host_controls=[*controls,"core/arbitrary.txt"]),"Arbitrary host wildcard accepted")
+    refused(lambda:update.plans(cr_site,cr_repo,cr_new,allow_crlf=True,preserve_host_controls=[*controls,"core/.htaccess"]),"Duplicate host control accepted")
+    (cr_site/"core/deployment-access-probe.txt").unlink()
+    refused(lambda:update.plans(cr_site,cr_repo,cr_new,**options),"Explicit missing host control accepted")
+    write(cr_site/"core/deployment-access-probe.txt",controls["core/deployment-access-probe.txt"])
+    write(cr_site/"core/unknown.php",b"<?php\r\n// unknown")
+    refused(lambda:update.plans(cr_site,cr_repo,cr_new,**options),"Unlisted CRLF file accepted")
+    (cr_site/"core/unknown.php").unlink()
+    write(cr_site/"public/assets/locked.svg",locked_art.replace(b"\n",b"\r\n"))
+    refused(lambda:update.plans(cr_site,cr_repo,cr_new,**options),"CRLF site adapter exception accepted")
+    write(cr_site/"public/assets/locked.svg",locked_art)
+    raster="public/assets/theme-fixture-preview.png"
+    write(cr_site/raster,cr_files["split-distribution/"+raster].replace(b"\n",b"\r\n"))
+    refused(lambda:update.plans(cr_site,cr_repo,cr_new,**options),"Binary program normalization accepted")
+    write(cr_site/raster,cr_files["split-distribution/"+raster])
+    changed="core/app/split-runtime.php"
+    for invalid in (b"<?php\r\n// semantic edit\r\n",raw_sources[changed]+b"\r",
+                    raw_sources[changed]+b"\x00",raw_sources[changed]+b"\xff"):
+        write(cr_site/changed,invalid)
+        refused(lambda:update.plans(cr_site,cr_repo,cr_new,**options),"Invalid or semantic CRLF exception accepted")
+    write(cr_site/changed,raw_sources[changed])
+    assert update.manual_target(cr_repo,cr_new,None)==cr_new
+    assert update.manual_target(cr_repo,cr_new,cr_old)==cr_old
+    assert update.manual_target(cr_repo,cr_new,cr_new)==cr_new
+    refused(lambda:update.manual_target(cr_repo,cr_new,"abcd"),"Nonexact manual target accepted")
+    refused(lambda:update.manual_target(cr_repo,cr_new,"f"*40),"Unknown manual target accepted")
+    refused(lambda:update.manual_target(cr_repo,cr_old,cr_new),"Target outside verified Main ancestry accepted")
+    # Real CLI check of an older exact target using a disposable synthetic
+    # source in place of its network fetch. All usual planning gates still run.
+    def fake_fetch_public(destination):
+        shutil.copytree(cr_repo,destination)
+        return cr_new
+    cli_result=io.StringIO()
+    with patch.object(update,"fetch_public",side_effect=fake_fetch_public),patch.object(sys,"argv",[
+         "split-core-update.py","check",str(cr_site),"--allow-crlf-normalization","--target-commit",cr_old,
+         "--preserve-host-control","core/.htaccess","--preserve-host-control","core/deployment-access-probe.txt"]),contextlib.redirect_stdout(cli_result):
+        assert update.main()==0
+    cli_plan=json.loads(cli_result.getvalue())
+    assert cli_plan["target_commit"]==cr_old and cli_plan["changes"]==sorted(raw_sources)
+    assert cli_plan["crlf_normalized_paths"]==sorted(raw_sources) and cli_plan["preserved_host_controls"]==sorted(controls)
+    for action,flag in (("activate",["--allow-crlf-normalization"]),("rollback",["--target-commit",cr_old]),
+                        ("verify-stage",["--preserve-host-control","core/.htaccess"])):
+        cli_result=io.StringIO()
+        with patch.object(sys,"argv",["split-core-update.py",action,str(cr_site),*flag]),contextlib.redirect_stdout(cli_result):
+            assert update.main()==2 and json.loads(cli_result.getvalue())["status"]=="blocked"
+    # Same exact target can normalize only the raw deviations; pin remains exact.
+    same_bundle=tmp/"crlf-same-target"
+    same_plan=update.write_bundle(cr_site,cr_repo,cr_old,same_bundle,**options)
+    assert same_plan["changes"]==sorted(raw_sources)
+    assert update.activate(cr_site,same_bundle,same_plan["fingerprint"])=="applied"
+    for path in raw_sources:assert (cr_site/path).read_bytes()==cr_files[path]
+    no_change_bundle=tmp/"crlf-no-change"
+    no_change=update.write_bundle(cr_site,cr_repo,cr_old,no_change_bundle,**options)
+    assert no_change["changes"]==[] and no_change["crlf_normalizations"]=={}
+    write(cr_site/"core/.htaccess",b"changed control even without program delta")
+    refused(lambda:update.activate(cr_site,no_change_bundle,no_change["fingerprint"]),"No-op reported current despite host-control drift")
+    write(cr_site/"core/.htaccess",controls["core/.htaccess"])
+    assert update.activate(cr_site,no_change_bundle,no_change["fingerprint"])=="already-current"
+    assert update.activate(cr_site,same_bundle,same_plan["fingerprint"],rollback=True)=="rolled-back"
+    for path,raw in raw_sources.items():assert (cr_site/path).read_bytes()==raw
+    # Race while staging: a semantically equal change to LF is still raw-byte
+    # drift. A failed stage is never published.
+    real_verify_stage=update.verify_staged
+    def race_verify_stage(*args):
+        write(cr_site/changed,cr_files[changed])
+        return real_verify_stage(*args)
+    with patch.object(update,"verify_staged",side_effect=race_verify_stage):
+        refused(lambda:update.write_bundle(cr_site,cr_repo,cr_new,tmp/"crlf-raced",**options),"Concurrent raw drift accepted during staging")
+    assert not (tmp/"crlf-raced").exists()
+    write(cr_site/changed,raw_sources[changed])
+    cr_bundle=tmp/"crlf-bundle"
+    cr_plan=update.write_bundle(cr_site,cr_repo,cr_new,cr_bundle,**options)
+    assert set(cr_plan["crlf_normalizations"])==set(raw_sources)
+    assert set(cr_plan["host_controls"])==set(controls)
+    assert set(raw_sources)<=set(cr_plan["changes"])
+    assert "core/app/crlf-unchanged.php" in cr_plan["changes"] # target Git blob unchanged
+    for path,raw in raw_sources.items():
+        assert (cr_bundle/"before"/path).read_bytes()==raw
+        assert cr_plan["before"][path]["sha256"]==hashlib.sha256(raw).hexdigest()
+        assert cr_plan["crlf_normalizations"][path]["git_blob"]==update.blob_digest(cr_files[path])
+    for path in controls:
+        assert not (cr_bundle/"before"/path).exists() and not (cr_bundle/"after"/path).exists()
+    assert update.verify_staged(cr_site,cr_bundle,cr_plan["fingerprint"])==cr_plan
+    # A changed normalized old proof fails independent bundle verification even
+    # if someone supplies a recomputed plan fingerprint.
+    plan_file=cr_bundle/"plan.json";original_plan=plan_file.read_bytes()
+    falsified=json.loads(original_plan)
+    falsified["crlf_normalizations"][changed]["git_blob"]="0"*40
+    falsified["fingerprint"]=update.digest(update.canonical({k:v for k,v in falsified.items() if k!="fingerprint"}))
+    write(plan_file,update.canonical(falsified)+b"\n")
+    refused(lambda:update.verify_bundle(cr_bundle,falsified["fingerprint"]),"False normalized Git proof accepted")
+    write(plan_file,original_plan)
+    # A fresh drift after staging must also refuse verification and activation.
+    write(cr_site/changed,cr_files[changed])
+    refused(lambda:update.verify_staged(cr_site,cr_bundle,cr_plan["fingerprint"]),"Raw line-ending drift after stage accepted")
+    refused(lambda:update.activate(cr_site,cr_bundle,cr_plan["fingerprint"]),"Raw line-ending drift overwritten")
+    assert not (cr_bundle/"activation.json").exists()
+    write(cr_site/changed,raw_sources[changed])
+    write(cr_site/"core/.htaccess",b"changed synthetic host control")
+    refused(lambda:update.verify_staged(cr_site,cr_bundle,cr_plan["fingerprint"]),"Host-control drift passed preflight")
+    refused(lambda:update.activate(cr_site,cr_bundle,cr_plan["fingerprint"]),"Host-control drift accepted at activation")
+    assert (cr_site/"core/.htaccess").read_bytes()==b"changed synthetic host control"
+    write(cr_site/"core/.htaccess",controls["core/.htaccess"])
+    assert update.activate(cr_site,cr_bundle,cr_plan["fingerprint"])=="applied"
+    assert (cr_site/changed).read_bytes()==b"<?php\n// new canonical program\n"
+    assert (cr_site/"core/app/crlf-unchanged.php").read_bytes()==cr_files["core/app/crlf-unchanged.php"]
+    assert (cr_site/"core/themes/theme-builder").is_dir()
+    assert json.loads((cr_site/update.MANIFEST).read_bytes())["coreSourceCommit"]==cr_new
+    for path,sha in fixed_protected.items():assert hashlib.sha256((cr_site/path).read_bytes()).hexdigest()==sha
+    write(cr_site/"core/deployment-access-probe.txt",b"changed host probe")
+    refused(lambda:update.activate(cr_site,cr_bundle,cr_plan["fingerprint"],rollback=True),"Host control drift ignored during rollback")
+    assert (cr_site/"core/deployment-access-probe.txt").read_bytes()==b"changed host probe"
+    write(cr_site/"core/deployment-access-probe.txt",controls["core/deployment-access-probe.txt"])
+    assert update.activate(cr_site,cr_bundle,cr_plan["fingerprint"],rollback=True)=="rolled-back"
+    assert not (cr_site/"core/themes/theme-builder").exists()
+    for path,raw in raw_sources.items():assert (cr_site/path).read_bytes()==raw
+    for path,sha in fixed_protected.items():assert hashlib.sha256((cr_site/path).read_bytes()).hexdigest()==sha
+    # The explicit flags do not bypass the ordinary schema compatibility gate.
+    write(cr_repo/"core/database/schema/content-v5.sql",b"-- incompatible schema\n")
+    cr_bad_schema=commit(cr_repo,"Schema change")
+    refused(lambda:update.plans(cr_site,cr_repo,cr_bad_schema,**options),"Schema gate relaxed by manual compatibility")
+    print("Explicit CRLF operator mode: strict default, canonical Git proof, exact raw rollback, unchanged target normalization, host control scope/drift and exact manual target passed.")
