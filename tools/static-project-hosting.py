@@ -128,6 +128,7 @@ def inspect_and_copy(source: Path, dest: Path | None = None):
             require(len(archive.infolist()) <= MAX_FILES * 2, 'Too many ZIP entries')
             names = set()
             for item in archive.infolist():
+                require(item.orig_filename == item.filename, 'Noncanonical ZIP entry name')
                 name = item.filename.rstrip('/') if item.is_dir() else item.filename
                 safe_path(name)
                 require(name.casefold() not in names, 'Duplicate ZIP entry')

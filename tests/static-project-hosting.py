@@ -75,8 +75,11 @@ class StaticHosting(unittest.TestCase):
             package = self.root / f'bad{index}.zip'
             with zipfile.ZipFile(package, 'w') as z:
                 z.writestr('index.html', 'ok')
-                z.writestr(name, 'bad')
-            with self.assertRaises(ValueError):
+                z.writestr(name.replace('\\', '/'), 'bad')
+            if '\\' in name:
+                # Preserve raw ZIP name bytes; Python normalizes host separators on Windows.
+                package.write_bytes(package.read_bytes().replace(name.replace('\\', '/').encode(), name.encode()))
+            with self.subTest(name=name), self.assertRaises(ValueError):
                 h.inspect(package)
         self.assertFalse((self.root / 'outside.html').exists())
 
