@@ -24,7 +24,7 @@ try {
     $db=splitResearchDatabase(false);$note=splitResearchRead($db,$site['site_id'],$id);
     splitAdminHtmlStart($site,'Private Recherche',$user);
     echo '<header class="cms-content-header"><div><h1>'.h($content['title']).'</h1><p>Private Recherche</p></div></header>'
-        .'<nav class="cms-tabs cms-page-tabs" aria-label="Inhaltseditor"><a href="admin.php?bearbeiten='.rawurlencode($id).'#editor">Fassung</a><a href="'.h($url).'" aria-current="page">Recherche</a></nav>'
+        .'<nav class="cms-tabs cms-page-tabs" aria-label="Inhaltseditor"><a href="admin-content.php">Inhalte</a><a href="admin.php?bearbeiten='.rawurlencode($id).'#editor">Fassung</a><a href="'.h($url).'" aria-current="page">Recherche</a></nav>'
         .'<p>Nur Redaktion. Diese Inhalte werden getrennt von Veröffentlichungen, Suche und öffentlicher API gespeichert. Änderungen erzeugen eine neue private Fassung. Links werden nicht automatisch abgerufen.</p>';
     if($error!=='')echo '<p role="alert">'.h($error).' Deine Eingaben stehen unten als Kopie zum Sichern; die aktuelle Fassung wurde nicht überschrieben.</p>';
     elseif(($_GET['saved']??null)==='1')echo '<p role="status">Recherche gespeichert.</p>';

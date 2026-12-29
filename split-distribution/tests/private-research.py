@@ -41,6 +41,7 @@ with tempfile.TemporaryDirectory(prefix='cms-project-fixture-') as work:
         else:raise AssertionError('fixture server unavailable')
         code,page,headers=http('/admin.php?bearbeiten='+article,session='project-fixture-admin')
         require(code==200 and 'tab=recherche' in page,'content-specific research tab missing')
+        require('href="admin-content.php" aria-current="page"' in page and 'href="admin.php" aria-current="page"' not in page,'single content navigation not active in editor')
         code,page,headers=http(route,session='project-fixture-editor')
         require(code==200 and 'Research fixture' in page and 'Private Recherche' in page and 'no-store' in headers.get('Cache-Control',''),'editor research tab unavailable')
         fields={'csrf':'b'*64,'revision':'0','notes':marker+' <script>unsafe()</script>','links':'https://example.org/source\njavascript:alert(1)','questions':'Check dates'}

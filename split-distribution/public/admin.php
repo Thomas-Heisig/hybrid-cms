@@ -653,8 +653,8 @@ try {
         $pluginWarning = 'Die Plugin-Konfiguration ist fehlerhaft; bitte die Pluginverwaltung prüfen.';
     }
     splitSecurityHeaders(true);
-    splitHtmlStart($site, 'Editor & Fassungen', true);
-    echo '<header class="editor-page-header"><div><h1>Editor &amp; Fassungen</h1>'
+    splitHtmlStart($site, 'Inhalte · Editor & Fassungen', true);
+    echo '<header class="editor-page-header"><div><h1>Inhalte · Editor &amp; Fassungen</h1>'
         . '<p>Inhalte, Fassungen und ihre Bearbeitungsstände verwalten.</p></div>'
         . '<a class="cms-secondary-action" href="admin-content.php">Zur Inhaltsliste</a></header>'
         . '<section class="editor-overview" aria-label="Editorübersicht">'
