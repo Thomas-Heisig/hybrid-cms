@@ -26,7 +26,7 @@ require_once dirname(__DIR__) . '/core/app/split-page-metrics.php';
 
 try {
     $site = splitSiteInstance();
-    $plugins = splitActivePlugins();
+    $plugins = splitActivePlugins(PHP_SAPI !== 'cli');
     $script = $_SERVER['SCRIPT_NAME'] ?? '';
     $mount = is_string($script) && preg_match('~\A/(?:[A-Za-z0-9_.-]+/)*index\.php\z~D', $script) === 1
         && preg_match('~(?:^|/)\.{1,2}(?:/|$)~', $script) !== 1

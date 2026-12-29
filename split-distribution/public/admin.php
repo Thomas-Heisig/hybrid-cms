@@ -646,7 +646,7 @@ try {
     $mergeReviews = $mergeReviewQuery->fetchAll();
     $pluginWarning = '';
     try {
-        $pluginLinks = splitPluginAdminLinks(splitActivePlugins());
+        $pluginLinks = splitPluginAdminLinks(splitActivePlugins(true));
     } catch (SplitRuntimeException | JsonException $exception) {
         error_log('Plugin navigation unavailable: ' . $exception->getMessage());
         $pluginLinks = [];
