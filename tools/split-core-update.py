@@ -493,9 +493,32 @@ def unchanged_or_partial(site, plan):
         require(sha in allowed, "Abweichung außerhalb des Plans: " + path)
 
 
+def prune_obsolete_program_dirs(site, plan, side):
+    # A removed package must not leave an empty directory behind. Some runtime
+    # scanners (notably the Theme catalog) require every directory to contain a
+    # complete package. Only consider ancestor directories of exact managed
+    # paths removed by this plan; keep every parent of a destination file or
+    # registered site adapter, as well as the top-level program directories.
+    retained = set(plan[side]) | set(plan["adapters"])
+    required = {parent for path in retained for parent in PurePosixPath(path).parents}
+    candidates = {
+        parent
+        for path in plan["changes"] if path not in plan[side] and path not in MANIFESTS
+        for parent in PurePosixPath(path).parents
+        if len(parent.parts) > 1 and parent.parts[0] in ("core", "public", "tools")
+    }
+    for relative in sorted(candidates - required, key=lambda p: (-len(p.parts), p.as_posix())):
+        directory = safe(site, relative.as_posix())
+        if directory.exists():
+            require(directory.is_dir(), "Programmverzeichnis ist kein reguläres Verzeichnis: " + relative.as_posix())
+            # No recursive deletion, even if an unclassified directory appears
+            # during the update. A nonempty obsolete directory blocks completion,
+            # preserving all its contents for inspection and a resumed rollback.
+            directory.rmdir()
+
+
 def write_side(site, bundle, plan, side):
-    # Neutral files first, exact distribution manifest next, authoritative release pin last.
-    for path in sorted(plan["changes"], key=lambda p: (2 if p == MANIFEST else 1 if p == PROGRAM_MANIFEST else 0, p)):
+    def write_path(path):
         record = plan[side].get(path)
         current = safe(site, path)
         if record is None:
@@ -504,6 +527,16 @@ def write_side(site, bundle, plan, side):
             data = regular_bytes(bundle / side, path)
             require(data is not None and digest(data) == record["sha256"], "Datei hat sich seit der Prüfung verändert.")
             atomic_write(current, data, 0o755 if record["mode"] == "100755" else 0o644)
+
+    # Neutral files and obsolete directory closure first; exact distribution
+    # manifest next, authoritative release pin last. An interrupted or blocked
+    # directory cleanup must not claim the destination release was installed.
+    for path in sorted(p for p in plan["changes"] if p not in MANIFESTS):
+        write_path(path)
+    prune_obsolete_program_dirs(site, plan, side)
+    for path in (PROGRAM_MANIFEST, MANIFEST):
+        if path in plan["changes"]:
+            write_path(path)
 
 
 def activate(site, bundle, expected, rollback=False):
