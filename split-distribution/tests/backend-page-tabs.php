@@ -450,16 +450,16 @@ try {
     checkNodes(html($body), '//details[summary="Wiederherstellung prüfen" and not(@open)]', 1,
         'Wiederherstellungsanleitung eingeklappt');
     checkNodes(html($body), '//main//form', 0, 'Sicherungsanleitung ohne Schreibaktion');
-    // All five functions retain their original routes and one accessible diagnosis navigation.
-    $diagnosisRoutes = ['admin-site-check.php','admin-link-audit.php','admin-performance.php','admin-background-jobs.php','admin-backup.php'];
+    // All six functions retain their original routes and one accessible diagnosis navigation.
+    $diagnosisRoutes = ['admin-site-check.php','admin-link-audit.php','admin-inventory.php','admin-performance.php','admin-background-jobs.php','admin-backup.php'];
     foreach ($diagnosisRoutes as $route) {
         [$diagnosisBody, $diagnosisHeaders] = request($base . $route);
         check(str_contains($diagnosisHeaders[0], '200'), 'Diagnoseseite fehlt: ' . $route);
         $diagnosisXPath = html($diagnosisBody);
-        checkNodes($diagnosisXPath, '//nav[@aria-label="Website-Diagnose"]/a', 5, 'Fünf Diagnosewege: ' . $route);
+        checkNodes($diagnosisXPath, '//nav[@aria-label="Website-Diagnose"]/a', 6, 'Sechs Diagnosewege: ' . $route);
         checkNodes($diagnosisXPath, '//nav[@aria-label="Website-Diagnose"]/a[@href="' . $route . '" and @aria-current="page"]', 1, 'Aktives Diagnoseregister: ' . $route);
         checkNodes($diagnosisXPath, '//nav[contains(@class,"cms-sidebar-nav")]//a[span="Website-Diagnose"]', 1, 'Ein Menüeintrag Diagnose');
-        checkNodes($diagnosisXPath, '//nav[contains(@class,"cms-sidebar-nav")]//a[@href="admin-link-audit.php" or @href="admin-performance.php" or @href="admin-background-jobs.php"]', 0, 'Keine doppelten Diagnose-Menüeinträge');
+        checkNodes($diagnosisXPath, '//nav[contains(@class,"cms-sidebar-nav")]//a[@href="admin-link-audit.php" or @href="admin-performance.php" or @href="admin-background-jobs.php" or @href="admin-inventory.php"]', 0, 'Keine doppelten Diagnose-Menüeinträge');
         [, $guestHeaders] = request($base . $route, null, '');
         check(!str_contains($guestHeaders[0], '200'), 'Diagnoseseite ohne Anmeldung zugänglich');
     }

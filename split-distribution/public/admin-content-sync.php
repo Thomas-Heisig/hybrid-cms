@@ -85,7 +85,7 @@ try{
     splitAdminHtmlStart($site,'Inhaltsabgleich',$user);
     echo '<h1>Gezielter Inhaltsabgleich</h1><p>Zwischen zwei Installationen derselben Website abgleichen, ohne Datenbanken zu kopieren. '
         .'Weder private Recherche, Mail, Konten, Zugangsdaten, Rechteinformationen, Medienbestände noch Programmdateien werden übertragen. '
-        .'Jede Übernahme erfordert eine prüfbare Ausgangsfassung und eine ausdrückliche Bestätigung.</p>';
+        .'Jede Übernahme erfordert eine prüfbare Ausgangsfassung und eine ausdrückliche Bestätigung. <a href="admin-inventory.php">Zuerst Bestände vergleichen</a>.</p>';
     if($error!=='')echo '<p role="alert">'.h($error).'</p>';
     if(is_array($result)){
         echo '<p role="status">'.h((string)$result['count']).' Weiterleitungszuordnungen übernommen. Importadressen blieben unverändert. '

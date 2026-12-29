@@ -80,7 +80,7 @@ function splitAdminNavigation(array $user): string
             }
             $isMailPage = $href === 'admin-mail-inbox.php' && in_array($script, ['admin-mail-inbox.php','admin-mail.php','admin-mail-compose.php','admin-mail-settings.php','admin-rights.php'], true);
             $isContentPage = $href === 'admin-content.php' && in_array($script, ['admin.php','admin-content.php','admin-content-trash.php','admin-content-action.php','admin-content-bulk.php','admin-editor-saves.php'], true);
-            $isDiagnosisPage = $href === 'admin-site-check.php' && in_array($script, ['admin-link-audit.php','admin-site-check.php','admin-performance.php','admin-background-jobs.php'], true);
+            $isDiagnosisPage = $href === 'admin-site-check.php' && in_array($script, ['admin-link-audit.php','admin-site-check.php','admin-performance.php','admin-background-jobs.php','admin-inventory.php'], true);
             $current = $script === $href || $isMailPage || $isContentPage || $isDiagnosisPage ? ' aria-current="page"' : '';
             $groupCurrent = $groupCurrent || $current !== '';
             $links .= '<li><a href="' . h($href) . '"' . $current . '>'
@@ -115,6 +115,7 @@ function splitWebsiteDiagnosisTabs(string $active): void
     $tabs = [
         'website' => ['Öffentliche Website', 'admin-site-check.php'],
         'links' => ['Linkprüfung', 'admin-link-audit.php'],
+        'inventory' => ['Bestandsvergleich', 'admin-inventory.php'],
         'host' => ['Hosting und Release', 'admin-performance.php'],
         'jobs' => ['Hintergrundprüfungen', 'admin-background-jobs.php'],
         'backup' => ['Sicherung und Wiederherstellung', 'admin-backup.php'],
