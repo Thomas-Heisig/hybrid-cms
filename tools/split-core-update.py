@@ -30,6 +30,7 @@ ADAPTERS = "content-data/site-config/core-adapters.json"
 # Manual compatibility only, limited to neutral UTF-8 source/configuration types.
 CRLF_TEXT_SUFFIXES = frozenset({".php", ".json", ".sql", ".css", ".js"})
 HOST_CONTROL_PATHS = frozenset({"core/.htaccess", "core/deployment-access-probe.txt"})
+PUBLIC_HOST_POLICY = "public/.htaccess"
 
 
 def require(condition, message):
@@ -419,7 +420,30 @@ def preserve_crlf_sources(site, repo, before_tree, old_files):
     return normalizations, raw_overrides
 
 
-def plans(site, repo, target, *, allow_crlf=False, preserve_host_controls=()):
+def preserve_public_host_policy(site, repo, before_tree, after_tree, old_files, new_files, expected_hash):
+    """Keep the operator-verified host policy without ever staging or normalizing it."""
+    if expected_hash is None:
+        return None
+    require(isinstance(expected_hash, str) and HASH.fullmatch(expected_hash),
+            "Eine bestätigte SHA-256 der vorhandenen öffentlichen Hostrichtlinie ist erforderlich.")
+    path = PUBLIC_HOST_POLICY
+    old, new = before_tree.get(path), after_tree.get(path)
+    require(old is not None and old == new,
+            "Die gepinnte öffentliche .htaccess änderte sich; die Hostrichtlinie muss getrennt geprüft werden.")
+    canonical = old_files[path]
+    require(canonical == new_files[path] and canonical == info(object_bytes(repo, old), old["mode"]),
+            "Neutrale .htaccess stimmt nicht mit dem bestätigten Git-Blob überein.")
+    raw = regular_bytes(site, path, 65536)
+    require(raw is not None and len(raw) > 0 and digest(raw) == expected_hash,
+            "Öffentliche Hostrichtlinie fehlt oder ihr bestätigter Rohhash weicht ab.")
+    raw_info = info(raw, old["mode"])
+    require(raw_info != canonical, "Die vorhandene .htaccess ist bereits neutral; bitte den strikten Standardpfad verwenden.")
+    old_files[path] = raw_info
+    new_files[path] = raw_info
+    return {"canonical": canonical, "git_blob": old["oid"], "raw": raw_info}
+
+
+def plans(site, repo, target, *, allow_crlf=False, preserve_host_controls=(), preserve_public_policy=None):
     site = root_path(site)
     pin_bytes, pin = read_pin(site)
     old = pin["coreSourceCommit"]
@@ -467,6 +491,9 @@ def plans(site, repo, target, *, allow_crlf=False, preserve_host_controls=()):
             "Geschützte Hostkontrolle kollidiert mit einem verifizierten Programm- oder Adapterpfad.")
     protected = {**adapters, **controls}
     require(not set(new_files) & set(protected), "Neuer Core-Pfad kollidiert mit Standortadapter oder Hostkontrolle.")
+    # The program manifest continues to attest canonical upstream bytes.  The
+    # separately confirmed raw host policy is the unchanged on-disk exception.
+    public_policy = preserve_public_host_policy(site, repo, before_tree, after_tree, old_files, new_files, preserve_public_policy)
     normalizations = {}
     if allow_crlf:
         normalizations, raw_overrides = preserve_crlf_sources(site, repo, before_tree, old_files)
@@ -481,6 +508,8 @@ def plans(site, repo, target, *, allow_crlf=False, preserve_host_controls=()):
         plan["crlf_normalizations"] = normalizations
     if controls:
         plan["host_controls"] = controls
+    if public_policy is not None:
+        plan["public_host_policy"] = public_policy
     plan["fingerprint"] = digest(canonical(plan))
     return plan, before_tree, after_tree, before_metadata, after_metadata
 
@@ -498,9 +527,9 @@ def atomic_write(path, data, mode=0o644):
         if temp.exists(): temp.unlink()
 
 
-def write_bundle(site, repo, target, out, *, allow_crlf=False, preserve_host_controls=()):
+def write_bundle(site, repo, target, out, *, allow_crlf=False, preserve_host_controls=(), preserve_public_policy=None):
     plan, old_tree, new_tree, old_metadata, new_metadata = plans(
-        site, repo, target, allow_crlf=allow_crlf, preserve_host_controls=preserve_host_controls)
+        site, repo, target, allow_crlf=allow_crlf, preserve_host_controls=preserve_host_controls, preserve_public_policy=preserve_public_policy)
     require(not out.exists() and not linked(out) and out.parent.is_dir() and not linked(out.parent), "Staging-Ziel muss neu sein.")
     out = out.absolute(); require(out.resolve() == out and not out.is_relative_to(site), "Staging muss außerhalb der Installation liegen.")
     require(int(subprocess.check_output(["php", "-n", "-r", "echo PHP_VERSION_ID;"], timeout=30).decode().strip()) >= 80300, "PHP 8.3 oder neuer ist für die Staging-Prüfung erforderlich.")
@@ -522,7 +551,7 @@ def write_bundle(site, repo, target, out, *, allow_crlf=False, preserve_host_con
                 if side == "after" and path.endswith(".php"):
                     subprocess.run(["php", "-n", "-l", str(safe(stage / side, path))], check=True, stdout=subprocess.DEVNULL, timeout=30)
         atomic_write(stage / "plan.json", canonical(plan) + b"\n", 0o600)
-        if allow_crlf or preserve_host_controls:
+        if allow_crlf or preserve_host_controls or preserve_public_policy is not None:
             verify_staged(site, stage, plan["fingerprint"])
         else:
             verify_bundle(stage, plan["fingerprint"])
@@ -561,6 +590,29 @@ def verify_bundle(bundle, expected):
     require(isinstance(normalizations, dict)
             and all(crlf_source_path(path) and path in before and path in plan["changes"] for path in normalizations),
             "Unzulässige CRLF-Ausnahme im Plan.")
+    if "public_host_policy" in plan:
+        policy = plan["public_host_policy"]
+        path = PUBLIC_HOST_POLICY
+        require(isinstance(policy, dict) and set(policy) == {"canonical", "git_blob", "raw"}
+                and isinstance(policy["git_blob"], str) and SHA.fullmatch(policy["git_blob"])
+                and isinstance(policy["canonical"], dict) and set(policy["canonical"]) == {"sha256", "bytes", "mode"}
+                and isinstance(policy["canonical"]["sha256"], str) and HASH.fullmatch(policy["canonical"]["sha256"])
+                and type(policy["canonical"]["bytes"]) is int and 0 <= policy["canonical"]["bytes"] <= MAX_FILE
+                and policy["canonical"]["mode"] in ("100644", "100755")
+                and isinstance(policy["raw"], dict) and set(policy["raw"]) == {"sha256", "bytes", "mode"}
+                and isinstance(policy["raw"]["sha256"], str) and HASH.fullmatch(policy["raw"]["sha256"])
+                and type(policy["raw"]["bytes"]) is int and 0 < policy["raw"]["bytes"] <= 65536
+                and policy["raw"]["mode"] == policy["canonical"]["mode"] and policy["raw"] != policy["canonical"]
+                and before.get(path) == after.get(path) == policy["raw"]
+                and path not in plan["changes"] and path not in normalizations,
+                "Ungültiger Nachweis für die unveränderte öffentliche Hostrichtlinie.")
+        if PROGRAM_MANIFEST in plan["changes"]:
+            raw_manifest = regular_bytes(root_path(safe(bundle, "after")), PROGRAM_MANIFEST)
+            document = json.loads(raw_manifest) if raw_manifest is not None else None
+            require(isinstance(document, dict) and document.get("source_commit") == plan["target_commit"]
+                    and isinstance(document.get("files"), dict) and document["files"].get(path) == {
+                        "sha256": policy["canonical"]["sha256"], "bytes": policy["canonical"]["bytes"]},
+                    "Programmanifest darf eine abweichende Hostrichtlinie nicht als neutralen Core attestieren.")
     for side in ("before", "after"):
         side_root = root_path(safe(bundle, side))
         expected_paths = {path for path in plan[side] if path in plan["changes"]}
@@ -684,7 +736,7 @@ def activate(site, bundle, expected, rollback=False):
     plan = verify_bundle(bundle, expected)
     require(plan["site_root"] == str(site) and not bundle.is_relative_to(site), "Plan ist für eine andere Installation bestimmt.")
     if not plan["changes"]:
-        if "crlf_normalizations" in plan or "host_controls" in plan:
+        if "crlf_normalizations" in plan or "host_controls" in plan or "public_host_policy" in plan:
             db_compatibility(site)
             verify_site(site, plan["before"], plan_protected_records(site, plan), plan["after"])
         return "already-current"
@@ -734,12 +786,14 @@ def main():
                         help="Nur check/stage: exakter älterer Commit innerhalb des verifizierten öffentlichen Main-Verlaufs.")
     parser.add_argument("--preserve-host-control", action="append", default=[], choices=sorted(HOST_CONTROL_PATHS),
                         help="Nur check/stage: eine der zwei fest definierten Hostkontrollen unverändert schützen.")
+    parser.add_argument("--preserve-public-host-policy", metavar="SHA256",
+                        help="Nur check/stage: exakt bestätigte abweichende public/.htaccess unverändert lassen, ausschließlich bei unverändertem Git-Blob.")
     parser.add_argument("--confirm-stopped", action="store_true", help="Betreiber bestätigt: Website, Worker und Dateischreibzugriffe sind vollständig gestoppt.")
     args = parser.parse_args()
     try:
         site = root_path(args.site)
         require(args.action in ("check", "stage") or
-                (not args.allow_crlf_normalization and args.target_commit is None and not args.preserve_host_control),
+                (not args.allow_crlf_normalization and args.target_commit is None and not args.preserve_host_control and args.preserve_public_host_policy is None),
                 "CRLF-Ausnahme, manueller Core-Zielcommit und Hostkontrollen sind nur bei check/stage zulässig.")
         if args.action == "verify-stage":
             require(args.bundle is not None and args.expected_plan is not None, "Bundle und bestätigter Fingerprint erforderlich.")
@@ -754,7 +808,8 @@ def main():
         with tempfile.TemporaryDirectory(prefix="hybrid-verified-core-") as temp:
             repo = Path(temp) / "source.git"
             target = manual_target(repo, fetch_public(repo), args.target_commit)
-            options = {"allow_crlf": args.allow_crlf_normalization, "preserve_host_controls": args.preserve_host_control}
+            options = {"allow_crlf": args.allow_crlf_normalization, "preserve_host_controls": args.preserve_host_control,
+                       "preserve_public_policy": args.preserve_public_host_policy}
             plan = (write_bundle(site, repo, target, args.bundle, **options)
                     if args.action == "stage" and args.bundle is not None else plans(site, repo, target, **options)[0])
             require(args.action != "stage" or args.bundle is not None, "Staging-Ziel fehlt.")
@@ -764,6 +819,8 @@ def main():
             result["crlf_normalized_paths"] = sorted(plan["crlf_normalizations"])
         if "host_controls" in plan:
             result["preserved_host_controls"] = sorted(plan["host_controls"])
+        if "public_host_policy" in plan:
+            result["preserved_public_host_policy"] = {"path": PUBLIC_HOST_POLICY, "sha256": plan["public_host_policy"]["raw"]["sha256"]}
         print(json.dumps(result, ensure_ascii=False))
         return 0
     except (ValueError, OSError, subprocess.SubprocessError, sqlite3.Error) as error:

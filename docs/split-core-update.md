@@ -205,3 +205,26 @@ der Aktivierung muss der Betreiber den tatsächlichen Web-/PHP-Betrieb separat
 abnehmen. Für eine gemeinsame atomare Umschaltung eines laufenden dynamischen
 Webroots wäre ein hostseitiger, getesteter Wartungsdienst nötig; hier bleibt
 bewusst der bisherige gestoppte, rücksetzbare Updatepfad erhalten.
+
+### Vorhandene öffentliche Hostrichtlinie separat unverändert halten
+
+Für bereits manuell geschützte Staging-Instanzen kann eine geprüfte
+`public/.htaccess` absichtlich vom neutralen Programm abweichen. Nach
+separater Betreiberprüfung und Sicherung kann `check`/`stage` die Option
+`--preserve-public-host-policy <bestätigter-64-stelliger-SHA-256>` erhalten.
+Nur dieser exakt benannte Pfad wird akzeptiert, und nur wenn der neutrale
+Git-Blob für `public/.htaccess` vom bisherigen Pin zum ausgewählten Ziel
+**bytegleich** ist. Abweichende oder fehlende Rohbytes, ein falscher Hash,
+Änderungen in der neutralen Richtlinie oder weitere unbekannte Dateien
+blockieren weiterhin. Die normale automatische Prüfung bleibt strikt.
+
+Die Richtlinie bleibt in allen Phasen auf dem Host: Sie wird weder in das
+Bundle übernommen noch überschrieben, normalisiert oder gelöscht. Die
+kanonische Programmbescheinigung enthält weiterhin den neutralen Git-Blob,
+nicht die lokale Richtlinie. `verify-stage`, Aktivierung und Rücknahme
+verlangen stets den gespeicherten Rohhash, auch bei unverändertem Ziel.
+Hostrichtlinien außerhalb des Core/Webroot-Programmbaums bleiben separat zu
+sichern und zu prüfen. Vor Wiederfreigabe sind Sperre, Login, öffentliche
+Routen und privater Verzeichnisschutz am tatsächlichen Host zu verifizieren.
+Diese ausdrückliche Ausnahme ersetzt weder Sicherheitsprüfung noch Wartung
+und ist **keine** automatische Freigabe einer Website.
