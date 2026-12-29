@@ -89,13 +89,16 @@ try {
     splitAdminHtmlStart($site, 'MCP-Zugang', $user);
     echo '<h1>MCP-Zugang</h1><p>Begrenzter, widerrufbarer Zugang zur Redaktion und Betriebsprüfung. '
         . 'Kein Administrator-, Datei- oder Datenbankzugang.</p><p>Endpunkt: <code>mcp.php</code> (HTTPS, JSON-RPC).</p>'
-        . '<p><a href="admin-mcp-oauth.php">OAuth-Verbindungen für ChatGPT</a></p>';
+        . '<section><h2>OAuth-Verbindungen</h2><p>Mehrere Clients getrennt einrichten, Freigaben prüfen, Rechte reduzieren oder widerrufen. Neue oder erweiterte Rechte erfordern eine erneute ausdrückliche Autorisierung.</p><p><a href="admin-mcp-oauth.php">OAuth-Verbindungen verwalten</a></p></section><h2>Separater statischer API-Schlüssel</h2><p>Dieser ältere Zugangsweg unterstützt genau einen Schlüssel pro Installation. Für mehrere unabhängige Zugänge OAuth verwenden.</p>';
     if (!$pathConfigured) {
         echo '<p role="status">Nicht aktiviert. Der Hosting-Betreiber muss zuerst einen privaten, '
             . 'außerhalb der Instanz liegenden Speicher für <code>CMS_MCP_GRANT_FILE</code> konfigurieren.</p>';
     } else {
-        echo '<p>Status: ' . ($grant === null ? 'Kein Zugang eingerichtet' : ($grant['expires'] <= time()
-            ? 'Abgelaufen' : 'Schlüssel eingerichtet bis ' . h(gmdate('Y-m-d H:i', $grant['expires'])) . ' UTC'))
+        $version = $grant !== null ? cmsMcpEditorPasswordVersion($site['site_id'], $grant['actor']) : null;
+        $valid = $grant !== null && $grant['site_id'] === $site['site_id'] && $grant['expires'] > time()
+            && $version !== null && hash_equals($grant['password_version'], $version);
+        echo '<p role="status">Status: ' . ($grant === null ? '✗ Kein Zugang eingerichtet' : ($grant['expires'] <= time()
+            ? '✗ Abgelaufen' : ($valid ? '✓ Aktiv bis ' . h(gmdate('Y-m-d H:i', $grant['expires'])) . ' UTC' : '! Gesperrt – Redaktionskonto oder Passwort geändert')))
             . '</p>';
         if ($grant !== null) {
             echo '<p>Berechtigungen: ' . h(implode(', ', $grant['scopes'])) . '</p>';

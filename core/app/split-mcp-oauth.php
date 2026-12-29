@@ -601,3 +601,40 @@ function cmsMcpOAuthRevokeAdmin(array $config, string $admin, string $grantId): 
         error_log('MCP OAuth revocation completion audit failed: ' . get_class($error));
     }
 }
+
+/** Narrow an existing consent immediately; adding rights requires a new OAuth consent. */
+function cmsMcpOAuthRestrictAdmin(array $config, string $admin, string $grantId, array $scopes): void
+{
+    $site = splitSiteInstance()['site_id'];
+    $cms = splitCmsDatabase();
+    splitAssertAdminActor($cms, $site, $admin);
+    cmsMcpValidateScopes($scopes);
+    if (preg_match('/\A[a-f0-9]{32}\z/D', $grantId) !== 1) {
+        throw new InvalidArgumentException('Invalid grant ID.');
+    }
+    $db = cmsMcpOAuthDatabase($config);
+    $db->exec('BEGIN IMMEDIATE');
+    try {
+        $query = $db->prepare('SELECT * FROM oauth_grants WHERE grant_id=? AND site_id=?');
+        $query->execute([$grantId, $site]);
+        $grant = $query->fetch();
+        if (!is_array($grant) || !cmsMcpOAuthGrantValid($config, $grant)
+            || array_diff($scopes, cmsMcpOAuthStoredScopes($grant['scope_json'])) !== []) {
+            throw new InvalidArgumentException('OAuth scope expansion requires renewed consent.');
+        }
+        splitRecordAudit($cms, $site, $admin, 'mcp.oauth_restrict_requested', 'mcp_oauth_grant', $grantId,
+            ['scopes' => $scopes], gmdate('Y-m-d\TH:i:s\Z'));
+        $query = $db->prepare('UPDATE oauth_grants SET scope_json=? WHERE grant_id=? AND site_id=? AND revoked IS NULL');
+        $query->execute([json_encode($scopes, JSON_THROW_ON_ERROR), $grantId, $site]);
+        $db->exec('COMMIT');
+    } catch (Throwable $error) {
+        $db->exec('ROLLBACK');
+        throw $error;
+    }
+    try {
+        splitRecordAudit($cms, $site, $admin, 'mcp.oauth_restricted', 'mcp_oauth_grant', $grantId,
+            ['scopes' => $scopes], gmdate('Y-m-d\TH:i:s\Z'));
+    } catch (Throwable $error) {
+        error_log('MCP OAuth restriction completion audit failed: ' . get_class($error));
+    }
+}
