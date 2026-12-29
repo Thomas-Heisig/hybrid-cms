@@ -294,11 +294,17 @@ try {
             $fileIndex = $_GET['file'] ?? null;
             $thumbnail = $_GET['thumbnail'] ?? null;
             $download = $_GET['download'] ?? null;
+            $originalMetadata = $_GET['metadata'] ?? null;
+            if ($originalMetadata !== null && !in_array($user['role_key'], ['admin', 'editor'], true)) {
+                http_response_code(403); exit;
+            }
             if (!is_string($mediaId) || preg_match('/\A[a-f0-9]{32}\z/D', $mediaId) !== 1
                 || !is_string($fileIndex) || (preg_match('/\A(?:0|[1-9][0-9]?)\z/D', $fileIndex) !== 1
                     && !($fileIndex === 'cover' && $thumbnail === '1' && $download === null))
                 || ($thumbnail !== null && $thumbnail !== '1') || ($download !== null && $download !== '1')
-                || ($thumbnail !== null && $download !== null)) {
+                || ($thumbnail !== null && $download !== null)
+                || ($originalMetadata !== null && ($originalMetadata !== '1' || $thumbnail !== null || $download !== null
+                    || array_diff(array_keys($_GET), ['asset', 'file', 'metadata']) !== []))) {
                 throw new InvalidArgumentException('Mediendatei nicht gefunden.');
             }
             $asset = splitMediaAssetByKey(splitRuntimeRoot(), $site, $mediaId);
@@ -336,6 +342,68 @@ try {
             // use or modify the session again, so concurrent thumbnail loads need not wait for GD.
             if (session_status() === PHP_SESSION_ACTIVE && !session_write_close()) {
                 throw new SplitRuntimeException('Die Redaktionssitzung konnte nicht geschlossen werden.');
+            }
+            if ($originalMetadata === '1') {
+                if ($contentDatabase === null || !is_array($record ?? null) || ($record['status'] ?? null) !== 'active') {
+                    throw new InvalidArgumentException('Mediendatei nicht gefunden.');
+                }
+                $file = $asset['files'][(int) $fileIndex] ?? null;
+                if (!is_array($file) || !in_array($file['mime_type'], ['image/jpeg','image/png','image/webp','image/gif'], true)
+                    || $file['byte_size'] < 1 || $file['byte_size'] > SPLIT_MEDIA_PREVIEW_LIMIT) {
+                    throw new InvalidArgumentException('Mediendatei nicht gefunden.');
+                }
+                require_once dirname(__DIR__) . '/core/app/split-image-metadata.php';
+                $technical = splitOriginalImageMetadata(splitReadVerifiedMediaFile(splitRuntimeRoot(), $file), $file['mime_type']);
+                header('Cache-Control: no-store, private, max-age=0');
+                header('Referrer-Policy: no-referrer');
+                header('X-Robots-Tag: noindex, nofollow');
+                header('Content-Type: text/html; charset=UTF-8');
+                echo '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+                    . '<title>Private Aufnahmedaten</title><link rel="stylesheet" href="admin-assets.php?file=css"></head><body><main>'
+                    . '<h1>Private Aufnahmedaten</h1><p>' . h(basename($file['path'])) . '</p>'
+                    . '<p>Die verifizierte Originaldatei bleibt unverändert einschließlich eingebetteter EXIF-, IPTC- und XMP-Daten. '
+                    . 'Diese Ansicht liest ausgewählte Angaben nur für die Redaktion aus; sie ändert keine Datei, Rechteprüfung oder öffentliche Fassung.</p>'
+                    . '<p><a href="' . h('admin-media.php?' . http_build_query(['selected'=>$mediaId])) . '">Zurück zum Medium</a> · '
+                    . '<a href="' . h('admin-media.php?' . http_build_query(['asset'=>$mediaId,'file'=>$fileIndex,'download'=>'1'])) . '">Original unverändert herunterladen</a></p>';
+                $sourceEdit = splitImageEditProvenance($asset);
+                if ($sourceEdit !== null) {
+                    echo '<p>Diese Datei ist eine digitale Bearbeitung. Die eingebetteten Aufnahmedaten des verknüpften Originals bleiben erhalten: <a href="'
+                        . h('admin-media.php?' . http_build_query(['selected'=>$sourceEdit['source_media_id']]))
+                        . '">Quellmedium öffnen</a>.</p>';
+                }
+                foreach (['technical'=>'Technische Daten','exif'=>'EXIF','iptc'=>'IPTC','xmp'=>'XMP'] as $name=>$label) {
+                    echo '<section><h2>' . h($label) . '</h2>';
+                    if ($technical[$name] === []) echo '<p>Keine auslesbaren Angaben.</p>';
+                    else {
+                        echo '<dl>';
+                        foreach ($technical[$name] as $field=>$value) {
+                            echo '<dt>' . h($field) . '</dt><dd>' . nl2br(h(is_array($value) ? implode("\n",$value) : $value)) . '</dd>';
+                        }
+                        echo '</dl>';
+                    }
+                    echo '</section>';
+                }
+                echo '<details><summary>Private GPS-Aufnahmekoordinaten prüfen</summary>'
+                    . '<p>Eine Kamera- bzw. Geräteposition ist keine verifizierte Objektposition. '
+                    . 'Diese Angaben bleiben privat. Nur nach Prüfung und ausdrücklicher Auswahl dürfen einzelne geeignete Angaben '
+                    . 'in einem Beitragsentwurf übernommen und über dessen reguläre Freigabe veröffentlicht werden.</p>';
+                if ($technical['gps'] === []) echo '<p>Keine gültigen GPS-Koordinaten auslesbar.</p>';
+                else {
+                    echo '<dl>';
+                    foreach ($technical['gps'] as $source=>$point) {
+                        echo '<dt>' . h($source) . '</dt><dd>Breitengrad: ' . h((string)$point['latitude'])
+                            . ' · Längengrad: ' . h((string)$point['longitude']) . '</dd>';
+                    }
+                    echo '</dl>';
+                }
+                echo '</details>';
+                if ($technical['warnings'] !== []) {
+                    echo '<section><h2>Hinweise</h2><ul>';
+                    foreach (array_unique($technical['warnings']) as $warning) echo '<li>' . h($warning) . '</li>';
+                    echo '</ul></section>';
+                }
+                echo '</main></body></html>';
+                exit;
             }
             if ($download === '1') {
                 $file = $asset['files'][(int) $fileIndex] ?? null;
@@ -930,6 +998,11 @@ try {
                         echo '<a href="' . h($fileUrl) . '" target="_blank" rel="noopener">Vorschau öffnen</a> · ';
                     }
                     echo '<a href="' . h($downloadUrl) . '">Original herunterladen</a>';
+                    if (in_array($user['role_key'], ['admin','editor'], true) && ($mediaRecord['status'] ?? null) === 'active'
+                        && in_array($file['mime_type'], ['image/jpeg','image/png','image/webp','image/gif'], true)) {
+                        echo ' · <a href="' . h('admin-media.php?' . http_build_query(['asset'=>$asset['asset_key'], 'file'=>$index, 'metadata'=>'1']))
+                            . '">Private Aufnahmedaten prüfen</a>';
+                    }
                     if ($canReview && ($mediaRecord['status'] ?? null) === 'active'
                         && splitEditableImageMime($file['mime_type']) && $imageEdit === null) {
                         echo ' · <a href="' . h('admin-image-edit.php?' . http_build_query(['media_id'=>$asset['asset_key'], 'file'=>$index]))

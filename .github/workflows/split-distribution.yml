@@ -22,7 +22,7 @@ jobs:
       - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a
         with:
           php-version: '8.3'
-          extensions: pdo_sqlite, sqlite3, mbstring, gd, dom, zip, fileinfo, curl
+          extensions: pdo_sqlite, sqlite3, mbstring, gd, dom, zip, fileinfo, curl, exif
           coverage: none
       - name: Build isolated split instance
         run: python3 tools/build-split-distribution.py "$RUNNER_TEMP/split-instance" --include-tests
@@ -64,6 +64,8 @@ jobs:
           php tests/media-catalog.php
           php tests/import-media-catalog.php
           php tests/split-media-catalog.php
+          php tests/split-image-metadata.php
+          php -d disable_functions=exif_read_data,iptcparse tests/split-image-metadata.php
           php tests/media-capacity.php
           python3 tests/native-media-provenance.py
           php tests/split-mail.php

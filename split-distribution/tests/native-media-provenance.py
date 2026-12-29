@@ -2,7 +2,7 @@
 """Native upload metadata, rights boundary, source/public preview and recovery."""
 from pathlib import Path
 from html.parser import HTMLParser
-import contextlib,hashlib,http.client,json,os,secrets,socket,sqlite3,subprocess,tempfile,time,urllib.parse
+import contextlib,hashlib,http.client,json,os,secrets,socket,sqlite3,subprocess,tempfile,time,urllib.parse,struct,zlib
 ROOT=Path(__file__).resolve().parents[1]
 SECRET=secrets.token_hex(24)
 SITE='native-fixture'
@@ -86,6 +86,9 @@ with tempfile.TemporaryDirectory(prefix='native-metadata-') as name:
         con.execute('INSERT INTO cms_users(site_id,user_id,login_name,display_name,password_hash,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)',
             (SITE,'editor','editor','Synthetic editor',password_hash,'active',now,now))
         con.execute("INSERT INTO cms_user_roles(site_id,user_id,role_key,granted_at) VALUES(?,?, 'editor',?)",(SITE,'editor',now))
+        con.execute('INSERT INTO cms_users(site_id,user_id,login_name,display_name,password_hash,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)',
+            (SITE,'reviewer','reviewer','Synthetic reviewer',password_hash,'active',now,now))
+        con.execute("INSERT INTO cms_user_roles(site_id,user_id,role_key,granted_at) VALUES(?,?, 'reviewer',?)",(SITE,'reviewer',now))
     with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
     server_log=root/'server.log'
     with server_log.open('wb') as out:
@@ -103,6 +106,11 @@ with tempfile.TemporaryDirectory(prefix='native-metadata-') as name:
             status,_,body=admin.req('/admin-media.php');assert status==200
             csrf=Forms(body.decode()).csrf()
             png=subprocess.check_output(['php','-r','$im=imagecreatetruecolor(8,8);imagepng($im);'])
+            # Synthetic XMP retained in the upload original only.
+            xmp=b'<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:exif="http://ns.adobe.com/exif/1.0/" exif:GPSLatitude="12,34N" exif:GPSLongitude="56,7E"><dc:title>PRIVATE-XMP-FIXTURE &lt;script&gt;</dc:title></rdf:Description></rdf:RDF></x:xmpmeta>'
+            packet=b'XML:com.adobe.xmp\0\0\0\0\0'+xmp;kind=b'iTXt'
+            chunk=struct.pack('>I',len(packet))+kind+packet+struct.pack('>I',zlib.crc32(kind+packet))
+            png=png[:33]+chunk+png[33:]
             boundary='----fixture'+secrets.token_hex(10)
             def field(k,v):return f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
             payload=field('csrf',csrf)+field('action','upload')+f'--{boundary}\r\nContent-Disposition: form-data; name="image"; filename="synthetic.png"\r\nContent-Type: image/png\r\n\r\n'.encode()+png+f'\r\n--{boundary}--\r\n'.encode()
@@ -116,8 +124,22 @@ with tempfile.TemporaryDirectory(prefix='native-metadata-') as name:
             original=original_path.read_bytes();manifest=original_path.parent/'asset.json';original_manifest=manifest.read_bytes()
             review=root/'content-data/content/cms/media-metadata'/f'{mid}.json'
             assert state(root,mid)['rights_status']=='unverified' and not review.exists()
+            initial_metadata_state=state(root,mid)
+            inspect=f'/admin-media.php?asset={mid}&file=0&metadata=1'
+            assert visitor.req(inspect)[0]==303
+            status,headers,inspected=admin.req(inspect)
+            assert status==200 and 'no-store' in headers['cache-control'] and 'noindex' in headers['x-robots-tag']
+            assert b'PRIVATE-XMP-FIXTURE &lt;script&gt;' in inspected and b'12.5666667' in inspected and b'<script>' not in inspected
+            private_editor=Browser(port);private_editor.login('editor')
+            assert private_editor.req(inspect)[0]==200
+            reviewer=Browser(port);reviewer.login('reviewer')
+            assert reviewer.req(inspect)[0]==403
+            assert admin.req(inspect+'&download=1')[0]==404
+            assert admin.req('/admin-media.php?asset='+('f'*32)+'&file=0&metadata=1')[0]==404
+            assert admin.req(f'/admin-media.php?asset={mid}&file=0&download=1')[2]==original
+            assert state(root,mid)==initial_metadata_state and original_path.read_bytes()==original and manifest.read_bytes()==original_manifest and not review.exists()
             status,_,body=admin.req(f'/admin-media.php?selected={mid}&tab=edit')
-            assert status==200 and b'data-media-initial-tab="edit"' in body and b'Gespeicherte Quellenangabe' in body
+            assert status==200 and b'data-media-initial-tab="edit"' in body and b'Gespeicherte Quellenangabe' in body and b'Private Aufnahmedaten' in body
             form=Forms(body.decode()).action('metadata')
             assert set(form)=={'csrf','action','media_id','expected_revision','title','alt_text','creator','license','source_url','description'}
             data={**form,'title':TITLE,'alt_text':ALT,'creator':CREATOR,'license':LICENSE,'source_url':SOURCE,'description':DESCRIPTION}
@@ -191,8 +213,9 @@ with tempfile.TemporaryDirectory(prefix='native-metadata-') as name:
             csrf=Forms(body.decode()).csrf()
             assert admin.req('/admin-media.php','POST',{'csrf':csrf,'action':'rights','media_id':mid,'expected_status':'unverified','rights_status':'approved'})[0]==303
             assert state(root,mid)['rights_status']=='approved'
-            assert visitor.req(url)[0]==200
+            status,_,public_image=visitor.req(url);assert status==200 and b'PRIVATE-XMP-FIXTURE' not in public_image and public_image!=original
             status,_,public=visitor.req(detail)
+            assert b'PRIVATE-XMP-FIXTURE' not in public and b'12.5666667' not in public
             assert status==200 and SOURCE.encode() in public and LICENSE.encode() in public and CREATOR.encode() in public \
                 and 'Synthetischer Quarz. Testklassifikation Mineralsilikat.'.encode() in public
             assert original_path.read_bytes()==original and manifest.read_bytes()==original_manifest and snapshot(root)==published
