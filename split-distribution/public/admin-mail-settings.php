@@ -43,9 +43,15 @@ try {
     if(($_GET['saved']??null)==='1')$notice='Einstellungen gespeichert. Neue Verbindungen bitte prüfen; das Passwort wird nicht angezeigt.';
     if(($_GET['verified']??null)==='1')$notice='Zustelltest als tatsächlich geprüft gespeichert. Der Versand ist freigegeben.';
     $imapReady=false;$smtpReady=false;$testStatus=null;
-    if($incoming!==null){try{$imapReady=splitIncomingPassword($root,$incoming)!==null;}catch(Throwable){}}
-    if($outgoing!==null){try{$smtpReady=($outgoing['transport']??'')==='php_mail'||splitMailSmtpPassword($root,$outgoing)!==null;
-        $testStatus=splitMailStatus(splitMailDatabase(false),splitMailTestKey($outgoing));}catch(Throwable){}}
+    $imapPasswordStatus='✗ Nicht hinterlegt';$smtpPasswordStatus='✗ Nicht hinterlegt';
+    if($incoming!==null){try{$imapReady=splitIncomingPassword($root,$incoming)!==null;
+        if($imapReady)$imapPasswordStatus='✓ Geschützt gespeichert';
+    }catch(Throwable){$imapPasswordStatus='! Gespeicherter Zugang nicht lesbar';}}
+    if($outgoing!==null){try{
+        if(($outgoing['transport']??'')==='php_mail'){$smtpReady=true;$smtpPasswordStatus='– Beim lokalen Maildienst nicht erforderlich';}
+        else{$smtpReady=splitMailSmtpPassword($root,$outgoing)!==null;if($smtpReady)$smtpPasswordStatus='✓ Geschützt gespeichert';}
+    }catch(Throwable){$smtpPasswordStatus='! Gespeicherter Zugang nicht lesbar';}
+        try{$testStatus=splitMailStatus(splitMailDatabase(false),splitMailTestKey($outgoing));}catch(Throwable){}}
     $csrf=h(csrfToken());
     $value=static fn(?array $data,string $key,string $fallback=''):string=>h(is_scalar($data[$key]??null)?(string)$data[$key]:$fallback);
     splitHtmlStart($site,'E-Mail · Einstellungen',true);splitMailAdminTabs('settings');
@@ -55,15 +61,15 @@ try {
     echo '<section><div class="cms-mail-settings-grid"><fieldset><legend>Posteingang (IMAP)</legend><p>'.($imapReady?'Passwort geschützt gespeichert.':'Kein passendes Passwort gespeichert.').'</p><form method="post"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="action" value="save_imap">'
         .'<label>IMAP-Server <input name="host" type="text" maxlength="253" required placeholder="imap.example.org" value="'.$value($incoming,'host').'"></label>'
         .'<label>Benutzername / Postfach <input name="username" type="text" maxlength="254" required autocomplete="username" value="'.$value($incoming,'username').'"></label>'
-        .'<p>Port 993 · IMAP über TLS · INBOX schreibgeschützt</p><label>Passwort / App-Passwort <input name="password" type="password" autocomplete="new-password" maxlength="1024"></label>'
-        .'<p><small>Leer lassen, um das bestehende Passwort für unveränderte Kontodaten zu behalten.</small></p><label><input type="checkbox" name="confirm" value="1" required> Eingegebenen Server und Zugangsdaten für dieses Postfach verwenden.</label><button>Posteingang speichern</button></form>'
+        .'<p>Port 993 · IMAP über TLS · INBOX schreibgeschützt</p><label>Passwort / App-Passwort <strong id="imap-password-status" role="status">'.h($imapPasswordStatus).'</strong><input name="password" type="password" autocomplete="new-password" maxlength="1024" aria-describedby="imap-password-status"></label>'
+        .'<p><small>Status gilt für die zuletzt gespeicherten Kontodaten. Leer lassen, um das bestehende Passwort für unveränderte Kontodaten zu behalten.</small></p><label><input type="checkbox" name="confirm" value="1" required> Eingegebenen Server und Zugangsdaten für dieses Postfach verwenden.</label><button>Posteingang speichern</button></form>'
         .'<form method="post"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="action" value="test_imap"><button'.($imapReady?'':' disabled').'>IMAP-Verbindung prüfen</button></form></fieldset>';
     $transport=$outgoing['transport']??'smtp';
     echo '<fieldset><legend>Postausgang (SMTP)</legend><p>'.($smtpReady?'Versandzugang vorhanden oder lokaler Maildienst ausgewählt.':'Versandpasswort noch nicht gespeichert.').'</p><form method="post"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="action" value="save_smtp">'
         .'<label>Versandweg <select name="transport"><option value="smtp"'.($transport==='smtp'?' selected':'').'>SMTP mit Anmeldung (TLS)</option><option value="php_mail"'.($transport==='php_mail'?' selected':'').'>Lokaler Maildienst (PHP mail)</option></select></label>'
         .'<label>SMTP-Server <input name="host" type="text" maxlength="253" placeholder="smtp.example.org" value="'.$value($outgoing,'host').'"></label><label>SMTP-Port / Verschlüsselung <select name="port"><option value="465"'.((int)($outgoing['port']??465)===465?' selected':'').'>465 · Direktes TLS</option><option value="587"'.((int)($outgoing['port']??465)===587?' selected':'').'>587 · STARTTLS zwingend</option></select></label>'
         .'<label>SMTP-Benutzername <input name="username" type="text" maxlength="254" autocomplete="username" value="'.$value($outgoing,'username',$incoming['username']??'').'"></label>'
-        .'<label>SMTP-Passwort / App-Passwort <input name="password" type="password" maxlength="1024" autocomplete="new-password"></label><small>Bei unveränderten Kontodaten leer lassen. Im lokalen Mailmodus werden SMTP-Felder nicht verwendet.</small>'
+        .'<label>SMTP-Passwort / App-Passwort <strong id="smtp-password-status" role="status">'.h($smtpPasswordStatus).'</strong><input name="password" type="password" maxlength="1024" autocomplete="new-password" aria-describedby="smtp-password-status"></label><small>Status gilt für die zuletzt gespeicherten Kontodaten. Bei unveränderten Kontodaten leer lassen. Im lokalen Mailmodus werden SMTP-Felder nicht verwendet.</small>'
         .'<label>Absenderadresse <input type="email" name="from" maxlength="254" required value="'.$value($outgoing,'from',$incoming['username']??'').'"></label>'
         .'<label>Testempfänger <input type="email" name="test_recipient" maxlength="254" required value="'.$value($outgoing,'test_recipient').'"></label>'
         .'<label><input type="checkbox" name="enabled" value="1"'.(($outgoing['enabled']??false)?' checked':'').'> Versand aktivieren</label>'
