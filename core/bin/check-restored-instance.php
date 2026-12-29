@@ -99,6 +99,7 @@ try {
         'media-organization.sqlite' => [1, 2],
         'content-trash.sqlite' => [1],
         'editor-autosave.sqlite' => [1],
+        'editorial-research.sqlite' => [1],
         'login-throttle.sqlite' => [1],
         'contact.sqlite' => [1],
         'workshop-inbox.sqlite' => [1],
