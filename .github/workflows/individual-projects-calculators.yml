@@ -1,0 +1,34 @@
+name: Individual projects and calculator templates
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  authoring:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite, sqlite3, mbstring, gd, dom, zip, fileinfo, curl
+          coverage: none
+      - name: Materialize isolated Split instance
+        run: python3 tools/build-split-distribution.py "$RUNNER_TEMP/authoring-test" --include-tests
+      - name: Test core calculator formulas, existing availability and individual authoring
+        working-directory: ${{ runner.temp }}/authoring-test
+        run: |
+          php -l core/app/split-calculators.php
+          php -l core/app/split-project-catalog.php
+          php -l public/admin-calculators.php
+          php -l public/admin-projects.php
+          php tests/calculator-presets.php
+          php tests/split-calculator-availability.php
+          php tests/audited-calculator-tools.php
+          python3 tests/project-catalog.py

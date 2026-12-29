@@ -157,22 +157,27 @@ function splitProjectPublicCatalogAvailable(): bool
     try { return splitProjectPublicCards(splitProjectRegistry(),splitProjectCatalogState()) !== []; }
     catch (Throwable) { return false; }
 }
-function splitProjectSaveMetadata(string $id, array $metadata, string $revision, array $admin): void
+function splitProjectSaveMetadata(string $id, array $metadata, string $revision, array $admin, bool $privateDraft = false, bool $newDraft = false): void
 {
     if (($admin['role_key'] ?? '') !== 'admin' || !preg_match('/\A[a-f0-9]{32}\z/D', $admin['user_id'] ?? '')) throw new InvalidArgumentException('Admin erforderlich.');
     splitAssertAdminActor(splitCmsDatabase(),splitSiteConfig()['site_id'],$admin['user_id']);
+    if (!splitProjectId($id) || ($newDraft && !$privateDraft) || ($privateDraft && ($metadata['listed'] ?? false)!==false)) throw new InvalidArgumentException('Ungültiger Projektentwurf.');
     $metadata=splitProjectMetadata($metadata);
     $path=splitProjectPrivatePath('state');
     $mask=umask(0077);
     try {
-        splitAtomicSiteConfigUpdate($path,'project-catalog',static function()use($id,$metadata,$revision):string {
+        splitAtomicSiteConfigUpdate($path,'project-catalog',static function()use($id,$metadata,$revision,$privateDraft,$newDraft):string {
             $registry=splitProjectRegistry();$state=splitProjectCatalogState();
-            if (!isset($registry[$id]) || !hash_equals(splitProjectCatalogRevision($registry,$state),$revision)) throw new InvalidArgumentException('Projektliste geändert. Bitte neu laden.');
+            if (!hash_equals(splitProjectCatalogRevision($registry,$state),$revision)) throw new InvalidArgumentException('Projektliste geändert. Bitte neu laden.');
+            if ($privateDraft) {
+                if (isset($registry[$id]) || ($newDraft ? isset($state['entries'][$id]) : !isset($state['entries'][$id]))) throw new InvalidArgumentException('Projektkennung bereits vergeben oder Entwurf nicht mehr vorhanden.');
+            } elseif (!isset($registry[$id])) throw new InvalidArgumentException('Projekt nicht freigegeben.');
+            if (!isset($state['entries'][$id]) && count($state['entries']) >= 128) throw new InvalidArgumentException('Projektkatalog voll.');
             if ($metadata['listed'] && ($registry[$id]['access'] !== 'public' || $registry[$id]['status'] !== 'verified')) throw new InvalidArgumentException('Nur ausdrücklich öffentliche, geprüfte Projekte dürfen gelistet werden.');
             $state['entries'][$id]=$metadata;
             return json_encode($state,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT)."\n";
-        },static function()use($id,$admin):void {
-            splitRecordAudit(splitCmsDatabase(),splitSiteConfig()['site_id'],$admin['user_id'],'project.catalog_edited','project',$id,[],gmdate('Y-m-d\TH:i:s\Z'));
+        },static function()use($id,$admin,$privateDraft,$newDraft):void {
+            splitRecordAudit(splitCmsDatabase(),splitSiteConfig()['site_id'],$admin['user_id'], $privateDraft ? ($newDraft ? 'project.draft_created' : 'project.draft_edited') : 'project.catalog_edited','project',$id,[],gmdate('Y-m-d\TH:i:s\Z'));
         });
     } finally { umask($mask); }
 }

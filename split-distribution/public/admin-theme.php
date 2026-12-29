@@ -79,10 +79,25 @@ try {
                 if ($id !== 'klar' || !is_string($revision) || ($_POST['acknowledge'] ?? null) !== '1') {
                     throw new InvalidArgumentException('Bitte die Übernahme der bisherigen Einstellungen bestätigen.');
                 }
-                $legacy = splitThemeSettings()['nordlicht'] ?? [];
+                $legacy = splitThemeLayeredOverrides($catalog['nordlicht'], splitThemeSettings()['nordlicht'] ?? []);
+                unset($legacy['child_template']);
                 $legacy = array_replace(['palette' => 'forest'], $legacy);
                 splitSaveThemeSettings('klar', $legacy, $revision, $user['user_id']);
-            } elseif (in_array($action, ['settings', 'settings-preview', 'reset'], true)) {
+            } elseif ($action === 'child-create') {
+                $revision = $_POST['revision'] ?? null;
+                $childRevision = $_POST['child_revision'] ?? null;
+                $childId = $_POST['child_id'] ?? null;
+                $childName = $_POST['child_name'] ?? null;
+                $childVersion = $_POST['child_version'] ?? null;
+                $layouts = $_POST['layouts'] ?? [];
+                if (!is_string($revision) || !is_string($childRevision) || !is_string($childId)
+                    || !is_string($childName) || !is_string($childVersion) || !is_array($layouts)) {
+                    throw new InvalidArgumentException('Ungültige Kindvorlage.');
+                }
+                splitSaveThemeChildTemplate($id, $childId, $childName, $childVersion, $layouts,
+                    $childRevision, $revision, $user['user_id']);
+                redirect('admin-theme.php?configure=' . rawurlencode($id) . '&saved=1#konfiguration');
+            } elseif (in_array($action, ['settings', 'settings-preview', 'reset', 'reset-overrides'], true)) {
                 $revision = $_POST['revision'] ?? null;
                 if (!is_string($revision) || !isset($catalog[$id])) {
                     throw new InvalidArgumentException('Ungültige Theme-Konfiguration.');
@@ -114,6 +129,12 @@ try {
                         } else {
                             unset($settings[$key]);
                         }
+                    }
+                }
+                if ($action === 'reset-overrides') {
+                    $storedProfile = splitThemeSettings()[$id]['child_template'] ?? SPLIT_THEME_CHILD_PARENT;
+                    if ($storedProfile !== SPLIT_THEME_CHILD_PARENT) {
+                        $settings = ['child_template' => $storedProfile];
                     }
                 }
                 splitSaveThemeSettings($id, $settings, $revision, $user['user_id']);
@@ -241,13 +262,14 @@ try {
         $theme = $catalog[$configure];
         $effective = splitThemeEffectiveSettings($configure);
         $overrides = $settings[$configure] ?? [];
+        $child = splitThemeChildForSettings($theme, $overrides);
         echo '<section class="theme-panel" id="konfiguration"><p class="theme-eyebrow">Konfiguration</p><h2>'
             . h($theme['name']) . ' konfigurieren</h2><p>Aktiviere einen Website-Override oder verwende den Theme-Default. '
             . 'Die Akzentfarbe sollte auf ausreichenden Kontrast geprüft werden.</p><form method="post" class="theme-config">'
             . '<input type="hidden" name="csrf" value="' . h(csrfToken()) . '"><input type="hidden" name="action" value="settings">'
             . '<input type="hidden" name="theme_id" value="' . h($configure) . '"><input type="hidden" name="revision" value="'
             . h(splitThemeSettingsRevision($settings)) . '">';
-        $groups = ['design' => ['Gestaltung', ['accent', 'background', 'font', 'width', 'header',
+        $groups = ['inheritance' => ['Vorlagenvererbung', ['child_template']], 'design' => ['Gestaltung', ['accent', 'background', 'font', 'width', 'header',
                 'header_position', 'navigation_alignment', 'navigation_style', 'footer_layout',
                 'box_style', 'image_style', 'section_spacing', 'animation', 'palette', 'heading_font']],
             'typography' => ['Typografie & Bedienelemente', ['secondary_accent', 'body_size', 'body_line_height', 'heading_scale', 'button_shape', 'link_style']],
@@ -310,6 +332,25 @@ try {
         foreach ($groups as $groupId => [$label, $keys]) {
             echo '<section id="theme-panel-' . h($groupId) . '" role="tabpanel" aria-labelledby="theme-tab-'
                 . h($groupId) . '" data-theme-panel><h3>' . h($label) . '</h3>';
+            if ($groupId === 'inheritance') {
+                echo '<p>Kindvorlagen erben das vollständige Layout der Basisvorlage. Nur gespeicherte '
+                    . 'Gestaltungs- und Layoutvorgaben überschreiben den Standard; individuelle Website- '
+                    . 'und Inhalts-Overrides haben weiterhin Vorrang.</p>';
+                if ($theme['child_templates_invalid']) {
+                    echo '<p role="alert">Der optionale Kindvorlagen-Katalog ist nicht gültig. '
+                        . 'Die Basisvorlage bleibt vollständig verfügbar; vorhandene Einstellungen bleiben erhalten.</p>';
+                } elseif ($child === null && ($overrides['child_template'] ?? SPLIT_THEME_CHILD_PARENT) !== SPLIT_THEME_CHILD_PARENT) {
+                    echo '<p role="alert">Die ausgewählte Kindvorlagen-Version fehlt. '
+                        . 'Die Basisvorlage wird bis zur Wiederherstellung verwendet.</p>';
+                }
+                if ($child !== null && $child['layouts'] !== []) {
+                    echo '<dl>';
+                    foreach ($child['layouts'] as $role => $layout) {
+                        echo '<dt>' . h(splitContentTypeLabel($role)) . '</dt><dd>' . h(SPLIT_CONTENT_LAYOUT_TYPES[$layout]) . '</dd>';
+                    }
+                    echo '</dl>';
+                }
+            }
             if ($groupId === 'design') {
                 if (isset($theme['config_schema']['palette'])) {
                     echo '<p>Die Farbvariante bestimmt die Grundfarben und Schrift. Individuelle Akzent-, Hintergrund- und Schrift-Overrides haben Vorrang. Nordlicht ist eine Farbvariante desselben Themes.</p>';
@@ -379,6 +420,9 @@ try {
                     . 'Ausgewählte Website-Dateien werden öffentlich ausgeliefert.</small>';
             } else {
                 echo '<select aria-label="' . h($field['label']) . '" name="values[' . h($key) . ']">';
+                if ($key === 'child_template' && !array_key_exists($value, $field['choices'])) {
+                    echo '<option selected value="' . h($value) . '">Nicht mehr verfügbar: ' . h($value) . '</option>';
+                }
                 foreach ($field['choices'] as $choice => $label) {
                     echo '<option value="' . h((string) $choice) . '"' . ((string) $choice === $value ? ' selected' : '') . '>'
                         . h($label) . '</option>';
@@ -389,13 +433,39 @@ try {
                 echo '<small>Default: ' . h($field['type'] === 'choice' ? $field['choices'][$field['default']] : $field['default'])
                     . '</small>';
             }
+            if ($key !== 'child_template' && $child !== null && array_key_exists($key, $child['defaults'])) {
+                echo '<small>Dieser Wert wird ohne Website-Override aus der gewählten Kindvorlage geerbt.</small>';
+            }
             echo '</fieldset>';
             }
             echo '</section>';
         }
         echo '<div class="theme-actions"><button class="theme-button">Einstellungen speichern</button>'
             . '<button class="theme-button theme-button--secondary" name="action" value="reset">Alle auf Default zurücksetzen</button>'
+            . ($child === null ? '' : '<button class="theme-button theme-button--secondary" name="action" value="reset-overrides">Nur Website-Overrides entfernen (Kindvorlage behalten)</button>')
             . '<a href="admin-theme.php">Schließen</a></div></form><script src="assets/theme-tabs.js" defer></script>';
+        if (!$theme['child_templates_invalid']) {
+            echo '<details><summary>Kindvorlage als neue Version anlegen</summary>'
+                . '<p>Die gespeicherten individuellen Einstellungen und geerbten Overrides werden übernommen. '
+                . 'Unveränderte Basiseinstellungen werden weiterhin geerbt. Die neue Version wird nicht automatisch aktiviert.</p>'
+                . '<form method="post"><input type="hidden" name="action" value="child-create">'
+                . '<input type="hidden" name="csrf" value="' . h(csrfToken()) . '"><input type="hidden" name="theme_id" value="' . h($configure) . '">'
+                . '<input type="hidden" name="revision" value="' . h(splitThemeSettingsRevision($settings)) . '">'
+                . '<input type="hidden" name="child_revision" value="' . h($theme['child_templates_revision']) . '">'
+                . '<label>Kennung <input name="child_id" required maxlength="63" pattern="[a-z][a-z0-9-]{0,62}"></label>'
+                . '<label>Name <input name="child_name" required maxlength="120"></label>'
+                . '<label>Version <input name="child_version" value="1.0.0" required maxlength="11" pattern="[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}"></label>'
+                . '<fieldset><legend>Optionale Darstellung nach Inhaltstyp (individuelle Inhalts-Layouts haben Vorrang)</legend>';
+            foreach (splitContentTypeLabels() as $role => $label) {
+                echo '<label>' . h($label) . ' <select name="layouts[' . h($role) . ']"><option value="">Basisvorlage</option>';
+                foreach (SPLIT_CONTENT_LAYOUT_TYPES as $layout => $layoutLabel) {
+                    echo '<option value="' . h($layout) . '"' . (($child['layouts'][$role] ?? null) === $layout ? ' selected' : '')
+                        . '>' . h($layoutLabel) . '</option>';
+                }
+                echo '</select></label>';
+            }
+            echo '</fieldset><button type="submit">Kindvorlagen-Version anlegen</button></form></details>';
+        }
         if ($configure === 'klar' && ($selected === 'nordlicht' || isset($settings['nordlicht']))) {
             echo '<details><summary>Bisherige Nordlicht-Einstellungen in Klar übernehmen</summary>'
                 . '<p>Die gespeicherten Nordlicht-Einstellungen bleiben unverändert. Nur nach Bestätigung ersetzt die Kopie die bisherigen Klar-Overrides. Das aktive Theme wird nicht gewechselt.</p>'

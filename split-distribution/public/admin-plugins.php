@@ -28,12 +28,14 @@ try {
         $id = $_POST['plugin_id'] ?? null;
         $action = $_POST['action'] ?? null;
         $revision = $_POST['revision'] ?? null;
-        if (!is_string($id) || !is_string($action) || !is_string($revision)) {
+        $targetVersion = $_POST['target_version'] ?? null;
+        if (!is_string($id) || !is_string($action) || !is_string($revision)
+            || ($targetVersion !== null && !is_string($targetVersion))) {
             http_response_code(400);
             exit('Ungültige Plugin-Aktion.');
         }
         try {
-            splitChangePluginState($id, $action, $revision, $user['user_id']);
+            splitChangePluginState($id, $action, $revision, $user['user_id'], $targetVersion);
             redirect('admin-plugins.php?saved=1#plugins-' . ($action === 'remove' ? 'verfuegbar' : 'installiert'));
         } catch (InvalidArgumentException $exception) {
             http_response_code(400);
@@ -43,8 +45,9 @@ try {
     $state = splitPluginState();
     $revision = splitPluginRevision($state);
     $catalog = splitPluginCatalog();
-    $entries = array_column($catalog['entries'], null, 'id');
-    $ids = array_unique(array_merge(array_keys($entries), array_keys($state)));
+    $versions = splitPluginVersions($catalog);
+    $graph = splitPluginGraph($state, $catalog);
+    $ids = array_unique(array_merge(array_keys($versions), array_keys($state)));
     sort($ids);
     $installedCount = count($state);
     $activeCount = 0;
@@ -53,9 +56,9 @@ try {
         if ($installed['enabled']) {
             $activeCount++;
         }
-        $entry = $entries[$id] ?? null;
-        if (is_array($entry)
-            && !hash_equals($installed['manifest_sha256'], \HybridCms\Plugins\manifestDigest($entry['manifest']))) {
+        $pinned = splitPluginPinnedEntry($versions, $installed);
+        $latest = splitCompatiblePluginVersions($versions[$id] ?? [])[0] ?? null;
+        if ($pinned === null || ($latest !== null && $pinned['version'] !== $latest['version'])) {
             $changedCount++;
         }
     }
@@ -76,7 +79,7 @@ try {
         . '<article><span>Installiert</span><strong>' . $installedCount . '</strong></article>'
         . '<article><span>Aktiv</span><strong>' . $activeCount . '</strong></article>'
         . '<article><span>Deaktiviert</span><strong>' . ($installedCount - $activeCount) . '</strong></article>'
-        . '<article><span>Updates nötig</span><strong>' . $changedCount . '</strong></article></section>';
+        . '<article><span>Updates verfügbar/nötig</span><strong>' . $changedCount . '</strong></article></section>';
     if ($error !== '') {
         echo '<div class="plugin-alert plugin-alert--error" role="alert">' . h($error) . '</div>';
     } elseif (($_GET['saved'] ?? null) === '1') {
@@ -89,12 +92,30 @@ try {
         }
         echo '</ul></section>';
     }
-    $button = static function (string $id, string $action, string $label) use ($revision): void {
+    if ($graph['issues'] !== []) {
+        echo '<section class="plugin-catalog-errors" role="alert"><h2>Aktive Modulabhängigkeiten</h2><ul>';
+        foreach ($graph['issues'] as $problem) {
+            echo '<li>' . h($problem) . '</li>';
+        }
+        echo '</ul></section>';
+    }
+    $button = static function (string $id, string $action, string $label, array $releases = []) use ($revision): void {
         echo '<form method="post" action="admin-plugins.php"><input type="hidden" name="csrf" value="' . h(csrfToken()) . '">'
             . '<input type="hidden" name="plugin_id" value="' . h($id) . '">'
             . '<input type="hidden" name="revision" value="' . h($revision) . '">'
-            . '<input type="hidden" name="action" value="' . h($action) . '">'
-            . '<button type="submit" class="'
+            . '<input type="hidden" name="action" value="' . h($action) . '">';
+        if ($releases !== []) {
+            if (count($releases) === 1) {
+                echo '<input type="hidden" name="target_version" value="' . h($releases[0]['version']) . '">';
+            } else {
+                echo '<label>Zielversion <select name="target_version">';
+                foreach ($releases as $release) {
+                    echo '<option value="' . h($release['version']) . '">' . h($release['version']) . '</option>';
+                }
+                echo '</select></label>';
+            }
+        }
+        echo '<button type="submit" class="'
             . ($action === 'remove' ? 'plugin-action plugin-action--danger'
                 : ($action === 'disable' ? 'plugin-action plugin-action--secondary' : 'plugin-action plugin-action--primary'))
             . '"' . ($action === 'remove' ? ' data-confirm="Plugin wirklich entfernen?"' : '')
@@ -124,10 +145,16 @@ try {
             if (isset($state[$id]) !== (bool) $showInstalled) {
                 continue;
             }
-            $entry = $entries[$id] ?? null;
+            $releases = $versions[$id] ?? [];
+            $latest = $releases[0] ?? null;
+            $compatibleReleases = splitCompatiblePluginVersions($releases);
+            $latestCompatible = $compatibleReleases[0] ?? null;
             $installed = $state[$id] ?? null;
-            $changed = $installed !== null && is_array($entry)
-                && !hash_equals($installed['manifest_sha256'], \HybridCms\Plugins\manifestDigest($entry['manifest']));
+            $pinned = $installed === null ? null : splitPluginPinnedEntry($versions, $installed);
+            $entry = $pinned ?? $latestCompatible ?? $latest;
+            $changed = $installed !== null && $pinned === null;
+            $alternativeReleases = array_values(array_filter($compatibleReleases, static fn(array $release): bool =>
+                $pinned === null || $release['version'] !== $pinned['version']));
             $haystack = mb_strtolower($id . ' ' . ($entry['name'] ?? '') . ' '
                 . ($entry['description'] ?? '') . ' ' . implode(' ', $entry['capabilities'] ?? []));
             if ($search !== '' && !str_contains($haystack, mb_strtolower($search))) {
@@ -139,6 +166,9 @@ try {
             if ($installed !== null) {
                 $status = $changed ? 'update' : ($installed['enabled'] ? 'aktiv' : 'deaktiviert');
                 $statusLabel = $changed ? 'Update nötig' : ($installed['enabled'] ? 'Aktiv' : 'Deaktiviert');
+                if (!$changed && $latestCompatible !== null && $pinned['version'] !== $latestCompatible['version']) {
+                    $statusLabel .= ' · Update verfügbar';
+                }
             }
             echo '<article class="plugin-card"><header><div class="plugin-card-title">'
                 . '<span class="plugin-monogram" aria-hidden="true">' . h(mb_strtoupper(mb_substr($entry['name'] ?? $id, 0, 1))) . '</span>'
@@ -146,22 +176,61 @@ try {
                 . '<span class="plugin-status plugin-status--' . h($status) . '">' . h($statusLabel) . '</span></header>';
             if (is_array($entry)) {
                 echo '<p class="plugin-description">' . h($entry['description']) . '</p>'
-                    . '<dl class="plugin-meta"><div><dt>Version</dt><dd>' . h($entry['version']) . '</dd></div>'
+                    . '<dl class="plugin-meta"><div><dt>' . ($installed === null ? 'Aktuelle Version' : 'Installierte Version')
+                    . '</dt><dd>' . h($installed !== null && $pinned === null ? 'Nicht im Katalog' : $entry['version']) . '</dd></div>'
+                    . '<div><dt>Neueste Katalogversion</dt><dd>' . h($latest['version']) . '</dd></div>'
                     . '<div><dt>Lizenz</dt><dd>' . h($entry['license'] ?? 'Nicht angegeben') . '</dd></div></dl>'
                     . '<div class="plugin-capabilities"><span>Fähigkeiten</span><div>';
                 foreach ($entry['capabilities'] as $capability) {
                     echo '<span>' . h($capability) . '</span>';
                 }
                 echo '</div></div>';
+                $dependencies = $entry['manifest']['dependencies'] ?? [];
+                if ($dependencies !== []) {
+                    echo '<div class="plugin-capabilities"><span>Abhängigkeiten dieser Version</span><ul>';
+                    foreach ($dependencies as $dependency) {
+                        $target = $state[$dependency['id']] ?? null;
+                        $targetEntry = $target === null ? null : splitPluginPinnedEntry($versions, $target);
+                        $targetVersion = $targetEntry['version'] ?? null;
+                        $fulfilled = ($target['enabled'] ?? false) && $targetVersion !== null
+                            && version_compare($targetVersion, $dependency['min_version'], '>=')
+                            && version_compare($targetVersion, $dependency['max_version_exclusive'], '<');
+                        echo '<li>' . h($dependency['id']) . ': ≥ ' . h($dependency['min_version'])
+                            . ', &lt; ' . h($dependency['max_version_exclusive'])
+                            . ' – ' . ($fulfilled ? 'erfüllt' : 'nicht erfüllt') . '</li>';
+                    }
+                    echo '</ul></div>';
+                }
+                if (count($releases) > 1 || ($changed && $releases !== [])) {
+                    echo '<details><summary>Katalogversionen und Voraussetzungen</summary><ul>';
+                    foreach ($releases as $release) {
+                        echo '<li><strong>' . h($release['version']) . '</strong>: '
+                            . h(implode(', ', $release['capabilities']));
+                        if (isset($release['manifest']['requires_php'])) {
+                            echo '<br>PHP ≥ ' . h($release['manifest']['requires_php'])
+                                . (($release['compatible'] ?? true) ? ' – kompatibel' : ' – nicht kompatibel');
+                        }
+                        foreach ($release['manifest']['dependencies'] ?? [] as $dependency) {
+                            echo '<br>' . h($dependency['id']) . ': ≥ ' . h($dependency['min_version'])
+                                . ', &lt; ' . h($dependency['max_version_exclusive']);
+                        }
+                        echo '</li>';
+                    }
+                    echo '</ul></details>';
+                }
             } else {
                 echo '<p class="plugin-description">Dieses installierte Plugin ist nicht mehr im geprüften Katalog vorhanden.</p>';
             }
             if ($installed === null) {
                 echo '<div class="plugin-card-actions">';
-                $button($id, 'install', 'Installieren');
+                if ($compatibleReleases !== []) {
+                    $button($id, 'install', 'Installieren', $compatibleReleases);
+                } else {
+                    echo '<p>Keine Version ist mit dieser PHP-Version kompatibel.</p>';
+                }
                 echo '</div>';
             } else {
-                if ($installed['enabled'] && !$changed && $catalog['problems'] === []
+                if ($installed['enabled'] && !$changed && $catalog['problems'] === [] && $graph['issues'] === []
                     && is_array($entry) && in_array('public.api-info', $entry['capabilities'], true)) {
                     echo '<p><a href="plugin-api.php?plugin=' . h(rawurlencode($id))
                         . '">Öffentliche Plugin-API öffnen</a></p>';
@@ -169,11 +238,11 @@ try {
                 echo '<div class="plugin-card-actions">';
                 if ($installed['enabled']) {
                     $button($id, 'disable', 'Deaktivieren');
-                } elseif (is_array($entry) && !$changed) {
+                } elseif (is_array($entry) && !$changed && ($entry['compatible'] ?? true)) {
                     $button($id, 'enable', 'Aktivieren');
                 }
-                if (is_array($entry) && $changed) {
-                    $button($id, 'update', 'Manifest aktualisieren');
+                if ($alternativeReleases !== []) {
+                    $button($id, 'update', $changed ? 'Manifest aktualisieren' : 'Version wechseln', $alternativeReleases);
                 }
                 $button($id, 'remove', 'Entfernen');
                 echo '</div>';

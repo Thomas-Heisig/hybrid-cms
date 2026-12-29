@@ -93,3 +93,10 @@ vollständiges Core-Update und Rollback, große Sicherungsimporte, die alte
 Canonical-API und siteübergreifende Betriebsfunktionen einzeln nachzuweisen.
 Eine reale Inhalte-/Medienübernahme benötigt zusätzlich einen validierten
 Projektbestand sowie eine extern geprüfte Rücksicherung.
+
+## Reproduzierbarkeit und Vorabprüfung
+
+Ein unabhängiger [Release-Verifier und Staging-Prüfer](../split-core-update.md#reproduzierbare-release-abnahme-optional-ohne-php-hosting)
+vergleicht zwei neutrale Builds des exakten Git-Commits, optional ein vorhandenes
+neutrales Release und das projektspezifische Programm-ZIP. Die Prüfung ersetzt
+keine PHP-Laufzeitabnahme und berührt keine produktive Installation.

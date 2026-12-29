@@ -1,0 +1,22 @@
+name: Independent static project hosting
+on:
+  push:
+    paths:
+      - 'tools/static-project-hosting.py'
+      - 'tests/static-project-hosting.py'
+      - '.github/workflows/static-project-hosting.yml'
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  safety-and-rollback:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python tests/static-project-hosting.py

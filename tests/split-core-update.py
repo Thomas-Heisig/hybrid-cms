@@ -67,15 +67,33 @@ with tempfile.TemporaryDirectory(prefix="split-core-update-test-") as temp:
     new = commit(repo, "Reviewed new neutral core")
     bundle = tmp / "bundle"
     plan = update.write_bundle(site, repo, new, bundle)
+    assert update.verify_staged(site, bundle, plan["fingerprint"]) == plan
+    write(bundle / "after/private/extra.txt", b"extra file must block verification")
+    refused(lambda: update.verify_staged(site, bundle, plan["fingerprint"]), "Unexpected staged file admitted")
+    (bundle / "after/private/extra.txt").unlink()
+    (bundle / "after/private").rmdir()
+    # Inject a failure during staging (not activation): the destination must
+    # not exist, and the private temporary sibling must be cleaned up.
+    original_verify = update.verify_bundle
+    def fail_stage(*args):
+        raise ValueError("synthetic staged validation failure")
+    update.verify_bundle = fail_stage
+    try:
+        refused(lambda: update.write_bundle(site, repo, new, tmp / "aborted-bundle"), "Failed stage was published")
+    finally:
+        update.verify_bundle = original_verify
+    assert not (tmp / "aborted-bundle").exists() and not list(tmp.glob(".core-stage-*"))
     assert set(plan["changes"]) == {"core/app/split-runtime.php", "core/app/old.php", "core/app/new.php", update.MANIFEST}
     assert (site / "core/app/old.php").exists() and not (site / "core/app/new.php").exists()
     for p, sha in protected.items(): assert hashlib.sha256((site/p).read_bytes()).hexdigest() == sha
     refused(lambda: update.activate(site, bundle, "0" * 64), "Wrong confirmation accepted")
     write(site / "core/app/split-runtime.php", b"<?php // local modification")
     refused(lambda: update.activate(site, bundle, plan["fingerprint"]), "Local modification overwritten")
+    refused(lambda: update.verify_staged(site, bundle, plan["fingerprint"]), "Diverging site verified for stage")
     write(site / "core/app/split-runtime.php", files["core/app/split-runtime.php"])
     after_file = bundle / "after/core/app/new.php"; before = after_file.read_bytes(); write(after_file, b"<?php // tampered")
     refused(lambda: update.activate(site, bundle, plan["fingerprint"]), "Tampered staging accepted")
+    refused(lambda: update.verify_staged(site, bundle, plan["fingerprint"]), "Tampered staged bundle verified")
     write(after_file, before)
     assert update.activate(site, bundle, plan["fingerprint"]) == "applied"
     assert json.loads((site / update.MANIFEST).read_bytes())["coreSourceCommit"] == new

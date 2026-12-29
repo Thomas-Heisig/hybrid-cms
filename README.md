@@ -8,6 +8,17 @@ Ein schlankes PHP-CMS für eigenständige Websites. Redaktion und öffentliche H
 
 **[Öffentliche Demo mit fiktiven Inhalten öffnen](https://thomas-heisig.github.io/hybrid-cms/)** · [Lokaler Start](#lokaler-start) · [Speicherwahl](#speicherwahl-bei-einer-neuen-installation)
 
+## Betriebsarten und eigenständige Projekte
+
+Die [Architektur für dynamische und statische Veröffentlichung](docs/architecture/hybrid-operating-modes.md) hält Redaktion, öffentliches Lese-Release und individuell gehostete Projekte getrennt. Bestehende PHP-Funktionen bleiben erhalten.
+
+- [Statische Lese-Releases aus dem Split-Core](docs/architecture/split-static-release.md): freigegebene Inhalte und Medien ohne PHP-Hosting ausliefern; dynamische Funktionen bleiben über die PHP-Instanz erreichbar.
+- [Eigene statische Projekte hosten](docs/features/static-project-hosting.md): geprüfte Ordner-/ZIP-Releases für eine separate HTTPS-Origin.
+- [Individuelle Projekte und Rechner](docs/features/individual-projects-calculators.md): private Projektentwürfe, Standardrechner und individuelle Formeln.
+- [Kindvorlagen und Theme-Vererbung](docs/theme-child-templates.md): versionierte eigene Vorlagen auf Basis vorhandener Themes.
+- [Modulversionen und Abhängigkeiten](docs/features/extensions/erweiterungen.md): kontrollierte, separat aktualisierbare deklarative Erweiterungen.
+- [Sichere Core-Releases](docs/split-core-update.md): reproduzierbare Builds, geprüfte Programmpakete und Rückkehr zum vorherigen Stand.
+
 ## Neue Split-Distribution (Integrationsstand)
 
 Der gemeinsame neutrale Split-Core liegt in `core/`; die zugehörigen HTTP-Einstiege und ausgelieferten Programmassets liegen unter `split-distribution/public/`. Die [Split-Distribution und Migrationsgrenze](docs/architecture/split-distribution.md) beschreibt den isolierten Testbetrieb und den exakten Abgleich mit einem Projekt. Die bestehende Demo und die alte Distribution bleiben bis zur nachgewiesenen Migration kompatibel. Kein produktiver Cutover und keine Übernahme echter Website-Daten.

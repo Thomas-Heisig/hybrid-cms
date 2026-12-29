@@ -19,3 +19,6 @@ foreach ($source['plugins'] as $entry) {
     }
 }
 fwrite(STDOUT, "Plugin-Katalog: exakte LF-Bytes, SHA-256 und Manifestprüfung erfolgreich.\n");
+
+// The same checked registry supports independent releases and dependencies on both platforms.
+require __DIR__ . '/plugin-module-versioning.php';

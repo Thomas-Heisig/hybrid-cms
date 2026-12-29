@@ -6,6 +6,7 @@ require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARAT
 require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'app'
     . DIRECTORY_SEPARATOR . 'split-media-catalog.php';
 require_once dirname(__DIR__) . '/core/app/split-public-av.php';
+require_once dirname(__DIR__) . '/core/app/split-media-thumbnails.php';
 
 try {
     $site = splitSiteInstance();
@@ -117,15 +118,30 @@ try {
         $image = $preview;
         // Preserve the smaller JPEG output for photographs; transparent formats stay PNG.
     }
+    // Existing full-size output is unchanged. For previews negotiate the compact modern format only
+    // after the current publication, rights, file checksum, MIME and pixel bounds have all passed.
+    $negotiated = null;
+    if ($thumb !== null && in_array($record['mime_type'], ['image/jpeg', 'image/png', 'image/webp'], true)
+        && splitPublicThumbWantsWebp($_SERVER['HTTP_ACCEPT'] ?? null)) {
+        $negotiated = splitEncodePublicThumbWebp($image);
+    }
+    if ($thumb !== null) {
+        header('Vary: Accept');
+    }
     ob_start();
     try {
-        $encoded = $outputMime === 'image/jpeg' ? @imagejpeg($image, null, $thumb === null ? 90 : 85) : @imagepng($image, null, $thumb === null ? 6 : 4);
-        if (!$encoded) {
-            throw new SplitRuntimeException('Das Bild konnte nicht sicher verarbeitet werden.');
-        }
-        $output = ob_get_contents();
-        if (!is_string($output)) {
-            throw new SplitRuntimeException('Das Bild konnte nicht sicher verarbeitet werden.');
+        if ($negotiated !== null) {
+            $outputMime = 'image/webp';
+            $output = $negotiated;
+        } else {
+            $encoded = $outputMime === 'image/jpeg' ? @imagejpeg($image, null, $thumb === null ? 90 : 85) : @imagepng($image, null, $thumb === null ? 6 : 4);
+            if (!$encoded) {
+                throw new SplitRuntimeException('Das Bild konnte nicht sicher verarbeitet werden.');
+            }
+            $output = ob_get_contents();
+            if (!is_string($output)) {
+                throw new SplitRuntimeException('Das Bild konnte nicht sicher verarbeitet werden.');
+            }
         }
     } finally {
         ob_end_clean();
