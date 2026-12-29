@@ -63,3 +63,16 @@ Rechtsstatus oder fremder Datenbestand wird stillschweigend korrigiert.
 
 Die Offline-Wiederherstellung ist nur in einer abgesicherten, konsistenten
 Wartungsumgebung nach Sicherung der tatsächlichen Instanz anzuwenden.
+
+### Historical image addresses
+
+Existing links of the exact form `media.php?id=<32 lowercase hexadecimal characters>`
+may resolve a single current native `original` file of that media asset. They use
+the same checksum, file-type, metadata-stripping, rights review and public delivery
+handler as explicit `id=...&file=...` addresses. The historic form additionally
+requires a current publicly **listed** publication linked to the active, approved
+asset, and a matching site-local file store. Drafts, unlisted-only usage, ambiguous
+or missing originals, corrupt files, and unverified or withdrawn rights return
+404 (not a placeholder or unrestricted archive file). Only GET/HEAD and the exact
+single lower-case ID are valid; no additional parameters. Explicit file addresses
+are unchanged. Migration never grants rights or overrides native review.

@@ -8,17 +8,34 @@ require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARAT
 require_once dirname(__DIR__) . '/core/app/split-public-av.php';
 require_once dirname(__DIR__) . '/core/app/split-media-thumbnails.php';
 
+$legacyAlias = false;
 try {
     $site = splitSiteInstance();
     $mediaId = $_GET['id'] ?? null;
     $fileId = $_GET['file'] ?? null;
     $thumb = $_GET['thumb'] ?? null;
+    // Exact historic image URL: only GET/HEAD, one untouched lower-case ID, no thumb,
+    // duplicate/coerced/encoded/extra parameters or implicit file selection otherwise.
+    if (!array_key_exists('file', $_GET)) {
+        $legacyAlias = true;
+        header('Cache-Control: no-store');
+        if (!is_string($mediaId) || preg_match('/\A[a-f0-9]{32}\z/D', $mediaId) !== 1
+            || count($_GET) !== 1 || ($_SERVER['QUERY_STRING'] ?? '') !== 'id=' . $mediaId
+            || !in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)) {
+            http_response_code(404); exit;
+        }
+        $fileId = splitPublicMediaOriginalAliasFileId(splitContentDatabase(), $site['site_id'], $mediaId);
+    }
     if (!is_string($mediaId) || !is_string($fileId)
         || ($thumb !== null && (!is_string($thumb) || !in_array($thumb, ['320', '640', '1280'], true)))) {
         http_response_code(404);
         exit;
     }
-    $record = splitPublicMediaRecord(splitContentDatabase(), $site['site_id'], $mediaId, $fileId);
+    // An ID-only alias must not make a known-but-unlisted article's media discoverable.
+    // The existing explicit file route's rights and visibility rules are unchanged.
+    $record = splitPublicMediaRecord(splitContentDatabase(), $site['site_id'], $mediaId, $fileId, listedOnly: $legacyAlias);
+    if ($legacyAlias && is_array($record) && (!is_string($record['storage_key'] ?? null)
+        || preg_match('~\A(?:media|uploads)/' . $mediaId . '/[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,199}\z~D', $record['storage_key']) !== 1)) $record = null;
     if (!is_array($record)) {
         http_response_code(404);
         exit;
@@ -157,5 +174,10 @@ try {
 } catch (InvalidArgumentException) {
     http_response_code(404);
 } catch (Throwable $error) {
+    if ($legacyAlias && !headers_sent()) {
+        header('Cache-Control: no-store');
+        http_response_code(404);
+        exit;
+    }
     splitHttpError($error);
 }
