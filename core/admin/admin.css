@@ -1390,3 +1390,14 @@ html[data-media-dialog="available"] .cms-media-items [data-media-details] { disp
 .cms-admin .cms-diagnosis-tabs{display:flex;flex-wrap:wrap;gap:.45rem;min-width:0;margin-block:0 1rem}
 .cms-admin .cms-diagnosis-tabs a{min-width:0;max-width:100%;overflow-wrap:anywhere;box-sizing:border-box;min-height:44px;display:inline-flex;align-items:center}
 .cms-admin .cms-diagnosis-tabs a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+
+/* Navigation tree selects a genuine editor row, preserving the original form order. */
+.cms-admin .website-navigation-controls{flex-wrap:wrap;align-items:end;gap:.5rem}
+.cms-admin .website-navigation-controls label{display:flex;flex-direction:column;min-width:0;gap:.25rem;font-size:.88rem}
+.cms-admin .website-navigation-controls select,.cms-admin .website-navigation-controls button{min-height:44px}
+.cms-admin .website-navigation-tree{margin:.5rem 0 1rem;padding:.75rem;border:1px solid currentColor;border-radius:.5rem;min-width:0}
+.cms-admin .website-navigation-tree ul{list-style:none;padding-inline-start:0;margin:.25rem 0}
+.cms-admin .website-navigation-tree ul ul{padding-inline-start:1.25rem;border-inline-start:2px solid currentColor;margin-inline-start:.5rem}
+.cms-admin .website-navigation-tree button{width:100%;text-align:start;white-space:normal;overflow-wrap:anywhere;min-height:44px;margin-block:.1rem}
+.cms-admin .website-navigation-tree button[aria-pressed="true"]{font-weight:700;outline:2px solid currentColor;outline-offset:-2px}
+.cms-admin .website-navigation-tree[hidden]{display:none}

@@ -50,7 +50,8 @@ function websiteRowInputs(string $field, array $rows, array $targets, array $med
         'archive_cards' => 'Je Karte Beschriftung, Ziel und optionales Bild.',
     };
     echo '<fieldset class="website-link-fieldset"><legend>' . h($legend) . '</legend>'
-        . '<p class="website-field-help">' . h($description) . '</p><div data-cms-paginate data-cms-page-size="5">';
+        . '<p class="website-field-help">' . h($description) . '</p><div data-cms-paginate data-cms-page-size="5"'
+        . ($field === 'navigation' ? ' data-website-navigation' : '') . '>';
     $rowLimit = $field === 'navigation' ? 40 : 20;
     for ($index = 0; $index < $rowLimit; $index++) {
         $row = $rows[$index] ?? ['label' => '', 'target' => ''];

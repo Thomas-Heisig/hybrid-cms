@@ -282,10 +282,150 @@
     websiteForm.addEventListener('input', markDirty);
   }
 
+  // Navigation retains exactly the existing form rows and submitted array indexes.
+  // Tree links reveal a real editor row; merely displaying the tree never reorders or
+  // reparents a row, changes a field, or excludes a hidden field from form submission.
+  function websiteNavigationView(container) {
+    const controls = document.createElement('div');
+    controls.className = 'cms-list-controls website-navigation-controls';
+    const makeSelect = (label, options) => {
+      const field = document.createElement('label');
+      field.append(label, ' ');
+      const select = document.createElement('select');
+      for (const [value, caption] of options) {
+        const option = document.createElement('option');
+        option.value = value; option.textContent = caption; select.append(option);
+      }
+      field.append(select); controls.append(field);
+      return select;
+    };
+    const mode = makeSelect('Ansicht', [['list', 'Liste'], ['tree', 'Baum']]);
+    const size = makeSelect('Einträge pro Seite', [['5','5'],['10','10'],['20','20'],['40','40'],['all','Alle']]);
+    const search = document.createElement('input');
+    search.type = 'search'; search.placeholder = 'Navigation durchsuchen';
+    search.setAttribute('aria-label','Navigation durchsuchen'); controls.append(search);
+    const previous = document.createElement('button'); previous.type = 'button'; previous.textContent = 'Zurück';
+    const next = document.createElement('button'); next.type = 'button'; next.textContent = 'Weiter';
+    const add = document.createElement('button'); add.type = 'button'; add.textContent = 'Neuen Eintrag bearbeiten';
+    const status = document.createElement('span'); status.setAttribute('aria-live','polite');
+    controls.append(previous, status, next, add);
+    container.before(controls);
+    const tree = document.createElement('div');
+    tree.className = 'website-navigation-tree'; tree.setAttribute('aria-label','Menühierarchie');
+    container.before(tree);
+    let page = 0, selected = null;
+    const rows = () => Array.from(container.children);
+    const input = (row, field) => row.querySelector('[name$="[' + field + ']"]');
+    const info = (row) => {
+      const label = input(row,'label'), target = input(row,'target'), parent = input(row,'parent');
+      return {row,label:label.value.trim(),target:target.value,parent:parent.value,
+        caption:target.selectedOptions[0]?.textContent ?? '',
+        parentCaption:parent.selectedOptions[0]?.textContent ?? ''};
+    };
+    const nonempty = (entry) => Boolean(entry.label || entry.target || entry.parent);
+    const match = (entry, term) => [entry.label,entry.target,entry.caption,entry.parent,entry.parentCaption]
+      .join(' ').toLocaleLowerCase('de').includes(term);
+    const render = (reveal = null) => {
+      const entries = rows().map(info);
+      const term = search.value.trim().toLocaleLowerCase('de');
+      const limit = size.value === 'all' ? 100 : Number(size.value);
+      let visible = [];
+      tree.replaceChildren();
+      tree.hidden = mode.value !== 'tree';
+      if (mode.value === 'tree') {
+        // Only a unique top-level target can be a parent. Invalid/ambiguous references
+        // stay visible as individual entries for correction, never silently reparented.
+        const roots = entries.filter(entry => nonempty(entry) && !entry.parent);
+        const groups = roots.map(root => ({root, children:[]}));
+        const orphans = [];
+        for (const child of entries.filter(entry => nonempty(entry) && entry.parent)) {
+          const parents = groups.filter(group => group.root.target && group.root.target === child.parent);
+          if (parents.length === 1 && child.target !== child.parent) parents[0].children.push(child);
+          else orphans.push({root:child,children:[],orphan:true});
+        }
+        let matches = [...groups,...orphans].filter(group =>
+          group.root.row === reveal || group.children.some(child=>child.row===reveal) ||
+          match(group.root,term) || group.children.some(child=>match(child,term)));
+        // Tree pagination counts root groups; a parent and its children remain together.
+        if (reveal) {
+          const groupIndex = matches.findIndex(group => group.root.row===reveal || group.children.some(child=>child.row===reveal));
+          if (groupIndex >= 0) page = Math.floor(groupIndex / limit);
+        }
+        const pages = Math.max(1,Math.ceil(matches.length/limit)); page = Math.max(0,Math.min(page,pages-1));
+        const pageGroups = matches.slice(page*limit,(page+1)*limit);
+        const members = pageGroups.flatMap(group => [group.root,...group.children]);
+        if (reveal) selected = reveal;
+        else if (!members.some(entry => entry.row === selected)) selected = members[0]?.row ?? null;
+        visible = selected ? [selected] : [];
+        const list = document.createElement('ul');
+        const treeEntry = (entry, orphan=false) => {
+          const li = document.createElement('li');
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = (entry.label || entry.caption || 'Unbeschrifteter Eintrag')+
+            (orphan ? ' · Übergeordnetes Ziel prüfen' : '');
+          button.setAttribute('aria-pressed',String(entry.row === selected));
+          button.addEventListener('click',()=> {selected=entry.row;render();input(entry.row,'label')?.focus();});
+          li.append(button); return li;
+        };
+        for (const group of pageGroups) {
+          const li = treeEntry(group.root, group.orphan);
+          if (group.children.length) {
+            const children = document.createElement('ul');
+            for (const child of group.children) children.append(treeEntry(child));
+            li.append(children);
+          }
+          list.append(li);
+        }
+        if (pageGroups.length) tree.append(list);
+        else tree.textContent = 'Keine passenden Menüeinträge. Einen neuen Eintrag kannst du unten bearbeiten.';
+        status.textContent = matches.length+' Menügruppen · '+members.length+' Einträge auf dieser Seite · Seite '+(page+1)+' von '+pages;
+        previous.disabled = page===0; next.disabled=page+1>=pages;
+      } else {
+        const matches = entries.filter(entry => !term || match(entry,term));
+        if (reveal) {
+          const index = matches.findIndex(entry=>entry.row===reveal);
+          if(index>=0)page=Math.floor(index/limit);
+        }
+        const pages=Math.max(1,Math.ceil(matches.length/limit));page=Math.max(0,Math.min(page,pages-1));
+        visible=matches.slice(page*limit,(page+1)*limit).map(entry=>entry.row);
+        status.textContent=matches.length+' Einträge · Seite '+(page+1)+' von '+pages;
+        previous.disabled=page===0;next.disabled=page+1>=pages;
+      }
+      const set = new Set(visible);
+      for(const row of rows()) row.hidden=!set.has(row);
+      add.disabled = !entries.some(entry=>!nonempty(entry));
+    };
+    const refresh = () => {page=0; selected=null; render();};
+    for (const control of [mode,size,search]) {
+      control.addEventListener('input',event=>event.stopPropagation());
+      control.addEventListener('change',event=>event.stopPropagation());
+    }
+    search.addEventListener('input',refresh);
+    search.addEventListener('keydown',event=>{if(event.key==='Enter')event.preventDefault();});
+    mode.addEventListener('change',refresh); size.addEventListener('change',()=>{page=0;render(selected);});
+    previous.addEventListener('click',()=>{page--;selected=null;render();});
+    next.addEventListener('click',()=>{page++;selected=null;render();});
+    add.addEventListener('click',()=>{
+      const empty=rows().map(info).find(entry=>!nonempty(entry));
+      if(!empty)return;
+      search.value='';selected=empty.row;render(empty.row);input(empty.row,'label')?.focus();
+    });
+    container.addEventListener('change',event=>{
+      if(mode.value==='tree')render(event.target.closest('[data-website-row]'));
+    });
+    container.addEventListener('click',event=>{
+      if(event.target.closest('[data-website-clear]'))render(event.target.closest('[data-website-row]'));
+    });
+    container.addEventListener('cms-list-reordered',event=>{search.value='';render(event.detail);});
+    render();
+    return {reveal(target) {const row=target.closest('[data-website-row]');if(!row||!container.contains(row))return;search.value='';render(row);}};
+  }
   const listGroups = [];
   document.querySelectorAll('[data-cms-paginate], .cms-main ul.content-list').forEach((container) => {
     // Server already selected the page; never hide a second subset in the browser.
     if (container.dataset.cmsServerPaginated !== undefined) return;
+    if (container.hasAttribute('data-website-navigation')) { listGroups.push(websiteNavigationView(container)); return; }
     let items = Array.from(container.children);
     const configuredSize = Number(container.dataset.cmsPageSize);
     const pageSize = Number.isInteger(configuredSize) && configuredSize > 0 ? configuredSize
