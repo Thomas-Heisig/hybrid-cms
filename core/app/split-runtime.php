@@ -931,7 +931,7 @@ function splitHtmlStart(
             foreach (['orte','chronik','themen','beitraege','sagen','personen','quellen','sammlungen','alle'] as $view) {
                 if (!isset($availability[$view])) continue;
                 $navigation .= '<a href="' . h(splitLocaleListingHref($view)) . '"'
-                    . (($_GET['ansicht'] ?? null) === $view ? ' aria-current="page"' : '') . '>' . h(splitLocaleViewLabel($view,true)) . '</a>';
+                    . (($_GET['ansicht'] ?? null) === $view ? ' aria-current="page"' : '') . '>' . h(splitWebsiteOverviewLabel($view,true,$elements)) . '</a>';
             }
             foreach ($publicPages as $item) {
                 if (($item['public_media'] ?? []) !== []) {

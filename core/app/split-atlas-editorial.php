@@ -36,6 +36,29 @@ function splitAtlasIsLore(array $page, array $pages = []): bool
     return false;
 }
 
+/** An actual published editorial classification, not a title or a theme name. */
+function splitAtlasIsHistoricalStory(array $page): bool
+{
+    if (($page['role_key'] ?? '') !== 'post') return false;
+    $kind = splitAtlasEditorialField($page, 'inhaltsart');
+    return $kind !== null && preg_match('/^(?:Historisch(?:er|e|es|en)?\s+(?:Beitrag|Bericht|Geschichte|Erzählung)|(?:Familien|Orts|Dorf|Heimat)?geschichte|Biograf(?:ie|ischer Beitrag))(?:$|[^\p{L}])/iu', $kind) === 1;
+}
+
+/** Historical copy is deliberate only when named by the owner or when all
+ * ordinary listed posts have a positive historical editorial classification. */
+function splitAtlasStoryContext(array $pages, string $ownerLabel = ''): bool
+{
+    if (preg_match('/(?:geschichten?|erzählungen?|stories|story|historische?\s+beiträge)(?:$|[^\p{L}])/iu', $ownerLabel) === 1) return true;
+    $found = false;
+    foreach ($pages as $page) {
+        if (($page['role_key'] ?? '') !== 'post' || ($page['public_unlisted'] ?? false) === true
+            || splitAtlasIsLore($page, $pages)) continue;
+        if (!splitAtlasIsHistoricalStory($page)) return false;
+        $found = true;
+    }
+    return $found;
+}
+
 /** Only listed public content and explicitly configured site navigation enable automatic overview links. */
 function splitAtlasOverviewAvailability(array $pages, ?array $elements = null): array
 {
@@ -73,7 +96,7 @@ function splitAtlasEditorialLabel(array $page, array $pages = []): string
         return 'Sage und Überlieferung · kein historischer Tatsachenbeleg';
     }
     return match ($page['role_key']) {
-        'post' => splitAtlasEditorialField($page, 'inhaltsart') ?: 'Historischer Beitrag · Einordnung offen',
+        'post' => splitAtlasEditorialField($page, 'inhaltsart') ?: 'Beitrag · Einordnung offen',
         'place' => 'Ort und Bauwerk · dokumentierter Kenntnisstand',
         'chronology' => 'Chronologieeintrag · ' . (\HybridCms\Chronology\VERIFICATION_STATUSES[
             splitAtlasChronologyDetails($page)['verification'] ?? 'unreviewed'] ?? 'Noch nicht bewertet'),

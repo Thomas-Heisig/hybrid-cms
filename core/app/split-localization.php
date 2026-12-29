@@ -230,7 +230,7 @@ function splitLocaleListingHref(string $view = ''): string
 function splitLocaleViewLabel(string $view, bool $timeline = false): string
 {
     return splitLocaleText(match ($view) {
-        'beitraege'=>'view.stories','sagen'=>'view.legends','chronik'=>$timeline?'view.timeline':'view.chronology','orte'=>'view.places',
+        'beitraege'=>'view.posts','sagen'=>'view.legends','chronik'=>$timeline?'view.timeline':'view.chronology','orte'=>'view.places',
         'themen'=>'view.topics','personen'=>'view.directory','quellen'=>'view.sources','sammlungen'=>'view.collections','alle'=>'view.all',
         default=>'nav.home',
     });

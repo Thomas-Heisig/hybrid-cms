@@ -452,6 +452,20 @@ function splitWebsiteElementsPublic(): ?array
     return $cached = $elements;
 }
 
+/** Use only exact native overview destinations from the current site's published
+ * navigation, never a similarly named article, filtered child, or another site. */
+function splitWebsiteOverviewLabel(string $view, bool $timeline = false, ?array $elements = null, ?string $fallback = null): string
+{
+    $elements ??= splitWebsiteElementsPublic();
+    $href = 'index.php?ansicht=' . $view;
+    foreach (['navigation','footer_links'] as $group) {
+        foreach ($elements[$group] ?? [] as $link) {
+            if (($link['href'] ?? null) === $href && is_string($link['label'] ?? null) && trim($link['label']) !== '') return $link['label'];
+        }
+    }
+    return $fallback ?? splitLocaleViewLabel($view, $timeline);
+}
+
 function splitWebsiteLegacyElements(): ?array
 {
     $base = splitRuntimeRoot() . DIRECTORY_SEPARATOR . 'content-data' . DIRECTORY_SEPARATOR . 'content'
