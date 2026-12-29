@@ -193,7 +193,7 @@ function splitWebsiteElementsValidate(mixed $value): array
                 || trim($entry['label']) === '' || strlen($entry['label']) > 400
                 || !mb_check_encoding($entry['label'], 'UTF-8')
                 || !is_string($entry['target'] ?? null)
-                || preg_match('/\A(?:route:(?:home|search|editor|contact|image-library|places|places-map|places-list|chronology|chronology-index|chronology-events|topics|all-topics|people|posts|latest-posts|all-posts|legends|journeys|sources|source-references|collections|all-content|workshop|projects|calculators)|content:[a-f0-9]{32})\z/D', $entry['target']) !== 1) {
+                || preg_match('/\A(?:route:(?:home|search|editor|contact|image-library|places|places-map|places-list|chronology|chronology-index|chronology-events|topics|all-topics|people|posts|latest-posts|all-posts|legends|journeys|sources|source-references|collections|all-content|workshop|projects|calculators)|content:[a-f0-9]{32}|app:[a-z][a-z0-9-]{0,62})\z/D', $entry['target']) !== 1) {
                 throw new InvalidArgumentException('Ein Website-Link ist ungültig.');
             }
             if ($card && (!str_starts_with($entry['target'], 'content:')
@@ -305,6 +305,8 @@ function splitSaveWebsiteElements(array $elements, string $expected, string $act
         $previousTargets = array_column(array_merge(
             $previous['navigation'], $previous['footer_links'], $previous['home_cards'], $previous['archive_cards']
         ), 'target');
+        require_once __DIR__ . '/split-application-navigation.php';
+        $availableApplications = splitApplicationPublicTargets();
         foreach (array_merge(
             $elements['navigation'], $elements['footer_links'], $elements['home_cards'], $elements['archive_cards']
         ) as $entry) {
@@ -312,6 +314,10 @@ function splitSaveWebsiteElements(array $elements, string $expected, string $act
             if (str_starts_with($target, 'content:') && !isset($available[substr($target, 8)])
                 && !in_array($target, $previousTargets, true)) {
                 throw new InvalidArgumentException('Neue Inhaltslinks müssen auf veröffentlichte Inhalte zeigen.');
+            }
+            if (str_starts_with($target, 'app:') && !isset($availableApplications[$target])
+                && !in_array($target, $previousTargets, true)) {
+                throw new InvalidArgumentException('Neue Anwendungslinks benötigen eine ausdrücklich öffentliche, geprüfte Registrierung.');
             }
         }
         $previousMedia = [];
@@ -392,12 +398,23 @@ function splitWebsiteElementsPublic(): ?array
         $pages[$key] = 'index.php?seite=' . rawurlencode($page['slug']);
         $pageData[$key] = $page;
     }
+    $applications = [];
+    if (array_filter(array_merge($elements['navigation'], $elements['footer_links']), static fn(array $entry): bool => str_starts_with($entry['target'], 'app:')) !== []) {
+        require_once __DIR__ . '/split-application-navigation.php';
+        $applications = splitApplicationPublicTargets();
+    }
     $targets = $routes + $pages;
+    foreach ($applications as $key => $application) $targets[$key] = $application['href'];
     foreach (['navigation', 'footer_links'] as $field) {
         $links = [];
         foreach ($elements[$field] as $entry) {
             if (isset($targets[$entry['target']])) {
                 $link = ['label' => $entry['label'], 'href' => $targets[$entry['target']]];
+                if (isset($applications[$entry['target']])) {
+                    $application = $applications[$entry['target']];
+                    if ($link['label'] === $application['label']) $link['label'] = splitApplicationLabel($application, splitLocaleRequest()['document']);
+                    $link['application'] = true;
+                }
                 if ($field === 'navigation') {
                     // Resolve only published parents; an otherwise valid child remains reachable
                     // as a top-level link when its parent is withdrawn.
@@ -520,6 +537,11 @@ function splitWebsiteNavigationLink(array $link): string
     $href = $link['href'];
     $parts = parse_url($href);
     $active = is_array($parts) && ($parts['path'] ?? '') === $script;
+    if (($link['application'] ?? false) === true) {
+        $requested = parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH);
+        $path = $parts['path'] ?? '';
+        $active = is_string($requested) && ($requested === $path || (str_ends_with($path, '/') && $requested === $path . 'index.php'));
+    }
     if ($active && $script === 'index.php') {
         parse_str($parts['query'] ?? '', $target);
         foreach (['seite', 'ansicht', 'sort', 'darstellung', 'art'] as $parameter) {
@@ -530,7 +552,7 @@ function splitWebsiteNavigationLink(array $link): string
     }
     // Only listing routes carry a content filter. A direct content link must
     // remain reachable even when its own language differs from the current view.
-    if (($parts['path'] ?? '') === 'index.php') {
+    if (($link['application'] ?? false) !== true && ($parts['path'] ?? '') === 'index.php') {
         parse_str($parts['query'] ?? '', $targetParameters);
         $filter = splitLocaleFilterQuery();
         if (!array_key_exists('seite',$targetParameters) && !array_key_exists('sprache',$targetParameters) && $filter !== []) {
