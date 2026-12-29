@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Synthetic project-catalog HTTP fixture: no actual GitHub, apps, tokens or deployments."""
-import json, os, pathlib, re, socket, sqlite3, subprocess, tempfile, time, urllib.error, urllib.parse, urllib.request
+import html, json, os, pathlib, re, socket, sqlite3, subprocess, tempfile, time, urllib.error, urllib.parse, urllib.request
 from contextlib import closing
 from datetime import datetime, timezone
 PROJECT=pathlib.Path(__file__).resolve().parents[1]
@@ -39,15 +39,32 @@ with tempfile.TemporaryDirectory(prefix='cms-project-fixture-') as work:
         require(http('/admin-projects.php',session='project-fixture-editor')[0]==403,'editor admin')
         empty=http('/admin-projects.php',session='project-fixture-admin');require(empty[0]==200 and 'Kein Projekt freigegeben' in empty[1],'unconfigured admin')
         require('href="admin-projects.php"' in empty[1],'unconfigured admin nav link missing')
-        registry=pc/'project-deployments.json';now=datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+        registry=pc/'project-deployments.json'
+        def draft_form(**changes):
+            code,page,_=http('/admin-projects.php',session='project-fixture-admin');require(code==200,'private draft form unavailable')
+            revision=re.search(r'name="revision" value="([a-f0-9]{64})"',page).group(1)
+            fields={'action':'draft-create','id':'my-app','revision':revision,'csrf':'b'*64,'title':'Private app plan','summary':'Draft project description','category':'Tools'}
+            fields.update(changes);return fields
+        require(http('/admin-projects.php',draft_form(csrf='bad'),session='project-fixture-admin')[0]==403,'draft CSRF bypass')
+        require(http('/admin-projects.php',draft_form(listed='1'),session='project-fixture-admin')[0]==400,'unapproved draft listing accepted')
+        require(http('/admin-projects.php',draft_form(),session='project-fixture-editor')[0]==403,'editor created draft')
+        first=draft_form();require(http('/admin-projects.php',first,session='project-fixture-admin')[0]==303,'draft creation failed')
+        require(http('/admin-projects.php',first,session='project-fixture-admin')[0]==400,'stale draft accepted')
+        require(http('/admin-projects.php',draft_form(),session='project-fixture-admin')[0]==400,'duplicate draft accepted')
+        require(not registry.exists() and http('/projects.php')[0]==404,'draft created operator registry or became public')
+        require('Private app plan' in http('/admin-projects.php',session='project-fixture-admin')[1],'draft missing without operator registry')
+        require(http('/admin-projects.php',draft_form(action='draft-save',title='Updated private app plan'),session='project-fixture-admin')[0]==303,'draft edit failed')
+        require('Updated private app plan' in http('/admin-projects.php',session='project-fixture-admin')[1],'private draft edit not retained')
+        now=datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
         def item(id,access,status):return {'id':id,'repository':'TrustedOwner/private-'+id,'branch':'main','approved_commit':'a'*40,'deployed_commit':'a'*40 if status=='verified' else None,'launch_url':'/projekte/'+id+'/','access':access,'status':status,'verified_at':now if status=='verified' else None}
         own={'id':'own-app','source_type':'local-package','package_kind':'directory','package_id':'own-release-1','approved_sha256':'c'*64,'deployed_sha256':'c'*64,'launch_url':'https://example.test/projekte/own-app/','access':'separate-auth','status':'verified','verified_at':now}
         link={'id':'external-tool','source_type':'external','approved_host':'external.example','launch_url':'https://external.example/tools/','access':'public','status':'verified','verified_at':now}
         zipapp=dict(own,id='zip-app',package_kind='zip',package_id='zip-release-1',launch_url='/projekte/zip-app/')
-        allowed={'schema_version':1,'site_id':'project-test','owner':'TrustedOwner','projects':[item('public-tool','public','verified'),item('private-tool','separate-auth','verified'),item('pending-tool','public','pending'),own,link,zipapp]}
+        allowed={'schema_version':1,'site_id':'project-test','owner':'TrustedOwner','projects':[item('public-tool','public','verified'),item('private-tool','separate-auth','verified'),item('pending-tool','public','pending'),own,link,zipapp,item('my-app','public','verified')]}
         def write(data):registry.write_text(json.dumps(data),encoding='utf-8');registry.chmod(0o600)
         write(allowed)
-        require(http('/projects.php')[0]==404,'no auto listing')
+        require(http('/projects.php')[0]==404,'no auto listing, including newly approved draft')
+        require('Updated private app plan' in http('/admin-projects.php',session='project-fixture-admin')[1],'approved draft metadata not retained')
         def form(id,listed='1',**changes):
             code,page,_=http('/admin-projects.php',session='project-fixture-admin');require(code==200,'admin catalog unavailable')
             revision=re.search(r'name="revision" value="([a-f0-9]{64})"',page).group(1)
@@ -85,5 +102,45 @@ with tempfile.TemporaryDirectory(prefix='cms-project-fixture-') as work:
             registry.chmod(0o644);require(http('/admin-projects.php',session='project-fixture-admin')[0]==503,'nonprivate registry accepted');registry.chmod(0o600)
         if os.name!='nt':
             require((state/'project-catalog.json').stat().st_mode & 0o777==0o600,'state not private')
-        print('Project catalog: disabled by default, admin/CSRF/revision, private registry, Git Main, own package, external link, exact host and SHA, private access, public projection and revocation passed.')
+        print('Project catalog: disabled by default, private draft creation/editing, admin/CSRF/revision, private registry, Git Main, own package, external link, exact host and SHA, private access, public projection and revocation passed.')
+        # The same authenticated synthetic fixture exercises the calculator admin and public route.
+        require(http('/admin-calculators.php')[0]==303,'anonymous calculator admin')
+        require(http('/admin-calculators.php',session='project-fixture-editor')[0]==403,'editor calculator admin')
+        calc_file=config/'calculators.json'
+        code,page,_=http('/admin-calculators.php?vorlage=rectangle_area',session='project-fixture-admin')
+        require(code==200 and 'noch nicht gespeichert' in page and not calc_file.exists(),'preset GET wrote configuration')
+        def calc_form(page, action='save', **changes):
+            revision=re.search(r'name="revision" value="([a-f0-9]{64})"',page).group(1)
+            definition=html.unescape(re.search(r'<textarea id="definition"[^>]*>(.*?)</textarea>',page,re.S).group(1))
+            example=html.unescape(re.search(r'<textarea id="example"[^>]*>(.*?)</textarea>',page,re.S).group(1))
+            fields={'action':action,'csrf':'b'*64,'revision':revision,'definition':definition,'example':example,'original_id':''};fields.update(changes);return fields
+        fields=calc_form(page);require(json.loads(fields['definition'])['status']=='draft','preset was not draft')
+        code,output,_=http('/admin-calculators.php',calc_form(page,'preview'),session='project-fixture-admin')
+        require(code==200 and 'Ergebnis: <output>12 m²' in output and not calc_file.exists(),'preset preview or privacy failed')
+        require(http('/admin-calculators.php',fields,session='project-fixture-admin')[0]==303,'preset save failed')
+        require(http('/calculator.php?id=rectangle_area')[0]==404,'saved preset draft became public')
+        code,page,_=http('/admin-calculators.php?vorlage=rectangle_area',session='project-fixture-admin')
+        require(code==200 and json.loads(calc_form(page)['definition'])['id']=='rectangle_area_2','preset duplicate replaced existing definition')
+        data={'action':'build','csrf':'b'*64,'revision':calc_form(page)['revision'],'builder[id]':'custom_area','builder[title]':'Individuelle Fläche','builder[formula]':'length*width','builder[unit]':'m2','builder[hints]':'Eigener Hinweis'}
+        for index,key,label,example in [(0,'length','Länge','7'),(1,'width','Breite','3')]:
+            for k,v in {'key':key,'label':label,'unit':'m','min':'0','max':'','sample':example}.items():data[f'builder[inputs][{index}][{k}]']=v
+        before=calc_file.read_bytes()
+        require(http('/admin-calculators.php',dict(data,csrf='bad'),session='project-fixture-admin')[0]==403,'builder CSRF bypass')
+        evil=dict(data);evil['builder[formula]']="system('id')";require(http('/admin-calculators.php',evil,session='project-fixture-admin')[0]==400,'builder accepted executable expression')
+        code,page,_=http('/admin-calculators.php',data,session='project-fixture-admin')
+        require(code==200 and calc_file.read_bytes()==before,'builder preview altered existing definitions')
+        custom=calc_form(page);require(json.loads(custom['definition'])['status']=='draft','individual definition did not default to draft')
+        result=http('/admin-calculators.php',calc_form(page,'preview'),session='project-fixture-admin');require(result[0]==200 and 'Ergebnis: <output>21 m2' in result[1],'individual preview failed')
+        require(http('/admin-calculators.php',custom,session='project-fixture-admin')[0]==303,'individual draft save failed')
+        code,page,_=http('/admin-calculators.php?id=custom_area',session='project-fixture-admin');require(code==200,'individual edit unavailable')
+        custom=calc_form(page,original_id='custom_area');definition=json.loads(custom['definition']);definition['status']='published';custom['definition']=json.dumps(definition)
+        require(http('/admin-calculators.php',custom,session='project-fixture-admin')[0]==400,'publication accepted without confirmation')
+        require(http('/admin-calculators.php',dict(custom,confirm='1'),session='project-fixture-admin')[0]==303,'individual publication failed')
+        require(http('/calculator.php?id=custom_area')[0]==404,'disabled calculator output ignored')
+        code,page,_=http('/admin-calculators.php',session='project-fixture-admin');rev=calc_form(page)['revision']
+        require(http('/admin-calculators.php',{'csrf':'b'*64,'action':'availability','revision':rev,'enabled':'1','confirm':'1'},session='project-fixture-admin')[0]==303,'calculator output activation failed')
+        code,page,_=http('/calculator.php?id=custom_area',{'input[length]':'7','input[width]':'3'});require(code==200 and 'Ergebnis: <output>21 m2' in page,'individual public calculator failed')
+        require(http('/calculator.php?id=rectangle_area')[0]==404,'unpublished standard template exposed')
+        require(set(x['id'] for x in json.loads(calc_file.read_text())['definitions'])=={'rectangle_area','custom_area'},'existing definitions lost')
+        print('Calculator templates: authenticated copy, no automatic publication, duplicate-safe IDs, no-code builder, safe parser, preview, publication and existing draft preservation passed.')
     finally:server.terminate();server.wait(timeout=10)
