@@ -85,7 +85,10 @@ if($actorId!==null){$cms=splitCmsDatabase();splitAssertAdminActor($cms,$site['si
 $mask=umask(0077);$transaction=false;$created=[];
 try{
     $plan=splitPinnedMediaPlan($root,$db,$site,$config);$new=array_values(array_filter($plan,static fn(array $x):bool=>$x['status']==='new-unverified'));
-    if($mode==='--dry-run')return ['mode'=>$mode,'media'=>splitPinnedMediaPublicReport($plan),'revision'=>splitPinnedMediaRevision($config,$plan),'inserted'=>0];
+    if($mode==='--dry-run'){
+        if($new!==[])splitAssertMediaCapacity($root,$site,$db,count($new));
+        return ['mode'=>$mode,'media'=>splitPinnedMediaPublicReport($plan),'revision'=>splitPinnedMediaRevision($config,$plan),'inserted'=>0];
+    }
     if($expected!==null&&!hash_equals($expected,splitPinnedMediaRevision($config,$plan)))throw new InvalidArgumentException('Medienbestand wurde verändert. Bitte erneut prüfen.');
     if($new===[])return ['mode'=>$mode,'media'=>splitPinnedMediaPublicReport($plan),'inserted'=>0];
     unset($plan,$new); // Avoid retaining the first byte payload while re-reading under lock.
@@ -94,6 +97,7 @@ try{
     $plan=splitPinnedMediaPlan($root,$db,$site,$config);$new=array_values(array_filter($plan,static fn(array $x):bool=>$x['status']==='new-unverified'));
     if($expected!==null&&!hash_equals($expected,splitPinnedMediaRevision($config,$plan)))throw new InvalidArgumentException('Medienbestand wurde verändert. Bitte erneut prüfen.');
     if($new===[]){$db->exec('COMMIT');$transaction=false;return ['mode'=>$mode,'media'=>splitPinnedMediaPublicReport($plan),'inserted'=>0];}
+    splitAssertMediaCapacity($root,$site,$db,count($new));
     $backup=splitPinnedMediaBackup($root,$db,$site['site_id']);
     if($cms!==null)splitRecordAudit($cms,$site['site_id'],$actorId,'media.pinned-import.requested','media_import',substr(splitPinnedMediaRevision($config,$plan),0,32),['count'=>count($new),'backup_sha256'=>$backup['sha256']],gmdate('Y-m-d\TH:i:s\Z'));
     $parent=splitMediaPath($root,'content-data/content/cms').'/uploads';if(!file_exists($parent)&&!mkdir($parent,0700))throw new RuntimeException('Upload-Verzeichnis kann nicht angelegt werden.');$parent=splitMediaPath($root,'content-data/content/cms/uploads');

@@ -65,18 +65,19 @@ function splitUploadedMediaAssetFromDirectory(string $root, string $siteId, stri
     return $asset;
 }
 
-function splitUploadedMediaAssets(string $root, string $siteId): array
+/** Stream exactly the existing validated upload inventory, preserving entry order and pending/purge handling. */
+function splitIterUploadedMediaAssets(string $root, string $siteId): Generator
 {
     $directory = $root . DIRECTORY_SEPARATOR . 'content-data' . DIRECTORY_SEPARATOR . 'content'
         . DIRECTORY_SEPARATOR . 'cms' . DIRECTORY_SEPARATOR . 'uploads';
     if (!file_exists($directory) && !is_link($directory)) {
-        return [];
+        return;
     }
     $directory = splitMediaPath($root, 'content-data/content/cms/uploads');
     if (!is_dir($directory)) {
         throw new SplitMediaIntegrityException('Das Upload-Verzeichnis ist ungültig.');
     }
-    $assets = [];
+    $count = 0;
     foreach (new FilesystemIterator($directory, FilesystemIterator::SKIP_DOTS) as $entry) {
         $name = $entry->getFilename();
         if (preg_match('/\A\.pending-[a-f0-9]{32}\z/D', $name) === 1 && !$entry->isLink() && $entry->isDir()) {
@@ -88,12 +89,17 @@ function splitUploadedMediaAssets(string $root, string $siteId): array
             continue;
         }
         if (preg_match('/\A[a-f0-9]{32}\z/D', $name) !== 1 || $entry->isLink() || !$entry->isDir()
-            || count($assets) >= 5000) {
+            || $count >= SPLIT_MEDIA_ASSET_LIMIT) {
             throw new SplitMediaIntegrityException('Das Upload-Verzeichnis enthält einen ungültigen Eintrag.');
         }
-        $assets[] = splitUploadedMediaAsset($root, $siteId, $name);
+        ++$count;
+        yield splitUploadedMediaAsset($root, $siteId, $name);
     }
-    return $assets;
+}
+
+function splitUploadedMediaAssets(string $root, string $siteId): array
+{
+    return iterator_to_array(splitIterUploadedMediaAssets($root, $siteId), false);
 }
 
 function splitPendingMediaPurgeCount(string $root): int
@@ -136,17 +142,54 @@ function splitAllMediaAssets(string $root, array $site): array
 {
     $assets = splitMediaCatalog($root, $site['site_key'], $site['media_catalog_format']);
     $keys = array_fill_keys(array_column($assets, 'asset_key'), true);
-    foreach (splitUploadedMediaAssets($root, $site['site_id']) as $asset) {
+    foreach (splitIterUploadedMediaAssets($root, $site['site_id']) as $asset) {
         if (isset($keys[$asset['asset_key']])) {
             throw new SplitMediaIntegrityException('Eine Medienkennung ist mehrfach vorhanden.');
         }
         $keys[$asset['asset_key']] = true;
         $assets[] = $asset;
-        if (count($assets) > 5000) {
+        if (count($assets) > SPLIT_MEDIA_ASSET_LIMIT) {
             throw new SplitMediaIntegrityException('Die Medienbibliothek überschreitet ihre Kapazitätsgrenze.');
         }
     }
     return $assets;
+}
+
+/** Capacity is the union of validated filesystem identities and same-site
+ * native DB identities. Count only IDs, never retain all uploaded metadata.
+ * A DB-only record still consumes capacity; duplicate filesystem identities
+ * and invalid records remain errors, never silently skipped. */
+function splitMediaCapacityCount(string $root, array $site, ?PDO $database = null): int
+{
+    $legacy = splitMediaCatalog($root, $site['site_key'], $site['media_catalog_format']);
+    $keys = array_fill_keys(array_column($legacy, 'asset_key'), true);
+    unset($legacy);
+    foreach (splitIterUploadedMediaAssets($root, $site['site_id']) as $asset) {
+        if (isset($keys[$asset['asset_key']])) throw new SplitMediaIntegrityException('Eine Medienkennung ist mehrfach vorhanden.');
+        $keys[$asset['asset_key']] = true;
+        if (count($keys) > SPLIT_MEDIA_ASSET_LIMIT) throw new SplitMediaIntegrityException('Die Medienbibliothek überschreitet ihre Kapazitätsgrenze.');
+    }
+    if ($database !== null) {
+        $query = $database->prepare('SELECT media_id FROM media_assets WHERE site_id = :site');
+        $query->execute(['site'=>$site['site_id']]);
+        try {
+            while (($id=$query->fetchColumn()) !== false) {
+                if (!is_string($id) || preg_match('/\A[a-f0-9]{32}\z/D',$id)!==1) throw new SplitMediaIntegrityException('Ungültige Medienkennung in der Inhaltsdatenbank.');
+                $keys[$id] = true;
+                if (count($keys) > SPLIT_MEDIA_ASSET_LIMIT) throw new SplitMediaIntegrityException('Die Medienbibliothek überschreitet ihre Kapazitätsgrenze.');
+            }
+        } finally { $query->closeCursor(); }
+    }
+    return count($keys);
+}
+
+/** Call inside the same content DB write reservation as the new insertion. */
+function splitAssertMediaCapacity(string $root, array $site, PDO $database, int $additional = 1): void
+{
+    if ($additional < 1 || $additional > SPLIT_MEDIA_ASSET_LIMIT
+        || $additional > SPLIT_MEDIA_ASSET_LIMIT - splitMediaCapacityCount($root, $site, $database)) {
+        throw new InvalidArgumentException('Die Medienbibliothek hat ihre Kapazitätsgrenze erreicht.');
+    }
 }
 
 /** Resolve only the requested asset; validate the legacy catalog and detect cross-origin collisions. */
@@ -286,9 +329,6 @@ function splitStoreMediaBytes(PDO $database, array $site, string $bytes, string 
     }
     $extensions = splitUploadMediaExtensions();
     $root = splitRuntimeRoot();
-    if (count(splitAllMediaAssets($root, $site)) >= 5000) {
-        throw new InvalidArgumentException('Die Medienbibliothek hat ihre Kapazitätsgrenze erreicht.');
-    }
     $id = bin2hex(random_bytes(16));
     $created = gmdate('Y-m-d\TH:i:s\Z');
     $storage = 'uploads/' . $id . '/original.' . $extensions[$mime];
@@ -314,12 +354,16 @@ function splitStoreMediaBytes(PDO $database, array $site, string $bytes, string 
     if ($provenance !== null) {
         $audit += ['image_edit' => true, 'source_media_id' => $provenance['source_media_id'], 'operations' => $provenance['operations']];
     }
-    splitRecordAudit($cms, $site['site_id'], $actorId, 'media.upload.requested', 'media_asset', $id, $audit, $created);
-
-    $parent = splitMediaPath($root, 'content-data/content/cms');
-    $directory = $parent . DIRECTORY_SEPARATOR . 'uploads';
+    // Serialize the capacity check and insertion with every other native
+    // upload/pinned-import writer. A rejected admission makes no audit or files.
+    $database->exec('BEGIN IMMEDIATE');
+    $transaction = true;
     $oldMask = umask(0077);
     try {
+        splitAssertMediaCapacity($root, $site, $database);
+        splitRecordAudit($cms, $site['site_id'], $actorId, 'media.upload.requested', 'media_asset', $id, $audit, $created);
+        $parent = splitMediaPath($root, 'content-data/content/cms');
+        $directory = $parent . DIRECTORY_SEPARATOR . 'uploads';
         if (!file_exists($directory) && !mkdir($directory, 0700) && !is_dir($directory)) {
             throw new SplitMediaIntegrityException('Das Upload-Verzeichnis konnte nicht erstellt werden.');
         }
@@ -331,19 +375,17 @@ function splitStoreMediaBytes(PDO $database, array $site, string $bytes, string 
         }
         splitWriteNewMediaFile($pending . DIRECTORY_SEPARATOR . basename($storage), $bytes);
         splitWriteNewMediaFile($pending . DIRECTORY_SEPARATOR . 'asset.json', $json);
-        $database->beginTransaction();
-        try {
-            splitInsertUploadedMedia($database, $site['site_id'], $asset);
-            if (file_exists($target) || is_link($target) || !rename($pending, $target)) {
-                throw new SplitMediaIntegrityException('Der Upload konnte nicht dauerhaft bereitgestellt werden.');
-            }
-            $database->commit();
-        } catch (Throwable $error) {
-            if ($database->inTransaction()) {
-                $database->rollBack();
-            }
-            throw $error;
+        splitInsertUploadedMedia($database, $site['site_id'], $asset);
+        if (file_exists($target) || is_link($target) || !rename($pending, $target)) {
+            throw new SplitMediaIntegrityException('Der Upload konnte nicht dauerhaft bereitgestellt werden.');
         }
+        $database->exec('COMMIT');
+        $transaction = false;
+    } catch (Throwable $error) {
+        if ($transaction) {
+            try { $database->exec('ROLLBACK'); } catch (Throwable) { /* Retain pending/renamed files for existing recovery procedure. */ }
+        }
+        throw $error;
     } finally {
         umask($oldMask);
     }

@@ -55,8 +55,10 @@ try {
         'alt' => $alt, 'folder' => $folder, 'tag' => $tag, 'trash' => $trash, 'archive' => $archive, 'view' => $view],
         static fn (string $value): bool => $value !== '');
     $fileRequest = $method === 'GET' && (array_key_exists('asset', $_GET) || array_key_exists('file', $_GET));
-    // Single-file requests must not enumerate every upload in the library.
-    $assets = $fileRequest ? [] : splitAllMediaAssets(splitRuntimeRoot(), $site);
+    // Single-file requests and new uploads do not need a full listing.
+    // Upload admission performs a bounded streaming count inside the write reservation.
+    $uploadRequest = $method === 'POST' && ($_POST['action'] ?? null) === 'upload';
+    $assets = ($fileRequest || $uploadRequest) ? [] : splitAllMediaAssets(splitRuntimeRoot(), $site);
     $contentDatabasePath = splitRuntimeRoot() . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR
         . 'state' . DIRECTORY_SEPARATOR . 'content.sqlite';
     $contentDatabase = is_file($contentDatabasePath) && !is_link($contentDatabasePath)

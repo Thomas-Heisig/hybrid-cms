@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 const SPLIT_MEDIA_CATALOG_LIMIT = 8388608;
+const SPLIT_MEDIA_ASSET_LIMIT = 5000;
 const SPLIT_MEDIA_PREVIEW_LIMIT = 20971520;
 
 final class SplitMediaIntegrityException extends RuntimeException
@@ -87,7 +88,7 @@ function splitMediaCatalog(string $root, string $siteKey, string $expectedFormat
     if (!is_array($catalog) || ($catalog['format'] ?? null) !== $expectedFormat
         || ($catalog['schema_version'] ?? null) !== 1 || ($catalog['site_key'] ?? null) !== $siteKey
         || !isset($catalog['assets']) || !is_array($catalog['assets']) || !array_is_list($catalog['assets'])
-        || count($catalog['assets']) > 5000) {
+        || count($catalog['assets']) > SPLIT_MEDIA_ASSET_LIMIT) {
         throw new RuntimeException('Ungültiger Medienkatalog.');
     }
     $keys = [];
