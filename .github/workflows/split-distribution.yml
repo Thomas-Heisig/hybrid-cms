@@ -74,6 +74,7 @@ jobs:
           php tests/theme-consolidation.php
           php tests/audit-log.php
           php tests/redirect-admin.php
+          python3 tests/targeted-content-sync.py
           php tests/ai-discovery-index.php
           php tests/split-branding.php
           python3 tests/website-branding-editor.py
