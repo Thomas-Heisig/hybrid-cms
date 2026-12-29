@@ -387,16 +387,32 @@ try {
                     . '<p>Eine Kamera- bzw. Geräteposition ist keine verifizierte Objektposition. '
                     . 'Diese Angaben bleiben privat. Nur nach Prüfung und ausdrücklicher Auswahl dürfen einzelne geeignete Angaben '
                     . 'in einem Beitragsentwurf übernommen und über dessen reguläre Freigabe veröffentlicht werden.</p>';
-                if ($technical['gps'] === []) echo '<p>Keine gültigen GPS-Koordinaten auslesbar.</p>';
+                if ($technical['gps'] === [] && $technical['gps_contexts'] === []) echo '<p>Keine gültigen GPS-Koordinaten auslesbar.</p>';
                 else {
                     echo '<dl>';
                     foreach ($technical['gps'] as $source=>$point) {
+                        if ($source === 'XMP') continue; // shown below with its exact resource role
                         echo '<dt>' . h($source) . '</dt><dd>Breitengrad: ' . h((string)$point['latitude'])
                             . ' · Längengrad: ' . h((string)$point['longitude']) . '</dd>';
                     }
                     echo '</dl>';
                 }
-                echo '</details>';
+                foreach ($technical['gps_contexts'] as $context) {
+                    $role = ['capture'=>'XMP-Aufnahme (Kameraposition)', 'created'=>'IPTC Location Created (Ort der Entstehung)',
+                        'shown'=>'IPTC Location Shown (dargestellter Ort)'][$context['role']];
+                    echo '<section><h3>' . h($role . ' · Ressource ' . $context['resource']) . '</h3>';
+                    if ($context['status'] === 'complete') {
+                        echo '<p>Breitengrad: ' . h((string)$context['latitude']) . ' · Längengrad: ' . h((string)$context['longitude']) . '</p>';
+                    } else {
+                        echo '<p>Unvollständige, ungültige oder mehrdeutige Angaben; kein Koordinatenpaar gebildet.</p><dl>';
+                        foreach (['latitude'=>'Breitengrad', 'longitude'=>'Längengrad'] as $axis=>$label) {
+                            echo '<dt>' . h($label) . '</dt><dd>' . h(implode(' · ', $context[$axis . '_values']) ?: 'Nicht auslesbar') . '</dd>';
+                        }
+                        echo '</dl>';
+                    }
+                    echo '</section>';
+                }
+                echo '<p>Besuchereingänge oder Routenpunkte sind gesondert redaktionell zu prüfen; keiner dieser Bildstandorte wird automatisch übernommen.</p></details>';
                 if ($technical['warnings'] !== []) {
                     echo '<section><h2>Hinweise</h2><ul>';
                     foreach (array_unique($technical['warnings']) as $warning) echo '<li>' . h($warning) . '</li>';

@@ -107,7 +107,7 @@ with tempfile.TemporaryDirectory(prefix='native-metadata-') as name:
             csrf=Forms(body.decode()).csrf()
             png=subprocess.check_output(['php','-r','$im=imagecreatetruecolor(8,8);imagepng($im);'])
             # Synthetic XMP retained in the upload original only.
-            xmp=b'<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:exif="http://ns.adobe.com/exif/1.0/" exif:GPSLatitude="12,34N" exif:GPSLongitude="56,7E"><dc:title>PRIVATE-XMP-FIXTURE &lt;script&gt;</dc:title></rdf:Description></rdf:RDF></x:xmpmeta>'
+            xmp=b'<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:exif="http://ns.adobe.com/exif/1.0/" exif:GPSLatitude="12,34N" exif:GPSLongitude="56,7E" xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/"><dc:title>PRIVATE-XMP-FIXTURE &lt;script&gt;</dc:title><Iptc4xmpExt:LocationCreated><rdf:Bag><rdf:li rdf:parseType="Resource"><exif:GPSLatitude>40,30N</exif:GPSLatitude></rdf:li></rdf:Bag></Iptc4xmpExt:LocationCreated><Iptc4xmpExt:LocationShown><rdf:Bag><rdf:li rdf:parseType="Resource"><exif:GPSLongitude>11,15E</exif:GPSLongitude></rdf:li></rdf:Bag></Iptc4xmpExt:LocationShown></rdf:Description></rdf:RDF></x:xmpmeta>'
             packet=b'XML:com.adobe.xmp\0\0\0\0\0'+xmp;kind=b'iTXt'
             chunk=struct.pack('>I',len(packet))+kind+packet+struct.pack('>I',zlib.crc32(kind+packet))
             png=png[:33]+chunk+png[33:]
@@ -130,6 +130,9 @@ with tempfile.TemporaryDirectory(prefix='native-metadata-') as name:
             status,headers,inspected=admin.req(inspect)
             assert status==200 and 'no-store' in headers['cache-control'] and 'noindex' in headers['x-robots-tag']
             assert b'PRIVATE-XMP-FIXTURE &lt;script&gt;' in inspected and b'12.5666667' in inspected and b'<script>' not in inspected
+            assert b'XMP-Aufnahme' in inspected and b'IPTC Location Created' in inspected and b'IPTC Location Shown' in inspected
+            assert b'40,30N' in inspected and b'11,15E' in inspected and inspected.count(b'kein Koordinatenpaar gebildet')==2
+            assert b'40.5' not in inspected and b'11.25' not in inspected
             private_editor=Browser(port);private_editor.login('editor')
             assert private_editor.req(inspect)[0]==200
             reviewer=Browser(port);reviewer.login('reviewer')
