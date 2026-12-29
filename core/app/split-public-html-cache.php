@@ -171,7 +171,10 @@ function splitPublicHtmlCacheFingerprint(string $siteId): string
     $workshop = splitWorkshopInboxEnabled(splitWorkshopInbox(false),$siteId);
     require_once __DIR__.'/split-project-catalog.php';
     $projects = splitProjectPublicCatalogAvailable();
-    $hash = hash_init('sha256'); hash_update($hash, json_encode([$siteId,$contact,$workshop,$projects,PHP_VERSION_ID],JSON_THROW_ON_ERROR));
+    require_once __DIR__ . '/split-application-navigation.php';
+    // Include only the safe public projection: revocation, altered pins, project listing and locale labels invalidate cached menus.
+    $applicationTargets = splitApplicationPublicTargets();
+    $hash = hash_init('sha256'); hash_update($hash, json_encode([$siteId,$contact,$workshop,$projects,$applicationTargets,PHP_VERSION_ID],JSON_THROW_ON_ERROR));
     ksort($files,SORT_STRING); $total=0;
     foreach ($files as $name=>$exists) {
         $path=$root.'/'.$name; clearstatcache(true,$path);

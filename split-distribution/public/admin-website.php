@@ -312,6 +312,8 @@ try {
         'route:all-content' => 'Alle Inhalte','route:calculators'=>'Rechner und Tabellen (nur verfügbare Werkzeuge)'];
     require_once dirname(__DIR__) . '/core/app/split-project-catalog.php';
     if (splitProjectRegistryPresent()) $targets['route:projects'] = 'Projekte (nur öffentliche Freigaben)';
+    require_once dirname(__DIR__) . '/core/app/split-application-navigation.php';
+    foreach (splitApplicationPublicTargets() as $key => $application) $targets[$key] = 'Anwendung · ' . $application['label'];
     $mediaTargets = [];
     $brandImages = [];
     foreach ($published as $page) {
