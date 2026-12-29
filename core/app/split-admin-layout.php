@@ -43,6 +43,9 @@ function splitAdminNavigation(array $user): string
     if (is_file(ROOT . '/public/admin-projects.php') && !is_link(ROOT . '/public/admin-projects.php')) {
         $groups['Website'][] = ['Projektkatalog', 'admin-projects.php', 'overview', true];
     }
+    if (is_file(ROOT . '/public/admin-performance.php') && !is_link(ROOT . '/public/admin-performance.php')) {
+        $groups['Website'][] = ['Betrieb und Leistung', 'admin-performance.php', 'overview', true];
+    }
     // Maintenance access is only shown when its optional core endpoint is installed.
     if (is_file(ROOT . '/public/admin-mcp.php') && !is_link(ROOT . '/public/admin-mcp.php')) {
         $groups['Verwaltung'][] = ['MCP-Zugang', 'admin-mcp.php', 'rights', true];

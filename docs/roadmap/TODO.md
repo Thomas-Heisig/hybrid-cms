@@ -4,6 +4,29 @@ Stand: 25. Dezember 2026. Abgeleitet aus dem [Website-Vergleich](website-verglei
 
 **Q-06-Ergänzung:** [Redaktionelle Arbeitsliste (isolierte erste Stufe)](../features/canonical-editorial-quality-v2.md). Fehlende redaktionelle Angaben als Prüfaufgaben, nicht als Veröffentlichungssperre; technische Integrität und Rechte bleiben getrennt. Der Produktivumbau ist noch offen.
 
+## Ausbauoptionen nach Hugo und Pages CMS · 29. Dezember 2026
+
+Alle Erweiterungen ergänzen den bestehenden Core; Standard bleibt die dynamische PHP-Redaktion mit dem vorhandenen Datenmodell. Kein automatischer Wechsel einer Site, Theme oder Speicherform.
+
+- [x] **OPT-01** Split-Export, optionales statisches App-Hosting, versionierte Module und Kindvorlagen, geprüfte Programmpakete. [Stand](../architecture/hybrid-operating-modes.md).
+- [ ] **OPT-02 Bildbearbeitung:** echte nichtdestruktive Werkzeuge (Ausschnitt, Drehung, Tonwerte, Größe), Metadaten/Urhebernachweis und kaskadierender Rechtewiderruf; auf Mobilgeräten und mit großen Beständen messen.
+- [ ] **OPT-03 Vor-Rendering und Live-HTML-Cache:** Opt-in je Site, Warm-up-Budget, Cache nur für öffentliche freigegebene Leseseiten, harte Invalidierung (Rechte, Veröffentlichung, Rücknahme, Sprache, Theme, Ablauf), sichere Bypässe für Sessions, Vorschau, interaktive Funktionen. TTFB kalt/warm und Speicher messen.
+- [ ] **OPT-04 Hosting-Scanner und Betriebsregler:** tatsächliche Host-Fähigkeiten erkennen; dynamisch, hybrider Cache, optionaler statischer Export; PHP-Redaktion bleibt stets aktiv. [Betriebsoptionen](../architecture/public-delivery-options.md).
+- [ ] **OPT-05 Kindartikel:** stabile versionierte Eltern-/Kind-Beziehungen, explizite Vererbung zulässiger Eigenschaften, lokale Überschreibung, Publikations-/Rechteprüfung, keine Text- oder Medienkopie privater Inhalte.
+- [ ] **OPT-06 Theme Builder:** zusätzliche auswählbare Vorlage und visuelle Einrichtung vieler wiederverwendbarer Designs, einschließlich Seitentypen, Layout, responsive Tokens, Vorschau, Export und Versionsschutz. Bestehende Themes unverändert.
+- [ ] **OPT-07 Drittanbieter-Erweiterungen:** geprüfte Herkunft, Lizenz, Hash, Fähigkeiten, Abhängigkeiten und deklarative Adapter zu bestehenden Systemen. Kein ungeprüfter fremder PHP-Code, keine automatische Installation oder Zugangsausweitung.
+- [ ] **OPT-08 Lokalisierung:** Inhalte und UI getrennt, Dictionary/Fallback, Sprachkonfiguration, Übersetzungen und direkte Links, Canonical/hreflang und sichere Vorschau.
+- [ ] **OPT-09 Reale Release-Prüfung:** installierten Commit, Dateigrößen und SHA-256 gegen vertrauenswürdig festgelegtes Manifest prüfen; unabhängige Freigabe und tatsächlicher HTTP-Test, Fehler-/Rollback-Bericht je Site.
+- [ ] **OPT-10 Automatische und gemessene Optimierung:** gezielte Query-Pläne, Index- und Bildvariantenprüfung, Lasttest großer Datenbestände, reproduzierbare TTFB kalt/warm, Admin-Latenzen, Quota und Cache-Treffer. Keine fiktiven Werte oder Vergleichssieger ohne Messung.
+
+### Pages CMS als optionale Referenz
+
+Quellen: [Pages CMS](https://github.com/marketplace/pages-cms), [Daten- und Konfliktworkflow](https://pagescms.org/docs/how-it-works/), [Schemas](https://pagescms.org/docs/configuration/), [Felder](https://pagescms.org/docs/configuration/fields/).
+
+- [ ] **OPT-11 Git-Redaktionsmodus (optional):** kontrollierte Branch-basierte portable Inhalte mit Commit-Nachweis, Branch-Vorschau, verifizierter Git-Zielbasis und ausdrücklich geprüfter Freigabe. Bestehendes SQLite-/PHP-Backend bleibt führend. Keine privaten Arbeitsdaten, Zugangsdaten, Rechtekorrespondenz oder Programmausführung in redaktionellen Git-Paketen.
+- [ ] **OPT-12 Feldgenauer Konfliktvergleich und Datei-/Inhaltsbaum:** strukturierte Feld-Diffs, Bedienerentscheidung je Konflikt, hierarchische Darstellung und stabile Referenzen; keine stillen Überschreibungen.
+- [ ] **OPT-13 Erweiterbare Eingabeschemas, Medienbibliotheken und redaktionelle Aktionen:** optionale Collections und Felder, visuelle/Markdown-Eingabe, bidirektionale Links zwischen Redaktion und öffentlicher Seite, explizit freigegebene Build-/Prüfaktionen. Keine Shell- oder Secret-Eingabe aus dem Editor. Berechtigungen und alte Daten bleiben erhalten.
+
 ## Split-CMS-Integration · 27. Dezember 2026
 
 Die [gemeinsame neutrale Split-Distribution](../architecture/split-distribution.md) ist eine
