@@ -211,7 +211,7 @@ function splitRenderAtlasChronology(array $pages, ?string $language): void
         . (!$legendOnly && $filters['bestaetigt'] !== '1' ? ' aria-current="page"' : '') . '>Historische Chronik</a>'
         . '<a href="index.php?ansicht=chronik&amp;bestaetigt=1' . $languageQuery . $scopeQuery . '"'
         . (!$legendOnly && $filters['bestaetigt'] === '1' ? ' aria-current="page"' : '') . '>Quellengeprüft</a>'
-        . '<a href="index.php?ansicht=sagen' . $languageQuery . '">Sagen und Märchen (' . $loreCount . ' Chroniküberlieferungen)</a></nav>'
+        . (($loreCount > 0 || splitAtlasLoreNavigationAvailable($pages)) ? '<a href="index.php?ansicht=sagen' . $languageQuery . '">Sagen und Märchen (' . $loreCount . ' Chroniküberlieferungen)</a>' : '') . '</nav>'
         . '<p class="atlas-chronicle-stats"><strong>' . count($events) . ' Einträge</strong><span>'
         . count($dated) . ' mit Datierung</span><span>' . (count($events) - count($dated)) . ' ohne Datierung</span><span>'
         . $verifiedCount . ' quellengeprüft</span><span>' . (count($events) - $verifiedCount) . ' Prüfung offen oder unbestätigt</span></p></div>';

@@ -36,6 +36,37 @@ function splitAtlasIsLore(array $page, array $pages = []): bool
     return false;
 }
 
+/** Only listed public content and explicitly configured site navigation enable automatic overview links. */
+function splitAtlasOverviewAvailability(array $pages, ?array $elements = null): array
+{
+    $elements ??= splitWebsiteElementsPublic();
+    $available = [];
+    foreach (array_merge($elements['navigation'] ?? [], $elements['footer_links'] ?? []) as $link) {
+        $parts = parse_url($link['href'] ?? '');
+        if (($parts['path'] ?? '') !== 'index.php') continue;
+        parse_str($parts['query'] ?? '', $query);
+        $view = $query['ansicht'] ?? null;
+        if (is_string($view) && array_key_exists($view, splitPublicOverviewTypes())) $available[$view] = true;
+    }
+    $listed = array_values(array_filter($pages, static fn(array $page): bool => ($page['public_unlisted'] ?? false) !== true));
+    $roles = array_fill_keys(array_column($listed, 'role_key'), true);
+    foreach (splitPublicOverviewTypes() as $view => $role) {
+        if (in_array($view, ['beitraege', 'sagen'], true)) continue;
+        if (($view === 'alle' && $listed !== []) || isset($roles[$role])) $available[$view] = true;
+    }
+    foreach ($listed as $page) {
+        if (($page['role_key'] ?? '') !== 'post') continue;
+        $available[splitAtlasIsLore($page, $listed) ? 'sagen' : 'beitraege'] = true;
+        if (isset($available['sagen'], $available['beitraege'])) break;
+    }
+    return $available;
+}
+
+function splitAtlasLoreNavigationAvailable(array $pages): bool
+{
+    return isset(splitAtlasOverviewAvailability($pages)['sagen']);
+}
+
 function splitAtlasEditorialLabel(array $page, array $pages = []): string
 {
     if (splitAtlasIsLore($page, $pages)) {

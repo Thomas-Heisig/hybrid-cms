@@ -172,28 +172,28 @@ try {
         description: is_array($page) && is_string($page['summary']) ? $page['summary']
             : ($seoMetadata['description'] ?? null),
         seoMetadata: $seoMetadata,
-        noindex: $unlisted || $themePreview !== null
+        noindex: $unlisted || $themePreview !== null,
+        publicPages: $pages
     );
     echo splitPluginSlot($plugins, 'public.main.before');
     $languageQuery = $language === null
         ? ($explicitLanguage ? '&amp;sprache=' : '')
         : '&amp;sprache=' . rawurlencode($language);
     if ($themeId !== 'heimatatlas') {
-    echo '<nav class="atlas-overviews" aria-label="' . splitL('nav.overviews') . '">';
-    $overviewLabels = [];
-    foreach (['beitraege','sagen','chronik','orte','themen','personen','quellen','sammlungen','alle'] as $overview)
-        $overviewLabels[$overview] = $overview === 'personen' ? splitLocaleText('view.people') : splitLocaleViewLabel($overview);
-    foreach ($overviewLabels as $overview => $label) {
-        if ($overview !== 'beitraege') {
-            echo ' · ';
-        }
-        echo '<a href="index.php?ansicht=' . $overview . $languageQuery . '"'
+    $availableOverviews = splitAtlasOverviewAvailability($pages);
+    $overviewLinks = [];
+    foreach (splitPublicOverviewTypes() as $overview => $role) {
+        if (!isset($availableOverviews[$overview])) continue;
+        $label = $overview === 'personen' ? splitLocaleText('view.people') : splitLocaleViewLabel($overview);
+        $overviewLinks[] = '<a href="index.php?ansicht=' . $overview . $languageQuery . '"'
             . ($view === $overview ? ' aria-current="page"' : '') . '>' . h($label) . '</a>';
     }
     if (splitPublicCalculatorAvailable()) {
-        echo ' · <a href="calculator.php">' . splitL('nav.calculators') . '</a>';
+        $overviewLinks[] = '<a href="calculator.php">' . splitL('nav.calculators') . '</a>';
     }
-    echo '</nav>';
+    if ($overviewLinks !== []) {
+        echo '<nav class="atlas-overviews" aria-label="' . splitL('nav.overviews') . '">' . implode(' · ', $overviewLinks) . '</nav>';
+    }
     if ($view !== null) {
         $editorQuery = ['typ' => splitPublicOverviewTypes()[$view], 'sprache' => $language ?? ''];
         echo '<p><a href="admin-content.php?' . h(http_build_query($editorQuery, '', '&', PHP_QUERY_RFC3986))
@@ -643,9 +643,10 @@ function splitRenderAtlasOverview(string $view, array $pages, ?string $language)
         . '</p><h1>' . h($heading) . '</h1><p class="atlas-listing-intro">' . h($intro) . '</p>';
     if ($stories) {
         echo '<nav class="atlas-lane-switch" aria-label="Inhaltsarten"><a href="' . h('index.php?ansicht=beitraege' . $languageQuery)
-            . '"' . ($view === 'beitraege' ? ' aria-current="page"' : '') . '>Historische Geschichten</a><a href="'
+            . '"' . ($view === 'beitraege' ? ' aria-current="page"' : '') . '>Historische Geschichten</a>'
+            . (($view === 'sagen' || splitAtlasLoreNavigationAvailable($pages)) ? '<a href="'
             . h('index.php?ansicht=sagen' . $languageQuery) . '"' . ($view === 'sagen' ? ' aria-current="page"' : '')
-            . '>Sagen und Märchen</a></nav>';
+            . '>Sagen und Märchen</a>' : '') . '</nav>';
         if ($view === 'sagen') { echo '<p><a href="' . h('index.php?ansicht=chronik&art=legend' . $languageQuery) . '">Dokumentierte Sagenüberlieferung im Quellenarchiv</a></p>'; }
         echo '<p class="atlas-stories-count">' . count($items)
             . (count($items) === 1 ? ' veröffentlichter Beitrag' : ' veröffentlichte Beiträge') . '</p>';
@@ -1133,6 +1134,9 @@ function splitRenderAtlasHome(array $site, array $pages, string $languageQuery):
     $settings = splitThemeEffectiveSettings('heimatatlas');
     $elements = splitWebsiteElementsPublic();
     $configuredHome = is_array($elements) && $elements['home_enabled'];
+    $availableOverviews = splitAtlasOverviewAvailability($pages, $elements);
+    $catalog = splitThemeCatalog();
+    $explicitSettings = splitThemeLayeredOverrides($catalog['heimatatlas'], splitThemePresentationStored('heimatatlas', $catalog['heimatatlas']));
     if ($configuredHome && $languageQuery !== '') {
         $allowed = array_fill_keys(array_map(static fn(array $page): string =>
             'index.php?seite=' . rawurlencode($page['slug']), $pages), true);
@@ -1157,7 +1161,7 @@ function splitRenderAtlasHome(array $site, array $pages, string $languageQuery):
         echo '<section class="atlas-hero"><div class="atlas-hero-copy"><p class="atlas-eyebrow">'
             . h($settings['hero_label']) . '</p><h1>' . h($settings['hero_title']) . '</h1><p>'
             . h($settings['hero_intro']) . '</p><a class="atlas-button" href="'
-            . ($settings['discover'] === 'on' ? '#spurensuche' : 'index.php?ansicht=orte' . $languageQuery) . '">' . h($settings['hero_button']) . ' →</a></div>'
+            . ($settings['discover'] === 'on' ? '#spurensuche' : (isset($availableOverviews['orte']) ? 'index.php?ansicht=orte' . $languageQuery : 'suche.php')) . '">' . h($settings['hero_button']) . ' →</a></div>'
             . ($heroCredit !== '' ? '<small class="atlas-hero-credit">' . h($heroCredit) . '</small>' : '')
             . '</section>';
     }
@@ -1173,6 +1177,12 @@ function splitRenderAtlasHome(array $site, array $pages, string $languageQuery):
             'sources' => ['Quellen und Belege', 'quellen', 'Originalquellen und historische Nachweise entdecken.', 'source', ''],
             'collections' => ['Sammlungen', 'sammlungen', 'Zusammenhängende historische Bestände erkunden.', 'collection', ''],
         ];
+        // Stored choices are deliberate even before the first matching content is published.
+        foreach (range(1, 4) as $slot) {
+            $choice = $explicitSettings['discover_slot_' . $slot] ?? '';
+            if (isset($features[$choice])) $availableOverviews[$features[$choice][1]] = true;
+        }
+        $features = array_filter($features, static fn(array $feature): bool => isset($availableOverviews[$feature[1]]));
         $shown = 0;
         if ($configuredHome && $elements['home_cards'] !== []) {
             $cards = array_slice($elements['home_cards'], 0, 4);
@@ -1206,22 +1216,25 @@ function splitRenderAtlasHome(array $site, array $pages, string $languageQuery):
             echo '</div></div></article></li>';
             $shown++;
         }
-        echo '</ul><nav class="atlas-home-secondary" aria-label="Weitere Einstiege">'
-            . '<a href="index.php?ansicht=themen' . $languageQuery . '">Nach Themen stöbern <span aria-hidden="true">→</span></a>'
-            . '<a href="index.php?ansicht=sagen' . $languageQuery . '">Sagen und Märchen <span aria-hidden="true">→</span></a>'
-            . ($settings['recent'] === 'on' ? '' : '<a href="index.php?ansicht=quellen' . $languageQuery . '">Quellen und Belege <span aria-hidden="true">→</span></a>')
-            . '</nav></section>';
+        echo '</ul>';
+        if ($shown === 0) echo '<p>' . splitL('content.none') . '</p>';
+        $secondary = [];
+        if (isset($availableOverviews['themen'])) $secondary[] = '<a href="index.php?ansicht=themen' . $languageQuery . '">Nach Themen stöbern <span aria-hidden="true">→</span></a>';
+        if (isset($availableOverviews['sagen'])) $secondary[] = '<a href="index.php?ansicht=sagen' . $languageQuery . '">Sagen und Märchen <span aria-hidden="true">→</span></a>';
+        if ($settings['recent'] !== 'on' && isset($availableOverviews['quellen'])) $secondary[] = '<a href="index.php?ansicht=quellen' . $languageQuery . '">Quellen und Belege <span aria-hidden="true">→</span></a>';
+        if ($secondary !== []) echo '<nav class="atlas-home-secondary" aria-label="Weitere Einstiege">' . implode('', $secondary) . '</nav>';
+        echo '</section>';
     }
     if ($settings['recent'] === 'on') {
         $recent = splitAtlasRecentEdited($pages);
         echo '<section class="atlas-recent"><div class="atlas-recent-heading"><h2 class="atlas-section-title">'
-            . h($settings['recent_title']) . '</h2><p class="atlas-source-link"><a href="index.php?ansicht=quellen'
+            . h($settings['recent_title']) . '</h2>' . (isset($availableOverviews['quellen']) ? '<p class="atlas-source-link"><a href="index.php?ansicht=quellen'
             . $languageQuery . '"><span aria-hidden="true">ⓘ</span> '
-            . h($settings['source_link_label'] ?? 'Unsere Quellen und Transparenz') . ' →</a></p></div>';
+            . h($settings['source_link_label'] ?? 'Unsere Quellen und Transparenz') . ' →</a></p>' : '') . '</div>';
         if ($recent === []) {
             echo '<div class="atlas-empty"><div><p class="atlas-eyebrow">Aktuelles aus der Region</p>'
                 . '<h3>Hier entstehen neue Geschichten</h3><p>Keine passenden Inhalte veröffentlicht.</p>'
-                . '<a href="index.php?ansicht=beitraege' . $languageQuery . '">Zu den Geschichten →</a></div></div>';
+                . (isset($availableOverviews['beitraege']) ? '<a href="index.php?ansicht=beitraege' . $languageQuery . '">Zu den Geschichten →</a>' : '') . '</div></div>';
         } else {
             echo '<ul class="atlas-grid atlas-recent-grid">';
             $topicLabels = array_column(array_filter($pages, static fn(array $item): bool => $item['role_key'] === 'topic'),

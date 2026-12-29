@@ -32,7 +32,7 @@ function splitRenderKirmesHome(array $site, array $pages, array $settings): void
     $discoverTitle = trim($settings['discover_title'] ?? '') ?: ($elements['home_heading'] ?? '') ?: 'Inhalte entdecken';
     $archiveTitle = ($elements['archive_heading'] ?? '') ?: 'Sammlungen';
     $recentTitle = trim($settings['recent_title'] ?? '') ?: 'Neue Inhalte';
-    $target = $discover !== [] ? '#theme-discover' : ($archive !== [] ? '#theme-archive' : ($recent !== [] ? '#theme-recent' : 'index.php?ansicht=alle'));
+    $target = $discover !== [] ? '#theme-discover' : ($archive !== [] ? '#theme-archive' : ($recent !== [] ? '#theme-recent' : ($pages !== [] ? 'index.php?ansicht=alle' : 'suche.php')));
     $button = trim($settings['hero_button'] ?? '') ?: 'Inhalte entdecken';
     [$heroUrl, $heroMedia] = splitSpecializedThemeHeroImage($pages, $settings);
     $artText = trim($settings['hero_art_text'] ?? '');
@@ -55,11 +55,11 @@ function splitRenderKirmesHome(array $site, array $pages, array $settings): void
     if ($discover !== []) echo '<li><a href="#theme-discover">' . h($discoverTitle) . '</a></li>';
     if ($archive !== []) echo '<li><a href="#theme-archive">' . h($archiveTitle) . '</a></li>';
     if ($recent !== []) echo '<li><a href="#theme-recent">' . h($recentTitle) . '</a></li>';
-    echo '<li><a href="index.php?ansicht=alle">Alle Inhalte</a></li><li><a href="suche.php">Suche</a></li></ul></nav>'
+    echo ($pages !== [] ? '<li><a href="index.php?ansicht=alle">Alle Inhalte</a></li>' : '') . '<li><a href="suche.php">Suche</a></li></ul></nav>'
         . '<div class="kirmes-sidebar-badges" aria-hidden="true"><span>HTML</span><span>WWW</span><span>LINKS</span></div></aside><div class="kirmes-content">';
     splitRenderKirmesCards($discover,$discoverTitle,'theme-discover','green');
     splitRenderKirmesCards($archive,$archiveTitle,'theme-archive','orange');
     splitRenderKirmesCards($recent,$recentTitle,'theme-recent','pink');
-    if ($discover === [] && $archive === [] && $recent === []) echo '<section class="kirmes-box kirmes-box--green"><h2>Inhalte entdecken</h2><p><a href="index.php?ansicht=alle">Veröffentlichte Inhalte ansehen</a></p></section>';
+    if ($discover === [] && $archive === [] && $recent === []) echo '<section class="kirmes-box kirmes-box--green"><h2>Inhalte entdecken</h2><p>' . ($pages !== [] ? '<a href="index.php?ansicht=alle">Veröffentlichte Inhalte ansehen</a>' : splitL('content.none')) . '</p></section>';
     echo '</div></div></div>';
 }
