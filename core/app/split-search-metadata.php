@@ -8,6 +8,11 @@ function splitPublicBaseUrl(): ?string
         return null;
     }
     $base = $site['public_base_url'];
+    // A bare HTTPS origin is equivalent to its root path. Normalize once so
+    // mail and metadata share the same explicit canonical base.
+    if (is_string($base) && preg_match('~\\Ahttps://[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::[0-9]{1,5})?\\z~D', $base) === 1) {
+        $base .= '/';
+    }
     if (!is_string($base) || strlen($base) > 2048
         || preg_match('~\Ahttps://([a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)(?::([0-9]{1,5}))?'
             . '(/(?:[A-Za-z0-9_-]+/)*)\z~D', $base, $match) !== 1) {
