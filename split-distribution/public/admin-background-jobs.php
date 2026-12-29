@@ -63,8 +63,9 @@ try {
     if($page>$overview['pages']){http_response_code(404);exit('Diese Auftragsseite existiert nicht.');}
     $labels=['queued'=>'Wartend','running'=>'Wird geprüft','interrupted'=>'Unterbrochen / Lease abgelaufen','succeeded'=>'Erfolgreich','failed'=>'Fehlgeschlagen','cancelled'=>'Abgebrochen'];
     splitHtmlStart($site,'Hintergrundaufträge',true);
+    splitWebsiteDiagnosisTabs('jobs');
     echo '<header class="cms-content-header"><div><h1>Hintergrundaufträge</h1><p>Lokale Prüfungen ohne Einfluss auf Inhalte oder Veröffentlichungen.</p></div>'
-        .'<a class="cms-secondary-action" href="admin-site-check.php">Website prüfen</a></header>';
+        .'</header>';
     if($error!=='')echo '<p role="alert">'.h($error).'</p>';elseif(($_GET['saved']??null)==='1')echo '<p role="status">Auftragsstatus gespeichert.</p>';
     echo '<section class="cms-dashboard-card"><h2>Warteschlange: '.($overview['enabled']?'Aktiv':'Pausiert / nicht eingerichtet').'</h2>'
         .'<p>Letzter Worker-Aufruf: '.h(backgroundJobTime($overview['last_worker_at'])).'. '

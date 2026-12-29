@@ -450,6 +450,33 @@ try {
     checkNodes(html($body), '//details[summary="Wiederherstellung prüfen" and not(@open)]', 1,
         'Wiederherstellungsanleitung eingeklappt');
     checkNodes(html($body), '//main//form', 0, 'Sicherungsanleitung ohne Schreibaktion');
+    // All five functions retain their original routes and one accessible diagnosis navigation.
+    $diagnosisRoutes = ['admin-site-check.php','admin-link-audit.php','admin-performance.php','admin-background-jobs.php','admin-backup.php'];
+    foreach ($diagnosisRoutes as $route) {
+        [$diagnosisBody, $diagnosisHeaders] = request($base . $route);
+        check(str_contains($diagnosisHeaders[0], '200'), 'Diagnoseseite fehlt: ' . $route);
+        $diagnosisXPath = html($diagnosisBody);
+        checkNodes($diagnosisXPath, '//nav[@aria-label="Website-Diagnose"]/a', 5, 'Fünf Diagnosewege: ' . $route);
+        checkNodes($diagnosisXPath, '//nav[@aria-label="Website-Diagnose"]/a[@href="' . $route . '" and @aria-current="page"]', 1, 'Aktives Diagnoseregister: ' . $route);
+        checkNodes($diagnosisXPath, '//nav[contains(@class,"cms-sidebar-nav")]//a[span="Website-Diagnose"]', 1, 'Ein Menüeintrag Diagnose');
+        checkNodes($diagnosisXPath, '//nav[contains(@class,"cms-sidebar-nav")]//a[@href="admin-link-audit.php" or @href="admin-performance.php" or @href="admin-background-jobs.php"]', 0, 'Keine doppelten Diagnose-Menüeinträge');
+        [, $guestHeaders] = request($base . $route, null, '');
+        check(!str_contains($guestHeaders[0], '200'), 'Diagnoseseite ohne Anmeldung zugänglich');
+    }
+    $roleDb = new PDO('sqlite:' . $state . DIRECTORY_SEPARATOR . 'cms.sqlite');
+    $editor = $roleDb->query("SELECT user_id,password_hash FROM cms_users WHERE login_name='test-editor'")->fetch(PDO::FETCH_ASSOC);
+    $roleDb = null;
+    check(is_array($editor), 'Editor-Rollenfixture fehlt');
+    session_id('backendtabseditor');
+    session_start();
+    $_SESSION = ['split_admin_user_id'=>$editor['user_id'],'split_password_version'=>hash('sha256',$editor['password_hash']),'split_last_activity'=>time(),'csrf'=>$token];
+    session_write_close();
+    foreach ($diagnosisRoutes as $route) {
+        [, $editorHeaders] = request($base . $route, null, 'backendtabseditor');
+        check(str_contains($editorHeaders[0], '403'), 'Editor darf Diagnoseseite öffnen: ' . $route);
+    }
+    [$editorBody, $editorHeaders] = request($base . 'admin-dashboard.php', null, 'backendtabseditor');
+    check(str_contains($editorHeaders[0], '200') && !str_contains($editorBody, 'Website-Diagnose'), 'Diagnose-Menü für Editor sichtbar');
     fwrite(STDOUT, "Backend-Seitenregister-Tests bestanden.\n");
 } finally {
     $db = null;
@@ -475,10 +502,10 @@ try {
     }
 }
 
-function request(string $url, ?array $post = null): array
+function request(string $url, ?array $post = null, string $session = 'backendtabstest'): array
 {
     $options = ['ignore_errors' => true, 'follow_location' => 0, 'timeout' => 10,
-        'header' => "Cookie: PHPSESSID=backendtabstest\r\n"];
+        'header' => $session === '' ? '' : "Cookie: PHPSESSID=" . $session . "\r\n"];
     if ($post !== null) {
         $options['method'] = 'POST';
         $options['header'] .= "Content-Type: application/x-www-form-urlencoded\r\n";

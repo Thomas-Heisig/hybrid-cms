@@ -23,8 +23,7 @@ function splitAdminNavigation(array $user): string
             ['Gestaltungsverlauf', 'admin-design-history.php', 'history', true],
             ['Weiterleitungen', 'admin-redirects.php', 'redirect', true],
             ['Plugins', 'admin-plugins.php', 'plugin', true],
-            ['Linkprüfung', 'admin-link-audit.php', 'search', true],
-            ['Website prüfen', 'admin-site-check.php', 'search', true],
+            ['Website-Diagnose', 'admin-site-check.php', 'search', true],
             ['Website-Portfolio', 'admin-site-portfolio.php', 'overview', true],
             ['Rechner und Tabellen', 'admin-calculators.php', 'fields', true],
             ['Kontakt-Eingang', 'admin-contact.php', 'contact', true],
@@ -42,9 +41,6 @@ function splitAdminNavigation(array $user): string
     // Admins may inspect and configure an empty catalog without publishing any projects.
     if (is_file(ROOT . '/public/admin-projects.php') && !is_link(ROOT . '/public/admin-projects.php')) {
         $groups['Website'][] = ['Projektkatalog', 'admin-projects.php', 'overview', true];
-    }
-    if (is_file(ROOT . '/public/admin-performance.php') && !is_link(ROOT . '/public/admin-performance.php')) {
-        $groups['Website'][] = ['Betrieb und Leistung', 'admin-performance.php', 'overview', true];
     }
     if (is_file(ROOT . '/public/admin-git-editorial.php') && !is_link(ROOT . '/public/admin-git-editorial.php')) {
         $groups['Redaktion'][] = ['Git-Redaktion (optional)', 'admin-git-editorial.php', 'content', true];
@@ -84,7 +80,8 @@ function splitAdminNavigation(array $user): string
             }
             $isMailPage = $href === 'admin-mail-inbox.php' && in_array($script, ['admin-mail-inbox.php','admin-mail.php','admin-mail-compose.php','admin-mail-settings.php','admin-rights.php'], true);
             $isContentPage = $href === 'admin-content.php' && in_array($script, ['admin.php','admin-content.php','admin-content-trash.php','admin-content-action.php','admin-content-bulk.php','admin-editor-saves.php'], true);
-            $current = $script === $href || $isMailPage || $isContentPage ? ' aria-current="page"' : '';
+            $isDiagnosisPage = $href === 'admin-site-check.php' && in_array($script, ['admin-link-audit.php','admin-site-check.php','admin-performance.php','admin-background-jobs.php'], true);
+            $current = $script === $href || $isMailPage || $isContentPage || $isDiagnosisPage ? ' aria-current="page"' : '';
             $groupCurrent = $groupCurrent || $current !== '';
             $links .= '<li><a href="' . h($href) . '"' . $current . '>'
                 . '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" '
@@ -107,6 +104,26 @@ function splitMailAdminTabs(string $active): void
         'settings'=>['Einstellungen','admin-mail-settings.php']];
     echo '<nav class="cms-tabs cms-page-tabs cms-mail-tabs" aria-label="E-Mail-Verwaltung">';
     foreach ($tabs as $id=>[$label,$href]) {
+        echo '<a href="' . h($href) . '"' . ($active === $id ? ' aria-current="page"' : '') . '>' . h($label) . '</a>';
+    }
+    echo '</nav>';
+}
+
+/** One diagnosis navigation, existing routes and their own permission/method/CSRF checks. */
+function splitWebsiteDiagnosisTabs(string $active): void
+{
+    $tabs = [
+        'website' => ['Öffentliche Website', 'admin-site-check.php'],
+        'links' => ['Linkprüfung', 'admin-link-audit.php'],
+        'host' => ['Hosting und Release', 'admin-performance.php'],
+        'jobs' => ['Hintergrundprüfungen', 'admin-background-jobs.php'],
+        'backup' => ['Sicherung und Wiederherstellung', 'admin-backup.php'],
+    ];
+    echo '<nav class="cms-tabs cms-page-tabs cms-diagnosis-tabs" aria-label="Website-Diagnose">';
+    foreach ($tabs as $id => [$label, $href]) {
+        if (!is_file(ROOT . '/public/' . $href) || is_link(ROOT . '/public/' . $href)) {
+            continue;
+        }
         echo '<a href="' . h($href) . '"' . ($active === $id ? ' aria-current="page"' : '') . '>' . h($label) . '</a>';
     }
     echo '</nav>';

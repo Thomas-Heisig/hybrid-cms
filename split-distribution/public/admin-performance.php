@@ -39,6 +39,7 @@ try {
     $modes=['dynamic'=>'Dynamisch (0)','hybrid'=>'Hybrid / Live-Cache (1)','static'=>'Statisches Leserelease bevorzugt (2)'];
     $modeNumber=array_search($settings['mode'],['dynamic','hybrid','static'],true);
     splitAdminHtmlStart($site,'Betrieb und Leistung',$user);
+    splitWebsiteDiagnosisTabs('host');
     echo '<script src="assets/admin-performance.js" defer></script><h1>Betrieb und Leistung</h1><p>Hosting-Scanner, Ausgabe, Vor-Rendering, Live-Cache und Programmprüfung. Die PHP-Redaktion bleibt in allen Betriebsarten erhalten.</p>';
     if (($_GET['saved']??null)==='1') echo '<p role="status">Betriebseinstellungen gespeichert.</p>';
     if ($error!=='') echo '<p role="alert">'.h($error).'</p>';

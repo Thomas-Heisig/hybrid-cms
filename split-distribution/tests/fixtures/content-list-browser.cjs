@@ -66,4 +66,21 @@ for (const width of [320,390,768,834,1024,1440]) {
      !result.focused||(result.table>result.region+2&&!result.scroll))throw Error(width+'px: '+JSON.stringify(result));
   console.log(width+'px: '+JSON.stringify(result));
 }
+// The diagnosis tabs are real routes, not JS-only controls. Inspect actual layout at phone,
+// tablet and desktop widths with the already authenticated and isolated owner fixture.
+for (const width of [390,768,1280]) {
+  await rpc('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
+  await navigate(base+'admin-site-check.php');
+  const result=await evaluate(`(()=>{const nav=document.querySelector('nav.cms-diagnosis-tabs'), links=[...nav?.querySelectorAll('a')??[]];
+  if(!nav)return {missing:true};const r=nav.getBoundingClientRect();
+  const bounds=links.map(a=>{const b=a.getBoundingClientRect();return {href:a.getAttribute('href'),w:b.width,h:b.height,left:b.left,right:b.right,tab:a.tabIndex,current:a.getAttribute('aria-current')};});
+  const style=getComputedStyle(nav);
+  return {bounds,width:r.width,scroll:nav.scrollWidth,client:nav.clientWidth,left:r.left,right:r.right,wrap:style.flexWrap};
+  })()`);
+  if(result.missing||result.bounds.length!==5||result.bounds.filter(a=>a.current==='page').length!==1||
+    result.wrap!=='wrap'||result.scroll>result.client+2||result.right>width+2||result.left<0||
+    result.bounds.some(a=>a.h<44||a.w<=0||a.tab!==0||a.left<result.left-2||a.right>result.right+2))
+    throw Error('Diagnosis '+width+'px: '+JSON.stringify(result));
+  console.log('Diagnosis '+width+'px: '+JSON.stringify(result));
+}
 }finally{socket?.close();await stopBrowser(child);}})().catch(e=>{console.error(e);process.exitCode=1;});
