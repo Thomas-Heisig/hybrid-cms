@@ -77,7 +77,7 @@ for (const width of [390,768,1280]) {
   const style=getComputedStyle(nav);
   return {bounds,width:r.width,scroll:nav.scrollWidth,client:nav.clientWidth,left:r.left,right:r.right,wrap:style.flexWrap};
   })()`);
-  if(result.missing||result.bounds.length!==5||result.bounds.filter(a=>a.current==='page').length!==1||
+  if(result.missing||result.bounds.length!==6||result.bounds.filter(a=>a.current==='page').length!==1||
     result.wrap!=='wrap'||result.scroll>result.client+2||result.right>width+2||result.left<0||
     result.bounds.some(a=>a.h<44||a.w<=0||a.tab!==0||a.left<result.left-2||a.right>result.right+2))
     throw Error('Diagnosis '+width+'px: '+JSON.stringify(result));
