@@ -12,6 +12,11 @@ require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARAT
 require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'app'
     . DIRECTORY_SEPARATOR . 'split-overview.php';
 
+if (($_GET['tab'] ?? null) === 'recherche') {
+    require dirname(__DIR__) . '/core/app/split-research-view.php';
+    exit;
+}
+
 try {
     $site = splitSiteInstance();
     startSession();
@@ -648,8 +653,8 @@ try {
         $pluginWarning = 'Die Plugin-Konfiguration ist fehlerhaft; bitte die Pluginverwaltung prüfen.';
     }
     splitSecurityHeaders(true);
-    splitHtmlStart($site, 'Editor & Fassungen', true);
-    echo '<header class="editor-page-header"><div><h1>Editor &amp; Fassungen</h1>'
+    splitHtmlStart($site, 'Inhalte · Editor & Fassungen', true);
+    echo '<header class="editor-page-header"><div><h1>Inhalte · Editor &amp; Fassungen</h1>'
         . '<p>Inhalte, Fassungen und ihre Bearbeitungsstände verwalten.</p></div>'
         . '<a class="cms-secondary-action" href="admin-content.php">Zur Inhaltsliste</a></header>'
         . '<section class="editor-overview" aria-label="Editorübersicht">'
@@ -796,6 +801,7 @@ try {
             . '<h2>' . h($editing['title']) . '</h2><p>Änderungen werden erst beim Speichern übernommen.</p></div>'
             . '<span class="cms-status cms-status--' . h($editStatus === 'published' ? 'published' : 'draft') . '">'
             . h($editStatusLabel) . '</span></header>'
+            . (in_array($user['role_key'], ['admin', 'editor'], true) ? '<nav class="cms-tabs cms-page-tabs" aria-label="Inhaltseditor"><a href="admin.php?bearbeiten=' . rawurlencode($editing['content_id']) . '#editor" aria-current="page">Fassung</a><a href="admin.php?bearbeiten=' . rawurlencode($editing['content_id']) . '&amp;tab=recherche">Recherche</a></nav>' : '')
             . '<p class="editor-edit-note">Die Textvorschau öffnet die aktuellen Eingaben; die Fassungsansicht zeigt den gespeicherten Stand.</p>'
             . ($editInput !== null && $editVersion !== (string) $editing['version_no']
                 ? '<p role="alert">Die gespeicherte Fassung hat sich geändert. Sichern Sie Ihre Eingaben und laden Sie die Seite neu.</p>' : '')

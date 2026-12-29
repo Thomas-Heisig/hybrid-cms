@@ -129,10 +129,10 @@ try {
         || preg_match('/\A[a-z]{2}(?:-[A-Z]{2})?\z/D', $input['sprache']) === 1)) {
         $publicQuery['sprache'] = $input['sprache'];
     }
-    splitHtmlStart($site, 'Inhaltsliste', true);
-    echo '<header class="cms-content-header"><div><h1>Inhaltsliste'
+    splitHtmlStart($site, 'Inhalte', true);
+    echo '<header class="cms-content-header"><div><h1>Inhalte'
         . ($input['typ'] === '' ? '' : ' · ' . h(splitContentTypeLabel($input['typ']))) . '</h1>'
-        . '<p>Die Statusangabe bezieht sich auf die neueste gespeicherte Fassung. '
+        . '<p>Inhalte öffnen, bearbeiten, recherchieren und Fassungen verwalten. Die Statusangabe bezieht sich auf die neueste gespeicherte Fassung. '
         . 'Ein Entwurf kann eine ältere veröffentlichte Fassung haben.</p></div>';
     if ($user['role_key'] !== 'reviewer') {
         echo '<a class="cms-action-link" href="admin.php#neuer-entwurf">Neuer Entwurf</a>';

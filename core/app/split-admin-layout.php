@@ -8,8 +8,7 @@ function splitAdminNavigation(array $user): string
     $groups = [
         'Redaktion' => [
             ['Dashboard', 'admin-dashboard.php', 'overview', false],
-            ['Inhaltsliste', 'admin-content.php', 'content', false],
-            ['Editor & Fassungen', 'admin.php', 'content', false],
+            ['Inhalte', 'admin-content.php', 'content', false],
             ['Prüfungen', 'admin-workflow.php', 'tasks', false],
             ['Redaktionskalender', 'admin-calendar.php', 'tasks', false],
             ['Vorschläge prüfen', 'admin-proposal.php', 'content', false],
@@ -78,7 +77,8 @@ function splitAdminNavigation(array $user): string
                 continue;
             }
             $isMailPage = $href === 'admin-mail-inbox.php' && in_array($script, ['admin-mail-inbox.php','admin-mail.php','admin-mail-compose.php','admin-mail-settings.php','admin-rights.php'], true);
-            $current = $script === $href || $isMailPage ? ' aria-current="page"' : '';
+            $isContentPage = $href === 'admin-content.php' && in_array($script, ['admin.php','admin-content.php','admin-content-trash.php','admin-content-action.php','admin-content-bulk.php','admin-editor-saves.php'], true);
+            $current = $script === $href || $isMailPage || $isContentPage ? ' aria-current="page"' : '';
             $groupCurrent = $groupCurrent || $current !== '';
             $links .= '<li><a href="' . h($href) . '"' . $current . '>'
                 . '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" '

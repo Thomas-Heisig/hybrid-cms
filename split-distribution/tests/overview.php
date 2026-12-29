@@ -227,7 +227,7 @@ try {
         overviewExpect(str_contains($body, $link), 'Adminnavigation verloren: ' . $link);
     }
     foreach ([
-        ['Redaktion', 'admin.php', 'Editor & Fassungen'],
+        ['Redaktion', 'admin-content.php', 'Inhalte'],
         ['Redaktion', 'admin-proposal.php', 'Vorschläge prüfen'],
         ['Redaktion', 'admin-workflow.php', 'Prüfungen'],
         ['Redaktion', 'admin-calendar.php', 'Redaktionskalender'],
@@ -241,6 +241,7 @@ try {
         overviewExpect($links !== false && $links->length === 1 && $links->item(0)->textContent === $label,
             'Navigationspunkt fehlt oder ist falsch zugeordnet: ' . $label);
     }
+    overviewExpect($dashboardXpath->query('//nav[@aria-label="Redaktionsnavigation"]/div[@data-cms-tab="Redaktion"]/ul/li/a[@href="admin.php"]')->length === 0, 'Doppelter Editor-Menüpunkt');
     overviewExpect(!str_contains($body, 'Fremder Inhalt') && !str_contains($body, 'Gelöscht'), 'Dashboard überschreitet Inhaltsgrenzen.');
     overviewExpect(!str_contains($body,'Erhaltene Arbeitsentwürfe')&&!str_contains($body,'Altimport zu prüfen'),'Completed/empty historic migration must not clutter dashboard');
     overviewExpect(substr_count($body,'<h3>Seitenaufrufe</h3>')===1&&str_contains($body,'Letzte 7 Tage')&&str_contains($body,'Letzte 30 Tage')&&str_contains($body,'Top-Beiträge · 30 Tage'),'Single compact metrics card with both periods');
