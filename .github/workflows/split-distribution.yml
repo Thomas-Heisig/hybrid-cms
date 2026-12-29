@@ -76,6 +76,8 @@ jobs:
           php tests/redirect-admin.php
           php tests/ai-discovery-index.php
           php tests/split-branding.php
+          python3 tests/website-branding-editor.py
+          node --test tests/website-branding-editor.cjs
           php tests/split-design-history.php
           php tests/content-templates.php
           php tests/compatibility-presentation.php

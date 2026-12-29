@@ -50,7 +50,8 @@ function websiteRowInputs(string $field, array $rows, array $targets, array $med
         'archive_cards' => 'Je Karte Beschriftung, Ziel und optionales Bild.',
     };
     echo '<fieldset class="website-link-fieldset"><legend>' . h($legend) . '</legend>'
-        . '<p class="website-field-help">' . h($description) . '</p><div data-cms-paginate data-cms-page-size="5">';
+        . '<p class="website-field-help">' . h($description) . '</p><div data-cms-paginate data-cms-page-size="5"'
+        . ($field === 'navigation' ? ' data-website-navigation' : '') . '>';
     $rowLimit = $field === 'navigation' ? 40 : 20;
     for ($index = 0; $index < $rowLimit; $index++) {
         $row = $rows[$index] ?? ['label' => '', 'target' => ''];
@@ -354,16 +355,16 @@ try {
     echo '</div><div data-cms-tab="Website &amp; Marke">';
     $brand = $values['branding'];
     echo '<p>Diese optionalen Angaben gelten unabhängig vom Menü und Theme. Der öffentliche Anzeigename ändert weder Website-ID noch Adresse. Nur zur Veröffentlichung bestimmte Kontaktdaten eintragen.</p>'
-        . '<label for="branding-enabled">Markenangaben</label><select name="branding[enabled]" id="branding-enabled">'
+        . '<div class="website-branding-grid"><div class="website-brand-field"><label for="branding-enabled">Markenangaben</label><select name="branding[enabled]" id="branding-enabled">'
         . '<option value="0"' . (!$brand['enabled'] ? ' selected' : '') . '>Deaktiviert</option>'
-        . '<option value="1"' . ($brand['enabled'] ? ' selected' : '') . '>Aktiviert</option></select>';
+        . '<option value="1"' . ($brand['enabled'] ? ' selected' : '') . '>Aktiviert</option></select></div>';
     foreach (['name'=>['Website-Anzeigename',120,'text'], 'claim'=>['Untertitel / Claim',400,'text'],
         'email'=>['Öffentliche E-Mail',254,'email'], 'phone'=>['Öffentliche Telefonnummer',64,'tel'],
         'address'=>['Öffentliche Kontaktanschrift',600,'text']] as $field => [$label,$max,$type]) {
-        echo '<label for="branding-' . h($field) . '">' . h($label) . '</label><input id="branding-' . h($field)
-            . '" type="' . h($type) . '" maxlength="' . $max . '" name="branding[' . h($field) . ']" value="' . h($brand[$field]) . '">';
+        echo '<div class="website-brand-field"><label for="branding-' . h($field) . '">' . h($label) . '</label><input id="branding-' . h($field)
+            . '" type="' . h($type) . '" maxlength="' . $max . '" name="branding[' . h($field) . ']" value="' . h($brand[$field]) . '"></div>';
     }
-    echo '<label for="branding-image">Standardbild für Inhalte ohne Bild</label><select name="branding[default_image]" id="branding-image">'
+    echo '<div class="website-brand-field website-brand-field-wide"><label for="branding-image">Standardbild für Inhalte ohne Bild</label><select name="branding[default_image]" id="branding-image">'
         . '<option value="">Theme-eigene Platzhalter beibehalten</option>';
     if ($brand['default_image'] !== '' && !isset($brandImages[$brand['default_image']])) {
         echo '<option selected value="' . h($brand['default_image']) . '">Nicht mehr öffentlich verfügbar</option>';
@@ -371,14 +372,38 @@ try {
     foreach ($brandImages as $id => $label) {
         echo '<option value="' . h($id) . '"' . ($id === $brand['default_image'] ? ' selected' : '') . '>' . h($label) . '</option>';
     }
-    echo '</select><fieldset><legend>Social-Media-Profile</legend><p>Direkte HTTPS-Links ohne Trackingparameter, keine Einbettung. Leere Zeilen werden nicht gespeichert.</p>';
+    echo '</select></div></div><fieldset class="website-social-fieldset"><legend>Social-Media-Profile</legend>'
+        . '<p class="website-field-help">Plattform wählen oder eigenen Namen eingeben, dann die <strong>vollständige HTTPS-Profiladresse</strong>. Keine Einbettung, kein Tracking. Leere Zeilen werden nicht gespeichert.</p>';
+    $socialPresets = [
+        'Facebook'=>'https://www.facebook.com/…', 'Instagram'=>'https://www.instagram.com/…',
+        'X'=>'https://x.com/…', 'YouTube'=>'https://www.youtube.com/@…', 'LinkedIn'=>'https://www.linkedin.com/in/…',
+        'TikTok'=>'https://www.tiktok.com/@…', 'Threads'=>'https://www.threads.net/@…',
+        'Bluesky'=>'https://bsky.app/profile/…', 'Mastodon'=>'https://instanz.example/@…',
+        'Pinterest'=>'https://www.pinterest.com/…', 'GitHub'=>'https://github.com/…',
+        'WhatsApp'=>'https://whatsapp.com/channel/…', 'Telegram'=>'https://t.me/…',
+        'Vimeo'=>'https://vimeo.com/…', 'Flickr'=>'https://www.flickr.com/photos/…',
+    ];
+    echo '<datalist id="brand-social-platforms">';
+    foreach ($socialPresets as $platform => $example) echo '<option value="' . h($platform) . '"></option>';
+    echo '</datalist><p class="website-social-count">' . count($brand['social_links']) . ' von 8 Profilen belegt. Änderungen erst nach Speichern.</p>';
+    $visibleSocial = min(8, count($brand['social_links'])+1);
     for ($i=0; $i<8; $i++) {
+        if ($i === $visibleSocial) echo '<details class="website-social-more"><summary>Weitere Profilplätze (' . (8-$visibleSocial) . ')</summary>';
         $link = $brand['social_links'][$i] ?? ['label'=>'','url'=>''];
-        echo '<div class="website-link-row"><label for="brand-social-label-' . $i . '">Name ' . ($i+1) . '</label>'
-            . '<input id="brand-social-label-' . $i . '" name="branding[social_links][' . $i . '][label]" maxlength="100" value="' . h($link['label']) . '">'
-            . '<label for="brand-social-url-' . $i . '">HTTPS-Adresse ' . ($i+1) . '</label>'
-            . '<input id="brand-social-url-' . $i . '" type="url" name="branding[social_links][' . $i . '][url]" maxlength="1024" value="' . h($link['url']) . '"></div>';
+        echo '<div class="website-social-row" data-website-social-row>'
+            . '<div class="website-brand-field website-social-platform" hidden data-social-preset-control><label for="brand-social-preset-' . $i . '">Vorauswahl ' . ($i+1) . '</label>'
+            . '<select id="brand-social-preset-' . $i . '" data-social-preset><option value="">Individuell</option>';
+        foreach ($socialPresets as $platform => $example) {
+            echo '<option data-example="' . h($example) . '" value="' . h($platform) . '"' .
+                ($link['label'] === $platform ? ' selected' : '') . '>' . h($platform) . '</option>';
+        }
+        echo '</select></div><div class="website-brand-field"><label for="brand-social-label-' . $i . '">Name ' . ($i+1) . '</label>'
+            . '<input id="brand-social-label-' . $i . '" name="branding[social_links][' . $i . '][label]" list="brand-social-platforms" maxlength="100" data-social-label value="' . h($link['label']) . '"></div>'
+            . '<div class="website-brand-field"><label for="brand-social-url-' . $i . '">Profiladresse ' . ($i+1) . '</label>'
+            . '<input id="brand-social-url-' . $i . '" type="url" name="branding[social_links][' . $i . '][url]" maxlength="1024" data-social-url placeholder="HTTPS-Profiladresse" value="' . h($link['url']) . '"></div></div>';
     }
+    if ($visibleSocial < 8) echo '</details>';
+    echo '<script defer src="assets/website-branding.js"></script>';
     echo '</fieldset><label for="website-llms-index">KI-Inhaltsindex (nur veröffentlichte gelistete Inhalte)</label>'
         . '<select name="public_llms_index" id="website-llms-index"><option value="0"'
         . (!$values['public_llms_index'] ? ' selected' : '') . '>Aus</option><option value="1"'

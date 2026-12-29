@@ -1390,3 +1390,34 @@ html[data-media-dialog="available"] .cms-media-items [data-media-details] { disp
 .cms-admin .cms-diagnosis-tabs{display:flex;flex-wrap:wrap;gap:.45rem;min-width:0;margin-block:0 1rem}
 .cms-admin .cms-diagnosis-tabs a{min-width:0;max-width:100%;overflow-wrap:anywhere;box-sizing:border-box;min-height:44px;display:inline-flex;align-items:center}
 .cms-admin .cms-diagnosis-tabs a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+
+/* Website & Marke: compact grouped fields, platform choices and existing URLs. */
+.website-branding-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap: .55rem .85rem; min-width: 0; align-items: end; }
+.website-brand-field { display: grid; align-content: start; gap: .15rem; min-width: 0; }
+.website-brand-field label { margin: 0 !important; font-size: .82rem; }
+.website-brand-field input, .website-brand-field select { min-width: 0; width: 100%; margin: 0; }
+.website-brand-field-wide { grid-column: 1 / -1; }
+.website-social-fieldset { min-width: 0; margin: .25rem 0 !important; padding: .65rem !important; }
+.website-social-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,2fr); align-items: end; gap: .5rem; border-top: 1px solid var(--color-border); padding: .4rem 0; min-width: 0; }
+.website-social-row:has(.website-social-platform[hidden]) { grid-template-columns: minmax(0,1fr) minmax(0,2fr); }
+.website-social-platform[hidden] { display: none !important; }
+.website-social-count { margin: 0 !important; color: var(--color-text-muted); font-size: .82rem; }
+.website-social-more { min-width: 0; margin: .2rem 0 0; }
+.website-social-more > summary { cursor: pointer; min-height: 44px; align-content: center; }
+@media (max-width: 700px) {
+  .website-social-row, .website-social-row:has(.website-social-platform[hidden]) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .website-social-row > .website-brand-field:last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 420px) {
+  .website-social-row, .website-social-row:has(.website-social-platform[hidden]) { grid-template-columns: minmax(0,1fr); }
+}
+/* Navigation tree selects a genuine editor row, preserving the original form order. */
+.cms-admin .website-navigation-controls{flex-wrap:wrap;align-items:end;gap:.5rem}
+.cms-admin .website-navigation-controls label{display:flex;flex-direction:column;min-width:0;gap:.25rem;font-size:.88rem}
+.cms-admin .website-navigation-controls select,.cms-admin .website-navigation-controls button{min-height:44px}
+.cms-admin .website-navigation-tree{margin:.5rem 0 1rem;padding:.75rem;border:1px solid currentColor;border-radius:.5rem;min-width:0}
+.cms-admin .website-navigation-tree ul{list-style:none;padding-inline-start:0;margin:.25rem 0}
+.cms-admin .website-navigation-tree ul ul{padding-inline-start:1.25rem;border-inline-start:2px solid currentColor;margin-inline-start:.5rem}
+.cms-admin .website-navigation-tree button{width:100%;text-align:start;white-space:normal;overflow-wrap:anywhere;min-height:44px;margin-block:.1rem}
+.cms-admin .website-navigation-tree button[aria-pressed="true"]{font-weight:700;outline:2px solid currentColor;outline-offset:-2px}
+.cms-admin .website-navigation-tree[hidden]{display:none}
