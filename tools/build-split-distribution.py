@@ -79,17 +79,17 @@ def materialize(output: Path, ref: str, include_tests: bool, demo: bool) -> None
         if demo:
             config = {"schema_version": 1, "site_id": "demo", "site_key": "demo",
                       "site_name": "Hybrid CMS · Demo", "language": "de"}
-            (stage / "content-data/site-config/site.json").write_text(
-                json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        (stage / "release-manifest.json").write_text(json.dumps({
+            (stage / "content-data/site-config/site.json").write_bytes(
+                (json.dumps(config, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+        (stage / "release-manifest.json").write_bytes((json.dumps({
             "coreVersion": None, "coreSourceCommit": commit,
             "coreSourceRepository": "https://github.com/Thomas-Heisig/hybrid-cms",
             "contentDataVersion": None, "schemaVersion": SCHEMA,
-        }, indent=2) + "\n", encoding="utf-8")
-        (stage / "split-program-manifest.json").write_text(json.dumps({
+        }, indent=2) + "\n").encode("utf-8"))
+        (stage / "split-program-manifest.json").write_bytes((json.dumps({
             "format": "hybrid-cms-split-program", "source_commit": commit,
             "schema_version": SCHEMA, "files": manifest,
-        }, indent=2) + "\n", encoding="utf-8")
+        }, indent=2) + "\n").encode("utf-8"))
         if output.exists() or output.is_symlink():
             raise ValueError("Das Ziel wurde während der Paketbildung angelegt; nichts überschrieben.")
         stage.rename(output)

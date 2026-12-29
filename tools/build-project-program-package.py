@@ -6,8 +6,10 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path, PurePosixPath
 import re
+import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -97,11 +99,11 @@ def package(core_repo: Path, project: Path, project_ref: str, output: Path) -> d
         "coreSourceRepository": SOURCE, "coreSourceCommit": pin,
         "projectCommit": project_commit, "excludedSiteAdapters": len(exceptions), "files": {},
     }
-    created = False
-    try:
-        # Exclusive creation; no pre-existing release is ever overwritten.
-        with zipfile.ZipFile(output, "x", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
-            created = True
+    # Keep an incomplete archive invisible at the requested release path.
+    # The final link/rename is same-volume and refuses an existing destination.
+    with tempfile.TemporaryDirectory(prefix=".program-package-", dir=output.parent) as temp:
+        staged = Path(temp) / "program.zip"
+        with zipfile.ZipFile(staged, "x", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
             for path, identity in sorted(entries.items()):
                 mode, oid = identity.split(":", 1)
                 data = guard.git(core_repo, "cat-file", "blob", oid)
@@ -115,11 +117,11 @@ def package(core_repo: Path, project: Path, project_ref: str, output: Path) -> d
             write_entry(archive, "release-manifest.json", release_bytes)
             write_entry(archive, "program-package-manifest.json",
                         (json.dumps(metadata, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode())
-        verify_archive(output, metadata)
-    except BaseException:
-        if created:
-            output.unlink(missing_ok=True)
-        raise
+        verify_archive(staged, metadata)
+        if os.name == "nt":
+            os.rename(staged, output)  # Windows refuses to replace an existing target.
+        else:
+            os.link(staged, output)  # Exclusive, atomic publication on the same filesystem.
     print(f"Geprüftes Programm-ZIP: {len(entries)} Core-/Webroot-Dateien, {len(exceptions)} Site-Adapter ausgeschlossen.")
     return metadata
 
