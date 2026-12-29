@@ -66,7 +66,7 @@ try {
     }
     try {
         $existing = $database->prepare(
-            'SELECT storage_key, media_type, mime_type FROM media_assets WHERE site_id = :site AND media_id = :media'
+            'SELECT storage_key, media_type, mime_type,source_url,metadata_json FROM media_assets WHERE site_id = :site AND media_id = :media'
         );
         $files = $database->prepare(
             "SELECT file_id, storage_key, mime_type, byte_size, checksum FROM media_files "
@@ -76,6 +76,8 @@ try {
             'UPDATE media_assets SET title = :title, alt_text = :alt_text, creator = :creator, license = :license '
             . 'WHERE site_id = :site AND media_id = :media'
         );
+        $restoreProvenance=$database->prepare('UPDATE media_assets SET source_url=:source,metadata_json=:metadata '
+            .'WHERE site_id=:site AND media_id=:media');
         $counts = [
             'uploads' => count($assets), 'restore' => 0, 'already_present' => 0,
             'pending' => splitPendingMediaUploadCount($root),
@@ -109,6 +111,8 @@ try {
                     || $fileRows[0]['checksum'] !== $file['sha256']) {
                     throw new SplitMediaIntegrityException('Ein vorhandener Upload widerspricht der Datenbank.');
                 }
+                if(!splitMediaExtendedMetadataMatches($review['editorial_provenance']??null,$row))
+                    throw new SplitMediaIntegrityException('Vorhandener redaktioneller Quellenprüfstand stimmt nicht mit der Datenbank überein.');
                 $counts['already_present']++;
                 continue;
             }
@@ -122,6 +126,15 @@ try {
                     if ($update->rowCount() !== 1) {
                         throw new SplitMediaIntegrityException('Redaktionelle Upload-Metadaten konnten nicht wiederhergestellt werden.');
                     }
+                }
+                if(isset($review['editorial_provenance'])){
+                    $provenance=$review['editorial_provenance'];
+                    $original=json_encode($asset['legacy_record'],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
+                    $restoreProvenance->execute(['source'=>$provenance['source_url'],
+                        'metadata'=>splitMediaDescriptionJson($original,$provenance['description']),
+                        'site'=>$site['site_id'],'media'=>$id]);
+                    if($restoreProvenance->rowCount()!==1)
+                        throw new SplitMediaIntegrityException('Redaktionelle Quellenangaben konnten nicht wiederhergestellt werden.');
                 }
             }
             $counts['restore']++;

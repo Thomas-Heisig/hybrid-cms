@@ -34,6 +34,8 @@ Der Core stellt grundlegende CMS-Funktionen ohne verpflichtende kostenpflichtige
 
 [Neue Website im Browser einrichten](docs/web-setup.md): vorbereitete, leere Instanz mit einmaliger privater Eigentümer-Freigabe. Bestehende Installationen werden nicht verändert.
 
+[Native Medienmetadaten und Originalquellen](docs/native-media-provenance.md): Upload, private redaktionelle Angaben vor Freigabe, geprüfter Quellenlink und sichere Wiederherstellung.
+
 Der gemeinsame neutrale Split-Core liegt in `core/`; die zugehörigen HTTP-Einstiege und ausgelieferten Programmassets liegen unter `split-distribution/public/`. Die [Split-Distribution und Migrationsgrenze](docs/architecture/split-distribution.md) beschreibt den isolierten Testbetrieb und den exakten Abgleich mit einem Projekt. Die bestehende Demo und die alte Distribution bleiben bis zur nachgewiesenen Migration kompatibel. Kein produktiver Cutover und keine Übernahme echter Website-Daten.
 
 ## Was heute funktioniert

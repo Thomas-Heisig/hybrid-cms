@@ -59,38 +59,118 @@ function splitMediaReview(string $siteId, string $mediaId): ?array
     if (array_key_exists('editorial_metadata', $review)) {
         splitValidateEditorialMediaMetadata($review['editorial_metadata']);
     }
+    if (array_key_exists('editorial_provenance', $review)) {
+        if(!array_key_exists('editorial_metadata',$review))
+            throw new SplitMediaIntegrityException('Zum Quellenprüfstand fehlen die Medienmetadaten.');
+        splitValidateEditorialMediaProvenance($review['editorial_provenance']);
+    }
     return $review;
 }
 
+/** Keep the existing four-field shape readable by previous Core versions. */
 function splitValidateEditorialMediaMetadata(mixed $metadata): array
 {
-    $keys = ['title', 'alt_text', 'creator', 'license'];
-    if (!is_array($metadata) || array_diff(array_keys($metadata), $keys) !== []
-        || array_diff($keys, array_keys($metadata)) !== []) {
+    $keys=['title','alt_text','creator','license'];
+    if(!is_array($metadata)||array_diff($keys,array_keys($metadata))!==[]
+        ||array_diff(array_keys($metadata),$keys)!==[])
         throw new SplitMediaIntegrityException('Die gespeicherten Medienmetadaten sind ungültig.');
-    }
-    foreach ($keys as $key) {
-        if ($metadata[$key] !== null && (!is_string($metadata[$key]) || strlen($metadata[$key]) > 16000
-            || !mb_check_encoding($metadata[$key], 'UTF-8'))) {
+    foreach($keys as $key){
+        if($metadata[$key]!==null&&(!is_string($metadata[$key])||strlen($metadata[$key])>16000
+            ||!mb_check_encoding($metadata[$key],'UTF-8')))
             throw new SplitMediaIntegrityException('Die gespeicherten Medienmetadaten sind ungültig.');
-        }
     }
     return $metadata;
 }
 
+/** Optional extension of the SAME review document; historic review snapshots remain intact. */
+function splitValidateEditorialMediaProvenance(mixed $provenance): array
+{
+    if(!is_array($provenance)||count($provenance)!==2||!array_key_exists('source_url',$provenance)
+        ||!array_key_exists('description',$provenance)
+        ||($provenance['source_url']!==null&&!splitMediaSourceUrlValid($provenance['source_url']))
+        ||($provenance['description']!==null&&!splitMediaDescriptionValid($provenance['description'])))
+        throw new SplitMediaIntegrityException('Die gespeicherten Quellenangaben sind ungültig.');
+    return $provenance;
+}
+
+/** URL is a quoted link only. Never fetch it, never disclose embedded credentials. */
+function splitMediaSourceUrlValid(mixed $value): bool
+{
+    if(!is_string($value)||$value===''||strlen($value)>2000||!mb_check_encoding($value,'UTF-8')
+        ||preg_match('/[\x00-\x20\x7f]/',$value)||filter_var($value,FILTER_VALIDATE_URL)===false)return false;
+    $parts=parse_url($value);
+    return is_array($parts)&&in_array(strtolower((string)($parts['scheme']??'')),['http','https'],true)
+        &&is_string($parts['host']??null)&&$parts['host']!==''&&!isset($parts['user'])&&!isset($parts['pass']);
+}
+
+function splitMediaDescriptionValid(mixed $value): bool
+{
+    return is_string($value)&&strlen($value)<=8000&&mb_check_encoding($value,'UTF-8')
+        &&mb_strlen($value,'UTF-8')<=2000&&!preg_match('/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/',$value);
+}
+
+/** Edit only one named editorial member. Never replace historical upload/rights/provenance fields. */
+function splitMediaEditorialDescription(array $record): ?string
+{
+    $raw=$record['metadata_json']??null;
+    if(!is_string($raw))return null;
+    $data=json_decode($raw,false,64,JSON_THROW_ON_ERROR);
+    if(!$data instanceof stdClass)throw new SplitMediaIntegrityException('Medienherkunftsdaten sind ungültig.');
+    $value=$data->editorial_description??null;
+    if($value!==null&&!splitMediaDescriptionValid($value))
+        throw new SplitMediaIntegrityException('Bildbeschreibung ist ungültig.');
+    return $value;
+}
+
+function splitMediaDescriptionJson(string $original,?string $description): string
+{
+    $object=json_decode($original,false,64,JSON_THROW_ON_ERROR);
+    if(!$object instanceof stdClass)throw new SplitMediaIntegrityException('Medienherkunftsdaten sind ungültig.');
+    if($description===null)unset($object->editorial_description);else $object->editorial_description=$description;
+    return json_encode($object,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
+}
+
+function splitMediaMetadataBaseValues(array $record): array
+{
+    return ['title'=>$record['title'],'alt_text'=>$record['alt_text'],'creator'=>$record['creator'],'license'=>$record['license']];
+}
+
+function splitMediaMetadataBaseRevision(array $record): string
+{
+    return hash('sha256',json_encode(['rights_status'=>$record['rights_status']]+splitMediaMetadataBaseValues($record),
+        JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR));
+}
+
 function splitMediaMetadataRevision(array $record): string
 {
-    return hash('sha256', json_encode([
-        'rights_status' => $record['rights_status'], 'title' => $record['title'],
-        'alt_text' => $record['alt_text'], 'creator' => $record['creator'], 'license' => $record['license'],
-    ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+    // Older four-field callers retain their contract. Extended forms bind all
+    // metadata state so a stale form cannot overwrite another source/description.
+    if(!array_key_exists('source_url',$record)||!is_string($record['metadata_json']??null))
+        return splitMediaMetadataBaseRevision($record);
+    return hash('sha256',json_encode(['rights_status'=>$record['rights_status']]+splitMediaMetadataBaseValues($record)
+        +['source_url'=>$record['source_url'],'metadata_hash'=>hash('sha256',$record['metadata_json'])],
+        JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR));
+}
+
+function splitMediaMetadataDatabaseRow(PDO $database,string $siteId,string $mediaId): ?array
+{
+    $query=$database->prepare('SELECT rights_status,title,alt_text,creator,license,source_url,metadata_json,storage_key,checksum '
+        ."FROM media_assets WHERE site_id=:site AND media_id=:media AND status='active' AND deleted=0");
+    $query->execute(['site'=>$siteId,'media'=>$mediaId]);$row=$query->fetch();$query->closeCursor();
+    return is_array($row)?$row:null;
+}
+
+function splitMediaExtendedMetadataMatches(?array $provenance,array $record): bool
+{
+    return $provenance===null||($provenance['source_url']===$record['source_url']
+        &&$provenance['description']===splitMediaEditorialDescription($record));
 }
 
 function splitMediaReviewWasRequested(string $siteId, string $mediaId): bool
 {
     $query = splitCmsDatabase()->prepare(
         "SELECT 1 FROM cms_audit_events WHERE site_id = :site AND object_type = 'media_asset' "
-        . "AND object_id = :media AND action = 'media.rights.review_requested' LIMIT 1"
+        . "AND object_id = :media AND action IN ('media.rights.review_requested','media.metadata.update_requested','media.metadata.updated') LIMIT 1"
     );
     $query->execute(['site' => $siteId, 'media' => $mediaId]);
     return $query->fetchColumn() !== false;
@@ -134,6 +214,16 @@ function splitMediaReviewAllowsPublic(string $siteId, string $mediaId, array $me
         }
     }
     if ($review !== null && isset($review['editorial_metadata'])) {
+        if (isset($review['editorial_provenance'])) {
+            try {
+                $current = splitMediaMetadataDatabaseRow(splitContentDatabase(), $siteId, $mediaId);
+                if ($current === null || $current['rights_status'] !== 'approved'
+                    || !splitMediaExtendedMetadataMatches($review['editorial_provenance'], $current)) {
+                    error_log('Media source/description mismatch; public output blocked.');
+                    return false;
+                }
+            } catch (Throwable) { return false; }
+        }
         foreach (['title', 'alt_text', 'creator', 'license'] as $key) {
             if ($review['editorial_metadata'][$key] !== $metadata[$key]) {
                 error_log('Media metadata mismatch for asset ' . $mediaId . '; public output blocked.');
@@ -174,7 +264,7 @@ function splitSaveMediaReview(
         $database, $siteId, $mediaId, $status, $expectedStatus, $cms, $actorId, $asset, $confirmedImageEditRights
     ): string {
         $query = $database->prepare(
-            'SELECT rights_status, title, alt_text, creator, license FROM media_assets '
+            'SELECT rights_status, title, alt_text, creator, license, source_url, metadata_json FROM media_assets '
             . 'WHERE site_id = :site AND media_id = :media AND deleted = 0'
         );
         $query->execute(['site' => $siteId, 'media' => $mediaId]);
@@ -207,6 +297,10 @@ function splitSaveMediaReview(
             'creator' => $current['creator'], 'license' => $current['license'],
         ];
         splitValidateEditorialMediaMetadata($metadata);
+        $provenance = $previousReview['editorial_provenance'] ?? null;
+        if ($status === 'approved' && !splitMediaExtendedMetadataMatches($provenance, $current)) {
+            throw new InvalidArgumentException('Quellenangaben stimmen nicht mit dem Medienstand überein. Bitte zuerst die Metadaten abgleichen.');
+        }
         $now = gmdate('Y-m-d\TH:i:s\Z');
         $audit = ['previous' => $current['rights_status'], 'rights_status' => $status];
         $imageEdit = splitImageEditProvenance($asset);
@@ -218,7 +312,7 @@ function splitSaveMediaReview(
             'format' => 'hybrid-cms-media-review', 'schema_version' => 1,
             'site_id' => $siteId, 'media_id' => $mediaId, 'rights_status' => $status,
             'reviewed_at' => $now, 'catalog_snapshot' => $asset, 'editorial_metadata' => $metadata,
-        ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . "\n";
+        ] + ($provenance===null?[]:['editorial_provenance'=>$provenance]), JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . "\n";
         if (strlen($json) > 1048576) {
             throw new SplitMediaIntegrityException('Die Medienprüfung ist zu groß.');
         }
@@ -231,88 +325,118 @@ function splitSaveMediaReview(
     });
 }
 
+function splitNormalizeMediaMetadata(array $metadata): array
+{
+    $base=['title','alt_text','creator','license'];$extended=[...$base,'source_url','description'];
+    if(array_diff($base,array_keys($metadata))!==[]||array_diff(array_keys($metadata),$extended)!==[]
+        ||!in_array(count($metadata),[4,6],true))throw new InvalidArgumentException('Ungültige Medienmetadaten.');
+    foreach($base as $key){
+        if(!is_string($metadata[$key]??null)||strlen($metadata[$key])>2000
+            ||!mb_check_encoding($metadata[$key],'UTF-8')||mb_strlen($metadata[$key],'UTF-8')>500
+            ||preg_match('/[\x00-\x1f\x7f]/',$metadata[$key]))throw new InvalidArgumentException('Ein Medienmetadatenfeld ist ungültig.');
+        $metadata[$key]=trim($metadata[$key])!==''?trim($metadata[$key]):null;
+    }
+    if(count($metadata)===6){
+        if(!is_string($metadata['source_url']??null)||!is_string($metadata['description']??null))
+            throw new InvalidArgumentException('Quellenangaben sind ungültig.');
+        $source=trim($metadata['source_url']);$description=trim(str_replace(["\r\n","\r"],"\n",$metadata['description']));
+        if(($source!==''&&!splitMediaSourceUrlValid($source))||!splitMediaDescriptionValid($description))
+            throw new InvalidArgumentException('Bitte eine vollständige HTTP(S)-Originalquelle ohne Zugangsdaten und eine gültige Bildbeschreibung eingeben.');
+        $metadata['source_url']=$source!==''?$source:null;$metadata['description']=$description!==''?$description:null;
+    }
+    return $metadata;
+}
+
+function splitMediaFirstMetadataSnapshot(PDO $database,string $siteId,string $mediaId,array $current): ?array
+{
+    if($current['rights_status']!=='unverified'||splitMediaReviewWasRequested($siteId,$mediaId))return null;
+    $asset=splitMediaAssetByKey(splitRuntimeRoot(),splitSiteConfig(),$mediaId);
+    if($asset===null||($asset['origin']??null)!=='upload'||$asset['deleted']!==false)return null;
+    // Confirm the current active DB/file identity against the immutable upload.
+    $file=$asset['files'][0];
+    if($current['storage_key']!==$mediaId||$current['checksum']!==$file['sha256'])return null;
+    $query=$database->prepare('SELECT storage_key,checksum,byte_size FROM media_files WHERE site_id=:site AND media_id=:media AND variant_key=\'original\'');
+    $query->execute(['site'=>$siteId,'media'=>$mediaId]);$rows=$query->fetchAll();$query->closeCursor();
+    if(count($rows)!==1||$rows[0]['storage_key']!==$file['path']||$rows[0]['checksum']!==$file['sha256']
+        ||(int)$rows[0]['byte_size']!==$file['byte_size'])return null;
+    return $asset;
+}
+
 function splitSaveMediaMetadata(
-    PDO $database,
-    string $siteId,
-    string $mediaId,
-    string $expectedRevision,
-    array $metadata,
-    string $actorId
+    PDO $database,string $siteId,string $mediaId,string $expectedRevision,array $metadata,string $actorId
 ): void {
-    if ($siteId !== splitSiteConfig()['site_id'] || preg_match('/\A[a-f0-9]{32}\z/D', $mediaId) !== 1
-        || preg_match('/\A[a-f0-9]{64}\z/D', $expectedRevision) !== 1
-        || array_diff(array_keys($metadata), ['title', 'alt_text', 'creator', 'license']) !== []
-        || count($metadata) !== 4) {
+    if($siteId!==splitSiteConfig()['site_id']||preg_match('/\A[a-f0-9]{32}\z/D',$mediaId)!==1
+        ||preg_match('/\A[a-f0-9]{64}\z/D',$expectedRevision)!==1)
         throw new InvalidArgumentException('Ungültige Medienmetadaten.');
-    }
-    foreach (['title', 'alt_text', 'creator', 'license'] as $key) {
-        if (!is_string($metadata[$key] ?? null) || strlen($metadata[$key]) > 2000
-            || !mb_check_encoding($metadata[$key], 'UTF-8') || mb_strlen($metadata[$key], 'UTF-8') > 500
-            || preg_match('/[\x00-\x1f\x7f]/', $metadata[$key])) {
-            throw new InvalidArgumentException('Ein Medienmetadatenfeld ist ungültig.');
-        }
-        $metadata[$key] = trim($metadata[$key]);
-        if ($metadata[$key] === '') {
-            $metadata[$key] = null;
-        }
-    }
-    $cms = splitCmsDatabase();
-    splitAssertAdminActor($cms, $siteId, $actorId);
-    $path = splitMediaReviewPath($mediaId);
-    if ($path === null) {
+    $metadata=splitNormalizeMediaMetadata($metadata);$extended=count($metadata)===6;
+    $cms=splitCmsDatabase();splitAssertAdminActor($cms,$siteId,$actorId);
+    $before=splitMediaMetadataDatabaseRow($database,$siteId,$mediaId);
+    if($before===null)throw new InvalidArgumentException('Das Medium ist nicht verfügbar.');
+    $existing=splitMediaReview($siteId,$mediaId);
+    if($existing===null&&splitMediaFirstMetadataSnapshot($database,$siteId,$mediaId,$before)===null)
         throw new InvalidArgumentException('Bitte zuerst die Medienrechte prüfen und speichern.');
-    }
-    $previous = null;
-    splitAtomicSiteConfigUpdate($path, 'media-review-' . $mediaId, static function () use (
-        $database, $siteId, $mediaId, $expectedRevision, $metadata, $cms, $actorId, &$previous
-    ): string {
-        $query = $database->prepare(
-            'SELECT rights_status, title, alt_text, creator, license FROM media_assets '
-            . 'WHERE site_id = :site AND media_id = :media AND deleted = 0'
-        );
-        $query->execute(['site' => $siteId, 'media' => $mediaId]);
-        $current = $query->fetch();
-        $query->closeCursor();
-        if (!is_array($current) || !hash_equals(splitMediaMetadataRevision($current), $expectedRevision)) {
+    // Only an authorized, current unverified upload can create a first proof.
+    $path=splitMediaReviewPath($mediaId,true);
+    if($path===null)throw new SplitMediaIntegrityException('Medienmetadatenverzeichnis nicht verfügbar.');
+    $previous=null;$next=null;
+    splitAtomicSiteConfigUpdate($path,'media-review-'.$mediaId,static function()use(
+        $database,$siteId,$mediaId,$expectedRevision,$metadata,$extended,$cms,$actorId,&$previous,&$next
+    ):string{
+        $current=splitMediaMetadataDatabaseRow($database,$siteId,$mediaId);
+        if($current===null||(!hash_equals(splitMediaMetadataRevision($current),$expectedRevision)
+            && ($extended||!hash_equals(splitMediaMetadataBaseRevision($current),$expectedRevision))))
             throw new InvalidArgumentException('Das Medium wurde geändert. Bitte neu laden.');
-        }
-        $review = splitMediaReview($siteId, $mediaId);
-        if ($review === null || $review['rights_status'] !== $current['rights_status']) {
+        $review=splitMediaReview($siteId,$mediaId);$now=gmdate('Y-m-d\TH:i:s\Z');
+        if($review===null){
+            $asset=splitMediaFirstMetadataSnapshot($database,$siteId,$mediaId,$current);
+            if($asset===null)throw new InvalidArgumentException('Bitte zuerst die Medienrechte prüfen und speichern.');
+            $review=['format'=>'hybrid-cms-media-review','schema_version'=>1,'site_id'=>$siteId,'media_id'=>$mediaId,
+                'rights_status'=>'unverified','reviewed_at'=>$now,'catalog_snapshot'=>$asset];
+        }elseif($review['rights_status']!==$current['rights_status']){
             throw new InvalidArgumentException('Bitte zuerst den Rechtestatus erneut prüfen und abgleichen.');
         }
-        if ($current['rights_status'] === 'approved'
-            && !splitImageEditSourceAllowsPublic($database, $siteId, $review['catalog_snapshot'], $metadata)) {
+        if($current['rights_status']==='approved'
+            &&!splitMediaExtendedMetadataMatches($review['editorial_provenance']??null,$current))
+            throw new InvalidArgumentException('Freigegebene Quellenangaben stimmen nicht mit dem Medienstand überein. Rechte bitte ausdrücklich getrennt prüfen.');
+        $currentDescription=splitMediaEditorialDescription($current);
+        $source=$extended?$metadata['source_url']:$current['source_url'];
+        $description=$extended?$metadata['description']:$currentDescription;
+        if($extended&&$current['rights_status']==='approved'
+            &&($source!==$current['source_url']||$description!==$currentDescription))
+            throw new InvalidArgumentException('Quellenangaben eines freigegebenen Mediums bleiben erhalten. Bitte Rechte bei Bedarf ausdrücklich separat neu prüfen.');
+        if($extended&&($review['catalog_snapshot']['origin']??null)==='upload'
+            &&splitUploadedMediaAsset(splitRuntimeRoot(),$siteId,$mediaId)!==$review['catalog_snapshot'])
+            throw new InvalidArgumentException('Der ursprüngliche Upload wurde geändert. Bitte prüfen.');
+        if($current['rights_status']==='approved'&&!splitImageEditSourceAllowsPublic($database,$siteId,$review['catalog_snapshot'],$metadata))
             throw new InvalidArgumentException('Eine freigegebene Bearbeitung benötigt übereinstimmende Urheber- und Lizenzangaben des freigegebenen Originals.');
+        $editorial=array_intersect_key($metadata,array_fill_keys(['title','alt_text','creator','license'],true));
+        if($extended||isset($review['editorial_provenance'])){
+            $review['editorial_provenance']=splitValidateEditorialMediaProvenance([
+                'source_url'=>$source,'description'=>$description]);
         }
-        $previous = $current;
-        $review['editorial_metadata'] = $metadata;
-        splitRecordAudit($cms, $siteId, $actorId, 'media.metadata.update_requested', 'media_asset', $mediaId,
-            [], gmdate('Y-m-d\TH:i:s\Z'));
-        $json = json_encode($review, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . "\n";
-        if (strlen($json) > 1048576) {
-            throw new SplitMediaIntegrityException('Die Medienmetadaten sind zu groß.');
-        }
+        $jsonMetadata=$current['metadata_json'];
+        if($description!==$currentDescription)$jsonMetadata=splitMediaDescriptionJson($jsonMetadata,$description);
+        $previous=$current;$next=array_intersect_key($editorial,array_fill_keys(['title','alt_text','creator','license'],true))
+            +['source_url'=>$source,'metadata_json'=>$jsonMetadata];
+        $review['editorial_metadata']=$editorial;
+        // Never change status, catalog snapshot, source bytes or a content publication.
+        splitRecordAudit($cms,$siteId,$actorId,'media.metadata.update_requested','media_asset',$mediaId,
+            ['fields'=>array_keys($metadata)],$now);
+        $json=json_encode($review,JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT|JSON_THROW_ON_ERROR)."\n";
+        if(strlen($json)>1048576)throw new SplitMediaIntegrityException('Die Medienmetadaten sind zu groß.');
         return $json;
-    }, static function () use ($database, $siteId, $mediaId, $metadata, $cms, $actorId, &$previous): void {
-        if (!is_array($previous)) {
-            throw new LogicException('Der vorherige Medienstand fehlt.');
-        }
-        $update = $database->prepare(
-            'UPDATE media_assets SET title = :title, alt_text = :alt_text, creator = :creator, license = :license '
-            . 'WHERE site_id = :site AND media_id = :media AND deleted = 0 AND rights_status = :previous_status '
-            . 'AND title IS :previous_title AND alt_text IS :previous_alt AND creator IS :previous_creator '
-            . 'AND license IS :previous_license'
-        );
-        $update->execute($metadata + [
-            'site' => $siteId, 'media' => $mediaId, 'previous_status' => $previous['rights_status'],
-            'previous_title' => $previous['title'], 'previous_alt' => $previous['alt_text'],
-            'previous_creator' => $previous['creator'], 'previous_license' => $previous['license'],
-        ]);
-        if ($update->rowCount() !== 1) {
-            throw new SplitMediaIntegrityException('Die Medienmetadaten wurden zwischenzeitlich geändert.');
-        }
-        splitRecordAudit($cms, $siteId, $actorId, 'media.metadata.updated', 'media_asset', $mediaId,
-            [], gmdate('Y-m-d\TH:i:s\Z'));
+    },static function()use($database,$siteId,$mediaId,$cms,$actorId,&$previous,&$next):void{
+        if(!is_array($previous)||!is_array($next))throw new LogicException('Der erwartete Medienstand fehlt.');
+        $update=$database->prepare('UPDATE media_assets SET title=:title,alt_text=:alt_text,creator=:creator,license=:license,'
+            .'source_url=:source_url,metadata_json=:metadata_json '
+            ."WHERE site_id=:site AND media_id=:media AND deleted=0 AND status='active' AND rights_status=:previous_status "
+            .'AND title IS :previous_title AND alt_text IS :previous_alt AND creator IS :previous_creator '
+            .'AND license IS :previous_license AND source_url IS :previous_source AND metadata_json IS :previous_json');
+        $update->execute($next+['site'=>$siteId,'media'=>$mediaId,'previous_status'=>$previous['rights_status'],
+            'previous_title'=>$previous['title'],'previous_alt'=>$previous['alt_text'],'previous_creator'=>$previous['creator'],
+            'previous_license'=>$previous['license'],'previous_source'=>$previous['source_url'],'previous_json'=>$previous['metadata_json']]);
+        if($update->rowCount()!==1)throw new SplitMediaIntegrityException('Die Medienmetadaten wurden zwischenzeitlich geändert.');
+        splitRecordAudit($cms,$siteId,$actorId,'media.metadata.updated','media_asset',$mediaId,[],gmdate('Y-m-d\TH:i:s\Z'));
     });
 }
 

@@ -111,3 +111,19 @@ test('unconfirmed and interrupted uploads warn before retrying', () => {
     assert.equal(page.window.destination, undefined);
   }
 });
+
+test('one confirmed upload opens its private metadata editor; arbitrary response IDs are ignored', () => {
+  for (const id of ['a'.repeat(32), 'https://other.example.test/']) {
+    const page = setup();
+    page.input.files = [{ name: 'synthetic.png', size: 100 }];
+    const request = page.submit();
+    request.getResponseHeader = (name) => {
+      assert.equal(name, 'X-CMS-Upload-Media-Id');
+      return id;
+    };
+    request.status = 204;
+    request.events.load();
+    assert.equal(page.window.destination, /^[a-f0-9]{32}$/.test(id)
+      ? 'admin-media.php?selected=' + id + '&tab=edit' : 'admin-media.php');
+  }
+});

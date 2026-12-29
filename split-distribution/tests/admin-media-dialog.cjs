@@ -41,7 +41,7 @@ class Element {
   click() { this.listeners.click?.({ target: this }); }
 }
 
-function setup(supported = true) {
+function setup(supported = true, initialTab = '') {
   const dialogTitle = new Element();
   const dialogContent = new Element();
   const close = new Element();
@@ -71,18 +71,19 @@ function setup(supported = true) {
   const opener = new Element();
   opener.hidden = true;
   opener.card = card;
-  const tabs = ['files', 'usage'].map((name) => {
+  const tabs = ['files', 'usage', 'edit'].map((name) => {
     const tab = new Element();
     tab.dataset.mediaTabButton = name;
     tab.hidden = true;
     return tab;
   });
-  const panels = ['files', 'usage'].map((name) => {
+  const panels = ['files', 'usage', 'edit'].map((name) => {
     const panel = new Element();
     panel.dataset.mediaTabPanel = name;
     return panel;
   });
   const tabSet = new Element();
+  tabSet.dataset.mediaInitialTab = initialTab;
   tabSet.matches = {
     '[data-media-tab-button]': tabs,
     '[data-media-tab-panel]': panels,
@@ -154,4 +155,14 @@ test('dialog tabs expose one panel and support keyboard navigation', () => {
   assert.equal(page.panels[0].hidden, true);
   assert.equal(page.panels[1].hidden, false);
   assert.equal(page.tabs[1].focused, true);
+});
+
+test('an explicitly selected upload opens its edit tab without hiding keyboard navigation', () => {
+  const page = setup(true, 'edit');
+  assert.equal(page.tabs[2].attributes['aria-selected'], 'true');
+  assert.equal(page.panels[2].hidden, false);
+  assert.equal(page.panels[0].hidden, true);
+  page.tabs[2].listeners.keydown({ key: 'Home', preventDefault() {} });
+  assert.equal(page.tabs[0].attributes['aria-selected'], 'true');
+  assert.equal(page.panels[0].hidden, false);
 });

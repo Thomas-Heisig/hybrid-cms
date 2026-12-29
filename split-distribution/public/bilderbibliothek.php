@@ -100,8 +100,9 @@ try {
                     . '">Originalbild und Quellennachweis ansehen</a></p>';
             }
         }
-        $sourceUrl = $review['catalog_snapshot']['legacy_record']['sourceUrl'] ?? '';
-        if ($sourceUrl === '') {
+        $newProvenance=$review['editorial_provenance']??null;
+        $sourceUrl=$newProvenance!==null?$newProvenance['source_url']:($review['catalog_snapshot']['legacy_record']['sourceUrl']??'');
+        if ($newProvenance===null&&$sourceUrl === '') {
             $database = splitContentDatabase();
             if ($database->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite') {
                 $columns = $database->query('PRAGMA table_info(media_assets)')->fetchAll(PDO::FETCH_ASSOC);
@@ -112,10 +113,13 @@ try {
                 }
             }
         }
-        if (is_string($sourceUrl) && filter_var($sourceUrl, FILTER_VALIDATE_URL) !== false
-            && in_array(parse_url($sourceUrl, PHP_URL_SCHEME), ['http', 'https'], true)) {
+        if (($newProvenance!==null&&splitMediaSourceUrlValid($sourceUrl))
+            ||($newProvenance===null&&is_string($sourceUrl)&&filter_var($sourceUrl,FILTER_VALIDATE_URL)!==false
+                &&in_array(parse_url($sourceUrl,PHP_URL_SCHEME),['http','https'],true))) {
             echo '<p><a href="' . h($sourceUrl) . '" rel="noopener noreferrer">Originalquelle und Lizenznachweis</a></p>';
         }
+        if(is_string($newProvenance['description']??null)&&$newProvenance['description']!=='')
+            echo '<section><h2>Bildbeschreibung</h2><p>'.nl2br(h($newProvenance['description'])).'</p></section>';
         $location = splitPublicPhotoLocation($review);
         if ($location !== null) {
             echo '<section><h2>Aufnahmeort</h2><p>' . h($location['address']) . '<br>'

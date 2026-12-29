@@ -32,6 +32,7 @@ try {
     $archive = $_GET['archive'] ?? '';
     $view = $_GET['view'] ?? 'grid';
     $selected = $_GET['selected'] ?? '';
+    $selectedTab = $_GET['tab'] ?? '';
     if (!is_string($search) || strlen($search) > 128 || !mb_check_encoding($search, 'UTF-8')
         || !is_string($page) || preg_match('/\A[1-9][0-9]{0,3}\z/D', $page) !== 1
         || !is_string($type) || !in_array($type, ['', 'image', 'video', 'audio', 'other'], true)
@@ -42,6 +43,7 @@ try {
         || !is_string($trash) || !in_array($trash, ['', '1'], true)
         || !is_string($archive) || !in_array($archive, ['', '1'], true) || ($trash === '1' && $archive === '1')
         || !is_string($view) || !in_array($view, ['grid', 'list'], true)
+        || !is_string($selectedTab) || !in_array($selectedTab,['','edit'],true)
         || !is_string($selected) || ($selected !== '' && preg_match('/\A[a-f0-9]{32}\z/D', $selected) !== 1)) {
         http_response_code(400);
         exit;
@@ -138,12 +140,13 @@ try {
                     || !is_string($upload['tmp_name'] ?? null) || !is_string($upload['name'] ?? null)) {
                     throw new InvalidArgumentException('Die Datei konnte nicht hochgeladen werden oder ist zu groß.');
                 }
-                splitSaveUploadedMedia($contentDatabase, $site, $upload['tmp_name'], $upload['name'], $user['user_id']);
+                $uploadedId=splitSaveUploadedMedia($contentDatabase, $site, $upload['tmp_name'], $upload['name'], $user['user_id']);
                 if (($_SERVER['HTTP_X_CMS_UPLOAD_PROGRESS'] ?? '') === '1') {
+                    header('X-CMS-Upload-Media-Id: '.$uploadedId);
                     http_response_code(204);
                     exit;
                 }
-                redirect('admin-media.php');
+                redirect('admin-media.php?'.http_build_query(['selected'=>$uploadedId,'tab'=>'edit']));
             }
             $mediaId = splitText($_POST, 'media_id', 32);
             if (in_array($action, ['archive', 'unarchive'], true)) {
@@ -236,12 +239,19 @@ try {
             }
             if ($action === 'metadata') {
                 $revision = splitText($_POST, 'expected_revision', 64);
-                $metadata = [];
-                foreach (['title', 'alt_text', 'creator', 'license'] as $field) {
-                    $metadata[$field] = splitText($_POST, $field, 2000);
+                $base=['title','alt_text','creator','license'];$metadata=[];
+                $extra=['source_url','description'];
+                $extended=array_key_exists('source_url',$_POST)||array_key_exists('description',$_POST);
+                $expected=['csrf','action','media_id','expected_revision',...$base,...($extended?$extra:[])];
+                if(array_diff($expected,array_keys($_POST))!==[]||array_diff(array_keys($_POST),$expected)!==[]||$_FILES!==[])
+                    throw new InvalidArgumentException('Ungültige Medienmetadaten.');
+                foreach($base as $field)$metadata[$field]=splitText($_POST,$field,2000);
+                if($extended){
+                    $metadata['source_url']=splitText($_POST,'source_url',2000);
+                    $metadata['description']=splitText($_POST,'description',8000);
                 }
                 splitSaveMediaMetadata($contentDatabase, $site['site_id'], $mediaId, $revision, $metadata, $user['user_id']);
-                redirect('admin-media.php?' . http_build_query($catalogQuery + ['selected' => $mediaId]));
+                redirect('admin-media.php?' . http_build_query($catalogQuery + ['selected' => $mediaId,'tab'=>'edit']));
             }
             if ($action !== 'rights') {
                 throw new InvalidArgumentException('Ungültige Medienaktion.');
@@ -360,7 +370,7 @@ try {
     $mediaRecords = [];
     if ($contentDatabase !== null) {
         $rightsQuery = $contentDatabase->prepare(
-            'SELECT media_id, rights_status, title, alt_text, creator, license, status, deleted '
+            'SELECT media_id, rights_status, title, alt_text, creator, license, source_url, metadata_json, status, deleted '
             . 'FROM media_assets WHERE site_id = :site_id'
         );
         $rightsQuery->execute(['site_id' => $site['site_id']]);
@@ -435,11 +445,12 @@ try {
         if (is_int($archiveId) || is_string($archiveId)) {
             $fields[] = (string) $archiveId;
         }
-        foreach (['title', 'alt_text', 'creator', 'license'] as $field) {
+        foreach (['title', 'alt_text', 'creator', 'license', 'source_url'] as $field) {
             if (is_string($mediaRecords[$asset['asset_key']][$field] ?? null)) {
                 $fields[] = $mediaRecords[$asset['asset_key']][$field];
             }
         }
+        try{$fields[]=splitMediaEditorialDescription($mediaRecords[$asset['asset_key']]??[])??'';}catch(Throwable){}
         foreach ($asset['files'] as $file) {
             $fields[] = $file['path'];
             $fields[] = $file['sha256'];
@@ -674,12 +685,27 @@ try {
                 }
             }
         }
+        // A new unverified upload can enter its metadata immediately, without
+        // pressing a rights-review or publication button first.
+        $firstMetadata = $review===null&&$rightsStatus==='unverified'
+            &&($asset['origin']??null)==='upload'&&($mediaRecord['status']??null)==='active'
+            &&!splitMediaReviewWasRequested($site['site_id'],$asset['asset_key']);
+        if($firstMetadata)$metadata=splitMediaMetadataBaseValues($mediaRecord);
         $metadataValues = $metadata ?? [
             'title' => $mediaRecord['title'] ?? $record['title'] ?? '',
             'alt_text' => $mediaRecord['alt_text'] ?? $record['altText'] ?? '',
             'creator' => $mediaRecord['creator'] ?? $record['creator'] ?? '',
             'license' => $mediaRecord['license'] ?? $record['license'] ?? '',
         ];
+        try{
+            $provenance=$review['editorial_provenance']??['source_url'=>$mediaRecord['source_url']??null,
+                'description'=>splitMediaEditorialDescription($mediaRecord??[])];
+            if($mediaRecord!==null) $metadataMismatch=$metadataMismatch||!splitMediaExtendedMetadataMatches($review['editorial_provenance']??null,$mediaRecord);
+        }catch(Throwable){
+            $provenance=['source_url'=>$mediaRecord['source_url']??null,'description'=>null];$metadataMismatch=true;
+        }
+        $metadataValues+=$provenance;
+        $editTab=$dialogSelected&&$selectedTab==='edit';
         $usages = [];
         if ($usageQuery instanceof PDOStatement) {
             $usageQuery->execute(['site' => $site['site_id'], 'media' => $asset['asset_key']]);
@@ -773,8 +799,13 @@ try {
         echo '<button type="button" class="cms-media-open-button" data-media-dialog-open hidden>'
             . 'Details öffnen</button>'
             . '<div class="cms-media-quick-actions">';
+        if($canReview&&$metadata!==null&&($mediaRecord['status']??null)==='active'){
+            echo '<a class="cms-media-small-button cms-media-action--primary" href="'
+                .h('admin-media.php?'.http_build_query($catalogQuery+['selected'=>$asset['asset_key'],'tab'=>'edit'])
+                    .'#medium-'.$asset['asset_key']).'">Metadaten bearbeiten</a>';
+        }
         if ($canReview && in_array($rightsStatus, ['unverified', 'approved'], true)
-            && ($rightsStatus !== 'unverified' || $imageEdit === null)) {
+            && ($rightsStatus !== 'unverified' || ($imageEdit === null && !$firstMetadata))) {
             $quickStatus = $rightsStatus === 'unverified' ? 'approved' : 'unverified';
             echo '<form method="post" action="' . h($actionUrl) . '">'
                 . '<input type="hidden" name="csrf" value="' . h(csrfToken()) . '">'
@@ -812,7 +843,7 @@ try {
                     : 'Upload wiederherstellbar in den Papierkorb verschieben') . '">'
                 . ($isTrashed ? 'Wiederherstellen' : 'Löschen') . '</button></form>';
         }
-        echo '</div><details data-media-details><summary>Details und Bearbeitung</summary>'
+        echo '</div><details data-media-details'.($editTab?' open':'').'><summary>Details und Bearbeitung</summary>'
             . '<div class="cms-media-detail-content">';
         echo '<div class="cms-media-dialog-layout"><aside class="cms-media-preview-column">';
         if ($previewIndex !== null) {
@@ -850,7 +881,7 @@ try {
         echo '</aside><div class="cms-media-main-column"><section class="cms-media-primary-metadata">'
             . '<h3>Wichtigste Metadaten</h3><dl>';
         foreach (['alt_text' => 'Alternativtext', 'creator' => 'Urheber',
-            'license' => 'Lizenz / Nutzungsrecht'] as $field => $label) {
+            'license' => 'Lizenz / Nutzungsrecht','source_url'=>'Originalquelle','description'=>'Bildbeschreibung'] as $field => $label) {
             $value = $metadataValues[$field] ?? '';
             echo '<div><dt>' . h($label) . '</dt><dd>'
                 . (is_string($value) && trim($value) !== '' ? nl2br(h($value)) : '<span>Keine Angabe</span>')
@@ -862,7 +893,7 @@ try {
             'unverified' => 'Entwurf',
             default => 'Unbekannt',
         }) . '</dd></div></dl></section>'
-            . '<div class="cms-media-tabs" data-media-tabs><div class="cms-media-tab-list" role="tablist"'
+            . '<div class="cms-media-tabs" data-media-tabs'.($editTab?' data-media-initial-tab="edit"':'').'><div class="cms-media-tab-list" role="tablist"'
             . ' aria-label="Medienbereiche">';
         foreach (['files' => 'Dateien', 'usage' => 'Verwendung', 'edit' => 'Bearbeiten', 'source' => 'Archivdaten'] as $tabKey => $tabLabel) {
             echo '<button type="button" role="tab" data-media-tab-button="' . h($tabKey) . '"'
@@ -956,6 +987,42 @@ try {
         }
         if (is_string($rightsStatus)) {
             if ($user['role_key'] === 'admin' && !$asset['deleted'] && !$isTrashed) {
+                if ($metadata !== null && ($mediaRecord['status']??null)==='active') {
+                    echo '<form method="post" action="' . h($actionUrl) . '"><h4>Metadaten und Quellenangaben</h4>'
+                        . '<p>Metadaten speichern ändert den Rechtestatus nicht. Nur eine ausdrücklich geprüfte Freigabe und veröffentlichte Verwendung machen ein Medium öffentlich.</p>'
+                        . '<input type="hidden" name="csrf" value="' . h(csrfToken())
+                        . '"><input type="hidden" name="action" value="metadata">'
+                        . '<input type="hidden" name="media_id" value="' . h($asset['asset_key']) . '">'
+                        . '<input type="hidden" name="expected_revision" value="'
+                        . h(splitMediaMetadataRevision($mediaRecord)) . '">';
+                    foreach (['title' => 'Titel', 'alt_text' => 'Alternativtext', 'creator' => 'Urheber',
+                        'license' => 'Lizenz'] as $field => $label) {
+                        echo '<label>' . h($label) . ' <input name="' . h($field)
+                            . '" maxlength="500" value="' . h($metadata[$field]) . '"></label>';
+                    }
+                    if($rightsStatus==='approved'){
+                        echo '<p>Die Originalquelle und Bildbeschreibung dieses bereits freigegebenen Mediums bleiben unverändert. '
+                            . 'Änderungen sind nach einer ausdrücklich getrennten neuen Rechteprüfung im Entwurfsstatus möglich.</p>';
+                    }else{
+                        echo '<label>Originalquelle (genaue URL der Originalseite) <input name="source_url" type="url" maxlength="2000" '
+                            . 'value="'.h($metadataValues['source_url']).'"></label>'
+                            .'<p>Bei Fremdmaterial die genaue Originalseite und tatsächliche Lizenz angeben; keine Zugangsdaten, Such- oder Beispieladresse. Eigene Aufnahmen benötigen keine erfundene URL.</p>'
+                            .'<label>Bildbeschreibung <textarea name="description" rows="4" maxlength="2000">'
+                            .h($metadataValues['description']).'</textarea></label>';
+                    }
+                    echo '<button type="submit">Medienmetadaten speichern</button></form>';
+                    echo '<section><h4>Gespeicherte Quellenangabe (Vorschau)</h4><p>Private Vorschau der eingegebenen Angaben. '
+                        . 'Die öffentliche Ansicht setzt eine tatsächlich freigegebene Verwendung voraus.</p><dl>';
+                    foreach(['title'=>'Titel','alt_text'=>'Alternativtext','creator'=>'Urheber','license'=>'Lizenz','source_url'=>'Originalquelle','description'=>'Bildbeschreibung'] as $field=>$label){
+                        $value=$metadataValues[$field]??null;
+                        echo '<div><dt>'.h($label).'</dt><dd>'.(is_string($value)&&$value!==''
+                            ?($field==='source_url'&&splitMediaSourceUrlValid($value)
+                                ?'<a href="'.h($value).'" rel="noopener noreferrer" target="_blank">'.h($value).'</a>'
+                                :nl2br(h($value))):'<span>Keine Angabe</span>').'</dd></div>';
+                    }
+                    echo '</dl></section>';
+                }
+                echo '<h4>Rechte getrennt prüfen</h4>';
                 echo '<form method="post" action="' . h($actionUrl) . '"><input type="hidden" name="csrf" value="'
                     . h(csrfToken()) . '"><input type="hidden" name="media_id" value="'
                     . h($asset['asset_key']) . '"><input type="hidden" name="expected_status" value="'
@@ -968,26 +1035,14 @@ try {
                     . ($rightsStatus === 'restricted' ? ' selected' : '') . '>Eingeschränkt</option>'
                     . '</select>' . ($imageEdit === null ? '' : '<label><input type="checkbox" name="confirm_image_edit_rights" value="1"> Die Lizenz bzw. Freigabe erlaubt diese digitale Bearbeitung und ihre Veröffentlichung (nur bei Freigabe erforderlich).</label>')
                     . '<button type="submit">Rechtestatus speichern</button></form>';
-                if ($metadata !== null) {
-                    echo '<form method="post" action="' . h($actionUrl) . '"><input type="hidden" name="csrf" value="'
-                        . h(csrfToken()) . '"><input type="hidden" name="action" value="metadata">'
-                        . '<input type="hidden" name="media_id" value="' . h($asset['asset_key']) . '">'
-                        . '<input type="hidden" name="expected_revision" value="'
-                        . h(splitMediaMetadataRevision($mediaRecord)) . '">';
-                    foreach (['title' => 'Titel', 'alt_text' => 'Alternativtext', 'creator' => 'Urheber',
-                        'license' => 'Lizenz'] as $field => $label) {
-                        echo '<label>' . h($label) . ' <input name="' . h($field)
-                            . '" maxlength="500" value="' . h($metadata[$field]) . '"></label>';
-                    }
-                    echo '<button type="submit">Medienmetadaten speichern</button></form>';
-                }
+
             }
         }
         echo '</div></section><section class="cms-media-tab-panel cms-media-source-data" role="tabpanel"'
             . ' data-media-tab-panel="source" id="' . h($tabPrefix . '-panel-source') . '" aria-labelledby="'
             . h($tabPrefix . '-tab-source') . '"><h3>Archiv- und Quelldaten</h3><dl>';
         foreach (['title' => 'Titel', 'altText' => 'Alternativtext', 'creator' => 'Urheber',
-            'license' => 'Lizenz / Nutzungsrecht'] as $field => $label) {
+            'license' => 'Lizenz / Nutzungsrecht','source_url'=>'Originalquelle','description'=>'Redaktionelle Bildbeschreibung'] as $field => $label) {
             $value = $field === 'altText' ? $metadataValues['alt_text'] : ($field === 'title'
                 ? $metadataValues['title'] : ($metadataValues[$field] ?? ''));
             echo '<div><dt>' . h($label) . '</dt><dd>'
