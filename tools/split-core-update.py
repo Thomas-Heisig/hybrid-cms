@@ -27,6 +27,16 @@ MANIFEST = "release-manifest.json"
 PROGRAM_MANIFEST = "split-program-manifest.json"
 MANIFESTS = {MANIFEST, PROGRAM_MANIFEST}
 ADAPTERS = "content-data/site-config/core-adapters.json"
+SITE_PROGRAM = "private/config/site-owned-program.json"
+SITE_CONFIG = "content-data/site-config/site.json"
+APPLICATION_REGISTRY = "private/config/application-routes.json"
+PROJECT_REGISTRY = "private/config/project-deployments.json"
+SITE_ID = re.compile(r"[a-z0-9][a-z0-9._-]{0,62}")
+SAFE_SITE_PART = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
+SITE_STATIC_SUFFIXES = frozenset({".css", ".js", ".svg", ".png", ".jpg", ".jpeg", ".webp", ".ico", ".woff", ".woff2", ".webmanifest", ".txt"})
+SITE_WINDOWS_RESERVED = frozenset({"con", "prn", "aux", "nul", *[f"com{i}" for i in range(1,10)], *[f"lpt{i}" for i in range(1,10)]})
+SITE_RESERVED = frozenset({"core", "private", "config", "content-data", "state", "var", "database", "uploads", "backup", "backups", "secrets", "credentials", "auth", "sessions", "logs", "cache", "tmp"})
+
 # Manual compatibility only, limited to neutral UTF-8 source/configuration types.
 CRLF_TEXT_SUFFIXES = frozenset({".php", ".json", ".sql", ".css", ".js"})
 HOST_CONTROL_PATHS = frozenset({"core/.htaccess", "core/deployment-access-probe.txt"})
@@ -211,6 +221,122 @@ def adapter_records(site):
     return records, digest(raw)
 
 
+
+def site_program_path(path, kind):
+    """Explicit retained program paths, never a wildcard or a new execution route."""
+    if not isinstance(path, str) or not isinstance(kind, str) or len(path) > 400:
+        return False
+    parts = PurePosixPath(path).parts
+    if not parts or PurePosixPath(path).as_posix() != path or any(not SAFE_SITE_PART.fullmatch(x) or x.endswith(".") for x in parts):
+        return False
+    if any(x.casefold() in SITE_RESERVED or x.split(".",1)[0].casefold() in SITE_WINDOWS_RESERVED for x in parts[1:]):
+        return False
+    suffix = PurePosixPath(path).suffix
+    if kind == "legacy-entry":
+        return (re.fullmatch(r"public/[0-9]{4}/[0-9]{2}/[0-9]{2}/[a-z0-9][a-z0-9_-]*/index\.php", path) is not None
+                or re.fullmatch(r"public/[a-z0-9][a-z0-9_-]*/index\.php", path) is not None)
+    if kind == "application-entry":
+        return (re.fullmatch(r"public/[a-z0-9][a-z0-9_-]*\.php", path) is not None
+                and not parts[-1].startswith(("admin", "api", "owner", "login", "logout", "mcp", "bootstrap", "health", "ready"))) or (
+                    len(parts) >= 4 and parts[:2] == ("public", "projekte") and suffix == ".php")
+    if kind == "application-asset":
+        return len(parts) >= 3 and parts[:2] == ("public", "assets") and suffix in SITE_STATIC_SUFFIXES or (
+            len(parts) >= 4 and parts[:2] == ("public", "projekte") and suffix in SITE_STATIC_SUFFIXES)
+    if kind == "application-code":
+        # Narrow non-webroot program directories. No runtime stores, secrets,
+        # dotenv, database files or configuration manifests can be classified.
+        return suffix in {".php", ".css", ".js", ".svg", ".txt", ".md"} and (
+            len(parts) >= 2 and parts[0] == "site-app" or len(parts) >= 4 and parts[0] == "projects" and parts[2] == "app")
+    return False
+
+
+def site_program_json(raw):
+    def unique(pairs):
+        value = {}
+        for key, entry in pairs:
+            require(key not in value, "Doppelter Schlüssel im standorteigenen Programmmanifest oder seiner Registrierung.")
+            value[key] = entry
+        return value
+    return json.loads(raw, object_pairs_hook=unique)
+
+
+def site_program_private_mode(site, path):
+    info = safe(site, path).stat()
+    mode = stat.S_IMODE(info.st_mode)
+    require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and mode <= 0o777
+            and (os.name == "nt" or mode & 0o077 == 0), "Standorteigene Programmfreigabe muss privat sein: " + path)
+    return mode
+
+
+def site_program_records(site):
+    raw = regular_bytes(site, SITE_PROGRAM, 512 * 1024)
+    if raw is None:
+        return None
+    manifest_mode = site_program_private_mode(site, SITE_PROGRAM)
+    document = site_program_json(raw)
+    require(isinstance(document, dict) and set(document) == {"schema", "site_id", "files"} and type(document["schema"]) is int and document["schema"] == 1
+            and isinstance(document["site_id"], str) and SITE_ID.fullmatch(document["site_id"])
+            and isinstance(document["files"], list) and 0 < len(document["files"]) <= 2000,
+            "Ungültiges Manifest für standorteigene Programmdateien.")
+    config = regular_bytes(site, SITE_CONFIG, 65536)
+    parsed_config = site_program_json(config) if config is not None else None
+    require(isinstance(parsed_config, dict) and parsed_config.get("site_id") == document["site_id"],
+            "Standorteigenes Programmmanifest gehört nicht zu dieser Installation.")
+    records, folded, authorities, total = {}, set(), {}, 0
+    def authority(path, key):
+        if path not in authorities:
+            raw_registry = regular_bytes(site, path, 262144)
+            registry = site_program_json(raw_registry) if raw_registry is not None else None
+            require(isinstance(registry, dict) and type(registry.get("schema_version")) is int and registry.get("schema_version") == 1
+                    and registry.get("site_id") == document["site_id"] and isinstance(registry.get(key), list)
+                    and len(registry[key]) <= 64 and all(isinstance(x, dict) for x in registry[key]),
+                    "Standorteigene Anwendungs-/Projektregistrierung fehlt oder ist ungültig.")
+            authorities[path] = ({"sha256": digest(raw_registry), "mode": site_program_private_mode(site, path)}, registry[key])
+        return authorities[path][1]
+    for entry in document["files"]:
+        require(isinstance(entry, dict) and set(entry) == {"path", "kind", "sha256"}
+                and site_program_path(entry["path"], entry["kind"]) and isinstance(entry["sha256"], str)
+                and HASH.fullmatch(entry["sha256"]), "Unzulässiger standorteigener Programmdateieintrag.")
+        path = entry["path"]
+        require(path.casefold() not in folded, "Doppelter standorteigener Programmpfad.")
+        folded.add(path.casefold())
+        parts = PurePosixPath(path).parts
+        if entry["kind"] == "application-entry" and len(parts) == 2:
+            matches = [x for x in authority(APPLICATION_REGISTRY, "applications") if x.get("kind") == "adapter" and x.get("route") == "/" + parts[-1]]
+            require(len(matches) == 1 and matches[0].get("sha256") == entry["sha256"],
+                    "Anwendungs-Einstieg stimmt nicht mit der privaten Freigabe überein: " + path)
+        project_id = parts[2] if parts[:2] == ("public", "projekte") else parts[1] if parts[0] == "projects" else None
+        if project_id is not None:
+            require(re.fullmatch(r"[a-z][a-z0-9-]{0,62}", project_id) is not None, "Ungültiger Projektpfad.")
+            matches = [x for x in authority(PROJECT_REGISTRY, "projects") if x.get("id") == project_id]
+            require(len(matches) == 1 and matches[0].get("source_type", "git") in ("git", "local-package"),
+                    "Projektpfad stimmt nicht mit der privaten lokalen Projektfreigabe überein: " + path)
+        actual = safe(site, path)
+        require(actual.is_file() and actual.stat().st_nlink == 1, "Standorteigene Programmdatei fehlt oder ist verknüpft: " + path)
+        total += actual.stat().st_size
+        require(total <= MAX_TOTAL, "Standorteigenes Programm überschreitet das Prüfgrößenlimit.")
+        data = regular_bytes(site, path)
+        require(data is not None and digest(data) == entry["sha256"] and actual.stat().st_nlink == 1,
+                "Standorteigene Programmdatei fehlt oder weicht ab: " + path)
+        mode = stat.S_IMODE(actual.stat().st_mode)
+        require(mode <= 0o777, "Standorteigene Programmdatei hat unzulässigen Sondermodus: " + path)
+        records[path] = {"kind": entry["kind"], "sha256": entry["sha256"], "mode": mode}
+    return {"manifest": digest(raw), "manifest_mode": manifest_mode, "site_id": document["site_id"], "files": records,
+            "authorities": {p: value[0] for p, value in authorities.items()}}
+
+
+def site_program_hashes(record):
+    return {} if record is None else {p: v["sha256"] for p, v in record["files"].items()}
+
+
+def ensure_disjoint(a, b):
+    left, right = ({p.casefold() for p in values} for values in (a, b))
+    if left & right: return False
+    def ancestors(paths):
+        return {parent.as_posix() for path in paths for parent in PurePosixPath(path).parents}
+    return not (left & ancestors(right) or right & ancestors(left))
+
+
 def host_control_records(site, paths):
     # No wildcard or editable allowlist. These are unrelated host controls, not
     # program files. Explicitly named files must exist; only their raw hashes
@@ -234,7 +360,9 @@ def plan_protected_records(site, plan):
     expected_controls = plan.get("host_controls", {})
     controls = host_control_records(site, tuple(expected_controls))
     require(controls == expected_controls, "Geschützte Hostkontrolle wurde geändert.")
-    return {**adapters, **controls}
+    owned = site_program_records(site)
+    require(owned == plan.get("site_owned_program"), "Standorteigenes Programmmanifest oder Programmdateien wurden geändert.")
+    return {**adapters, **controls, **site_program_hashes(owned)}
 
 
 def actual_program_paths(site, include_tools=False):
@@ -294,7 +422,8 @@ def verify_site(site, expected, adapters, related=None):
     paths = actual_program_paths(site, any(p.startswith("tools/") for p in set(expected) | set(related)))
     managed = set(expected) - MANIFESTS
     require(not set(adapters) & (managed | (set(related) - MANIFESTS)), "Core kollidiert mit projektspezifischem Adapter.")
-    require(paths == managed | set(adapters), "Unklassifizierte, fehlende oder zusätzliche Programmdateien; keine automatische Übernahme.")
+    scanned_adapters = {p for p in adapters if p.startswith(("core/", "public/", "tools/"))}
+    require(paths == managed | scanned_adapters, "Unklassifizierte, fehlende oder zusätzliche Programmdateien; keine automatische Übernahme.")
     for path, info in expected.items():
         data = regular_bytes(site, path)
         require(data is not None and len(data) == info["bytes"] and digest(data) == info["sha256"], "Lokale Programmdatei weicht vom Pin ab: " + path)
@@ -489,7 +618,11 @@ def plans(site, repo, target, *, allow_crlf=False, preserve_host_controls=(), pr
     controls = host_control_records(site, preserve_host_controls)
     require(not set(controls) & (set(adapters) | set(old_files) | set(new_files)),
             "Geschützte Hostkontrolle kollidiert mit einem verifizierten Programm- oder Adapterpfad.")
-    protected = {**adapters, **controls}
+    owned = site_program_records(site)
+    owned_hashes = site_program_hashes(owned)
+    require(ensure_disjoint(owned_hashes, set(adapters) | set(controls) | set(old_files) | set(new_files)),
+            "Standorteigenes Programm kollidiert mit Core, Hostkontrolle oder registriertem Adapter.")
+    protected = {**adapters, **controls, **owned_hashes}
     require(not set(new_files) & set(protected), "Neuer Core-Pfad kollidiert mit Standortadapter oder Hostkontrolle.")
     # The program manifest continues to attest canonical upstream bytes.  The
     # separately confirmed raw host policy is the unchanged on-disk exception.
@@ -504,6 +637,8 @@ def plans(site, repo, target, *, allow_crlf=False, preserve_host_controls=(), pr
     plan = {"format": "hybrid-cms-split-core-update-v1", "site_root": str(site), "source": SOURCE, "ref": REF, "schema": SCHEMA,
             "before_commit": old, "target_commit": target, "before": old_files, "after": new_files,
             "adapters": adapters, "adapter_manifest": adapter_digest, "changes": changes}
+    if owned is not None:
+        plan["site_owned_program"] = owned
     if allow_crlf:
         plan["crlf_normalizations"] = normalizations
     if controls:
@@ -586,6 +721,23 @@ def verify_bundle(bundle, expected):
             and all(isinstance(sha, str) and HASH.fullmatch(sha) for sha in controls.values())
             and not set(controls) & (set(before) | set(after) | set(plan["adapters"])),
             "Ungültige oder kollidierende geschützte Hostkontrollen im Plan.")
+    owned = plan.get("site_owned_program")
+    if owned is not None:
+        require(isinstance(owned, dict) and set(owned) == {"manifest", "manifest_mode", "site_id", "files", "authorities"}
+                and isinstance(owned["manifest"], str) and HASH.fullmatch(owned["manifest"])
+                and type(owned["manifest_mode"]) is int and 0 <= owned["manifest_mode"] <= 0o777
+                and isinstance(owned["site_id"], str) and SITE_ID.fullmatch(owned["site_id"])
+                and isinstance(owned["authorities"], dict) and set(owned["authorities"]) <= {APPLICATION_REGISTRY, PROJECT_REGISTRY}
+                and all(isinstance(v, dict) and set(v) == {"sha256", "mode"}
+                        and isinstance(v["sha256"], str) and HASH.fullmatch(v["sha256"])
+                        and type(v["mode"]) is int and 0 <= v["mode"] <= 0o777 for v in owned["authorities"].values())
+                and isinstance(owned["files"], dict) and 0 < len(owned["files"]) <= 2000
+                and all(isinstance(v, dict) and set(v) == {"kind", "sha256", "mode"}
+                        and site_program_path(p, v["kind"]) and isinstance(v["sha256"], str) and HASH.fullmatch(v["sha256"])
+                        and type(v["mode"]) is int and 0 <= v["mode"] <= 0o777 for p, v in owned["files"].items())
+                and len({p.casefold() for p in owned["files"]}) == len(owned["files"])
+                and ensure_disjoint(owned["files"], set(before) | set(after) | set(controls) | set(plan["adapters"])),
+                "Ungültiger Nachweis für standorteigene Programmdateien im Plan.")
     normalizations = plan.get("crlf_normalizations", {})
     require(isinstance(normalizations, dict)
             and all(crlf_source_path(path) and path in before and path in plan["changes"] for path in normalizations),
@@ -691,7 +843,7 @@ def prune_obsolete_program_dirs(site, plan, side):
     # complete package. Only consider ancestor directories of exact managed
     # paths removed by this plan; keep every parent of a destination file or
     # registered site adapter, as well as the top-level program directories.
-    retained = set(plan[side]) | set(plan["adapters"]) | set(plan.get("host_controls", {}))
+    retained = set(plan[side]) | set(plan["adapters"]) | set(plan.get("host_controls", {})) | set(site_program_hashes(plan.get("site_owned_program")))
     required = {parent for path in retained for parent in PurePosixPath(path).parents}
     candidates = {
         parent
@@ -819,6 +971,8 @@ def main():
             result["crlf_normalized_paths"] = sorted(plan["crlf_normalizations"])
         if "host_controls" in plan:
             result["preserved_host_controls"] = sorted(plan["host_controls"])
+        if "site_owned_program" in plan:
+            result["preserved_site_program_files"] = len(plan["site_owned_program"]["files"])
         if "public_host_policy" in plan:
             result["preserved_public_host_policy"] = {"path": PUBLIC_HOST_POLICY, "sha256": plan["public_host_policy"]["raw"]["sha256"]}
         print(json.dumps(result, ensure_ascii=False))

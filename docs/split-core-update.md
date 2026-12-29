@@ -41,6 +41,50 @@ zugriffsbeschränkten privaten Verzeichnis liegen; es enthält keine Inhalte,
 Medienbibliotheken, Datenbanken, Zugänge oder Standortkonfiguration.
 
 
+### Standorteigene aktive Anwendungen und historische Einstiege
+
+Eine bestehende Anwendung, ein Rechner oder eine historische Weiterleitungsdatei
+ist kein stillgelegter Adapter und gehört nicht in eine Core-Distribution. Der
+Betreiber kann solche **bereits bestehenden, separat geprüften** Dateien im
+standortgebundenen `private/config/site-owned-program.json` attestieren.
+Dies ist eine private Update-Schutzliste, kein Programm-Installationsformat,
+keine Freigabe zur Ausführung und keine Option zum Überschreiben des Core. Das
+natürliche Beispiel verwendet nur den SHA-256 der vorhandenen Datei:
+
+```json
+{"schema":1,"site_id":"beispiel","files":[
+  {"path":"public/rechner.php","kind":"application-entry","sha256":"<64 Kleinbuchstaben-Hexzeichen>"},
+  {"path":"public/2025/01/01/beitrag/index.php","kind":"legacy-entry","sha256":"<64 Kleinbuchstaben-Hexzeichen>"}
+]}
+```
+
+Das Manifest muss privat sein (Unix-Modus 0600) und exakt zur lokalen `site.json` passen. Jeder eigene PHP-Einstieg
+im Webroot muss bereits in der privaten `application-routes.json` als Adapter mit
+identischer Route und SHA-256 registriert sein. Projektdateien unter
+`public/projekte/<id>/` oder `projects/<id>/app/` müssen zu einer bestehenden
+lokalen Projektfreigabe in `project-deployments.json` gehören; externe Projekte
+sind keine lokale Freigabe. Zulässig sind außerdem explizite historische
+`public/JJJJ/MM/TT/slug/index.php` bzw. `public/slug/index.php`-Einstiege,
+öffentliche statische Anwendungsdateien unter `public/assets/` und eng begrenzter
+Anwendungscode außerhalb des Webroots (`site-app/`, `projects/<id>/app/`). Keine
+Globs, symbolischen oder harten Links, Verzeichniseinträge, privaten Datenpfade,
+versteckten Dateien oder Webserver-Konfigurationen. Maximal 2.000 Dateien und
+512 KiB Manifest; für einzelne Dateien gelten die bestehenden Größenlimits.
+
+Die Liste nach einer eigenen Programmprüfung und unter Betreiberkontrolle
+bereitstellen, nicht automatisch aus unbekannten Dateien erzeugen. Das Werkzeug
+bindet Manifest, standorteigene Dateihashes, Dateimodi und verwendete private
+Registrierungen an den Planfingerprint, ohne deren Rohdaten zu exportieren. Alte
+wie neue neutrale Core-Pfade dürfen mit keinem dieser Pfade kollidieren, auch
+nicht bei unterschiedlicher Groß-/Kleinschreibung. Unklassifizierte öffentliche
+Zusatzdateien, falsche Standort- oder Registrierungsbindung und auch nachträgliche
+Abweichungen blockieren Prüfung, Aktivierung und Rücknahme. Das Bundle enthält
+keine Anwendungsdateien; sie werden nie ausgeführt, ersetzt oder entfernt.
+Das vollständige, verschlüsselte Instanz-Backup einschließlich der separaten
+Anwendungsdaten vor Aktivierung bleibt obligatorisch. Standortänderungen werden
+getrennt geprüft und mit neuem Manifest/Plan bestätigt. Bestehende Instanzen ohne
+Manifest und ihre bisherigen Adapterregeln bleiben unverändert streng.
+
 ### Ausdrücklicher Betreiberpfad für ausschließlich CRLF-Abweichungen
 
 Der Standard bleibt bytegenau und verweigert bereits eine reine CRLF-Abweichung.

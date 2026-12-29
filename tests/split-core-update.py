@@ -7,6 +7,7 @@ import json
 import sqlite3
 import subprocess
 import tempfile
+import os
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("split_update", ROOT / "tools/split-core-update.py")
@@ -560,3 +561,73 @@ with tempfile.TemporaryDirectory(prefix="split-core-update-test-") as temp:
     assert (full_policy/policy_path).read_bytes()==raw_policy
     assert (full_policy/update.PROGRAM_MANIFEST).read_bytes()==update.program_document_bytes(alpha_old,full_entries)
     print('Explicit public staging gate: raw SHA locked, canonical .htaccess unchanged, legacy and alpha program manifests preserved, drift blocked and rollback safe.')
+
+    # Site-owned active routes and independently registered project assets
+    # remain unchanged; this is deliberately not an executable installer.
+    owned = tmp / 'site-owned-application'; owned.mkdir()
+    for path in update.upstream_tree(alpha_repo, alpha_old, include_tools=True):
+        write(owned/path,update.object_bytes(alpha_repo,update.upstream_tree(alpha_repo,alpha_old,include_tools=True)[path]))
+    write(owned/update.MANIFEST,historic_pin)
+    write(owned/update.PROGRAM_MANIFEST,update.program_document_bytes(alpha_old,full_entries))
+    for name in ('cms.sqlite','content.sqlite'): write(owned/'private/state'/name,(site/'private/state'/name).read_bytes())
+    write(owned/update.SITE_CONFIG,b'{"site_id":"fixture-site"}')
+    extras={}
+    for i in range(295): extras[f'public/2025/01/01/example-{i}/index.php']='legacy-entry'
+    for name in ('bibliothek','fenster','mhrn','waerme','werkzeuge'): extras[f'public/{name}.php']='application-entry'
+    for name in ('lernplattform','lernplatform'): extras[f'public/{name}/index.php']='legacy-entry'
+    for i in range(10): extras[f'public/assets/site-feature-{i}.js']='application-asset'
+    for group,n in (('voice',54),('voice-demo',47)):
+        for i in range(n): extras[f'public/projekte/{group}/feature-{i}'+('.php' if i%2 else '.css')]='application-entry' if i%2 else 'application-asset'
+    assert len(extras)==413
+    extras['site-app/library/reader.php']='application-code'; extras['projects/voice/app/Access.php']='application-code'
+    for path in extras: write(owned/path,b'<?php // synthetic retained file' if path.endswith('.php') else b'/* synthetic retained asset */')
+    write(owned/'private/config/secret.txt',b'no actual credentials'); write(owned/'projects/voice/var/private.txt',b'no actual project state')
+    files=[{'path':p,'kind':k,'sha256':update.digest((owned/p).read_bytes())} for p,k in extras.items()]
+    document={'schema':1,'site_id':'fixture-site','files':files}
+    registry={'schema_version':1,'site_id':'fixture-site','applications':[{'kind':'adapter','route':'/'+Path(e['path']).name,'sha256':e['sha256']} for e in files if e['kind']=='application-entry' and len(Path(e['path']).parts)==2]}
+    write(owned/update.APPLICATION_REGISTRY,update.canonical(registry))
+    project_registry={'schema_version':1,'site_id':'fixture-site','projects':[{'id':'voice','source_type':'git'},{'id':'voice-demo','source_type':'local-package'}]}
+    write(owned/update.PROJECT_REGISTRY,update.canonical(project_registry))
+    manifest=owned/update.SITE_PROGRAM
+    for path in (update.APPLICATION_REGISTRY,update.PROJECT_REGISTRY): (owned/path).chmod(0o600)
+    def set_manifest(doc=document): write(manifest,update.canonical(doc)); manifest.chmod(0o600)
+    refused(lambda:update.plans(owned,alpha_repo,alpha), 'Unclassified active site routes accepted')
+    set_manifest()
+    write(owned/update.PROJECT_REGISTRY,update.canonical(dict(project_registry,projects=[{'id':'voice','source_type':'external'},{'id':'voice-demo','source_type':'local-package'}])))
+    refused(lambda:update.plans(owned,alpha_repo,alpha),'External registration authorized local program retention'); write(owned/update.PROJECT_REGISTRY,update.canonical(project_registry))
+    write(owned/update.APPLICATION_REGISTRY,update.canonical(dict(registry,applications=[])))
+    refused(lambda:update.plans(owned,alpha_repo,alpha),'Unregistered route accepted'); write(owned/update.APPLICATION_REGISTRY,update.canonical(registry))
+    owned_bytes={p:(owned/p).read_bytes() for p in extras}; owned_raw=manifest.read_bytes()
+    protected_owned={p:(owned/p).read_bytes() for p in ('private/config/secret.txt','projects/voice/var/private.txt',update.SITE_CONFIG,update.APPLICATION_REGISTRY,update.PROJECT_REGISTRY,'private/state/cms.sqlite','private/state/content.sqlite')}
+    ob=tmp/'site-owned-bundle'; op=update.write_bundle(owned,alpha_repo,alpha,ob)
+    assert len(op['site_owned_program']['files'])==415 and not set(op['changes']) & set(extras)
+    assert update.verify_staged(owned,ob,op['fingerprint'])==op
+    if os.name!='nt':
+        manifest.chmod(0o644); refused(lambda:update.plans(owned,alpha_repo,alpha),'Non-private manifest accepted'); manifest.chmod(0o600)
+    write(owned/update.PROJECT_REGISTRY,update.canonical(project_registry)+b'\n'); refused(lambda:update.verify_staged(owned,ob,op['fingerprint']),'Authority drift accepted'); write(owned/update.PROJECT_REGISTRY,update.canonical(project_registry))
+    p='public/bibliothek.php'; write(owned/p,b'tampered'); refused(lambda:update.verify_staged(owned,ob,op['fingerprint']),'Site-owned wrapper drift accepted'); write(owned/p,owned_bytes[p])
+    import os
+    if os.name!='nt':
+        os.chmod(owned/p,0o600); refused(lambda:update.activate(owned,ob,op['fingerprint']),'Site-owned mode drift accepted'); os.chmod(owned/p,op['site_owned_program']['files'][p]['mode'])
+    set_manifest(dict(document,site_id='other-site')); refused(lambda:update.plans(owned,alpha_repo,alpha),'Cross-tenant manifest allowed'); set_manifest()
+    for bad_path,bad_kind in [('public/.htaccess','application-asset'),('core/app/split-runtime.php','application-entry'),('private/state/cms.sqlite','application-code'),('projects/voice/var/private.txt','application-code'),('public/projekte/voice/config/password.txt','application-asset'),('public/projekte/voice/../evil.php','application-entry'),('public/projekte/voice/.env','application-asset'),('public/admin.php','application-entry')]:
+        assert not update.site_program_path(bad_path,bad_kind),bad_path
+    collision_path='public/index.php'; bad=files+[{'path':collision_path,'kind':'application-entry','sha256':update.digest((owned/collision_path).read_bytes())}]
+    set_manifest(dict(document,files=bad)); refused(lambda:update.plans(owned,alpha_repo,alpha),'Managed path collision admitted'); set_manifest()
+    assert not update.ensure_disjoint({'public/example.php'},{'public/example.php/sub.php'})
+    assert not update.ensure_disjoint({'public/EXAMPLE.php'},{'public/example.php'})
+    write(manifest,b'{"schema":1,"schema":1,"site_id":"fixture-site","files":[]}'); refused(lambda:update.plans(owned,alpha_repo,alpha),'Duplicate JSON key accepted');set_manifest()
+    set_manifest(dict(document,files=files+[files[0]])); refused(lambda:update.plans(owned,alpha_repo,alpha),'Duplicate allowed'); set_manifest()
+    write(owned/'public/projekte/voice/unclassified.php',b'no'); refused(lambda:update.plans(owned,alpha_repo,alpha),'Unclassified extra accepted'); (owned/'public/projekte/voice/unclassified.php').unlink()
+    if os.name!='nt':
+        (owned/p).unlink(); os.link(owned/'public/fenster.php',owned/p); refused(lambda:update.plans(owned,alpha_repo,alpha),'Hardlinked application accepted'); (owned/p).unlink(); write(owned/p,owned_bytes[p]); os.chmod(owned/p,op['site_owned_program']['files'][p]['mode'])
+    assert update.activate(owned,ob,op['fingerprint'])=='applied'
+    assert update.plans(owned,alpha_repo,alpha)[0]['changes']==[]
+    assert all((owned/p).read_bytes()==v for p,v in owned_bytes.items())
+    assert manifest.read_bytes()==owned_raw and all((owned/p).read_bytes()==v for p,v in protected_owned.items())
+    write(owned/'site-app/library/reader.php',b'changed'); refused(lambda:update.activate(owned,ob,op['fingerprint'],rollback=True),'Edited application silently rolled back'); write(owned/'site-app/library/reader.php',owned_bytes['site-app/library/reader.php'])
+    assert update.activate(owned,ob,op['fingerprint'],rollback=True)=='rolled-back'
+    assert all((owned/p).read_bytes()==v for p,v in owned_bytes.items())
+    assert manifest.read_bytes()==owned_raw and all((owned/p).read_bytes()==v for p,v in protected_owned.items())
+    assert update.plans(owned,alpha_repo,alpha_old)[0]['changes']==[]
+    print('415 explicitly typed active application/legacy paths: exact unchanged program, privacy and cross-site checks, stage/apply/rollback/refusal green.')
