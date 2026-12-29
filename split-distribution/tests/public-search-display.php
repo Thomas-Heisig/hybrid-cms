@@ -66,10 +66,10 @@ try {
     $file = $db->prepare('INSERT INTO media_files (site_id,file_id,media_id,variant_key,storage_key,mime_type,byte_size,checksum) VALUES (?,?,?,?,?,?,?,?)');
     $usage = $db->prepare('INSERT INTO content_media_usages (site_id,usage_id,media_id,content_id,version_id,block_id,usage_role,sort_order,created_at) VALUES (?,?,?,?,?,?,?,?,?)');
     $cover = str_repeat('c',32); $inline = str_repeat('b',32); $restricted = str_repeat('d',32);
-    $coverFile = str_repeat('e',32);
+    $coverFile = str_repeat('e',64);
     $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0y0AAAAASUVORK5CYII=', true);
-    foreach ([[$inline,str_repeat('f',32),'approved','inline'],[$cover,$coverFile,'approved','cover'],
-        [$restricted,str_repeat('a',32),'restricted','cover']] as $i => [$mid,$fid,$rights,$role]) {
+    foreach ([[$inline,str_repeat('f',64),'approved','inline'],[$cover,$coverFile,'approved','cover'],
+        [$restricted,str_repeat('a',64),'restricted','cover']] as $i => [$mid,$fid,$rights,$role]) {
         $asset->execute(['preview-test',$mid,'media/'.$mid,'image','image/png','Search picture '.$i,'Picture '.$i,'Photo author','CC BY 4.0',$rights,$stamp,'active',0]);
         $file->execute(['preview-test',$fid,$mid,'original','media/'.$mid.'/image.png','image/png',strlen($png),hash('sha256',$png)]);
         $usage->execute(['preview-test',sprintf('%032x',$i+1000),$mid,str_repeat('1',32),str_repeat('1',32),null,$role,$i,$stamp]);
