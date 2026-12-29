@@ -25,17 +25,17 @@ with tempfile.TemporaryDirectory(prefix='cms-mail-recovery-fixture-') as tmp:
     def add_in(path,uid,folder='inbox'):
         with closing(sqlite3.connect(path)) as db,db:
             db.execute("INSERT INTO mail_messages(site_id,mailbox_key,validity,uid,imported_at,sender,subject,sent_date,message_id,body,body_status,status,note,rights_id,to_header,cc_header,reply_to,in_reply_to,references_header,attachments_json,folder,restore_folder) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",(site,key,44,uid,'now','fixture@example.test','Synthetic '+str(uid),'now','<fixture-'+str(uid)+'>','Synthetic body','plain','done' if folder=='archive' else 'new','note',None,'','','','','','[]',folder,'archive' if folder=='archive' else 'inbox'))
-    def add_out(path,n):
+    def add_out(path,n,status='accepted'):
         send='message:'+str(n).zfill(32)
         with closing(sqlite3.connect(path)) as db,db:
             db.execute('CREATE TABLE IF NOT EXISTS mail_outbound_messages(site_id TEXT NOT NULL,send_key TEXT NOT NULL,recipient TEXT NOT NULL,subject TEXT NOT NULL,body TEXT NOT NULL,sender TEXT NOT NULL,PRIMARY KEY(site_id,send_key)) WITHOUT ROWID')
             db.execute('CREATE TABLE IF NOT EXISTS mail_outbound_references(site_id TEXT NOT NULL,send_key TEXT NOT NULL,message_id TEXT NOT NULL,in_reply_to TEXT NOT NULL,PRIMARY KEY(site_id,send_key)) WITHOUT ROWID')
-            db.execute('INSERT INTO mail_attempts VALUES(?,?,?,?,?,?,?)',(site,send,'fixture-actor','f'*64,'accepted','now','now'))
+            db.execute('INSERT INTO mail_attempts VALUES(?,?,?,?,?,?,?)',(site,send,'fixture-actor','f'*64,status,'now',None if status=='indeterminate' else 'now'))
             db.execute('INSERT INTO mail_outbound_messages VALUES(?,?,?,?,?,?)',(site,send,'fixture@example.test','Synthetic outgoing','Synthetic body','fixture@example.test'))
             db.execute('INSERT INTO mail_outbound_references VALUES(?,?,?,?)',(site,send,'<fixture-out-'+str(n)+'@example.test>',''))
     for i,folder in [(1,'archive'),(2,'trash'),(3,'inbox')]:add_in(state/inboxName,i,folder)
     with closing(sqlite3.connect(state/inboxName)) as db,db:db.execute('insert into mail_cursor values(?,?,?,?,?)',(site,key,44,4,'now'))
-    add_out(state/outboxName,1);add_out(state/outboxName,2)
+    add_out(state/outboxName,1);add_out(state/outboxName,2);add_out(state/outboxName,3,'indeterminate')
     stage=state/'mail-recovery';stage.mkdir(mode=0o700)
     for name in [inboxName,outboxName]:
         (state/name).rename(stage/name);(stage/name).chmod(0o600)
@@ -73,7 +73,7 @@ with tempfile.TemporaryDirectory(prefix='cms-mail-recovery-fixture-') as tmp:
             request(admin,route,{'csrf':'bad','action':'preview'},403)
             request(admin,route,{'csrf':token,'action':'preview','file':'../../cms.sqlite'},400)
             assert all(not (state/n).exists() for n in [inboxName,outboxName])
-            preview=request(admin,route,{'csrf':token,'action':'preview'});assert 'Nur geprüft' in preview and 'archive/done' in preview and 'trash/new' in preview and 'accepted' in preview
+            preview=request(admin,route,{'csrf':token,'action':'preview'});assert 'Nur geprüft' in preview and 'archive/done' in preview and 'trash/new' in preview and 'accepted' in preview and 'indeterminate' in preview
             revision=field(preview,'revision');assert all(not (state/n).exists() for n in [inboxName,outboxName])
             apply={'csrf':token,'action':'apply','confirm':'1','revision':revision}
             request(admin,route,{**apply,'confirm':'0'},400);request(admin,route,{**apply,'revision':'0'*64},400)
@@ -84,20 +84,27 @@ with tempfile.TemporaryDirectory(prefix='cms-mail-recovery-fixture-') as tmp:
                     incoming=db.execute('select uid,folder,status from mail_messages order by uid').fetchall();cursor=db.execute('select next_uid from mail_cursor').fetchone()[0]
                 with closing(sqlite3.connect((state/outboxName).as_uri()+'?mode=ro',uri=True)) as db:outgoing=db.execute('select count(*) from mail_attempts').fetchone()[0]
                 return incoming,cursor,outgoing
-            assert counts()==([(1,'archive','done'),(2,'trash','new'),(3,'inbox','new')],4,2)
+            assert counts()==([(1,'archive','done'),(2,'trash','new'),(3,'inbox','new')],4,3)
             before={n:sha(state/n) for n in [inboxName,outboxName]}
             preview=request(admin,route,{'csrf':token,'action':'preview'});assert 'Geprüfte Maildaten wiederherstellen' not in preview and all(sha(state/n)==before[n] for n in before)
             # Additive merge from an expanded operator-pinned source; destination cursor remains as-is.
-            add_in(stage/inboxName,4,'archive');add_out(stage/outboxName,3)
+            add_in(stage/inboxName,4,'archive');add_out(stage/outboxName,4)
             with closing(sqlite3.connect(stage/inboxName)) as db,db:db.execute('update mail_cursor set next_uid=5')
             m=pin();preview=request(admin,route,{'csrf':token,'action':'preview'});apply['revision']=field(preview,'revision')
             result=request(admin,route,apply);assert result.count('Fehlende Zeilen ergänzt')==2 and all(v in result for v in before.values())
-            assert counts()==([(1,'archive','done'),(2,'trash','new'),(3,'inbox','new'),(4,'archive','done')],4,3)
+            assert counts()==([(1,'archive','done'),(2,'trash','new'),(3,'inbox','new'),(4,'archive','done')],4,4)
             for name in before:
                 backups=list((root/'private/backups').glob('mail-recovery-*/'+name));assert len(backups)==1 and sha(backups[0])==before[name]
+            with closing(sqlite3.connect(state/outboxName)) as db:
+                receipt=db.execute("select send_key,status,result_at from mail_attempts where status='indeterminate'").fetchall()
+                assert receipt==[('message:'+str(3).zfill(32),'indeterminate',None)]
             final={n:sha(state/n) for n in before}
             # Existing mail discrepancy refuses whole plan; no folder/status overwrite.
             with closing(sqlite3.connect(stage/inboxName)) as db,db:db.execute("update mail_messages set folder='trash' where uid=1")
+            pin();preview=request(admin,route,{'csrf':token,'action':'preview'});assert 'Konflikte: keine Übernahme ohne Klärung' in preview and all(sha(state/n)==final[n] for n in final)
+            # A conflicting receipt cannot turn an indeterminate attempt into a new send.
+            with closing(sqlite3.connect(stage/inboxName)) as db,db:db.execute("update mail_messages set folder='archive' where uid=1")
+            with closing(sqlite3.connect(stage/outboxName)) as db,db:db.execute("update mail_attempts set status='accepted',result_at='now' where send_key=?",('message:'+str(3).zfill(32),))
             pin();preview=request(admin,route,{'csrf':token,'action':'preview'});assert 'Konflikte: keine Übernahme ohne Klärung' in preview and all(sha(state/n)==final[n] for n in final)
             # Tampering and wrong mailbox fail before any mutation.
             with (stage/inboxName).open('ab') as f:f.write(b'tamper')
