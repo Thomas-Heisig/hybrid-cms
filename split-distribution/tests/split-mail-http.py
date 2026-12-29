@@ -82,6 +82,32 @@ final class FixtureMailStream {
    page=request(admin,'/admin.php');request(admin,'/admin.php',{'csrf':token(page),'action':'create-user','login_name':'mail-editor','display_name':'Synthetic Editor','email':'','role_key':'editor','password':editor_password},303)
    page=request(editor,'/login.php');request(editor,'/login.php',{'csrf':token(page),'login_name':'mail-editor','password':editor_password},303)
    ep=request(editor,'/admin.php');request(editor,'/admin-mail-inbox.php',{'csrf':token(ep),'action':'sync'},403)
+   # SMTP requires an explicitly configured public HTTPS site URL, unlike IMAP.
+   # The specific failure is displayed before trying to store a password or contact SMTP.
+   settings=request(admin,'/admin-mail-settings.php')
+   assert 'Öffentliche HTTPS-Basisadresse fehlt.' in settings and 'public_base_url' in settings
+   assert 'Passwort geschützt gespeichert.' in settings
+   assert 'Postausgang speichern</button>' in settings and '<button disabled>Postausgang speichern' in settings
+   smtp={'csrf':token(settings),'action':'save_smtp','confirm':'1','transport':'smtp','host':'mail.example.test',
+         'port':'465','username':'fixture@example.test','from':'fixture@example.test','test_recipient':'fixture@example.test',
+         'password':mail_password,'enabled':'1'}
+   blocked=request(admin,'/admin-mail-settings.php',smtp)
+   assert 'Öffentliche HTTPS-Basisadresse fehlt.' in blocked and not (root/'private/state/mail-config.json').exists()
+   assert not (secret_dir/'outgoing.enc').exists()
+   site_file=root/'content-data/site-config/site.json'
+   site_cfg=json.loads(site_file.read_text())
+   site_cfg['public_base_url']='http://example.test'
+   site_file.write_text(json.dumps(site_cfg))
+   invalid=request(admin,'/admin-mail-settings.php',smtp)
+   assert 'Öffentliche HTTPS-Basisadresse ungültig.' in invalid and not (root/'private/state/mail-config.json').exists()
+   site_cfg['public_base_url']='https://example.test'
+   site_file.write_text(json.dumps(site_cfg))
+   request(admin,'/admin-mail-settings.php',smtp,303)
+   config=json.loads((root/'private/state/mail-config.json').read_text())
+   assert config['enabled'] is True and config['verified_delivery'] is False and 'password' not in config
+   settings=request(admin,'/admin-mail-settings.php')
+   assert 'Versandzugang vorhanden' in settings and 'Testmail vorbereiten' in settings and 'Öffentliche HTTPS-Basisadresse fehlt.' not in settings
+   assert not commands.exists(), 'SMTP setup contacted provider before explicit test'
    page=request(admin,'/admin-mail-inbox.php?action=sync');assert 'Neue Nachrichten abrufen' in page and 'action="admin-mail-inbox.php?folder=inbox' in page
    csrf=token(page);request(admin,'/admin-mail-inbox.php',{'csrf':'wrong','action':'sync'},403);assert not commands.exists()
    page=request(admin,'/admin-mail-inbox.php?folder=trash&status=done',{'csrf':csrf,'action':'sync'})

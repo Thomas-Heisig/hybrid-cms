@@ -10,6 +10,11 @@ try {
     if(!splitIncomingSecureRequest($_SERVER)){http_response_code(403);exit('E-Mail-Einstellungen nur über HTTPS.');}
     $method=$_SERVER['REQUEST_METHOD']??'';if(!in_array($method,['GET','POST'],true)){http_response_code(405);header('Allow: GET, POST');exit;}
     $root=splitRuntimeRoot();$error='';$notice='';$incoming=null;$outgoing=null;
+    // The site URL is needed only for outgoing mail. Diagnose it before credential storage;
+    // missing or invalid configuration must not block IMAP access.
+    $smtpSiteError='';
+    try{splitMailConfiguredBaseUrl();}catch(InvalidArgumentException $exception){$smtpSiteError=$exception->getMessage();}
+    catch(Throwable){$smtpSiteError='Öffentliche HTTPS-Basisadresse konnte nicht geprüft werden. Betreiber bitte Website-Konfiguration prüfen.';}
     try{$incoming=splitIncomingConfig($root,$site['site_id']);$outgoing=splitMailConfig();}catch(Throwable){$error='Die bisherige Konfiguration ist nicht lesbar. Bitte Einstellungen prüfen.';}
     if($method==='POST'){
         checkCsrf();$action=$_POST['action']??'';
@@ -20,6 +25,7 @@ try {
                 if($_POST['password']!=='')splitIncomingStorePassword($root,$incoming,$_POST['password']);
                 unset($_POST['password']);redirect('admin-mail-settings.php?saved=1');
             }elseif($action==='save_smtp'){
+                if($smtpSiteError!=='')throw new InvalidArgumentException($smtpSiteError);
                 if(($_POST['confirm']??null)!=='1'||!is_string($_POST['password']??null))throw new InvalidArgumentException('Eingaben und Bestätigung prüfen.');
                 $port=filter_var($_POST['port']??null,FILTER_VALIDATE_INT);
                 if($port===false)throw new InvalidArgumentException('SMTP-Port prüfen.');
@@ -65,7 +71,9 @@ try {
         .'<p><small>Status gilt für die zuletzt gespeicherten Kontodaten. Leer lassen, um das bestehende Passwort für unveränderte Kontodaten zu behalten.</small></p><label><input type="checkbox" name="confirm" value="1" required> Eingegebenen Server und Zugangsdaten für dieses Postfach verwenden.</label><button>Posteingang speichern</button></form>'
         .'<form method="post"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="action" value="test_imap"><button'.($imapReady?'':' disabled').'>IMAP-Verbindung prüfen</button></form></fieldset>';
     $transport=$outgoing['transport']??'smtp';
-    echo '<fieldset><legend>Postausgang (SMTP)</legend><p>'.($smtpReady?'Versandzugang vorhanden oder lokaler Maildienst ausgewählt.':'Versandpasswort noch nicht gespeichert.').'</p><form method="post"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="action" value="save_smtp">'
+    echo '<fieldset><legend>Postausgang (SMTP)</legend>';
+    if($smtpSiteError!==''&&$error!==$smtpSiteError)echo '<p role="alert">'.h($smtpSiteError).'</p>';
+    echo '<p>'.($smtpReady?'Versandzugang vorhanden oder lokaler Maildienst ausgewählt.':'Versandpasswort noch nicht gespeichert.').'</p><form method="post"><input type="hidden" name="csrf" value="'.$csrf.'"><input type="hidden" name="action" value="save_smtp">'
         .'<label>Versandweg <select name="transport"><option value="smtp"'.($transport==='smtp'?' selected':'').'>SMTP mit Anmeldung (TLS)</option><option value="php_mail"'.($transport==='php_mail'?' selected':'').'>Lokaler Maildienst (PHP mail)</option></select></label>'
         .'<label>SMTP-Server <input name="host" type="text" maxlength="253" placeholder="smtp.example.org" value="'.$value($outgoing,'host').'"></label><label>SMTP-Port / Verschlüsselung <select name="port"><option value="465"'.((int)($outgoing['port']??465)===465?' selected':'').'>465 · Direktes TLS</option><option value="587"'.((int)($outgoing['port']??465)===587?' selected':'').'>587 · STARTTLS zwingend</option></select></label>'
         .'<label>SMTP-Benutzername <input name="username" type="text" maxlength="254" autocomplete="username" value="'.$value($outgoing,'username',$incoming['username']??'').'"></label>'
@@ -73,7 +81,7 @@ try {
         .'<label>Absenderadresse <input type="email" name="from" maxlength="254" required value="'.$value($outgoing,'from',$incoming['username']??'').'"></label>'
         .'<label>Testempfänger <input type="email" name="test_recipient" maxlength="254" required value="'.$value($outgoing,'test_recipient').'"></label>'
         .'<label><input type="checkbox" name="enabled" value="1"'.(($outgoing['enabled']??false)?' checked':'').'> Versand aktivieren</label>'
-        .'<label><input type="checkbox" name="confirm" value="1" required> Einstellungen und Absender geprüft; für dieses Konto verwenden.</label><button>Postausgang speichern</button></form></fieldset></div></section>';
+        .'<label><input type="checkbox" name="confirm" value="1" required> Einstellungen und Absender geprüft; für dieses Konto verwenden.</label><button'.($smtpSiteError!==''?' disabled':'').'>Postausgang speichern</button></form></fieldset></div></section>';
     echo '<section><h2>Zustellprüfung</h2><p>'.(($outgoing['verified_delivery']??false)?'Zustellung bestätigt.':'Externe E-Mails bleiben bis zum bestätigten Zustelltest gesperrt.').'</p>';
     if(($outgoing['enabled']??false)&&$smtpReady)echo '<p><a class="cms-action-link" href="admin-mail.php?kind=test">Testmail vorbereiten und einzeln senden</a></p>';
     if(($testStatus['status']??'')==='accepted'&&!($outgoing['verified_delivery']??false)){

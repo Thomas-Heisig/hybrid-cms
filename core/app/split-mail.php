@@ -14,16 +14,21 @@ function splitMailAddress(mixed $value): string
     return $value;
 }
 function splitMailConfigPath():string{return splitRuntimeRoot().'/private/state/mail-config.json';}
-function splitMailBaseUrl(string $from,string $transport='php_mail',?string $username=null):string
+function splitMailConfiguredBaseUrl():string
 {
-    $base=splitSiteConfig()['public_base_url']??'';if(!is_string($base))throw new SplitRuntimeException('Öffentliche HTTPS-Website fehlt.');
-    $host=strtolower((string)parse_url($base,PHP_URL_HOST));
+    $base=splitSiteConfig()['public_base_url']??'';if(!is_string($base)||trim($base)==='')throw new InvalidArgumentException('Öffentliche HTTPS-Basisadresse fehlt. Betreiber: public_base_url in content-data/site-config/site.json ergänzen.');
     if(!filter_var($base,FILTER_VALIDATE_URL)||parse_url($base,PHP_URL_SCHEME)!=='https'||parse_url($base,PHP_URL_USER)!==null||parse_url($base,PHP_URL_PASS)!==null
         ||parse_url($base,PHP_URL_QUERY)!==null||parse_url($base,PHP_URL_FRAGMENT)!==null||!in_array(parse_url($base,PHP_URL_PATH),[null,'','/'],true)
-        )throw new SplitRuntimeException('Festgelegte öffentliche HTTPS-Website ungültig.');
+        )throw new InvalidArgumentException('Öffentliche HTTPS-Basisadresse ungültig. Betreiber: public_base_url in content-data/site-config/site.json prüfen.');
+    return rtrim($base,'/');
+}
+function splitMailBaseUrl(string $from,string $transport='php_mail',?string $username=null):string
+{
+    $base=splitMailConfiguredBaseUrl();
+    $host=strtolower((string)parse_url($base,PHP_URL_HOST));
     $siteDomain=strtolower(substr($from,strrpos($from,'@')+1))===preg_replace('/\Awww\./','',$host);
     $authenticatedSender=$transport==='smtp'&&is_string($username)&&filter_var($username,FILTER_VALIDATE_EMAIL)!==false&&strcasecmp($from,$username)===0;
-    if(!$siteDomain&&!$authenticatedSender)throw new SplitRuntimeException('Absender muss zur Website gehören oder dem authentifizierten SMTP-Konto entsprechen.');
+    if(!$siteDomain&&!$authenticatedSender)throw new InvalidArgumentException('Absender muss zur Website gehören oder dem authentifizierten SMTP-Konto entsprechen.');
     return rtrim($base,'/');
 }
 function splitMailConfig():?array
