@@ -22,7 +22,7 @@ def destination(source: str, include_tests: bool) -> str:
         return source
     if re.fullmatch(r"split-distribution/public/(?:[A-Za-z0-9_-]+\.php|\.htaccess|assets/[A-Za-z0-9_-]+\.(?:css|js)|assets/design/heimatatlas-(?:bildmarke|landschaft)\.webp|assets/atlas-cover-drawing\.svg|assets/theme-[a-z0-9-]+-preview\.png)", source):
         return source.removeprefix("split-distribution/")
-    if re.fullmatch(r"split-distribution/tools/(?:build-media-catalog\.php|start-local\.ps1|scheduled-instance-backup\.ps1)", source):
+    if re.fullmatch(r"split-distribution/tools/(?:build-media-catalog\.php|export-static\.py|start-local\.ps1|scheduled-instance-backup\.ps1)", source):
         return source.removeprefix("split-distribution/")
     if include_tests and re.fullmatch(r"split-distribution/tests/(?:[A-Za-z0-9._-]+\.(?:php|js|cjs|ps1|py)|fixtures/[A-Za-z0-9._-]+\.(?:php|mp3|mp4)|fixtures/theme-(?:settings-layout|card-preview-browser|design-tokens|custom-css)\.cjs|fixtures/heimatatlas-home-cards\.cjs|fixtures/tablet-navigation-browser\.cjs|fixtures/content-list-browser\.cjs)", source):
         return source.removeprefix("split-distribution/")
