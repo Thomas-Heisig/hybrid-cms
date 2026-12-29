@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import re
+import shutil
 import sqlite3
 import stat
 import subprocess
@@ -269,7 +270,7 @@ def program_document(commit, entries):
 
 
 def program_document_bytes(commit, entries):
-    return (json.dumps(program_document(commit, entries), indent=2) + "\n").replace("\n", os.linesep).encode("utf-8")
+    return (json.dumps(program_document(commit, entries), indent=2) + "\n").encode("utf-8")
 
 
 def verified_program_manifest(site, repo, installed_commit, current_tree):
@@ -387,18 +388,28 @@ def write_bundle(site, repo, target, out):
     require(not out.exists() and not linked(out) and out.parent.is_dir() and not linked(out.parent), "Staging-Ziel muss neu sein.")
     out = out.absolute(); require(out.resolve() == out and not out.is_relative_to(site), "Staging muss außerhalb der Installation liegen.")
     require(int(subprocess.check_output(["php", "-n", "-r", "echo PHP_VERSION_ID;"], timeout=30).decode().strip()) >= 80300, "PHP 8.3 oder neuer ist für die Staging-Prüfung erforderlich.")
-    out.mkdir(mode=0o700)
-    for side, tree, metadata in (("before", old_tree, old_metadata), ("after", new_tree, new_metadata)):
-        (out / side).mkdir(mode=0o700)
-        for path in plan["changes"]:
-            if path not in plan[side]: continue
-            data = metadata[path] if path in MANIFESTS else object_bytes(repo, tree[path])
-            expected = plan[side][path]
-            require(digest(data) == expected["sha256"], "Staging-Datei weicht ab.")
-            atomic_write(safe(out / side, path), data, 0o600)
-            if side == "after" and path.endswith(".php"):
-                subprocess.run(["php", "-n", "-l", str(safe(out / side, path))], check=True, stdout=subprocess.DEVNULL, timeout=30)
-    atomic_write(out / "plan.json", canonical(plan) + b"\n", 0o600)
+    # Stage in a new private sibling and expose a bundle only after all hashes,
+    # PHP lint and the complete plan have been verified. A failed stage leaves
+    # no misleading partially populated destination that an operator could reuse.
+    stage = Path(tempfile.mkdtemp(prefix=".core-stage-", dir=out.parent))
+    try:
+        for side, tree, metadata in (("before", old_tree, old_metadata), ("after", new_tree, new_metadata)):
+            (stage / side).mkdir(mode=0o700)
+            for path in plan["changes"]:
+                if path not in plan[side]: continue
+                data = metadata[path] if path in MANIFESTS else object_bytes(repo, tree[path])
+                expected = plan[side][path]
+                require(digest(data) == expected["sha256"], "Staging-Datei weicht ab.")
+                atomic_write(safe(stage / side, path), data, 0o600)
+                if side == "after" and path.endswith(".php"):
+                    subprocess.run(["php", "-n", "-l", str(safe(stage / side, path))], check=True, stdout=subprocess.DEVNULL, timeout=30)
+        atomic_write(stage / "plan.json", canonical(plan) + b"\n", 0o600)
+        verify_bundle(stage, plan["fingerprint"])
+        require(not out.exists() and not linked(out), "Staging-Ziel wurde zwischenzeitlich angelegt.")
+        stage.rename(out)
+    finally:
+        # Only the private sibling created by mkdtemp in this call is removed.
+        if stage.exists(): shutil.rmtree(stage)
     return plan
 
 
@@ -418,12 +429,36 @@ def verify_bundle(bundle, expected):
     require(not any(p.startswith("tools/") for p in set(before) | set(after)) or PROGRAM_MANIFEST in before, "Neutraler Werkzeugplan ohne Programmanifest.")
     require(plan["changes"] == sorted(p for p in set(before) | set(after) if before.get(p) != after.get(p)), "Änderungsliste stimmt nicht.")
     for side in ("before", "after"):
+        side_root = root_path(safe(bundle, side))
+        expected_paths = {path for path in plan[side] if path in plan["changes"]}
+        actual_paths = set()
+        for directory, dirs, files in os.walk(side_root, followlinks=False):
+            for name in dirs + files:
+                path = Path(directory) / name
+                require(not linked(path), "Verknüpfung im Staging-Bundle.")
+            for name in files:
+                path = Path(directory) / name
+                require(path.is_file(), "Nicht reguläre Staging-Datei.")
+                actual_paths.add(path.relative_to(side_root).as_posix())
+        require(actual_paths == expected_paths, "Staging-Dateiumfang stimmt nicht mit dem Plan überein.")
         for path, record in plan[side].items():
             require(program_path(path) and set(record) == {"sha256", "bytes", "mode"} and HASH.fullmatch(record["sha256"]) and type(record["bytes"]) is int and 0 <= record["bytes"] <= MAX_FILE and record["mode"] in ("100644", "100755"),
                     "Ungültiger Plan-Dateieintrag.")
             if path in plan["changes"]:
-                data = regular_bytes(bundle / side, path)
+                data = regular_bytes(side_root, path)
                 require(data is not None and info(data, record["mode"]) == record, "Staging-/Rollback-Datei fehlt oder wurde verändert.")
+    return plan
+
+
+def verify_staged(site, bundle, expected):
+    """Re-check the exact prepared plan and current installation, without writes."""
+    site, bundle = root_path(site), root_path(bundle)
+    plan = verify_bundle(bundle, expected)
+    require(plan["site_root"] == str(site) and not bundle.is_relative_to(site), "Plan ist für eine andere Installation bestimmt.")
+    require(not safe(bundle, "activation.json").exists(), "Dieses Bundle wurde bereits zur Aktivierung verwendet.")
+    require(adapter_records(site) == (plan["adapters"], plan["adapter_manifest"]), "Adapter geändert.")
+    verify_site(site, plan["before"], plan["adapters"], plan["after"])
+    db_compatibility(site)
     return plan
 
 
@@ -513,7 +548,7 @@ def activate(site, bundle, expected, rollback=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("check", "stage", "activate", "rollback"))
+    parser.add_argument("action", choices=("check", "stage", "verify-stage", "activate", "rollback"))
     parser.add_argument("site", type=Path)
     parser.add_argument("--bundle", type=Path)
     parser.add_argument("--expected-plan")
@@ -521,6 +556,11 @@ def main():
     args = parser.parse_args()
     try:
         site = root_path(args.site)
+        if args.action == "verify-stage":
+            require(args.bundle is not None and args.expected_plan is not None, "Bundle und bestätigter Fingerprint erforderlich.")
+            plan = verify_staged(site, args.bundle, args.expected_plan)
+            print(json.dumps({"status": "verified-stage", "target_commit": plan["target_commit"], "fingerprint": plan["fingerprint"], "changed_files": len(plan["changes"])}))
+            return 0
         if args.action in ("activate", "rollback"):
             require(args.confirm_stopped and args.bundle is not None and args.expected_plan is not None,
                     "Aktivierung/Rücknahme nur bei gestoppter Website, privatem Bundle und bestätigtem Fingerprint.")

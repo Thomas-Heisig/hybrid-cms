@@ -629,6 +629,15 @@ function splitRenderPublicMedia(array $media, ?string $url = null, bool $decorat
     }
     $image = '<img src="' . h($imageUrl) . '" alt="' . h($alt) . '" loading="lazy" decoding="async"'
         . ($photoClass === '' ? '' : ' class="' . h($photoClass) . '"') . '>';
+    // Existing bounded previews gain a mobile-specific rendition, retaining the exact desktop fallback.
+    // Media queries instead of width descriptors avoid false intrinsic widths for tiny/portrait originals.
+    // Preview/administrative URLs are not changed and every source uses the same public rights gate.
+    if (preg_match('~\Amedia\.php\?id=[a-f0-9]{32}&file=[a-f0-9]{64}\z~D', $url) === 1
+        && ($compactCredit || $readingImage || $previewHref !== null)) {
+        $small = $readingImage ? '640' : '320';
+        $image = '<picture class="responsive-public-image"><source media="(max-width: 480px) and (max-resolution: 1.5dppx)" srcset="'
+            . h($url . '&thumb=' . $small) . '">' . $image . '</picture>';
+    }
     $readingImage = $readingImage && !$decorative;
     if (!$readingImage && $previewHref !== null) {
         $image = '<a class="atlas-preview-image-link" href="' . h($previewHref)

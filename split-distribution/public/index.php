@@ -241,6 +241,8 @@ try {
         splitRenderChronologyScope($language, ['sort' => $_GET['sort'] ?? 'chronology_desc'], $early);
         splitRenderTypeListing($events, true);
     } elseif (is_array($page)) {
+        // Child-template layout defaults affect rendering only, never the canonical version.
+        $page['page_layout'] = splitThemeChildLayout($themeId, $page['role_key'], $page['page_layout']);
         if ($themeId === 'heimatatlas') {
             $breadcrumb = '<nav class="atlas-breadcrumb" aria-label="Brotkrumennavigation">'
                 . '<a href="' . splitAtlasHomeHref($languageQuery) . '">Startseite</a> / '

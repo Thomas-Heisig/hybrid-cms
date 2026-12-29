@@ -186,7 +186,7 @@ try {
                 . ($imageUrl === null ? 'none' : 'url("' . $imageUrl . '")') . "; }\n";
         }
     }
-    $storedOverrides = splitThemeSettings()[$id] ?? [];
+    $storedOverrides = splitThemeLayeredOverrides($catalog[$id], splitThemeSettings()[$id] ?? []);
     echo splitThemeDesignTokensCss($id, $storedOverrides);
     echo splitThemeCustomCss($id, $storedOverrides['custom_css'] ?? '');
 } catch (Throwable $error) {

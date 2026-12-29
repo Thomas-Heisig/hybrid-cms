@@ -349,7 +349,7 @@ function splitCompatibilityNativeArticles(array $manifest,string $name,?array $p
 function splitCompatibilityDesignOverrides(string $id):array {
     $schema=splitThemeCatalog()[$id]['config_schema']??[];
     $settings=splitThemeEffectiveSettings($id);
-    return array_filter($settings,static fn($value,$key)=>isset($schema[$key])&&$value!==$schema[$key]['default'],ARRAY_FILTER_USE_BOTH);
+    return array_filter($settings,static fn($value,$key)=>$key!=='child_template'&&isset($schema[$key])&&$value!==$schema[$key]['default'],ARRAY_FILTER_USE_BOTH);
 }
 function splitCompatibilityHomeDesignKeys():array {
     return ['hero','hero_title','hero_intro','hero_label','hero_button','hero_image','hero_art_text','hero_art_caption','discover','discover_title','recent','recent_title','home_layout'];
@@ -414,6 +414,7 @@ function splitCompatibilityRenderPage(array $site,array $record,array $page,?str
         try{$sectionOptions=splitCompatibilitySectionsValues($record,count(splitCompatibilityMainGroups($probeMain)),$metadata);}catch(InvalidArgumentException|JsonException $error){error_log('Ungueltige kompatible Abschnittsangaben: Originalausgabe beibehalten.');}
     }
     $layout=isset($page['metadata_json'])?splitContentLayoutPublic($page['metadata_json']):($page['page_layout']??null);
+    $layout=splitThemeChildLayout($theme,$page['role_key']??'page',$layout);
     $customLayout=$layout!==null&&($layout['type']!=='standard'||trim((string)$layout['intro'])!=='');
     $elements=splitWebsiteElementsPublic();
     $overrides=splitCompatibilityDesignOverrides($theme);

@@ -132,3 +132,75 @@ function splitSaveCalculatorState(array $state, string $expected, string $actorI
     );
     return $reportSaved;
 }
+
+/** Neutral core starter library; each choice becomes a new private, editable definition. */
+function splitCalculatorPresets(): array
+{
+    $number = static fn(string $key, string $label, string $unit = '', ?float $min = 0.0, ?float $max = null): array =>
+        ['key'=>$key, 'label'=>$label, 'unit'=>$unit, 'type'=>'number', 'required'=>true, 'min'=>$min, 'max'=>$max];
+    $make = static fn(string $id, string $title, array $inputs, string $formula, string $unit, array $example, float $expected, array $hints = []): array => [
+        'definition'=>['kind'=>'calculator', 'status'=>'draft', 'id'=>$id, 'title'=>$title, 'inputs'=>$inputs,
+            'formula'=>$formula, 'unit'=>$unit, 'hints'=>$hints], 'example'=>$example, 'expected'=>$expected,
+    ];
+    $templates = [
+        'percent_value'=>$make('percent_value','Prozentwert',[$number('base','Grundwert'),$number('rate','Prozentsatz','%',0,100)],'base*rate/100','',['base'=>250,'rate'=>10],25),
+        'percent_share'=>$make('percent_share','Prozentualer Anteil',[$number('part','Anteil'),$number('total','Gesamtwert','',0.000001)],'part/total*100','%',['part'=>30,'total'=>120],25),
+        'discount_price'=>$make('discount_price','Preis nach Rabatt',[$number('price','Ursprünglicher Preis','€'),$number('discount','Rabatt','%',0,100)],'price*(1-discount/100)','€',['price'=>80,'discount'=>25],60),
+        'net_to_gross'=>$make('net_to_gross','Nettobetrag in Bruttobetrag',[$number('net','Nettobetrag','€'),$number('rate','Gewählter Aufschlag','%')],'net*(1+rate/100)','€',['net'=>100,'rate'=>10],110,['Der Prozentsatz wird eingegeben, nicht aus Rechts- oder Steuervorschriften abgeleitet.']),
+        'gross_to_net'=>$make('gross_to_net','Bruttobetrag in Nettobetrag',[$number('gross','Bruttobetrag','€'),$number('rate','Gewählter Aufschlag','%')],'gross/(1+rate/100)','€',['gross'=>110,'rate'=>10],100,['Der Prozentsatz wird eingegeben, nicht aus Rechts- oder Steuervorschriften abgeleitet.']),
+        'rectangle_area'=>$make('rectangle_area','Rechteckfläche',[$number('length','Länge','m'),$number('width','Breite','m')],'length*width','m²',['length'=>4,'width'=>3],12),
+        'cuboid_volume'=>$make('cuboid_volume','Quadervolumen',[$number('length','Länge','m'),$number('width','Breite','m'),$number('height','Höhe','m')],'length*width*height','m³',['length'=>4,'width'=>3,'height'=>2],24),
+        'circle_area'=>$make('circle_area','Kreisfläche',[$number('radius','Radius','m')],'3.141592653589793*radius*radius','m²',['radius'=>2],4*M_PI),
+        'travel_minutes'=>$make('travel_minutes','Reisezeit einschließlich Pause',[$number('distance','Entfernung','km'),$number('speed','Mittlere Geschwindigkeit','km/h',0.1),$number('pause','Pause','min')],'distance/speed*60+pause','min',['distance'=>8,'speed'=>4,'pause'=>15],135,['Einfache Schätzung ohne Verkehr, Umwege oder Höhenunterschiede.']),
+        'map_distance'=>$make('map_distance','Kartenmaßstab',[$number('cm','Länge auf Karte','cm'),$number('scale','Maßstabsnenner (1:n)','',1)],'cm*scale/100000','km',['cm'=>3,'scale'=>25000],0.75),
+        'years_difference'=>$make('years_difference','Differenz zweier Jahreszahlen',[$number('start','Erstes Jahr','',null),$number('end','Zweites Jahr','',null)],'end-start','Jahre',['start'=>860,'end'=>1960],1100,['Rechnet nur numerisch; Kalenderdaten, Jahreswechsel und historische Jahreszählungen müssen gesondert beurteilt werden.']),
+        'temperature'=>$make('temperature','Celsius in Fahrenheit',[$number('celsius','Temperatur','°C',-273.15)],'celsius*9/5+32','°F',['celsius'=>20],68),
+        'area_hectare'=>$make('area_hectare','Quadratmeter in Hektar',[$number('square_meters','Fläche','m²')],'square_meters/10000','ha',['square_meters'=>20000],2),
+        'comparison_table'=>['definition'=>['kind'=>'table','status'=>'draft','id'=>'comparison_table','title'=>'Vergleichstabelle',
+            'columns'=>[['key'=>'name','label'=>'Bezeichnung','type'=>'text'],['key'=>'value','label'=>'Wert','type'=>'number','format'=>2]], 'rows'=>[]], 'example'=>[], 'expected'=>null],
+    ];
+    return $templates;
+}
+
+function splitCalculatorPresetDraft(string $key, array $state): array
+{
+    $preset = splitCalculatorPresets()[$key] ?? null;
+    if ($preset === null) throw new InvalidArgumentException('Unbekannte Rechner-Vorlage.');
+    $definition = $preset['definition'];
+    $used = array_fill_keys(array_column($state['definitions'], 'id'), true);
+    $base = $definition['id'];
+    for ($suffix = 2; isset($used[$definition['id']]); $suffix++) $definition['id'] = $base . '_' . $suffix;
+    $definition = splitValidateCalculatorState(['schema_version'=>1,'site_id'=>$state['site_id'],'enabled'=>false,'definitions'=>[$definition]],$state['site_id'])['definitions'][0];
+    return ['definition'=>$definition,'example'=>$preset['example']];
+}
+
+/** Converts a bounded no-code numeric form to the same validated draft used by the JSON editor. */
+function splitCalculatorBuildDraft(mixed $form, string $siteId): array
+{
+    if (!is_array($form) || array_diff(array_keys($form), ['id','title','formula','unit','hints','inputs']) !== []
+        || !is_array($form['inputs'] ?? null) || !array_is_list($form['inputs']) || count($form['inputs']) > 8) {
+        throw new InvalidArgumentException('Ungültige Eingaben für den Rechner-Assistenten.');
+    }
+    foreach (['id','title','formula','unit','hints'] as $field) {
+        if (!is_string($form[$field] ?? null) || !mb_check_encoding($form[$field],'UTF-8')) throw new InvalidArgumentException('Ungültiges Textfeld im Rechner-Assistenten.');
+    }
+    if (strlen($form['hints']) > 20000) throw new InvalidArgumentException('Hinweise sind zu lang.');
+    $inputs = []; $example = [];
+    foreach ($form['inputs'] as $row) {
+        if (!is_array($row) || array_diff(array_keys($row),['key','label','unit','min','max','sample']) !== []) throw new InvalidArgumentException('Ungültige Eingabezeile.');
+        foreach (['key','label','unit','min','max','sample'] as $field) {
+            if (!is_string($row[$field] ?? null) || strlen($row[$field]) > 180 || !mb_check_encoding($row[$field],'UTF-8')) throw new InvalidArgumentException('Ungültiges Feld in einer Eingabezeile.');
+            $row[$field] = trim($row[$field]);
+        }
+        if (implode('', $row) === '') continue;
+        $input = ['key'=>$row['key'],'label'=>$row['label'],'unit'=>$row['unit'],'type'=>'number','required'=>true];
+        foreach (['min','max'] as $bound) if ($row[$bound] !== '') $input[$bound] = $row[$bound];
+        $inputs[] = $input;
+        if ($row['sample'] !== '') $example[$row['key']] = \HybridCms\Calculator\number($row['sample'], $row['label']);
+    }
+    if ($inputs === []) throw new InvalidArgumentException('Bitte mindestens eine Recheneingabe definieren.');
+    $hints = array_values(array_filter(array_map('trim', preg_split('/\R/u',$form['hints']) ?: []), static fn(string $line): bool => $line !== ''));
+    $draft = ['kind'=>'calculator','status'=>'draft','id'=>$form['id'],'title'=>$form['title'],'inputs'=>$inputs,'formula'=>$form['formula'],'unit'=>$form['unit'],'hints'=>$hints];
+    $definition = splitValidateCalculatorState(['schema_version'=>1,'site_id'=>$siteId,'enabled'=>false,'definitions'=>[$draft]],$siteId)['definitions'][0];
+    return ['definition'=>$definition,'example'=>$example];
+}

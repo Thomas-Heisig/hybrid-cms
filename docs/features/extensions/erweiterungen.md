@@ -97,3 +97,78 @@ python3 tests/run-plugins.py
 ```
 
 Der Test läuft nur in einer frisch kopierten Installation und prüft Manifestvalidierung, Katalogintegrität, Installieren/Aktivieren/Entfernen sowie die maskierte Ausgabe im öffentlichen Platz.
+
+## Split-Core: versionierte Module und Abhängigkeiten
+
+In der [Split-Distribution](../../architecture/split-distribution.md) ist
+die Plugin-Verwaltung ein eigener Administrationsbereich. Der geprüfte
+Core-Katalog liegt unter `core/config/plugins/catalog.json`; die
+Installationsauswahl in `content-data/site-config/plugins.json` bleibt
+Schema 1. Bereits installierte Manifeste ohne Abhängigkeiten behalten ihren
+kanonischen Hash, es ist kein Datenbankwechsel nötig.
+
+Mehrere freigegebene Versionen mit gleicher Plugin-ID dürfen gemeinsam im
+Katalog liegen, jeweils mit eigenem Manifestpfad und exakt passender
+Dateiprüfsumme. Identische IDs **und** Versionsnummern sind dagegen ungültig.
+Der Core liefert ausschließlich die ausdrücklich ausgewählte, per
+Manifest-Hash festgehaltene Version aus; ein neuer Katalogeintrag ändert
+keine aktive Fassung. Eine zukünftige Katalogversion mit höherer PHP-Mindestversion
+bleibt sichtbar, aber nicht aktivierbar; ältere kompatible Fassungen laufen
+weiter. Alte Manifeste müssen deshalb während eines Updates
+im Katalog bleiben, solange eine Installation diese Fassung nutzt.
+
+Ein Manifest kann optional weitere bereits aktive Module und kompatible
+Versionsgrenzen festlegen, beispielsweise:
+
+```json
+"dependencies": [
+  {
+    "id": "beispiel-hinweis",
+    "min_version": "1.0.0",
+    "max_version_exclusive": "2.0.0"
+  }
+]
+```
+
+Der niedrigste zulässige Versionsstand ist eingeschlossen, die obere
+Grenze ausgeschlossen. Beide sind dreiteilige numerische Versionsnummern.
+Doppelte, eigene oder ungültige Abhängigkeiten werden abgewiesen. Der
+Core prüft vor jeder Aktivierung und jedem Versionswechsel den aktiven
+Abhängigkeitsgraphen auf fehlende bzw. inkompatible Module und Zyklen.
+Abhängigkeiten werden nicht still heruntergeladen oder aktiviert.
+
+Unter **Plugins** kann ein Administrator:
+
+- die gewünschte Katalogversion installieren (zunächst deaktiviert);
+- eine installierte Version ausdrücklich aktivieren oder deaktivieren;
+- weitere verfügbare Versionen mit Voraussetzungen einsehen und einen
+  kompatiblen Wechsel auslösen, auch zurück zu einer älteren geprüften Fassung;
+- eine nicht mehr benötigte installierte Fassung entfernen.
+
+Die Auswahl einer neuen Version verändert nicht eigenmächtig ihre
+Aktivierung. Das Deaktivieren oder Entfernen einer von aktiven Modulen
+benötigten Fassung sowie ein inkompatibler Wechsel werden vor der
+Speicherung mit einer Begründung abgewiesen. Geänderte parallele
+Redaktionszustände werden ebenfalls abgelehnt. Auswahl und Aktionen
+bleiben pro Website getrennt; die Änderung ist im Audit nachvollziehbar.
+Diese Rückkehr benötigt keine Datenmigration: Module sind weiterhin
+reine Deklarationen für feste Core-Fähigkeiten und speichern keine eigenen
+Programm- oder Nutzerdaten. Bewusst manipulierte oder fehlende aktive
+Manifeste bleiben gesperrt; im Backend kann der Zustand geprüft und eine
+geprüfte Version erneut ausgewählt werden.
+
+Die Erweiterung erlaubt weiterhin **keinen** Upload oder das Ausführen
+beliebiger PHP-Dateien, kein externes Paket und keine beliebigen Callbacks.
+Zustandsmigrationen ausführbarer Fachmodule, Signaturen und eine
+isolierte externe Modulumgebung bleiben getrennte Aufgaben. Der
+versionierte Split-Core wird wie bisher als geprüftes Programmrelease
+ausgeliefert; beim Zurückrollen des gesamten Core-Releases müssen die
+zugehörigen kompatiblen Plugin-Manifeste erhalten bleiben. Das ältere
+CMS verwendet weiterhin seinen bisherigen Katalog.
+
+Prüfung in einer isoliert aufgebauten Split-Distribution:
+`php tests/plugin-catalog-portability.php`. Der zusätzliche Modultest
+verwendet eine eigene temporäre Testinstanz und überprüft alte
+Manifestformate, parallele Versionen, Versionswahl und Rückkehr,
+inkompatible und zyklische Abhängigkeiten sowie unveränderte Konfiguration
+und Audit bei abgelehnten Aktionen.

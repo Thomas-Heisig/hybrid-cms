@@ -18,6 +18,7 @@ def module(name, file):
 guard = module("guard", "check-split-distribution.py")
 builder = module("builder", "build-split-distribution.py")
 packager = module("packager", "build-project-program-package.py")
+verifier = module("verifier", "verify-split-release.py")
 
 def git(root, *args):
     return subprocess.check_output(["git", "-C", str(root), *args])
@@ -89,6 +90,60 @@ with tempfile.TemporaryDirectory() as work:
     program_zip = home / "program.zip"
     meta = packager.package(upstream, project, project_head, program_zip)
     assert meta["coreSourceCommit"] == source and meta["projectCommit"] == project_head
+    # Rebuild a pinned synthetic distribution/ZIP twice and verify an exact
+    # prebuilt candidate; the candidate is compared to Git, not trusted as input.
+    verifier.builder.ROOT = upstream
+    candidate = home / "candidate"
+    verifier.builder.materialize(candidate, source, False, False)
+    result = verifier.verify(source, candidate=candidate, project=project,
+                             project_ref=project_head, package_candidate=program_zip)
+    assert result["candidate_verified"] and result["package_candidate_verified"]
+    assert result["status"] == "verified"
+    for name in ("release-manifest.json", "split-program-manifest.json"):
+        assert b"\r\n" not in (candidate / name).read_bytes()
+    put(candidate, "private/config/never-read.txt", "secret not in release")
+    original_digest = verifier.digest_file
+    def no_private_read(path):
+        assert path.name != "never-read.txt", "Unexpected file contents were read"
+        return original_digest(path)
+    verifier.digest_file = no_private_read
+    try:
+        try:
+            verifier.verify(source, candidate=candidate)
+            raise AssertionError("Unexpected private candidate file admitted")
+        except ValueError:
+            pass
+    finally:
+        verifier.digest_file = original_digest
+    (candidate / "private/config/never-read.txt").unlink()
+    put(candidate, "public/index.php", "tampered program")
+    try:
+        verifier.verify(source, candidate=candidate)
+        raise AssertionError("Modified candidate admitted")
+    except ValueError:
+        pass
+    tampered_zip = home / "tampered.zip"
+    tampered_zip.write_bytes(program_zip.read_bytes() + b"extra")
+    try:
+        verifier.verify(source, project=project, project_ref=project_head, package_candidate=tampered_zip)
+        raise AssertionError("Modified ZIP admitted")
+    except ValueError:
+        pass
+    # Validation failure never exposes a partially written final archive.
+    original_verify = packager.verify_archive
+    def broken_archive(*args):
+        raise ValueError("synthetic archive validation failure")
+    packager.verify_archive = broken_archive
+    try:
+        try:
+            packager.package(upstream, project, project_head, home / "aborted.zip")
+            raise AssertionError("Failed archive published")
+        except ValueError:
+            pass
+    finally:
+        packager.verify_archive = original_verify
+    assert not (home / "aborted.zip").exists()
+    assert not list(home.glob(".program-package-*"))
     with zipfile.ZipFile(program_zip) as zipped:
         files = set(zipped.namelist())
         assert art not in files and retired not in files

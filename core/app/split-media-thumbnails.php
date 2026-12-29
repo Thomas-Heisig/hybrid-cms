@@ -46,3 +46,66 @@ function splitMediaThumbnail(string $bytes): string
         imagedestroy($source);
     }
 }
+
+/** Only an explicitly supported WebP thumbnail is negotiated; wildcards keep the established format. */
+function splitPublicThumbWantsWebp(mixed $accept): bool
+{
+    if (!is_string($accept) || strlen($accept) > 8192) {
+        return false;
+    }
+    $accepted = false;
+    foreach (explode(',', $accept) as $range) {
+        $parts = array_map('trim', explode(';', $range));
+        if (strtolower(array_shift($parts) ?? '') !== 'image/webp') {
+            continue;
+        }
+        $quality = 1.0;
+        $qualitySeen = false;
+        foreach ($parts as $parameter) {
+            if (preg_match('/\Aq\s*=/iD', $parameter) !== 1) {
+                continue;
+            }
+            if ($qualitySeen || preg_match('/\Aq\s*=\s*(0(?:\.[0-9]{0,3})?|1(?:\.0{0,3})?)\z/iD', $parameter, $match) !== 1) {
+                $quality = 0.0;
+                break;
+            }
+            $qualitySeen = true;
+            $quality = (float) $match[1];
+        }
+        // If a client explicitly excludes this representation, do not send it.
+        if ($quality <= 0.0) {
+            return false;
+        }
+        $accepted = true;
+    }
+    return $accepted;
+}
+
+/** Administrator/server-controlled quality only, never an arbitrary request parameter. */
+function splitPublicThumbWebpQuality(): int
+{
+    $configured = getenv('CMS_PUBLIC_THUMB_WEBP_QUALITY');
+    return is_string($configured) && preg_match('/\A[0-9]{2}\z/D', $configured) === 1
+        && (int) $configured >= 60 && (int) $configured <= 95 ? (int) $configured : 82;
+}
+
+/** Re-encode verified thumbnail pixels, never return or modify the private source bytes. */
+function splitEncodePublicThumbWebp(GdImage $image): ?string
+{
+    if (!function_exists('imagewebp')) {
+        return null;
+    }
+    ob_start();
+    try {
+        if (!@imagewebp($image, null, splitPublicThumbWebpQuality())) {
+            return null;
+        }
+        $bytes = ob_get_contents();
+        $info = is_string($bytes) ? @getimagesizefromstring($bytes) : false;
+        return is_array($info) && ($info['mime'] ?? null) === 'image/webp' ? $bytes : null;
+    } catch (Throwable) {
+        return null; // An encoder not available for this host/image is a format fallback, not an outage.
+    } finally {
+        ob_end_clean();
+    }
+}

@@ -23,7 +23,7 @@ const ID_PATTERN = '/\A[a-z0-9][a-z0-9-]{1,63}\z/D';
 const VERSION_PATTERN = '/\A\d{1,3}\.\d{1,3}\.\d{1,3}\z/D';
 const PHP_PATTERN = '/\A\d{1,2}\.\d{1,2}(?:\.\d{1,2})?\z/D';
 const CONTROL_CHARS = '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/';
-const MANIFEST_FIELDS = ['schema','id','name','version','description','author','homepage','license','requires_php','capabilities','settings'];
+const MANIFEST_FIELDS = ['schema','id','name','version','description','author','homepage','license','requires_php','capabilities','settings','dependencies'];
 const CATALOG_FIELDS = ['id','version','name','description','author','homepage','license','manifest','sha256'];
 
 /** The complete capability surface. Each entry names one slot and its required settings. */
@@ -100,7 +100,7 @@ function settingValue(array $spec, mixed $value): array
  *
  * @return array{problems:list<string>,manifest:?array<string,mixed>}
  */
-function inspectManifest(mixed $value): array
+function inspectManifest(mixed $value, bool $checkRuntime = true): array
 {
     $problems = [];
     if (!is_array($value) || array_is_list($value)) {
@@ -144,9 +144,40 @@ function inspectManifest(mixed $value): array
         $requires = $value['requires_php'];
         if (!is_string($requires) || preg_match(PHP_PATTERN, $requires) !== 1) {
             problem($problems, '"requires_php" muss eine PHP-Version wie 8.3 sein.');
-        } elseif (version_compare(PHP_VERSION, $requires, '<')) {
+        } elseif ($checkRuntime && version_compare(PHP_VERSION, $requires, '<')) {
             problem($problems, 'Diese Installation erfüllt PHP ' . $requires . ' nicht.');
         }
+    }
+    // Dependencies name declarative modules and bounded compatible release versions.
+    // The field is optional so existing canonical manifest digests remain unchanged.
+    $dependencies = [];
+    if (array_key_exists('dependencies', $value)) {
+        $rawDependencies = $value['dependencies'];
+        if (!is_array($rawDependencies) || !array_is_list($rawDependencies) || count($rawDependencies) > MAX_PLUGINS) {
+            problem($problems, '"dependencies" muss eine Liste von höchstens ' . MAX_PLUGINS . ' Abhängigkeiten sein.');
+        } else {
+            foreach ($rawDependencies as $dependency) {
+                if (!is_array($dependency) || count($dependency) !== 3
+                    || !is_string($dependency['id'] ?? null) || preg_match(ID_PATTERN, $dependency['id']) !== 1
+                    || !is_string($dependency['min_version'] ?? null)
+                    || preg_match(VERSION_PATTERN, $dependency['min_version']) !== 1
+                    || !is_string($dependency['max_version_exclusive'] ?? null)
+                    || preg_match(VERSION_PATTERN, $dependency['max_version_exclusive']) !== 1
+                    || version_compare($dependency['min_version'], $dependency['max_version_exclusive'], '>=')) {
+                    problem($problems, 'Ungültige Modulabhängigkeit oder Versionsgrenze.');
+                    continue;
+                }
+                $dependencyId = $dependency['id'];
+                if ($dependencyId === $id || isset($dependencies[$dependencyId])) {
+                    problem($problems, 'Eigene oder doppelte Modulabhängigkeit: ' . $dependencyId);
+                    continue;
+                }
+                $dependencies[$dependencyId] = ['id' => $dependencyId,
+                    'min_version' => $dependency['min_version'],
+                    'max_version_exclusive' => $dependency['max_version_exclusive']];
+            }
+        }
+        ksort($dependencies);
     }
     $capabilities = $value['capabilities'] ?? null;
     if (!is_array($capabilities) || !array_is_list($capabilities) || $capabilities === []) {
@@ -212,6 +243,9 @@ function inspectManifest(mixed $value): array
     }
     $manifest['capabilities'] = array_keys($declared);
     $manifest['settings'] = $normalizedSettings;
+    if ($dependencies !== []) {
+        $manifest['dependencies'] = array_values($dependencies);
+    }
     return ['problems' => [], 'manifest' => $manifest];
 }
 
@@ -222,7 +256,7 @@ function manifestDigest(array $manifest): string
 }
 
 /** @return array{entries:list<array<string,mixed>>,problems:list<string>} */
-function loadCatalog(): array
+function loadCatalog(bool $allowIncompatible = false): array
 {
     $problems = [];
     if (!is_file(CATALOG_FILE)) {
@@ -264,16 +298,18 @@ function loadCatalog(): array
             continue;
         }
         $label = $id;
-        if (isset($seen[$id])) {
-            problem($problems, $label . ': doppelte Kennung im Katalog.');
-            continue;
-        }
-        $seen[$id] = true;
         if (!is_string($entry['version'] ?? null) || preg_match(VERSION_PATTERN, $entry['version']) !== 1 ||
             settingText($entry['name'] ?? null, 80) === null) {
             problem($problems, $label . ': Version oder Name fehlen.');
             continue;
         }
+        // Multiple releases may coexist, but a release identity must be unique.
+        $releaseKey = $id . ':' . implode('.', array_map('intval', explode('.', $entry['version'])));
+        if (isset($seen[$releaseKey])) {
+            problem($problems, $label . ': doppelte Kennung und Version im Katalog.');
+            continue;
+        }
+        $seen[$releaseKey] = true;
         $relative = $entry['manifest'] ?? null;
         if (!is_string($relative) || $relative === '' || str_starts_with($relative, '/') ||
             preg_match('~\A[A-Za-z0-9][A-Za-z0-9._/-]*\z~D', $relative) !== 1 ||
@@ -303,7 +339,7 @@ function loadCatalog(): array
             problem($problems, $label . ': Manifest enthält ungültiges JSON.');
             continue;
         }
-        $inspected = inspectManifest($manifest);
+        $inspected = inspectManifest($manifest, !$allowIncompatible);
         if ($inspected['manifest'] === null) {
             foreach ($inspected['problems'] as $detail) {
                 problem($problems, $label . ': ' . $detail);
@@ -323,6 +359,8 @@ function loadCatalog(): array
             'homepage' => $inspected['manifest']['homepage'] ?? null,
             'license' => $inspected['manifest']['license'] ?? null,
             'capabilities' => $inspected['manifest']['capabilities'],
+            'compatible' => !isset($inspected['manifest']['requires_php'])
+                || version_compare(PHP_VERSION, $inspected['manifest']['requires_php'], '>='),
             'file_sha256' => $digest,
             'manifest' => $inspected['manifest'],
         ];

@@ -31,6 +31,7 @@ try {
     $text = '';
     $example = '{}';
     $original = '';
+    $prepared = false;
     if ($method === 'POST') {
         checkCsrf();
         try {
@@ -47,7 +48,13 @@ try {
             if (preg_match('/\A[a-f0-9]{64}\z/D', $expected) === 1) {
                 $revision = $expected;
             }
-            if ($action === 'availability') {
+            if ($action === 'build') {
+                $draft = splitCalculatorBuildDraft($_POST['builder'] ?? null, $site['site_id']);
+                if (in_array($draft['definition']['id'], array_column($state['definitions'],'id'), true)) throw new InvalidArgumentException('Diese Kennung ist bereits vergeben.');
+                $text = json_encode($draft['definition'], JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
+                $example = json_encode((object)$draft['example'], JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
+                $prepared = true;
+            } elseif ($action === 'availability') {
                 $enabled = $_POST['enabled'] ?? null;
                 if (!in_array($enabled, ['0', '1'], true)
                     || ($enabled === '1' && ($_POST['confirm'] ?? null) !== '1')) {
@@ -114,7 +121,7 @@ try {
             } else {
                 throw new InvalidArgumentException('Die Aktion ist ungültig.');
             }
-            if ($action !== 'preview') {
+            if (!in_array($action, ['preview','build'], true)) {
                 $auditSaved = splitSaveCalculatorState($state, $expected, $user['user_id']);
                 redirect('admin-calculators.php?saved=' . ($auditSaved ? '1' : 'audit-fehler'));
             }
@@ -135,6 +142,16 @@ try {
             http_response_code(404);
             $error = 'Die Definition wurde nicht gefunden.';
         }
+    } elseif (array_key_exists('vorlage', $_GET)) {
+        try {
+            if (!is_string($_GET['vorlage'])) throw new InvalidArgumentException('Ungültige Rechner-Vorlage.');
+            $draft = splitCalculatorPresetDraft($_GET['vorlage'], $state);
+            $text = json_encode($draft['definition'], JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
+            $example = json_encode((object)$draft['example'], JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
+            $prepared = true;
+        } catch (InvalidArgumentException $exception) {
+            http_response_code(400); $error = $exception->getMessage();
+        }
     }
     splitHtmlStart($site, 'Rechner und Tabellen', true);
     $publishedCount = 0;
@@ -147,7 +164,7 @@ try {
         }
     }
     echo '<header class="calculator-page-header"><div><h1>Rechner und Tabellen</h1>'
-        . '<p>JSON-Definitionen verwalten und vor Veröffentlichung mit Beispieldaten prüfen.</p></div>'
+        . '<p>Standardbausteine nutzen oder individuelle Rechner und Tabellen erstellen. Vor Veröffentlichung mit Beispieldaten prüfen.</p></div>'
         . '<div class="calculator-page-actions"><a class="cms-secondary-action" href="calculator.php">Öffentliche Ansicht</a>'
         . '<a class="cms-secondary-action" href="admin.php">Zur Redaktion</a></div></header>';
     echo '<section class="calculator-stats" aria-label="Rechnerübersicht">'
@@ -165,6 +182,26 @@ try {
         echo '<div class="calculator-alert calculator-alert--error" role="alert">Die Rechnerkonfiguration wurde gespeichert, '
             . 'aber der Auditabschluss konnte nicht protokolliert werden. Bitte das Server-Log prüfen.</div>';
     }
+    if ($prepared) echo '<div class="calculator-alert calculator-alert--success" role="status">Entwurf für den Editor vorbereitet; noch nicht gespeichert oder veröffentlicht.</div>';
+    echo '<section><h2>Standard-Vorlagen des CMS</h2><p>Eine Vorlage kopiert sich als neuer privater, anpassbarer Entwurf in den Editor. Bestehende Rechner bleiben unverändert.</p><ul>';
+    foreach (splitCalculatorPresets() as $key=>$preset) echo '<li><a href="admin-calculators.php?vorlage='.rawurlencode($key).'#definition">'.h($preset['definition']['title']).'</a></li>';
+    echo '</ul></section>';
+    $builderInput = is_array($_POST['builder'] ?? null) && ($_POST['action'] ?? null)==='build' ? $_POST['builder'] : [];
+    $builderValue = static fn(mixed $value,int $limit=180): string => is_string($value) && mb_check_encoding($value,'UTF-8') ? h(mb_strcut($value,0,$limit,'UTF-8')) : '';
+    echo '<section><details'.($builderInput!==[]?' open':'').'><summary>Eigener Rechner – Assistent</summary><p>Definieren Sie Zahlenfelder, eine Formel mit +, −, *, / und Klammern (Minus als Bindestrich eingeben) und auf Wunsch Beispielwerte. Nur angegebene Kennungen sind erlaubt; kein PHP oder JavaScript. Leere Eingabezeilen werden ausgelassen. Komplexere Auswahlfelder und Tabellen bleiben im JSON-Editor verfügbar.</p>'
+        .'<form method="post" action="admin-calculators.php#definition"><input type="hidden" name="csrf" value="'.h(csrfToken()).'"><input type="hidden" name="revision" value="'.h($revision).'">'
+        .'<label>Kennung <input name="builder[id]" required pattern="[A-Za-z][A-Za-z0-9_]*" maxlength="80" value="'. $builderValue($builderInput['id']??null,80) .'"></label><label>Titel <input name="builder[title]" required maxlength="180" value="'. $builderValue($builderInput['title']??null) .'"></label>'
+        .'<label>Formel <input name="builder[formula]" required maxlength="2048" placeholder="laenge*breite" value="'. $builderValue($builderInput['formula']??null,2048) .'"></label><label>Ergebniseinheit <input name="builder[unit]" maxlength="40" value="'. $builderValue($builderInput['unit']??null,40) .'"></label><label>Hinweise (je Zeile ein Hinweis) <textarea name="builder[hints]" rows="3" maxlength="20000">'. $builderValue($builderInput['hints']??null,20000) .'</textarea></label>';
+    for ($i=0;$i<8;$i++) {
+        $row = $builderInput['inputs'][$i] ?? []; if (!is_array($row)) $row=[];
+        if ($i>1) echo '<details'.(array_filter($row,static fn($value):bool=>is_string($value)&&trim($value)!=='')!==[]?' open':'').'><summary>Weitere Eingabe '.($i+1).'</summary>';
+        echo '<fieldset><legend>Eingabe '.($i+1).($i===0?'':' (optional)').'</legend>';
+        foreach (['key'=>'Kennung','label'=>'Bezeichnung','unit'=>'Einheit','min'=>'Minimum','max'=>'Maximum','sample'=>'Beispielwert'] as $field=>$label) {
+            echo '<label>'.h($label).' <input name="builder[inputs]['.$i.']['.$field.']" maxlength="'.($field==='unit'?40:($field==='key'?80:180)).'"'.($i===0&&in_array($field,['key','label'],true)?' required':'').' value="'.$builderValue($row[$field]??null).'"></label>';
+        }
+        echo '</fieldset>'; if ($i>1) echo '</details>';
+    }
+    echo '<button name="action" value="build">Im Editor als Entwurf vorbereiten</button></form></details></section>';
     if($toolCatalog!==[]){
         $publicTools=splitPublicAuditedCalculatorTools($toolCatalog,$toolSettings);
         echo '<section><h2>Geprüfte Projekt-Werkzeuge</h2><p>Diese Rechner und Visualisierungen verwenden geprüfte, gepinnte Originalskripte. Die Anzeige im öffentlichen Rechnerverzeichnis kann unabhängig von ihren bestehenden Seitenlinks geändert werden. Programmcode und Berechnungsregeln sind hier nicht editierbar.</p>';

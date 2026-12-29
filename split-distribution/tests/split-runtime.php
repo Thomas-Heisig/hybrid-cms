@@ -642,7 +642,8 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
         $galleryUrl = 'http://127.0.0.1:' . $port . '/bilderbibliothek.php';
         $gallery = file_get_contents($galleryUrl . '?q=testseite', false, stream_context_create($publicOptions));
         expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($gallery)
-            && substr_count($gallery, 'media.php?id=' . $mediaId . '&amp;file=') === 1
+            && substr_count($gallery, '<img src="media.php?id=' . $mediaId . '&amp;file=') === 1
+            && str_contains($gallery, 'srcset="media.php?id=' . $mediaId . '&amp;file=' . str_repeat('d', 64) . '&amp;thumb=320"')
             && str_contains($gallery, 'bilderbibliothek.php?id=' . $mediaId . '&amp;file=')
             && str_contains($gallery, 'index.php?seite=testseite'),
             'Das Bildarchiv zeigt ein freigegebenes Bild oder seine Zuordnung nicht korrekt.');

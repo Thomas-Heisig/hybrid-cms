@@ -1,0 +1,28 @@
+name: Split static reading release
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  static-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite, sqlite3, mbstring, gd, dom, zip, fileinfo
+          coverage: none
+      - name: Materialize isolated Split program from commit
+        run: python3 tools/build-split-distribution.py "$RUNNER_TEMP/split-static" --include-tests
+      - name: Verify static public output
+        working-directory: ${{ runner.temp }}/split-static
+        run: |
+          php -l core/bin/split-static-source.php
+          python3 tests/split-static-export.py

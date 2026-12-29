@@ -87,3 +87,64 @@ Rollback, unterbrochene Aktivierung, automatisches Recovery, Adapterkonflikte,
 Schemaänderung, unveränderte Standort-/Datenbankhashes, exakte Programmanifest- und Werkzeugupdates einschließlich Stale-Pin-Reparatur sowie unveränderte projektspezifische Werkzeuge.
 
 Fuer geplante, rein lesende Pruefung mehrerer getrennter Installationen siehe [Multi-Site-Monitor und Ausrollabnahme](split-core-monitor.md).
+
+## Reproduzierbare Release-Abnahme (optional, ohne PHP-Hosting)
+
+Der folgende **reine Programmtest** baut denselben unveränderlichen Commit
+zweimal in verschiedenen temporären Verzeichnissen und vergleicht den exakten
+Datei- und Verzeichnisumfang, Dateigrößen und SHA-256-Hashes. Er benötigt
+Python und Git, aber weder eine laufende PHP-Website noch eine Datenbank:
+
+```sh
+python tools/verify-split-release.py --ref HEAD
+```
+
+Die JSON-Ausgabe enthält `source_commit`, `distribution_sha256` (Hash des
+sortierten Dateikatalogs), `distribution_files` und `status`. Sie ist kein
+Nachweis für die Laufzeitfunktion einer produktiven Installation. Die beiden
+neutralen Builds enthalten keine Projekt- oder Nutzerdaten. Manifestdateien
+werden plattformübergreifend mit UTF-8 und LF geschrieben. Auch ein bereits
+gebautes, **noch nicht initialisiertes** neutrales Release kann unabhängig gegen
+diese Git-Quelle verglichen werden:
+
+```sh
+python tools/verify-split-release.py --ref FESTER_CORE_COMMIT --candidate /NEUE/NEUTRALE/INSTANZ
+python tools/verify-split-release.py --ref FESTER_CORE_COMMIT --project /PROJEKT-CHECKOUT --project-ref FESTER_PROJEKT_COMMIT --package-candidate /PRIVAT/PROGRAMM.zip
+```
+
+Bei Demo-Builds zusätzlich `--demo` angeben. Der zweite Befehl überprüft auch
+Core-Parität und die bytegenaue Reproduzierbarkeit des Programm-ZIP innerhalb
+derselben Python-/zlib-Toolchain. Ein vorhandenes ZIP wird nicht entpackt oder
+verändert; es wird mit der neu aus Git erzeugten Datei verglichen. Eine andere
+Komprimierungsbibliothek kann trotz identischer Nutzdaten andere Archivbytes
+liefern. Die vorhandene Release- und Adapterprüfung bleibt maßgeblich;
+Reproduzierbarkeit ist keine Signatur, kein Vertrauensanker für fremde Repos und
+kein Ersatz für Funktionstests. Der CI-Lauf prüft den neutralen Release-Build
+zusätzlich zu den bestehenden PHP-, HTTP- und Regressionstests.
+
+Die Programm-ZIP-Erstellung gibt den vorgesehenen Ausgabepfad erst nach
+vollständiger Archivprüfung frei. Unter POSIX geschieht dies durch einen
+exklusiven Hardlink auf demselben lokalen Dateisystem, unter Windows durch
+Umbenennen ohne Überschreiben. Ein Dateisystem ohne diese Fähigkeit wird
+abgewiesen; in diesem Fall ein lokales unterstütztes Ziel verwenden. Staging-
+Bundles entstehen ebenfalls zuerst in einem privaten temporären
+Nachbarverzeichnis, werden vollständig gegen ihren Plan geprüft und erst danach
+als neues Bundle freigegeben. Kein halbfertiges Bundle wird als fertig gemeldet.
+Der private Elternordner muss unter exklusiver Kontrolle des Betreibers stehen.
+
+Ein zusätzlicher **rein lesender** Prüfschritt vor der Wartung ist möglich:
+
+```sh
+python tools/split-core-update.py verify-stage /PFAD/ZUR/SPLIT-INSTANZ --bundle /PRIVAT/NEUES-UPDATE-VERZEICHNIS --expected-plan FINGERPRINT
+```
+
+Er kontrolliert den bestätigten Fingerprint, alle exakten Vor-/Nach-Dateien im
+Bundle einschließlich unerwarteter Dateien oder Verknüpfungen, Adapter und
+bestehende Programmlage sowie die Datenbankschema-Integrität erneut. Er erlaubt
+keinen Ersatz der produktiven Daten, startet bzw. stoppt keine Dienste und
+verändert weder Bundle noch Site. Eine Abweichung blockiert die Aktivierung;
+`activate` prüft den Zustand ohnehin unter dem Installationslock erneut. Nach
+der Aktivierung muss der Betreiber den tatsächlichen Web-/PHP-Betrieb separat
+abnehmen. Für eine gemeinsame atomare Umschaltung eines laufenden dynamischen
+Webroots wäre ein hostseitiger, getesteter Wartungsdienst nötig; hier bleibt
+bewusst der bisherige gestoppte, rücksetzbare Updatepfad erhalten.
