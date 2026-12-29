@@ -38,7 +38,7 @@ with tempfile.TemporaryDirectory(prefix='cms-project-fixture-') as work:
         require(http('/admin-projects.php')[0]==303,'anonymous admin')
         require(http('/admin-projects.php',session='project-fixture-editor')[0]==403,'editor admin')
         empty=http('/admin-projects.php',session='project-fixture-admin');require(empty[0]==200 and 'Kein Projekt freigegeben' in empty[1],'unconfigured admin')
-        require('href="admin-projects.php"' not in empty[1],'unconfigured nav link')
+        require('href="admin-projects.php"' in empty[1],'unconfigured admin nav link missing')
         registry=pc/'project-deployments.json';now=datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
         def item(id,access,status):return {'id':id,'repository':'TrustedOwner/private-'+id,'branch':'main','approved_commit':'a'*40,'deployed_commit':'a'*40 if status=='verified' else None,'launch_url':'/projekte/'+id+'/','access':access,'status':status,'verified_at':now if status=='verified' else None}
         own={'id':'own-app','source_type':'local-package','package_kind':'directory','package_id':'own-release-1','approved_sha256':'c'*64,'deployed_sha256':'c'*64,'launch_url':'https://example.test/projekte/own-app/','access':'separate-auth','status':'verified','verified_at':now}
