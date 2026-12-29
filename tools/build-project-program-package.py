@@ -40,7 +40,7 @@ def release_pin(raw: bytes) -> dict:
         raise ValueError("Keine zulässige, unveränderliche öffentliche Core-Quelle.")
     if item["schemaVersion"] != builder.SCHEMA:
         raise ValueError("Release-Schema stimmt nicht mit dem Core überein.")
-    if core_version is not None and (not isinstance(core_version, str) or not SEMVER.fullmatch(core_version)):
+    if core_version is not None and (not isinstance(core_version, str) or not builder.CORE_VERSION.fullmatch(core_version)):
         raise ValueError("Ungültige Core-Version.")
     if content_version is not None and (not isinstance(content_version, str) or not (
         SEMVER.fullmatch(content_version) or COMMIT.fullmatch(content_version)
@@ -82,6 +82,11 @@ def package(core_repo: Path, project: Path, project_ref: str, output: Path) -> d
     entries, exceptions, errors = guard.verify(core_repo, pin, project, project_commit)
     if errors:
         raise ValueError("Core-Parität fehlt: " + "; ".join(errors))
+    version_entry = entries.get(builder.CORE_RELEASE)
+    version_raw = None if version_entry is None else guard.git(core_repo, "cat-file", "blob", version_entry.split(":", 1)[1])
+    expected_version = builder.source_release_version(version_raw)
+    if expected_version is not None and release["coreVersion"] != expected_version:
+        raise ValueError("Projekt-Core-Version weicht von den fest gepinnten Release-Metadaten ab.")
     required = {"core/app/split-runtime.php", "core/bin/initialize-split-databases.php",
                 "core/database/schema/content-v5.sql", "public/index.php", "public/admin.php", "public/.htaccess"}
     if not required <= entries.keys():
@@ -111,6 +116,13 @@ def package(core_repo: Path, project: Path, project_ref: str, output: Path) -> d
                     raise ValueError("Git-Blobprüfung fehlgeschlagen.")
                 metadata["files"][path] = {"sha256": digest(data), "bytes": len(data), "gitBlob": oid}
                 write_entry(archive, path, data, mode)
+            if expected_version is not None:
+                program_files = {path: {"sha256": entry["sha256"], "bytes": entry["bytes"]}
+                                 for path, entry in sorted(metadata["files"].items())}
+                program_raw = (json.dumps({"format": "hybrid-cms-split-program", "source_commit": pin,
+                                         "schema_version": builder.SCHEMA, "files": program_files}, indent=2) + "\n").encode()
+                metadata["files"]["split-program-manifest.json"] = {"sha256": digest(program_raw), "bytes": len(program_raw)}
+                write_entry(archive, "split-program-manifest.json", program_raw)
             metadata["files"]["release-manifest.json"] = {
                 "sha256": digest(release_bytes), "bytes": len(release_bytes)
             }

@@ -30,6 +30,10 @@ jobs:
         run: python3 tests/split-distribution-boundary.py
       - name: Verify separate private Web setup package and owner key
         run: python3 tests/web-setup-package.py
+      - name: Test release label and installed version footer
+        run: |
+          python3 tools/build-split-distribution.py "$RUNNER_TEMP/version-display" --demo
+          python3 tests/cms-version-display.py "$RUNNER_TEMP/version-display"
       - name: Independently rebuild and hash the pinned neutral Core
         run: python3 tools/verify-split-release.py --ref HEAD
       - name: PHP syntax (all program files)

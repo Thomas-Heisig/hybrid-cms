@@ -131,7 +131,7 @@ function splitSaveDeliverySettings(array $value, string $revision, string $actor
 function splitDeliveryReleasePathAllowed(string $path): bool
 {
     if (strlen($path)>256 || preg_match('~(?:^|/)\.{1,2}(?:/|$)~D',$path)===1) return false;
-    return preg_match('~\Acore/(?:app/(?:[A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+\.php|bin/[A-Za-z0-9._-]+\.php|admin/[A-Za-z0-9._-]+\.(?:css|js)|config/plugins/(?:manifests/)?[A-Za-z0-9._-]+\.json|database/schema/[A-Za-z0-9._-]+\.sql|themes/[a-z0-9-]+/(?:manifest\.json|release\.json|theme\.css))\z~D',$path)===1
+    return preg_match('~\Acore/(?:app/(?:[A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+\.php|bin/[A-Za-z0-9._-]+\.php|admin/[A-Za-z0-9._-]+\.(?:css|js)|config/(?:core-release\.json|plugins/(?:manifests/)?[A-Za-z0-9._-]+\.json)|database/schema/[A-Za-z0-9._-]+\.sql|themes/[a-z0-9-]+/(?:manifest\.json|release\.json|theme\.css))\z~D',$path)===1
         || preg_match('~\Apublic/(?:[A-Za-z0-9_-]+\.php|\.htaccess|assets/[A-Za-z0-9_-]+\.(?:css|js|png|svg|webp)|assets/design/[A-Za-z0-9_-]+\.webp)\z~D',$path)===1
         || preg_match('~\Atools/[A-Za-z0-9_-]+\.(?:php|py|ps1)\z~D',$path)===1;
 }
@@ -187,6 +187,14 @@ function splitDeliveryReleaseCheck(?string $expectedCommit = null, ?string $expe
         $digest=@hash_file('sha256',$file);
         if (!is_string($digest)||!hash_equals($entry['sha256'],$digest)) { $result['issues'][]='Hashabweichung: '.$relative; continue; }
         $result['checked']++;
+    }
+    $metadataPath='core/config/core-release.json';
+    if (isset($manifest['files'][$metadataPath]) || file_exists($root.DIRECTORY_SEPARATOR.$metadataPath) || is_link($root.DIRECTORY_SEPARATOR.$metadataPath)) {
+        require_once __DIR__.'/split-cms-version.php';
+        $raw=splitDeliveryReadReleaseFile($metadataPath);
+        $meta=is_string($raw)&&strlen($raw)<=1024 ? json_decode($raw,true,8) : null;
+        if (!isset($manifest['files'][$metadataPath]) || !splitCmsReleaseMetadataMatches($meta,$release['coreVersion']??null))
+            $result['issues'][]='Deklarierte Core-Release-Version stimmt nicht mit dem Manifest überein.';
     }
     $result['valid']=$result['issues']===[]&&$result['checked']===$result['total'];
     return $result;

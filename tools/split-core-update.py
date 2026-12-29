@@ -290,7 +290,7 @@ def entry_info(repo, tree):
 
 def verify_site(site, expected, adapters, related=None):
     related = related or {}
-    paths = actual_program_paths(site, PROGRAM_MANIFEST in expected or PROGRAM_MANIFEST in related)
+    paths = actual_program_paths(site, any(p.startswith("tools/") for p in set(expected) | set(related)))
     managed = set(expected) - MANIFESTS
     require(not set(adapters) & (managed | (set(related) - MANIFESTS)), "Core kollidiert mit projektspezifischem Adapter.")
     require(paths == managed | set(adapters), "Unklassifizierte, fehlende oder zusätzliche Programmdateien; keine automatische Übernahme.")
@@ -328,7 +328,12 @@ def verified_program_manifest(site, repo, installed_commit, current_tree):
             "Programmanifest-Pin ist nicht aus der festen Quelle verfügbar.")
     try: git(repo, "merge-base", "--is-ancestor", pinned, installed_commit)
     except subprocess.CalledProcessError as error: raise ValueError("Programmanifest gehört nicht zum installierten Core-Verlauf.") from error
-    pinned_tree = upstream_tree(repo, pinned, include_tools=True)
+    # New project-only releases attest exact core/public, not unrelated project tools.
+    # Older neutral distributions continue to attest their complete neutral tool set.
+    require(isinstance(value.get("files"), dict), "Ungültige Programmanifest-Dateiliste.")
+    full_tree = upstream_tree(repo, pinned, include_tools=True)
+    project_only = not any(p.startswith("tools/") for p in value["files"]) and builder.CORE_RELEASE in full_tree
+    pinned_tree = {p:e for p,e in full_tree.items() if not p.startswith("tools/")} if project_only else full_tree
     require(value == program_document(pinned, entry_info(repo, pinned_tree)),
             "Programmanifest stimmt nicht mit dem gepinnten öffentlichen Core überein.")
     # Earlier updaters only managed core/public. If the optional manifest is stale, all old tools
@@ -421,8 +426,13 @@ def plans(site, repo, target, *, allow_crlf=False, preserve_host_controls=()):
     require(git(repo, "rev-parse", old + "^{commit}").decode().strip() == old, "Installierter Core-Pin nicht im festen öffentlichen Main verfügbar.")
     try: git(repo, "merge-base", "--is-ancestor", old, target)
     except subprocess.CalledProcessError as error: raise ValueError("Core-Ziel ist kein Nachfolger des installierten Pins.") from error
-    has_program_manifest = regular_bytes(site, PROGRAM_MANIFEST) is not None
-    before_tree, after_tree = upstream_tree(repo, old, has_program_manifest), upstream_tree(repo, target, has_program_manifest)
+    prior_program = regular_bytes(site, PROGRAM_MANIFEST)
+    include_tools = False
+    if prior_program is not None:
+        previous = json.loads(prior_program)
+        require(isinstance(previous, dict) and isinstance(previous.get("files"), dict), "Ungültige Programmanifest-Dateiliste.")
+        include_tools = any(p.startswith("tools/") for p in previous["files"])
+    before_tree, after_tree = upstream_tree(repo, old, include_tools), upstream_tree(repo, target, include_tools)
     old_program_bytes, before_tree = verified_program_manifest(site, repo, old, before_tree)
     # No database schema/migration changes in this automatic path. Requires a separate tested migration.
     schema_paths = lambda tree: {path: entry for path, entry in tree.items() if path.startswith("core/database/schema/")}
@@ -431,18 +441,26 @@ def plans(site, repo, target, *, allow_crlf=False, preserve_host_controls=()):
     old_files = entry_info(repo, before_tree)
     new_files = dict(old_files) if before_tree == after_tree else entry_info(repo, after_tree)
     old_files[MANIFEST] = info(pin_bytes)
+    old_version_entry = before_tree.get(builder.CORE_RELEASE)
+    target_version_entry = after_tree.get(builder.CORE_RELEASE)
+    old_version = builder.source_release_version(object_bytes(repo, old_version_entry) if old_version_entry else None)
+    target_version = builder.source_release_version(object_bytes(repo, target_version_entry) if target_version_entry else None)
+    if old_version is not None:
+        require(pin["coreVersion"] == old_version, "Installierte Core-Version weicht von exakt gepinnten Release-Metadaten ab.")
     # With no actual release change preserve the exact original bytes.
     new_pin = dict(pin); new_pin["coreSourceCommit"] = target
-    if old != target: new_pin["coreVersion"] = None  # Commit identity is authoritative, no invented version.
+    if old != target: new_pin["coreVersion"] = target_version  # Exact target commit declaration, never invented.
     next_bytes = pin_bytes if old == target else (json.dumps(new_pin, ensure_ascii=False, indent=2) + "\n").encode()
     new_files[MANIFEST] = info(next_bytes)
     before_metadata, after_metadata = {MANIFEST: pin_bytes}, {MANIFEST: next_bytes}
     if old_program_bytes is not None:
         old_files[PROGRAM_MANIFEST] = info(old_program_bytes)
+        before_metadata[PROGRAM_MANIFEST] = old_program_bytes
+    if old_program_bytes is not None or target_version is not None:
         next_program = program_document_bytes(target, new_files)
-        if json.loads(old_program_bytes) == json.loads(next_program): next_program = old_program_bytes
+        if old_program_bytes is not None and json.loads(old_program_bytes) == json.loads(next_program): next_program = old_program_bytes
         new_files[PROGRAM_MANIFEST] = info(next_program)
-        before_metadata[PROGRAM_MANIFEST], after_metadata[PROGRAM_MANIFEST] = old_program_bytes, next_program
+        after_metadata[PROGRAM_MANIFEST] = next_program
     adapters, adapter_digest = adapter_records(site)
     controls = host_control_records(site, preserve_host_controls)
     require(not set(controls) & (set(adapters) | set(old_files) | set(new_files)),
@@ -528,7 +546,10 @@ def verify_bundle(bundle, expected):
     before, after = plan["before"], plan["after"]
     require(isinstance(before, dict) and isinstance(after, dict) and MANIFEST in before and MANIFEST in after,
             "Unvollständige Dateilisten.")
-    require((PROGRAM_MANIFEST in before) == (PROGRAM_MANIFEST in after), "Programmanifest-Paar fehlt.")
+    require(PROGRAM_MANIFEST not in before or PROGRAM_MANIFEST in after, "Programmanifest darf nicht entfernt werden.")
+    if PROGRAM_MANIFEST in after and PROGRAM_MANIFEST not in before:
+        require(builder.CORE_RELEASE in after and not any(p.startswith("tools/") for p in after),
+                "Neue Programmanifest-Bescheinigung nur für exakt deklarierte Core-/Webroot-Releases.")
     require(not any(p.startswith("tools/") for p in set(before) | set(after)) or PROGRAM_MANIFEST in before, "Neutraler Werkzeugplan ohne Programmanifest.")
     require(plan["changes"] == sorted(p for p in set(before) | set(after) if before.get(p) != after.get(p)), "Änderungsliste stimmt nicht.")
     controls = plan.get("host_controls", {})
@@ -603,7 +624,7 @@ def installation_lock(site):
 def unchanged_or_partial(site, plan):
     before, after = plan["before"], plan["after"]
     protected = plan_protected_records(site, plan)
-    paths = actual_program_paths(site, PROGRAM_MANIFEST in before or PROGRAM_MANIFEST in after)
+    paths = actual_program_paths(site, any(p.startswith("tools/") for p in set(before) | set(after)))
     require(paths <= ((set(before) | set(after)) - MANIFESTS) | set(protected), "Unbekannte Dateien im Programmbaum.")
     for path in set(before) | set(after):
         current = regular_bytes(site, path)

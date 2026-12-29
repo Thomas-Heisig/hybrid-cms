@@ -73,6 +73,8 @@ try {
     }
     backupCheckLayout($live);
     backupCheckLayout($restored);
+    require_once dirname(__DIR__).'/app/split-backup-program-manifest.php';
+    splitBackupProgramDirectory($restored);
     $sitePath = $restored . DIRECTORY_SEPARATOR . 'content-data' . DIRECTORY_SEPARATOR . 'site-config'
         . DIRECTORY_SEPARATOR . 'site.json';
     backupCheckedPath(dirname($sitePath));

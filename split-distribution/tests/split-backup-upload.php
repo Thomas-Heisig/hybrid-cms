@@ -39,6 +39,32 @@ try{
     expect(memory_get_peak_usage(true)-$startMemory<33554432,'Unbounded PHP memory use');
     $unpacked=$root.'/unpacked';[$code,$out,$err]=cmd([$project.'/core/bin/unpack-instance-backup.php',$host,$dir.'/received.zip',$unpacked,...$flags]);expect($code===0,'Unpack: '.$err);
     expect(hash_file('sha256',$source.'/content-data/media.bin')===hash_file('sha256',$unpacked.'/content-data/media.bin')&&file_get_contents($unpacked.'/private/config/test-secret')==='fixture-only','Restored file hash/protection');
+    expect(!file_exists($unpacked.'/split-program-manifest.json'),'Legacy ZIP invented a program manifest');
+    // Complete optional attestation round-trip: use a tiny separate program phase even in --large runs.
+    $small=fopen($source.'/content-data/media.bin','r+b');ftruncate($small,4096);fclose($small);
+    // Only manifest-bound neutral tools are included.
+    $corePin=str_repeat('a',40);$release=['coreVersion'=>'0.1.0-alpha.1','coreSourceRepository'=>'https://github.com/Thomas-Heisig/hybrid-cms','coreSourceCommit'=>$corePin,'contentDataVersion'=>null,'schemaVersion'=>5];
+    $programPaths=['core/app/split-runtime.php','core/bin/initialize-split-databases.php','core/database/schema/content-v5.sql','core/config/core-release.json','public/index.php','public/admin.php','public/.htaccess','tools/start-local.ps1'];
+    $programRecords=[];
+    foreach($programPaths as $name){$file=$source.'/'.$name;if(!is_dir(dirname($file)))mkdir(dirname($file),0700,true);$bytes=$name==='core/config/core-release.json'?'{"schema_version":1,"version":"0.1.0-alpha.1"}':'synthetic program '.$name;file_put_contents($file,$bytes);$programRecords[$name]=['bytes'=>strlen($bytes),'sha256'=>hash('sha256',$bytes)];}
+    file_put_contents($source.'/tools/project-only.txt','do not include');
+    $program=['format'=>'hybrid-cms-split-program','source_commit'=>$corePin,'schema_version'=>5,'files'=>$programRecords];
+    file_put_contents($source.'/release-manifest.json',json_encode($release));file_put_contents($source.'/split-program-manifest.json',json_encode($program));
+    $programZip=$root.'/manifest.zip';[$code,$out,$err]=cmd([$project.'/core/bin/pack-instance-backup.php',$source,$programZip,...$flags]);expect($code===0,'Manifest ZIP packing: '.$err);
+    $z=new ZipArchive();$z->open($programZip);expect($z->getFromName('split-program-manifest.json')===file_get_contents($source.'/split-program-manifest.json')&&$z->locateName('tools/project-only.txt')===false,'Manifest or external tool ZIP scope');$z->close();
+    $programRestore=$root.'/manifest-restore';[$code,$out,$err]=cmd([$project.'/core/bin/unpack-instance-backup.php',$host,$programZip,$programRestore,...$flags]);expect($code===0,'Manifest ZIP unpacking: '.$err);
+    expect(hash_file('sha256',$programRestore.'/split-program-manifest.json')===hash_file('sha256',$source.'/split-program-manifest.json')&&hash_file('sha256',$programRestore.'/tools/start-local.ps1')===hash_file('sha256',$source.'/tools/start-local.ps1'),'Exact manifest/neutral tool restore');
+    $corrupt=$root.'/corrupt-program.zip';
+    foreach(['hash','invalid','wrong-pin','private','tool','version'] as $case){copy($programZip,$corrupt);$z=new ZipArchive();$z->open($corrupt);$broken=$program;
+        if($case==='hash')$broken['files']['public/index.php']['sha256']=str_repeat('f',64);
+        if($case==='wrong-pin')$broken['source_commit']=str_repeat('b',40);
+        if($case==='private')$broken['files']['private/state/cms.sqlite']=['bytes'=>0,'sha256'=>str_repeat('0',64)];
+        if($case==='tool')$z->addFromString('tools/illegal.php','not permitted');
+        if($case==='version')$z->addFromString('release-manifest.json',json_encode(array_replace($release,['coreVersion'=>'0.1.0-beta.1'])));
+        $z->addFromString('split-program-manifest.json',$case==='invalid'?'{malformed':json_encode($broken));$z->close();
+        reject(fn()=>splitBackupZipInspect($corrupt,$site),'Invalid optional manifest accepted: '.$case);unlink($corrupt);
+    }
+    file_put_contents($source.'/split-program-manifest.json','{broken');$badPack=$root.'/bad-pack.zip';[$code,$out,$err]=cmd([$project.'/core/bin/pack-instance-backup.php',$source,$badPack,...$flags]);expect($code!==0&&!file_exists($badPack),'Corrupt manifest backup published');
     $bad=$root.'/bad.zip';
     $makeSmallArchive=static function(string $bad,array $site,callable $extra):void{$z=new ZipArchive();$z->open($bad,ZipArchive::CREATE|ZipArchive::OVERWRITE);
         foreach(['release-manifest.json'=>'{"schemaVersion":5}','content-data/site-config/site.json'=>json_encode($site),'private/state/cms.sqlite'=>'fixture','private/state/content.sqlite'=>'fixture'] as $name=>$value)$z->addFromString($name,$value);

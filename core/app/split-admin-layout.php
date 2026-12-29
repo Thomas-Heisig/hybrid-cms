@@ -130,6 +130,17 @@ function splitWebsiteDiagnosisTabs(string $active): void
     echo '</nav>';
 }
 
+/** Shared, non-overlapping information footer for both desktop and mobile administration. */
+function splitAdminInformationFooter(array $site,array $user): string
+{
+    require_once __DIR__.'/split-cms-version.php';
+    $links='<a class="cms-website-link" href="index.php"><span aria-hidden="true">↗</span> <span>Website ansehen</span></a>';
+    if(($user['role_key']??null)==='admin' && is_file(ROOT.'/public/admin-site-check.php') && !is_link(ROOT.'/public/admin-site-check.php'))
+        $links.='<a href="admin-site-check.php">Website-Diagnose</a>';
+    return '<footer class="cms-admin-info" aria-label="CMS-Informationen"><div class="cms-info-site"><small>Aktuelle Website</small><strong>'
+        .h($site['site_name']).'</strong></div>'.splitCmsVersionAdminBadge().'<div class="cms-info-links">'.$links.'</div></footer>';
+}
+
 function splitAdminHtmlStart(array $site, string $title, ?array $user): void
 {
     $faviconHtml = '';
@@ -163,7 +174,7 @@ function splitAdminHtmlStart(array $site, string $title, ?array $user): void
         echo '<main id="inhalt" class="cms-login">';
         return;
     }
-    require_once __DIR__ . '/split-cms-version.php';
+    $informationFooter=splitAdminInformationFooter($site,$user);
     $navigation = splitAdminNavigation($user);
     $reviewer = $user['role_key'] === 'reviewer';
     $overview = $reviewer ? 'admin-review.php' : 'admin-dashboard.php';
@@ -188,11 +199,11 @@ function splitAdminHtmlStart(array $site, string $title, ?array $user): void
         . '<a class="cms-brand-copy" href="' . $overview . '"><strong>Hybrid CMS</strong><small>'
         . ($reviewer ? 'Prüfung' : 'Redaktion') . '</small></a></div>'
         . '<nav class="cms-sidebar-nav" aria-label="Redaktionsnavigation" data-cms-tabs="Navigationsbereiche">' . $navigation . '</nav>'
-        . '<a class="cms-website-link" href="index.php"><span aria-hidden="true">↗</span> <span>Website ansehen</span></a>'
+        . $informationFooter
         . '</aside><div class="cms-frame"><header class="cms-topbar">'
         . '<details class="cms-mobile-menu"><summary>Menü</summary>'
-        . '<nav aria-label="Redaktionsnavigation mobil" data-cms-tabs="Navigationsbereiche">' . $navigation . '</nav></details>'
-        . '<div class="cms-breadcrumb"><span>Redaktion</span><strong>' . h($title) . '</strong>' . splitCmsVersionAdminBadge() . '</div>'
+        . '<div class="cms-mobile-menu-panel"><nav aria-label="Redaktionsnavigation mobil" data-cms-tabs="Navigationsbereiche">' . $navigation . '</nav>' . $informationFooter . '</div></details>'
+        . '<div class="cms-breadcrumb"><span>Redaktion</span><strong>' . h($title) . '</strong></div>'
         . '<form class="cms-top-search" action="' . $search . '" method="get" role="search">'
         . '<label class="cms-visually-hidden" for="cms-top-search">Inhalte suchen</label>'
         . '<input id="cms-top-search" name="suche" maxlength="128" placeholder="Inhalte suchen">'

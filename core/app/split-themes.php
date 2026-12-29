@@ -180,6 +180,7 @@ function splitThemeAtlasSchema(): array
 
 function splitThemeReadRelease(string $path, string $installedVersion): array
 {
+    require_once __DIR__ . '/split-cms-version.php';
     $bytes = file_get_contents($path, false, null, 0, 16385);
     if ($bytes === false || strlen($bytes) > 16384) {
         throw new SplitRuntimeException('Die Theme-Releaseinformationen sind nicht lesbar.');
@@ -193,8 +194,7 @@ function splitThemeReadRelease(string $path, string $installedVersion): array
         throw new SplitRuntimeException('Die Theme-Releaseinformationen sind ungültig.');
     }
     foreach (['min_core', 'max_core'] as $field) {
-        if ($release[$field] !== null && (!is_string($release[$field])
-            || preg_match('/\A[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\z/D', $release[$field]) !== 1)) {
+        if ($release[$field] !== null && !splitCmsReleaseVersionValid($release[$field])) {
             throw new SplitRuntimeException('Der Core-Kompatibilitätsbereich ist ungültig.');
         }
     }
@@ -221,6 +221,7 @@ function splitThemeReadRelease(string $path, string $installedVersion): array
 
 function splitThemeCoreRelease(): array
 {
+    require_once __DIR__ . '/split-cms-version.php';
     require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-private-config.php';
     $installed = null;
     $manifestPath = splitRuntimeRoot() . DIRECTORY_SEPARATOR . 'release-manifest.json';
@@ -234,8 +235,7 @@ function splitThemeCoreRelease(): array
         }
         $manifest = json_decode($bytes, true, 12, JSON_THROW_ON_ERROR);
         if (!is_array($manifest) || !array_key_exists('coreVersion', $manifest)
-            || ($manifest['coreVersion'] !== null && (!is_string($manifest['coreVersion'])
-                || preg_match('/\A[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\z/D', $manifest['coreVersion']) !== 1))) {
+            || ($manifest['coreVersion'] !== null && !splitCmsReleaseVersionValid($manifest['coreVersion']))) {
             throw new SplitRuntimeException('Die installierte Core-Version ist ungültig.');
         }
         $installed = $manifest['coreVersion'];
@@ -250,8 +250,7 @@ function splitThemeCoreRelease(): array
     }
     $available = json_decode($bytes, true, 12, JSON_THROW_ON_ERROR);
     if (!is_array($available) || ($available['schema'] ?? null) !== 1
-        || !is_string($available['core_version'] ?? null)
-        || preg_match('/\A[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\z/D', $available['core_version']) !== 1
+        || !splitCmsReleaseVersionValid($available['core_version'] ?? null)
         || !is_array($available['themes'] ?? null) || count($available['themes']) > 100) {
         throw new SplitRuntimeException('Die verfügbaren Core-Releases sind ungültig.');
     }
