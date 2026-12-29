@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/split-rights-requests.php';
 require_once __DIR__ . '/split-mail-inbox.php';
 require_once __DIR__ . '/split-rights-mail-attachments.php';
+require_once __DIR__ . '/split-search-metadata.php';
 
 /** The deployment operator configures a local MTA and authorized sender. No credentials enter CMS or Git. */
 function splitMailAddress(mixed $value): string
@@ -16,10 +17,11 @@ function splitMailAddress(mixed $value): string
 function splitMailConfigPath():string{return splitRuntimeRoot().'/private/state/mail-config.json';}
 function splitMailConfiguredBaseUrl():string
 {
-    $base=splitSiteConfig()['public_base_url']??'';if(!is_string($base)||trim($base)==='')throw new InvalidArgumentException('Öffentliche HTTPS-Basisadresse fehlt. Betreiber: public_base_url in content-data/site-config/site.json ergänzen.');
-    if(!filter_var($base,FILTER_VALIDATE_URL)||parse_url($base,PHP_URL_SCHEME)!=='https'||parse_url($base,PHP_URL_USER)!==null||parse_url($base,PHP_URL_PASS)!==null
-        ||parse_url($base,PHP_URL_QUERY)!==null||parse_url($base,PHP_URL_FRAGMENT)!==null||!in_array(parse_url($base,PHP_URL_PATH),[null,'','/'],true)
-        )throw new InvalidArgumentException('Öffentliche HTTPS-Basisadresse ungültig. Betreiber: public_base_url in content-data/site-config/site.json prüfen.');
+    $configured=splitSiteConfig()['public_base_url']??null;
+    if($configured===null||$configured==='')throw new InvalidArgumentException('Öffentliche HTTPS-Basisadresse fehlt. Betreiber: public_base_url in content-data/site-config/site.json ergänzen.');
+    try{$base=splitPublicBaseUrl();}
+    catch(SplitRuntimeException){throw new InvalidArgumentException('Öffentliche HTTPS-Basisadresse ungültig. Betreiber: public_base_url in content-data/site-config/site.json prüfen.');}
+    if($base===null||parse_url($base,PHP_URL_PATH)!=='/')throw new InvalidArgumentException('Öffentliche HTTPS-Basisadresse für den Mailversand muss auf die Domainwurzel zeigen. Betreiber bitte public_base_url prüfen.');
     return rtrim($base,'/');
 }
 function splitMailBaseUrl(string $from,string $transport='php_mail',?string $username=null):string

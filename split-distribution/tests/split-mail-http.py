@@ -102,6 +102,18 @@ final class FixtureMailStream {
    assert 'Öffentliche HTTPS-Basisadresse ungültig.' in invalid and not (root/'private/state/mail-config.json').exists()
    site_cfg['public_base_url']='https://example.test'
    site_file.write_text(json.dumps(site_cfg))
+   # The common metadata validator normalizes a bare canonical HTTPS origin.
+   normalized=request(admin,'/admin-website.php')
+   assert 'https://example.test/' in normalized
+   # Deliberately break only the disposable SMTP key. The diagnostic distinguishes
+   # provider config written from secret storage failed, with no delivery proof.
+   key=secret_dir/'outgoing.key';key.write_bytes(b'bad-key');key.chmod(0o600)
+   protected_failure=request(admin,'/admin-mail-settings.php',smtp)
+   assert 'SMTP-Anbieterdaten gespeichert, Passwort konnte nicht geschützt gespeichert werden.' in protected_failure
+   partial=json.loads((root/'private/state/mail-config.json').read_text())
+   assert partial['verified_delivery'] is False and not (secret_dir/'outgoing.enc').exists()
+   assert 'Testmail vorbereiten' not in protected_failure
+   key.unlink()
    request(admin,'/admin-mail-settings.php',smtp,303)
    config=json.loads((root/'private/state/mail-config.json').read_text())
    assert config['enabled'] is True and config['verified_delivery'] is False and 'password' not in config

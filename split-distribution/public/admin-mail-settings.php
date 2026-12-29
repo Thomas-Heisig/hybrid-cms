@@ -17,7 +17,7 @@ try {
     catch(Throwable){$smtpSiteError='Öffentliche HTTPS-Basisadresse konnte nicht geprüft werden. Betreiber bitte Website-Konfiguration prüfen.';}
     try{$incoming=splitIncomingConfig($root,$site['site_id']);$outgoing=splitMailConfig();}catch(Throwable){$error='Die bisherige Konfiguration ist nicht lesbar. Bitte Einstellungen prüfen.';}
     if($method==='POST'){
-        checkCsrf();$action=$_POST['action']??'';
+        checkCsrf();$action=$_POST['action']??'';$smtpConfigSaved=false;
         try{
             if($action==='save_imap'){
                 if(($_POST['confirm']??null)!=='1'||!is_string($_POST['host']??null)||!is_string($_POST['username']??null)||!is_string($_POST['password']??null))throw new InvalidArgumentException('Eingaben und Bestätigung prüfen.');
@@ -30,6 +30,7 @@ try {
                 $port=filter_var($_POST['port']??null,FILTER_VALIDATE_INT);
                 if($port===false)throw new InvalidArgumentException('SMTP-Port prüfen.');
                 $outgoing=splitMailSaveConfig(['transport'=>$_POST['transport']??null,'host'=>$_POST['host']??'','port'=>$port,'username'=>$_POST['username']??'','from'=>$_POST['from']??null,'test_recipient'=>$_POST['test_recipient']??null,'enabled'=>($_POST['enabled']??null)==='1']);
+                $smtpConfigSaved=true;
                 if(($outgoing['transport']??'')==='smtp'&&$_POST['password']!=='')splitMailStoreSmtpPassword($root,$outgoing,$_POST['password']);
                 unset($_POST['password']);redirect('admin-mail-settings.php?saved=1');
             }elseif($action==='verify_delivery'){
@@ -44,7 +45,13 @@ try {
                 if(session_status()===PHP_SESSION_ACTIVE)session_write_close();
                 $client=SplitReadOnlyImap::connect($incoming,$password);try{$client->examine();$notice='TLS-Anmeldung und schreibgeschütztes Postfach bestätigt.';}finally{$client->close();unset($password);}
             }else throw new InvalidArgumentException('Unbekannte Aktion.');
-        }catch(Throwable $e){unset($_POST['password'],$password);$error=$e instanceof InvalidArgumentException?$e->getMessage():($action==='test_imap'?splitIncomingFailureText($e):'Einstellungen nicht vollständig übernommen. Bitte Anbieter, Zugangsdaten und geschützte Speicherung prüfen.');}
+        }catch(Throwable $e){
+            unset($_POST['password'],$password);
+            if($e instanceof InvalidArgumentException)$error=$e->getMessage();
+            elseif($action==='test_imap')$error=splitIncomingFailureText($e);
+            elseif($action==='save_smtp'&&$smtpConfigSaved)$error='SMTP-Anbieterdaten gespeichert, Passwort konnte nicht geschützt gespeichert werden. Bitte geschützten Speicher prüfen; regulärer Versand bleibt bis zur erfolgreichen Zustellprüfung gesperrt.';
+            else $error='Einstellungen nicht vollständig übernommen. Bitte Anbieter, Zugangsdaten und geschützte Speicherung prüfen.';
+        }
     }
     if(($_GET['saved']??null)==='1')$notice='Einstellungen gespeichert. Neue Verbindungen bitte prüfen; das Passwort wird nicht angezeigt.';
     if(($_GET['verified']??null)==='1')$notice='Zustelltest als tatsächlich geprüft gespeichert. Der Versand ist freigegeben.';
