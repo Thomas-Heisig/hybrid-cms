@@ -52,6 +52,10 @@ function splitCompareContentVersions(
             'before' => json_encode($layoutBefore, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR),
             'after' => json_encode($layoutAfter, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR)];
     }
+    require_once __DIR__ . '/split-child-content.php';
+    $parentBefore=splitChildArticlePublicRule($versions[0]['metadata_json']);
+    $parentAfter=splitChildArticlePublicRule($versions[1]['metadata_json']);
+    if($parentBefore!==$parentAfter)$changes[]=['label'=>'Haupt-/Kindartikel','before'=>json_encode($parentBefore,JSON_PRETTY_PRINT|JSON_THROW_ON_ERROR),'after'=>json_encode($parentAfter,JSON_PRETTY_PRINT|JSON_THROW_ON_ERROR)];
     $fieldQuery = $database->prepare(
         'SELECT f.field_key, f.value_json, f.value_status, f.source_content_id, d.label, d.sensitive '
         . 'FROM content_field_values f LEFT JOIN content_field_definitions d '

@@ -27,6 +27,17 @@ try {
             }
         }
     }
+    if (isset($_GET['theme_profile'], $_GET['theme_preview'])) {
+        $preview = splitThemePreview();
+        $theme = $catalog[$preview['id']] ?? null;
+        $profile = $theme['child_templates'][$preview['profile'] ?? ''] ?? null;
+        foreach (($profile['defaults'] ?? []) as $key => $value) {
+            if (($theme['config_schema'][$key]['type'] ?? null) === 'media' && $value === $reference) {
+                $selected = true;
+                break;
+            }
+        }
+    }
     if (!$selected) {
         http_response_code(404);
         exit;

@@ -120,8 +120,9 @@ function splitContentLayoutMetadata(string $metadataJson, array $input): string
 /** Same content identity, optimistic copy-on-write, ordinary publish/review flow. */
 function splitSaveContentLayoutDraft(string $contentId, int $expectedVersion, array $input, string $actor): int
 {
+    require_once __DIR__ . '/split-child-content.php';
     return splitSaveContentMetadataDraft($contentId,$expectedVersion,$actor,
-        static fn(string $metadata):string=>splitContentLayoutMetadata($metadata,$input),'content.layout_change_requested','content.layout_changed');
+        static fn(string $metadata):string=>splitChildArticleOwnLayout(splitContentLayoutMetadata($metadata,$input)),'content.layout_change_requested','content.layout_changed');
 }
 
 /** Internal code-owned metadata edit; never a callable/action name supplied by an HTTP client. */
@@ -193,7 +194,7 @@ function splitContentLayoutForm(array $editing, bool $open = false): string
     $html = '<details id="page-layout"' . ($open ? ' open' : '') . '><summary>Seitendarstellung</summary>'
         . ($open ? '<p role="status">Darstellungsangaben gespeichert bzw. unverändert. Prüfen Sie die Fassung vor der Veröffentlichung.</p>' : '')
         . '<p>Die Darstellung gehört zu dieser Inhaltsfassung. Speichern Sie zuerst Ihre Texteingaben. '
-        . 'Layoutänderungen erzeugen einen Entwurf; die veröffentlichte Seite bleibt bis zur Freigabe unverändert.</p>'
+        . 'Layoutänderungen erzeugen einen Entwurf; die veröffentlichte Seite bleibt bis zur Freigabe unverändert. Bei einem Kindartikel schaltet dieses Formular ausdrücklich auf die eigene Darstellung um.</p>'
         . '<form method="post" action="admin.php?bearbeiten=' . rawurlencode($editing['content_id']) . '#page-layout" '
         . 'data-confirm="Bitte zuerst ungespeicherte Texteingaben sichern. Seitendarstellung als Entwurf speichern?">'
         . '<input type="hidden" name="csrf" value="' . h(csrfToken()) . '">'

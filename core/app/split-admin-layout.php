@@ -43,6 +43,12 @@ function splitAdminNavigation(array $user): string
     if (is_file(ROOT . '/public/admin-projects.php') && !is_link(ROOT . '/public/admin-projects.php')) {
         $groups['Website'][] = ['Projektkatalog', 'admin-projects.php', 'overview', true];
     }
+    if (is_file(ROOT . '/public/admin-performance.php') && !is_link(ROOT . '/public/admin-performance.php')) {
+        $groups['Website'][] = ['Betrieb und Leistung', 'admin-performance.php', 'overview', true];
+    }
+    if (is_file(ROOT . '/public/admin-git-editorial.php') && !is_link(ROOT . '/public/admin-git-editorial.php')) {
+        $groups['Redaktion'][] = ['Git-Redaktion (optional)', 'admin-git-editorial.php', 'content', true];
+    }
     // Maintenance access is only shown when its optional core endpoint is installed.
     if (is_file(ROOT . '/public/admin-mcp.php') && !is_link(ROOT . '/public/admin-mcp.php')) {
         $groups['Verwaltung'][] = ['MCP-Zugang', 'admin-mcp.php', 'rights', true];
@@ -131,7 +137,8 @@ function splitAdminHtmlStart(array $site, string $title, ?array $user): void
         . $faviconHtml . '<link rel="stylesheet" href="admin-assets.php?file=css">'
         . ($title === 'Themes' && $user !== null ? '<link rel="stylesheet" href="assets/admin-themes.css">' : '')
         . '<link rel="stylesheet" href="assets/ux-interactions.css"><script src="assets/ux-interactions.js" defer></script>'
-        . '<script src="admin-assets.php?file=js" defer></script></head>'
+        . '<script src="admin-assets.php?file=js" defer></script>'
+        . ($user === null ? '' : '<script src="assets/admin-experience.js" defer></script>') . '</head>'
         . '<body class="cms-admin' . ($user === null ? ' cms-guest' : '') . '">'
         . '<a class="cms-skip" href="#inhalt">Zum Inhalt springen</a>';
     if ($user === null) {
@@ -174,7 +181,9 @@ function splitAdminHtmlStart(array $site, string $title, ?array $user): void
         . $notifications . '<button type="button" class="cms-theme-toggle" hidden>Darstellung</button>'
         . '<details class="cms-user-menu"><summary>' . h($user['display_name']) . '</summary>'
         . '<div><span>' . ($user['role_key'] === 'admin' ? 'Administrator' : ($reviewer ? 'Prüfung' : 'Redaktion')) . '</span>'
+        . '<label for="cms-experience">Bedienungsmodus</label><select hidden id="cms-experience" data-preference-key="' . h(hash('sha256',$site['site_id'].':'.$user['user_id'])) . '">'
+        . '<option value="standard">Standard</option><option value="guided">Einsteiger: Schritt für Schritt</option><option value="expert">Experte: erweiterte Angaben</option></select>'
         . '<form method="post" action="logout.php"><input type="hidden" name="csrf" value="' . h(csrfToken()) . '">'
         . '<button>Abmelden</button></form></div></details></header>'
-        . '<main id="inhalt" class="cms-main">';
+        . '<main id="inhalt" class="cms-main"><p hidden data-cms-guidance role="note">Einsteigermodus: Nutzen Sie zuerst die empfohlenen Standardwerte und die klar benannten Schritte. Technische Details lassen sich bei Bedarf jederzeit aufklappen. Speichern oder veröffentlichen erfolgt nur nach Ihrer Auswahl.</p>';
 }

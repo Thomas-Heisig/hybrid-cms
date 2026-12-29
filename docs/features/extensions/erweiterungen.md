@@ -81,7 +81,7 @@ Es gibt kein automatisches Nachladen aus dem Netz und keinen Bezug aus einer fre
 - Bei bestehenden Installationen zuerst vollständig sichern und Schreibzugriffe stoppen. `php bin/migrate-plugins.php` übernimmt den bisherigen Zustand aus `var/plugins.json` in den aktiven Speicher; die Datei bleibt unverändert erhalten. Solange die Migration aussteht, wird der alte Zustand weiter genutzt. Beschädigte oder widersprüchliche Zustände werden nicht überschrieben. Vor einem Speicherwechsel ist die Migration erforderlich.
 - Bei einer Fehlermeldung unter **Erweiterungen → Status** zuerst Kennung, Version und Prüfsumme abgleichen. Die Prüfsumme gilt für die exakten Dateibytes einschließlich der Zeilenenden. Bei beschädigtem Zustand die passende Sicherung erst in einer getrennten Installation prüfen.
 - Die mitgelieferten Manifeste verwenden LF-Zeilenenden. `.gitattributes` legt LF für neue Checkouts fest, korrigiert aber keine bereits vorhandenen Dateien. Wurden sie nachträglich nach CRLF umgewandelt, die unveränderten Originaldateien mit LF aus einer vertrauenswürdigen Kopie wiederherstellen und die Prüfsumme erneut prüfen; den Katalogwert nicht ungeprüft anpassen.
-- Der mitgelieferte Redaktionslink ist ein Platzhalter. Für eigene Links wird das lokale Manifest bearbeitet und anschließend neu eingelesen. WordPress- und Elementor-Plugins können nicht importiert werden.
+- Der mitgelieferte Redaktionslink ist ein Platzhalter. Für eigene Links wird das lokale Manifest bearbeitet und anschließend neu eingelesen. Native WordPress- und Elementor-Programme können nicht ausgeführt werden. Der Split-Core unterstützt ausdrücklich portable Adapter (siehe unten).
 
 ## Grenzen
 
@@ -157,8 +157,9 @@ Programm- oder Nutzerdaten. Bewusst manipulierte oder fehlende aktive
 Manifeste bleiben gesperrt; im Backend kann der Zustand geprüft und eine
 geprüfte Version erneut ausgewählt werden.
 
-Die Erweiterung erlaubt weiterhin **keinen** Upload oder das Ausführen
-beliebiger PHP-Dateien, kein externes Paket und keine beliebigen Callbacks.
+Die Erweiterung erlaubt weiterhin **keinen** Upload zur Ausführung beliebiger
+PHP-Dateien und keine beliebigen Callbacks. Externe deklarative Adapterpakete
+können in der Split-Distribution separat geprüft und freigegeben werden.
 Zustandsmigrationen ausführbarer Fachmodule, Signaturen und eine
 isolierte externe Modulumgebung bleiben getrennte Aufgaben. Der
 versionierte Split-Core wird wie bisher als geprüftes Programmrelease
@@ -172,3 +173,126 @@ verwendet eine eigene temporäre Testinstanz und überprüft alte
 Manifestformate, parallele Versionen, Versionswahl und Rückkehr,
 inkompatible und zyklische Abhängigkeiten sowie unveränderte Konfiguration
 und Audit bei abgelehnten Aktionen.
+
+## Drittanbieter: portable Plugin-Pakete im Split-CMS
+
+Unter **Plugins → Drittanbieter importieren** können Administratoren
+geprüfte Adapter für WordPress, Drupal, Joomla, Hugo oder ein anderes
+Ursprungssystem übernehmen. Das Paket muss die gewünschten Funktionen
+explizit auf bisherige Hybrid-CMS-Fähigkeiten abbilden. Die ursprüngliche
+Versionsnummer, Quelle und Lizenz bleiben nachvollziehbar. Die
+Adapterversion kann unabhängig von der Ursprungsfassung versioniert
+werden.
+
+Es gibt drei unterstützte lokale Formate:
+
+1. Ein eigenständiges Adapter-JSON, maximal 64 KiB.
+2. Ein ZIP, maximal 16 MiB, mit genau einem `hybrid-plugin.json` im
+   Archivstamm oder in einem einzigen übergeordneten Verzeichnis.
+3. Ein originales Drittanbieter-ZIP **ohne** eingebetteten Hybrid-Adapter
+   zusammen mit einem separaten Adapter-JSON. Dessen `source.archive_sha256`
+   muss dem exakten SHA-256-Wert des Originalarchivs entsprechen.
+
+Ein natives Plugin ohne Adapter kann nicht verwendet werden. Der Import
+liest nur die begrenzte JSON-Deklaration; keine anderen Bestandteile des
+ZIP werden entpackt, übernommen oder ausgeführt. Manipulierte, doppelte
+oder mehrdeutige Pfade im Archiv werden abgelehnt. ZIP benötigt die
+PHP-ZIP-Erweiterung; JSON benötigt sie nicht. Die Anwendung lädt
+Paketdateien nicht von einer externen URL herunter.
+
+Beispiel für ein eigenständiges Adapter-JSON:
+
+```json
+{
+  "format": "hybrid-cms-portable-plugin",
+  "schema": 1,
+  "source": {
+    "system": "wordpress",
+    "slug": "hinweis-beispiel",
+    "version": "2.3-beta",
+    "url": "https://example.org/hinweis",
+    "license": "MIT"
+  },
+  "manifest": {
+    "schema": 1,
+    "id": "ext-wordpress-hinweis-beispiel",
+    "name": "Portabler Hinweis",
+    "version": "1.0.0",
+    "license": "MIT",
+    "capabilities": ["public.notice", "public.footer-note"],
+    "settings": {
+      "public.notice": {"text": "Hinweis aus einer geprüften externen Definition"},
+      "public.footer-note": {"text": "Zusatz im Fußbereich"}
+    }
+  }
+}
+```
+
+`source.system` akzeptiert `wordpress`, `drupal`, `joomla`, `hugo`
+oder `generic`. Die Adapterkennung ist ausschließlich
+`ext-<system>-<slug>`. Die gültigen Fähigkeiten sind
+`public.notice`, `public.footer-note`, `public.api-info`
+(mit `title` und `text`) sowie `admin.nav-link`.
+Die Adapterdeklaration darf keine Codepfade, Skripte oder freien
+Callbacks enthalten. Bestehende PHP-Mindestversionen und
+Modulabhängigkeiten gelten unverändert.
+
+### Freigabe, Nutzung und Rücknahme
+
+1. Datei(en) auswählen und **Paket nur prüfen**.
+2. Die exakten Adapter-Einstellungen, Quell- und Adapterlizenz,
+   Paket- und Manifest-SHA-256 prüfen. Die Herkunft und die Nutzungsrechte
+   müssen ausdrücklich bestätigt werden. Die Vorschau ist 15 Minuten
+   an die angemeldete Administrator-Sitzung gebunden.
+3. **Geprüfte Fassung freigeben**. Das System übernimmt ausschließlich
+   die bestätigte Deklaration in den Installationskatalog. Es übernimmt
+   keine ausführbaren oder sonstigen Dateien aus dem Originalpaket.
+4. Über **Plugins** die Fassung installieren und anschließend aktivieren.
+   Die vorhandenen Abhängigkeits-, Versions- und Rechteprüfungen greifen.
+5. Alte Adapterversionen bleiben verfügbar, bis sie ausdrücklich
+   zurückgenommen werden. Eine installierte Version kann nicht aus dem
+   Freigabekatalog entfernt werden, bevor ihre Installation entfernt oder
+   auf einen anderen geprüften Stand gewechselt wurde.
+
+Die Paketversion ist unveränderlich: Derselbe Import ist
+wiederholbar, aber eine veränderte Fassung unter derselben ID und Version
+wird abgelehnt. Fremde Pakete dürfen keine Core-Kennungen überschreiben.
+Der SHA-256-Wert identifiziert die gelesenen Paketbytes und die
+normalisierte Deklaration; er ist **keine Hersteller-Signatur oder
+eigenständige Lizenzprüfung**. Der Betreiber muss die Herkunft und
+Lizenzbedingungen selbst verifizieren. Es wird keine automatische
+Freigabe erteilt.
+
+Die freigegebenen Deklarationen und Prüfnachweise liegen pro Installation
+unter `content-data/site-config/portable-plugins.json`, außerhalb des
+öffentlichen Dokumentenstamms. Die ausgewählte aktive Fassung steht wie
+zuvor in `content-data/site-config/plugins.json`. Beide Dateien sind
+gemeinsam mit der Site zu sichern und gegebenenfalls zu übertragen;
+ein Core-Programmpaket enthält diese installationsspezifischen Daten
+nicht. Die Wiederherstellungsprüfung kontrolliert externe Freigaben
+und die zugehörigen installierten Manifestpins, ohne sie zu verändern.
+Bei beschädigten oder fehlenden aktiven externen Freigaben blendet
+die dynamische Ansicht betroffene Module und ihre abhängigen Module
+für den einzelnen Abruf aus; der unabhängige Core bleibt verfügbar.
+Die Auswahl wird nicht still geändert und native Integritätsfehler
+bleiben gesperrt. Die Plugin-Verwaltung zeigt den Fehler. Ein statischer
+Export verweigert eine unvollständige Ausgabe.
+Vertrauliche oder nicht zur Weitergabe lizenzierte Adapter gehören
+nicht in den öffentlichen Core. Es werden keine Originalarchive,
+Zugangsdaten oder ausführbaren Plugins gespeichert.
+
+### Was weiterhin nicht kompatibel ist
+
+Die Freigabe ist keine WordPress-, Joomla-, Drupal-, Elementor- oder
+Hugo-Laufzeit. Komplexe Shortcodes, PHP-Hooks, fremde Datenbankmigrationen,
+JavaScript- und CSS-Plugins sowie Shop-, Forum- oder Formularprogramme
+werden nicht automatisch portiert. Solche Funktionen benötigen eine
+eigene geprüfte Hybrid-CMS-Implementierung oder eine separat
+authentifizierte und isolierte Anwendung. Dies schützt die bestehende
+Redaktion, Daten und öffentlichen Seiten.
+
+Die Tests `php tests/plugin-catalog-portability.php`,
+`php tests/split-runtime.php` und `php tests/check-restored-instance.php`
+decken unter anderem JSON- und ZIP-Adapter, falsche Originalhashes,
+Pfadtraversal, Codegrenzen, CSRF/Rollen, Rechtebestätigung, getrennte
+Installation, unveränderte native Module und Wiederherstellung ab.

@@ -94,7 +94,7 @@ try {
         usleep(100000);
     }
     $catalog=splitThemeCatalog();
-    previewExpect(count(splitSelectableThemeCatalog())===7 && isset($catalog['nordlicht'])
+    previewExpect(count(splitSelectableThemeCatalog())===8 && isset($catalog['nordlicht'])
         && $catalog['nordlicht']['stylesheet']===$catalog['klar']['stylesheet']
         && $catalog['nordlicht']['alias_of']==='klar' && splitThemeSelection()==='nordlicht',
         'Compatibility alias must preserve old selected/theme IDs and share a single stylesheet.');
@@ -222,7 +222,106 @@ try {
         && splitThemeChildLayout('nordlicht','post',null)===null && splitThemeSelection()==='nordlicht',
         'Full reset changed the parent selection instead of dropping child overrides.');
     previewExpect(count(splitThemeCatalog()['nordlicht']['child_templates'])===2,'Reset removed stored child versions.');
-    echo "Theme compatibility: alias, selectable catalog, preserved old settings, complete schema, partial saves, explicit copy, versioned child inheritance and fallback OK.\n";
+    // Theme Builder: a selectable base and an independent editor for every parent.
+    previewExpect(isset(splitSelectableThemeCatalog()['theme-builder']),'Builder base not selectable.');
+    [$builder,$headers]=previewRequest($base.'admin-theme-builder.php','previewtestadmin');
+    previewExpect(str_contains($headers,' 200 ') && str_contains($builder,'<h1>Theme Builder</h1>')
+        && str_contains($builder,'value="theme-builder" selected') && str_contains($builder,'values[builder_slot_1]')
+        && str_contains($builder,'Seitentyp-Vorlagen'),'Builder controls missing.');
+    [, $headers]=previewRequest($base.'admin-theme-builder.php');
+    previewExpect(str_contains($headers,' 303 '),'Anonymous builder access not rejected.');
+    function submitBuilderTest(string $base,string $theme,array $data):array {
+        [$form,$headers]=previewRequest($base.'admin-theme-builder.php?base='.$theme,'previewtestadmin');
+        previewExpect(str_contains($headers,' 200 ') && preg_match('/name="csrf" value="([^"]+)"/',$form,$token)===1
+            &&preg_match('/name="revision" value="([^"]+)"/',$form,$revision)===1
+            &&preg_match('/name="child_revision" value="([^"]+)"/',$form,$childRevision)===1,'Builder tokens missing.');
+        $data+=['csrf'=>$token[1],'revision'=>$revision[1],'child_revision'=>$childRevision[1],'base'=>$theme];
+        $body=file_get_contents($base.'admin-theme-builder.php?base='.$theme,false,stream_context_create(['http'=>[
+            'ignore_errors'=>true,'follow_location'=>0,'method'=>'POST',
+            'header'=>"Cookie: PHPSESSID=previewtestadmin\r\nContent-Type: application/x-www-form-urlencoded",
+            'content'=>http_build_query($data),
+        ]]));
+        return [(string)$body,implode("\n",$http_response_header??[])];
+    }
+    $priorSettings=splitThemeSettings();$priorSelection=splitThemeSelection();
+    $siteAssets=$root.'/content-data/site-assets';
+    previewExpect(mkdir($siteAssets,0700),'Site asset fixture directory missing.');
+    $fixtureImage=imagecreatetruecolor(5,5);
+    imagefill($fixtureImage,0,0,imagecolorallocate($fixtureImage,192,218,233));
+    previewExpect(imagepng($fixtureImage,$siteAssets.'/builder-fixture.png'),'Site asset fixture missing.');
+    imagedestroy($fixtureImage);
+    $builderValues=['accent'=>'#376677','hero_title'=>'Neue Builder-Bühne','builder_intro_text'=>'Sicherer <script>Text</script>',
+        'hero_image'=>'siteasset:builder-fixture.png',
+        'builder_slot_1'=>'intro','builder_slot_2'=>'hero','builder_slot_3'=>'cta','builder_slot_4'=>'recent','builder_slot_5'=>'none',
+        'body_size'=>'18','builder_article_width'=>'full','builder_header_layout'=>'stacked'];
+    $builderCreate=['action'=>'create','child_id'=>'builder-edition','child_name'=>'Builder Edition','child_version'=>'1.0.0',
+        'include'=>array_fill_keys(array_keys($builderValues),'1'),'values'=>$builderValues,'layouts'=>['post'=>'uebersicht']];
+    [, $headers]=submitBuilderTest($base,'theme-builder',$builderCreate);
+    previewExpect(str_contains($headers,' 303 ') && splitThemeSettings()===$priorSettings && splitThemeSelection()===$priorSelection,
+        'Builder creation modified the public theme settings.');
+    [$builder,$headers]=previewRequest($base.'admin-theme-builder.php?base=theme-builder&profile=builder-edition%401.0.0','previewtestadmin');
+    previewExpect(str_contains($headers,' 200 ') && preg_match('/href="(index\.php\?[^"]*theme_profile=[^"]+)"/',$builder,$match)===1,
+        'Saved profile preview link missing.');
+    $preview=html_entity_decode($match[1],ENT_QUOTES|ENT_HTML5);
+    [$home,$headers]=previewRequest($base.$preview,'previewtestadmin');
+    previewExpect(str_contains($headers,' 200 ') && str_contains($headers,'X-Robots-Tag: noindex, nofollow')
+        &&str_contains($home,'design-theme-builder')&&str_contains($home,'Neue Builder-Bühne')
+        &&str_contains($home,'Sicherer &lt;script&gt;Text&lt;/script&gt;')&&!str_contains($home,'<script>Text</script>')
+        &&strpos($home,'data-builder-region="intro"')<strpos($home,'data-builder-region="hero"')
+        &&strpos($home,'data-builder-region="hero"')<strpos($home,'data-builder-region="cta"')
+        &&str_contains($home,'data-builder-region="recent"')&&!str_contains($home,'Fixture draft'),
+        'Composed region order, unpublished content or escaping incorrect.');
+    [, $headers]=previewRequest($base.$preview);
+    previewExpect(str_contains($headers,' 403 '),'Anonymous profile preview was accepted.');
+    [, $headers]=previewRequest($base.str_replace('builder-edition%401.0.0','heritage%401.0.0',$preview),'previewtestadmin');
+    previewExpect(str_contains($headers,' 403 '),'Tampered profile preview accepted.');
+    previewExpect(preg_match('/src="(theme-asset\.php\?name=builder-fixture\.png[^"]+)"/',$home,$assetMatch)===1,'Signed child site asset URL missing.');
+    $assetUrl=html_entity_decode($assetMatch[1],ENT_QUOTES|ENT_HTML5);
+    [$asset,$headers]=previewRequest($base.$assetUrl,'previewtestadmin');
+    previewExpect(str_contains($headers,' 200 ')&&str_contains($headers,'Content-Type: image/png')&&str_starts_with($asset,"\x89PNG"),'Authenticated profile site asset preview failed.');
+    [, $headers]=previewRequest($base.'theme-asset.php?name=builder-fixture.png');
+    previewExpect(str_contains($headers,' 404 '),'Unselected profile site asset exposed on public/unsigned route.');
+    [, $headers]=previewRequest($base.$assetUrl);
+    previewExpect(str_contains($headers,' 403 '),'Anonymous signed site asset preview was accepted.');
+    [$builder,$headers]=previewRequest($base.'admin-theme-builder.php?base=theme-builder&profile=builder-edition%401.0.0&viewport=mobile','previewtestadmin');
+    previewExpect(str_contains($builder,'theme-live-viewport--mobile')&&str_contains($builder,'sandbox="allow-same-origin"'),'Builder mobile preview unavailable.');
+    $cssUrl=str_replace('index.php?','theme.php?',$preview);
+    [$css,$headers]=previewRequest($base.$cssUrl,'previewtestadmin');
+    previewExpect(str_contains($headers,' 200 ')&&str_contains($css,'--pub-primary: #376677')
+        &&str_contains($css,'--builder-article-width:100%')&&str_contains($css,'--site-body-size:1.125rem'),
+        'Profile preview stylesheet did not match profile settings.');
+    [$article,$headers]=previewRequest($base.$preview.'&seite=preview-published','previewtestadmin');
+    previewExpect(str_contains($headers,' 200 ')&&str_contains($article,'class="contents-nav"')&&str_contains($article,'Actual published text'),
+        'Profile preview did not apply role layout.');
+    [$portable,$headers]=previewRequest($base.'admin-theme-builder.php?base=theme-builder&download=builder-edition%401.0.0','previewtestadmin');
+    $portableData=json_decode($portable,true,16,JSON_THROW_ON_ERROR);
+    previewExpect(str_contains($headers,' 200 ')&&str_contains($headers,'Content-Disposition: attachment')
+        &&!isset($portableData['profile']['defaults']['hero_title'])&&!isset($portableData['profile']['defaults']['builder_intro_text'])&&!isset($portableData['profile']['defaults']['hero_image'])
+        &&$portableData['profile']['defaults']['accent']==='#376677','Portable export exposed website copy or dropped design.');
+    $portableData['profile']['id']='builder-imported';
+    [, $headers]=submitBuilderTest($base,'theme-builder',['action'=>'import','package'=>json_encode($portableData,JSON_THROW_ON_ERROR)]);
+    previewExpect(str_contains($headers,' 303 ')&&isset(splitThemeCatalog()['theme-builder']['child_templates']['builder-imported@1.0.0']),
+        'Portable theme import failed.');
+    $portableData['profile']['id']='builder-unsafe';$portableData['profile']['defaults']['hero_image']='siteasset:private.png';
+    [, $headers]=submitBuilderTest($base,'theme-builder',['action'=>'import','package'=>json_encode($portableData,JSON_THROW_ON_ERROR)]);
+    previewExpect(str_contains($headers,' 400 '),'Portable theme imported a website media reference.');
+    [, $headers]=submitBuilderTest($base,'klar',['action'=>'create','child_id'=>'other-base','child_name'=>'Other Base','child_version'=>'1.0.0',
+        'include'=>['accent'=>'1'],'values'=>['accent'=>'#426688'],'layouts'=>[]]);
+    previewExpect(str_contains($headers,' 303 ')&&isset(splitThemeCatalog()['klar']['child_templates']['other-base@1.0.0'])
+        &&splitThemeSettings()===$priorSettings&&splitThemeSelection()===$priorSelection,
+        'Builder did not support other bases safely.');
+    [, $headers]=submitBuilderTest($base,'theme-builder',['action'=>'apply','reference'=>'builder-edition@1.0.0']);
+    previewExpect(str_contains($headers,' 303 ')&&str_contains($headers,'admin-theme.php?confirm=theme-builder')
+        && splitThemeSelection()===$priorSelection,'Builder selected live base without normal theme activation workflow.');
+    [, $headers]=submitThemeTest($base,'theme-builder',['action'=>'activate','expected_theme_id'=>$priorSelection,'scheduled_at'=>'']);
+    previewExpect(str_contains($headers,' 303 ')&&splitThemeSelection()==='theme-builder','Normal theme activation failed.');
+    [$home,$headers]=previewRequest($base.'index.php');
+    previewExpect(str_contains($headers,' 200 ')&&str_contains($home,'Neue Builder-Bühne')&&str_contains($home,'design-theme-builder')
+        &&!str_contains($home,'Theme-Vorschau · Nicht aktiviert')&&hash_file('sha256',$root.'/private/state/content.sqlite')===$contentHash,
+        'Selected theme did not render or modified canonical content.');
+    [$themes,$headers]=previewRequest($base.'admin-theme.php','previewtestadmin');
+    previewExpect(str_contains($themes,'Eigene Themes')&&str_contains($themes,'Builder Edition')&&str_contains($themes,'Other Base'),'Own themes not exposed in normal catalog.');
+    echo "Theme compatibility: alias, selectable catalog, preserved settings, partial saves, child inheritance, modular Theme Builder, signed profile preview and design-only exchange OK.\n";
 } finally {
     if (is_resource($server)) { proc_terminate($server); proc_close($server); }
     foreach (['CMS_INSTANCE_ROOT' => $oldRoot, 'CMS_BOOTSTRAP_PASSWORD' => $oldPassword] as $key => $value) {

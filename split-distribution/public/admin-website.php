@@ -318,7 +318,7 @@ try {
     $targetStatuses = splitWebsiteUnavailableContentTargets(splitContentDatabase(), $site['site_id'], $values, $targets);
     splitHtmlStart($site, 'Website-Bausteine', true);
     echo '<div class="website-page-heading"><h1>Website-Bausteine</h1>'
-        . '<a href="index.php" target="_blank" rel="noopener">Website ansehen ↗</a></div>';
+        . '<a href="admin-localization.php">Lokalisierung</a> · <a href="index.php" target="_blank" rel="noopener">Website ansehen ↗</a></div>';
     try {
         $publicBase = splitPublicBaseUrl();
         if ($publicBase === null) {

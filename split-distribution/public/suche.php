@@ -20,6 +20,9 @@ try {
         exit;
     }
     $site = splitSiteInstance();
+    $localeFilter = splitLocaleFilterQuery();
+    $localeLanguage = ($localeFilter['sprache'] ?? '') === '' ? null : $localeFilter['sprache'];
+    splitLocaleInitialize($site,splitLocalizationPolicy($site),$localeLanguage,$localeLanguage,$localeFilter !== []);
     $search = $_GET['q'] ?? '';
     $type = $_GET['typ'] ?? 'all';
     $topicId = $_GET['thema'] ?? '';
@@ -82,7 +85,7 @@ try {
         'category' => 'Kategorien',
         'navigation' => 'Navigation',
     ];
-    $types = ['all' => 'Alle Bereiche', 'places' => 'Orte und Gebäude', 'media' => 'Bilder und Medien'];
+    $types = ['all'=>splitLocaleText('search.all_areas'),'places'=>splitLocaleText('search.places'),'media'=>splitLocaleText('search.media')];
     foreach ($allPages as $item) {
         if ($item['role_key'] !== 'place') {
             $types[$item['role_key']] ??= $roleLabels[$item['role_key']] ?? splitContentTypeLabel($item['role_key']);
@@ -161,7 +164,7 @@ try {
         }
     }
     $results = splitRankPublicSearchResults($results, $search);
-    $searchParams = ['q' => $search, 'typ' => $type, 'thema' => $topicId, 'von' => $from, 'bis' => $to];
+    $searchParams = ['q' => $search, 'typ' => $type, 'thema' => $topicId, 'von' => $from, 'bis' => $to] + $localeFilter;
     $theme = splitThemePreview()['id'] ?? splitThemeSelection();
     $placeholderUrls = $view === 'karten' && $theme !== null
         ? splitPublicSearchPlaceholders(splitThemeEffectiveSettings($theme)) : [];
@@ -173,34 +176,35 @@ try {
         array_pop($pageResults);
     }
 
-    splitHtmlStart($site, 'Suche');
-    echo '<h1>Suche</h1><form class="public-search public-search-form" method="get" role="search" aria-label="Erweiterte Suche">'
-        . '<div class="public-search-field public-search-field--query"><label for="q">Suchbegriff</label>'
+    splitHtmlStart($site, splitLocaleText('search.title'));
+    echo '<h1>' . splitL('search.title') . '</h1><form class="public-search public-search-form" method="get" role="search" aria-label="' . splitL('search.advanced') . '">'
+        . '<div class="public-search-field public-search-field--query"><label for="q">' . splitL('search.query') . '</label>'
         . '<input type="search" id="q" name="q" maxlength="128" value="' . h($search) . '"></div>'
-        . '<div class="public-search-field public-search-field--filter"><label for="typ">Bereich</label><select id="typ" name="typ">';
+        . '<div class="public-search-field public-search-field--filter"><label for="typ">' . splitL('search.area') . '</label><select id="typ" name="typ">';
     foreach ($types as $typeValue => $typeLabel) {
         echo '<option value="' . h($typeValue) . '"' . ($type === $typeValue ? ' selected' : '') . '>'
             . h($typeLabel) . '</option>';
     }
-    echo '</select></div><div class="public-search-field public-search-field--filter"><label for="thema">Thema</label><select id="thema" name="thema">'
-        . '<option value="">Alle Themen</option>';
+    echo '</select></div><div class="public-search-field public-search-field--filter"><label for="thema">' . splitL('search.topic') . '</label><select id="thema" name="thema">'
+        . '<option value="">' . splitL('search.all_topics') . '</option>';
     foreach ($topicLabels as $id => $label) {
         echo '<option value="' . h($id) . '"' . ($topicId === $id ? ' selected' : '') . '>'
             . h($label) . '</option>';
     }
-    echo '</select></div><div class="public-search-field"><label for="von">Von Jahr</label>'
+    echo '</select></div><div class="public-search-field"><label for="von">' . splitL('search.from_year') . '</label>'
         . '<input id="von" name="von" type="number" min="1" max="9999" value="' . h($from) . '"></div>'
-        . '<div class="public-search-field"><label for="bis">Bis Jahr</label>'
+        . '<div class="public-search-field"><label for="bis">' . splitL('search.to_year') . '</label>'
         . '<input id="bis" name="bis" type="number" min="1" max="9999" value="' . h($to) . '"></div>'
-        . '<input type="hidden" name="ansicht" value="' . h($view) . '"><button type="submit">Suchen</button></form>';
+        . ($localeFilter === [] ? '' : '<input type="hidden" name="sprache" value="' . h($localeFilter['sprache']) . '">')
+        . '<input type="hidden" name="ansicht" value="' . h($view) . '"><button type="submit">' . splitL('nav.search_submit') . '</button></form>';
     if (!$shouldSearch) {
-        echo '<p>Gib einen Suchbegriff ein oder wähle einen Suchbereich, ein Thema oder einen Zeitraum.</p>';
+        echo '<p>' . splitL('search.instructions') . '</p>';
     } elseif ($results === []) {
-        echo '<p>Keine passenden veröffentlichten Inhalte oder freigegebenen Medien gefunden.</p>';
+        echo '<p>' . splitL('search.empty') . '</p>';
     } else {
-        echo '<div class="public-search-toolbar"><p role="status">' . count($results) . ' Treffer</p>'
-            . '<nav aria-label="Darstellung der Suchergebnisse" class="public-search-view">';
-        foreach (['karten' => 'Karten', 'liste' => 'Liste'] as $choice => $label) {
+        echo '<div class="public-search-toolbar"><p role="status">' . splitL('search.hits',['count'=>count($results)]) . '</p>'
+            . '<nav aria-label="' . splitL('search.views') . '" class="public-search-view">';
+        foreach (['karten'=>splitLocaleText('search.cards'),'liste'=>splitLocaleText('search.list')] as $choice=>$label) {
             echo '<a href="?' . h(http_build_query($searchParams + ['ansicht' => $choice, 'page' => $number])) . '"'
                 . ($view === $choice ? ' aria-current="page"' : '') . '>' . h($label) . '</a>';
         }
@@ -262,13 +266,13 @@ try {
         echo '</ul>';
     }
     if ($shouldSearch && $results !== []) {
-        echo '<nav aria-label="Suchergebnisse">';
+        echo '<nav aria-label="' . splitL('search.results') . '">';
         if ($number > 1) {
-            echo '<a href="?' . h(http_build_query($searchParams + ['ansicht' => $view, 'page' => $number - 1])) . '">Zurück</a> ';
+            echo '<a href="?' . h(http_build_query($searchParams + ['ansicht' => $view, 'page' => $number - 1])) . '">' . splitL('paging.previous') . '</a> ';
         }
-        echo 'Seite ' . $number;
+        echo splitL('paging.page',['number'=>$number]);
         if ($hasMore && $number < 20001) {
-            echo ' <a href="?' . h(http_build_query($searchParams + ['ansicht' => $view, 'page' => $number + 1])) . '">Weiter</a>';
+            echo ' <a href="?' . h(http_build_query($searchParams + ['ansicht' => $view, 'page' => $number + 1])) . '">' . splitL('paging.next') . '</a>';
         } elseif ($hasMore) {
             echo ' · Weitere Ergebnisse vorhanden; bitte die Suche verfeinern.';
         }

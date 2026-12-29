@@ -3714,6 +3714,98 @@ function verifyHistoryHttp(string $root, string $projectRoot): void
         expect(is_string($pluginBody) && !str_contains($pluginBody, 'plugin-api.php?plugin=beispiel-api-info'),
             'Der Link eines deaktivierten API-Plugins blieb in der Verwaltung sichtbar.');
 
+        // Browser workflow: checking an external adapter has no side effect, and
+        // installing/activating it remains a separate reviewed plugin action.
+        $portableUrl = 'http://127.0.0.1:' . $port . '/admin-plugin-import.php';
+        $portablePath = dirname($pluginStatePath) . DIRECTORY_SEPARATOR . 'portable-plugins.json';
+        file_get_contents($portableUrl, false, stream_context_create($publicOptions));
+        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'), 'Externer Plugin-Import ist öffentlich erreichbar.');
+        file_get_contents($portableUrl, false, stream_context_create($editorOptions));
+        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'), 'Editor kann externe Plugins importieren.');
+        $portableBody = file_get_contents($portableUrl, false, stream_context_create($options));
+        expect(is_string($portableBody) && str_contains($portableBody, 'Paket nur prüfen')
+            && preg_match('/name="csrf" value="([a-f0-9]+)"/', $portableBody, $portableCsrf) === 1,
+            'Die geschützte Importvorschau fehlt.');
+        $portableAdapter = json_encode(['format' => 'hybrid-cms-portable-plugin', 'schema' => 1,
+            'source' => ['system' => 'wordpress', 'slug' => 'runtime-hinweis', 'version' => '4.3',
+                'url' => 'https://example.test/plugin', 'license' => 'MIT'],
+            'manifest' => ['schema' => 1, 'id' => 'ext-wordpress-runtime-hinweis', 'name' => 'Portabler Runtime-Hinweis',
+                'version' => '1.0.0', 'license' => 'MIT', 'capabilities' => ['public.notice'],
+                'settings' => ['public.notice' => ['text' => 'Portabler Runtime-Testhinweis']]]], JSON_THROW_ON_ERROR);
+        $portableUpload = $options;
+        $portableUpload['http']['method'] = 'POST';
+        $boundary = 'test-' . bin2hex(random_bytes(12));
+        $portableUpload['http']['header'] .= "\r\nContent-Type: multipart/form-data; boundary=" . $boundary;
+        $portableUpload['http']['content'] = '--' . $boundary . "\r\nContent-Disposition: form-data; name=\"csrf\"\r\n\r\n"
+            . $portableCsrf[1] . "\r\n--" . $boundary . "\r\nContent-Disposition: form-data; name=\"action\"\r\n\r\nprepare\r\n--"
+            . $boundary . "\r\nContent-Disposition: form-data; name=\"package\"; filename=\"adapter.json\"\r\n"
+            . "Content-Type: application/json\r\n\r\n" . $portableAdapter . "\r\n--" . $boundary . "--\r\n";
+        file_get_contents($portableUrl, false, stream_context_create($portableUpload));
+        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303') && !file_exists($portablePath),
+            'Die Browser-Vorschau schrieb ungeprüft eine Paketfreigabe.');
+        $portableBody = file_get_contents($portableUrl, false, stream_context_create($options));
+        expect(is_string($portableBody) && str_contains($portableBody, hash('sha256', $portableAdapter))
+            && preg_match('/name="generation" value="([a-f0-9]{32})"/', $portableBody, $generation) === 1,
+            'Prüfhash oder Bestätigungszustand fehlt in der Paketvorschau.');
+        $portablePost = $options;
+        $portablePost['http']['method'] = 'POST';
+        $portablePost['http']['header'] .= "\r\nContent-Type: application/x-www-form-urlencoded";
+        $portableAction = ['csrf' => $portableCsrf[1], 'action' => 'approve', 'generation' => $generation[1], 'rights' => '1'];
+        $portablePost['http']['content'] = http_build_query(array_replace($portableAction, ['csrf' => 'invalid']));
+        file_get_contents($portableUrl, false, stream_context_create($portablePost));
+        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403') && !file_exists($portablePath),
+            'Paketfreigabe ohne CSRF war möglich.');
+        $portablePost['http']['content'] = http_build_query(array_replace($portableAction, ['rights' => '0']));
+        file_get_contents($portableUrl, false, stream_context_create($portablePost));
+        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400') && !file_exists($portablePath),
+            'Paketfreigabe ohne Rechtebestätigung war möglich.');
+        $portablePost['http']['content'] = http_build_query($portableAction);
+        file_get_contents($portableUrl, false, stream_context_create($portablePost));
+        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303') && is_file($portablePath),
+            'Geprüfter Adapter wurde nicht freigegeben.');
+        $portablePublic = file_get_contents('http://127.0.0.1:' . $port . '/index.php', false, stream_context_create($publicOptions));
+        expect(is_string($portablePublic) && !str_contains($portablePublic, 'Portabler Runtime-Testhinweis'),
+            'Die Rechtefreigabe hat das Modul automatisch aktiviert.');
+        $portablePluginId = 'ext-wordpress-runtime-hinweis';
+        foreach (['install', 'enable'] as $portablePluginAction) {
+            $pluginBody = file_get_contents($pluginUrl, false, stream_context_create($options));
+            expect(is_string($pluginBody) && str_contains($pluginBody, $portablePluginId)
+                && preg_match('/name="revision" value="([a-f0-9]{64})"/', $pluginBody, $portableRevision) === 1,
+                'Externe Freigabe fehlt im regulären Plugin-Katalog.');
+            $pluginPost['http']['content'] = http_build_query(['csrf' => $pluginToken[1], 'plugin_id' => $portablePluginId,
+                'action' => $portablePluginAction, 'revision' => $portableRevision[1]]);
+            file_get_contents($pluginUrl, false, stream_context_create($pluginPost));
+            expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'), 'Portable Installation bzw. Aktivierung fehlgeschlagen.');
+        }
+        $portablePublic = file_get_contents('http://127.0.0.1:' . $port . '/index.php', false, stream_context_create($publicOptions));
+        expect(is_string($portablePublic) && str_contains($portablePublic, 'Portabler Runtime-Testhinweis'),
+            'Das separat aktivierte Drittanbietermodul ist öffentlich nicht funktionsfähig.');
+        $portablePreimage = file_get_contents($portablePath);
+        $portableDamaged = json_decode($portablePreimage, true, 32, JSON_THROW_ON_ERROR);
+        $portableDamaged['releases'][0]['source']['license'] = 'Ungültige Änderung';
+        file_put_contents($portablePath, json_encode($portableDamaged, JSON_THROW_ON_ERROR));
+        $portablePublic = file_get_contents('http://127.0.0.1:' . $port . '/index.php', false, stream_context_create($publicOptions));
+        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($portablePublic)
+            && !str_contains($portablePublic, 'Portabler Runtime-Testhinweis'),
+            'Beschädigte externe Freigabe wurde gerendert oder blockierte die unabhängige öffentliche Seite.');
+        file_put_contents($portablePath, $portablePreimage);
+        foreach (['disable', 'remove'] as $portablePluginAction) {
+            $pluginBody = file_get_contents($pluginUrl, false, stream_context_create($options));
+            expect(is_string($pluginBody) && preg_match('/name="revision" value="([a-f0-9]{64})"/', $pluginBody, $portableRevision) === 1,
+                'Modul-Änderungsstand fehlt.');
+            $pluginPost['http']['content'] = http_build_query(['csrf' => $pluginToken[1], 'plugin_id' => $portablePluginId,
+                'action' => $portablePluginAction, 'revision' => $portableRevision[1]]);
+            file_get_contents($pluginUrl, false, stream_context_create($pluginPost));
+            expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'), 'Portables Modul konnte nicht unabhängig entfernt werden.');
+        }
+        $portableRegistry = json_decode((string) file_get_contents($portablePath), true, 32, JSON_THROW_ON_ERROR);
+        $portablePost['http']['content'] = http_build_query(['csrf' => $portableCsrf[1], 'action' => 'revoke',
+            'release' => $portablePluginId . ':1.0.0', 'receipt' => $portableRegistry['releases'][0]['approval_sha256'], 'confirm' => '1']);
+        file_get_contents($portableUrl, false, stream_context_create($portablePost));
+        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303')
+            && json_decode((string) file_get_contents($portablePath), true, 32, JSON_THROW_ON_ERROR)['releases'] === [],
+            'Externe Katalogfreigabe konnte nicht unabhängig zurückgenommen werden.');
+
         expect(preg_match('/name="csrf" value="([a-f0-9]+)"/', $adminWithPlugin, $resetToken) === 1,
             'Das Admin-Token für die Kennwortverwaltung fehlt.');
         $aiUrl = 'http://127.0.0.1:' . $port . '/admin-ai-generate.php';

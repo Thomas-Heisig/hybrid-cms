@@ -24,7 +24,7 @@ if (array_diff(array_keys($_GET), ['plugin']) !== [] || !is_string($id)
 
 try {
     splitSiteInstance();
-    $information = splitPluginPublicApi(splitActivePlugins(), $id);
+    $information = splitPluginPublicApi(splitActivePlugins(true), $id);
     if ($information === null) {
         http_response_code(404);
         exit('{"error":{"code":"not_found","message":"Plugin-Information nicht verfügbar."}}');

@@ -1,8 +1,99 @@
 # CMS-Roadmap und To-do
 
-Stand: 25. Dezember 2026. Abgeleitet aus dem [Website-Vergleich](website-vergleich.md) und dem tatsächlichen Git-Stand. `[x]` bezeichnet den konkret genannten, vorhandenen Umfang, nicht die Vollständigkeit des gesamten Themenbereichs. Der bestehende Funktionskatalog steht weiter unten.
+Stand: 29. Dezember 2026. Abgeleitet aus dem [Website-Vergleich](website-vergleich.md) und dem tatsächlichen Git-Stand. `[x]` bezeichnet den konkret genannten, vorhandenen Umfang, nicht die Vollständigkeit des gesamten Themenbereichs. Der bestehende Funktionskatalog steht weiter unten.
 
 **Q-06-Ergänzung:** [Redaktionelle Arbeitsliste (isolierte erste Stufe)](../features/canonical-editorial-quality-v2.md). Fehlende redaktionelle Angaben als Prüfaufgaben, nicht als Veröffentlichungssperre; technische Integrität und Rechte bleiben getrennt. Der Produktivumbau ist noch offen.
+
+## Priorisierte Gesamt-Roadmap · Entwicklungsreife vor Funktionsmenge
+
+**Leitbild:** vollständige kostenlose Kernfunktionen, selbst hostbar, keine Pflicht-Abos oder Anbieterbindung. Jede zusätzliche Betriebsart, Integration und Expertenfunktion ist optional. Der Host-Scanner bestimmt technische Möglichkeiten; der Benutzer wählt eine passende Bedienebene (Einsteiger, Standard, Experte). Berechtigungen bleiben davon unabhängig. Die vorhandenen Websites und Daten dürfen nicht durch neue Core-Funktionen beeinträchtigt werden. Dieser Abschnitt ordnet den nachfolgenden Detailkatalog; er ersetzt keine offenen Einzelaufgaben.
+
+### P0 – Stabilität, Datenerhalt und sichere Freigabe (vor weiteren Migrationen)
+
+| Aufgabe | Abnahme / Referenz |
+| --- | --- |
+| [ ] 0.1 Einheitlichen Core und Release-Prozess abschließen | Geprüfte Version samt unabhängigem SHA-256, Backup, Trockenlauf, atomarem oder verifiziertem Rollback, Site-spezifischer Gesundheitsprüfung. Keine privaten Daten im Programmrelease. OPT-09, CMS-06/07, Q-04/05. |
+| [ ] 0.2 Automatisches, konfliktbewusstes Core-Update und Inhaltsabgleich | Getrennte Daten-/Programmstände, freigegebene Quellen, Konfliktvorschau, Medien- und Rechteintegrität; kein blindes Überschreiben. OPT-11/12. |
+| [ ] 0.3 10-Prozent.org vollständig abnehmen | Alle alten Inhalte, Medien, Beziehungen, Slugs und Funktionen; Theme-Wechsel, Vorlagen, Editor, Werkstatt, MCP, E-Mail, Projekt- und Rechnerfunktionen. Erst danach Thomas-Heisig.de migrieren. |
+| [ ] 0.4 Gandrikesarde absichern und Bestand schützen | Heimatatlas unverändert; Quellen, Bilderrechte, Chronik, personenbezogene/private Recherche, Mailpostfach, Konten und Token unabhängig sichern und prüfen. Keine Vermischung von Instanzdaten. |
+| [ ] 0.5 Sicherheits- und Regressionstests auf realistischen Testkopien | Rechte je Rolle/Instanz, Direktlinks, API, statischer Export, Session/CSRF, Backup-Restore, Migrationen, Rechtewiderruf und fehlerhafte Plugins. MFA, Passwortregeln, sichere Secrets, Datenschutz-/Löschkonzept nach Bedarf. |
+| [ ] 0.6 Verbindliche kompatible Update-Matrix | Windows/Linux, PHP-Versionen und verfügbare Datenbank-/Bildmodule; Shared Hosting und eingeschränkte Schreibrechte; bestehende Websites einzeln prüfen. Fehlende Host-Fähigkeiten verständlich kennzeichnen. |
+
+### P1 – Bedienung und Geschwindigkeit (tatsächliche Qualität messen)
+
+| Aufgabe | Abnahme / Referenz |
+| --- | --- |
+| [ ] 1.1 Systematischer Performance-Test | Startseite, Beiträge, Suche, Orte, Chronik und Admin (große Datenbank), kalte/warme TTFB, p95, Web Vitals und Query-Pläne. Cache invalidiert bei Rechteentzug; nur nach realem Hosttest aktivieren. OPT-02/03/04/10/17. |
+| [ ] 1.2 DAU-Abnahme der Verwaltung | Klare Nutzerführung, klickbare Dashboardkarten, konsistente Formulare, Status/Hilfe, Fehlermeldungen, Rückgängig, Direktlinks und wenige Klicks; Einsteiger/Standard/Experte in allen relevanten Modulen. |
+| [ ] 1.3 Echte visuelle Theme- und Inhaltsbearbeitung | Inline-Vorschau, sichere verschachtelte Blöcke, Drag-and-drop mit Tastaturalternative, Vorlagen pro Seitentyp, Desktop/Tablet/Mobil; Klartext-/Markdown-Editor erhalten. OPT-06/15. |
+| [ ] 1.4 Wiederverwendbare synchronisierte und lokale Bausteine | Globale Muster, lokale Kopien und gesperrte Layouts; Abhängigkeiten und Vorschau betroffener Seiten vor Freigabe. Vorbild [WordPress Patterns](https://wordpress.org/documentation/article/site-editor-patterns/); OPT-18. |
+| [ ] 1.5 Inhaltsbaum, frei konfigurierbare Typen/Felder und Listen | Hierarchie mit expliziter Vererbung, visuell definierte Felder, Filter, Sortierung, Karten/Listen/Tabellen, stabile ID-Relationen, keine versteckten Daten öffentlich. Vorbild [Drupal Views](https://classic.drupal.org/docs/user_guide/en/views-concept.html); OPT-05/12/13/19. |
+| [ ] 1.6 Medien, Suche und Barrierefreiheit fertigstellen | Bildeditor inkl. mobilem Test, Fokuspunkt, Varianten, Rechte/Nachweise, Nutzungshistorie; gute Suchresultate, Tastatur-/Screenreader-Tests, Kontrast, Alternativtexte, konfigurierbare Darstellung und SEO/maschinenlesbare Daten. |
+
+### P2 – Professionelle Redaktion und Betrieb mehrerer Websites
+
+| Aufgabe | Abnahme / Referenz |
+| --- | --- |
+| [ ] 2.1 Freigabe-Workflow und Arbeitsbereiche | Nachvollziehbare Paketfreigabe, Vorschau mehrerer Änderungen, Vier-Augen-Prinzip, optionale Terminplanung, Audit, Papierkorb und Wiederherstellung. Vorbild [TYPO3 Workspaces](https://docs.typo3.org/c/typo3/cms-workspaces/main/en-us/Administration/Workspaces/Index.html); OPT-20. |
+| [ ] 2.2 Lokalisierung, Rollen und Mandanten | DE/EN-Basis ausbauen; Übersetzungsstatus und Fallbacks, feld- und bereichsbezogene ACL, Prüfung von Export/Media/API. Getrennte Site-Daten, zentrale Übersicht ohne automatische gemeinsame Freigaben. OPT-08/16/21, CMS-20. |
+| [ ] 2.3 Git-Redaktion, API und Headless als Optionen | Bestehende PHP-Redaktion bleibt führend. Git-Branch-Vorschau und expliziter Konfliktvergleich, API-Vertrag, Webhooks/CLI, geschützte Live-Vorschau und feldgenaue Rechte. Vorbild [Payload](https://payloadcms.com/docs/live-preview/overview); OPT-11/12/13/21. |
+| [ ] 2.4 Erweiterbare, geprüfte Plugins und portable Site-Profile | Manifest, Rechte, Abhängigkeiten, Migrationen, Lifecycle, Test und Rollback; geprüfte Adapter, optionale Isolation fremden Codes; kein fremder PHP-Code ungeprüft im Core. OPT-07. |
+| [ ] 2.5 Hostangepasste Hintergrundprozesse | Feste Wartungsjobs, UI-Status, Wiederanlauf; kontrollierte Bild-, Index- und statische Build-Worker, Quota und Zeitbudget, ohne Pflicht-Worker bei kleinem Hosting. OPT-14. |
+| [ ] 2.6 KI-Website-Studio | Universeller versionierter Datenvertrag, geschützter Website-Entwurfsraum, Modelladapter/MCP, Prüfung und ausdrückliche Übernahme. [Architektur und Abnahmestufen](../architecture/ai-site-studio.md); OPT-24. |
+| [ ] 2.7 Website-Portfolio und optionale Projekt-Integration | Geprüfte öffentliche Projekte eigener Ordner/ZIP/Git/anderer Quellen, vollständige Rechner und Projekte, isolierte Ausführung, sicherer statischer Export und automatisierte Regression; danach Thomas-Heisig.de, weitere Sites separat. CMS-16/17/20. |
+
+### P3 – Optionale Erweiterungen erst nach stabilem Kern
+
+- [ ] **3.1** Newsletter, Mitgliedschaften, Abonnementeinstellungen und Social-Kanäle (Vorbild [Ghost](https://ghost.org/help/setup-email-newsletters/)): freiwillig, Datenschutz und Einwilligung, kein Pflicht-Abo und keine automatische Werbung.
+- [ ] **3.2** Lokale/optionale KI, semantische Suche, Assistenz, Provenienz und ausdrückliche Freigabe; kein externer Dienst nötig für normale CMS-Nutzung.
+- [ ] **3.3** Erweiterte Integrationen (CRM/PIM/DAM, Shop, Buchung, Analyse, Zahlungen), nur je tatsächlichem Bedarf und als getrennte Module.
+- [ ] **3.4** Optionale Skalierung, CDN/Edge, Container, Monitoring und weitere Infrastruktur erst bei gemessenem Bedarf; PHP-Redaktion bleibt selbst hostbar.
+
+**Abnahmeregel:** Ein Haken im Detailkatalog bedeutet, dass der genau benannte Baustein implementiert ist. Er bedeutet weder vollständige Funktionsparität mit anderen CMS noch Auslieferung auf jede Zielsite. Release-Nachweis, E2E-Test und Standortabnahme bleiben eigene Pflichtschritte.
+
+## Ausbauoptionen nach Hugo und Pages CMS · 29. Dezember 2026
+
+Alle Erweiterungen ergänzen den bestehenden Core; Standard bleibt die dynamische PHP-Redaktion mit dem vorhandenen Datenmodell. Kein automatischer Wechsel einer Site, Theme oder Speicherform.
+
+- [x] **OPT-01** Split-Export, optionales statisches App-Hosting, versionierte Module und Kindvorlagen, geprüfte Programmpakete. [Stand](../architecture/hybrid-operating-modes.md).
+- [x] **OPT-02 Bildbearbeitung (Kernumfang):** echte nichtdestruktive Werkzeuge (Ausschnitt, Drehung, Tonwerte, Größe), Metadaten/Urhebernachweis und kaskadierender Rechtewiderruf; auf Mobilgeräten und mit großen Beständen messen.
+- [x] **OPT-03 Vor-Rendering und Live-HTML-Cache (optionale Artikel-Stufe):** Opt-in je Site, Warm-up-Budget, Cache nur für öffentliche freigegebene Leseseiten, harte Invalidierung (Rechte, Veröffentlichung, Rücknahme, Sprache, Theme, Ablauf), sichere Bypässe für Sessions, Vorschau, interaktive Funktionen. TTFB kalt/warm und Speicher messen.
+- [x] **OPT-04 Hosting-Scanner und Betriebsregler:** tatsächliche Host-Fähigkeiten erkennen; dynamisch, hybrider Cache, optionaler statischer Export; PHP-Redaktion bleibt stets aktiv. [Betriebsoptionen](../architecture/public-delivery-options.md).
+- [x] **OPT-05 Kindartikel (ausgewählte Layout-/Themenvererbung):** stabile versionierte Eltern-/Kind-Beziehungen, explizite Vererbung zulässiger Eigenschaften, lokale Überschreibung, Publikations-/Rechteprüfung, keine Text- oder Medienkopie privater Inhalte.
+- [x] **OPT-06 Theme Builder (erste produktionsunabhängig getestete Stufe):** zusätzliche auswählbare Vorlage, konfigurierbare Regionen und Kindprofile, Farben/Typografie, Vorschau, Design-Import/-Export und Versionsschutz; bestehende Themes unverändert. Freie verschachtelte visuelle Blockbearbeitung siehe OPT-15.
+- [x] **OPT-07 Drittanbieter-Erweiterungen (deklarative Adapter):** geprüfte Herkunft, Lizenz, Hash, Fähigkeiten, Abhängigkeiten und deklarative Adapter zu bestehenden Systemen. Kein ungeprüfter fremder PHP-Code, keine automatische Installation oder Zugangsausweitung.
+- [x] **OPT-08 Lokalisierung (DE/EN-Basis):** Inhalte und UI getrennt, Dictionary/Fallback, Sprachkonfiguration, Übersetzungen und direkte Links, Canonical/hreflang. Weitere Theme-/Admin-Übersetzungen und zusätzliche Sprachen schrittweise ergänzen.
+- [x] **OPT-09 Reale Release-Prüfung:** installierten Commit, Dateigrößen und SHA-256 gegen vertrauenswürdig festgelegtes Manifest prüfen; unabhängige Freigabe und tatsächlicher HTTP-Test, Fehler-/Rollback-Bericht je Site.
+- [ ] **OPT-10 Automatische und gemessene Optimierung:** gezielte Query-Pläne, Index- und Bildvariantenprüfung, Lasttest großer Datenbestände, reproduzierbare TTFB kalt/warm, Admin-Latenzen, Quota und Cache-Treffer. Keine fiktiven Werte oder Vergleichssieger ohne Messung.
+
+### Pages CMS als optionale Referenz
+
+Quellen: [Pages CMS](https://github.com/marketplace/pages-cms), [Daten- und Konfliktworkflow](https://pagescms.org/docs/how-it-works/), [Schemas](https://pagescms.org/docs/configuration/), [Felder](https://pagescms.org/docs/configuration/fields/).
+
+- [ ] **OPT-11 Git-Redaktionsmodus (optional):** Erste Stufe vorhanden: [veröffentlichte Texte als JSON exportieren und Änderungen feldgenau als neuen Entwurf übernehmen](../features/git-editorial-option.md). Ausbaustufe: kontrollierte Branch-basierte portable Inhalte mit Commit-Nachweis, Branch-Vorschau, verifizierter Git-Zielbasis und ausdrücklich geprüfter Freigabe. Bestehendes SQLite-/PHP-Backend bleibt führend. Keine privaten Arbeitsdaten, Zugangsdaten, Rechtekorrespondenz oder Programmausführung in redaktionellen Git-Paketen.
+- [ ] **OPT-12 Feldgenauer Konfliktvergleich und Datei-/Inhaltsbaum:** Text-Feldvergleich vorhanden. strukturierte Feld-Diffs, Bedienerentscheidung je Konflikt, hierarchische Darstellung und stabile Referenzen; keine stillen Überschreibungen.
+- [ ] **OPT-13 Erweiterbare Eingabeschemas, Medienbibliotheken und redaktionelle Aktionen:** optionale Collections und Felder, visuelle/Markdown-Eingabe, bidirektionale Links zwischen Redaktion und öffentlicher Seite, explizit freigegebene Build-/Prüfaktionen. Keine Shell- oder Secret-Eingabe aus dem Editor. Berechtigungen und alte Daten bleiben erhalten.
+
+### Betriebs- und Bedienungsprinzip
+
+- [x] Optionale lokale Benutzerpräferenz: Standard/Einsteiger/Experte in der Verwaltung, unabhängig von Hosting-Fähigkeit und Rollen. Keine Pflicht-Abos oder kostenpflichtigen Basisbausteine; normale dynamische Installation ohne zusätzliche Anbieter. Externe Kosten/Anbieter sind nur für bewusst gewählte Spezialintegrationen möglich.
+- [x] **OPT-14** ([Contest CMS](https://github.com/cms-dev/cms), erste lesende Wartungsstufe): feste, begrenzte Wartungsjobs mit Warteschlange, Lease, Wiederanlauf und Fehlerstatus. Weitere ausdrücklich freigegebene Worker für aufwendige Bild-/Index-/Static-Builds bleiben offen. Keine freien Shell-Befehle aus dem Web und keine Fremdprogramme im CMS-Prozess.
+- [ ] **OPT-15** ([django CMS](https://www.django-cms.org/)): optionaler Inline-/visueller Editor mit Drag-and-drop für verschachtelte sichere Inhaltsbausteine, echte Vorschau, Undo und Freigabe. Bestehenden Klartext- und strukturierten Editor erhalten. Keine ungeprüfte Plugin- oder HTML-Codeausführung.
+- [ ] **OPT-16** ([django CMS Rechte](https://docs.django-cms.org/en/stable/explanation/permissions.html)): feinere Rechte für einzelne Inhaltsbereiche, Gruppen und vererbte ACL, ausdrückliche Deny-Regel sowie Site-Grenzen, E2E-Negativtests für UI, Export, Medien und API. Oberfläche nach Fähigkeit/Präferenz, nie nach vermuteter Fachkenntnis zusätzliche Rechte gewähren.
+- [ ] **OPT-17** An repräsentativer Testkopie öffentliche Leseartikel getrennt von Startseite, Orte, Zeitreise und Admin messen: median/p95 TTFB, Cache-HIT-Rate, Zeit des Fingerprint-Checks, Größe und Schreiblast. Cache nur empfehlen, wenn der konkrete Host einen nachweislichen Vorteil zeigt. Die Live-Cache-Stufe erfasst zunächst nur geeignete Artikel; andere Routen bleiben dynamisch.
+
+### Weitere aktuelle CMS als Referenz für Entwicklungsreife
+
+- [ ] **OPT-18** WordPress: wiederverwendbare synchronisierte und unabhängige Muster, Layoutsperren, globale Vorschau, verständlicher Befehls-/Funktionsfinder und bessere Versionsvergleiche. [Dokumentation](https://wordpress.org/documentation/article/site-editor/).
+- [ ] **OPT-19** Drupal: visuell konfigurierbare Inhaltsabfragen, individuelle Listen, Beziehungen und Filter mit Vorschau, ohne unkontrollierte Datenbankabfragen. [Views](https://classic.drupal.org/docs/user_guide/en/views-concept.html).
+- [ ] **OPT-20** TYPO3: Seitenbaum, optionale Arbeitsbereiche mit Änderungspaketen, Freigabestufen und mehrsprachige Site-Konfiguration. [Workspaces](https://docs.typo3.org/c/typo3/cms-workspaces/main/en-us/Administration/Workspaces/Index.html).
+- [ ] **OPT-21** Payload: sichere reaktive Vorschau vor Speicherung, feldgenaue Berechtigungen, portable strukturierte Inhaltsmodelle, versionierte API. [Vorschau](https://payloadcms.com/docs/live-preview/overview), [Zugriffsmodell](https://payloadcms.com/docs/access-control/overview).
+- [ ] **OPT-22** Ghost: freiwillige Newsletter- und Mitgliederoptionen, einfache Schreib-/Publikationsvorschau und Terminierung, getrennte Abonnementeinwilligung. [Publishing](https://ghost.org/help/publishing-content/).
+- [ ] **OPT-23** DAU- und Host-Reife: echte Browser-, Tastatur- und Mobiltests, Dokumentation, Upgrade-/Rollback-Negativtests, Benutzerführung und Testmatrix über alle unterstützten Module; keine fiktiven Funktionsbewertungen.
+
+- [ ] **OPT-24** [KI-Website-Studio](../architecture/ai-site-studio.md): vollständige Website-Vorschläge aus beliebigen kompatiblen Modellen in einem geschützten Entwurfsbereich; strukturierte Inhalte, Themen, Navigation, Sitemap, Theme-Design und Medien; keine Core-Änderungen, keine automatischen Veröffentlichungen, Modell-/Host-Fähigkeiten und Kosten transparent, manuelle JSON-Schnittstelle immer verfügbar.
+
+**Gemessener Zwischenstand (isolierte synthetische Testdaten, PHP 8.4.27):** bei 1.200 Artikeln und 1.600 Medien mit Rechte-Metadaten lieferte ein geeigneter Artikel bei je 30 HTTP-Requests median 249,6 ms dynamisch / 102,0 ms warm, p95 297,7 / 117,6 ms, 30/30 HIT (59 % mediane Reduktion). Zwei Fingerprint-Prüfungen zusammen etwa 71 ms. JSON-Rechteänderung mit identischem Zeitstempel invalidiert den Cache. Dies ist kein Live-Webseiten-Benchmark; Startseite, Karten, Zeitreise und Admin bleiben getrennte Messaufgaben.
 
 ## Split-CMS-Integration · 27. Dezember 2026
 

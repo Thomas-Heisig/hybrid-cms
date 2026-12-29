@@ -211,8 +211,28 @@ try {
         }
     }
     $plugins = ['enabled' => 0, 'disabled' => 0, 'manifests_checked' => false];
-    foreach (splitPluginState() as $plugin) {
+    $pluginState = splitPluginState();
+    foreach ($pluginState as $plugin) {
         $plugins[$plugin['enabled'] ? 'enabled' : 'disabled']++;
+    }
+    // A site-local external approval is part of the backup, not part of a
+    // freestanding Core release. Verify its declared receipts and installed pins.
+    $portablePath = splitSiteConfigFile('portable-plugins.json');
+    $externalPins = array_filter($pluginState, static fn(array $plugin): bool => str_starts_with($plugin['id'], 'ext-'));
+    if (file_exists($portablePath) || is_link($portablePath) || $externalPins !== []) {
+        require_once dirname(__DIR__) . '/app/split-portable-plugins.php';
+        $portableRecords = splitPortablePluginRegistry();
+        $portablePins = [];
+        foreach ($portableRecords as $record) {
+            $portablePins[$record['manifest']['id']][$record['manifest_sha256']] = true;
+        }
+        foreach ($externalPins as $plugin) {
+            if (!isset($portablePins[$plugin['id']][$plugin['manifest_sha256']])) {
+                throw new SplitRuntimeException('Eine installierte externe Plugin-Fassung fehlt in der wiederhergestellten Paketfreigabe.');
+            }
+        }
+        $plugins['portable_approved'] = count($portableRecords);
+        $plugins['portable_pins_checked'] = count($externalPins);
     }
     $calculatorState = splitCalculatorState();
     $calculators = ['enabled' => $calculatorState['enabled'], 'draft' => 0, 'published' => 0, 'withdrawn' => 0];
