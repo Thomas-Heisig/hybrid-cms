@@ -5,6 +5,7 @@ require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-site-config.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-content-types.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-theme-design-tokens.php';
 require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-theme-custom-css.php';
+require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-theme-children.php';
 
 function splitThemeCatalog(): array
 {
@@ -71,6 +72,22 @@ function splitThemeCatalog(): array
         $themes['nordlicht']['name'] = 'Klar · Nordlicht (Bestand)';
         $themes['nordlicht']['alias_of'] = 'klar';
     }
+    // All existing theme IDs and trusted renderers stay unchanged. Child profiles
+    // are separate, version-pinned settings and layout defaults owned by this site.
+    $children = splitThemeReadChildren($themes);
+    foreach ($themes as $id => &$theme) {
+        $theme['child_templates'] = array_filter($children['profiles'],
+            static fn(array $profile): bool => $profile['extends'] === $id);
+        $theme['child_templates_invalid'] = $children['invalid'];
+        $theme['child_templates_revision'] = $children['revision'];
+        $choices = [SPLIT_THEME_CHILD_PARENT => 'Nur Basisvorlage'];
+        foreach ($theme['child_templates'] as $reference => $profile) {
+            $choices[$reference] = $profile['name'] . ' · v' . $profile['version'];
+        }
+        $theme['config_schema']['child_template'] = ['label' => 'Kindvorlage (Vererbung)', 'type' => 'choice',
+            'default' => SPLIT_THEME_CHILD_PARENT, 'choices' => $choices];
+    }
+    unset($theme);
     ksort($themes);
     return $themes;
 }
@@ -316,7 +333,8 @@ function splitThemeSettingsValid(array $settings, array $schema): bool
         }
         $valid = match ($schema[$key]['type']) {
             'color' => preg_match('/\A#[0-9a-f]{6}\z/D', $value) === 1,
-            'choice' => array_key_exists($value, $schema[$key]['choices']),
+            'choice' => $key === 'child_template'
+                ? splitThemeChildReferenceValid($value) : array_key_exists($value, $schema[$key]['choices']),
             'text' => strlen($value) <= 500 && mb_check_encoding($value, 'UTF-8'),
             'css' => splitThemeCustomCssValid($value),
             'media' => in_array($value, ['', 'none'], true) || preg_match('/\A[a-f0-9]{32}\z/D', $value) === 1
@@ -404,7 +422,7 @@ function splitThemeEffectiveSettings(string $id): array
         throw new InvalidArgumentException('Das gewählte Theme ist nicht installiert.');
     }
     $defaults = array_map(static fn(array $field): string => $field['default'], $catalog[$id]['config_schema']);
-    $stored = splitThemeSettings()[$id] ?? [];
+    $stored = splitThemeLayeredOverrides($catalog[$id], splitThemeSettings()[$id] ?? []);
     $palette = splitThemePalette($id, $stored['palette'] ?? $defaults['palette'] ?? '');
     if ($palette !== null) {
         $defaults = array_replace($defaults, array_intersect_key($palette, array_flip(['accent','background','font'])));
@@ -680,6 +698,11 @@ function splitSaveThemeSettings(string $id, array $settings, string $expected, s
         $all = splitThemeSettings();
         if (!hash_equals(splitThemeSettingsRevision($all), $expected)) {
             throw new InvalidArgumentException('Die Theme-Konfiguration wurde geändert. Bitte neu laden.');
+        }
+        $profile = $settings['child_template'] ?? SPLIT_THEME_CHILD_PARENT;
+        if ($profile !== SPLIT_THEME_CHILD_PARENT && $profile !== ($all[$id]['child_template'] ?? null)
+            && !isset(splitThemeCatalog()[$id]['child_templates'][$profile])) {
+            throw new InvalidArgumentException('Die gewählte Kindvorlagen-Version ist nicht für diese Basisvorlage installiert.');
         }
         if (($all[$id] ?? []) === $settings) {
             return null;

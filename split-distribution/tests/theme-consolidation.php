@@ -144,7 +144,85 @@ try {
     $effective=splitThemeEffectiveSettings('klar');
     previewExpect($effective['accent']==='#86532e' && $effective['background']==='#f7f0e6' && $effective['font']==='serif'
         && $effective['reader_size_default']==='125','Palette did not change defaults or destroyed an unsent reader option.');
-    echo "Theme compatibility: alias, selectable catalog, preserved old settings, complete schema, partial saves and explicit copy OK.\n";
+    // Child-template versions are created via the existing admin and are not activated by creation.
+    [, $headers] = submitThemeTest($base,'nordlicht',['action'=>'settings','custom'=>['body_size'=>'1','custom_css'=>'1'],
+        'values'=>['body_size'=>'18','custom_css'=>'h2 { color: #355577; }']]);
+    previewExpect(str_contains($headers,' 303 '),'Child fixture settings failed.');
+    [$form] = previewRequest($base.'admin-theme.php?configure=nordlicht','previewtestadmin');
+    previewExpect(preg_match('/name="child_revision" value="([^"]+)"/',$form,$childRevision)===1
+        && str_contains($form,'Kindvorlage als neue Version anlegen'),'Child template creation form missing.');
+    $creation = ['action'=>'child-create','child_revision'=>$childRevision[1],'child_id'=>'heritage',
+        'child_name'=>'Heritage edition','child_version'=>'1.0.0','layouts'=>['post'=>'uebersicht','page'=>'']];
+    [, $headers] = submitThemeTest($base,'nordlicht',$creation);
+    previewExpect(str_contains($headers,' 303 '),'Child version creation failed.');
+    $children = splitThemeCatalog()['nordlicht']['child_templates'];
+    previewExpect(count($children)===1 && $children['heritage@1.0.0']['defaults']['accent']==='#286348'
+        && $children['heritage@1.0.0']['layouts']===['post'=>'uebersicht']
+        && !isset(splitThemeSettings()['nordlicht']['child_template']) && splitThemeSelection()==='nordlicht',
+        'Creating a child must capture overrides without activating it.');
+    previewExpect(!isset(splitThemeCatalog()['klar']['child_templates']['heritage@1.0.0']),
+        'Child became selectable for the wrong base theme.');
+    [, $headers] = submitThemeTest($base,'klar',['action'=>'settings','custom'=>['child_template'=>'1'],
+        'values'=>['child_template'=>'heritage@1.0.0']]);
+    previewExpect(str_contains($headers,' 400 '),'Cross-theme profile selection was accepted.');
+    [, $headers] = submitThemeTest($base,'nordlicht',$creation);
+    previewExpect(str_contains($headers,' 400 '),'A stale catalog revision was accepted.');
+    [$form] = previewRequest($base.'admin-theme.php?configure=nordlicht','previewtestadmin');
+    preg_match('/name="child_revision" value="([^"]+)"/',$form,$currentRevision);
+    [, $headers] = submitThemeTest($base,'nordlicht',array_replace($creation,['child_revision'=>$currentRevision[1]]));
+    previewExpect(str_contains($headers,' 400 '),'An existing version was overwritten.');
+    [, $headers] = submitThemeTest($base,'nordlicht',array_replace($creation,
+        ['child_revision'=>$currentRevision[1],'child_version'=>'1.1.0','layouts'=>[]]));
+    previewExpect(str_contains($headers,' 303 ') && count(splitThemeCatalog()['nordlicht']['child_templates'])===2,
+        'A new version must be stored independently of its predecessor.');
+    $db = new PDO('sqlite:' . $root . '/private/state/content.sqlite');
+    $db->prepare("UPDATE content_versions SET body_format='structured', body_json=? WHERE slug='preview-published'")
+        ->execute([json_encode("# Erste Überschrift\n\nActual published text",JSON_THROW_ON_ERROR)]);
+    $db = null;
+    $contentHash = hash_file('sha256',$root.'/private/state/content.sqlite');
+    [, $headers] = submitThemeTest($base,'nordlicht',['action'=>'settings','custom'=>['child_template'=>'1','accent'=>'1'],
+        'values'=>['child_template'=>'heritage@1.0.0','accent'=>'#112233','body_size'=>'18','custom_css'=>'h2 { color: #355577; }']]);
+    previewExpect(str_contains($headers,' 303 '),'Child activation failed.');
+    [$css,$headers] = previewRequest($base.'theme.php');
+    previewExpect(str_contains($headers,' 200 ') && str_contains($css,'--pub-primary: #112233')
+        && str_contains($css,'--site-body-size:1.125rem') && str_contains($css,'color:#355577'),
+        'Explicit site overrides must outrank inherited tokens and child CSS.');
+    [$article,$headers] = previewRequest($base.'index.php?seite=preview-published');
+    previewExpect(str_contains($headers,' 200 ') && str_contains($article,'design-nordlicht')
+        && str_contains($article,'class="contents-nav"') && str_contains($article,'Actual published text'),
+        'Inherited template layout did not render with the exact parent shell and complete content.');
+    $explicit=['type'=>'standard','intro'=>'','search'=>false,'letters'=>false,'abbreviations'=>false];
+    previewExpect(splitThemeChildLayout('nordlicht','post',$explicit)===$explicit
+        && splitThemeChildLayout('nordlicht','source',null)===null,
+        'Child defaults replaced an explicit content layout or affected another role.');
+    previewExpect(hash_file('sha256',$root.'/private/state/content.sqlite')===$contentHash,
+        'Activating or rendering child templates modified the content database.');
+    [, $headers] = submitThemeTest($base,'nordlicht',['action'=>'reset-overrides']);
+    previewExpect(str_contains($headers,' 303 ') && splitThemeSettings()['nordlicht']===['child_template'=>'heritage@1.0.0']
+        && splitThemeEffectiveSettings('nordlicht')['accent']==='#286348',
+        'Reset must preserve the selected child and restore its inherited defaults.');
+    $unsafe=$children['heritage@1.0.0'];
+    $unsafe['defaults']['custom_css']='@import url(https://example.invalid/x)';
+    try {
+        splitThemeValidateChildren(['schema_version'=>1,'site_id'=>'preview-test','profiles'=>[$unsafe]],'preview-test',splitThemeCatalog());
+        throw new RuntimeException('Executable or external CSS was accepted.');
+    } catch (InvalidArgumentException $expected) {}
+    $path=$root.'/content-data/site-config/theme-child-templates.json';
+    $bytes=file_get_contents($path);
+    file_put_contents($path,'{"broken":true}');
+    [$article,$headers] = previewRequest($base.'index.php?seite=preview-published');
+    previewExpect(str_contains($headers,' 200 ') && str_contains($article,'Actual published text')
+        && !str_contains($article,'class="contents-nav"') && splitThemeSettings()['nordlicht']['child_template']==='heritage@1.0.0',
+        'Damaged profiles must fall back to the parent without clearing selection or breaking the site.');
+    file_put_contents($path,$bytes);
+    [$article,$headers] = previewRequest($base.'index.php?seite=preview-published');
+    previewExpect(str_contains($article,'class="contents-nav"'),'Restored pinned version was not reused.');
+    [, $headers] = submitThemeTest($base,'nordlicht',['action'=>'reset']);
+    previewExpect(str_contains($headers,' 303 ') && !isset(splitThemeSettings()['nordlicht'])
+        && splitThemeChildLayout('nordlicht','post',null)===null && splitThemeSelection()==='nordlicht',
+        'Full reset changed the parent selection instead of dropping child overrides.');
+    previewExpect(count(splitThemeCatalog()['nordlicht']['child_templates'])===2,'Reset removed stored child versions.');
+    echo "Theme compatibility: alias, selectable catalog, preserved old settings, complete schema, partial saves, explicit copy, versioned child inheritance and fallback OK.\n";
 } finally {
     if (is_resource($server)) { proc_terminate($server); proc_close($server); }
     foreach (['CMS_INSTANCE_ROOT' => $oldRoot, 'CMS_BOOTSTRAP_PASSWORD' => $oldPassword] as $key => $value) {

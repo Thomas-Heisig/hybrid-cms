@@ -64,7 +64,7 @@ try {
         echo '<p><a href="admin.php?bearbeiten=' . rawurlencode($contentId) . '">Zur Bearbeitung</a> · '
             . '<a href="admin.php?versionen=' . rawurlencode($contentId) . '">Zum Fassungsverlauf</a></p>';
     }
-    $layout = splitContentLayoutPublic($version['metadata_json']);
+    $layout = splitThemeChildLayout(splitThemeSelection(), $version['role_key'], splitContentLayoutPublic($version['metadata_json']));
     echo '<article data-content-layout="' . h($layout['type'] ?? 'standard') . '"><h1>' . h($version['title']) . '</h1>';
     $layoutLead = splitContentLayoutLead($version['summary'], $layout);
     if ($layoutLead !== '') {

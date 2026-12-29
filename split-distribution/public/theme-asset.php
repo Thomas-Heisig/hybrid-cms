@@ -19,6 +19,7 @@ try {
     $catalog = splitThemeCatalog();
     $selected = false;
     foreach (splitThemeSettings() as $id => $settings) {
+        $settings = splitThemeLayeredOverrides($catalog[$id], $settings);
         foreach ($settings as $key => $value) {
             if (($catalog[$id]['config_schema'][$key]['type'] ?? null) === 'media' && $value === $reference) {
                 $selected = true;
