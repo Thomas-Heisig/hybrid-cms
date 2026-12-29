@@ -65,11 +65,11 @@ def server(tmp,root,tls=True,server_name=HOST,wrong_docroot=False):
     contents=log.read_text(errors='replace')
     assert all(value not in contents for value in FORBIDDEN),'Secret in synthetic HTTP log'
 
-def request(port,method='GET',path='/setup.php',fields=None,cookie=None,host=HOST,extra=None):
+def request(port,method='GET',path='/setup.php',fields=None,cookie=None,host=HOST,extra=None,raw_body=None):
     connection=http.client.HTTPConnection('127.0.0.1',port,timeout=30)
     headers={'Host':host,**(extra or {})}
     if cookie:headers['Cookie']=cookie
-    body=None
+    body=raw_body
     if fields is not None:
         body=urllib.parse.urlencode(fields);headers['Content-Type']='application/x-www-form-urlencoded'
     connection.request(method,path,body,headers)
@@ -110,6 +110,9 @@ def verify_installed(root,doc):
     site=json.loads((root/'content-data/site-config/site.json').read_text())
     assert site['site_id']==doc['site_id'] and site['public_base_url']==f'https://{HOST}/'
     assert site['site_name']=='Synthetic Website' and site['language']=='en'
+    catalog=root/'content-data/content/cms/media-catalog.json'
+    assert json.loads(catalog.read_text())=={'format':'hybrid-cms-media-catalog','schema_version':1,'site_key':doc['site_id'],'assets':[]}
+    if os.name!='nt':assert catalog.stat().st_mode&0o077==0
     assert json.loads((root/'content-data/site-config/theme-selection.json').read_text())['theme_id']=='klar'
     with contextlib.closing(sqlite3.connect(root/'private/state/cms.sqlite')) as db:
         assert db.execute('PRAGMA integrity_check').fetchone()==('ok',)
@@ -196,6 +199,34 @@ with tempfile.TemporaryDirectory(prefix='hybrid-websetup-') as name:
         normal_cookie=h.get('set-cookie',normal_cookie).split(';')[0]
         assert request(port,path='/admin-dashboard.php',cookie=normal_cookie)[0]==200
         assert request(port,path='/admin-mail-settings.php',cookie=normal_cookie)[0]==200
+        # Freshly created media library is immediately usable, no manual seed.
+        status,h,b=request(port,path='/admin-media.php',cookie=normal_cookie)
+        assert status==200 and 'Datei hochladen' in b
+        csrf=Form(b).values['csrf']
+        png=subprocess.check_output(['php','-r','$im=imagecreatetruecolor(8,8);imagepng($im);'])
+        boundary='----fixture'+secrets.token_hex(10)
+        def field(k,v):
+            return f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
+        files=field('csrf',csrf)+field('action','upload')+f'--{boundary}\r\nContent-Disposition: form-data; name="image"; filename="synthetic.png"\r\nContent-Type: image/png\r\n\r\n'.encode()+png+f'\r\n--{boundary}--\r\n'.encode()
+        status,h,b=request(port,'POST',path='/admin-media.php',cookie=normal_cookie,raw_body=files,
+                         extra={'Content-Type':'multipart/form-data; boundary='+boundary})
+        assert status==303,(status,b[:200])
+        with contextlib.closing(sqlite3.connect(root/'private/state/content.sqlite')) as db:
+            row=db.execute('SELECT media_id, rights_status, deleted, status FROM media_assets').fetchall()
+            assert len(row)==1 and row[0][1:]==('unverified',0,'active'),row
+            media_id=row[0][0];file_id=db.execute('SELECT file_id FROM media_files WHERE media_id=?',(media_id,)).fetchone()[0]
+        assert request(port,path='/admin-media.php',cookie=normal_cookie)[0]==200
+        assert request(port,path='/admin-media.php?asset='+media_id+'&file=0',cookie=normal_cookie)[0]==200
+        assert request(port,path='/media.php?id='+media_id+'&file='+file_id)[0] in (403,404)
+        catalog=root/'content-data/content/cms/media-catalog.json'
+        original=catalog.read_bytes()
+        # Missing catalog in an EXISTING site is an error, never an empty replacement.
+        catalog.unlink()
+        assert request(port,path='/admin-media.php',cookie=normal_cookie)[0]==503 and not catalog.exists()
+        catalog.write_bytes(original)
+        if os.name!='nt':catalog.chmod(0o600)
+        assert request(port,path='/admin-media.php?asset='+media_id+'&file=0',cookie=normal_cookie)[0]==200
+
         private_json(root/'private/config/web-setup.json',doc)
         assert request(port)[0]==404
         (root/'private/config/web-setup.json').unlink()
@@ -214,19 +245,30 @@ $_SERVER['HTTPS']='on';$_SERVER['DOCUMENT_ROOT']=$root.'/public';$_SERVER['SCRIP
 $_SERVER['HTTP_HOST']=$_SERVER['SERVER_NAME']='setup.example.test';
 $p=splitWebSetupRoot();$g=splitWebSetupGrant($p,time());$password=getenv('FIXTURE_PASSWORD');
 splitWebSetupPrepare($p,$g,['site_id'=>$g['site_id'],'site_name'=>'Synthetic Website','language'=>'en','theme_id'=>'klar','login_name'=>'owner','display_name'=>'Synthetic Owner','password'=>$password,'confirmation'=>$password]);
-if(!link(splitWebSetupStage($p,$g).'/state/cms.sqlite',$p['state'].'/cms.sqlite'))exit(1);''')
-    for conflict in [False,True]:
-        partial,pdoc=fixture(tmp,'conflict' if conflict else 'partial')
+if(!link(splitWebSetupStage($p,$g).'/state/cms.sqlite',$p['state'].'/cms.sqlite'))exit(1);
+if(in_array($argv[2],['directories','catalog','foreign-catalog','old-media'],true)){
+    splitWebSetupPrepareMediaDirectories($p);
+    if(in_array($argv[2],['catalog','old-media'],true)
+        &&!link(splitWebSetupStage($p,$g).'/media-catalog.json',$p['content'].'/content/cms/media-catalog.json'))exit(1);
+    if($argv[2]==='foreign-catalog')file_put_contents($p['content'].'/content/cms/media-catalog.json',splitFreshMediaCatalogBytes(['site_key'=>$g['site_id']]));
+    if($argv[2]==='old-media')file_put_contents($p['content'].'/content/cms/unowned.bin','foreign fixture');
+}''')
+    for phase in ['db-link','directories','catalog','foreign-db','foreign-catalog','old-media']:
+        partial,pdoc=fixture(tmp,'phase-'+phase)
         with server(tmp,partial) as port:
             cookie=authorize(port)
-            proc=subprocess.run(['php',str(helper),str(partial)],env={**os.environ,'FIXTURE_PASSWORD':PASSWORD,
+            proc=subprocess.run(['php',str(helper),str(partial),phase],env={**os.environ,'FIXTURE_PASSWORD':PASSWORD,
                             'CMS_INSTANCE_ROOT':str(partial)},capture_output=True,timeout=30)
             assert proc.returncode==0,proc.stderr.decode(errors='replace')[:500]
             assert all(value.encode() not in proc.stdout+proc.stderr for value in FORBIDDEN)
             assert not (partial/'content-data/site-config/site.json').exists()
-            if conflict:
-                foreign=partial/'private/state/content.sqlite';foreign.write_bytes(b'foreign existing file')
-                assert request(port,cookie=cookie)[0]==404 and foreign.read_bytes()==b'foreign existing file'
+            if phase in ['foreign-db','foreign-catalog','old-media']:
+                if phase=='foreign-db':
+                    foreign=partial/'private/state/content.sqlite';foreign.write_bytes(b'foreign existing file')
+                elif phase=='foreign-catalog':foreign=partial/'content-data/content/cms/media-catalog.json'
+                else:foreign=partial/'content-data/content/cms/unowned.bin'
+                before=foreign.read_bytes()
+                assert request(port,cookie=cookie)[0]==404 and foreign.read_bytes()==before
             else:
                 cookie,f,_=form(port,cookie,'resume')
                 assert request(port,'POST',fields={**f,'confirm':'1'},cookie=cookie)[0]==303
@@ -238,4 +280,4 @@ if(!link(splitWebSetupStage($p,$g).'/state/cms.sqlite',$p['state'].'/cms.sqlite'
                           '--confirm-stopped','--confirm-encrypted-storage','--confirm-private-target'],
                          capture_output=True,timeout=30).returncode!=0
     assert not backup_target.exists()
-print('Web onboarding: no default/HTTP/proxy/wrong-host access, private root, expiry, no overwrite, CSRF/nonce, concurrent one owner, retry, journal resume/conflict, normal login and mail settings, no secrets/logs/backup passed.')
+print('Web onboarding: no default/HTTP/proxy/wrong-host access, private root, expiry, no overwrite, CSRF/nonce, concurrent one owner, retry, journal resume/conflict, normal login, fresh media upload/permissions/preview, catalog resume/conflict and mail settings, no secrets/logs/backup passed.')

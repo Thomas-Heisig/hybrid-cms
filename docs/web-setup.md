@@ -63,7 +63,7 @@ mögliche Server-Aliase sind Aufgaben des Hosting-Anbieters. Der Assistent
    Anzeigenamen und ein mindestens 16 Zeichen langes Kennwort wählen
    (maximal 72 UTF-8-Bytes wie bei der vorhandenen Eigentümer-Einrichtung).
 3. Bewusst bestätigen. Das System legt zwei neue, leere SQLite-Datenbanken,
-   Website-Konfiguration, Designauswahl und das erste Administratorkonto an.
+   Website-Konfiguration, Designauswahl, einen leeren, an den Website-Schlüssel gebundenen Medienkatalog und das erste Administratorkonto an.
    Es wird kein vorhandener Inhalt überschrieben und keine Mail versendet.
    Die Einrichtung wechselt zur regulären Anmeldung; das Kennwort wurde
    nicht in Klartext gespeichert und der Einrichtungszugang ist deaktiviert.
@@ -74,7 +74,15 @@ mögliche Server-Aliase sind Aufgaben des Hosting-Anbieters. Der Assistent
 
 Es sind nach dem Upload keine Kommandozeilen für die Browser-Installation
 nötig. Der bisherige Einrichtungsweg per Kommandozeile bleibt unverändert
-verfügbar.
+verfügbar. Beim ausdrücklich neuen, gestoppten CLI-Erststart vor
+jeder Site-Registrierung und ausschließlich mit leeren Datenbanken kann
+`php core/bin/initialize-site.php --fresh-media-catalog` verwendet werden.
+Das erzeugt denselben echten leeren Medienkatalog; bereits registrierte
+Websites, vorhandene Dateien, Medien, Inhalte oder sonstige
+Instanzkonfigurationen verweigern diesen Modus. Der normale CLI-Aufruf
+für bestehende Import-/Migrationsabläufe bleibt unverändert. Ein fehlender
+oder beschädigter Katalog im Bestand muss aus gesicherten Originaldaten
+wiederhergestellt werden und wird niemals durch einen leeren ersetzt.
 
 ## Unterbrechung und bestehende Installation
 

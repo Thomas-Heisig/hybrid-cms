@@ -232,7 +232,7 @@ function verifyDatabaseConnection(PDO $database, array $expectedTables, int $exp
     }
 
     $actualTables = $database->query(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT GLOB 'sqlite_*' ORDER BY name"
     )->fetchAll(PDO::FETCH_COLUMN);
     sort($expectedTables);
     if ($actualTables !== $expectedTables) {
@@ -248,8 +248,97 @@ function verifyDatabaseConnection(PDO $database, array $expectedTables, int $exp
     }
 }
 
+/** A new installation always has a real, site-bound, empty legacy media catalog.
+ * This is not a fallback for any missing or damaged existing catalog. */
+function splitFreshMediaCatalogBytes(array $site): string
+{
+    $key=$site['site_key']??null;$format=$site['media_catalog_format']??'hybrid-cms-media-catalog';
+    if(!is_string($key)||preg_match('/\A[a-z0-9][a-z0-9-]{0,62}\z/D',$key)!==1
+        ||!is_string($format)||preg_match('/\A[a-z0-9][a-z0-9.-]{0,80}\z/D',$format)!==1)
+        throw new RuntimeException('Ungültiger Schlüssel oder Medienkatalogformat.');
+    return json_encode(['format'=>$format,'schema_version'=>1,'site_key'=>$key,'assets'=>[]],JSON_THROW_ON_ERROR)."\n";
+}
+
+function splitAssertFreshInitializationDatabase(PDO $database): void
+{
+    // Reject any registered tenant, user, content, field, legacy link, media
+    // or other application data, even belonging to another site.
+    $tables=$database->query("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT GLOB 'sqlite_*'")->fetchAll(PDO::FETCH_COLUMN);
+    foreach($tables as $table){
+        if(!is_string($table)||preg_match('/\A[a-zA-Z0-9_]+\z/D',$table)!==1
+            ||(int)$database->query('SELECT COUNT(*) FROM "'.$table.'"')->fetchColumn()!==0)
+            throw new RuntimeException('Der explizite Erstinstallationsmodus erfordert vollständig leere Datenbanken.');
+    }
+}
+
+function splitAssertFreshInitializationDirectory(string $directory,array $files,array $directories=[]): void
+{
+    $physical=realpath($directory);
+    $same=$physical!==false&&(PHP_OS_FAMILY==='Windows'
+        ?strcasecmp(str_replace('\\','/',$physical),str_replace('\\','/',$directory))===0 : $physical===$directory);
+    if(!$same||!is_dir($directory)||is_link($directory))throw new RuntimeException('Die frische Instanz hat unzulässige Verzeichnisse.');
+    foreach(new FilesystemIterator($directory,FilesystemIterator::SKIP_DOTS) as $entry){
+        if($entry->isLink()||!($entry->isFile()&&in_array($entry->getFilename(),$files,true)
+            ||$entry->isDir()&&in_array($entry->getFilename(),$directories,true)))
+            throw new RuntimeException('Der Erstinstallationsmodus ersetzt keine vorhandenen Inhalte oder Einstellungen.');
+    }
+}
+
+/** Explicit offline CLI path; ordinary import/migration/upgrade callers are unchanged.
+ * No reconstruction of a missing catalog in any already registered installation. */
+function splitInitializeFreshSiteWithMedia(PDO $cms,PDO $content,array $site,string $root): void
+{
+    $protection=['.htaccess','.gitkeep'];
+    $base=$root.'/content-data';
+    $dirs=[$base.'/content',$base.'/content/cms'];
+    $target=$dirs[1].'/media-catalog.json';$bytes=splitFreshMediaCatalogBytes($site);
+    $madeDirs=[];$madeFile=null;
+    $content->exec('BEGIN IMMEDIATE');
+    try{
+        splitAssertFreshInitializationDatabase($content);
+        splitInitializeSiteRecord($cms,$site,static function(PDO $database) use($root,$base,$dirs,$target,$bytes,$protection,&$madeDirs,&$madeFile):void{
+            splitAssertFreshInitializationDatabase($database);
+            splitAssertFreshInitializationDirectory($root.'/private',$protection,['config','state']);
+            splitAssertFreshInitializationDirectory($root.'/private/config',$protection);
+            splitAssertFreshInitializationDirectory($root.'/private/state',array_merge($protection,['cms.sqlite','content.sqlite','.split-databases.lock']));
+            splitAssertFreshInitializationDirectory($base,$protection,['site-config']);
+            splitAssertFreshInitializationDirectory($base.'/site-config',array_merge($protection,['site.json']));
+            $mask=umask(0077);
+            try{
+                foreach($dirs as $directory){
+                    if(!@mkdir($directory,0700))throw new RuntimeException('Medienpfad ist nicht neu und exklusiv verfügbar.');
+                    $madeDirs[]=$directory;
+                    splitAssertFreshInitializationDirectory($directory,[]);
+                }
+                $file=@fopen($target,'xb');
+                if($file===false)throw new RuntimeException('Medienkatalog ist nicht neu und exklusiv verfügbar.');
+                try{
+                    $madeFile=fstat($file);
+                    if(fwrite($file,$bytes)!==strlen($bytes)||!fflush($file)
+                        ||(function_exists('fsync')&&!fsync($file)))
+                        throw new RuntimeException('Medienkatalog konnte nicht vollständig gespeichert werden.');
+                }finally{fclose($file);}
+            }finally{umask($mask);}
+        });
+    }catch(Throwable $error){
+        // Only undo the file that THIS fresh attempt exclusively created and
+        // whose identity is still known. Never recurse, replace or erase foreign files.
+        $unregistered=false;
+        try {
+            if(!$cms->inTransaction()){splitAssertFreshInitializationDatabase($cms);$unregistered=true;}
+        }catch(Throwable){/* Uncertain commit: preserve the prepared files. */}
+        if($unregistered){
+            clearstatcache(true,$target);
+            $actual=is_array($madeFile)&&!is_link($target)&&is_file($target)?lstat($target):false;
+            if(is_array($actual)&&$actual['ino']!==0&&$actual['ino']===$madeFile['ino']&&$actual['dev']===$madeFile['dev'])@unlink($target);
+            foreach(array_reverse($madeDirs) as $directory)if(!is_link($directory))@rmdir($directory);
+        }
+        throw $error;
+    }finally{$content->exec('ROLLBACK');}
+}
+
 /** Initialize the existing neutral site and role schema, against an explicitly supplied PDO. */
-function splitInitializeSiteRecord(PDO $cms, array $site): void
+function splitInitializeSiteRecord(PDO $cms, array $site, ?callable $prepareFresh = null): void
 {
     $cms->beginTransaction();
     try {
@@ -257,6 +346,10 @@ function splitInitializeSiteRecord(PDO $cms, array $site): void
             . 'FROM cms_instance WHERE site_id = :site_id');
         $select->execute(['site_id' => $site['site_id']]);
         $instance = $select->fetch();
+        if ($prepareFresh !== null) {
+            if ($instance !== false) throw new RuntimeException('Die Website ist bereits eingerichtet. Kein Ersatzkatalog wird erstellt.');
+            $prepareFresh($cms);
+        }
         if ($instance === false) {
             $insert = $cms->prepare(
                 'INSERT INTO cms_instance '
