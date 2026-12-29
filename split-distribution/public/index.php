@@ -418,6 +418,7 @@ try {
         } elseif ($themeId === 'heimatatlas') {
             splitRenderAtlasRelated($page, $pages, $languageQuery);
         }
+        echo splitRenderChildArticleNavigation($page,$pages);
         echo '</article>';
     } elseif (is_string($slug)) {
         echo '<h1>Seite nicht gefunden</h1><p>Diese Seite ist nicht veröffentlicht.</p>';

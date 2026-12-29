@@ -6,6 +6,7 @@ require_once __DIR__ . '/split-themes.php';
 require_once __DIR__ . '/split-media-metadata.php';
 require_once __DIR__ . '/split-content-types.php';
 require_once __DIR__ . '/split-content-layout.php';
+require_once __DIR__ . '/split-child-content.php';
 
 const SPLIT_PUBLIC_MEDIA_LIMIT = 20971520;
 const SPLIT_PUBLIC_AV_LIMIT = 104857600;
@@ -355,6 +356,7 @@ SQL;
         }
     }
     $fieldQuery = splitPublicFieldQuery($database);
+    $childLookup = null;
     foreach ($pages as &$page) {
         $page['public_media'] = splitPublishedMediaUsages($database, $siteId, $page['version_id']);
         $page['public_attachments'] = splitPublishedMediaUsages($database, $siteId, $page['version_id'], true);
@@ -385,6 +387,19 @@ SQL;
         }
         $page['topic_ids'] = splitContentTopicIds($database, $siteId, $page['content_id'], $page['metadata_json']);
         $page['page_layout'] = splitContentLayoutPublic($page['metadata_json']);
+        if (property_exists($metadata, SPLIT_CHILD_ARTICLE_KEY) && splitChildArticleEligible($page['role_key'])) {
+            $childLookup ??= splitChildArticlePublicLookup($database, $siteId, $now);
+            $child = splitChildArticleProjection($database, $siteId, $page['content_id'], $page['role_key'], $page['language'],
+                $page['metadata_json'], $page['page_layout'], $page['topic_ids'], $childLookup);
+            $page['page_layout'] = $child['layout'];
+            $page['topic_ids'] = $child['topics'];
+            if ($child['parent'] !== null) {
+                $page['parent_article'] = $child['parent'];
+                if (is_string($child['modified_at']) && (!is_string($page['modified_at']) || strcmp($child['modified_at'],$page['modified_at'])>0)) {
+                    $page['modified_at'] = $child['modified_at'];
+                }
+            }
+        }
         unset($page['metadata_json']);
     }
     unset($page);
@@ -2365,7 +2380,8 @@ function splitCreateDraft(
     ?string $eventDate = null,
     ?array $topicIds = null,
     string $bodyFormat = 'plain',
-    ?string $coverMediaId = null
+    ?string $coverMediaId = null,
+    ?array $childArticleInput = null
 ): string
 {
     $title = trim($title);
@@ -2393,11 +2409,18 @@ function splitCreateDraft(
     $metadata = splitContentMetadata($database, $siteId, $contentId, '{}', $eventDate, $topicIds);
     require_once __DIR__ . '/split-content-templates.php';
     $metadata = splitApplyNewContentTemplate($metadata, $roleKey);
+    $childRule = $childArticleInput === null ? null : splitChildArticleInput($childArticleInput);
+    if ($childRule !== null) $metadata = splitChildArticleMetadata($metadata, $childRule);
     $now = gmdate('Y-m-d\TH:i:s\Z');
     $auditDetails = ['version_id' => $versionId, 'version_no' => 1];
     splitRecordAudit($cms, $siteId, $userId, 'content.create_requested', 'content', $contentId, $auditDetails, $now);
     $database->beginTransaction();
     try {
+        $language = splitSiteConfig()['language'];
+        if ($childRule !== null) {
+            $parent=splitChildArticleAssertLink($database,$siteId,$contentId,$roleKey,'',$childRule,true);
+            $language=$parent['language'];
+        }
         $insertItem = $database->prepare(
             'INSERT INTO content_items (site_id, content_id, created_at, created_by) '
             . 'VALUES (:site_id, :content_id, :created_at, :created_by)'
@@ -2424,7 +2447,7 @@ function splitCreateDraft(
             'title' => $title,
             'slug' => $slug,
             'summary' => $summary === '' ? null : $summary,
-            'language' => splitSiteConfig()['language'],
+            'language' => $language,
             'body_format' => $bodyFormat,
             'body_json' => json_encode($body, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
             'metadata_json' => $metadata,
@@ -2657,6 +2680,8 @@ function splitRestoreVersionAsDraft(
     splitRecordAudit($cms, $siteId, $userId, 'content.restore_requested', 'content', $contentId, $auditDetails, gmdate('Y-m-d\TH:i:s\Z'));
     $database->beginTransaction();
     try {
+        $restoredRule=splitChildArticlePublicRule($source['metadata_json']);
+        splitChildArticleAssertLink($database,$siteId,$contentId,$source['role_key'],$source['language'],$restoredRule,false);
         $insertVersion = $database->prepare(
             'INSERT INTO content_versions '
             . '(site_id, version_id, content_id, version_no, role_key, template_key, title, slug, summary, language, '
@@ -2797,6 +2822,8 @@ function splitPublishDraft(string $contentId, string $userId, int $expectedVersi
             || preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D', $latest['slug']) !== 1) {
             throw new InvalidArgumentException('Vor der Veröffentlichung muss eine gültige Adresse festgelegt werden.');
         }
+        $childRule=splitChildArticlePublicRule($latest['metadata_json']);
+        splitChildArticleAssertLink($database,$siteId,$contentId,$latest['role_key'],$latest['language'],$childRule,false);
         require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-release-check.php';
         splitAssertReleaseText($latest);
         require_once __DIR__ . '/split-compatibility-presentation.php';

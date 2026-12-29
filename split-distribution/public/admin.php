@@ -276,7 +276,9 @@ try {
                 if ($slug === '') {
                     $slug = splitSlug($title);
                 }
-                splitCreateDraft(
+                $childInput=$_POST['child_article']??null;
+                if($childInput!==null&&!is_array($childInput))throw new InvalidArgumentException('Ungültige Kindartikel-Auswahl.');
+                $createdId=splitCreateDraft(
                     $title,
                     $slug,
                     $summary,
@@ -288,8 +290,10 @@ try {
                     array_key_exists('event_date', $_POST) ? splitText($_POST, 'event_date', 32) : null,
                     $topicIds,
                     array_key_exists('body_format', $_POST) ? splitText($_POST, 'body_format', 10) : 'plain',
-                    array_key_exists('cover_media_id', $_POST) ? splitText($_POST, 'cover_media_id', 32) : null
+                    array_key_exists('cover_media_id', $_POST) ? splitText($_POST, 'cover_media_id', 32) : null,
+                    $childInput
                 );
+                if($childInput!==null&&splitChildArticleInput($childInput)!==null)redirect('admin.php?bearbeiten='.rawurlencode($createdId).'&child=changed#child-article');
                 redirect('admin.php?saved=1');
             }
             if ($action === 'change-type') {
@@ -319,6 +323,13 @@ try {
                 $input['order']??=[];
                 splitSaveCompatibilitySectionsDraft($contentId,(int)$version,$input,$user['user_id']);
                 redirect('admin.php?bearbeiten='.rawurlencode($contentId).'&sections=changed#compatibility-sections');
+            }
+            if ($action === 'save-child-article') {
+                $contentId=$_POST['content_id']??null;
+                $versionNo=filter_var($_POST['version_no']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+                if(!is_string($contentId)||$versionNo===false)throw new InvalidArgumentException('Inhaltskennung oder Fassung ungültig.');
+                splitSaveChildArticleDraft($contentId,(int)$versionNo,$_POST['child_article']??null,$user['user_id']);
+                redirect('admin.php?bearbeiten='.rawurlencode($contentId).'&child=changed#child-article');
             }
             if ($action === 'save-page-layout') {
                 $contentId = $_POST['content_id'] ?? null;
@@ -1029,6 +1040,7 @@ try {
         echo '</select><button type="submit">Typ als Entwurf ändern</button>'
             . '<p>Bitte zuerst Änderungen im Editor speichern. Die bisherige Fassung bleibt erhalten.</p></form>';
         if (in_array($editing['lifecycle'], ['draft', 'published'], true)) {
+            echo splitChildArticleForm($database,$site['site_id'],$editing,($_GET['child']??null)==='changed');
             echo splitContentLayoutForm($editing, ($_GET['layout'] ?? null) === 'changed');
             echo splitCompatibilitySectionsForm($editing,($_GET['sections']??null)==='changed');
         if ($user['role_key'] === 'admin') echo '<p><a href="admin-captions.php?inhalt=' . rawurlencode($editing['content_id']) . '">Untertitel und Medien-Textspuren bearbeiten</a></p>';
@@ -1367,19 +1379,27 @@ try {
     }
     $newInput = ($mediaBrowse || $error !== '') && ($_POST['action'] ?? null) === 'create-draft' ? $_POST : null;
     $newValue = static fn(string $key): string => is_string($newInput[$key] ?? null) ? $newInput[$key] : '';
-    echo '<section id="neuer-entwurf" data-cms-tab="Neuer Entwurf"' . ($newInput !== null ? ' data-cms-tab-active' : '')
+    $newChild=null;
+    if($newInput!==null && is_array($newInput['child_article']??null)){try{$newChild=splitChildArticleInput($newInput['child_article']);}catch(InvalidArgumentException){}}
+    elseif(is_string($_GET['kind-von']??null) && preg_match('/\A[a-f0-9]{32}\z/D',$_GET['kind-von'])===1){
+        $candidate=splitChildArticleLatest($database,$site['site_id'],$_GET['kind-von']);
+        if($candidate!==null&&splitChildArticleEligible($candidate['role_key']))$newChild=['parent_content_id'=>$candidate['content_id'],'inherit_layout'=>true,'inherit_topics'=>true];
+    }
+    echo '<section id="neuer-entwurf" data-cms-tab="Neuer Entwurf"' . ($newInput !== null || $newChild!==null ? ' data-cms-tab-active' : '')
         . '><h2>Neuen Entwurf erstellen</h2><form method="post" action="admin.php#neuer-entwurf">'
         . '<input type="hidden" name="csrf" value="' . h(csrfToken()) . '">'
         . '<input type="hidden" name="action" value="create-draft">'
         . '<div class="cms-form-tabs" data-cms-tabs="Neuer Entwurf"><div data-cms-tab="Grunddaten">'
         . '<label for="content-role">Inhaltstyp</label><select id="content-role" name="role_key">';
     foreach ($contentRoles as $role) {
-        echo '<option value="' . h($role) . '"' . ($newValue('role_key') === $role ? ' selected' : '') . '>' . h(splitContentTypeLabel($role)) . '</option>';
+        echo '<option value="' . h($role) . '"' . (($newValue('role_key') === $role || ($newInput===null&&$newChild!==null&&$role==='post')) ? ' selected' : '') . '>' . h(splitContentTypeLabel($role)) . '</option>';
     }
     echo '</select>'
         . '<label for="title">Titel</label><input id="title" name="title" required maxlength="180" value="' . h($newValue('title')) . '">'
         . '<label for="slug">Adresse (optional)</label><input id="slug" name="slug" maxlength="100" pattern="[a-z0-9]+(-[a-z0-9]+)*" value="' . h($newValue('slug')) . '">'
         . '<label for="summary">Kurztext</label><textarea id="summary" name="summary" maxlength="500">' . h($newValue('summary')) . '</textarea>'
+        . '<details'.($newChild!==null?' open':'').'><summary>Optional als Kindartikel anlegen</summary><p>Für Seiten, Beiträge, Kapitel und Projekte. Die Sprache eines neuen Kindartikels folgt zunächst dem Hauptartikel. Titel und Text bleiben unabhängig.</p>'
+        . splitChildArticleChoiceFields('new-child',$newChild).'</details>'
         . '</div><div data-cms-tab="Inhalt"><label for="body-format">Textformat</label>'
         . '<select id="body-format" name="body_format"><option value="plain">Klartext</option>'
         . '<option value="structured"' . ($newValue('body_format') === 'structured' ? ' selected' : '') . '>Strukturierter Text</option></select>'
@@ -1393,7 +1413,7 @@ try {
         is_array($newInput['media_ids'] ?? null) ? $newInput['media_ids'] : [], 'new', $newValue('cover_media_id'));
     echo '</div></div><button type="submit">Entwurf speichern</button></form></section>';
     echo '<section id="inhalte" data-cms-tab="Inhalte"'
-        . ($historyContentId === null && !is_array($editing) && $newInput === null ? ' data-cms-tab-active' : '')
+        . ($historyContentId === null && !is_array($editing) && $newInput === null && $newChild===null ? ' data-cms-tab-active' : '')
         . '><h2>Inhalte</h2><form method="get" action="admin.php#inhalte">'
         . '<label for="content-search">Titel, Adresse oder Legacy-ID suchen</label>'
         . '<input id="content-search" name="suche" maxlength="128" value="' . h($search) . '">'

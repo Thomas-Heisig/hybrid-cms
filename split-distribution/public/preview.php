@@ -26,7 +26,7 @@ try {
         exit('Die Fassung wurde nicht gefunden.');
     }
     $query = splitContentDatabase()->prepare(
-        'SELECT v.title, v.summary, v.body_json, v.body_format, v.role_key, v.version_no, v.lifecycle, v.metadata_json '
+        'SELECT v.title, v.summary, v.body_json, v.body_format, v.role_key, v.version_no, v.lifecycle, v.metadata_json, v.language '
         . 'FROM content_versions v JOIN content_items i ON i.site_id = v.site_id AND i.content_id = v.content_id '
         . 'WHERE v.site_id = :site AND v.content_id = :content AND v.version_id = :version AND i.deleted_at IS NULL'
     );
@@ -64,7 +64,10 @@ try {
         echo '<p><a href="admin.php?bearbeiten=' . rawurlencode($contentId) . '">Zur Bearbeitung</a> · '
             . '<a href="admin.php?versionen=' . rawurlencode($contentId) . '">Zum Fassungsverlauf</a></p>';
     }
-    $layout = splitThemeChildLayout(splitThemeSelection(), $version['role_key'], splitContentLayoutPublic($version['metadata_json']));
+    $ownLayout=splitContentLayoutPublic($version['metadata_json']);
+    $child=splitChildArticleProjection($database,$site['site_id'],$contentId,$version['role_key'],$version['language'],$version['metadata_json'],$ownLayout,[]);
+    $layout = splitThemeChildLayout(splitThemeSelection(), $version['role_key'], $child['layout']);
+    if($child['parent']!==null)echo '<p>Kindartikel-Vorschau: Vererbung aus der aktuellen öffentlichen Fassung des Hauptartikels.</p>';
     echo '<article data-content-layout="' . h($layout['type'] ?? 'standard') . '"><h1>' . h($version['title']) . '</h1>';
     $layoutLead = splitContentLayoutLead($version['summary'], $layout);
     if ($layoutLead !== '') {
