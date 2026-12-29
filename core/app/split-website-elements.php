@@ -305,8 +305,12 @@ function splitSaveWebsiteElements(array $elements, string $expected, string $act
         $previousTargets = array_column(array_merge(
             $previous['navigation'], $previous['footer_links'], $previous['home_cards'], $previous['archive_cards']
         ), 'target');
-        require_once __DIR__ . '/split-application-navigation.php';
-        $availableApplications = splitApplicationPublicTargets();
+        $availableApplications = [];
+        if (array_filter(array_merge($elements['navigation'], $elements['footer_links']),
+            static fn(array $entry): bool => str_starts_with($entry['target'], 'app:')) !== []) {
+            require_once __DIR__ . '/split-application-navigation.php';
+            $availableApplications = splitApplicationPublicTargets();
+        }
         foreach (array_merge(
             $elements['navigation'], $elements['footer_links'], $elements['home_cards'], $elements['archive_cards']
         ) as $entry) {
