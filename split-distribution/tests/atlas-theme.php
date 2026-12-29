@@ -458,7 +458,7 @@ try {
     $stories = atlasRequest($base . 'index.php?' . http_build_query([
         'ansicht' => 'beitraege', 'thema' => $buildingsTopic, 'q' => 'Testhaus', 'sort' => 'title', 'sprache' => 'de',
     ]));
-    atlasExpect(str_contains($stories, '<h1>Beiträge und Erzählungen</h1>')
+    atlasExpect(str_contains($stories, '<h1>Beiträge</h1>')
         && str_contains($stories, '25 veröffentlichte Beiträge') && str_contains($stories, 'atlas-stories-feature')
         && substr_count($stories, '<article') === 7 && str_contains($stories, 'Veröffentlicht: 01.01.2024')
         && str_contains($stories, 'aria-current="true"') && str_contains($stories, 'q=Testhaus')
@@ -585,6 +585,51 @@ try {
         atlasExpect(str_contains($neutral, 'design-' . $neutralTheme) && !str_contains($neutral, $loreNav)
             && str_contains($neutral, 'href="index.php?ansicht=orte'), 'Theme must keep the actual published places link, but not hidden lore: ' . $neutralTheme);
     }
+    // Neutral terminology and exact site-owned wording across generic and atlas menus.
+    $fixtureLabel = ['navigation'=>[['href'=>'index.php?seite=fundorte','label'=>'Not a route'],
+        ['href'=>'index.php?ansicht=orte&darstellung=karte','label'=>'Filtered map'],
+        ['href'=>'index.php?ansicht=orte','label'=>'Fundorte']],
+        'footer_links'=>[['href'=>'index.php?ansicht=orte','label'=>'Footer alternate']]];
+    atlasExpect(splitWebsiteOverviewLabel('orte',elements:$fixtureLabel)==='Fundorte'
+        && splitWebsiteOverviewLabel('beitraege',elements:$fixtureLabel)==='Beiträge','Exact route label or neutral post default incorrect.');
+    $historicalStory=array_replace($miniPage('post','historical-story'),['public_fields'=>[['field_key'=>'inhaltsart','value'=>'Historischer Beitrag']]]);
+    $plainPost=$miniPage('post','technical-mineral-note');
+    $hiddenHistorical=array_replace($historicalStory,['public_unlisted'=>true]);
+    atlasExpect(splitAtlasStoryContext([$historicalStory]) && !splitAtlasStoryContext([$plainPost])
+        && !splitAtlasStoryContext([$historicalStory,$plainPost]) && !splitAtlasStoryContext([$hiddenHistorical])
+        && splitAtlasStoryContext([$plainPost],'Historische Geschichten'), 'Story context must derive from listed classification or explicit owner wording.');
+    $labelElements=$elements;
+    $labelElements['navigation'][0]['label']='Fundorte';
+    $labelElements['navigation'][]=['label'=>'Geschichten & Quellen','target'=>'route:posts'];
+    atlasJson($config.'/website-elements.json',$labelElements);
+    foreach(['klar','zahlenforum','heimatatlas'] as $labelTheme){
+        atlasJson($config.'/theme-selection.json',['schema_version'=>3,'site_id'=>'atlas-test','theme_id'=>$labelTheme]);
+        $body=atlasRequest($base.'index.php');
+        atlasExpect(str_contains($body,'>Fundorte</a>')&&str_contains($body,'>Geschichten &amp; Quellen</a>'),'Owner route wording lost in '.$labelTheme);
+        if($labelTheme==='heimatatlas'){
+            $storiesPage=atlasRequest($base.'index.php?ansicht=beitraege');
+            atlasExpect(str_contains($storiesPage,'Geschichten aus der Region')&&str_contains($storiesPage,'Historische Beiträge, Familiengeschichten'),'Explicit historical owner wording lost in atlas editorial copy.');
+        }
+        if($labelTheme!=='heimatatlas'){
+            atlasExpect(preg_match('~<nav class="atlas-overviews"[^>]*>.*?>Fundorte</a>.*?</nav>~s',$body)===1
+                && preg_match('~<nav class="atlas-overviews"[^>]*>.*?>Geschichten &amp; Quellen</a>.*?</nav>~s',$body)===1,'Generic quicklinks ignored owner navigation labels.');
+        }
+    }
+    $neutralElements=$elements;$neutralElements['enabled']=false;
+    atlasJson($config.'/website-elements.json',$neutralElements);
+    foreach(['klar','heimatatlas'] as $labelTheme){
+        atlasJson($config.'/theme-selection.json',['schema_version'=>3,'site_id'=>'atlas-test','theme_id'=>$labelTheme]);
+        $body=atlasRequest($base.'index.php');
+        atlasExpect(preg_match('~href="index\.php\?ansicht=beitraege(?:&amp;[^"]*)?"[^>]*>Beiträge</a>~',$body)===1,
+            'Neutral site posts called Geschichten in '.$labelTheme);
+        if($labelTheme==='heimatatlas'){
+            $postsPage=atlasRequest($base.'index.php?ansicht=beitraege');
+            atlasExpect(str_contains($postsPage,'<h1>Beiträge</h1>')&&str_contains($postsPage,'Veröffentlichte Beiträge zu den Themen dieser Website')
+                && !str_contains($postsPage,'Geschichten aus der Region')&&!str_contains($postsPage,'Historische Geschichten'),'Neutral atlas wrongly labels technical posts as historical stories.');
+        }
+    }
+    atlasJson($config.'/theme-selection.json',['schema_version'=>3,'site_id'=>'atlas-test','theme_id'=>'zahlenforum']);
+    atlasJson($config.'/website-elements.json',$elements);
     $elements['navigation'][] = ['label'=>'Bewusst angelegte Überlieferung','target'=>'route:legends'];
     atlasJson($config . '/website-elements.json', $elements);
     atlasExpect(str_contains(atlasRequest($base . 'index.php'), 'Bewusst angelegte Überlieferung'), 'Explicit navigation must remain available.');
