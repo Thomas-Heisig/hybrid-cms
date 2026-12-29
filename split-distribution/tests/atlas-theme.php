@@ -582,7 +582,8 @@ try {
     foreach (['klar','steinwerk','zahlenforum'] as $neutralTheme) {
         atlasJson($config . '/theme-selection.json', ['schema_version'=>3,'site_id'=>'atlas-test','theme_id'=>$neutralTheme]);
         $neutral = atlasRequest($base . 'index.php');
-        atlasExpect(str_contains($neutral, 'design-' . $neutralTheme) && !str_contains($neutral, $loreNav), 'Neutral theme advertises hidden lore: ' . $neutralTheme);
+        atlasExpect(str_contains($neutral, 'design-' . $neutralTheme) && !str_contains($neutral, $loreNav)
+            && str_contains($neutral, 'href="index.php?ansicht=orte'), 'Theme must keep the actual published places link, but not hidden lore: ' . $neutralTheme);
     }
     $elements['navigation'][] = ['label'=>'Bewusst angelegte Überlieferung','target'=>'route:legends'];
     atlasJson($config . '/website-elements.json', $elements);
