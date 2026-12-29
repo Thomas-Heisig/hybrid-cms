@@ -185,9 +185,10 @@ function nsDependencies(PDO $db,string $site,array $p,array $public):array{
   foreach($i['media'] as $u){
    nsAssert(is_array($u)&&nsKeys($u,['usage_id','media_id','block_id','usage_role','sort_order','created_at','file_id','checksum'])&&nsId($u['usage_id'])&&nsId($u['media_id'])&&nsDigest($u['file_id'])&&nsDigest($u['checksum'])&&($u['block_id']===null||is_string($u['block_id'])&&strlen($u['block_id'])<=200)&&is_string($u['usage_role'])&&preg_match('/\A[a-zA-Z][a-zA-Z0-9_-]{0,63}\z/D',$u['usage_role'])===1&&is_int($u['sort_order'])&&abs($u['sort_order'])<=100000&&is_string($u['created_at']),'Ungültiger Medienbezug.');
    $collision=nsOne($db,'SELECT version_id,content_id FROM content_media_usages WHERE site_id=? AND usage_id=?',[$site,$u['usage_id']]);if($collision!==null&&($collision['version_id']!==$v['version_id']||$collision['content_id']!==$id))$conflicts[]='Medienzuordnung kollidiert '.$id;
-   $f=nsOne($db,"SELECT a.storage_key AS asset_storage_key,a.rights_status,a.title,a.alt_text,a.creator,a.license,f.storage_key,f.checksum FROM media_assets a JOIN media_files f ON f.site_id=a.site_id AND f.media_id=a.media_id WHERE a.site_id=? AND a.media_id=? AND f.file_id=? AND a.deleted=0 AND a.status='active' AND a.rights_status='approved'",[$site,$u['media_id'],$u['file_id']]);
+   $f=nsOne($db,"SELECT a.rights_status,a.title,a.alt_text,a.creator,a.license,f.storage_key,f.checksum FROM media_assets a JOIN media_files f ON f.site_id=a.site_id AND f.media_id=a.media_id WHERE a.site_id=? AND a.media_id=? AND f.file_id=? AND a.deleted=0 AND a.status='active' AND a.rights_status='approved'",[$site,$u['media_id'],$u['file_id']]);
    if($f===null||$f['checksum']!==$u['checksum']){$conflicts[]='Medium fehlt oder Rechte nicht freigegeben '.$id;continue;}
-   $review=$f;$review['storage_key']=$f['asset_storage_key'];
+   // The native public media gate receives the file storage key, not the asset's opaque identifier.
+   $review=$f;
    try{$path=splitMediaFilePath(splitRuntimeRoot(),$f['storage_key']);$ok=splitMediaReviewAllowsPublic($site,$u['media_id'],$review)&&is_file($path)&&hash_file('sha256',$path)===$u['checksum'];}catch(Throwable){$ok=false;}
    if(!$ok)$conflicts[]='Medienrechte/Datei nicht bestätigt '.$id;
   }
