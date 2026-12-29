@@ -8,6 +8,9 @@
   const reset = panel.querySelector('[data-reader-reset]');
   const status = panel.querySelector('[data-reader-status]');
   if (!fields.size || !fields.contrast || !reset || !status) return;
+  let messages = {};
+  try { const raw=panel.dataset.readerMessages; if(raw && raw.length <= 4096) messages=JSON.parse(raw)||{}; } catch {}
+  const t=(key,fallback)=>typeof messages[key]==='string' && messages[key].length<=512 ? messages[key] : fallback;
   const key = 'hybrid-cms-reader-v1:' + panel.dataset.readerSite;
   const defaults = {size:values.size.includes(panel.dataset.readerDefaultSize)?panel.dataset.readerDefaultSize:'100',contrast:values.contrast.includes(panel.dataset.readerDefaultContrast)?panel.dataset.readerDefaultContrast:'normal',spacing:'normal',width:'normal',motion:'normal',links:'normal'};
   const normalize = raw => Object.fromEntries(Object.entries(values).map(([name,list])=>[name,list.includes(raw?.[name])?raw[name]:defaults[name]]));
@@ -33,7 +36,7 @@
   let current=read();
   const update=value=>{
     current=normalize(value); apply(current);
-    status.textContent=persist(current)?'Lesedarstellung angepasst.':'Lesedarstellung für diese Seite angepasst; der Browser speichert sie nicht.';
+    status.textContent=persist(current)?t('adjusted','Lesedarstellung angepasst.'):t('temporary','Lesedarstellung für diese Seite angepasst; der Browser speichert sie nicht.');
   };
   for (const [name,field] of Object.entries(fields)) field?.addEventListener('change',()=>update({...current,[name]:field.value}));
   reset.addEventListener('click',()=>update({...defaults}));
@@ -66,7 +69,7 @@
   const showSpeech=()=>{speech.hidden=!getVoice();};
   showSpeech();speechSynthesis.addEventListener?.('voiceschanged',showSpeech);
   let generation=0,active=false,paused=false;
-  const controls=()=>{play.disabled=active;pause.disabled=!active;stop.disabled=!active;pause.textContent=paused?'Fortsetzen':'Pause';};
+  const controls=()=>{play.disabled=active;pause.disabled=!active;stop.disabled=!active;pause.textContent=paused?t('resume','Fortsetzen'):t('pause','Pause');};
   const finish=message=>{generation++;active=false;paused=false;controls();if(message)status.textContent=message;};
   const cancel=message=>{finish(message);speechSynthesis.cancel();};
   play.addEventListener('click',()=>{
@@ -75,23 +78,23 @@
     const nodes=Array.from(target.querySelectorAll('h1,h2,h3,h4,h5,h6,p,li,figcaption,blockquote'));
     const text=nodes.filter(n=>!n.closest('nav,form,button,[hidden],[aria-hidden="true"]')&&!n.querySelector('h1,h2,h3,h4,h5,h6,p,li,figcaption,blockquote')&&n.getClientRects().length)
       .map(n=>n.innerText.trim()).filter(Boolean).join('\n').slice(0,80000);
-    if(!text){status.textContent='Auf dieser Seite ist kein vorlesbarer Text verfügbar.';return;}
+    if(!text){status.textContent=t('no_text','Auf dieser Seite ist kein vorlesbarer Text verfügbar.');return;}
     const pieces=text.match(/.{1,450}(?:\s|$)|.{1,450}/gsu)||[];
     if(active)cancel();else finish();active=true;controls();const own=generation;let i=0;
     const next=()=>{
       if(own!==generation)return;
-      if(i>=pieces.length){finish('Vorlesen beendet.');return;}
+      if(i>=pieces.length){finish(t('finished','Vorlesen beendet.'));return;}
       const utterance=new SpeechSynthesisUtterance(pieces[i++]);utterance.voice=voice;utterance.lang=voice.lang;
-      utterance.onend=next;utterance.onerror=()=>{if(own===generation)finish('Vorlesen konnte nicht fortgesetzt werden.');};
+      utterance.onend=next;utterance.onerror=()=>{if(own===generation)finish(t('error','Vorlesen konnte nicht fortgesetzt werden.'));};
       speechSynthesis.speak(utterance);
     };
-    status.textContent='Vorlesen gestartet.';next();
+    status.textContent=t('started','Vorlesen gestartet.');next();
   });
   pause.addEventListener('click',()=>{
     if(!active)return;
     if(paused){speechSynthesis.resume();paused=false;}else{speechSynthesis.pause();paused=true;}
-    controls();status.textContent=paused?'Vorlesen pausiert.':'Vorlesen fortgesetzt.';
+    controls();status.textContent=paused?t('paused','Vorlesen pausiert.'):t('continued','Vorlesen fortgesetzt.');
   });
-  stop.addEventListener('click',()=>cancel('Vorlesen beendet.'));
+  stop.addEventListener('click',()=>cancel(t('finished','Vorlesen beendet.')));
   window.addEventListener('pagehide',()=>{if(active)cancel();});
 })();

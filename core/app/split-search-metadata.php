@@ -95,17 +95,9 @@ function splitSeoLandingUrl(string $base, ?string $view, array $site, ?string $l
 function splitSeoLandingMetadata(string $base, array $site, ?string $view, ?string $language, ?string $introduction = null): array
 {
     $name = $site['site_name'];
-    $labels = [
-        'orte' => ['Orte', 'Orte und Bauwerke entdecken'],
-        'chronik' => ['Chronik', 'Datierte Ereignisse in zeitlicher Folge'],
-        'themen' => ['Themen', 'Themen und zugehörige Inhalte entdecken'],
-        'beitraege' => ['Geschichten', 'Veröffentlichte Beiträge und Geschichten'],
-        'sagen' => ['Sagen und Märchen', 'Sagen, Märchen und Überlieferungen'],
-        'personen' => ['Personenverzeichnis', 'Belegte Personen und ihre Verbindungen entdecken'],
-        'quellen' => ['Quellen', 'Quellen und Nachweise zu veröffentlichten Inhalten'],
-        'sammlungen' => ['Sammlungen', 'Thematisch zusammengestellte Inhalte'],
-        'alle' => ['Alle Inhalte', 'Übersicht der veröffentlichten Inhalte'],
-    ];
+    require_once __DIR__ . '/split-localization.php';
+    $labels = ['orte'=>'places','chronik'=>'chronology','themen'=>'topics','beitraege'=>'stories',
+        'sagen'=>'legends','personen'=>'people','quellen'=>'sources','sammlungen'=>'collections','alle'=>'all'];
     $description = $site['site_description'] ?? $introduction ?? '';
     if (!is_string($description) || !mb_check_encoding($description, 'UTF-8')) {
         $description = '';
@@ -113,9 +105,8 @@ function splitSeoLandingMetadata(string $base, array $site, ?string $view, ?stri
     $description = mb_strimwidth(trim(strip_tags($description)), 0, 320, '…', 'UTF-8');
     $title = $name;
     if ($view !== null) {
-        [$label, $description] = $labels[$view];
-        $title = $label . ' · ' . $name;
-        $description .= ' auf ' . $name . '.';
+        $title = splitLocaleViewLabel($view) . ' · ' . $name;
+        $description = splitLocaleText('seo.site',['description'=>splitLocaleText('seo.' . $labels[$view]),'site'=>$name]);
     }
     $url = splitSeoLandingUrl($base, $view, $site, $language);
     $structured = [

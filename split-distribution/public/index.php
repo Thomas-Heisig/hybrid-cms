@@ -26,6 +26,8 @@ require_once dirname(__DIR__) . '/core/app/split-page-metrics.php';
 
 try {
     $site = splitSiteInstance();
+    $localization = splitLocalizationPolicy($site);
+    splitLocaleInitialize($site,$localization);
     $plugins = splitActivePlugins();
     $script = $_SERVER['SCRIPT_NAME'] ?? '';
     $mount = is_string($script) && preg_match('~\A/(?:[A-Za-z0-9_.-]+/)*index\.php\z~D', $script) === 1
@@ -52,8 +54,8 @@ try {
         }
         http_response_code(404);
         splitSecurityHeaders();
-        splitHtmlStart($site, 'Seite nicht gefunden');
-        echo '<h1>Seite nicht gefunden</h1><p>Diese Adresse ist nicht verfügbar.</p>';
+        splitHtmlStart($site, splitLocaleText('error.not_found'));
+        echo '<h1>' . splitL('error.not_found') . '</h1><p>' . splitL('error.not_found_help') . '</p>';
         splitHtmlEnd();
         exit;
     }
@@ -62,8 +64,8 @@ try {
         || preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/D', $slug) !== 1)) {
         http_response_code(400);
         splitSecurityHeaders();
-        splitHtmlStart($site, 'Ungültige Adresse');
-        echo '<h1>Ungültige Adresse</h1><p>Bitte prüfen Sie den Seitenlink.</p>';
+        splitHtmlStart($site, splitLocaleText('error.address'));
+        echo '<h1>' . splitL('error.address') . '</h1><p>' . splitL('error.address_help') . '</p>';
         splitHtmlEnd();
         exit;
     }
@@ -71,8 +73,8 @@ try {
     if ($view !== null && (!is_string($view) || !array_key_exists($view, splitPublicOverviewTypes()) || $slug !== null)) {
         http_response_code(400);
         splitSecurityHeaders();
-        splitHtmlStart($site, 'Ungültige Ansicht');
-        echo '<h1>Ungültige Ansicht</h1>';
+        splitHtmlStart($site, splitLocaleText('error.view'));
+        echo '<h1>' . splitL('error.view') . '</h1>';
         splitHtmlEnd();
         exit;
     }
@@ -82,8 +84,8 @@ try {
     if (!is_string($language) || ($language !== '' && preg_match('/\A[a-z]{2}(?:-[A-Z]{2})?\z/D', $language) !== 1)) {
         http_response_code(400);
         splitSecurityHeaders();
-        splitHtmlStart($site, 'Ungültige Sprache');
-        echo '<h1>Ungültige Sprache</h1><p>Bitte einen Sprachcode wie de oder de-DE angeben.</p>';
+        splitHtmlStart($site, splitLocaleText('error.language'));
+        echo '<h1>' . splitL('error.language') . '</h1><p>' . splitL('error.language_help') . '</p>';
         splitHtmlEnd();
         exit;
     }
@@ -94,15 +96,14 @@ try {
     $themeSettings = $themeId === null ? null : splitThemeEffectiveSettings($themeId);
     $languageSettings = $themeSettings;
     $pages = splitPublishedPages(language: $language);
-    if ($languageSettings !== null && !$explicitLanguage && $slug === null
-        && ($languageSettings['language_default'] ?? 'browser') !== 'all') {
-        header('Vary: Accept-Language', false);
-        $language = splitAtlasPreferredLanguage(
-            $pages,
-            $site['language'],
-            ($languageSettings['language_default'] ?? 'browser') === 'browser'
-                ? (string) ($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '') : ''
-        );
+    $mode = splitLocaleMode($localization,$languageSettings);
+    if (!$explicitLanguage && $slug === null && $mode !== 'all') {
+        // Explicit addresses, including an explicit empty filter, always take precedence.
+        if ($mode === 'browser' || $localization['content_mode'] === 'inherit') header('Vary: Accept-Language', false);
+        $language = splitLocalePreferred(array_column($pages,'language'),$localization['default_locale'],
+            $mode === 'browser' ? (string) ($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '') : '',
+            $localization['enabled_locales'], $localization['content_mode'] === 'inherit' && $localization['enabled_locales'] === []
+                && $localization['default_locale'] === $site['language']);
         if ($language !== null) {
             $pages = array_values(array_filter($pages, static fn(array $item): bool => $item['language'] === $language));
         }
@@ -129,6 +130,7 @@ try {
             http_response_code(404);
         }
     }
+    splitLocaleInitialize($site,$localization,is_array($page) ? $page['language'] : $language,$language,$explicitLanguage);
     $unlisted = is_array($page) && !empty($page['public_unlisted']);
     $translations = [];
     $translationPages = [];
@@ -162,11 +164,7 @@ try {
     }
     splitHtmlStart(
         $site,
-        is_array($page) ? $page['title'] : match ($view) {
-            'beitraege' => 'Geschichten', 'sagen' => 'Sagen und Märchen', 'chronik' => 'Zeitreise', 'orte' => 'Orte', 'themen' => 'Themen',
-            'personen' => 'Personenverzeichnis', 'quellen' => 'Quellen', 'sammlungen' => 'Sammlungen', 'alle' => 'Alle Inhalte',
-            default => 'Startseite',
-        },
+        is_array($page) ? $page['title'] : splitLocaleViewLabel($view ?? '', true),
         description: is_array($page) && is_string($page['summary']) ? $page['summary']
             : ($seoMetadata['description'] ?? null),
         seoMetadata: $seoMetadata,
@@ -177,9 +175,10 @@ try {
         ? ($explicitLanguage ? '&amp;sprache=' : '')
         : '&amp;sprache=' . rawurlencode($language);
     if ($themeId !== 'heimatatlas') {
-    echo '<nav class="atlas-overviews" aria-label="Inhaltsübersichten">';
-    $overviewLabels = ['beitraege' => 'Geschichten', 'sagen' => 'Sagen und Märchen', 'chronik' => 'Chronik', 'orte' => 'Orte',
-        'themen' => 'Themen', 'personen' => 'Personen', 'quellen' => 'Quellen', 'sammlungen' => 'Sammlungen', 'alle' => 'Alle Inhalte'];
+    echo '<nav class="atlas-overviews" aria-label="' . splitL('nav.overviews') . '">';
+    $overviewLabels = [];
+    foreach (['beitraege','sagen','chronik','orte','themen','personen','quellen','sammlungen','alle'] as $overview)
+        $overviewLabels[$overview] = $overview === 'personen' ? splitLocaleText('view.people') : splitLocaleViewLabel($overview);
     foreach ($overviewLabels as $overview => $label) {
         if ($overview !== 'beitraege') {
             echo ' · ';
@@ -188,28 +187,33 @@ try {
             . ($view === $overview ? ' aria-current="page"' : '') . '>' . h($label) . '</a>';
     }
     if (splitPublicCalculatorAvailable()) {
-        echo ' · <a href="calculator.php">Rechner und Tabellen</a>';
+        echo ' · <a href="calculator.php">' . splitL('nav.calculators') . '</a>';
     }
     echo '</nav>';
     if ($view !== null) {
         $editorQuery = ['typ' => splitPublicOverviewTypes()[$view], 'sprache' => $language ?? ''];
         echo '<p><a href="admin-content.php?' . h(http_build_query($editorQuery, '', '&', PHP_QUERY_RFC3986))
-            . '">Diese Übersicht in der Redaktion verwalten</a> '
-            . '(Anmeldung erforderlich; nach der Anmeldung den Link erneut öffnen).</p>';
+            . '">' . splitL('nav.manage_overview') . '</a> ' . splitL('nav.login_notice') . '</p>';
     }
     }
     if ($slug === null && ($languageSettings === null || ($languageSettings['language_selector'] ?? 'off') === 'on')) {
+        // Preserve the established free-entry filter/empty value, and add safe
+        // published suggestions without loading other content bodies or media.
+        $localeOptions = splitLocaleAvailable(array_keys(splitPublishedLocaleCounts(splitContentDatabase(),$site['site_id'],gmdate('Y-m-d\TH:i:s\Z'))),$localization['enabled_locales']);
         echo '<form class="atlas-language-filter" method="get" action="index.php">'
             . ($view === null ? '' : '<input type="hidden" name="ansicht" value="' . h($view) . '">')
-            . '<label for="content-language">Inhaltssprache (z. B. de oder de-DE)</label> '
+            . '<label for="content-language">' . splitL('language.filter') . '</label> '
             . '<input id="content-language" name="sprache" value="' . h($language ?? '') . '" '
-            . 'pattern="[a-z]{2}(-[A-Z]{2})?" maxlength="5"> <button>Filtern</button></form>';
+            . 'pattern="[a-z]{2}(-[A-Z]{2})?" maxlength="5" list="content-languages"><datalist id="content-languages">';
+        foreach ($localeOptions as $locale) echo '<option value="' . h($locale) . '">' . h(splitLocaleLabel($locale)) . '</option>';
+        echo '</datalist> <button>' . splitL('language.apply') . '</button> '
+            . '<a href="index.php?' . ($view === null ? '' : 'ansicht=' . h($view) . '&amp;') . 'sprache=">' . splitL('language.all') . '</a></form>';
     }
     // Each overview already provides its own hero; never add a second decorative banner.
     $breadcrumb = $themeId === 'heimatatlas' && $view !== null && !$invalidAtlasOverview
         ? splitAtlasOverviewBreadcrumb($view, $languageQuery) : '';
     if ($invalidAtlasOverview) {
-        echo '<h1>Ungültige Übersicht</h1><p>Bitte Suchbegriff und Filter prüfen.</p>';
+        echo '<h1>' . splitL('error.overview') . '</h1><p>' . splitL('error.overview_help') . '</p>';
     } elseif ($view === 'personen') {
         splitRenderPersonDirectory($pages, $language);
     } elseif ($themeId === 'heimatatlas' && $view === 'orte') {
@@ -221,15 +225,14 @@ try {
     } elseif ($themeId === 'heimatatlas' && $view !== null) {
         splitRenderAtlasOverview($view, $pages, $language);
     } elseif (in_array($view, ['orte', 'themen', 'quellen', 'sammlungen'], true)) {
-        echo '<h1>' . h(['orte' => 'Orte', 'themen' => 'Themen entdecken', 'quellen' => 'Quellen',
-            'sammlungen' => 'Sammlungen'][$view]) . '</h1>';
+        echo '<h1>' . ($view === 'themen' ? splitL('view.topics_discover') : h(splitLocaleViewLabel($view))) . '</h1>';
         $role = splitPublicOverviewTypes()[$view];
         splitRenderTypeListing(array_values(array_filter($pages, static fn(array $item): bool => $item['role_key'] === $role)));
     } elseif ($view === 'alle') {
-        echo '<h1>Alle Inhalte</h1>';
+        echo '<h1>' . splitL('view.all') . '</h1>';
         splitRenderTypeListing($pages);
     } elseif (in_array($view, ['beitraege', 'sagen'], true)) {
-        echo '<h1>' . ($view === 'sagen' ? 'Sagen und Märchen' : 'Geschichten') . '</h1>';
+        echo '<h1>' . h(splitLocaleViewLabel($view)) . '</h1>';
         splitRenderTypeListing(array_values(array_filter($pages, static fn(array $item): bool => $item['role_key'] === 'post'
             && splitAtlasIsLore($item, $pages) === ($view === 'sagen'))));
     } elseif ($view === 'chronik') {
@@ -237,7 +240,7 @@ try {
         $early = ($_GET['vorgeschichte'] ?? '') === '1';
         $events = splitChronologyScope($events, $early);
         usort($events, static fn(array $a, array $b): int => splitAtlasEventDateCompare($a, $b, ($_GET['sort'] ?? 'chronology_desc') !== 'chronology'));
-        echo '<h1>Chronik</h1>';
+        echo '<h1>' . splitL('view.chronology') . '</h1>';
         splitRenderChronologyScope($language, ['sort' => $_GET['sort'] ?? 'chronology_desc'], $early);
         splitRenderTypeListing($events, true);
     } elseif (is_array($page)) {
@@ -274,8 +277,8 @@ try {
                 . (\HybridCms\Chronology\isApproximateDate($page['event_date']) ? ' · Ungefähre Datierung' : '') . '</p>';
         }
         if ($translations !== []) {
-            echo '<nav aria-label="Weitere Sprachen" lang="' . h($site['language']) . '" dir="auto">'
-                . '<p>Weitere Sprachen:</p><ul>';
+            echo '<nav aria-label="' . splitL('language.other') . '" lang="' . h(splitLocaleRequest()['ui']) . '" dir="auto">'
+                . '<p>' . splitL('language.other_label') . '</p><ul>';
             foreach ($translations as $translation) {
                 echo '<li><a href="index.php?seite=' . rawurlencode($translation['slug']) . '&amp;sprache='
                     . rawurlencode($translation['language']) . '" hreflang="' . h($translation['language'])
@@ -420,7 +423,7 @@ try {
         }
         echo '</article>';
     } elseif (is_string($slug)) {
-        echo '<h1>Seite nicht gefunden</h1><p>Diese Seite ist nicht veröffentlicht.</p>';
+        echo '<h1>' . splitL('error.not_found') . '</h1><p>' . splitL('error.unpublished') . '</p>';
         echo '<p><a href="index.php">Zur Startseite</a></p>';
     } elseif ($themeId === 'heimatatlas') {
         splitRenderAtlasHome($site, $pages, $languageQuery);
@@ -458,7 +461,7 @@ try {
         }
     } elseif ($pages === []) {
         echo '<h1>' . h($site['site_name']) . '</h1>'
-            . '<p>Es gibt noch keine veröffentlichten Inhalte.</p>';
+            . '<p>' . splitL('content.none') . '</p>';
     } else {
         echo '<h1>' . h($site['site_name']) . '</h1><ul class="content-list">';
         foreach ($pages as $item) {
@@ -504,41 +507,7 @@ try {
 
 function splitAtlasPreferredLanguage(array $pages, string $siteLanguage, string $acceptLanguage): ?string
 {
-    $available = array_values(array_unique(array_column($pages, 'language')));
-    $preferences = [];
-    foreach (explode(',', substr($acceptLanguage, 0, 2048)) as $order => $range) {
-        if (preg_match('/\A\s*([a-z]{2})(?:-([a-z]{2}))?(?:-[a-z0-9]{1,8})*'
-            . '(?:\s*;\s*q=(0(?:\.\d{0,3})?|1(?:\.0{0,3})?))?\s*\z/iD', $range, $match) !== 1) {
-            continue;
-        }
-        $quality = isset($match[3]) ? (float) $match[3] : 1.0;
-        if ($quality > 0) {
-            $preferences[] = ['language' => strtolower($match[1])
-                . (isset($match[2]) && $match[2] !== '' ? '-' . strtoupper($match[2]) : ''),
-                'quality' => $quality, 'order' => $order];
-        }
-    }
-    usort($preferences, static fn(array $a, array $b): int =>
-        ($b['quality'] <=> $a['quality']) ?: ($a['order'] <=> $b['order']));
-    foreach ($preferences as $preference) {
-        $candidate = $preference['language'];
-        if (in_array($candidate, $available, true)) {
-            return $candidate;
-        }
-        $base = substr($candidate, 0, 2);
-        if (in_array($base, $available, true)) {
-            return $base;
-        }
-        if (substr($siteLanguage, 0, 2) === $base && in_array($siteLanguage, $available, true)) {
-            return $siteLanguage;
-        }
-        foreach ($available as $publishedLanguage) {
-            if (substr($publishedLanguage, 0, 2) === $base) {
-                return $publishedLanguage;
-            }
-        }
-    }
-    return in_array($siteLanguage, $available, true) ? $siteLanguage : null;
+    return splitLocalePreferred(array_column($pages,'language'),$siteLanguage,$acceptLanguage,legacy:true);
 }
 
 function splitAtlasHomeHref(string $languageQuery): string
@@ -783,7 +752,7 @@ function splitRenderAtlasOverview(string $view, array $pages, ?string $language)
             echo '<p class="atlas-entry-meta">' . h(splitAtlasEditorialLabel($item, $pages)) . '</p>';
         }
         if ($view === 'chronik') {
-            echo '<p class="atlas-entry-meta">' . h($item['event_date'] === '' ? 'Ohne Ereignisdatum' : $item['event_date']) . '</p>';
+            echo '<p class="atlas-entry-meta">' . h($item['event_date'] === '' ? splitLocaleText('content.no_date') : $item['event_date']) . '</p>';
         }
         if ($stories && is_string($item['published_at'])
             && preg_match('/\A([0-9]{4})-([0-9]{2})-([0-9]{2})T/', $item['published_at'], $date) === 1
@@ -1300,14 +1269,14 @@ function splitRenderAtlasConfiguredCards(array $cards, string $languageQuery = '
 function splitRenderTypeListing(array $items, bool $showDate = false): void
 {
     if ($items === []) {
-        echo '<p>Keine veröffentlichten Inhalte vorhanden.</p>';
+        echo '<p>' . splitL('content.empty') . '</p>';
         return;
     }
     echo '<ul class="content-list">';
     foreach ($items as $item) {
-        echo '<li><article>';
+        echo '<li><article lang="' . h($item['language']) . '" dir="auto">';
         if ($showDate) {
-            echo '<p>' . h($item['event_date'] === '' ? 'Ohne Ereignisdatum' : $item['event_date']) . '</p>';
+            echo '<p>' . h($item['event_date'] === '' ? splitLocaleText('content.no_date') : $item['event_date']) . '</p>';
         }
         echo '<h2><a href="index.php?seite=' . rawurlencode($item['slug']) . '">' . h($item['title']) . '</a></h2>';
         if (is_string($item['summary']) && $item['summary'] !== '') {

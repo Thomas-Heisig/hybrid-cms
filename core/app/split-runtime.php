@@ -6,6 +6,7 @@ require_once __DIR__ . '/split-themes.php';
 require_once __DIR__ . '/split-media-metadata.php';
 require_once __DIR__ . '/split-content-types.php';
 require_once __DIR__ . '/split-content-layout.php';
+require_once __DIR__ . '/split-localization.php';
 
 const SPLIT_PUBLIC_MEDIA_LIMIT = 20971520;
 const SPLIT_PUBLIC_AV_LIMIT = 104857600;
@@ -835,6 +836,11 @@ function splitHtmlStart(
         splitAdminHtmlStart($site, $title, $user);
         return;
     }
+    if (!splitLocaleRequest()['initialized']) {
+        $filter = splitLocaleFilterQuery();
+        $language = ($filter['sprache'] ?? '') === '' ? null : $filter['sprache'];
+        splitLocaleInitialize($site,splitLocalizationPolicy($site),$language,$language,$filter !== []);
+    }
     $preview = splitThemePreview();
     $theme = $preview['id'] ?? splitThemeSelection();
     require_once __DIR__ . DIRECTORY_SEPARATOR . 'split-website-elements.php';
@@ -842,8 +848,8 @@ function splitHtmlStart(
     $brand = splitWebsiteBranding();
     $site['site_name'] = splitWebsiteDisplayName($site['site_name']);
     $claim = $brand['enabled'] && $brand['claim'] !== '' ? '<small class="website-brand-claim">' . h($brand['claim']) . '</small>' : '';
-    $navigation = '<a href="index.php">Startseite</a><a href="suche.php">Suche</a>'
-        . '<a href="admin.php">Redaktion</a>';
+    $navigation = '<a href="' . h(splitLocaleListingHref()) . '">' . splitL('nav.home') . '</a><a href="suche.php">' . splitL('nav.search') . '</a>'
+        . '<a href="admin.php">' . splitL('nav.editor') . '</a>';
     $atlasSearch = false;
     if ($elements !== null) {
         if ($theme === 'heimatatlas') {
@@ -884,32 +890,31 @@ function splitHtmlStart(
     if ($theme === 'heimatatlas') {
         if ($elements === null || $elements['navigation'] === []) {
             $navigation = '';
-            foreach (['orte' => 'Orte', 'chronik' => 'Zeitreise',
-                'themen' => 'Themen', 'beitraege' => 'Geschichten'] as $view => $label) {
-                $navigation .= '<a href="index.php?ansicht=' . $view . '"'
-                    . (($_GET['ansicht'] ?? null) === $view ? ' aria-current="page"' : '') . '>' . $label . '</a>';
+            foreach (['orte','chronik','themen','beitraege'] as $view) {
+                $navigation .= '<a href="' . h(splitLocaleListingHref($view)) . '"'
+                    . (($_GET['ansicht'] ?? null) === $view ? ' aria-current="page"' : '') . '>' . h(splitLocaleViewLabel($view,true)) . '</a>';
             }
-            $navigation .= '<a href="bilderbibliothek.php">Quellen &amp; Medien</a>';
+            $navigation .= '<a href="bilderbibliothek.php">' . splitL('nav.sources_media') . '</a>';
             $atlasSearch = true;
         }
     }
-    $navigationHtml = '<nav class="public-nav" aria-label="Hauptmenü">' . $navigation . '</nav>';
+    $navigationHtml = '<nav class="public-nav" aria-label="' . splitL('nav.main') . '">' . $navigation . '</nav>';
     $headerActions = '';
     if ($theme !== null) {
         $mobileNavigation = $elements !== null && $elements['navigation'] !== []
             ? splitWebsiteNavigationHtml($elements['navigation'], $atlasSearch, 'mobile') : $navigation;
         // Separate native mobile disclosure avoids inaccessible CSS-only hidden navigation.
         $navigationHtml = '<div class="atlas-desktop-menu">' . $navigationHtml . '</div>';
-        $headerActions = '<details class="atlas-mobile-menu"><summary>Menü</summary><nav aria-label="Hauptmenü">'
+        $headerActions = '<details class="atlas-mobile-menu"><summary>' . splitL('nav.menu') . '</summary><nav aria-label="' . splitL('nav.main') . '">'
              . $mobileNavigation . '</nav></details>';
         if ($atlasSearch) {
-            $headerActions .= '<details class="atlas-search-disclosure"><summary aria-label="Suche öffnen">'
+            $headerActions .= '<details class="atlas-search-disclosure"><summary aria-label="' . splitL('nav.search_open') . '">'
                 . '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>'
-                . '<span class="atlas-sr-only">Suche</span></summary>'
+                . '<span class="atlas-sr-only">' . splitL('nav.search') . '</span></summary>'
                 . '<form class="atlas-header-search" action="suche.php" method="get" role="search">'
-                . '<label for="atlas-search-query" class="atlas-sr-only">Website durchsuchen</label>'
-                . '<input id="atlas-search-query" type="search" name="q" maxlength="128" placeholder="Website durchsuchen …">'
-                . '<button type="submit">Suchen</button></form></details>';
+                . '<label for="atlas-search-query" class="atlas-sr-only">' . splitL('nav.search_website') . '</label>'
+                . '<input id="atlas-search-query" type="search" name="q" maxlength="128" placeholder="' . splitL('nav.search_placeholder') . '">'
+                . '<button type="submit">' . splitL('nav.search_submit') . '</button></form></details>';
         }
     }
     // Dynamic theme.php already sends no-store; only cacheable static assets need versioning.
@@ -924,7 +929,10 @@ function splitHtmlStart(
     $readerSize = (string) ($options['reader_size_default'] ?? '100');
     $readerContrast = $options['reader_contrast_default'] ?? 'normal';
     $readerVisible = ($options['reader_controls'] ?? 'on') === 'on';
-    echo '<!doctype html><html lang="' . h($site['language']) . '"'
+    $readerMessages = [];
+    foreach (['adjusted','temporary','pause','resume','no_text','finished','error','started','paused','continued'] as $name)
+        $readerMessages[$name] = splitLocaleText('reader.' . $name);
+    echo '<!doctype html><html lang="' . h(splitLocaleRequest()['document']) . '"'
         . ($readerSize === '100' ? '' : ' data-reader-size="' . h($readerSize) . '"')
         . ($readerContrast === 'normal' ? '' : ' data-reader-contrast="' . h($readerContrast) . '"')
         . '><head><meta charset="utf-8">'
@@ -943,26 +951,27 @@ function splitHtmlStart(
         . '<link rel="stylesheet" href="' . h(splitPublicAssetHref('ux-interactions.css'))
         . '"><script src="' . h(splitPublicAssetHref('ux-interactions.js')) . '" defer></script>'
         . '</head><body class="' . h($bodyClass) . '">'
-        . '<a class="skip" href="#inhalt">Zum Inhalt springen</a>'
-        . '<header class="header"><a class="brand" href="index.php">' . $logo . ($claim === '' ? h($site['site_name']) : '<span>' . h($site['site_name']) . ' ' . $claim . '</span>') . '</a>'
+        . '<a class="skip" href="#inhalt">' . splitL('nav.skip') . '</a>'
+        . '<header class="header"><a class="brand" href="' . h(splitLocaleListingHref()) . '">' . $logo . ($claim === '' ? h($site['site_name']) : '<span>' . h($site['site_name']) . ' ' . $claim . '</span>') . '</a>'
         . $navigationHtml . '<div class="public-header-actions">' . $headerActions
         . '<details class="reader-preferences reader-preferences--header" data-reader-preferences data-reader-site="'
         . h($site['site_id']) . '" data-reader-default-size="' . h($readerSize)
         . '" data-reader-default-contrast="' . h($readerContrast)
-        . '" data-reader-visible="' . ($readerVisible ? 'on' : 'off') . '" hidden>'
-        . '<summary aria-label="Lesedarstellung" title="Lesedarstellung"><span class="reader-icon" aria-hidden="true">Aa</span>'
-        . '<span class="reader-label">Lesedarstellung</span></summary><div class="reader-fields">'
-        . '<label for="reader-size">Schriftgröße<select id="reader-size" name="reader_size">'
-        . '<option value="100">Standard (100 %)</option><option value="125">Größer (125 %)</option><option value="150">Sehr groß (150 %)</option><option value="200">Maximal (200 %)</option></select></label>'
-        . '<label for="reader-contrast">Kontrast<select id="reader-contrast" name="reader_contrast">'
-        . '<option value="normal">Designstandard</option><option value="high">Hoher Kontrast</option></select></label>'
-        . '<label for="reader-spacing">Textabstände<select id="reader-spacing" name="reader_spacing"><option value="normal">Designstandard</option><option value="wide">Lesefreundlich</option></select></label>'
-        . '<label for="reader-width">Lesebreite<select id="reader-width" name="reader_width"><option value="normal">Designstandard</option><option value="narrow">Schmale Textspalte</option></select></label>'
-        . '<label for="reader-motion">Bewegung<select id="reader-motion" name="reader_motion"><option value="normal">System / Design</option><option value="off">Bewegung reduzieren</option></select></label>'
-        . '<label for="reader-links">Links<select id="reader-links" name="reader_links"><option value="normal">Designstandard</option><option value="underline">Immer unterstreichen</option></select></label>'
-        . '<div data-reader-speech hidden><p>Vorlesen mit einer lokalen Browserstimme (wenn verfügbar).</p><button type="button" data-reader-read>Vorlesen</button> <button type="button" data-reader-pause disabled>Pause</button> <button type="button" data-reader-stop disabled>Stopp</button></div>'
-        . '<button type="button" data-reader-reset>Zurücksetzen</button>'
-        . '<p class="reader-note">Ihre Auswahl bleibt nur in diesem Browser gespeichert; die Website-Gestaltung wird nicht geändert.</p>'
+        . '" data-reader-visible="' . ($readerVisible ? 'on' : 'off') . '" data-reader-messages="'
+        . h(json_encode($readerMessages,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)) . '" hidden>'
+        . '<summary aria-label="' . splitL('reader.title') . '" title="' . splitL('reader.title') . '"><span class="reader-icon" aria-hidden="true">Aa</span>'
+        . '<span class="reader-label">' . splitL('reader.title') . '</span></summary><div class="reader-fields">'
+        . '<label for="reader-size">' . splitL('reader.size') . '<select id="reader-size" name="reader_size">'
+        . '<option value="100">' . splitL('reader.normal_size') . '</option><option value="125">' . splitL('reader.larger') . '</option><option value="150">' . splitL('reader.large') . '</option><option value="200">' . splitL('reader.max_size') . '</option></select></label>'
+        . '<label for="reader-contrast">' . splitL('reader.contrast') . '<select id="reader-contrast" name="reader_contrast">'
+        . '<option value="normal">' . splitL('reader.design') . '</option><option value="high">' . splitL('reader.high_contrast') . '</option></select></label>'
+        . '<label for="reader-spacing">' . splitL('reader.spacing') . '<select id="reader-spacing" name="reader_spacing"><option value="normal">' . splitL('reader.design') . '</option><option value="wide">' . splitL('reader.readable') . '</option></select></label>'
+        . '<label for="reader-width">' . splitL('reader.width') . '<select id="reader-width" name="reader_width"><option value="normal">' . splitL('reader.design') . '</option><option value="narrow">' . splitL('reader.narrow') . '</option></select></label>'
+        . '<label for="reader-motion">' . splitL('reader.motion') . '<select id="reader-motion" name="reader_motion"><option value="normal">' . splitL('reader.system_design') . '</option><option value="off">' . splitL('reader.reduce_motion') . '</option></select></label>'
+        . '<label for="reader-links">' . splitL('reader.links') . '<select id="reader-links" name="reader_links"><option value="normal">' . splitL('reader.design') . '</option><option value="underline">' . splitL('reader.underline') . '</option></select></label>'
+        . '<div data-reader-speech hidden><p>' . splitL('reader.speech_help') . '</p><button type="button" data-reader-read>' . splitL('reader.read') . '</button> <button type="button" data-reader-pause disabled>' . splitL('reader.pause') . '</button> <button type="button" data-reader-stop disabled>' . splitL('reader.stop') . '</button></div>'
+        . '<button type="button" data-reader-reset>' . splitL('reader.reset') . '</button>'
+        . '<p class="reader-note">' . splitL('reader.note') . '</p>'
         . '<p data-reader-status role="status" aria-live="polite"></p></div></details></div></header><main id="inhalt" class="starter-main" tabindex="-1">'
         . ($preview === null ? '' : '<p role="status">Theme-Vorschau · Nicht aktiviert. '
             . '<a href="admin-theme.php">Zur Theme-Verwaltung</a></p>'
@@ -980,12 +989,12 @@ function splitHtmlEnd(string $publicFooter = '', bool $admin = false, bool $gues
     $preview = splitThemePreview();
     $footerTheme = $preview['id'] ?? splitThemeSelection();
     $footer = $footerTheme === 'heimatatlas'
-        ? '<span>' . h(splitWebsiteDisplayName(splitSiteConfig()['site_name'])) . ' · Digitaler Heimatatlas</span>'
-        : '<span>Website-CMS</span>';
+        ? '<span>' . h(splitWebsiteDisplayName(splitSiteConfig()['site_name'])) . ' · ' . splitL('footer.atlas') . '</span>'
+        : '<span>' . splitL('footer.cms') . '</span>';
     if ($elements !== null) {
         $footer = $elements['footer_note'] === '' ? '' : '<span>' . h($elements['footer_note']) . '</span>';
         if ($elements['footer_links'] !== []) {
-            $footer .= '<nav aria-label="Fußzeile">';
+            $footer .= '<nav aria-label="' . splitL('nav.footer') . '">';
             foreach ($elements['footer_links'] as $link) {
                 $footer .= '<a href="' . h($link['href']) . '">' . h($link['label']) . '</a>';
             }

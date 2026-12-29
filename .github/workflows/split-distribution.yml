@@ -38,6 +38,7 @@ jobs:
         run: |
           php tests/plugin-catalog-portability.php
           php tests/content-types.php
+          python3 tests/split-localization.py
           php tests/content-layout.php
           php tests/import-legacy-content.php
           php tests/legacy-merge.php
