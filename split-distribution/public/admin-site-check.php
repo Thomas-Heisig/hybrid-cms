@@ -48,6 +48,7 @@ try {
     $compatibilityOk = $compatibility === [];
     echo '<header class="site-check-header"><div><h1>Website prüfen</h1>'
         . '<p>Veröffentlichten Stand, Theme-Kompatibilität und erreichbare Detailseiten prüfen.</p></div>'
+        . '<a class="cms-secondary-action" href="admin-background-jobs.php">Hintergrundaufträge</a> '
         . '<a class="cms-secondary-action" href="admin.php">Zur Redaktion</a></header>';
     echo '<section class="site-check-notice"><strong>Geprüfter Umfang</strong>'
         . '<p>Nur auf ausdrücklichen Start werden die konfigurierte HTTPS-Adresse und Detailseiten abgerufen. '
