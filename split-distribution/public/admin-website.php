@@ -211,6 +211,7 @@ try {
                 [$values, $skipped, $images] = websiteLegacyProposal($legacy, $published);
                 $values['branding'] = $saved['branding'];
                 $values['public_llms_index'] = $saved['public_llms_index'];
+                $values['public_cms_version'] = $saved['public_cms_version'];
                 $notice = 'Vorbelegung erstellt, nicht gespeichert und nicht aktiviert. '
                     . $skipped . ' alte Links konnten nicht eindeutig übernommen werden; '
                     . $images . ' Bildzuordnungen müssen geprüft und selbst ausgewählt werden. '
@@ -255,6 +256,11 @@ try {
                     'archive_cards' => websiteRows($_POST['archive_cards'] ?? null, true)];
                 $updated['branding'] = $saved['branding'];
                 $updated['public_llms_index'] = $saved['public_llms_index'];
+                $updated['public_cms_version'] = $saved['public_cms_version'];
+                if (array_key_exists('public_cms_version', $_POST)) {
+                    if (!in_array($_POST['public_cms_version'], ['0','1'], true)) throw new InvalidArgumentException('Ungültige Versionsanzeige.');
+                    $updated['public_cms_version'] = $values['public_cms_version'] = $_POST['public_cms_version'] === '1';
+                }
                 if (array_key_exists('public_llms_index', $_POST)) {
                     if (!in_array($_POST['public_llms_index'], ['0','1'], true)) {
                         throw new InvalidArgumentException('Ungültige KI-Index-Einstellung.');
@@ -412,7 +418,11 @@ try {
         . '</div><div data-cms-tab="Fußzeile">';
     websiteRowInputs('footer_links', $values['footer_links'], $targets, [], $targetStatuses);
     echo '<label for="website-footer-note">Fußzeilenhinweis</label><input id="website-footer-note" '
-        . 'name="footer_note" maxlength="180" data-character-limit="180" value="' . h($values['footer_note']) . '"></div>'
+        . 'name="footer_note" maxlength="180" data-character-limit="180" value="' . h($values['footer_note']) . '">'
+        . '<label for="public-cms-version">Installierte CMS-Version öffentlich anzeigen</label><select name="public_cms_version" id="public-cms-version">'
+        . '<option value="0"' . (!$values['public_cms_version'] ? ' selected' : '') . '>Aus (empfohlen)</option>'
+        . '<option value="1"' . ($values['public_cms_version'] ? ' selected' : '') . '>Ein</option></select>'
+        . '<p>Zeigt nur die kurze Release-Bezeichnung in der Fußzeile. Gilt für alle Themes; standardmäßig aus.</p></div>'
         . '<div data-cms-tab="Startseite">';
     echo '<p class="website-field-help">Karten zeigen nur veröffentlichte Inhalte. '
         . 'Kartenbilder müssen freigegeben und der veröffentlichten Zielfassung zugeordnet sein. '

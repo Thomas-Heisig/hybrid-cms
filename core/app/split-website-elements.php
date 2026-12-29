@@ -10,7 +10,7 @@ function splitWebsiteElementsDefaults(): array
         'navigation' => [], 'footer_links' => [], 'footer_note' => '',
         'home_enabled' => false, 'home_heading' => '', 'home_cards' => [],
         'archive_heading' => '', 'archive_cards' => [], 'branding' => splitWebsiteBrandingDefaults(),
-        'public_llms_index' => (splitSiteConfig()['public_llms_index'] ?? false) === true];
+        'public_llms_index' => (splitSiteConfig()['public_llms_index'] ?? false) === true, 'public_cms_version' => false];
 }
 
 function splitWebsiteBrandingDefaults(): array
@@ -166,7 +166,8 @@ function splitWebsiteElementsValidate(mixed $value): array
     if (is_array($value) && !array_key_exists('public_llms_index', $value)) {
         $value['public_llms_index'] = (splitSiteConfig()['public_llms_index'] ?? false) === true;
     }
-    if (!is_array($value) || count($value) !== 13 || !is_bool($value['public_llms_index'] ?? null) || ($value['schema_version'] ?? null) !== 1
+    if (is_array($value) && !array_key_exists('public_cms_version', $value)) $value['public_cms_version'] = false;
+    if (!is_array($value) || count($value) !== 14 || !is_bool($value['public_cms_version'] ?? null) || !is_bool($value['public_llms_index'] ?? null) || ($value['schema_version'] ?? null) !== 1
         || ($value['site_id'] ?? null) !== splitSiteConfig()['site_id'] || !is_bool($value['enabled'] ?? null)
         || !is_bool($value['home_enabled'] ?? null)) {
         throw new InvalidArgumentException('Ungültige Website-Bausteine.');
