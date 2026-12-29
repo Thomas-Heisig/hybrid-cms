@@ -83,6 +83,7 @@ jobs:
           php tests/split-design-history.php
           php tests/content-templates.php
           php tests/compatibility-presentation.php
+          php tests/preview-protocol-http.php
           php tests/audited-calculator-tools.php
           php tests/split-content-blocks.php
           php tests/media-captions.php

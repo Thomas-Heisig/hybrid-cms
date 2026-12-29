@@ -58,7 +58,8 @@ try {
     $compatibilityRecord=splitCompatibilityRecord($contentId);
     if($compatibilityRecord!==null && ($_POST['release_check'] ?? null) !== '1'){
         try {
-            echo splitCompatibilityRenderPage($site,$compatibilityRecord,['title'=>$title,'summary'=>$summary,'body_json'=>json_encode($body,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR),'metadata_json'=>$baseVersion['metadata_json']],'Geschützte Vorschau der aktuellen Eingaben. Nicht gespeichert.');
+            $html=splitCompatibilityRenderPage($site,$compatibilityRecord,['title'=>$title,'summary'=>$summary,'body_json'=>json_encode($body,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR),'metadata_json'=>$baseVersion['metadata_json']],'Geschützte Vorschau der aktuellen Eingaben. Nicht gespeichert.');
+            header('X-CMS-Preview: unsaved-v1');echo $html;
         } catch (InvalidArgumentException|JsonException $error){http_response_code(400);echo h($error->getMessage());}
         exit;
     }
@@ -96,6 +97,7 @@ try {
         splitHtmlEnd();
         exit;
     }
+    header('X-CMS-Preview: unsaved-v1');
     splitHtmlStart($site, 'Ungespeicherte Vorschau');
     echo '<p role="status">Ungespeicherte Vorschau: Titel, Kurztext und Text aus dem Editor. '
         . 'Strukturierte Felder, Themen und Medien sind nicht enthalten. Es wurde nichts gespeichert.</p>'
