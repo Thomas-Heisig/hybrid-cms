@@ -2,6 +2,8 @@ name: Split Core update staging and rollback
 on:
   push:
     paths:
+      - 'tools/split-core-autoupdate.py'
+      - 'tests/split-core-autoupdate.py'
       - 'tools/split-core-update.py'
       - 'tools/split-core-monitor.py'
       - 'tests/split-core-monitor.py'
@@ -11,6 +13,8 @@ on:
       - '.github/workflows/split-core-update.yml'
   pull_request:
     paths:
+      - 'tools/split-core-autoupdate.py'
+      - 'tests/split-core-autoupdate.py'
       - 'tools/split-core-update.py'
       - 'tools/split-core-monitor.py'
       - 'tests/split-core-monitor.py'
@@ -40,3 +44,6 @@ jobs:
 
       - name: Run offline multi-site observer isolation tests
         run: python tests/split-core-monitor.py
+
+      - name: Run real offline automatic update, backup, host gate and recovery
+        run: python tests/split-core-autoupdate.py

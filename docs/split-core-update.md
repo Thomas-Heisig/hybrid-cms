@@ -19,6 +19,9 @@ werden ebenfalls blockiert und benötigen eine getrennte Gestaltungsprüfung.
 
 ## Regelmäßige automatische Prüfung und expliziter Updateablauf
 
+Optional ist ein [automatischer Betreiberablauf mit separat gepinntem Release, vollständigem verifiziertem Backup, hostseitiger Wartung und Rücknahme](split-core-autoupdate.md) verfügbar. Die manuellen Befehle bleiben erhalten.
+
+
 Auf dem Betreiberrechner aus einem vertrauenswürdigen Hybrid-CMS-Checkout:
 
 ```sh

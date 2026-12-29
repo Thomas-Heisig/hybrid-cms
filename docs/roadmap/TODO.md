@@ -12,7 +12,7 @@ Stand: 29. Dezember 2026. Abgeleitet aus dem [Website-Vergleich](website-verglei
 
 | Aufgabe | Abnahme / Referenz |
 | --- | --- |
-| [ ] 0.1 Einheitlichen Core und Release-Prozess abschließen | Geprüfte Version samt unabhängigem SHA-256, Backup, Trockenlauf, atomarem oder verifiziertem Rollback, Site-spezifischer Gesundheitsprüfung. Keine privaten Daten im Programmrelease. OPT-09, CMS-06/07, Q-04/05. |
+| [ ] 0.1 Einheitlichen Core und Release-Prozess abschließen | [Automatischer Betreiberablauf](../split-core-autoupdate.md) für unabhängig per Commit und SHA-256 freigegebene Releases implementiert: vollständiges geprüftes Backup, Staging, Rollback/Crash-Recovery, hostseitige Gesundheitsprüfung. **Offen:** reale Adapter und Standortabnahme je Host, optional signierte Release-Linie. Keine privaten Daten im Programmrelease. OPT-09, CMS-06/07, Q-04/05. |
 | [ ] 0.2 Automatisches, konfliktbewusstes Core-Update und Inhaltsabgleich | Getrennte Daten-/Programmstände, freigegebene Quellen, Konfliktvorschau, Medien- und Rechteintegrität; kein blindes Überschreiben. OPT-11/12. |
 | [ ] 0.3 10-Prozent.org vollständig abnehmen | Alle alten Inhalte, Medien, Beziehungen, Slugs und Funktionen; Theme-Wechsel, Vorlagen, Editor, Werkstatt, MCP, E-Mail, Projekt- und Rechnerfunktionen. Erst danach Thomas-Heisig.de migrieren. |
 | [ ] 0.4 Gandrikesarde absichern und Bestand schützen | Heimatatlas unverändert; Quellen, Bilderrechte, Chronik, personenbezogene/private Recherche, Mailpostfach, Konten und Token unabhängig sichern und prüfen. Keine Vermischung von Instanzdaten. |
