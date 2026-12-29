@@ -58,6 +58,15 @@ try {
             exit;
         }
     }
+    if (is_string($rawQuery) && in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)) {
+        $legacyViewRoute = splitLegacyViewRoute($localPath, $rawQuery);
+        if ($legacyViewRoute !== null) {
+            splitSecurityHeaders();
+            header('Cache-Control: no-store');
+            header('Location: ' . (splitPublicBaseUrl() ?? $mount) . $legacyViewRoute, true, 302);
+            exit;
+        }
+    }
     require_once dirname(__DIR__) . '/core/app/split-compatibility-presentation.php';
     if (splitCompatibilityHandle($site, $localPath)) return;
     $unmatchedPath = !in_array($localPath, ['/', '/index.php'], true);

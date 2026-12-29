@@ -174,3 +174,55 @@ function splitRedirectTarget(string $requestPath): ?string
     }
     return $slug;
 }
+
+/** Optional per-installation routing of historic overview names to fixed public
+ * native routes. No URL, executable code or arbitrary target in the registry. */
+function splitLegacyViewRoute(string $localPath, string $rawQuery): ?string
+{
+    if ($localPath !== '/index.php' || strlen($rawQuery) > 500) return null;
+    $params = [];
+    foreach (explode('&', $rawQuery) as $pair) {
+        if (preg_match('/\A(view|suche)=([^&]*)\z/D', $pair, $match) !== 1
+            || array_key_exists($match[1], $params)) return null;
+        $params[$match[1]] = $match[2];
+    }
+    $routes = ['themen'=>'index.php?ansicht=themen','beitraege'=>'index.php?ansicht=beitraege',
+        'seiten'=>'index.php?ansicht=alle','galerie'=>'bilderbibliothek.php','suche'=>'suche.php'];
+    $view = $params['view'] ?? '';
+    if (!isset($routes[$view]) || (isset($params['suche']) && !in_array($view, ['galerie','suche'], true))) return null;
+    $search = null;
+    if (isset($params['suche'])) {
+        if (preg_match('/%(?![0-9A-Fa-f]{2})/', $params['suche']) === 1) return null;
+        $search = urldecode($params['suche']);
+        if (strlen($search) > 128 || !mb_check_encoding($search, 'UTF-8')
+            || preg_match('/[\x00-\x1f\x7f]/', $search) === 1) return null;
+    }
+    try {
+        $root = splitRuntimeRoot(); $private = $root . DIRECTORY_SEPARATOR . 'private';
+        $directory = $private . DIRECTORY_SEPARATOR . 'config';
+        if (!is_dir($directory) || is_link($private) || is_link($directory) || realpath($directory) !== $directory) return null;
+        require_once __DIR__ . '/split-project-catalog.php';
+        $registry = splitProjectReadJson($directory . DIRECTORY_SEPARATOR . 'legacy-view-routes.json');
+        $siteId = splitSiteConfig()['site_id'];
+        if (!is_array($registry) || count($registry) !== 3 || ($registry['schema_version'] ?? null) !== 1
+            || ($registry['site_id'] ?? null) !== $siteId || !is_array($registry['views'] ?? null)
+            || !array_is_list($registry['views']) || count($registry['views']) > count($routes)) return null;
+        $enabled = [];
+        foreach ($registry['views'] as $name) {
+            if (!is_string($name) || !isset($routes[$name]) || isset($enabled[$name])) return null;
+            $enabled[$name] = true;
+        }
+        if (!isset($enabled[$view])) return null;
+        // An explicitly stored legacy content identity always takes priority,
+        // even unresolved, withdrawn/private, or conflicting. Never silently replace it.
+        $source = '/index.php?view=' . $view;
+        $query = splitContentDatabase()->prepare('SELECT old_path FROM content_redirects WHERE site_id=:site');
+        $query->execute(['site'=>$siteId]);
+        foreach ($query->fetchAll(PDO::FETCH_COLUMN) as $oldPath) {
+            if (is_string($oldPath) && splitRedirectQueryAliasSource($oldPath) === $source) return null;
+        }
+        return $routes[$view] . ($search === null || $search === '' ? '' : '?' . http_build_query(['q'=>$search], '', '&', PHP_QUERY_RFC3986));
+    } catch (Throwable) {
+        return null;
+    }
+}
