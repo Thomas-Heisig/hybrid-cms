@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Authenticated HTTP + synthetic IMAP transport. No network mail access or real credentials."""
 
-import hashlib,html,http.cookiejar,json,os,re,secrets,shutil,socket,sqlite3,subprocess,tempfile,time,urllib.error,urllib.parse,urllib.request
+import hashlib,html,http.cookiejar,json,os,re,secrets,shutil,socket,sqlite3,subprocess,sys,tempfile,time,urllib.error,urllib.parse,urllib.request
 from pathlib import Path
 from contextlib import closing
 ROOT=Path(__file__).resolve().parents[1]
@@ -34,7 +34,7 @@ with tempfile.TemporaryDirectory(prefix='cms-mail-http-fixture-') as tmp:
  return fopen('fixturemail://local','r+b');
 }
 final class FixtureMailStream {
- public $context;private string $buffer="* OK Synthetic IMAP ready\r\n";private int $offset=0;
+ public $context;private string $buffer="* OK Synthetic IMAP ready\r\n";private int $offset=0;private string $identity="primary";
  public function stream_open($p,$m,$o,&$opened){return true;}
  public function stream_read($n){$s=substr($this->buffer,$this->offset,$n);$this->offset+=strlen($s);return $s;}
  public function stream_eof(){return false;}
@@ -43,15 +43,26 @@ final class FixtureMailStream {
   if(!preg_match('/\A(M[0-9]+) (.+)\r\n\z/D',$data,$m))throw new RuntimeException('Unexpected fixture command');
   $tag=$m[1];$cmd=$m[2];$mode=trim(file_get_contents(getenv('FIXTURE_MAIL_MODE')));$next=$mode==='initial'?4:5;
   $prefix='';$reply='';
-  if(str_starts_with($cmd,'LOGIN ')){$prefix='LOGIN';$reply=$tag." OK login\r\n";}
+  if(str_starts_with($cmd,'LOGIN ')){$prefix='LOGIN';$this->identity=str_contains($cmd,'secondary@example.test')?'secondary':'primary';$reply=$tag." OK login\r\n";}
   elseif($cmd==='EXAMINE INBOX'){$prefix='EXAMINE';$reply="* OK [UIDVALIDITY 44]\r\n* OK [UIDNEXT $next]\r\n".$tag." OK [READ-ONLY] confirmed\r\n";}
   elseif(preg_match('/\AUID SEARCH UID ([0-9]+):([0-9]+)\z/D',$cmd,$r)){$prefix='UID SEARCH';$uids=array_values(array_filter(range(1,$next-1),fn($u)=>$u>=(int)$r[1]&&$u<=(int)$r[2]));$reply='* SEARCH'.($uids===[]?'':' '.implode(' ',$uids))."\r\n* 9 EXISTS\r\n".$tag." OK search\r\n";}
   elseif(preg_match('/\AUID FETCH ([0-9]+) \(UID (.+)\)\z/D',$cmd,$r)){$uid=(int)$r[1];$section=$r[2];$prefix='UID FETCH '.$uid;
     $body='Synthetic body '.$uid;
+    if($mode==='rich'){
+      $rich='<h2>Rich '.$this->identity.' '.$uid.'</h2><table><tr><td>Formatted table</td></tr></table><img src="cid:local-image@example.test" alt="Fixture image"><img src="https://tracker.invalid/pixel"><a href="javascript:evil()">Link</a><script>window.evil=true</script><img srcset="https://tracker.invalid/other">';
+      $image=imagecreatetruecolor(8,9);ob_start();imagepng($image);$png=base64_encode(ob_get_clean());imagedestroy($image);
+      $pdf=base64_encode('%PDF-fixture-'.$this->identity);
+      $richStructure='((("TEXT" "PLAIN" ("CHARSET" "UTF-8") NIL NIL "7BIT" '.strlen($body).' 1 NIL NIL NIL NIL)("TEXT" "HTML" ("CHARSET" "UTF-8") NIL NIL "7BIT" '.strlen($rich).' 1 NIL NIL NIL NIL) "ALTERNATIVE" ("BOUNDARY" "a") NIL NIL)("IMAGE" "PNG" ("NAME" "fixture.png") "<local-image@example.test>" NIL "BASE64" '.strlen($png).' NIL ("INLINE" NIL)) "RELATED" ("BOUNDARY" "r") NIL NIL)';
+      $richStructure='('.$richStructure.'("APPLICATION" "PDF" ("NAME" "fixture.pdf") NIL NIL "BASE64" '.strlen($pdf).' NIL ("ATTACHMENT" ("FILENAME" "fixture.pdf"))) "MIXED" ("BOUNDARY" "m") NIL NIL)';
+    }
     if(str_starts_with($section,'BODY.PEEK[HEADER.FIELDS')){$prefix.=' HEADER';$header="From: Fixture <sender@example.test>\r\nSubject: Synthetic mail $uid\r\nDate: Mon, 28 Dec 2026 10:00:00 +0000\r\nMessage-ID: <fixture-$uid@example.test>\r\n\r\n";
       if($mode==='interrupted'&&$uid===4)$reply=$tag." NO synthetic interrupted\r\n";
       else $reply="* 7 FETCH (UID 777 FLAGS ())\r\n* 1 FETCH (BODY[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID)]<0> {".strlen($header)."}\r\n".$header." UID $uid)\r\n".$tag." OK fetch\r\n";
-    }elseif($section==='BODYSTRUCTURE'){$prefix.=' STRUCTURE';$reply='* 1 FETCH (BODYSTRUCTURE ("TEXT" "PLAIN" ("CHARSET" "UTF-8") NIL NIL "7BIT" '.strlen($body)." 1 NIL NIL NIL NIL) UID $uid)\r\n".$tag." OK fetch\r\n";}
+    }elseif($section==='BODYSTRUCTURE'){$prefix.=' STRUCTURE';$structure=$mode==='rich'?$richStructure:'("TEXT" "PLAIN" ("CHARSET" "UTF-8") NIL NIL "7BIT" '.strlen($body).' 1 NIL NIL NIL NIL)';$reply='* 1 FETCH (BODYSTRUCTURE '.$structure." UID $uid)\r\n".$tag." OK fetch\r\n";}
+    elseif($mode==='rich'&&preg_match('/\ABODY\.PEEK\[(1\.1\.1|1\.1\.2|1\.2|2)\]/',$section,$part)){
+      $prefix.=' BODY';$value=match($part[1]){'1.1.1'=>$body,'1.1.2'=>$rich,'1.2'=>$png,'2'=>$pdf};
+      $reply="* 1 FETCH (BODY[".$part[1]."]<0> {".strlen($value)."}\r\n".$value." UID $uid)\r\n".$tag." OK fetch\r\n";
+    }
     elseif(str_starts_with($section,'BODY.PEEK[1]')){$prefix.=' BODY';$reply="* 1 FETCH (BODY[1]<0> {".strlen($body)."}\r\n".$body." UID $uid)\r\n".$tag." OK fetch\r\n";}
     else throw new RuntimeException('Unexpected fixture FETCH section');
   }else throw new RuntimeException('Remote write or unknown IMAP command refused');
@@ -227,5 +238,63 @@ final class FixtureSmtpStream {
    assert metadata()==primary_snapshot and second_password not in commands.read_text()
    request(editor,second_inbox,status=403)
    print('Multi-account HTTP: explicit selection, settings, separate IMAP import, scoped reply/preview, two synthetic SMTP accepts and receipt identity, cross-account rejection and preserved legacy inbox passed.')
+   mode.write_text('rich')
+   primary_archive='/admin-mail-inbox.php?folder=archive&mail_account=primary&validity=44&uid=1'
+   second_reader=second_inbox+'&validity=44&uid=1'
+   # Page opening alone neither fetches IMAP nor embeds a sender resource.
+   before=commands.read_bytes()
+   first=request(admin,primary_archive);second=request(admin,second_reader)
+   assert 'Rich primary' not in first and 'Rich secondary' not in second and commands.read_bytes()==before
+   form={'csrf':token(first),'action':'read_full','validity':'44','uid':'1','mail_account':'primary'}
+   request(guest,primary_archive,form,303);request(editor,primary_archive,form,403)
+   request(admin,primary_archive,{**form,'csrf':'invalid'},403)
+   request(admin,second_reader,form,400)
+   assert commands.read_bytes()==before,'Denied requests contacted IMAP'
+   rich_primary=request(admin,primary_archive,form)
+   rich_secondary=request(admin,second_reader,{**form,'csrf':token(second),'mail_account':account})
+   for rendered,identity in [(rich_primary,'primary'),(rich_secondary,'secondary')]:
+    assert f'Rich {identity} 1' in rendered and 'data:image/png;base64,' in rendered and 'fixture.pdf' in rendered and 'fixture.png' in rendered
+    assert 'Übertragungsgröße' in rendered and 'Textversion anzeigen' in rendered and 'Bildvorschau (neuer Tab)' in rendered
+    assert 'tracker.invalid' not in rendered and 'window.evil' not in rendered
+   assert 'Rich secondary' not in rich_primary and 'Rich primary' not in rich_secondary
+   def binary(path,fields):
+    with admin.open(url+path,data=urllib.parse.urlencode(fields).encode(),timeout=30) as resp:return resp.read(),resp.headers
+   second_form={**form,'csrf':token(rich_secondary),'mail_account':account}
+   pdf,headers=binary(second_reader,{**second_form,'action':'download','part_id':'2'})
+   assert pdf==b'%PDF-fixture-secondary' and headers['Content-Type']=='application/octet-stream' and headers['Content-Disposition'].startswith('attachment')
+   png,headers=binary(second_reader,{**second_form,'action':'preview_image','part_id':'1.2'})
+   assert png.startswith(b'\x89PNG\r\n\x1a\n') and headers['Content-Type']=='image/png' and "default-src 'none'" in headers['Content-Security-Policy']
+   print('Complete mail HTTP: exact account-specific nested HTML/CID, explicit preview/download, metadata, CSRF/guest/editor/account guards, no tracking URLs.')
+   if '--browser' in sys.argv:
+    from playwright.sync_api import sync_playwright,expect
+    with sync_playwright() as pw:
+     candidates=[os.environ.get('CMS_TEST_CHROME'),shutil.which('google-chrome'),shutil.which('chromium'),r'C:\Program Files\Google\Chrome\Application\chrome.exe',r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe']
+     executable=next((x for x in candidates if x and Path(x).is_file()),None)
+     browser=pw.chromium.launch(headless=True,executable_path=executable)
+     page=browser.new_page();external=[]
+     def only_local(route):
+      if route.request.url.startswith(url+'/'):route.continue_()
+      else:external.append(route.request.url);route.abort()
+     page.route('**/*',only_local)
+     assert page.goto(url+'/login.php').status==200
+     page.locator('input[name=login_name]').fill('mail-admin');page.locator('input[name=password]').fill(password)
+     page.get_by_role('button',name='Anmelden',exact=True).click()
+     for width,height in [(1440,900),(768,1024),(390,844),(320,740)]:
+      page.set_viewport_size({'width':width,'height':height})
+      for path,identity in [(primary_archive,'primary'),(second_reader,'secondary')]:
+       assert page.goto(url+path).status==200
+       expect(page.locator('.cms-mail-rich')).to_have_count(0)
+       page.get_by_role('button',name='Vollständige Nachricht öffnen').click()
+       rich=page.locator('.cms-mail-rich');expect(rich).to_contain_text(f'Rich {identity} 1')
+       expect(rich.locator('img')).to_have_count(1)
+       expect(rich.locator('img')).to_be_visible()
+       assert rich.locator('img').evaluate('(e)=>e.complete&&e.naturalWidth===8'), 'CID image not rendered'
+       assert rich.evaluate('(e)=>!e.querySelector("script,iframe,form,a,[style],[srcset]")')
+       expect(page.get_by_role('button',name='Bildvorschau (neuer Tab)')).to_be_visible()
+       expect(page.get_by_role('button',name='Herunterladen').first).to_be_visible()
+       assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+2'),(width,identity,'horizontal overflow')
+       assert not page.evaluate('window.evil===true') and not external,external
+      print(f'{width}x{height}: real UI rich messages/CID raster in both accounts, no external browser network, no horizontal overflow.')
+     browser.close()
   finally:server.terminate();server.wait(timeout=10)
  assert all(secret.encode() not in log.read_bytes() for secret in [mail_password,second_password])

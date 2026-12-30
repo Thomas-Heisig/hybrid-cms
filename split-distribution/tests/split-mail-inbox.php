@@ -68,6 +68,36 @@ try{
         ."* 1 FETCH (UID 98 BODY[2]<0> {".strlen($attachmentRaw)."}\r\n".$attachmentRaw.")\r\nM2 OK fetch completed\r\n";
     $client=new SplitReadOnlyImap(fopen('mailfixture://test','r+b'));$attachment=$client->attachment(98,'2');$client->close();
     expect($attachment['filename']==='private.pdf'&&$attachment['bytes']==='binary fixture','Explicit MIME section download');
+    // Full HTML is optional; the explicit request reads only the selected UID, HTML and referenced CID raster.
+    $img=imagecreatetruecolor(12,9);imagefill($img,0,0,imagecolorallocate($img,12,100,150));ob_start();imagepng($img);$raster=ob_get_clean();imagedestroy($img);
+    $richRaw='<html><head><base href="https://tracker.invalid/"><style>body{display:none}</style></head><body><h2>Vollständig</h2><table><tr><td>Wichtig</td></tr></table><img src="cid:test%40example.test" alt="Logo" onerror="evil()"><img src="https://tracker.invalid/pixel"><img src="data:image/svg+xml,bad"><img srcset="https://tracker.invalid/other" src="cid:bad@example.test"><a href="javascript:evil()">Linktext</a><iframe src="https://tracker.invalid/"></iframe><form action="https://tracker.invalid/"><input name="password"></form><script>evil()</script><svg onload="evil()"></svg><p style="background:url(https://tracker.invalid/x)">Text</p></body></html>';
+    $encoded=base64_encode($raster);
+    $plain='Safe text fallback';$pdf=base64_encode('%PDF-fixture');$fake=base64_encode('<svg onload="evil()"/>');
+    $richStructure='((("TEXT" "PLAIN" ("CHARSET" "UTF-8") NIL NIL "7BIT" '.strlen($plain).' 1 NIL NIL NIL NIL)("TEXT" "HTML" ("CHARSET" "UTF-8") NIL NIL "8BIT" '.strlen($richRaw).' 1 NIL NIL NIL NIL) "ALTERNATIVE" ("BOUNDARY" "a") NIL NIL)("IMAGE" "PNG" NIL "<test@example.test>" NIL "BASE64" '.strlen($encoded).' NIL ("INLINE" NIL))("IMAGE" "PNG" NIL "<bad@example.test>" NIL "BASE64" '.strlen($fake).' NIL ("INLINE" NIL)) "RELATED" ("BOUNDARY" "r") NIL NIL)';
+    // Deliberately attach a PDF outside multipart/related.
+    $richStructure='('.$richStructure.'("APPLICATION" "PDF" ("NAME" "x.pdf") NIL NIL "BASE64" '.strlen($pdf).' NIL ("ATTACHMENT" ("FILENAME" "x.pdf"))) "MIXED" ("BOUNDARY" "m") NIL NIL)';
+    $makeLiteral=static fn(int $tag,string $section,string $raw,int $uid=98):string=>"* 1 FETCH (BODY[".$section."]<0> {".strlen($raw)."}\r\n".$raw." UID ".$uid.")\r\nM".$tag." OK fetch\r\n";
+    $head=$makeLiteral(1,'HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID)',$oldHeader);
+    $struct="* 1 FETCH (UID 98 BODYSTRUCTURE ".$richStructure.")\r\nM2 OK fetch\r\n";
+    $before=$head.$struct.$makeLiteral(3,'1.1.1',$plain);
+    ImapFixtureStream::$response=$before;ImapFixtureStream::$sent='';$client=new SplitReadOnlyImap(fopen('mailfixture://test','r+b'));$summary=$client->message(98);$client->close();
+    expect(!isset($summary['rich'])&&!str_contains(ImapFixtureStream::$sent,'BODY.PEEK[1.1.2]')&&!str_contains(ImapFixtureStream::$sent,'BODY.PEEK[1.2]'),'Plain view fetched rich content');
+    ImapFixtureStream::$response=$before.$makeLiteral(4,'1.1.2',$richRaw).$makeLiteral(5,'1.2',$encoded).$makeLiteral(6,'1.3',$fake);ImapFixtureStream::$sent='';
+    $client=new SplitReadOnlyImap(fopen('mailfixture://test','r+b'));$complete=$client->message(98,true);$client->close();
+    expect($complete['body']===$plain&&count($complete['attachments'])===3&&$complete['rich']['inline_images']===1&&$complete['rich']['blocked_images']===3,'Nested MIME rich presentation, inline image, PDF and fake raster separation');
+    $safe=$complete['rich']['html'];expect(str_contains($safe,'<h2>Vollständig</h2>')&&str_contains($safe,'<table>')&&str_contains($safe,'data:image/png;base64,')&&str_contains($safe,'Linktext')&&!preg_match('/tracker\\.invalid|evil\\(\\)|srcset|javascript:|<form|<svg|<iframe|style=|<script/',$safe),'Rich output retained active attributes or remote content');
+    expect(!str_contains(ImapFixtureStream::$sent,'BODY.PEEK[2]'),'Full view downloaded unrelated PDF');
+    // UID mismatch must not leak another mail's raster; fallback text still works.
+    ImapFixtureStream::$response=$before.$makeLiteral(4,'1.1.2',$richRaw).$makeLiteral(5,'1.2',$encoded,97).$makeLiteral(6,'1.3',$fake);
+    $client=new SplitReadOnlyImap(fopen('mailfixture://test','r+b'));$wrong=$client->message(98,true);$client->close();
+    expect($wrong['body']===$plain&&($wrong['rich']['inline_images']??0)===0,'Wrong UID accepted for embedded image');
+    // A duplicated CID is ambiguous across MIME branches. No image request may be made.
+    $duplicate=str_replace('<bad@example.test>','<test@example.test>',$richStructure);
+    ImapFixtureStream::$response=$head."* 1 FETCH (UID 98 BODYSTRUCTURE ".$duplicate.")\r\nM2 OK fetch\r\n".$makeLiteral(3,'1.1.1',$plain).$makeLiteral(4,'1.1.2',$richRaw);ImapFixtureStream::$sent='';
+    $client=new SplitReadOnlyImap(fopen('mailfixture://test','r+b'));$dupe=$client->message(98,true);$client->close();
+    expect(($dupe['rich']['inline_images']??0)===0&&!str_contains(ImapFixtureStream::$sent,'BODY.PEEK[1.2]'),'Ambiguous content ID accepted');
+    expect(splitMailRichRaster('<svg onload="alert(1)"/>','image/png')===null&&splitMailRichRaster($raster,'image/svg+xml')===null,'Unsafe raster accepted');
+    expect(splitMailRichRender(str_repeat('x',SPLIT_MAIL_RICH_HTML_LIMIT+1),static fn()=>null)===null,'HTML size bound');
     $html='<html><script>hidden</script><p>Hallo<br>Welt</p><img src="https://tracker.example.test/pixel"></html>';
     expect(splitIncomingDecodeText($html,'7BIT','UTF-8',true)==="Hallo\nWelt",'Safe HTML-only text fallback');
     expect(splitIncomingPlainPart(splitIncomingParseStructure('BODYSTRUCTURE ("TEXT" "PLAIN" ("NAME" "attachment.txt") NIL NIL "7BIT" 12 1 NIL ("ATTACHMENT" NIL))'))===null,'Attachment accepted as message body');
@@ -122,7 +152,7 @@ try{
     expect(splitIncomingFolderCounts($v2,$config)===['inbox'=>1,'archive'=>0,'trash'=>0],'Old discarded excluded from all folders');$v2=null;
     // Endpoint guard fixture: no actual CMS credentials or network access.
     $db=null;$web=$fixture.'/web';mkdir($web.'/public',0700,true);mkdir($web.'/core/app',0700,true);
-    copy(dirname(__DIR__).'/public/admin-mail-inbox.php',$web.'/public/admin-mail-inbox.php');copy(dirname(__DIR__).'/core/app/split-mail-inbox.php',$web.'/core/app/split-mail-inbox.php');copy(dirname(__DIR__).'/core/app/split-mail-provider.php',$web.'/core/app/split-mail-provider.php');copy(dirname(__DIR__).'/core/app/split-mail-accounts.php',$web.'/core/app/split-mail-accounts.php');
+    copy(dirname(__DIR__).'/public/admin-mail-inbox.php',$web.'/public/admin-mail-inbox.php');copy(dirname(__DIR__).'/core/app/split-mail-inbox.php',$web.'/core/app/split-mail-inbox.php');copy(dirname(__DIR__).'/core/app/split-mail-provider.php',$web.'/core/app/split-mail-provider.php');copy(dirname(__DIR__).'/core/app/split-mail-accounts.php',$web.'/core/app/split-mail-accounts.php');copy(dirname(__DIR__).'/core/app/split-mail-rich.php',$web.'/core/app/split-mail-rich.php');
     file_put_contents($web.'/core/app/split-runtime.php', '<?php function splitSecurityHeaders($admin){} function splitSiteInstance(){return ["site_id"=>"site"];} function splitCurrentUser(){return getenv("FIXTURE_ROLE")==="none"?null:["role_key"=>getenv("FIXTURE_ROLE"),"user_id"=>"fixture"]; } function splitRuntimeRoot(){return getenv("FIXTURE_ROOT");} function redirect($url){echo $url;exit;} function checkCsrf(){if(($_POST["csrf"]??null)!=="good"){http_response_code(403);exit("csrf rejected");}} function h($v){return htmlspecialchars((string)$v,ENT_QUOTES|ENT_SUBSTITUTE,"UTF-8");} function csrfToken(){return "good";} function splitHtmlStart($site,$title,$admin){} function splitMailAdminTabs($tab){} function splitHtmlEnd($extra,$admin){}');
     file_put_contents($web.'/core/app/split-rights-requests.php','<?php function splitRightsRead(){return null;}');
     copy(dirname(__DIR__).'/core/app/split-mail-history.php',$web.'/core/app/split-mail-history.php');
