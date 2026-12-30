@@ -823,3 +823,10 @@ body.split-public.design-heimatatlas .atlas-overviews{display:none}
 
 /* Long, typed public source addresses remain fully visible and keyboard accessible. */
 body.split-public a.public-field-url{white-space:normal;overflow-wrap:anywhere;word-break:normal;text-decoration:underline}
+
+/* Compact, theme-neutral catalog controls for bounded generic listings. */
+body.split-public form.public-directory-filter{grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto}
+body.split-public .public-directory-pagination{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem .8rem;margin-block:1.25rem}
+body.split-public .public-directory-pagination>a{display:inline-flex;align-items:center;min-height:44px;padding:.3rem .6rem;overflow-wrap:anywhere}
+body.split-public .public-directory-pagination>span{padding:.3rem .5rem}
+@media(max-width:540px){body.split-public form.public-directory-filter{grid-template-columns:minmax(0,1fr)}}
