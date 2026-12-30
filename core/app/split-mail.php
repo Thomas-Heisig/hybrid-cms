@@ -14,7 +14,7 @@ function splitMailAddress(mixed $value): string
     }
     return $value;
 }
-function splitMailConfigPath():string{return splitRuntimeRoot().'/private/state/mail-config.json';}
+function splitMailConfigPath():string{return splitMailAccountState(splitRuntimeRoot()).'/mail-config.json';}
 function splitMailConfiguredBaseUrl():string
 {
     $configured=splitSiteConfig()['public_base_url']??null;
@@ -45,9 +45,9 @@ function splitMailConfig():?array
         if($transport==='smtp'){$allowed=[...$allowed,'host','port','username'];$data['host']=splitMailProviderHost($data['host']??null);$data['username']=splitMailProviderUser($data['username']??null);if(!in_array($data['port']??null,[465,587],true))throw new SplitRuntimeException('SMTP benötigt TLS 465 oder STARTTLS 587.');}}
     if(array_diff(array_keys($data),$allowed)!==[])throw new SplitRuntimeException('Unbekannte E-Mail-Konfiguration.');
     $data['from']=splitMailAddress($data['from']??null);if(isset($data['test_recipient'])&&$data['test_recipient']!=='')$data['test_recipient']=splitMailAddress($data['test_recipient']);
-    return $data+['base_url'=>splitMailBaseUrl($data['from'],$transport,$data['username']??null),'site_id'=>splitSiteConfig()['site_id']];
+    return splitMailAccountFields($data+['base_url'=>splitMailBaseUrl($data['from'],$transport,$data['username']??null),'site_id'=>splitSiteConfig()['site_id']],splitRuntimeRoot());
 }
-function splitMailConfigData(array $config):array{unset($config['base_url'],$config['site_id']);return $config;}
+function splitMailConfigData(array $config):array{unset($config['base_url'],$config['site_id'],$config['mail_account']);return $config;}
 function splitMailWithConfigLock(callable $fn):mixed
 {
     $path=splitMailConfigPath();$state=dirname($path);$lockPath=$state.'/mail-config.lock';if(!is_dir($state)||is_link($state)||is_link($lockPath)||is_link($path))throw new SplitRuntimeException('Privater E-Mail-Konfigurationsbereich fehlt.');
@@ -71,7 +71,8 @@ function splitMailSaveConfig(array $input):array
 }
 function splitMailProviderFingerprint(array $config):string
 {
-    return hash('sha256',json_encode([$config['site_id']??splitSiteConfig()['site_id'],$config['transport'],$config['host']??'',(int)($config['port']??0),$config['username']??'',$config['from'],$config['test_recipient']??'',$config['provider_revision']??'legacy'],JSON_THROW_ON_ERROR));
+    $values=[$config['site_id']??splitSiteConfig()['site_id'],$config['transport'],$config['host']??'',(int)($config['port']??0),$config['username']??'',$config['from'],$config['test_recipient']??'',$config['provider_revision']??'legacy'];
+    if(isset($config['mail_account']))$values[]=$config['mail_account'];return hash('sha256',json_encode($values,JSON_THROW_ON_ERROR));
 }
 function splitMailTestKey(array $config):string
 {
@@ -86,9 +87,10 @@ function splitMailSetDeliveryVerified(array $config,bool $verified):void
         $save=splitMailConfigData($current);$save['verified_delivery']=$verified;splitIncomingAtomicSecret(splitMailConfigPath(),json_encode($save,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE));
     });
 }
-function splitMailSmtpAad(array $config):string{return implode('|',[$config['site_id']??splitSiteConfig()['site_id'],'smtp',$config['host'],$config['port'],$config['username'],$config['from']]);}
+function splitMailSmtpAad(array $config):string{return implode('|',[$config['site_id']??splitSiteConfig()['site_id'],'smtp',$config['host'],$config['port'],$config['username'],$config['from']]).(isset($config['mail_account'])?'|'.$config['mail_account']:'');}
 function splitMailStoreSmtpPassword(string $root,array $config,string $password):void
 {
+    splitMailAccountAssert($config,$root);
     if(($config['transport']??null)!=='smtp'||$password===''||strlen($password)>1024||preg_match('/[\x00-\x1f\x7f]/',$password)||!function_exists('openssl_encrypt'))throw new InvalidArgumentException('SMTP-Passwort ungültig.');
     splitMailWithConfigLock(static function()use($root,$config,$password):void{
         $current=splitMailConfig();if($current===null||!hash_equals(splitMailProviderFingerprint($current),splitMailProviderFingerprint($config)))throw new InvalidArgumentException('Versandkonfiguration hat sich geändert.');
@@ -102,6 +104,7 @@ function splitMailStoreSmtpPassword(string $root,array $config,string $password)
 }
 function splitMailSmtpPassword(string $root,array $config):?string
 {
+    splitMailAccountAssert($config,$root);
     if(($config['transport']??null)!=='smtp')return null;$dir=splitIncomingSecretDirectory($root,false);if($dir===null)return null;
     $secret=splitIncomingSecretReadFile($dir.'/outgoing.enc',2048);if($secret===null)return null;$key=splitIncomingSecretReadFile($dir.'/outgoing.key',32);$raw=base64_decode($secret,true);
     if($key===null||strlen($key)!==32||$raw===false||strlen($raw)<29)throw new RuntimeException('Gespeichertes SMTP-Passwort nicht lesbar.');
@@ -123,6 +126,8 @@ function splitMailReplyId(mixed $value):string
 }
 function splitMailDraft(array $config, int $id, string $kind, array $selectedFileIds=[]): array
 {
+    splitMailAccountAssert($config);
+    if(splitMailAccountId()!==SPLIT_MAIL_PRIMARY_ACCOUNT&&$kind!=='test')throw new InvalidArgumentException('Rechteanfragen werden ausschließlich über das Hauptkonto bearbeitet.');
     if (!$config['enabled']) throw new InvalidArgumentException('Der E-Mail-Dienst ist deaktiviert.');
     if ($kind === 'test' && $id === 0) {
         $to = splitMailAddress($config['test_recipient'] ?? null);
@@ -174,17 +179,18 @@ function splitMailDraft(array $config, int $id, string $kind, array $selectedFil
         $resolved=splitRightsResolveAttachments(splitContentDatabase(),splitSiteConfig()['site_id'],$entry,$selectedFileIds,splitRuntimeRoot());
         $draft['attachments']=$resolved['manifest'];
     }
+    $draft=splitMailAccountFields($draft,splitRuntimeRoot());
     $draft['review_hash'] = hash('sha256', json_encode($draft, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
     return $draft;
 }
 function splitMailDatabase(bool $create): ?PDO
 {
-    $path = splitRuntimeRoot() . '/private/state/mail-outbox.sqlite';
+    $path = splitMailAccountState(splitRuntimeRoot()) . '/mail-outbox.sqlite';
     if (is_link($path) || (file_exists($path) && !is_file($path))) throw new SplitRuntimeException('Das private Versandprotokoll ist ungültig.');
     if (!file_exists($path)) {
         // Any historical send audit means the missing outbox cannot safely be recreated.
-        $q = splitCmsDatabase()->prepare("SELECT 1 FROM cms_audit_events WHERE site_id=? AND action='mail.send_requested' LIMIT 1");
-        $q->execute([splitSiteConfig()['site_id']]);
+        $q = splitCmsDatabase()->prepare("SELECT 1 FROM cms_audit_events WHERE site_id=? AND action='mail.send_requested' AND (CASE WHEN json_valid(details_json) THEN COALESCE(json_extract(details_json,'$.mail_account'),'primary') ELSE 'primary' END)=? LIMIT 1");
+        $q->execute([splitSiteConfig()['site_id'],splitMailAccountId()]);
         if ($q->fetchColumn() !== false) throw new SplitRuntimeException('Versandprotokoll fehlt; Versand gesperrt.');
         if (!$create) return null;
     }
@@ -234,6 +240,7 @@ function splitMailReceipt(?PDO $db,string $key):?array
 /** Backfill only with a complete original reviewed draft whose exact serialization matches an accepted immutable attempt. */
 function splitMailBackfillReviewedSnapshot(int $id,string $kind,array $reviewedDraft,string $actorId):void
 {
+    if(splitMailAccountId()!==SPLIT_MAIL_PRIMARY_ACCOUNT)throw new InvalidArgumentException('Rechteanfragen werden ausschließlich über das Hauptkonto bearbeitet.');
     $site=splitSiteConfig()['site_id'];$cms=splitCmsDatabase();splitAssertAdminActor($cms,$site,$actorId);
     if($id<1||!in_array($kind,['request','thanks'],true)||($reviewedDraft['key']??null)!=='rights:'.$id.':'.$kind
         ||($reviewedDraft['id']??null)!==$id||($reviewedDraft['kind']??null)!==$kind)throw new InvalidArgumentException('Freigabe passt nicht zum Vorgang.');
@@ -256,6 +263,7 @@ function splitMailBackfillReviewedSnapshot(int $id,string $kind,array $reviewedD
 }
 function splitMailRightsView(int $id,string $kind):array
 {
+    if(splitMailAccountId()!==SPLIT_MAIL_PRIMARY_ACCOUNT)throw new InvalidArgumentException('Rechteanfragen werden ausschließlich über das Hauptkonto bearbeitet.');
     if($id<1||!in_array($kind,['request','thanks'],true))throw new InvalidArgumentException('Ungültiger Rechtevorgang.');
     $entry=null;foreach((splitRightsRead()['requests']??[]) as $candidate)if($candidate['id']===$id){$entry=$candidate;break;}
     $receipt=splitMailReceipt(splitMailDatabase(false),'rights:'.$id.':'.$kind);
@@ -270,6 +278,7 @@ function splitMailRightsView(int $id,string $kind):array
 
 function splitMailTransport(array $draft):bool
 {
+    splitMailAccountAssert($draft);
     $config=splitMailConfig();if($config===null||!$config['enabled']||!hash_equals($config['from'],(string)($draft['from']??'')))return false;
     if(($config['schema']??1)===2&&(!is_string($draft['provider']??null)||!hash_equals(splitMailProviderFingerprint($config),$draft['provider'])))return false;
     if($config['transport']==='smtp'){
@@ -305,12 +314,12 @@ function splitMailSend(int $id,string $kind,string $reviewHash,string $actorId,?
         $now=gmdate('Y-m-d\TH:i:s\Z');
         $db->prepare("INSERT INTO mail_attempts VALUES (?,?,?,?,'indeterminate',?,NULL)")->execute([$siteId,$draft['key'],$actorId,$reviewHash,$now]);
         splitMailStoreSnapshot($db,$siteId,$draft);
-        splitRecordAudit($cms,$siteId,$actorId,'mail.send_requested','rights_request',(string)$id,['kind'=>$kind],$now);
+        splitRecordAudit($cms,$siteId,$actorId,'mail.send_requested','rights_request',(string)$id,splitMailAccountAudit(['kind'=>$kind]),$now);
         $db->exec('COMMIT');
     } catch(Throwable $e){$db->exec('ROLLBACK');throw $e;}
     try { $accepted=($transport ?? 'splitMailTransport')($draft) === true; } catch(Throwable) { return 'indeterminate'; }
     $status=$accepted?'accepted':'rejected'; $now=gmdate('Y-m-d\TH:i:s\Z');
     $db->prepare('UPDATE mail_attempts SET status=?,result_at=? WHERE site_id=? AND send_key=?')->execute([$status,$now,$siteId,$draft['key']]);
-    splitRecordAudit($cms,$siteId,$actorId,'mail.send_'.$status,'rights_request',(string)$id,['kind'=>$kind],$now);
+    splitRecordAudit($cms,$siteId,$actorId,'mail.send_'.$status,'rights_request',(string)$id,splitMailAccountAudit(['kind'=>$kind]),$now);
     return $status;
 }

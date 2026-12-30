@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/split-mail-accounts.php';
 
 /** This is public brand/contact text, never a transport credential. A signature is separate from authentication. */
 function splitMailSignatureDefaults(): array
@@ -25,7 +26,7 @@ function splitMailSignatureValidate(array $input): array
 }
 function splitMailSignatureSettings(): array
 {
-    $path=splitSiteConfigFile('mail-signature.json');
+    $path=splitMailAccountId()===SPLIT_MAIL_PRIMARY_ACCOUNT?splitSiteConfigFile('mail-signature.json'):splitMailAccountState(splitRuntimeRoot()).'/mail-signature.json';
     if(!file_exists($path)&&!is_link($path))return splitMailSignatureDefaults();
     if(is_link($path)||!is_file($path)||!is_readable($path)||filesize($path)>4096)throw new SplitRuntimeException('Signatur-Konfiguration nicht lesbar.');
     $data=json_decode((string)file_get_contents($path,false,null,0,4097),true,8,JSON_THROW_ON_ERROR);
@@ -38,7 +39,13 @@ function splitMailSignatureSave(array $input,string $actorId): void
     $data=splitMailSignatureValidate(['schema_version'=>1,'site_id'=>$site,'enabled'=>($input['enabled']??null)==='1','format'=>$input['format']??null,
         'closing'=>$input['closing']??null,'name'=>$input['name']??null,'organization'=>$input['organization']??null,
         'email'=>$input['email']??null,'website'=>$input['website']??null]);
-    $path=splitSiteConfigFile('mail-signature.json');$now=gmdate('Y-m-d\TH:i:s\Z');
+    $path=splitMailAccountId()===SPLIT_MAIL_PRIMARY_ACCOUNT?splitSiteConfigFile('mail-signature.json'):splitMailAccountState(splitRuntimeRoot()).'/mail-signature.json';$now=gmdate('Y-m-d\TH:i:s\Z');
+    if(splitMailAccountId()!==SPLIT_MAIL_PRIMARY_ACCOUNT){
+        splitMailWithConfigLock(static function()use($path,$data,$cms,$site,$actorId,$now):void{
+            splitIncomingAtomicSecret($path,json_encode($data,JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT|JSON_THROW_ON_ERROR)."\n");
+            splitRecordAudit($cms,$site,$actorId,'mail.signature_updated','mail_signature',splitMailAccountId(),splitMailAccountAudit(['enabled'=>$data['enabled'],'format'=>$data['format']]),$now);
+        });return;
+    }
     splitAtomicSiteConfigUpdate($path,'mail-signature',static fn()=>json_encode($data,JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT|JSON_THROW_ON_ERROR)."\n",
         static fn()=>splitRecordAudit($cms,$site,$actorId,'mail.signature_updated','mail_signature','site',['enabled'=>$data['enabled'],'format'=>$data['format']],$now));
 }

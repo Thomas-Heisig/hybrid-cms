@@ -50,7 +50,7 @@ function splitMailOutboxLink(string $filter='',int $page=1,string $key=''):strin
 {
     $query=['history_status'=>$filter,'history_page'=>$page];
     if($key!=='')$query['attempt_key']=$key;
-    return 'admin-mail.php?'.http_build_query($query,'','&',PHP_QUERY_RFC3986);
+    return splitMailAccountUrl('admin-mail.php?'.http_build_query($query,'','&',PHP_QUERY_RFC3986));
 }
 
 /** Traverse only explicit rights IDs and exact complete Message-ID / In-Reply-To / References tokens.
@@ -130,8 +130,8 @@ function splitRenderMailConversation(?int $rightsId,array $receipt,bool $incomin
             echo '<li class="cms-mail-chat-row cms-mail-chat-'.($incoming?'incoming':'outgoing').'"><article class="cms-mail-chat-bubble"'.($selected?' aria-current="true"':'').'><header><strong>'.($incoming?'Eingang':'Ausgang').' · '.h((string)($row['subject']??'Ohne gespeicherten Betreff')).'</strong><small>'.h($item['date']).($selected?' · Ausgewählt':'').'</small></header>';
             if($incoming){
                 echo '<p>Von: '.h($row['sender']).'</p>';
-                $url='admin-mail-inbox.php?'.http_build_query(['folder'=>$row['folder'],'validity'=>$row['validity'],'uid'=>$row['uid']]);
-                $reply='admin-mail-compose.php?'.http_build_query(['validity'=>$row['validity'],'uid'=>$row['uid']]);
+                $url=splitMailAccountUrl('admin-mail-inbox.php?'.http_build_query(['folder'=>$row['folder'],'validity'=>$row['validity'],'uid'=>$row['uid']]));
+                $reply=splitMailAccountUrl('admin-mail-compose.php?'.http_build_query(['validity'=>$row['validity'],'uid'=>$row['uid']]));
                 $body=$row['body_status']!=='not_available'?(string)$row['body']:'';
                 echo '<div class="cms-mail-message">'.h($body!==''?mb_substr($body,0,8000,'UTF-8'):'Keine Textvorschau vorhanden.').'</div>';
                 if(mb_strlen($body,'UTF-8')>8000||$row['body_status']==='truncated')echo '<small>Textvorschau gekürzt.</small>';

@@ -7,6 +7,7 @@ try {
     splitSecurityHeaders(true);header('Referrer-Policy: no-referrer');header('Cache-Control: no-store');
     $site=splitSiteInstance();$user=splitCurrentUser();if($user===null)redirect('login.php');
     if($user['role_key']!=='admin'||!splitIncomingSecureRequest($_SERVER)){http_response_code(403);exit('Mailwiederherstellung nur für Administration über HTTPS.');}
+    if(isset($_GET['mail_account'])&&$_GET['mail_account']!==SPLIT_MAIL_PRIMARY_ACCOUNT){http_response_code(400);exit('Die bisherige Mail-Wiederherstellung gilt nur für das Hauptkonto.');}
     $method=$_SERVER['REQUEST_METHOD']??'';if(!in_array($method,['GET','POST'],true)){http_response_code(405);header('Allow: GET, POST');exit;}
     $report=null;$error='';$action='';
     if($method==='POST'){

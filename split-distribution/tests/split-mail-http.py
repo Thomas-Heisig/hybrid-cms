@@ -5,7 +5,7 @@ import hashlib,html,http.cookiejar,json,os,re,secrets,shutil,socket,sqlite3,subp
 from pathlib import Path
 from contextlib import closing
 ROOT=Path(__file__).resolve().parents[1]
-password=secrets.token_urlsafe(32);editor_password=secrets.token_urlsafe(32);mail_password=secrets.token_urlsafe(32)
+password=secrets.token_urlsafe(32);editor_password=secrets.token_urlsafe(32);mail_password=secrets.token_urlsafe(32);second_password=secrets.token_urlsafe(32)
 class NoRedirect(urllib.request.HTTPRedirectHandler):
  def redirect_request(self,*args,**kwargs):return None
 with tempfile.TemporaryDirectory(prefix='cms-mail-http-fixture-') as tmp:
@@ -14,9 +14,9 @@ with tempfile.TemporaryDirectory(prefix='cms-mail-http-fixture-') as tmp:
  (root/'content-data/site-config').mkdir(parents=True);(root/'private/config').mkdir(parents=True);(root/'private/state').mkdir();(root/'release-manifest.json').write_text('{}')
  site='mail-http-fixture';(root/'content-data/site-config/site.json').write_text(json.dumps({'schema_version':1,'site_id':site,'site_key':site,'site_name':'Synthetic mail fixture','language':'de'}))
  secret_dir=base/'secret';mode=base/'mode';mode.write_text('initial');commands=base/'commands.log'
- env={**{k:v for k,v in os.environ.items() if not k.startswith('CMS_')},'CMS_INSTANCE_ROOT':str(root),'CMS_PAGE_METRICS_DISABLE':'1','CMS_BOOTSTRAP_PASSWORD':password,'CMS_MAIL_SECRET_DIR':str(secret_dir),'FIXTURE_MAIL_PASSWORD':mail_password,'FIXTURE_MAIL_MODE':str(mode),'FIXTURE_MAIL_COMMANDS':str(commands)}
+ env={**{k:v for k,v in os.environ.items() if not k.startswith('CMS_')},'CMS_INSTANCE_ROOT':str(root),'CMS_PAGE_METRICS_DISABLE':'1','CMS_BOOTSTRAP_PASSWORD':password,'CMS_MAIL_SECRET_DIR':str(secret_dir),'FIXTURE_MAIL_PASSWORD':mail_password,'FIXTURE_MAIL_SECOND_PASSWORD':second_password,'FIXTURE_MAIL_MODE':str(mode),'FIXTURE_MAIL_COMMANDS':str(commands)}
  def php(*args):
-  result=subprocess.run(['php',*args],env=env,capture_output=True,timeout=30);assert result.returncode==0,result.stderr.decode(errors='replace');assert password.encode() not in result.stdout+result.stderr and mail_password.encode() not in result.stdout+result.stderr;return result.stdout
+  result=subprocess.run(['php',*args],env=env,capture_output=True,timeout=30);assert result.returncode==0,result.stderr.decode(errors='replace');assert all(secret.encode() not in result.stdout+result.stderr for secret in [password,mail_password,second_password]);return result.stdout
  php(str(root/'core/bin/initialize-split-databases.php'),str(root));php(str(root/'core/bin/initialize-site.php'));php(str(root/'core/bin/bootstrap-admin.php'),'mail-admin','Mail Fixture Admin')
  runtime=root/'core/app/split-runtime.php';inbox=root/'core/app/split-mail-inbox.php'
  php('-r','require $argv[1];require $argv[2];$root=splitRuntimeRoot();$config=splitIncomingSaveConfig($root,splitSiteConfig()["site_id"],"mail.example.test","fixture-mailbox",993);splitIncomingStorePassword($root,$config,getenv("FIXTURE_MAIL_PASSWORD"));',str(runtime),str(inbox))
@@ -24,6 +24,10 @@ with tempfile.TemporaryDirectory(prefix='cms-mail-http-fixture-') as tmp:
  provider=root/'core/app/split-mail-provider.php';s=provider.read_text(encoding='utf-8')
  start=s.index('function splitMailProviderConnect(');end=s.index('function splitMailStartTls(',start)
  replacement=r'''function splitMailProviderConnect(string $host,int $port,bool $implicitTls):mixed {
+ if($host==='smtp.secondary.test'&&$port===465&&$implicitTls){
+  if(!in_array('fixturesmtp',stream_get_wrappers(),true))stream_wrapper_register('fixturesmtp',FixtureSmtpStream::class);
+  return fopen('fixturesmtp://local','r+b');
+ }
  if($host!=='mail.example.test'||$port!==993||!$implicitTls)throw new RuntimeException('Unexpected fixture connection');
  if(trim(file_get_contents(getenv('FIXTURE_MAIL_MODE')))==='connect-fail')throw new RuntimeException('Synthetic refused connection');
  if(!in_array('fixturemail',stream_get_wrappers(),true))stream_wrapper_register('fixturemail',FixtureMailStream::class);
@@ -55,6 +59,27 @@ final class FixtureMailStream {
   $this->buffer=$reply;$this->offset=0;return strlen($data);
  }
 }
+final class FixtureSmtpStream {
+ public $context;private string $buffer="220 Synthetic SMTP ready\r\n";private int $offset=0;private bool $auth=false;private bool $data=false;
+ public function stream_open($p,$m,$o,&$opened){return true;}
+ public function stream_read($n){$s=substr($this->buffer,$this->offset,$n);$this->offset+=strlen($s);return $s;}
+ public function stream_eof(){return false;} public function stream_stat(){return [];}
+ public function stream_write($data){
+  $reply='';
+  if($this->data){
+   if(!str_contains($data,"From: secondary@example.test\r\n")||!str_ends_with($data,".\r\n"))throw new RuntimeException('Wrong fixture envelope/header');
+   $this->data=false;$reply="250 accepted\r\n";file_put_contents(getenv('FIXTURE_MAIL_COMMANDS'),"SMTP accepted secondary\n",FILE_APPEND);
+  }elseif(str_starts_with($data,'EHLO '))$reply="250-fixture\r\n250 AUTH PLAIN\r\n";
+  elseif(str_starts_with($data,'AUTH PLAIN ')){
+   $this->auth=base64_decode(trim(substr($data,11)),true)==="\0secondary@example.test\0".getenv('FIXTURE_MAIL_SECOND_PASSWORD');
+   $reply=$this->auth?"235 authenticated\r\n":"535 refused\r\n";
+  }elseif($this->auth&&$data==="MAIL FROM:<secondary@example.test>\r\n")$reply="250 sender\r\n";
+  elseif($this->auth&&preg_match('/\ARCPT TO:<[a-z]+@example\.test>\r\n\z/D',$data))$reply="250 recipient\r\n";
+  elseif($this->auth&&$data==="DATA\r\n"){$this->data=true;$reply="354 send body\r\n";}
+  else throw new RuntimeException('Unexpected synthetic SMTP command');
+  $this->buffer=$reply;$this->offset=0;return strlen($data);
+ }
+}
 '''
  provider.write_text(s[:start]+replacement+s[end:],encoding='utf-8')
  def opener():return urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()),NoRedirect())
@@ -70,7 +95,7 @@ final class FixtureMailStream {
     except urllib.error.HTTPError as error:response=error
     with response:
      body=response.read().decode('utf-8');assert response.status==status,(path,response.status,status,body[:120])
-     assert password not in body and mail_password not in body and not re.search(r'(?:Warning|Fatal error|Notice|Deprecated):',body)
+     assert all(secret not in body for secret in [password,mail_password,second_password]) and not re.search(r'(?:Warning|Fatal error|Notice|Deprecated):',body)
      return body
    def token(body):return html.unescape(re.search(r'name="csrf" value="([^"]+)"',body).group(1))
    for _ in range(50):
@@ -144,5 +169,63 @@ final class FixtureMailStream {
    assert all(re.fullmatch(r'LOGIN|EXAMINE|UID SEARCH|UID FETCH [0-9]+ (?:HEADER|STRUCTURE|BODY)',line) for line in recorded.splitlines())
    assert mail_password not in recorded
    print('Mail HTTP fixture: actual admin POST + CSRF and role guards, no GET/network writes; interleaved IMAP sync, zero-new, preserved archive/trash/outbox counts, interrupted UID retry, connection diagnostic all passed.')
+   # Multi-account UI and real endpoint selection on the same disposable CMS only.
+   settings=request(admin,'/admin-mail-settings.php')
+   assert 'Weiteres Postfach hinzufügen' in settings and 'aria-label="E-Mail-Konten"' not in settings
+   account_base=root/'private/state/mail-accounts'
+   fields={'csrf':token(settings),'action':'add_account','account_label':'Secondary fixture','confirm':'1','mail_account':'primary'}
+   request(guest,'/admin-mail-settings.php',fields,303);request(editor,'/admin-mail-settings.php',fields,403)
+   request(admin,'/admin-mail-settings.php',{**fields,'csrf':'invalid'},403);assert not account_base.exists()
+   primary_snapshot=metadata()
+   request(admin,'/admin-mail-settings.php',fields,303)
+   ids=[p.name for p in account_base.iterdir() if p.is_dir()]
+   assert len(ids)==1 and re.fullmatch('[a-f0-9]{32}',ids[0]);account=ids[0];query='mail_account='+account
+   second_settings='/admin-mail-settings.php?'+query
+   second_inbox='/admin-mail-inbox.php?'+query
+   second_outbox='/admin-mail.php?'+query
+   second_compose='/admin-mail-compose.php?'+query
+   settings=request(admin,second_settings)
+   assert 'Hauptkonto' in settings and 'Secondary fixture' in settings and 'aria-label="E-Mail-Konten"' in settings
+   assert 'fixture-mailbox' not in settings and 'Nicht hinterlegt' in settings and 'value="'+account+'"' in settings
+   request(admin,'/admin-mail-settings.php?mail_account='+('0'*32),status=400)
+   request(admin,second_settings,{'csrf':token(settings),'action':'save_imap','confirm':'1','host':'mail.example.test','username':'secondary@example.test','password':second_password,'mail_account':'primary'},400)
+   request(admin,second_settings,{'csrf':token(settings),'action':'save_imap','confirm':'1','host':'mail.example.test','username':'secondary@example.test','password':second_password,'mail_account':account},303)
+   settings=request(admin,second_settings)
+   request(admin,second_settings,{**smtp,'csrf':token(settings),'host':'smtp.secondary.test','username':'secondary@example.test','from':'secondary@example.test','password':second_password,'mail_account':account},303)
+   settings=request(admin,second_settings);assert 'secondary@example.test' in settings and 'fixture-mailbox' not in settings
+   assert request(admin,'/admin-mail-settings.php').count('fixture-mailbox')>=1
+   second_page=request(admin,second_inbox);assert 'secondary@example.test' in second_page and 'Synthetic mail 1' not in second_page
+   mode.write_text('initial')
+   request(admin,second_inbox,{'csrf':token(second_page),'action':'sync'},400) # no bound form account after multiple configured
+   second_page=request(admin,second_inbox,{'csrf':token(second_page),'action':'sync','mail_account':account})
+   assert '3 neue lokale Kopien importiert.' in second_page and 'Synthetic mail 1' in second_page
+   assert metadata()==primary_snapshot,'second sync changed primary'
+   second_page=request(admin,second_inbox+'&validity=44&uid=1')
+   assert 'admin-mail-compose.php?validity=44&amp;uid=1&amp;mail_account='+account in second_page
+   test_page=request(admin,second_outbox+'&kind=test')
+   review=html.unescape(re.search(r'name="review_hash" value="([^"]+)"',test_page).group(1))
+   assert 'secondary@example.test' in test_page
+   request(admin,second_outbox,{'csrf':token(test_page),'rights':'0','kind':'test','confirm':'1','review_hash':review,'mail_account':'primary'},400)
+   request(admin,second_outbox,{'csrf':token(test_page),'rights':'0','kind':'test','confirm':'1','review_hash':review,'mail_account':account},303)
+   settings=request(admin,second_settings)
+   assert 'Zustellung bestätigen' in settings
+   request(admin,second_settings,{'csrf':token(settings),'action':'verify_delivery','confirm':'1','mail_account':account},303)
+   reply=request(admin,second_compose+'&validity=44&uid=1')
+   assert 'secondary@example.test' in reply and 'Re: Synthetic mail 1' in reply
+   assert 'fixture-mailbox' not in reply
+   preview=request(admin,second_compose,{'csrf':token(reply),'action':'preview','mail_account':account,'to':'recipient@example.test','subject':'Secondary endpoint preview','body':'Synthetic isolated response','format':'plain','include_signature':'0','in_reply_to':'<fixture-1@example.test>'})
+   review=html.unescape(re.search(r'name="review_hash" value="([^"]+)"',preview).group(1))
+   assert 'secondary@example.test' in preview and 'Secondary endpoint preview' in preview
+   swapped=request(admin,'/admin-mail-compose.php',{'csrf':token(preview),'action':'send','mail_account':'primary','confirm':'1','review_hash':review})
+   assert 'Vorschau fehlt' in swapped or 'Vorschau ungültig' in swapped or 'Versand' in swapped
+   request(admin,second_compose,{'csrf':token(preview),'action':'send','mail_account':account,'confirm':'1','review_hash':review},303)
+   out=request(admin,second_outbox);assert 'Secondary endpoint preview' in out and 'secondary@example.test' in out
+   assert 'Secondary endpoint preview' not in request(admin,'/admin-mail.php')
+   with closing(sqlite3.connect((account_base/account/'mail-outbox.sqlite').as_uri()+'?mode=ro',uri=True)) as db:
+    assert db.execute('select sender,subject from mail_outbound_messages where send_key like "message:%"').fetchall()==[('secondary@example.test','Secondary endpoint preview')]
+   assert commands.read_text().count('SMTP accepted secondary')==2
+   assert metadata()==primary_snapshot and second_password not in commands.read_text()
+   request(editor,second_inbox,status=403)
+   print('Multi-account HTTP: explicit selection, settings, separate IMAP import, scoped reply/preview, two synthetic SMTP accepts and receipt identity, cross-account rejection and preserved legacy inbox passed.')
   finally:server.terminate();server.wait(timeout=10)
- assert mail_password.encode() not in log.read_bytes()
+ assert all(secret.encode() not in log.read_bytes() for secret in [mail_password,second_password])

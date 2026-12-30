@@ -69,6 +69,7 @@ jobs:
           php tests/media-capacity.php
           python3 tests/native-media-provenance.py
           php tests/split-mail.php
+          php tests/split-mail-accounts.php
           php tests/split-mail-inbox.php
           python3 tests/split-mail-http.py
           python3 tests/split-mail-recovery.py

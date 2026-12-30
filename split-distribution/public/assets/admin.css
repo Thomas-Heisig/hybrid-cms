@@ -581,3 +581,10 @@ body.admin-popup{font-size:16px;line-height:1.45}
   .admin-table{min-width:640px}
   .admin-table-actions{justify-content:flex-start}
 }
+
+/* Mail account switcher is only rendered when multiple accounts exist. */
+.cms-mail-accounts{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;margin-block:.6rem;padding:.6rem;border:1px solid currentColor;border-radius:.5rem}
+.cms-mail-accounts a{min-height:2.5rem;display:inline-flex;align-items:center;overflow-wrap:anywhere;max-width:100%}
+.cms-mail-accounts a[aria-current="page"]{font-weight:700;text-decoration:underline;text-underline-offset:.2em}
+.cms-mail-account-hint{margin-block:.35rem 1rem}
+.cms-mail-account-settings{margin-block:1rem}
