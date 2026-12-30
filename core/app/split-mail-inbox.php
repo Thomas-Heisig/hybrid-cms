@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/split-mail-provider.php';
 require_once __DIR__ . '/split-mail-accounts.php';
 if(is_file(__DIR__.'/split-mail-mime.php'))require_once __DIR__.'/split-mail-mime.php';
+require_once __DIR__.'/split-mail-rich.php';
 
 const SPLIT_INCOMING_LIMIT = 10;
 const SPLIT_INCOMING_UID_WINDOW = 100;
@@ -267,7 +268,33 @@ final class SplitReadOnlyImap
         $body='';$bodyStatus='not_available';
         if($part!==null){$body=splitIncomingDecodeText($this->partBytes($uid,$part['section'],$part['size'],$wireLimit),$part['encoding'],$part['charset'],($part['format']??'PLAIN')==='HTML',$textLimit);
             $bodyStatus=strlen($body)>=$textLimit-4?'truncated':'plain';}
-        return $headers+['body'=>$body,'body_status'=>$bodyStatus,'body_limit'=>$textLimit,'attachments'=>splitIncomingAttachments($structure)];
+        $result=$headers+['body'=>$body,'body_status'=>$bodyStatus,'body_limit'=>$textLimit,'attachments'=>splitIncomingAttachments($structure)];
+        // Only the explicit full-message request may fetch HTML or inline images.
+        if($full){try{$result['rich']=$this->richMessage($uid,$structure);}catch(Throwable){$result['rich']=null;}}
+        return $result;
+    }
+    private function richMessage(int $uid,array $structure):?array
+    {
+        $part=splitIncomingTextPartType($structure,'HTML','',SPLIT_MAIL_RICH_HTML_LIMIT);
+        if($part===null||!class_exists(DOMDocument::class))return null;
+        $html=splitMailMimeUtf8(splitMailMimeDecode($this->partBytes($uid,$part['section'],$part['size'],SPLIT_MAIL_RICH_HTML_LIMIT),$part['encoding'],SPLIT_MAIL_RICH_HTML_LIMIT),$part['charset']);
+        $candidates=[];
+        foreach(splitIncomingAttachments($structure,true) as $candidate){
+            $cid=$candidate['content_id']??null;if($cid===null)continue;
+            $candidates[$cid][]=$candidate;
+        }
+        $budget=SPLIT_MAIL_INLINE_TOTAL_LIMIT;$attempts=0;$deadline=microtime(true)+12;
+        return splitMailRichRender($html,function(string $cid)use($uid,$part,$candidates,&$budget,&$attempts,$deadline):?string{
+            $matches=$candidates[$cid]??[];
+            if(count($matches)!==1||++$attempts>SPLIT_MAIL_INLINE_COUNT||microtime(true)>$deadline)return null;
+            $image=$matches[0];
+            if($image['related_scope']!==$part['related_scope']||!in_array($image['mime_type'],['image/png','image/jpeg','image/gif','image/webp'],true)||$image['byte_size']>min($budget,SPLIT_MAIL_INLINE_WIRE_LIMIT))return null;
+            $budget-=$image['byte_size'];
+            try{
+                $raw=$this->partBytes($uid,$image['part_id'],$image['byte_size'],SPLIT_MAIL_INLINE_WIRE_LIMIT);
+                return splitMailRichRaster(splitMailMimeDecode($raw,$image['encoding'],1048576),$image['mime_type']);
+            }catch(Throwable){return null;}
+        });
     }
     public function attachment(int $uid,string $partId):array
     {
@@ -317,7 +344,7 @@ function splitIncomingParseStructure(string $text):array
     $result=$parse(0);if(!is_array($result))throw new RuntimeException('MIME-Struktur ungültig.');return $result;
 }
 function splitIncomingPlainPart(array $structure,string $section=''):?array{return splitIncomingTextPartType($structure,'PLAIN',$section);}
-function splitIncomingTextPartType(array $structure,string $format,string $section='',int $maxBytes=SPLIT_INCOMING_BODY_BYTES):?array
+function splitIncomingTextPartType(array $structure,string $format,string $section='',int $maxBytes=SPLIT_INCOMING_BODY_BYTES,?string $relatedScope=null):?array
 {
     if($structure===[])return null;
     if(is_array($structure[0])){
@@ -326,7 +353,20 @@ function splitIncomingTextPartType(array $structure,string $format,string $secti
         $extensionIndex=count($children)+1;
         $params=$structure[$extensionIndex]??[];$disp=$structure[$extensionIndex+1]??null;
         if(splitIncomingAttachment($params,$disp))return null;
-        foreach($children as $index=>$child){$part=splitIncomingTextPartType($child,$format,($section===''?'':$section.'.').($index+1),$maxBytes);if($part!==null)return $part;}
+        if($subtype==='RELATED'){
+            $relatedScope=$section;
+            // RELATED's declared root (or first child) owns the presentation.
+            // Do not mistake unrelated attached text/HTML for the actual message.
+            if($format==='HTML'){
+                $start=splitMailRichCid((string)(splitIncomingParameterMap($params)['start']??''));
+                if($start!==null){
+                    $matches=[];foreach($children as $index=>$child)if(!is_array($child[0]??null)&&splitMailRichCid((string)($child[3]??''))===$start)$matches[$index]=$child;
+                    if(count($matches)!==1)return null;$children=$matches;
+                }else $children=array_slice($children,0,1,true);
+            }
+        }
+        if($format==='HTML'&&$subtype==='ALTERNATIVE')$children=array_reverse($children,true);
+        foreach($children as $index=>$child){$part=splitIncomingTextPartType($child,$format,($section===''?'':$section.'.').($index+1),$maxBytes,$relatedScope);if($part!==null)return $part;}
         return null;
     }
     if(strtoupper((string)($structure[0]??''))!=='TEXT'||strtoupper((string)($structure[1]??''))!==$format)return null;
@@ -334,7 +374,7 @@ function splitIncomingTextPartType(array $structure,string $format,string $secti
     $size=$structure[6]??null;if(!is_string($size)||!ctype_digit($size)||(int)$size>$maxBytes)return null;
     $charset='UTF-8';if(is_array($params))for($i=0;$i+1<count($params);$i+=2)if(strtoupper((string)$params[$i])==='CHARSET'&&is_string($params[$i+1]))$charset=$params[$i+1];
     $encoding=strtoupper((string)($structure[5]??''));if(!in_array($encoding,['7BIT','8BIT','BINARY','BASE64','QUOTED-PRINTABLE'],true))return null;
-    return ['section'=>$section===''?'1':$section,'size'=>(int)$size,'encoding'=>$encoding,'charset'=>$charset,'format'=>$format];
+    return ['section'=>$section===''?'1':$section,'size'=>(int)$size,'encoding'=>$encoding,'charset'=>$charset,'format'=>$format,'related_scope'=>$relatedScope];
 }
 function splitIncomingAttachment(mixed $params,mixed $disposition):bool
 {
@@ -346,17 +386,21 @@ function splitIncomingParameterMap(mixed $params):array
 {
     $result=[];if(is_array($params))for($i=0;$i+1<count($params);$i+=2)if(is_string($params[$i])&&is_string($params[$i+1]))$result[strtolower($params[$i])]=$params[$i+1];return $result;
 }
-function splitIncomingAttachments(array $structure,bool $includeEncoding=false,string $section=''):array
+function splitIncomingAttachments(array $structure,bool $includeEncoding=false,string $section='',?string $relatedScope=null):array
 {
     if($structure===[])return [];
-    if(is_array($structure[0])){$children=[];foreach($structure as $value){if(is_array($value))$children[]=$value;else break;}
-        $parts=[];foreach($children as $index=>$child){$parts=array_merge($parts,splitIncomingAttachments($child,$includeEncoding,($section===''?'':$section.'.').($index+1)));if(count($parts)>128)throw new RuntimeException('Zu viele MIME-Anhänge.');}return $parts;}
+    if(is_array($structure[0])){$children=[];$subtype='';foreach($structure as $value){if(is_array($value))$children[]=$value;else{$subtype=strtoupper((string)$value);break;}}
+        if($subtype==='RELATED')$relatedScope=$section;
+        $parts=[];foreach($children as $index=>$child){$parts=array_merge($parts,splitIncomingAttachments($child,$includeEncoding,($section===''?'':$section.'.').($index+1),$relatedScope));if(count($parts)>128)throw new RuntimeException('Zu viele MIME-Anhänge.');}return $parts;}
     $type=strtoupper((string)($structure[0]??''));$subtype=strtoupper((string)($structure[1]??''));$params=splitIncomingParameterMap($structure[2]??[]);
     $dispIndex=$type==='TEXT'?9:($type==='MESSAGE'&&$subtype==='RFC822'?11:8);$disp=$structure[$dispIndex]??null;$disposition=is_array($disp)?strtolower((string)($disp[0]??'')):'';
     $dispParams=splitIncomingParameterMap(is_array($disp)?($disp[1]??[]):[]);
     $name=function_exists('splitMailMimeParam')?splitMailMimeParam($dispParams,'filename'):($dispParams['filename']??'');
     if($name==='')$name=function_exists('splitMailMimeParam')?splitMailMimeParam($params,'name'):($params['name']??'');
-    if($disposition!=='attachment'&&$name===''&&$type!=='MESSAGE')return [];
+    $cid=splitMailRichCid((string)($structure[3]??''));
+    if($disposition!=='attachment'&&$name===''&&$type!=='MESSAGE'&&$disposition!=='inline'&&!($cid!==null&&$type!=='TEXT'))return [];
+    // Text bodies with a CID are not attachments merely because they are inline.
+    if($type==='TEXT'&&$disposition!=='attachment'&&$name==='')return [];
     $size=$structure[6]??null;if(!is_string($size)||!ctype_digit($size)||strlen($size)>10)return [];
     $encoding=strtoupper((string)($structure[5]??''));if(!in_array($encoding,['7BIT','8BIT','BINARY','BASE64','QUOTED-PRINTABLE'],true))return [];
     $id=$section===''?'1':$section;
@@ -365,7 +409,7 @@ function splitIncomingAttachments(array $structure,bool $includeEncoding=false,s
     $name=splitIncomingCleanText(preg_replace('~[\\\\/<>:"|?*]~u','_',$name)??'',180,false);$name=trim($name,'. ');if($name==='')$name='anhang-'.$id;
     $mime=strtolower($type.'/'.$subtype);if(!preg_match('~\A[a-z0-9][a-z0-9.+-]*/[a-z0-9][a-z0-9.+-]*\z~D',$mime))$mime='application/octet-stream';
     $part=['part_id'=>$id,'filename'=>$name,'mime_type'=>$mime,'byte_size'=>(int)$size,'disposition'=>$disposition==='inline'?'inline':'attachment'];
-    if($includeEncoding)$part['encoding']=$encoding;return [$part];
+    if($includeEncoding){$part['encoding']=$encoding;$part['content_id']=$cid;$part['related_scope']=$relatedScope;}return [$part];
 }
 function splitIncomingDecodeText(string $bytes,string $encoding,string $charset,bool $html=false,int $limit=SPLIT_INCOMING_TEXT_BYTES):string
 {
@@ -423,7 +467,7 @@ function splitIncomingRefreshLocal(PDO $db,array $config,int $validity,int $uid,
     $q=$db->prepare("UPDATE mail_messages SET sender=?,subject=?,sent_date=?,message_id=?,body=?,body_status=?,to_header=?,cc_header=?,reply_to=?,in_reply_to=?,references_header=?,attachments_json=? WHERE site_id=? AND mailbox_key=? AND validity=? AND uid=? AND status<>'discarded'");
     $q->execute([...$values,$config['site_id'],splitIncomingMailboxKey($config),$validity,$uid]);if($q->rowCount()!==1)throw new RuntimeException('Lokale Mailkopie wurde verändert.');
     return ['headers'=>['subject'=>$values[1],'from'=>$values[0],'date'=>$values[2],'message-id'=>$values[3],'to'=>$values[6],'cc'=>$values[7],'reply-to'=>$values[8],'in-reply-to'=>$values[9],'references'=>$values[10]],
-        'text'=>$values[4],'attachments'=>json_decode($values[11],true,8,JSON_THROW_ON_ERROR),'truncated'=>$values[5]==='truncated'];
+        'text'=>$values[4],'attachments'=>json_decode($values[11],true,8,JSON_THROW_ON_ERROR),'truncated'=>$values[5]==='truncated','rich'=>$m['rich']??null];
 }
 function splitIncomingReadFullMessage(string $root,array $config,int $validity,int $uid):array
 {
