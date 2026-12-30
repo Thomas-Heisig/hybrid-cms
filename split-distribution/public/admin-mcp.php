@@ -89,7 +89,7 @@ try {
     splitAdminHtmlStart($site, 'MCP-Zugang', $user);
     echo '<h1>MCP-Zugang</h1><p>Begrenzter, widerrufbarer Zugang zur Redaktion und Betriebsprüfung. '
         . 'Kein Administrator-, Datei- oder Datenbankzugang.</p><p>Endpunkt: <code>mcp.php</code> (HTTPS, JSON-RPC).</p>'
-        . '<section><h2>OAuth-Verbindungen</h2><p>Mehrere Clients getrennt einrichten, Freigaben prüfen, Rechte reduzieren oder widerrufen. Neue oder erweiterte Rechte erfordern eine erneute ausdrückliche Autorisierung.</p><p><a href="admin-mcp-oauth.php">OAuth-Verbindungen verwalten</a></p></section><h2>Separater statischer API-Schlüssel</h2><p>Dieser ältere Zugangsweg unterstützt genau einen Schlüssel pro Installation. Für mehrere unabhängige Zugänge OAuth verwenden.</p>';
+        . '<section><h2>OAuth-Verbindungen</h2><p>Mehrere Clients getrennt einrichten, Freigaben prüfen, Rechte reduzieren oder widerrufen. Neue oder erweiterte Rechte erfordern eine erneute ausdrückliche Autorisierung.</p><p><a href="admin-mcp-oauth.php">OAuth-Verbindungen verwalten (auch gesonderter E-Mail-Lesezugriff)</a></p></section><h2>Separater statischer API-Schlüssel</h2><p>Dieser ältere Zugangsweg unterstützt genau einen Schlüssel pro Installation. Für mehrere unabhängige Zugänge OAuth verwenden.</p>';
     if (!$pathConfigured) {
         echo '<p role="status">Nicht aktiviert. Der Hosting-Betreiber muss zuerst einen privaten, '
             . 'außerhalb der Instanz liegenden Speicher für <code>CMS_MCP_GRANT_FILE</code> konfigurieren.</p>';
@@ -120,6 +120,7 @@ try {
             echo '</select><label for="mcp-days">Gültigkeit in Tagen</label><input id="mcp-days" type="number" name="days" min="1" max="90" value="30" required>'
                 . '<fieldset><legend>Berechtigungen</legend>';
             foreach (cmsMcpScopes() as $scope) {
+                if($scope==='mail:read')continue;
                 echo '<label><input type="checkbox" name="scopes[]" value="' . h($scope) . '"'
                     . (in_array($scope, ['content:read', 'maintenance:read'], true) ? ' checked' : '') . '> ' . h($scope) . '</label>';
             }

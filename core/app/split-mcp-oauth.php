@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/split-mcp-grant.php';
+require_once __DIR__ . '/split-mcp-mail.php';
 
 final class CmsMcpOAuthError extends RuntimeException
 {
@@ -100,8 +101,12 @@ function cmsMcpOAuthConfig(): ?array
         || !is_array($config['scopes'])) {
         throw new RuntimeException('OAuth configuration is invalid.');
     }
-    return cmsMcpOAuthConfigValues($config['issuer'], $dir . DIRECTORY_SEPARATOR . '.env.cms-mcp-oauth.sqlite',
+    $result=cmsMcpOAuthConfigValues($config['issuer'], $dir . DIRECTORY_SEPARATOR . '.env.cms-mcp-oauth.sqlite',
         $config['redirect'], $config['actor'], $config['scopes']);
+    // Mail scope is never enabled by a Core update. A local admin explicitly enables offering it.
+    if(!in_array(CMS_MCP_MAIL_SCOPE,$result['scopes'],true)&&is_file($result['path'])&&!is_link($result['path'])
+        &&cmsMcpMailPolicy(cmsMcpOAuthDatabase($result),splitSiteConfig()['site_id']))$result['scopes'][]=CMS_MCP_MAIL_SCOPE;
+    return $result;
 }
 
 function cmsMcpOAuthConfigValues(string $issuer, string $path, string $redirect, string $actor, array $allowed): array
@@ -147,7 +152,7 @@ function cmsMcpOAuthPrepareLocal(string $issuer, string $redirect, string $actor
     }
     cmsMcpValidateScopes($scopes);
     // Initial setup cannot declare publishing access; host administrator may configure it explicitly.
-    if (in_array('content:publish', $scopes, true)) {
+    if (in_array('content:publish', $scopes, true)||in_array(CMS_MCP_MAIL_SCOPE,$scopes,true)) {
         throw new InvalidArgumentException('Publishing scope is not available in local setup.');
     }
     $local = PHP_SAPI === 'cli-server' && getenv('CMS_MCP_OAUTH_TEST_LOOPBACK') === '1'
@@ -320,7 +325,7 @@ function cmsMcpOAuthRegister(array $config, array $data): array
         || array_filter($grantTypes, static fn($type) => !is_string($type) || !in_array($type, ['authorization_code', 'refresh_token'], true)) !== []) {
         throw new CmsMcpOAuthError('invalid_client_metadata');
     }
-    $scope = $data['scope'] ?? implode(' ', $config['scopes']);
+    $scope = $data['scope'] ?? implode(' ', array_diff($config['scopes'],[CMS_MCP_MAIL_SCOPE]));
     if (!is_string($scope)) {
         throw new CmsMcpOAuthError('invalid_scope');
     }
@@ -414,12 +419,17 @@ function cmsMcpOAuthValidateSelection(array $config, array $request, array $sele
 }
 
 /** Browser consent must be bound to the admin session before invoking this function. */
-function cmsMcpOAuthConsent(array $config, array $request, array $selected, string $admin): string
+function cmsMcpOAuthConsent(array $config, array $request, array $selected, string $admin, array $mailAccounts=[],array $expectedMailIdentities=[]): string
 {
     cmsMcpOAuthValidateSelection($config, $request, $selected);
     $site = splitSiteInstance()['site_id'];
     $cms = splitCmsDatabase();
     splitAssertAdminActor($cms, $site, $admin);
+    $identities=[];
+    if(in_array(CMS_MCP_MAIL_SCOPE,$selected,true)){
+        try{$identities=cmsMcpMailValidateAccounts($site,$mailAccounts);}catch(InvalidArgumentException){throw new CmsMcpOAuthError('invalid_scope');}
+        if($identities!==$expectedMailIdentities)throw new CmsMcpOAuthError('invalid_scope');
+    }elseif($mailAccounts!==[])throw new CmsMcpOAuthError('invalid_scope');
     $version = cmsMcpEditorPasswordVersion($site, $config['actor']);
     if ($version === null) {
         throw new CmsMcpOAuthError('access_denied');
@@ -438,6 +448,7 @@ function cmsMcpOAuthConsent(array $config, array $request, array $selected, stri
         $insert = $db->prepare('INSERT INTO oauth_grants VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)');
         $insert->execute([$grant, $request['client_id'], $site, $config['actor'], $version, $config['issuer'],
             $config['resource'], $config['redirect'], json_encode($selected, JSON_THROW_ON_ERROR), $now, $now + 90 * 86400]);
+        if($identities!==[])cmsMcpMailStoreGrantAccounts($db,$grant,$identities);
         $insert = $db->prepare('INSERT INTO oauth_codes VALUES (?, ?, ?, ?, NULL)');
         $insert->execute([hash('sha256', $code), $grant, $request['challenge'], $now + 300]);
         $db->exec('COMMIT');
@@ -565,8 +576,10 @@ function cmsMcpOAuthAuthenticate(string $authorization): ?array
     if (!is_array($grant) || (int) $grant['token_expires'] <= time() || !cmsMcpOAuthGrantValid($config, $grant)) {
         return null;
     }
-    return ['site' => $grant['site_id'], 'actor' => $grant['actor'], 'scopes' => cmsMcpOAuthStoredScopes($grant['scope_json']),
-        'oauth' => true];
+    $scopes=cmsMcpOAuthStoredScopes($grant['scope_json']);
+    $mailAccounts=in_array(CMS_MCP_MAIL_SCOPE,$scopes,true)?cmsMcpMailGrantAccounts($db,$grant['grant_id']):[];
+    return ['site' => $grant['site_id'], 'actor' => $grant['actor'], 'scopes' => $scopes,
+        'oauth' => true,'mail_accounts'=>$mailAccounts];
 }
 
 function cmsMcpOAuthRevoke(array $config, string $client, string $token): void
@@ -626,6 +639,8 @@ function cmsMcpOAuthRestrictAdmin(array $config, string $admin, string $grantId,
             ['scopes' => $scopes], gmdate('Y-m-d\TH:i:s\Z'));
         $query = $db->prepare('UPDATE oauth_grants SET scope_json=? WHERE grant_id=? AND site_id=? AND revoked IS NULL');
         $query->execute([json_encode($scopes, JSON_THROW_ON_ERROR), $grantId, $site]);
+        if(!in_array(CMS_MCP_MAIL_SCOPE,$scopes,true)&&cmsMcpMailTable($db,'oauth_mail_accounts'))
+            $db->prepare('DELETE FROM oauth_mail_accounts WHERE grant_id=?')->execute([$grantId]);
         $db->exec('COMMIT');
     } catch (Throwable $error) {
         $db->exec('ROLLBACK');
@@ -637,4 +652,32 @@ function cmsMcpOAuthRestrictAdmin(array $config, string $admin, string $grantId,
     } catch (Throwable $error) {
         error_log('MCP OAuth restriction completion audit failed: ' . get_class($error));
     }
+}
+
+
+/** Explicit admin-only local policy. Global disable strips only mail permissions; existing editorial scopes stay valid. */
+function cmsMcpOAuthSetMailPolicy(array $config,string $admin,bool $enable):void
+{
+    $site=splitSiteInstance()['site_id'];$cms=splitCmsDatabase();splitAssertAdminActor($cms,$site,$admin);
+    if(cmsMcpOAuthEnvironmentPresent()||!cmsMcpOAuthRequestHostMatches($config))throw new InvalidArgumentException('Der Hosting-Betreiber verwaltet die OAuth-Rechteobergrenze.');
+    $db=cmsMcpOAuthDatabase($config);
+    splitRecordAudit($cms,$site,$admin,'mcp.oauth_mail_policy_requested','mcp_oauth','mail',['enabled'=>$enable],gmdate('Y-m-d\\TH:i:s\\Z'));
+    $db->exec('BEGIN IMMEDIATE');
+    try{
+        cmsMcpMailInitialize($db);
+        $db->prepare('INSERT INTO oauth_mail_policy VALUES (?,?) ON CONFLICT(site_id) DO UPDATE SET enabled=excluded.enabled')->execute([$site,$enable?1:0]);
+        if(!$enable){
+            $q=$db->prepare('SELECT grant_id,scope_json FROM oauth_grants WHERE site_id=?');$q->execute([$site]);
+            foreach($q->fetchAll() as $row){
+                $scopes=cmsMcpOAuthStoredScopes($row['scope_json']);if(!in_array(CMS_MCP_MAIL_SCOPE,$scopes,true))continue;
+                $remaining=array_values(array_diff($scopes,[CMS_MCP_MAIL_SCOPE]));
+                // A mail-only grant is revoked; its historical consent remains intact.
+                if($remaining===[])$db->prepare('UPDATE oauth_grants SET revoked=COALESCE(revoked,?) WHERE grant_id=? AND site_id=?')->execute([time(),$row['grant_id'],$site]);
+                else $db->prepare('UPDATE oauth_grants SET scope_json=? WHERE grant_id=? AND site_id=?')->execute([json_encode($remaining,JSON_THROW_ON_ERROR),$row['grant_id'],$site]);
+                $db->prepare('DELETE FROM oauth_mail_accounts WHERE grant_id=?')->execute([$row['grant_id']]);
+            }
+        }
+        $db->exec('COMMIT');
+    }catch(Throwable $error){$db->exec('ROLLBACK');throw $error;}
+    try{splitRecordAudit($cms,$site,$admin,'mcp.oauth_mail_policy_changed','mcp_oauth','mail',['enabled'=>$enable],gmdate('Y-m-d\\TH:i:s\\Z'));}catch(Throwable){error_log('MCP mail policy completion audit failed');}
 }

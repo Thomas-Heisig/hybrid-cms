@@ -31,7 +31,7 @@ function cmsMcpGrantPath(): ?string
 
 function cmsMcpScopes(): array
 {
-    return ['content:read', 'content:draft', 'content:review', 'content:publish', 'media:read', 'maintenance:read'];
+    return ['content:read', 'content:draft', 'content:review', 'content:publish', 'media:read', 'maintenance:read', 'mail:read'];
 }
 
 function cmsMcpValidateScopes(array $scopes): void
@@ -118,6 +118,7 @@ function cmsMcpAuthenticate(string $authorization): ?array
 function cmsMcpIssueGrant(string $actor, int $days, array $scopes): string
 {
     cmsMcpValidateScopes($scopes);
+    if (in_array('mail:read', $scopes, true)) throw new InvalidArgumentException('E-Mail-Lesen erfordert neue OAuth-Freigabe mit Postfachauswahl.');
     if ($days < 1 || $days > 90) {
         throw new InvalidArgumentException('Grant lifetime must be 1–90 days.');
     }

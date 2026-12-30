@@ -52,6 +52,8 @@ try {
             cmsMcpOAuthDatabase($config, true);
             splitRecordAudit(splitCmsDatabase(), $site['site_id'], $admin['user_id'], 'mcp.oauth_store_initialized',
                 'mcp_oauth', 'store', [], gmdate('Y-m-d\TH:i:s\Z'));
+        } elseif (in_array($_POST['action']??'', ['mail_enable','mail_disable'],true)) {
+            cmsMcpOAuthSetMailPolicy($config,$admin['user_id'],$_POST['action']==='mail_enable');
         } elseif (($_POST['action'] ?? '') === 'restrict' && is_string($_POST['grant'] ?? null) && is_array($_POST['scopes'] ?? null)) {
             cmsMcpOAuthRestrictAdmin($config, $admin['user_id'], $_POST['grant'], $_POST['scopes']);
         } elseif (($_POST['action'] ?? '') === 'revoke' && is_string($_POST['grant'] ?? null)) {
@@ -101,7 +103,7 @@ try {
             }
             echo '</select></label></p><fieldset><legend>Maximal erlaubte Rechte</legend>';
             foreach (cmsMcpScopes() as $scope) {
-                if ($scope === 'content:publish') {
+                if (in_array($scope,['content:publish',CMS_MCP_MAIL_SCOPE],true)) {
                     continue;
                 }
                 echo '<label><input type="checkbox" name="scopes[]" value="' . h($scope) . '"'
@@ -119,6 +121,13 @@ try {
         $db = cmsMcpOAuthDatabase($config);
         echo '<p>Ressource: <code>' . h($config['resource']) . '</code></p><p>Maximale Berechtigungen: '
             . h(implode(', ', $config['scopes'])) . '</p>';
+        echo '<section><h2>E-Mail-Lesezugriff</h2><p>Standardmäßig kein E-Mail-Zugriff über MCP. Nur eine neue ausdrückliche OAuth-Freigabe mit einzelnen Postfächern erlaubt das Lesen lokal gespeicherter Nachrichten im Posteingang und Archiv. Die Verbindung erhält keine Passwörter, Rohmails, Dateien, externen Bilder oder Versandrechte. E-Mails können private Informationen enthalten: nur erforderliche Postfächer freigeben. Papierkorb bleibt ausgeschlossen.</p>';
+        $mailOffered=in_array(CMS_MCP_MAIL_SCOPE,$config['scopes'],true);
+        echo '<p role="status">'.($mailOffered?'E-Mail-Lesen kann bei neuer Autorisierung angefragt werden. Bestehende Freigaben erhalten dadurch keine Rechte.':'E-Mail-Lesen nicht angeboten.').'</p>';
+        if(!cmsMcpOAuthEnvironmentPresent()){
+            echo '<form method="post">'.$hidden.'<input type="hidden" name="action" value="'.($mailOffered?'mail_disable':'mail_enable').'"><label><input type="checkbox" name="confirm" value="1" required> '.($mailOffered?'E-Mail-Lesen für alle Verbindungen sperren (redaktionelle Rechte bleiben erhalten).':'Zusätzliches E-Mail-Leserecht für neu zu autorisierende Verbindungen anbieten.').'</label><button>'.($mailOffered?'E-Mail-Zugriff sperren':'E-Mail-Leserecht anbieten').'</button></form>';
+        }else echo '<p>Die maximale Berechtigung wird hier durch die geschützte Hosting-Konfiguration vorgegeben.</p>';
+        echo '</section>';
         $query = $db->prepare('SELECT g.*,c.name FROM oauth_grants g '
             . 'JOIN oauth_clients c ON c.client_id=g.client_id WHERE g.site_id=? ORDER BY g.created DESC LIMIT 100');
         $query->execute([$site['site_id']]);
@@ -135,6 +144,12 @@ try {
             $state = $row['revoked'] !== null ? '✗ Widerrufen' : ((int) $row['expires'] <= time()
                 ? '✗ Abgelaufen' : ($valid ? '✓ Aktiv' : '! Gesperrt – Konto oder Konfiguration geändert'));
             echo '<article><h2>' . h($row['name']) . '</h2><p><strong>' . h($state) . '</strong> · Gültig bis ' . h(gmdate('Y-m-d H:i', (int)$row['expires'])) . ' UTC</p><p>Berechtigungen: ' . h(implode(', ', $scopes)) . '</p>';
+            if(in_array(CMS_MCP_MAIL_SCOPE,$scopes,true)){
+                $mailAccounts=cmsMcpMailGrantAccounts($db,$row['grant_id']);
+                $available=cmsMcpMailAccountIdentities($site['site_id']);$labels=[];
+                foreach($mailAccounts as $id=>$identity)if(isset($available[$id])&&hash_equals($available[$id]['identity'],$identity))$labels[]=$available[$id]['label'];
+                echo '<p>E-Mail-Postfächer: '.h($labels===[]?'Keine nutzbare Freigabe':implode(', ',$labels)).'. Zum Ändern der Postfachauswahl erneut autorisieren; Entfernen von mail:read sperrt alle Postfächer dieser Verbindung.</p>';
+            }
             if ($valid) {
                 echo '<details><summary>Berechtigungen einschränken</summary><form method="post">' . $hidden . '<input type="hidden" name="action" value="restrict">'
                     . '<input type="hidden" name="grant" value="' . h($row['grant_id']) . '"><fieldset><legend>Verbleibende Berechtigungen</legend>';
