@@ -1,5708 +1,2123 @@
-<?php
-declare(strict_types=1);
+Y™Áäx-ÆÈ‹j◊ù¢Îi∫⁄+äßj[hëÈ‹¢ÈÌ◊ç∏€DËµ©h∫⁄n∂XßzÕO‹ôX€\ôJ›öX››\\œLJN¬Çâõ⁄ôX›õ€›H\õò[YJ◊—Tó◊ N¬öYà
 
-$projectRoot = dirname(__DIR__);
-if (($argv[1] ?? null) === '--child') {
-    runRuntimeAssertions($argv[2] ?? '');
-    exit(0);
-}
+	\ô›ñÃWHœ»ù[
+HOOH	ÀKX⁄[	 H¬àù[îù[ù[YP\‹Ÿ\ù[€ú 	\ô›ñÃóHœ»	… N¬à^]
+
+N¬üBÇöYà
 
-if (($argv[1] ?? null) === '--attachment-child') {
-    verifyRestrictedAttachments($argv[2] ?? '', $argv[3] ?? '');
-    exit(0);
-}
+	\ô›ñÃWHœ»ù[
+HOOH	ÀKX]X⁄Y[ùX⁄[	 H¬àô\öYûTô\›öX›Y]X⁄Y[ù 	\ô›ñÃóHœ»	…À	\ô›ñÃ◊Hœ»	… N¬à^]
+
+N¬üBÇúù[ê€€[X[ô
+‘–íSêTñK◊—Tó◊»à	À‹‹][Ÿ⁄[ãZY[ù]Kú	◊JN¬úù[ê€€[X[ô
+‘–íSêTñK◊—Tó◊»à	À‹‹]\XõXÀ\ŸX\ò⁄ú	◊JN¬úù[ê€€[X[ô
+‘–íSêTñK◊—Tó◊»à	À‹XõXÀ[YYXK[Xúò\ûKú	◊JN¬úù[ê€€[X[ô
+‘–íSêTñK◊—Tó◊»à	À‹‹]\\ú€€ã\‹ùòZ]ú	◊JN¬Çâ[\‹ò\ûTõ€›Hﬁ\◊ŸŸ]›[\Ÿ\ä
+HàTëP’‘ñW‘—TTêU‘àà	⁄XúöYX€\À\‹]\ù[ù[YKI»àö[åö^
+ò[ô€Wÿû]\ 
+JN¬â›]HH	[\‹ò\ûTõ€›àTëP’‘ñW‘—TTêU‘àà	‹ö]ò]I»àTëP’‘ñW‘—TTêU‘àà	‹›]IŒ¬â⁄]P€€ôöY»H	[\‹ò\ûTõ€›àTëP’‘ñW‘—TTêU‘àà	ÿ€€ù[ùY]I»àTëP’‘ñW‘—TTêU‘àà	‹⁄]KX€€ôöY…Œ¬öYà
+[ZŸ\ä	›]KÃùYJH[ZŸ\ä	⁄]P€€ôöYÀÃùYJJH¬àõ›»ô]»ù[ù[YQ^Ÿ\[€ä	‘ù[ù[YKU\›ô\ûôZX⁄ö\‹ŸH€€õù[àöX⁄[ôŸ[Y›Ÿ\ô[ãâ N¬üBÇâô]ö[›\‘õ€›HŸ][ùä	–”T◊“Sî’Sê—W‘ì”’	 N¬âô]ö[›\‘\‹›€‹ôHŸ][ùä	–”T◊–ì”’’êT‘T‘’”‘ë	 N¬â\‹›€‹ôHö[åö^
+ò[ô€Wÿû]\ ç
+JN¬ùûH¬à	\›\‹Ÿ]»H	[\‹ò\ûTõ€›àTëP’‘ñW‘—TTêU‘àà	‹XõX…»àTëP’‘ñW‘—TTêU‘àà	ÿ\‹Ÿ]…Œ¬àZŸ\ä	\›\‹Ÿ]ÀÃùYJN¬àö[W‹]ÿ€€ù[ù 	\›\‹Ÿ]»àTëP’‘ñW‘—TTêU‘àà	›\›X]\Àúô…À	›\›[XYŸI N¬à	⁄]P\‹Ÿ]»H	[\‹ò\ûTõ€›àTëP’‘ñW‘—TTêU‘àà	ÿ€€ù[ùY]I»àTëP’‘ñW‘—TTêU‘àà	‹⁄]KX\‹Ÿ]…Œ¬àZŸ\ä	⁄]P\‹Ÿ]ÀÃùYJN¬à	\›[XYŸHH[XYŸX‹ôX]]ùYX€€‹äãäN¬à[XYŸ\ô 	\›[XYŸK	⁄]P\‹Ÿ]»àTëP’‘ñW‘—TTêU‘àà	‹⁄]KZ[XYŸKúô… N¬à[XYŸ\ô 	\›[XYŸK	⁄]P\‹Ÿ]»àTëP’‘ñW‘—TTêU‘àà	›[úŸ[X›Yúô… N¬à[XYŸY\›õﬁJ	\›[XYŸJN¬àö[W‹]ÿ€€ù[ù 	⁄]P€€ôöY»àTëP’‘ñW‘—TTêU‘àà	‹⁄]Köú€€âÀú€€óŸ[ò€ŸJ¬à	‹ÿ⁄[XW›ô\ú⁄[€â»OàKà	‹⁄]W⁄Y	»Oà	‹ù[ù[YK]\›	Àà	‹⁄]W⁄Ÿ^I»Oà	‹ù[ù[YK]\›	Àà	‹⁄]W€ò[YI»Oà	‘ù[ù[YH\›	Àà	€[ô›XYŸI»Oà	ŸIÀàKî””ó’ì’◊””ó—Tîì‘äJN¬à	€‹ö‹⁄‹\ôX›‹ûHH	[\‹ò\ûTõ€›àTëP’‘ñW‘—TTêU‘àà	ÿ€€ù[ùY]I»àTëP’‘ñW‘—TTêU‘àà	ÿ€€ôöY…Œ¬àZŸ\ä	€‹ö‹⁄‹\ôX›‹ûKÃùYJN¬àö[W‹]ÿ€€ù[ù 	€‹ö‹⁄‹\ôX›‹ûHàTëP’‘ñW‘—TTêU‘àà	›€‹ö‹⁄‹]\⁄‹Àöú€€âÀú€€óŸ[ò€ŸJ¬à	‹ÿ⁄[XI»OàK	‹YŸW‹€Y…»Oà	›\›ŸZ]IÀ	›]I»Oà	’Ÿ\ö‹›]	À	⁄[ùõ…»Oà	“[ù\õôH]YôÿXô[âÀà	›\⁄‹…»Oà¬à…⁄Y	»Oà	ÿ]YôÿXôKYZ[ú…À	›]I»Oà	‘õÿôHÿ‹ö\âÀ	€ÿÿ][€â»Oà	”‹ù	À	Ÿ‹õ›\	»Oà	—‹ù\IÀà	⁄⁄[ô	»Oà	’[XIÀ	‹€›\òŸI»Oà	⁄ŒãÀŸ^[\Kù\›‹]Y[IÀ	€õ›I»Oà	—Z[ôH]YôÿXôI◊Kà…⁄Y	»Oà	ÿ]YôÿXôK^ùŸZIÀ	›]I»Oà	–[ô\ô\»[XIÀ	€ÿÿ][€â»Oà	”‹ù	À	Ÿ‹õ›\	»Oà	—‹ù\IÀà	⁄⁄[ô	»Oà	’[XIÀ	‹€›\òŸI»Oà	…À	€õ›I»Oà	—Z[ôHùŸZ]H]YôÿXôI◊KàKàKî””ó’SëT––TQ’SíP”—Hî””ó’ì’◊””ó—Tîì‘äJN¬àù[ê€€[X[ô
+¬à–íSêTñKà	õ⁄ôX›õ€›àTëP’‘ñW‘—TTêU‘àà	ÿ€‹ôI»àTëP’‘ñW‘—TTêU‘àà	ÿö[â¬ààTëP’‘ñW‘—TTêU‘àà	⁄[ö]X[^ôK\‹]Y]Xò\Ÿ\Àú	Àà	[\‹ò\ûTõ€›àJN¬à][ùä	–”T◊“Sî’Sê—W‘ì”’I»à	[\‹ò\ûTõ€›
+N¬à][ùä	–”T◊–ì”’’êT‘T‘’”‘ëI»à	\‹›€‹ô
+N¬àù[ê€€[X[ô
+¬à–íSêTñKà	õ⁄ôX›õ€›àTëP’‘ñW‘—TTêU‘àà	ÿ€‹ôI»àTëP’‘ñW‘—TTêU‘àà	ÿö[â¬ààTëP’‘ñW‘—TTêU‘àà	⁄[ö]X[^ôK\⁄]Kú	ÀàJN¬àù[ê€€[X[ô
+¬à–íSêTñKà	õ⁄ôX›õ€›àTëP’‘ñW‘—TTêU‘àà	ÿ€‹ôI»àTëP’‘ñW‘—TTêU‘àà	ÿö[â¬ààTëP’‘ñW‘—TTêU‘àà	ÿõ€››ò\XYZ[ãú	Àà	‹ù[ù[YKXYZ[âÀà	‘ù[ù[YHYZ[âÀàJN¬à	öY⁄‘€›\òŸHH	[\‹ò\ûTõ€›àTëP’‘ñW‘—TTêU‘àà	€YÿXﬁK\öY⁄Àöú€€âŒ¬àö[W‹]ÿ€€ù[ù 	öY⁄‘€›\òŸKú€€óŸ[ò€ŸJ¬à	‹ÿ⁄[XI»OàK	€ô^⁄Y	»Oàã	‹ô\]Y\›…»Oà÷¬à	⁄Y	»OàK	ÿ‹ôX]Yÿ]	»Oà	ÃåçLKLUåå
+Ãå	Àà	›\]Yÿ]	»Oà	ÃåçLKLUåå
+Ãå	À	‹›XöôX›	»Oà	œÿ‹ö\îôX⁄O‹ÿ‹ö\âÀà	€›€ô\â»Oà	’\›\ú€€âÀ	‹ô\]Y\››\I»Oà	⁄[XYŸIÀ	‹€›\òŸW›\õ	»Oà	⁄ŒãÀŸ^[\Kù\›‹€›\òŸIÀà	€YYXW⁄Y	»OàLã	ÿ\ùX€W‹€Y…»Oà	›\›ŸZ]IÀ	‹›]\…»Oà	‹[ô[ô…Àà	ÿ€€ôö\õX][€â»Oà	…À	ÿ€€ôö\õX][€óŸ]I»Oà	…À	‹ÿ€‹I»Oà	–ö[	À	€õ›\…»Oà	”‹öY⁄[ò[õ›^âÀàWKàKî””ó’SëT––TQ’SíP”—Hî””ó’ì’◊””ó—Tîì‘äJN¬àù[ê€€[X[ô
+¬à–íSêTñK	õ⁄ôX›õ€›àTëP’‘ñW‘—TTêU‘àà	ÿ€‹ôI»àTëP’‘ñW‘—TTêU‘àà	ÿö[â¬ààTëP’‘ñW‘—TTêU‘àà	⁄[\‹ù[YÿXﬁK\öY⁄Àú	À	öY⁄‘€›\òŸKàJN¬àù[ê€€[X[ô
+‘–íSêTñK◊—íSW◊À	ÀKX⁄[	À	õ⁄ôX›õ€›JN¬àô\öYûR\›‹ûR
+	[\‹ò\ûTõ€›	õ⁄ôX›õ€›
+N¬à	]X⁄Y[ùõ€›H	[\‹ò\ûTõ€›àTëP’‘ñW‘—TTêU‘ààò]X⁄X⁄X⁄…‹»é¬àZŸ\ä	]X⁄Y[ùõ€›àTëP’‘ñW‘—TTêU‘àà	‹ö]ò]I»àTëP’‘ñW‘—TTêU‘àà	‹›]IÀÃùYJN¬àù[ê€€[X[ô
+‘–íSêTñK◊—íSW◊À	ÀKX]X⁄Y[ùX⁄[	À	õ⁄ôX›õ€›	]X⁄Y[ùõ€›JN¬àù[ê€€[X[ô
+‘–íSêTñK◊—Tó◊»àTëP’‘ñW‘—TTêU‘àà	‹‹]]€‹öŸõ›ÀYXY€õ‹›X‹Àú	◊JN¬àù‹ö]J’’Uî‹]Tù[ù[YKU\›»ô\›[ô[ãóàäN¬üHö[ò[H¬à][ùä	ô]ö[›\‘õ€›OOHò[ŸH»	–”T◊“Sî’Sê—W‘ì”’	»à	–”T◊“Sî’Sê—W‘ì”’I»à	ô]ö[›\‘õ€›
+N¬à][ùä	ô]ö[›\‘\‹›€‹ôOOHò[ŸH»	–”T◊–ì”’’êT‘T‘’”‘ë	»à	–”T◊–ì”’’êT‘T‘’”‘ëI»à	ô]ö[›\‘\‹›€‹ô
+N¬àô[[›ôU\›\ôX›‹ûJ	[\‹ò\ûTõ€›
+N¬üBÇã äà^\ò⁄\ŸHôX[]X⁄Y[ù]»[àHŸ\\ò]HõÿŸ\‹»⁄]ö[\ﬁ\›[Hô\›öX›[€úÀà
+ã¬ôù[ò›[€àô\öYûTô\›öX›Y]X⁄Y[ù ›ö[ô»	õ⁄ôX›õ€››ö[ô»	õ€›
+Nàõ⁄Yû¬à[öW‹Ÿ]
+	€‹[óÿò\ŸY\âÀ	õ⁄ôX›õ€›àU‘—TTêU‘àà	õ€›
+N¬à^X›
+[öWŸŸ]
+	€‹[óÿò\ŸY\â HOOH	…À	—\à\›]\‹»YH‹›[ôÀPô\ÿ⁄∞Èö›[ô»Z›]öY\ô[ãâ N¬à][ùä	–”T◊“Sî’Sê—W‘ì”’I»à	õ€›
+N¬àô\]Z\ôW€€òŸH	õ⁄ôX›õ€›à	Àÿ€‹ôKÿ\‹‹]\ù[ù[YKú	Œ¬àô\]Z\ôW€€òŸH	õ⁄ôX›õ€›à	Àÿ€‹ôKÿ\‹‹]YY]‹öX[]€‹öŸõ›Àú	Œ¬àô\]Z\ôW€€òŸH	õ⁄ôX›õ€›à	Àÿ€‹ôKÿ\‹‹]X€€ù[ù]ò\⁄ú	Œ¬à	›]HH	õ€›à	À‹ö]ò]K‹›]IŒ¬à	àHô]» 	‹‹[]Nâ»à	›]Hà	Àÿ€€ù[ùú‹[]IÀù[ù[¬àŒéêUó—TîìS—HOàŒéëTîìS—W—V—TS”ãàŒéêUó—QêUS—ëU“”S—HOàŒéëëU“–T‘”–ÀàJN¬à	ãOô^X 	–‘ëPUHPìH\›ÿ€€ù[ù
+YSïQ—TäN»Sî—TïSï»\›ÿ€€ù[ùêSQT»
+JI N¬à	€‹öŸõ›»H‹]€‹öŸõ›—]Xò\ŸJ
+N¬à^X›
 
-runCommand([PHP_BINARY, __DIR__ . '/split-login-identity.php']);
-runCommand([PHP_BINARY, __DIR__ . '/split-public-search.php']);
-runCommand([PHP_BINARY, __DIR__ . '/split-person-portrait.php']);
+[ù
+H	€‹öŸõ›ÀOú]Y\ûJ	‘—SP’”’Sï
 
-$temporaryRoot = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'hybrid-cms-split-runtime-' . bin2hex(random_bytes(8));
-$state = $temporaryRoot . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR . 'state';
-$siteConfig = $temporaryRoot . DIRECTORY_SEPARATOR . 'content-data' . DIRECTORY_SEPARATOR . 'site-config';
-if (!mkdir($state, 0700, true) || !mkdir($siteConfig, 0700, true)) {
-    throw new RuntimeException('Runtime-Testverzeichnisse konnten nicht angelegt werden.');
-}
+äHîì”H€€ù[ùŸãù\›ÿ€€ù[ù	 KOôô]⁄€€[[ä
+HOOHKà	’€‹öŸõ›»€€õùHYH[ö[Ÿ][òò[ö»[ù\à‹[óÿò\ŸY\àöX⁄ô\òö[ô[ãâ N¬à‹]€‹öŸõ›–]X⁄õ‹îXõXÿ][€ä	äN¬à^X›
 
-$previousRoot = getenv('CMS_INSTANCE_ROOT');
-$previousPassword = getenv('CMS_BOOTSTRAP_PASSWORD');
-$password = bin2hex(random_bytes(24));
-try {
-    $testAssets = $temporaryRoot . DIRECTORY_SEPARATOR . 'public' . DIRECTORY_SEPARATOR . 'assets';
-    mkdir($testAssets, 0700, true);
-    file_put_contents($testAssets . DIRECTORY_SEPARATOR . 'test-atlas.png', 'test image');
-    $siteAssets = $temporaryRoot . DIRECTORY_SEPARATOR . 'content-data' . DIRECTORY_SEPARATOR . 'site-assets';
-    mkdir($siteAssets, 0700, true);
-    $testImage = imagecreatetruecolor(2, 2);
-    imagepng($testImage, $siteAssets . DIRECTORY_SEPARATOR . 'site-image.png');
-    imagepng($testImage, $siteAssets . DIRECTORY_SEPARATOR . 'unselected.png');
-    imagedestroy($testImage);
-    file_put_contents($siteConfig . DIRECTORY_SEPARATOR . 'site.json', json_encode([
-        'schema_version' => 1,
-        'site_id' => 'runtime-test',
-        'site_key' => 'runtime-test',
-        'site_name' => 'Runtime Test',
-        'language' => 'de',
-    ], JSON_THROW_ON_ERROR));
-    $workshopDirectory = $temporaryRoot . DIRECTORY_SEPARATOR . 'content-data' . DIRECTORY_SEPARATOR . 'config';
-    mkdir($workshopDirectory, 0700, true);
-    file_put_contents($workshopDirectory . DIRECTORY_SEPARATOR . 'workshop-tasks.json', json_encode([
-        'schema' => 1, 'page_slug' => 'testseite', 'title' => 'Werkstatt', 'intro' => 'Interne Aufgaben',
-        'tasks' => [
-            ['id' => 'aufgabe-eins', 'title' => 'Probe <script>', 'location' => 'Ort', 'group' => 'Gruppe',
-                'kind' => 'Thema', 'source' => 'https://example.test/quelle', 'note' => 'Eine Aufgabe'],
-            ['id' => 'aufgabe-zwei', 'title' => 'Anderes Thema', 'location' => 'Ort', 'group' => 'Gruppe',
-                'kind' => 'Thema', 'source' => '', 'note' => 'Eine zweite Aufgabe'],
-        ],
-    ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
-    runCommand([
-        PHP_BINARY,
-        $projectRoot . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'bin'
-            . DIRECTORY_SEPARATOR . 'initialize-split-databases.php',
-        $temporaryRoot,
-    ]);
-    putenv('CMS_INSTANCE_ROOT=' . $temporaryRoot);
-    putenv('CMS_BOOTSTRAP_PASSWORD=' . $password);
-    runCommand([
-        PHP_BINARY,
-        $projectRoot . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'bin'
-            . DIRECTORY_SEPARATOR . 'initialize-site.php',
-    ]);
-    runCommand([
-        PHP_BINARY,
-        $projectRoot . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'bin'
-            . DIRECTORY_SEPARATOR . 'bootstrap-admin.php',
-        'runtime-admin',
-        'Runtime Admin',
-    ]);
-    $rightsSource = $temporaryRoot . DIRECTORY_SEPARATOR . 'legacy-rights.json';
-    file_put_contents($rightsSource, json_encode([
-        'schema' => 1, 'next_id' => 2, 'requests' => [[
-            'id' => 1, 'created_at' => '2024-01-01T00:00:00+00:00',
-            'updated_at' => '2024-01-01T00:00:00+00:00', 'subject' => '<script>Rechte</script>',
-            'owner' => 'Testperson', 'request_type' => 'image', 'source_url' => 'https://example.test/source',
-            'media_id' => 12, 'article_slug' => 'testseite', 'status' => 'pending',
-            'confirmation' => '', 'confirmation_date' => '', 'scope' => 'Bild', 'notes' => 'Originalnotiz',
-        ]],
-    ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
-    runCommand([
-        PHP_BINARY, $projectRoot . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'bin'
-            . DIRECTORY_SEPARATOR . 'import-legacy-rights.php', $rightsSource,
-    ]);
-    runCommand([PHP_BINARY, __FILE__, '--child', $projectRoot]);
-    verifyHistoryHttp($temporaryRoot, $projectRoot);
-    $attachmentRoot = $temporaryRoot . DIRECTORY_SEPARATOR . "attach-check's";
-    mkdir($attachmentRoot . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR . 'state', 0700, true);
-    runCommand([PHP_BINARY, __FILE__, '--attachment-child', $projectRoot, $attachmentRoot]);
-    runCommand([PHP_BINARY, __DIR__ . DIRECTORY_SEPARATOR . 'split-workflow-diagnostics.php']);
-    fwrite(STDOUT, "Split-Runtime-Tests bestanden.\n");
-} finally {
-    putenv($previousRoot === false ? 'CMS_INSTANCE_ROOT' : 'CMS_INSTANCE_ROOT=' . $previousRoot);
-    putenv($previousPassword === false ? 'CMS_BOOTSTRAP_PASSWORD' : 'CMS_BOOTSTRAP_PASSWORD=' . $previousPassword);
-    removeTestDirectory($temporaryRoot);
-}
+[ù
+H	ãOú]Y\ûJ	‘êQ”PHY]‹öX[›€‹öŸõ›Àù\Ÿ\ó›ô\ú⁄[€â KOôô]⁄€€[[ä
+HOOHà	‘XõZÿ][€ú‹ÿ⁄]à€€õùHYH€‹öŸõ›ÀQ][òò[ö»[ù\à‹[óÿò\ŸY\àöX⁄ô\òö[ô[ãâ N¬à^X›
+‹]]X⁄€€ù[ùò\⁄
+	äK	‘\Y\ö€‹òà€€õùH[ù\à‹[óÿò\ŸY\àöX⁄ô\òù[ô[àŸ\ô[ãâ N¬à	ãOô^X 	–ëQ“SàSSQQPUI N¬à	ãOô^X 	“Sî—TïSï»\›ÿ€€ù[ùêSQT»
+äI N¬à	ãOô^X íSî—TïSï»€€ù[ù›ò\⁄Ÿãò€€ù[ù›ò\⁄êSQT»
+	›\›	À	⁄][IÀ	›ô\ú⁄[€âÀ	€õ›…À	ÿX›‹â HäN¬à	ãOô^X 	‘ì”êP“… N¬à^X›
 
-/** Exercise real attachment paths in a separate PHP process with filesystem restrictions. */
-function verifyRestrictedAttachments(string $projectRoot, string $root): void
-{
-    ini_set('open_basedir', $projectRoot . PATH_SEPARATOR . $root);
-    expect(ini_get('open_basedir') !== '', 'Der Test muss die Hosting-Beschr√§nkung aktivieren.');
-    putenv('CMS_INSTANCE_ROOT=' . $root);
-    require_once $projectRoot . '/core/app/split-runtime.php';
-    require_once $projectRoot . '/core/app/split-editorial-workflow.php';
-    require_once $projectRoot . '/core/app/split-content-trash.php';
-    $state = $root . '/private/state';
-    $db = new PDO('sqlite:' . $state . '/content.sqlite', null, null, [
-        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-    ]);
-    $db->exec('CREATE TABLE test_content (id INTEGER); INSERT INTO test_content VALUES (1)');
-    $workflow = splitWorkflowDatabase();
-    expect((int) $workflow->query('SELECT COUNT(*) FROM content_db.test_content')->fetchColumn() === 1,
-        'Workflow konnte die Inhaltsdatenbank unter open_basedir nicht verbinden.');
-    splitWorkflowAttachForPublication($db);
-    expect((int) $db->query('PRAGMA editorial_workflow.user_version')->fetchColumn() === 4,
-        'Publikationsschutz konnte die Workflow-Datenbank unter open_basedir nicht verbinden.');
-    expect(splitAttachContentTrash($db), 'Papierkorb konnte unter open_basedir nicht verbunden werden.');
-    $db->exec('BEGIN IMMEDIATE');
-    $db->exec('INSERT INTO test_content VALUES (2)');
-    $db->exec("INSERT INTO content_trash_db.content_trash VALUES ('test', 'item', 'version', 'now', 'actor')");
-    $db->exec('ROLLBACK');
-    expect((int) $db->query('SELECT COUNT(*) FROM test_content')->fetchColumn() === 1
-        && (int) $db->query('SELECT COUNT(*) FROM content_trash_db.content_trash')->fetchColumn() === 0,
-        'Datenbank√ºbergreifende Transaktion wurde nicht vollst√§ndig zur√ºckgerollt.');
-    try {
-        splitAttachStateDatabase($db, "content_db; SELECT 1");
-        throw new RuntimeException('Frei w√§hlbarer Datenbankalias wurde nicht abgewiesen.');
-    } catch (InvalidArgumentException $expected) {
-        // Only the three fixed aliases are supported.
-    }
-}
+[ù
+H	ãOú]Y\ûJ	‘—SP’”’Sï
 
-function verifyHistoryHttp(string $root, string $projectRoot): void
-{
-    $sessions = $root . DIRECTORY_SEPARATOR . 'sessions';
-    mkdir($sessions, 0700, true);
-    $cms = new PDO('sqlite:' . $root . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR . 'state'
-        . DIRECTORY_SEPARATOR . 'cms.sqlite');
-    $user = $cms->query("SELECT user_id, password_hash FROM cms_users WHERE login_name = 'runtime-admin'")->fetch(PDO::FETCH_ASSOC);
-    expect(is_array($user), 'Admin f√ºr HTTP-Test fehlt.');
-    session_save_path($sessions);
-    ini_set('session.use_strict_mode', '0');
-    session_id('historytestadmin');
-    session_start();
-    $_SESSION = [
-        'split_admin_user_id' => $user['user_id'],
-        'split_password_version' => hash('sha256', $user['password_hash']),
-        'split_last_activity' => time(),
-    ];
-    session_write_close();
-    $editor = $cms->query("SELECT user_id, password_hash FROM cms_users WHERE login_name = 'runtime-editor'")->fetch(PDO::FETCH_ASSOC);
-    expect(is_array($editor), 'Redaktionskonto f√ºr HTTP-Test fehlt.');
-    session_id('historytesteditor');
-    session_start();
-    $_SESSION = [
-        'split_admin_user_id' => $editor['user_id'],
-        'split_password_version' => hash('sha256', $editor['password_hash']),
-        'split_last_activity' => time(),
-    ];
-    session_write_close();
-    $loginToken = bin2hex(random_bytes(32));
-    session_id('logintest');
-    session_start();
-    $_SESSION = ['csrf' => $loginToken];
-    session_write_close();
-    $reviewLoginToken = bin2hex(random_bytes(32));
-    session_id('reviewlogin');
-    session_start();
-    $_SESSION = ['csrf' => $reviewLoginToken];
-    session_write_close();
-    $contactToken = bin2hex(random_bytes(32));
-    session_id('contacttest');
-    session_start();
-    $_SESSION = ['csrf' => $contactToken];
-    session_write_close();
-    $workshopToken = bin2hex(random_bytes(32));
-    session_id('workshopvisitor');
-    session_start();
-    $_SESSION = ['csrf' => $workshopToken];
-    session_write_close();
-    $secondWorkshopToken = bin2hex(random_bytes(32));
-    session_id('workshopvisitor2');
-    session_start();
-    $_SESSION = ['csrf' => $secondWorkshopToken];
-    session_write_close();
-    $content = new PDO('sqlite:' . $root . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR . 'state'
-        . DIRECTORY_SEPARATOR . 'content.sqlite');
-    $mediaId = str_repeat('c', 32);
-    $mediaDirectory = $root . DIRECTORY_SEPARATOR . 'content-data' . DIRECTORY_SEPARATOR . 'content'
-        . DIRECTORY_SEPARATOR . 'cms' . DIRECTORY_SEPARATOR . 'native' . DIRECTORY_SEPARATOR . 'media'
-        . DIRECTORY_SEPARATOR . $mediaId;
-    mkdir($mediaDirectory, 0700, true);
-    $testImage = imagecreatetruecolor(1, 1);
-    ob_start();
-    imagepng($testImage);
-    $testImageBytes = ob_get_clean();
-    imagedestroy($testImage);
-    expect(is_string($testImageBytes), 'Das Medien-Testbild fehlt.');
-    file_put_contents($mediaDirectory . DIRECTORY_SEPARATOR . 'original.png', $testImageBytes);
-    $testFile = [
-        'path' => 'media/' . $mediaId . '/original.png', 'mime_type' => 'image/png',
-        'byte_size' => strlen($testImageBytes), 'sha256' => hash('sha256', $testImageBytes),
-    ];
-    $catalog = [
-        'format' => 'hybrid-cms-media-catalog', 'schema_version' => 1, 'site_key' => 'runtime-test',
-        'assets' => [[
-            'asset_key' => $mediaId, 'legacy_media_id' => '123', 'deleted' => false,
-            'legacy_record' => ['legacyArchiveFile' => 'assets/images/legacy.png'], 'files' => [$testFile],
-        ]],
-    ];
-    file_put_contents($root . DIRECTORY_SEPARATOR . 'content-data' . DIRECTORY_SEPARATOR . 'content'
-        . DIRECTORY_SEPARATOR . 'cms' . DIRECTORY_SEPARATOR . 'media-catalog.json',
-        json_encode($catalog, JSON_THROW_ON_ERROR));
-    $legacySite = $root . DIRECTORY_SEPARATOR . 'content-data' . DIRECTORY_SEPARATOR . 'content'
-        . DIRECTORY_SEPARATOR . 'cms' . DIRECTORY_SEPARATOR . 'site';
-    mkdir($legacySite, 0700, true);
-    file_put_contents($legacySite . DIRECTORY_SEPARATOR . 'website-elements.json', json_encode([
-        'navigation' => ['primary' => [
-            ['target' => 'route:topics', 'label' => '<script>Alt</script>'],
-            ['target' => 'page:testseite', 'label' => 'Alter Seitenlink'],
-            ['target' => 'page:nicht-vorhanden', 'label' => 'Unklar'],
-        ]],
-        'home' => [
-            'main_sections' => [['target' => 'page:testseite', 'label' => 'Alte Karte', 'image_media_id' => 42]],
-            'copy' => ['explore_heading' => 'Alte √úberschrift'],
-        ],
-    ], JSON_THROW_ON_ERROR));
-    file_put_contents($root . DIRECTORY_SEPARATOR . 'content-data' . DIRECTORY_SEPARATOR . 'site-config'
-        . DIRECTORY_SEPARATOR . 'website-elements.json', json_encode([
-            'schema_version' => 1, 'site_id' => 'runtime-test', 'enabled' => false,
-            'navigation' => [], 'footer_links' => [], 'footer_note' => '',
-        ], JSON_THROW_ON_ERROR));
-    $content->prepare('UPDATE media_files SET byte_size = ?, checksum = ? WHERE file_id = ?')
-        ->execute([strlen($testImageBytes), hash('sha256', $testImageBytes), str_repeat('d', 64)]);
-    $content->prepare(
-        "INSERT INTO media_asset_sources (site_id, media_id, source_system, legacy_id) "
-        . "VALUES (?, ?, 'runtime-test-native', '123')"
-    )->execute(['runtime-test', $mediaId]);
-    $query = $content->query(
-        "SELECT content_id, version_id, version_no FROM content_versions "
-        . "WHERE content_id = (SELECT content_id FROM content_versions WHERE slug = 'testseite' LIMIT 1) "
-        . "AND version_no IN (1, 5) ORDER BY version_no"
-    );
-    $versions = $query->fetchAll(PDO::FETCH_ASSOC);
-    expect(count($versions) >= 2, 'Fassungen f√ºr HTTP-Test fehlen.');
-    $socket = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
-    expect(is_resource($socket), 'HTTP-Testport konnte nicht reserviert werden.');
-    $port = (int) substr(strrchr(stream_socket_get_name($socket, false), ':'), 1);
-    fclose($socket);
-    $log = $root . DIRECTORY_SEPARATOR . 'http-test.log';
-    $mockSocket = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
-    expect(is_resource($mockSocket), 'KI-Testport konnte nicht reserviert werden.');
-    $mockPort = (int) substr(strrchr(stream_socket_get_name($mockSocket, false), ':'), 1);
-    fclose($mockSocket);
-    $previousAiPort = getenv('CMS19_OLLAMA_PORT');
-    $previousMockRoot = getenv('CMS_AI_MOCK_ROOT');
-    putenv('CMS19_OLLAMA_PORT=' . $mockPort);
-    putenv('CMS_AI_MOCK_ROOT=' . $root);
-    $mock = proc_open(
-        [PHP_BINARY, '-S', '127.0.0.1:' . $mockPort, $projectRoot . DIRECTORY_SEPARATOR . 'tests'
-            . DIRECTORY_SEPARATOR . 'fixtures' . DIRECTORY_SEPARATOR . 'split-ollama-mock.php'],
-        [0 => ['pipe', 'r'], 1 => ['file', $log, 'a'], 2 => ['file', $log, 'a']], $mockPipes
-    );
-    if (!is_resource($mock)) {
-        putenv($previousAiPort === false ? 'CMS19_OLLAMA_PORT' : 'CMS19_OLLAMA_PORT=' . $previousAiPort);
-        putenv($previousMockRoot === false ? 'CMS_AI_MOCK_ROOT' : 'CMS_AI_MOCK_ROOT=' . $previousMockRoot);
-        throw new RuntimeException('KI-Testserver konnte nicht gestartet werden.');
-    }
-    fclose($mockPipes[0]);
-    $server = proc_open(
-        [PHP_BINARY, '-d', 'session.save_path=' . $sessions, '-S', '127.0.0.1:' . $port,
-            '-t', $projectRoot . DIRECTORY_SEPARATOR . 'public'],
-        [0 => ['pipe', 'r'], 1 => ['file', $log, 'a'], 2 => ['file', $log, 'a']],
-        $pipes
-    );
-    if (!is_resource($server)) {
-        proc_terminate($mock);
-        proc_close($mock);
-        putenv($previousAiPort === false ? 'CMS19_OLLAMA_PORT' : 'CMS19_OLLAMA_PORT=' . $previousAiPort);
-        putenv($previousMockRoot === false ? 'CMS_AI_MOCK_ROOT' : 'CMS_AI_MOCK_ROOT=' . $previousMockRoot);
-        throw new RuntimeException('HTTP-Testserver konnte nicht gestartet werden.');
-    }
-    fclose($pipes[0]);
-    try {
-        $ready = false;
-        for ($i = 0; $i < 50; $i++) {
-            $probe = @fsockopen('127.0.0.1', $port);
-            if ($probe !== false) {
-                fclose($probe);
-                $ready = true;
-                break;
-            }
-            usleep(100000);
-        }
-        expect($ready, 'HTTP-Testserver ist nicht erreichbar.');
-        $mockReady = false;
-        for ($i = 0; $i < 50; $i++) {
-            $probe = @fsockopen('127.0.0.1', $mockPort);
-            if ($probe !== false) {
-                fclose($probe);
-                $mockReady = true;
-                break;
-            }
-            usleep(100000);
-        }
-        expect($mockReady, 'KI-Testserver ist nicht erreichbar.');
-        $publicOptions = ['http' => ['ignore_errors' => true, 'follow_location' => 0, 'timeout' => 5]];
-        $metadataUrl = 'http://127.0.0.1:' . $port . '/search-metadata.php';
-        file_get_contents($metadataUrl . '?document=sitemap', false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '404'),
-            'Eine Sitemap war ohne konfigurierte √∂ffentliche Basisadresse verf√ºgbar.');
-        $seoPageUrl = 'http://127.0.0.1:' . $port . '/index.php?seite=testseite';
-        $seoPage = file_get_contents($seoPageUrl, false, stream_context_create($publicOptions));
-        expect(is_string($seoPage) && !str_contains($seoPage, 'rel="canonical"')
-            && !str_contains($seoPage, 'application/ld+json'),
-            'Ohne √∂ffentliche Basisadresse wurden absolute SEO-Daten ausgegeben.');
-        $seoHomeUrl = 'http://127.0.0.1:' . $port . '/index.php';
-        $seoHome = file_get_contents($seoHomeUrl, false, stream_context_create($publicOptions));
-        expect(is_string($seoHome) && !str_contains($seoHome, 'rel="canonical"'),
-            'Die Startseite erhielt ohne konfigurierte Basisadresse eine kanonische Adresse.');
-        $siteConfigFile = $root . DIRECTORY_SEPARATOR . 'content-data' . DIRECTORY_SEPARATOR . 'site-config'
-            . DIRECTORY_SEPARATOR . 'site.json';
-        $siteConfigBytes = file_get_contents($siteConfigFile);
-        $siteConfigData = json_decode($siteConfigBytes, true, 8, JSON_THROW_ON_ERROR);
-        $siteConfigData['public_base_url'] = 'https://evil.test@example.test/';
-        file_put_contents($siteConfigFile, json_encode($siteConfigData, JSON_THROW_ON_ERROR));
-        file_get_contents($metadataUrl . '?document=sitemap', false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '503'),
-            'Eine ung√ºltige √∂ffentliche Basisadresse wurde akzeptiert.');
-        file_get_contents($seoPageUrl, false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '503'),
-            'Eine ung√ºltige √∂ffentliche Basisadresse wurde f√ºr SEO-Daten akzeptiert.');
-        $siteConfigData['public_base_url'] = 'https://example.test/unterseite/';
-        $siteConfigData['site_description'] = 'Gepr√ºfte √∂ffentliche Beschreibung.';
-        file_put_contents($siteConfigFile, json_encode($siteConfigData, JSON_THROW_ON_ERROR));
-        $metadataOptions = $publicOptions;
-        $metadataOptions['http']['header'] = 'Host: attacker.invalid';
-        $seoHome = file_get_contents($seoHomeUrl, false, stream_context_create($metadataOptions));
-        expect(is_string($seoHome) && str_contains($seoHome, '<link rel="canonical" href="https://example.test/unterseite/">')
-            && !str_contains($seoHome, 'attacker.invalid')
-            && str_contains($seoHome, '<meta name="description" content="Gepr√ºfte √∂ffentliche Beschreibung.">')
-            && preg_match('~<script type="application/ld\+json">(.*?)</script>~s', $seoHome, $homeSeoJson) === 1,
-            'Die Startseite enth√§lt keine korrekten SEO-Daten.');
-        $homeSeo = json_decode($homeSeoJson[1], true, 16, JSON_THROW_ON_ERROR);
-        expect(($homeSeo['@type'] ?? null) === 'WebSite' && ($homeSeo['name'] ?? null) === 'Runtime Test'
-            && ($homeSeo['url'] ?? null) === 'https://example.test/unterseite/',
-            'Die strukturierten Daten der Startseite sind ung√ºltig.');
-        $defaultHome = file_get_contents($seoHomeUrl . '?sprache=de', false, stream_context_create($publicOptions));
-        expect(is_string($defaultHome) && str_contains($defaultHome, 'rel="canonical" href="https://example.test/unterseite/"'),
-            'Die explizite Standardsprache erhielt keine kanonische Startseitenadresse.');
-        $overviewSeo = file_get_contents($seoHomeUrl . '?ansicht=alle&sprache=de', false, stream_context_create($metadataOptions));
-        expect(is_string($overviewSeo)
-            && str_contains($overviewSeo, 'rel="canonical" href="https://example.test/unterseite/index.php?ansicht=alle"')
-            && str_contains($overviewSeo, '<meta name="description"')
-            && str_contains($overviewSeo, '"@type":"CollectionPage"') && !str_contains($overviewSeo, 'attacker.invalid'),
-            'Die √úbersichtsseite erhielt keine eigenst√§ndigen kanonischen Metadaten.');
-        foreach (['?q=test', '?ansicht=alle&q=test', '?ansicht=alle&page=2'] as $filteredQuery) {
-            $filteredHome = file_get_contents($seoHomeUrl . $filteredQuery, false, stream_context_create($publicOptions));
-            expect(is_string($filteredHome) && !str_contains($filteredHome, 'rel="canonical"')
-                && !str_contains($filteredHome, 'application/ld+json')
-                && stripos(implode("\n", $http_response_header ?? []), 'X-Robots-Tag: noindex, follow') !== false,
-                'Eine gefilterte Ansicht erhielt indexierbare SEO-Daten.');
-        }
-        $sitemap = file_get_contents($metadataUrl . '?document=sitemap', false, stream_context_create($metadataOptions));
-        $sitemapHeaders = implode("\n", $http_response_header ?? []);
-        expect(str_contains($sitemapHeaders, '200') && is_string($sitemap)
-            && stripos($sitemapHeaders, 'application/xml') !== false
-            && str_contains($sitemap, '<loc>https://example.test/unterseite/index.php?seite=testseite</loc>')
-            && !str_contains($sitemap, 'suche.php')
-            && str_contains($sitemap, '<loc>https://example.test/unterseite/index.php?ansicht=alle</loc>')
-            && !str_contains($sitemap, 'ansicht=orte')
-            && !str_contains($sitemap, 'redaktionsentwurf') && !str_contains($sitemap, 'attacker.invalid'),
-            'Die Sitemap enth√§lt falsche Adressen oder unver√∂ffentlichte Inhalte.');
-        $sitemapDocument = new DOMDocument();
-        expect($sitemapDocument->loadXML($sitemap), 'Die Sitemap ist kein g√ºltiges XML.');
-        $seoPage = file_get_contents($seoPageUrl . '&sprache=de', false, stream_context_create($metadataOptions));
-        $seoHeaders = $http_response_header ?? [];
-        expect(is_string($seoPage) && str_contains($seoHeaders[0] ?? '', '200')
-            && str_contains($seoPage, '<link rel="canonical" href="https://example.test/unterseite/index.php?seite=testseite">')
-            && str_contains($seoPage, '<meta property="og:url" content="https://example.test/unterseite/index.php?seite=testseite">')
-            && str_contains($seoPage, '<meta name="twitter:card" content="summary">')
-            && !str_contains($seoPage, 'attacker.invalid')
-            && preg_match('~<script type="application/ld\+json">(.*?)</script>~s', $seoPage, $seoJson) === 1,
-            'Die √∂ffentliche Seite enth√§lt falsche oder fehlende SEO-Metadaten.');
-        $seoData = json_decode($seoJson[1], true, 16, JSON_THROW_ON_ERROR);
-        expect(($seoData['@context'] ?? null) === 'https://schema.org'
-            && ($seoData['url'] ?? null) === 'https://example.test/unterseite/index.php?seite=testseite'
-            && ($seoData['inLanguage'] ?? null) === 'de',
-            'Die strukturierten SEO-Daten enthalten falsche Werte.');
-        $missingSeoPage = file_get_contents('http://127.0.0.1:' . $port . '/index.php?seite=redaktionsentwurf',
-            false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '404') && is_string($missingSeoPage)
-            && !str_contains($missingSeoPage, 'rel="canonical"') && !str_contains($missingSeoPage, 'application/ld+json'),
-            'F√ºr einen unver√∂ffentlichten Inhalt werden SEO-Daten ausgegeben.');
-        $publishedVersion = $content->query(
-            "SELECT v.version_id, v.title, v.summary, v.role_key FROM content_versions v "
-            . "JOIN content_publications p ON p.version_id = v.version_id AND p.site_id = v.site_id "
-            . "WHERE v.slug = 'testseite' AND v.lifecycle = 'published' "
-            . 'ORDER BY v.version_no DESC LIMIT 1'
-        )->fetch(PDO::FETCH_ASSOC);
-        expect(is_array($publishedVersion), 'Eine ver√∂ffentlichte Fassung f√ºr den SEO-Test fehlt.');
-        expect(($seoData['@type'] ?? null) === ($publishedVersion['role_key'] === 'post' ? 'Article' : 'WebPage')
-            && ($seoData['headline'] ?? $seoData['name'] ?? null) === $publishedVersion['title']
-            && ($seoData['description'] ?? null) === $publishedVersion['summary'],
-            'Die SEO-Daten entsprechen nicht der ver√∂ffentlichten Fassung.');
-        // Temporarily mark only the active publication unlisted, leaving older revisions untouched.
-        $metadataRead = $content->prepare('SELECT metadata_json FROM content_versions WHERE version_id = ?');
-        $metadataRead->execute([$publishedVersion['version_id']]);
-        $originalMetadata = $metadataRead->fetchColumn();
-        $metadataRead->closeCursor();
-        $metadataUpdate = $content->prepare('UPDATE content_versions SET metadata_json = ? WHERE version_id = ?');
-        $unlistedMetadata = json_decode($originalMetadata, false, 64, JSON_THROW_ON_ERROR);
-        $unlistedMetadata->public_unlisted = true;
-        $metadataUpdate->execute([json_encode($unlistedMetadata, JSON_THROW_ON_ERROR), $publishedVersion['version_id']]);
-        try {
-            $hidden = file_get_contents($seoPageUrl . '&sprache=de', false, stream_context_create($publicOptions));
-            $hiddenHeaders = implode("\n", $http_response_header ?? []);
-            expect(str_contains($hiddenHeaders, '200') && stripos($hiddenHeaders, 'X-Robots-Tag: noindex, nofollow') !== false
-                && is_string($hidden) && str_contains($hidden, '<meta name="robots" content="noindex, nofollow">')
-                && !str_contains($hidden, 'application/ld+json') && !str_contains($hidden, 'rel="canonical"'),
-                'Unlisted page must remain directly readable without indexable metadata.');
-            foreach (['/index.php?ansicht=alle', '/suche.php?q=testseite',
-                '/search-metadata.php?document=sitemap'] as $listing) {
-                $listed = file_get_contents('http://127.0.0.1:' . $port . $listing,
-                    false, stream_context_create($publicOptions));
-                expect(is_string($listed) && !str_contains($listed, 'seite=testseite'),
-                    'Unlisted publication exposed by public discovery: ' . $listing);
-            }
-            $listedApi = file_get_contents('http://127.0.0.1:' . $port . '/api.php',
-                false, stream_context_create($publicOptions));
-            $apiData = json_decode($listedApi, true, 64, JSON_THROW_ON_ERROR);
-            expect(str_contains(($http_response_header ?? [])[0] ?? '', '200')
-                && !in_array('testseite', array_column($apiData['data'], 'slug'), true),
-                'Unlisted publication exposed by the public API listing.');
-            file_get_contents('http://127.0.0.1:' . $port . '/api.php?slug=testseite',
-                false, stream_context_create($publicOptions));
-            expect(str_contains(($http_response_header ?? [])[0] ?? '', '404'),
-                'Unlisted publication must not be delivered by the public API.');
-        } finally {
-            $metadataUpdate->execute([$originalMetadata, $publishedVersion['version_id']]);
-        }
-        $seoMediaFixture = $content->prepare('SELECT rights_status, alt_text FROM media_assets WHERE media_id = ?');
-        $seoMediaFixture->execute([$mediaId]);
-        $seoMediaOriginal = $seoMediaFixture->fetch(PDO::FETCH_ASSOC);
-        $seoMediaFixture->closeCursor();
-        expect(is_array($seoMediaOriginal), 'Das Testmedium f√ºr die SEO-Pr√ºfung fehlt.');
-        $seoUsage = bin2hex(random_bytes(16));
-        $content->prepare('INSERT INTO content_media_usages (site_id, usage_id, media_id, content_id, version_id, '
-            . 'usage_role, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-            ->execute(['runtime-test', $seoUsage, $mediaId, $versions[0]['content_id'],
-                $publishedVersion['version_id'], 'inline', 0, gmdate('Y-m-d\TH:i:s\Z')]);
-        $content->prepare("UPDATE media_assets SET rights_status = 'approved', alt_text = ? WHERE media_id = ?")
-            ->execute(['Bild & <Beschreibung>', $mediaId]);
-        try {
-            $inlineSeo = file_get_contents($seoPageUrl, false, stream_context_create($publicOptions));
-            expect(is_string($inlineSeo) && !str_contains($inlineSeo, 'property="og:image"'),
-                'Ein normales Inhaltsbild wurde ohne Titelbildzuordnung als SEO-Bild ausgegeben.');
-            $content->prepare("UPDATE content_media_usages SET usage_role = 'cover' WHERE usage_id = ?")
-                ->execute([$seoUsage]);
-            $coverSeo = file_get_contents($seoPageUrl, false, stream_context_create($publicOptions));
-            $coverUrl = 'https://example.test/unterseite/media.php?id=' . $mediaId . '&file=' . str_repeat('d', 64);
-            expect(is_string($coverSeo) && str_contains($coverSeo, '<meta property="og:image" content="'
-                . htmlspecialchars($coverUrl, ENT_QUOTES, 'UTF-8') . '">')
-                && str_contains($coverSeo, '<meta name="twitter:image"')
-                && str_contains($coverSeo, 'content="Bild &amp; &lt;Beschreibung&gt;"')
-                && preg_match('~<script type="application/ld\+json">(.*?)</script>~s', $coverSeo, $coverJson) === 1,
-                'Das freigegebene Titelbild fehlt oder wird unsicher ausgegeben.');
-            $coverData = json_decode($coverJson[1], true, 16, JSON_THROW_ON_ERROR);
-            expect(($coverData['image'] ?? null) === $coverUrl, 'Das Titelbild fehlt im JSON-LD.');
-            $coverResponse = file_get_contents('http://127.0.0.1:' . $port . '/media.php?id=' . $mediaId
-                . '&file=' . str_repeat('d', 64), false, stream_context_create($publicOptions));
-            expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && $coverResponse === $testImageBytes,
-                'Das ver√∂ffentlichte SEO-Titelbild ist nicht abrufbar.');
-            // Historical id-only URLs use the very same delivery handler, but require a listed current publication.
-            $legacyMediaUrl = 'http://127.0.0.1:' . $port . '/media.php?id=' . $mediaId;
-            $legacyRead = static function (string $url, string $method = 'GET') use ($publicOptions): array {
-                $options = $publicOptions; $options['http']['method'] = $method;
-                $body = file_get_contents($url, false, stream_context_create($options));
-                return [(string)$body, implode("\n", $http_response_header ?? [])];
-            };
-            [$legacyBody, $legacyHeaders] = $legacyRead($legacyMediaUrl);
-            expect($legacyBody === $coverResponse && str_contains($legacyHeaders, ' 200 ')
-                && str_contains($legacyHeaders, 'Cache-Control: no-store')
-                && str_contains($legacyHeaders, 'X-Content-Type-Options: nosniff'), 'Legacy media delivery parity failed.');
-            [$legacyHead, $legacyHeadHeaders] = $legacyRead($legacyMediaUrl, 'HEAD');
-            expect($legacyHead === '' && str_contains($legacyHeadHeaders, ' 200 '), 'Legacy media HEAD failed.');
-            foreach ([$legacyMediaUrl.'&thumb=320', $legacyMediaUrl.'&x=1', $legacyMediaUrl.'&id='.$mediaId,
-                str_replace('id=', 'id%5B%5D=', $legacyMediaUrl), str_replace('id=', '%69d=', $legacyMediaUrl),
-                str_replace($mediaId, strtoupper($mediaId), $legacyMediaUrl),
-                str_replace($mediaId, str_repeat('f', 32), $legacyMediaUrl)] as $invalidLegacy) {
-                expect(str_contains($legacyRead($invalidLegacy)[1], ' 404 '), 'Invalid legacy media alias accepted.');
-            }
-            expect(str_contains($legacyRead($legacyMediaUrl, 'POST')[1], ' 404 '), 'Legacy media accepted POST.');
-            $mediaUsageMetadata=$content->prepare('SELECT DISTINCT v.version_id,v.metadata_json FROM content_media_usages u JOIN content_versions v ON v.site_id=u.site_id AND v.version_id=u.version_id WHERE u.site_id=? AND u.media_id=?');
-            $mediaUsageMetadata->execute(['runtime-test',$mediaId]); $mediaUsageRows=$mediaUsageMetadata->fetchAll(PDO::FETCH_ASSOC);
-            $mediaUsageMetadata->closeCursor();
-            try {
-                foreach($mediaUsageRows as $row){
-                    $unlistedMediaMetadata=json_decode($row['metadata_json'],false,64,JSON_THROW_ON_ERROR);
-                    $unlistedMediaMetadata->public_unlisted=true;
-                    $metadataUpdate->execute([json_encode($unlistedMediaMetadata,JSON_THROW_ON_ERROR),$row['version_id']]);
-                }
-                expect(str_contains($legacyRead($legacyMediaUrl)[1],' 404 ')
-                    && str_contains($legacyRead($legacyMediaUrl.'&file='.str_repeat('d',64))[1],' 200 '),
-                    'Legacy unlisted media disclosed or explicit known file URL changed.');
-            } finally {
-                foreach($mediaUsageRows as $row)$metadataUpdate->execute([$row['metadata_json'],$row['version_id']]);
-            }
-            $content->prepare("UPDATE media_files SET variant_key='thumbnail' WHERE file_id=?")->execute([str_repeat('d',64)]);
-            expect(str_contains($legacyRead($legacyMediaUrl)[1],' 404 '), 'Non-original media selected.');
-            $content->prepare("UPDATE media_files SET variant_key='original' WHERE file_id=?")->execute([str_repeat('d',64)]);
-            $duplicateFileId=str_repeat('a',64);
-            $content->prepare('INSERT INTO media_files (site_id,file_id,media_id,variant_key,storage_key,mime_type,byte_size,checksum) VALUES (?,?,?,?,?,?,?,?)')
-                ->execute(['runtime-test',$duplicateFileId,$mediaId,'original','media/'.$mediaId.'/duplicate.png','image/png',strlen($testImageBytes),hash('sha256',$testImageBytes)]);
-            expect(str_contains($legacyRead($legacyMediaUrl)[1],' 404 '), 'Ambiguous original media alias accepted.');
-            $content->prepare('DELETE FROM media_files WHERE file_id=?')->execute([$duplicateFileId]);
-            $legacyPath=$mediaDirectory.DIRECTORY_SEPARATOR.'original.png';
-            file_put_contents($legacyPath,'corrupt');
-            expect(str_contains($legacyRead($legacyMediaUrl)[1],' 404 '), 'Corrupt legacy media delivered.');
-            file_put_contents($legacyPath,$testImageBytes);
-            $content->prepare("UPDATE media_assets SET rights_status='unverified' WHERE media_id=?")->execute([$mediaId]);
-            expect(str_contains($legacyRead($legacyMediaUrl)[1],' 404 '), 'Unverified legacy media delivered.');
-            $content->prepare("UPDATE media_assets SET rights_status = 'restricted' WHERE media_id = ?")->execute([$mediaId]);
-            expect(str_contains($legacyRead($legacyMediaUrl)[1],' 404 '), 'Revoked legacy media remained accessible.');
-            $restrictedSeo = file_get_contents($seoPageUrl, false, stream_context_create($publicOptions));
-            expect(is_string($restrictedSeo) && !str_contains($restrictedSeo, 'property="og:image"')
-                && !str_contains($restrictedSeo, 'name="twitter:image"'),
-                'Ein nicht freigegebenes Titelbild wurde in SEO-Metadaten ver√∂ffentlicht.');
-            file_get_contents('http://127.0.0.1:' . $port . '/media.php?id=' . $mediaId
-                . '&file=' . str_repeat('d', 64), false, stream_context_create($publicOptions));
-            expect(str_contains(($http_response_header ?? [])[0] ?? '', '404'),
-                'Das eingeschr√§nkte Titelbild blieb √∂ffentlich abrufbar.');
-        } finally {
-            $content->prepare('DELETE FROM content_media_usages WHERE usage_id = ?')->execute([$seoUsage]);
-            $content->prepare('UPDATE media_assets SET rights_status = ?, alt_text = ? WHERE media_id = ?')
-                ->execute([$seoMediaOriginal['rights_status'], $seoMediaOriginal['alt_text'], $mediaId]);
-        }
-        $attackText = '</script><script>alert("seo")</script>';
-        $updateSeoFixture = $content->prepare('UPDATE content_versions SET title = ?, summary = ? WHERE version_id = ?');
-        $updateSeoFixture->execute([$attackText, $attackText, $publishedVersion['version_id']]);
-        $unsafeSeoPage = file_get_contents($seoPageUrl, false, stream_context_create($publicOptions));
-        expect(is_string($unsafeSeoPage) && !str_contains($unsafeSeoPage, $attackText)
-            && preg_match('~<script type="application/ld\+json">(.*?)</script>~s', $unsafeSeoPage, $unsafeSeoJson) === 1,
-            'SEO-Daten enthalten nicht maskierte HTML- oder Script-Texte.');
-        $unsafeSeoData = json_decode($unsafeSeoJson[1], true, 16, JSON_THROW_ON_ERROR);
-        expect(($unsafeSeoData['headline'] ?? $unsafeSeoData['name'] ?? null) === $attackText
-            && ($unsafeSeoData['description'] ?? null) === $attackText,
-            'Maskierte strukturierte SEO-Daten sind nicht verlustfrei lesbar.');
-        $updateSeoFixture->execute([$publishedVersion['title'], null, $publishedVersion['version_id']]);
-        $emptySeoPage = file_get_contents($seoPageUrl, false, stream_context_create($publicOptions));
-        expect(is_string($emptySeoPage) && str_contains(($http_response_header ?? [])[0] ?? '', '200')
-            && !str_contains($emptySeoPage, 'og:description'),
-            'Ein fehlender Kurztext verhindert die Ausgabe oder erzeugt eine falsche Beschreibung.');
-        $updateSeoFixture->execute([$publishedVersion['title'], $publishedVersion['summary'], $publishedVersion['version_id']]);
-        $publicationTimes = $content->prepare(
-            'SELECT version_id, published_at, scheduled_at, expires_at FROM content_publications WHERE content_id = ?'
-        );
-        $publicationTimes->execute([$versions[0]['content_id']]);
-        $originalPublications = $publicationTimes->fetchAll(PDO::FETCH_ASSOC);
-        $publicationTimes->closeCursor();
-        expect($originalPublications !== [], 'Ver√∂ffentlichungszeiten f√ºr den Sitemap-Test fehlen.');
-        $content->prepare('UPDATE content_publications SET published_at = NULL, scheduled_at = ?, expires_at = NULL '
-            . 'WHERE content_id = ?')->execute(['2999-01-01T00:00:00Z', $versions[0]['content_id']]);
-        $futureSitemap = file_get_contents($metadataUrl . '?document=sitemap', false, stream_context_create($publicOptions));
-        expect(is_string($futureSitemap) && !str_contains($futureSitemap, 'seite=testseite'),
-            'Eine zuk√ºnftige Ver√∂ffentlichung erschien in der Sitemap.');
-        $futureSeoPage = file_get_contents($seoPageUrl, false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '404') && is_string($futureSeoPage)
-            && !str_contains($futureSeoPage, 'application/ld+json'),
-            'Eine zuk√ºnftige Ver√∂ffentlichung erzeugte √∂ffentliche SEO-Daten.');
-        $content->prepare('UPDATE content_publications SET published_at = ?, scheduled_at = NULL, expires_at = ? '
-            . 'WHERE content_id = ?')->execute(['2000-01-01T00:00:00Z', '2001-01-01T00:00:00Z', $versions[0]['content_id']]);
-        $expiredSitemap = file_get_contents($metadataUrl . '?document=sitemap', false, stream_context_create($publicOptions));
-        expect(is_string($expiredSitemap) && !str_contains($expiredSitemap, 'seite=testseite'),
-            'Eine abgelaufene Ver√∂ffentlichung erschien in der Sitemap.');
-        $expiredSeoPage = file_get_contents($seoPageUrl, false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '404') && is_string($expiredSeoPage)
-            && !str_contains($expiredSeoPage, 'application/ld+json'),
-            'Eine abgelaufene Ver√∂ffentlichung erzeugte √∂ffentliche SEO-Daten.');
-        $restorePublication = $content->prepare('UPDATE content_publications SET published_at = ?, scheduled_at = ?, '
-            . 'expires_at = ? WHERE version_id = ?');
-        foreach ($originalPublications as $publication) {
-            $restorePublication->execute([$publication['published_at'], $publication['scheduled_at'],
-                $publication['expires_at'], $publication['version_id']]);
-        }
-        $content->prepare('UPDATE content_items SET deleted_at = ? WHERE content_id = ?')
-            ->execute([gmdate('Y-m-d\TH:i:s\Z'), $versions[0]['content_id']]);
-        $deletedSitemap = file_get_contents($metadataUrl . '?document=sitemap', false, stream_context_create($publicOptions));
-        expect(is_string($deletedSitemap) && !str_contains($deletedSitemap, 'seite=testseite'),
-            'Ein gel√∂schter Inhalt erschien in der Sitemap.');
-        $content->prepare('UPDATE content_items SET deleted_at = NULL WHERE content_id = ?')
-            ->execute([$versions[0]['content_id']]);
-        $robots = file_get_contents($metadataUrl . '?document=robots', false, stream_context_create($publicOptions));
-        expect(is_string($robots) && str_contains($robots, 'Disallow: /unterseite/admin')
-            && str_contains($robots, 'Sitemap: https://example.test/unterseite/sitemap.xml'),
-            'robots.txt enth√§lt falsche Pfade.');
-        $headOptions = $publicOptions;
-        $headOptions['http']['method'] = 'HEAD';
-        $head = file_get_contents($metadataUrl . '?document=sitemap', false, stream_context_create($headOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && $head === '',
-            'Die Sitemap beantwortet HEAD nicht korrekt.');
-        $headOptions['http']['method'] = 'POST';
-        file_get_contents($metadataUrl . '?document=sitemap', false, stream_context_create($headOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '405'),
-            'Die Sitemap akzeptiert eine unzul√§ssige Methode.');
-        file_put_contents($siteConfigFile, $siteConfigBytes);
-        $assetUrl = 'http://127.0.0.1:' . $port . '/admin-assets.php';
-        foreach (['css' => 'text/css', 'js' => 'application/javascript'] as $asset => $type) {
-            $assetBody = file_get_contents($assetUrl . '?file=' . $asset, false, stream_context_create($publicOptions));
-            $assetHeaders = implode("\n", $http_response_header ?? []);
-            expect(is_string($assetBody) && strlen($assetBody) > 100 && str_contains($assetHeaders, '200')
-                && stripos($assetHeaders, 'Content-Type: ' . $type) !== false
-                && stripos($assetHeaders, 'X-Content-Type-Options: nosniff') !== false,
-                'Admin-Ressource oder Sicherheitsheader fehlt: ' . $asset);
-        }
-        foreach (['?file=../app/split-runtime.php', '?file[]=css', '?file=css&extra=js'] as $invalidAsset) {
-            file_get_contents($assetUrl . $invalidAsset, false, stream_context_create($publicOptions));
-            expect(str_contains(($http_response_header ?? [])[0] ?? '', '404'),
-                'Die Admin-Ressource akzeptierte einen ung√ºltigen Dateinamen.');
-        }
-        $loginPage = file_get_contents('http://127.0.0.1:' . $port . '/login.php',
-            false, stream_context_create($publicOptions));
-        expect(is_string($loginPage) && str_contains($loginPage, 'class="cms-login"')
-            && !str_contains($loginPage, 'Redaktionsnavigation')
-            && str_contains($loginPage, '</main></body></html>'),
-            'Die Anmeldeseite hat keine korrekte Gastansicht.');
-        $shellOptions = $publicOptions;
-        $shellOptions['http']['header'] = 'Cookie: PHPSESSID=historytesteditor';
-        $editorShell = file_get_contents('http://127.0.0.1:' . $port . '/admin.php',
-            false, stream_context_create($shellOptions));
-        expect(is_string($editorShell) && str_contains($editorShell, 'Redaktionsnavigation')
-            && str_contains($editorShell, 'admin-media.php') && !str_contains($editorShell, 'admin-rights.php')
-            && !str_contains($editorShell, 'admin-site-check.php')
-            && !str_contains($editorShell, 'admin-site-portfolio.php')
-            && !str_contains($editorShell, 'admin-content-update.php')
-            && !str_contains($editorShell, 'admin-legacy-drafts.php')
-            && !str_contains($editorShell, 'id="benutzer"')
-            && str_contains($editorShell, '</main></div></div></body></html>'),
-            'Die Redaktionsnavigation ist unvollst√§ndig oder enth√§lt Adminbereiche.');
-        expect(preg_match('~<span class="cms-brand-logo">.*?<button type="button" class="cms-sidebar-toggle"'
-            . '.*?</button></span>~s', $editorShell) === 1
-            && str_contains($editorShell, '<a class="cms-brand-copy" href="admin-dashboard.php">')
-            && substr_count($editorShell, 'class="cms-sidebar-toggle"') === 1,
-            'Der Seitenleistenschalter muss im CMS-Logo liegen und der Link zur √úbersicht erhalten bleiben.');
-        $shellOptions['http']['header'] = 'Cookie: PHPSESSID=historytestadmin';
-        $adminShell = file_get_contents('http://127.0.0.1:' . $port . '/admin.php',
-            false, stream_context_create($shellOptions));
-        foreach (['admin-mail-inbox.php','admin-mail.php','admin-mail-compose.php','admin-mail-settings.php','admin-rights.php'] as $mailPage) {
-            $mailBody = file_get_contents('http://127.0.0.1:' . $port . '/' . $mailPage,false,stream_context_create($shellOptions));
-            expect(is_string($mailBody) && str_contains(($http_response_header ?? [])[0] ?? '', '200')
-                && str_contains($mailBody,'aria-label="E-Mail-Verwaltung"')
-                && str_contains($mailBody,'admin-mail-settings.php'), 'Mail-Register fehlt: ' . $mailPage);
-        }
-        expect(is_string($adminShell) && str_contains($adminShell, 'admin-mail-inbox.php')
-            && str_contains($adminShell, 'admin-legacy-drafts.php')
-            && str_contains($adminShell, 'admin-site-check.php')
-            && str_contains($adminShell, 'admin-site-portfolio.php')
-            && str_contains($adminShell, 'admin-content-update.php')
-            && str_contains($adminShell, 'id="benutzer"') && str_contains($adminShell, 'id="felddefinitionen"')
-            && str_contains($adminShell, 'action="logout.php"')
-            && preg_match('/action="logout.php"><input type="hidden" name="csrf" value="[a-f0-9]+"/', $adminShell) === 1,
-            'Die Adminnavigation oder der gesch√ºtzte Logout fehlt.');
-        $loggedInLogin = file_get_contents('http://127.0.0.1:' . $port . '/login.php',
-            false, stream_context_create($shellOptions));
-        expect(is_string($loggedInLogin) && str_contains($loggedInLogin, 'class="cms-login"')
-            && !str_contains($loggedInLogin, 'Redaktionsnavigation')
-            && str_contains($loggedInLogin, '</main></body></html>'),
-            'Die Anmeldung ist mit bestehender Sitzung strukturell ung√ºltig.');
-        $homepagePublication = $content->prepare(
-            'SELECT p.version_id FROM content_publications p JOIN content_versions v '
-            . 'ON v.site_id = p.site_id AND v.version_id = p.version_id '
-            . 'WHERE p.content_id = ? AND v.lifecycle = ? '
-            . 'ORDER BY COALESCE(p.published_at, p.scheduled_at) DESC, v.version_no DESC LIMIT 1'
-        );
-        $homepagePublication->execute([$versions[0]['content_id'], 'published']);
-        $homepageVersion = $homepagePublication->fetchColumn();
-        $homepagePublication->closeCursor();
-        expect(is_string($homepageVersion), 'Eine ver√∂ffentlichte Fassung f√ºr die Startseite fehlt.');
-        $homepageUsage = bin2hex(random_bytes(16));
-        $content->prepare('INSERT INTO content_media_usages (site_id, usage_id, media_id, content_id, version_id, '
-            . 'usage_role, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-            ->execute(['runtime-test', $homepageUsage, $mediaId, $versions[0]['content_id'],
-                $homepageVersion, 'body', 0, gmdate('Y-m-d\TH:i:s\Z')]);
-        $galleryUrl = 'http://127.0.0.1:' . $port . '/bilderbibliothek.php';
-        $gallery = file_get_contents($galleryUrl . '?q=testseite', false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($gallery)
-            && substr_count($gallery, '<img src="media.php?id=' . $mediaId . '&amp;file=') === 1
-            && str_contains($gallery, 'srcset="media.php?id=' . $mediaId . '&amp;file=' . str_repeat('d', 64) . '&amp;thumb=320"')
-            && str_contains($gallery, 'bilderbibliothek.php?id=' . $mediaId . '&amp;file=')
-            && str_contains($gallery, 'index.php?seite=testseite'),
-            'Das Bildarchiv zeigt ein freigegebenes Bild oder seine Zuordnung nicht korrekt.');
-        $mediaDetail = file_get_contents($galleryUrl . '?id=' . $mediaId . '&file=' . str_repeat('d', 64),
-            false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($mediaDetail)
-            && str_contains($mediaDetail, 'Originaldatei √∂ffnen')
-            && str_contains($mediaDetail, 'Verwendung im Archiv')
-            && str_contains($mediaDetail, 'index.php?seite=testseite'),
-            'Die freigegebene Medien-Detailansicht oder ihre Archivverkn√ºpfung fehlt.');
-        $mediaSourcePage = file_get_contents('http://127.0.0.1:' . $port . '/index.php?seite=testseite',
-            false, stream_context_create($publicOptions));
-        expect(is_string($mediaSourcePage)
-            && str_contains($mediaSourcePage, 'bilderbibliothek.php?id=' . $mediaId . '&amp;file='),
-            'Die Medien-Detailseite ist vom zugeh√∂rigen Inhalt aus nicht erreichbar.');
-        file_get_contents($galleryUrl . '?id=' . $mediaId . '&file=' . str_repeat('e', 64),
-            false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '404'),
-            'Die Medien-Detailansicht gab eine nicht verwendete Datei frei.');
-        $siteSearchUrl = 'http://127.0.0.1:' . $port . '/suche.php';
-        $mediaSearch = file_get_contents($siteSearchUrl . '?q=testseite&typ=media',
-            false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($mediaSearch)
-            && str_contains($mediaSearch, 'bilderbibliothek.php?id=' . $mediaId . '&amp;file=')
-            && str_contains($mediaSearch, 'Medium ¬∑'),
-            'Die bereichs√ºbergreifende Suche findet freigegebene Medien nicht.');
-        $pageSearch = file_get_contents($siteSearchUrl . '?q=testseite',
-            false, stream_context_create($publicOptions));
-        expect(is_string($pageSearch) && str_contains($pageSearch, 'index.php?seite=testseite')
-            && str_contains($pageSearch, 'name="thema"') && str_contains($pageSearch, 'name="von"'),
-            'Die Suche findet ver√∂ffentlichte Seiten nicht oder zeigt ihre Filter nicht.');
-        foreach (['?typ[]=media', '?thema[]=abc', '?von=3000&bis=1000'] as $invalidSiteSearch) {
-            file_get_contents($siteSearchUrl . $invalidSiteSearch, false, stream_context_create($publicOptions));
-            expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
-                'Die Suche akzeptierte ung√ºltige Filter.');
-        }
-        foreach (['?q[]=x', '?page=0', '?page=20002'] as $invalidGallery) {
-            file_get_contents($galleryUrl . $invalidGallery, false, stream_context_create($publicOptions));
-            expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'), 'Das Bildarchiv akzeptierte eine ung√ºltige Suche.');
-        }
-        foreach (['?id[]=x&file=x', '?id=' . $mediaId, '?id=' . $mediaId . '&file=invalid'] as $invalidMediaDetail) {
-            file_get_contents($galleryUrl . $invalidMediaDetail, false, stream_context_create($publicOptions));
-            expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
-                'Die Medien-Detailansicht akzeptierte ung√ºltige Kennungen.');
-        }
-        $galleryPost = $publicOptions;
-        $galleryPost['http']['method'] = 'POST';
-        file_get_contents($galleryUrl, false, stream_context_create($galleryPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '405'), 'Das Bildarchiv akzeptierte eine POST-Anfrage.');
-        $websiteUrl = 'http://127.0.0.1:' . $port . '/admin-website.php';
-        file_get_contents($websiteUrl, false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Website-Bausteine waren ohne Anmeldung erreichbar.');
-        $editorOptions = $publicOptions;
-        $editorOptions['http']['header'] = 'Cookie: PHPSESSID=historytesteditor';
-        file_get_contents($websiteUrl, false, stream_context_create($editorOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Redaktionskonten durften Website-Bausteine verwalten.');
-        $websiteBody = file_get_contents($websiteUrl, false, stream_context_create($shellOptions));
-        expect(is_string($websiteBody) && str_contains($websiteBody, '&lt;script&gt;Alt&lt;/script&gt;')
-            && !str_contains($websiteBody, '<script>Alt</script>')
-            && str_contains($websiteBody, 'Keine √∂ffentliche Basisadresse eingerichtet')
-            && preg_match('/name="csrf" value="([a-f0-9]+)"/', $websiteBody, $websiteCsrf) === 1
-            && preg_match('/name="expected_revision" value="([a-f0-9]{64})"/', $websiteBody, $websiteRevision) === 1,
-            'Die gesch√ºtzte Altansicht oder das Formular der Website-Bausteine fehlt.');
-        $websiteSiteBytes = file_get_contents($siteConfigFile);
-        $websiteSite = json_decode($websiteSiteBytes, true, 8, JSON_THROW_ON_ERROR);
-        $websiteSite['public_base_url'] = 'https://example.test/unterseite/';
-        file_put_contents($siteConfigFile, json_encode($websiteSite, JSON_THROW_ON_ERROR));
-        $websiteSeo = file_get_contents($websiteUrl, false, stream_context_create($shellOptions));
-        expect(is_string($websiteSeo) && str_contains($websiteSeo, 'Suchmaschinen-Basisadresse:')
-            && str_contains($websiteSeo, 'https://example.test/unterseite/')
-            && str_contains($websiteSeo, 'search-metadata.php?document=sitemap'),
-            'Die konfigurierte Suchmaschinen-Basisadresse ist im Backend nicht sichtbar.');
-        $websiteSite['public_base_url'] = 'https://evil.test@example.test/';
-        file_put_contents($siteConfigFile, json_encode($websiteSite, JSON_THROW_ON_ERROR));
-        $websiteSeo = file_get_contents($websiteUrl, false, stream_context_create($shellOptions));
-        expect(is_string($websiteSeo) && str_contains(($http_response_header ?? [])[0] ?? '', '200')
-            && str_contains($websiteSeo, 'Suchmaschinen-Basisadresse ung√ºltig'),
-            'Eine fehlerhafte Suchmaschinen-Konfiguration ist im Backend nicht sichtbar.');
-        file_put_contents($siteConfigFile, $websiteSiteBytes);
-        $websitePost = $shellOptions;
-        $websitePost['http']['method'] = 'POST';
-        $websitePost['http']['header'] .= "\r\nContent-Type: application/x-www-form-urlencoded";
-        $websiteConfigFile = $root . DIRECTORY_SEPARATOR . 'content-data' . DIRECTORY_SEPARATOR . 'site-config'
-            . DIRECTORY_SEPARATOR . 'website-elements.json';
-        $websiteBeforeProposal = file_get_contents($websiteConfigFile);
-        $websitePost['http']['content'] = http_build_query([
-            'csrf' => $websiteCsrf[1], 'expected_revision' => $websiteRevision[1],
-            'action' => 'prepare-legacy', 'confirm' => '1',
-        ]);
-        $websiteProposal = file_get_contents($websiteUrl, false, stream_context_create($websitePost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($websiteProposal)
-            && str_contains($websiteProposal, 'Vorbelegung erstellt, nicht gespeichert und nicht aktiviert.')
-            && str_contains($websiteProposal, '2 alte Links konnten nicht eindeutig √ºbernommen werden')
-            && str_contains($websiteProposal, '1 Bildzuordnungen m√ºssen gepr√ºft')
-            && str_contains($websiteProposal, 'value="Alter Seitenlink"')
-            && str_contains($websiteProposal, 'value="content:' . $versions[0]['content_id'] . '" selected')
-            && str_contains($websiteProposal, 'value="Alte Karte"')
-            && file_get_contents($websiteConfigFile) === $websiteBeforeProposal,
-            'Die alte Website-Konfiguration wurde unsicher vorbelegt oder ohne Best√§tigung gespeichert.');
-        $websiteValues = [
-            'csrf' => $websiteCsrf[1], 'expected_revision' => $websiteRevision[1], 'action' => 'save', 'enabled' => '1',
-            'navigation' => [
-                ['label' => 'Start <script>', 'target' => 'route:home'],
-                ['label' => '√ñffentliche Seite', 'target' => 'content:' . $versions[0]['content_id']],
-                ['label' => 'Kontakt', 'target' => 'route:contact'],
-                ['label' => 'Bildarchiv', 'target' => 'route:image-library'],
-            ],
-            'footer_links' => [['label' => 'Suche & Mehr', 'target' => 'route:search']],
-            'footer_note' => 'Fu√ü <script>',
-            'home_enabled' => '1', 'home_heading' => 'Themen <script>',
-            'home_cards' => [['label' => 'Karte Eins', 'target' => 'content:' . $versions[0]['content_id'],
-                'media_id' => $mediaId]],
-            'archive_heading' => 'Archiv', 'archive_cards' => [['label' => '', 'target' => '', 'media_id' => '']],
-        ];
-        $websitePost['http']['content'] = http_build_query(array_replace($websiteValues, ['csrf' => 'invalid']));
-        file_get_contents($websiteUrl, false, stream_context_create($websitePost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Website-Bausteine konnten ohne CSRF-Token gespeichert werden.');
-        $draftContent = $content->query(
-            "SELECT content_id FROM content_versions WHERE slug = 'redaktionsentwurf' LIMIT 1"
-        )->fetchColumn();
-        $badWebsiteValues = $websiteValues;
-        $badWebsiteValues['navigation'][1]['target'] = 'content:' . $draftContent;
-        $websitePost['http']['content'] = http_build_query($badWebsiteValues);
-        $badWebsite = file_get_contents($websiteUrl, false, stream_context_create($websitePost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400') && is_string($badWebsite)
-            && str_contains($badWebsite, 'Neue Inhaltslinks m√ºssen auf ver√∂ffentlichte Inhalte zeigen.')
-            && str_contains($badWebsite, 'Start &lt;script&gt;'),
-            'Ein Entwurfslink wurde akzeptiert oder ung√ºltige Formulareingaben gingen verloren.');
-        $badWebsiteValues = $websiteValues;
-        $badWebsiteValues['home_cards'][0]['media_id'] = str_repeat('f', 32);
-        $websitePost['http']['content'] = http_build_query($badWebsiteValues);
-        $badWebsite = file_get_contents($websiteUrl, false, stream_context_create($websitePost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400') && is_string($badWebsite)
-            && str_contains($badWebsite, 'Kartenbilder m√ºssen freigegeben'),
-            'Ein nicht zugeordnetes Kartenbild wurde akzeptiert.');
-        $websitePost['http']['content'] = http_build_query($websiteValues);
-        file_get_contents($websiteUrl, false, stream_context_create($websitePost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Website-Bausteine konnten nicht gespeichert werden.');
-        $websitePublic = file_get_contents('http://127.0.0.1:' . $port . '/index.php',
-            false, stream_context_create($publicOptions));
-        expect(is_string($websitePublic) && str_contains($websitePublic, 'Start &lt;script&gt;')
-            && str_contains($websitePublic, 'index.php?seite=testseite">√ñffentliche Seite</a>')
-            && str_contains($websitePublic, 'bilderbibliothek.php">Bildarchiv</a>')
-            && !str_contains($websitePublic, '>Kontakt</a>') && str_contains($websitePublic, 'Suche &amp; Mehr')
-            && str_contains($websitePublic, 'Fu√ü &lt;script&gt;')
-            && str_contains($websitePublic, 'Themen &lt;script&gt;')
-            && str_contains($websitePublic, 'index.php?seite=testseite">Karte Eins</a>')
-            && str_contains($websitePublic, 'media.php?id=' . $mediaId . '&amp;file=' . str_repeat('d', 64))
-            && !str_contains($websitePublic, '<script>'),
-            'Aktivierte Website-Bausteine wurden falsch, unsicher oder mit deaktiviertem Kontakt ausgegeben.');
-        $content->prepare("UPDATE media_assets SET rights_status = 'restricted' WHERE media_id = ?")->execute([$mediaId]);
-        $restrictedCard = file_get_contents('http://127.0.0.1:' . $port . '/index.php',
-            false, stream_context_create($publicOptions));
-        expect(is_string($restrictedCard) && str_contains($restrictedCard, '>Karte Eins</a>')
-            && !str_contains($restrictedCard, 'media.php?id=' . $mediaId),
-            'Ein nicht freigegebenes Kartenbild blieb √∂ffentlich sichtbar.');
-        $restrictedGallery = file_get_contents($galleryUrl, false, stream_context_create($publicOptions));
-        expect(is_string($restrictedGallery) && !str_contains($restrictedGallery, 'media.php?id=' . $mediaId),
-            'Ein nicht freigegebenes Bild blieb im Bildarchiv sichtbar.');
-        $restrictedAdmin = file_get_contents($websiteUrl, false, stream_context_create($shellOptions));
-        expect(is_string($restrictedAdmin)
-            && str_contains($restrictedAdmin, 'Nicht √∂ffentlich verf√ºgbar: ' . $mediaId)
-            && preg_match('/name="expected_revision" value="([a-f0-9]{64})"/', $restrictedAdmin, $restrictedRevision) === 1,
-            'Die bestehende Kartenbildzuordnung wurde bei zur√ºckgezogenen Rechten nicht erhalten.');
-        $restrictedValues = $websiteValues;
-        $restrictedValues['expected_revision'] = $restrictedRevision[1];
-        $restrictedValues['footer_note'] = 'Gepr√ºfter Hinweis';
-        $websitePost['http']['content'] = http_build_query($restrictedValues);
-        file_get_contents($websiteUrl, false, stream_context_create($websitePost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Eine bestehende, zur√ºckgezogene Bildzuordnung verhinderte unabh√§ngige √Ñnderungen.');
-        $content->prepare("UPDATE media_assets SET rights_status = 'approved' WHERE media_id = ?")->execute([$mediaId]);
-        $content->prepare('UPDATE content_items SET deleted_at = ? WHERE content_id = ?')
-            ->execute([gmdate('Y-m-d\TH:i:s\Z'), $versions[0]['content_id']]);
-        $hiddenWebsite = file_get_contents('http://127.0.0.1:' . $port . '/index.php',
-            false, stream_context_create($publicOptions));
-        expect(is_string($hiddenWebsite) && !str_contains($hiddenWebsite, '>√ñffentliche Seite</a>')
-            && !str_contains($hiddenWebsite, '>Karte Eins</a>')
-            && str_contains($hiddenWebsite, 'keine Startseitenkarten mit ver√∂ffentlichten Inhalten'),
-            'Ein zur√ºckgezogener Inhalt blieb im Men√º oder auf der Startseite sichtbar.');
-        $hiddenGallery = file_get_contents($galleryUrl . '?q=testseite', false, stream_context_create($publicOptions));
-        expect(is_string($hiddenGallery) && !str_contains($hiddenGallery, 'index.php?seite=testseite'),
-            'Ein zur√ºckgezogener Inhalt blieb im Bildarchiv sichtbar.');
-        $content->prepare('UPDATE content_items SET deleted_at = NULL WHERE content_id = ?')
-            ->execute([$versions[0]['content_id']]);
-        $websitePost['http']['content'] = http_build_query($websiteValues);
-        file_get_contents($websiteUrl, false, stream_context_create($websitePost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
-            'Eine veraltete Bearbeitung hat Website-Bausteine √ºberschrieben.');
-        $websiteBody = file_get_contents($websiteUrl, false, stream_context_create($shellOptions));
-        expect(is_string($websiteBody)
-            && preg_match('/name="expected_revision" value="([a-f0-9]{64})"/', $websiteBody, $newWebsiteRevision) === 1,
-            'Der neue Bearbeitungsstand der Website-Bausteine fehlt.');
-        $websiteValues['expected_revision'] = $newWebsiteRevision[1];
-        $websiteValues['enabled'] = '0';
-        $websitePost['http']['content'] = http_build_query($websiteValues);
-        file_get_contents($websiteUrl, false, stream_context_create($websitePost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Website-Bausteine konnten nicht deaktiviert werden.');
-        $defaultWebsite = file_get_contents('http://127.0.0.1:' . $port . '/index.php',
-            false, stream_context_create($publicOptions));
-        expect(is_string($defaultWebsite) && str_contains($defaultWebsite, '<a href="suche.php">Suche</a>')
-            && !str_contains($defaultWebsite, 'Suche &amp; Mehr'),
-            'Die urspr√ºngliche Navigation wurde beim Deaktivieren nicht wiederhergestellt.');
-        $websiteAudit = $cms->query(
-            "SELECT COUNT(*) FROM cms_audit_events WHERE action IN ('website_elements.change_requested', 'website_elements.changed')"
-        )->fetchColumn();
-        expect((int) $websiteAudit === 6, '√Ñnderungen an Website-Bausteinen wurden nicht vollst√§ndig protokolliert.');
-        $content->prepare('DELETE FROM content_media_usages WHERE usage_id = ?')->execute([$homepageUsage]);
-        $searchUrl = 'http://127.0.0.1:' . $port . '/suche.php';
-        $searchBody = file_get_contents($searchUrl . '?q=testseite', false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($searchBody)
-            && str_contains($searchBody, 'index.php?seite=testseite')
-            && !str_contains($searchBody, 'redaktionsentwurf'),
-            'Die Suche zeigt ver√∂ffentlichte Inhalte falsch an.');
-        $searchBody = file_get_contents($searchUrl . '?q=redaktionsentwurf', false, stream_context_create($publicOptions));
-        expect(is_string($searchBody) && str_contains($searchBody, 'Keine passenden ver√∂ffentlichten Inhalte oder freigegebenen Medien gefunden.')
-            && !str_contains($searchBody, 'index.php?seite=redaktionsentwurf'),
-            'Die √∂ffentliche Suche zeigte einen Entwurf.');
-        $searchBody = file_get_contents($searchUrl . '?q=%3Cscript%3E', false, stream_context_create($publicOptions));
-        expect(is_string($searchBody) && str_contains($searchBody, '&lt;script&gt;')
-            && !str_contains($searchBody, '<script>'), 'Die Suche maskierte den Suchbegriff nicht.');
-        $searchBody = file_get_contents($searchUrl . '?q=%25', false, stream_context_create($publicOptions));
-        expect(is_string($searchBody) && !str_contains($searchBody, 'index.php?seite=testseite'),
-            'Ein Platzhalter wurde in der Suche als Wildcard interpretiert.');
-        $searchApi = 'http://127.0.0.1:' . $port . '/api.php?q=testseite';
-        $searchApiBody = file_get_contents($searchApi, false, stream_context_create($publicOptions));
-        $searchApiResult = json_decode((string) $searchApiBody, true, 32, JSON_THROW_ON_ERROR);
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200')
-            && ($searchApiResult['data'][0]['slug'] ?? null) === 'testseite'
-            && ($searchApiResult['meta']['limit'] ?? null) === 50,
-            'Die √∂ffentliche Such-API lieferte kein begrenztes Ergebnis.');
-        foreach (['?q[]=x', '?q=test&slug=testseite'] as $invalidSearch) {
-            file_get_contents('http://127.0.0.1:' . $port . '/api.php' . $invalidSearch,
-                false, stream_context_create($publicOptions));
-            expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'), 'Die Such-API akzeptierte eine ung√ºltige Anfrage.');
-        }
-        $loginUrl = 'http://127.0.0.1:' . $port . '/login.php';
-        $loginOptions = ['http' => [
-            'method' => 'POST', 'ignore_errors' => true, 'follow_location' => 0, 'timeout' => 10,
-            'header' => "Cookie: PHPSESSID=logintest\r\nContent-Type: application/x-www-form-urlencoded",
-        ]];
-        $loginOptions['http']['content'] = http_build_query([
-            'csrf' => 'invalid', 'login_name' => 'runtime-admin', 'password' => 'invalid',
-        ]);
-        file_get_contents($loginUrl, false, stream_context_create($loginOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Die Anmeldung akzeptierte ein ung√ºltiges CSRF-Token.');
-        $loginOptions['http']['content'] = http_build_query([
-            'csrf' => $loginToken, 'login_name' => 'runtime-admin', 'password' => 'invalid',
-        ]);
-        for ($attempt = 0; $attempt < 10; $attempt++) {
-            $loginOptions['http']['content'] = http_build_query([
-                'csrf' => $loginToken, 'login_name' => $attempt % 2 === 0 ? 'runtime-admin' : 'RUNTIME-ADMIN', 'password' => 'invalid',
-            ]);
-            $body = file_get_contents($loginUrl, false, stream_context_create($loginOptions));
-            expect(str_contains(($http_response_header ?? [])[0] ?? '', '200')
-                && is_string($body) && str_contains($body, 'Anmeldung fehlgeschlagen.'),
-                'Ein zul√§ssiger Anmeldeversuch wurde nicht korrekt verarbeitet.');
-        }
-        file_get_contents($loginUrl, false, stream_context_create($loginOptions));
-        $loginHeaders = $http_response_header ?? [];
-        expect(str_contains($loginHeaders[0] ?? '', '429')
-            && preg_match('/retry-after:\s*[1-9][0-9]*/i', implode("\n", $loginHeaders)) === 1,
-            'Der Anmeldeschutz sperrte √ºberz√§hlige Versuche nicht mit Wartezeit.');
-        $throttle = new PDO('sqlite:' . $root . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR . 'state'
-            . DIRECTORY_SEPARATOR . 'login-throttle.sqlite');
-        $throttle->exec('UPDATE login_windows SET window_start = 1');
-        $throttle = null;
-        $loginOptions['http']['content'] = http_build_query([
-            'csrf' => $loginToken, 'login_name' => 'Runtime-Admin', 'password' => getenv('CMS_BOOTSTRAP_PASSWORD'),
-        ]);
-        file_get_contents($loginUrl, false, stream_context_create($loginOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Nach Ablauf der Anmeldesperre ist keine g√ºltige Anmeldung m√∂glich.');
-        $loginAudit = $cms->query(
-            "SELECT action, actor_id, details_json FROM cms_audit_events "
-            . "WHERE action IN ('auth.login_failed', 'auth.login_verified')"
-        )->fetchAll(PDO::FETCH_ASSOC);
-        $loginActions = array_count_values(array_column($loginAudit, 'action'));
-        expect(($loginActions['auth.login_failed'] ?? 0) === 10
-            && ($loginActions['auth.login_verified'] ?? 0) === 1,
-            'Anmeldeversuche wurden nicht korrekt protokolliert.');
-        foreach ($loginAudit as $event) {
-            $details = json_decode($event['details_json'], true, 16, JSON_THROW_ON_ERROR);
-            expect(($details['remote_address'] ?? null) === '127.0.0.1'
-                && $event['actor_id'] === $user['user_id'],
-                'Das Anmeldeprotokoll enth√§lt keine direkte Clientadresse oder keinen Akteur.');
-        }
+äHîì”H\›ÿ€€ù[ù	 KOôô]⁄€€[[ä
+HOOHBà	âà
+[ù
+H	ãOú]Y\ûJ	‘—SP’”’Sï
 
-        $reviewLogin = $loginOptions;
-        $reviewLogin['http']['header'] = "Cookie: PHPSESSID=reviewlogin\r\nContent-Type: application/x-www-form-urlencoded";
-        $reviewLogin['http']['content'] = http_build_query([
-            'csrf' => $reviewLoginToken, 'login_name' => 'runtime-reviewer', 'password' => 'runtime-reviewer-password-123',
-        ]);
-        file_get_contents($loginUrl, false, stream_context_create($reviewLogin));
-        $reviewHeaders = implode("\n", $http_response_header ?? []);
-        expect(str_contains($reviewHeaders, '303') && stripos($reviewHeaders, 'Location: admin-review.php') !== false
-            && preg_match('/Set-Cookie:\s*PHPSESSID=([^;]+)/i', $reviewHeaders, $reviewCookie) === 1,
-            'Die Pr√ºfanmeldung oder Weiterleitung ist fehlgeschlagen.');
-        $reviewOptions = ['http' => [
-            'ignore_errors' => true, 'follow_location' => 0, 'timeout' => 5,
-            'header' => 'Cookie: PHPSESSID=' . $reviewCookie[1],
-        ]];
-        $reviewUrl = 'http://127.0.0.1:' . $port . '/';
-        $reviewPage = file_get_contents($reviewUrl . 'admin-review.php?suche=testseite',
-            false, stream_context_create($reviewOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($reviewPage)
-            && str_contains($reviewPage, 'testseite') && str_contains($reviewPage, 'preview.php?inhalt=')
-            && !str_contains($reviewPage, 'admin-media.php') && !str_contains($reviewPage, 'admin.php'),
-            'Die Pr√ºf√ºbersicht oder ihre eingeschr√§nkte Navigation ist fehlerhaft.');
-        $reviewPreview = file_get_contents($reviewUrl . 'preview.php?inhalt=' . $versions[0]['content_id']
-            . '&fassung=' . $versions[0]['version_id'], false, stream_context_create($reviewOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($reviewPreview)
-            && str_contains($reviewPreview, 'admin-review.php') && !str_contains($reviewPreview, 'admin-media.php'),
-            'Die Pr√ºfvorschau ist nicht erreichbar oder verweist auf private Medien.');
-        $reviewApi = $reviewUrl . 'api-admin.php';
-        $reviewTokenBody = file_get_contents($reviewApi, false, stream_context_create($reviewOptions));
-        $reviewToken = json_decode((string) $reviewTokenBody, true, 16, JSON_THROW_ON_ERROR)['data']['csrf_token'] ?? null;
-        expect(is_string($reviewToken), 'Der Pr√ºfzugang hat kein Sitzungstoken.');
-        file_get_contents($reviewApi . '?resource=contents', false, stream_context_create($reviewOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200'), 'Die lesende Inhalts-API ist gesperrt.');
-        foreach (['tasks', 'evidence', 'relations'] as $resource) {
-            file_get_contents($reviewApi . '?resource=' . $resource . '&content_id=' . $versions[0]['content_id'],
-                false, stream_context_create($reviewOptions));
-            expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-                'Vertrauliche API-Ressource f√ºr Pr√ºfzugang erreichbar: ' . $resource);
-        }
-        $reviewPost = $reviewOptions;
-        $reviewPost['http']['method'] = 'POST';
-        $reviewPost['http']['header'] .= "\r\nContent-Type: application/json\r\nX-CSRF-Token: " . $reviewToken;
-        $reviewPost['http']['content'] = '{"action":"create","title":"Unerlaubt","slug":"unerlaubt","summary":"","body":""}';
-        file_get_contents($reviewApi, false, stream_context_create($reviewPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'), 'Der Pr√ºfzugang konnte die API ver√§ndern.');
-        file_get_contents($reviewUrl . 'preview-unsaved.php', false, stream_context_create($reviewPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Der Pr√ºfzugang konnte die Vorschau ungespeicherter Eingaben verwenden.');
-        foreach (glob($projectRoot . DIRECTORY_SEPARATOR . 'public' . DIRECTORY_SEPARATOR . 'admin*.php') as $adminFile) {
-            $name = basename($adminFile);
-            if (in_array($name, ['admin-assets.php', 'admin-review.php'], true)) {
-                continue;
-            }
-            file_get_contents($reviewUrl . $name, false, stream_context_create($reviewOptions));
-            expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-                'Administrationsseite f√ºr Pr√ºfzugang erreichbar: ' . $name);
-            file_get_contents($reviewUrl . $name, false, stream_context_create($reviewPost));
-            $status = ($http_response_header ?? [])[0] ?? '';
-            expect(str_contains($status, '403') || str_contains($status, '405'),
-                'Administrationsseite akzeptierte einen schreibenden Pr√ºfzugang: ' . $name);
-        }
-        $reviewId = $cms->query("SELECT user_id FROM cms_users WHERE login_name = 'runtime-reviewer'")->fetchColumn();
-        $changeRole = $cms->prepare("UPDATE cms_user_roles SET role_key = ? WHERE user_id = ?");
-        $changeRole->execute(['editor', $reviewId]);
-        file_get_contents($reviewUrl . 'admin.php', false, stream_context_create($reviewOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200'), 'Eine Bef√∂rderung wirkte nicht sofort.');
-        $changeRole->execute(['reviewer', $reviewId]);
-        file_get_contents($reviewUrl . 'admin.php', false, stream_context_create($reviewOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'), 'Eine Herabstufung wirkte nicht sofort.');
-        $adminApiUrl = 'http://127.0.0.1:' . $port . '/api-admin.php';
-        $adminApiOptions = ['http' => ['ignore_errors' => true, 'follow_location' => 0, 'timeout' => 5]];
-        file_get_contents($adminApiUrl, false, stream_context_create($adminApiOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '401'),
-            'Die Schreib-API war unangemeldet zug√§nglich.');
-        $adminApiOptions['http']['header'] = 'Cookie: PHPSESSID=historytestadmin';
-        $adminApiBody = file_get_contents($adminApiUrl, false, stream_context_create($adminApiOptions));
-        $adminApiToken = json_decode((string) $adminApiBody, true, 16, JSON_THROW_ON_ERROR)['data']['csrf_token'] ?? null;
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($adminApiToken),
-            'Die Schreib-API stellte keinen Sitzungsschutz bereit.');
-        $updateUrl = 'http://127.0.0.1:' . $port . '/admin-content-update.php';
-        file_get_contents($updateUrl, false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Inhaltsupdates waren ohne Anmeldung erreichbar.');
-        $updateOptions = $publicOptions;
-        $updateOptions['http']['header'] = 'Cookie: PHPSESSID=historytesteditor';
-        file_get_contents($updateUrl, false, stream_context_create($updateOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Ein Redaktionskonto konnte Inhaltsupdates ausf√ºhren.');
-        $updateOptions['http']['header'] = 'Cookie: PHPSESSID=historytestadmin';
-        $updatePage = file_get_contents($updateUrl, false, stream_context_create($updateOptions));
-        expect(is_string($updatePage) && str_contains($updatePage, 'JSON-Inhaltspaket'),
-            'Die Vorbereitung eines Inhaltspakets fehlt im Backend.');
-        $backupUrl = 'http://127.0.0.1:' . $port . '/admin-backup.php';
-        file_get_contents($backupUrl, false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Die Sicherungsanleitung war ohne Anmeldung erreichbar.');
-        $backupOptions = $publicOptions;
-        $backupOptions['http']['header'] = 'Cookie: PHPSESSID=historytesteditor';
-        file_get_contents($backupUrl, false, stream_context_create($backupOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Ein Redaktionskonto konnte die administrative Sicherungsanleitung aufrufen.');
-        $backupOptions['http']['header'] = 'Cookie: PHPSESSID=historytestadmin';
-        $backupPage = file_get_contents($backupUrl, false, stream_context_create($backupOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($backupPage)
-            && str_contains($backupPage, 'href="admin-backup.php"')
-            && str_contains($backupPage, 'externes, verschl√ºsseltes Ziel')
-            && str_contains($backupPage, 'verify-instance-backup.php')
-            && str_contains($backupPage, 'check-restored-instance.php')
-            && str_contains($backupPage, 'pr√ºft weder Verschl√ºsselung noch Wiederherstellbarkeit')
-            && str_contains($backupPage, 'Die Aktivierung erfolgt ausschlie√ülich offline'),
-            'Die Sicherungsanleitung ist im Backend nicht sichtbar oder beschreibt ihren Umfang falsch.');
-        $backupOptions['http']['method'] = 'POST';
-        file_get_contents($backupUrl, false, stream_context_create($backupOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '405'),
-            'Die Sicherungsanleitung akzeptierte eine schreibende Anfrage.');
-        $calculatorAdminUrl = 'http://127.0.0.1:' . $port . '/admin-calculators.php';
-        $calculatorUrl = 'http://127.0.0.1:' . $port . '/calculator.php';
-        file_get_contents($calculatorUrl, false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '404'),
-            'Die √∂ffentliche Rechnerausgabe war ohne Aktivierung erreichbar.');
-        file_get_contents($calculatorAdminUrl, false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Die Rechnerverwaltung war ohne Anmeldung erreichbar.');
-        $calculatorEditorOptions = $publicOptions;
-        $calculatorEditorOptions['http']['header'] = 'Cookie: PHPSESSID=historytesteditor';
-        file_get_contents($calculatorAdminUrl, false, stream_context_create($calculatorEditorOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Die Rechnerverwaltung war f√ºr Redaktionskonten zug√§nglich.');
-        $calculatorOptions = $publicOptions;
-        $calculatorOptions['http']['header'] = 'Cookie: PHPSESSID=historytestadmin';
-        $calculatorDashboard = file_get_contents('http://127.0.0.1:' . $port . '/admin-dashboard.php',
-            false, stream_context_create($calculatorOptions));
-        $calculatorEditorDashboard = file_get_contents('http://127.0.0.1:' . $port . '/admin-dashboard.php',
-            false, stream_context_create($calculatorEditorOptions));
-        expect(is_string($calculatorDashboard) && str_contains($calculatorDashboard, 'href="admin-calculators.php"')
-            && is_string($calculatorEditorDashboard) && !str_contains($calculatorEditorDashboard, 'href="admin-calculators.php"'),
-            'Der Rechnerbereich ist im Dashboard nicht rollenabh√§ngig sichtbar.');
-        // Verify diagnostics are admin-only and never downgrade or overwrite a newer workflow DB.
-        $workflowFile = $root . '/private/state/editorial-workflow.sqlite';
-        $workflowTestDb = new PDO('sqlite:' . $workflowFile);
-        $workflowVersion = (int) $workflowTestDb->query('PRAGMA user_version')->fetchColumn();
-        expect($workflowVersion === 4, 'Test-Workflow wurde nicht regul√§r initialisiert.');
-        $workflowTestDb->exec('PRAGMA user_version = 7');
-        $workflowTestDb = null;
-        $workflowHash = hash_file('sha256', $workflowFile);
-        try {
-            $diagnoseAdmin = file_get_contents('http://127.0.0.1:' . $port . '/admin-dashboard.php',
-                false, stream_context_create($calculatorOptions));
-            $diagnoseEditor = file_get_contents('http://127.0.0.1:' . $port . '/admin-dashboard.php',
-                false, stream_context_create($calculatorEditorOptions));
-            expect(is_string($diagnoseAdmin) && str_contains($diagnoseAdmin, 'Workflow-Diagnose (Administration)')
-                && str_contains($diagnoseAdmin, '<code>schema-version</code>')
-                && str_contains($diagnoseAdmin, 'Core erwartet:</strong> 4')
-                && str_contains($diagnoseAdmin, 'Datenbankschema:</strong> 7')
-                && str_contains($diagnoseAdmin, 'Derzeit nicht verf√ºgbar')
-                && !str_contains($diagnoseAdmin, $workflowFile)
-                && is_string($diagnoseEditor) && !str_contains($diagnoseEditor, 'Workflow-Diagnose (Administration)')
-                && str_contains($diagnoseEditor, 'Derzeit nicht verf√ºgbar')
-                && hash_file('sha256', $workflowFile) === $workflowHash,
-                'Workflow-Diagnose offenbart Pfade, Rechte oder √§ndert eine neuere Datenbank.');
-        } finally {
-            $workflowTestDb = new PDO('sqlite:' . $workflowFile);
-            $workflowTestDb->exec('PRAGMA user_version = ' . $workflowVersion);
-            $workflowTestDb = null;
-        }
+äHîì”H€€ù[ù›ò\⁄Ÿãò€€ù[ù›ò\⁄	 KOôô]⁄€€[[ä
+HOOHà	—][òò[öÔô\ô‹ôZYô[ôHò[úÿZ›[€à›\ôHöX⁄õ€›0ÈôY»ù\∞Ô⁄ŸŸ\õ€â N¬àûH¬à‹]]X⁄›]Q]Xò\ŸJ	ãò€€ù[ùŸé»—SP’HäN¬àõ›»ô]»ù[ù[YQ^Ÿ\[€ä	—úôZHÈò\ô\à][òò[öÿ[X\»›\ôHöX⁄XôŸ]⁄Y\Ÿ[ãâ N¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€à	^X›Y
+H¬àÀ»€õHHôYHö^Y[X\Ÿ\»\ôH›\‹ùYÇàBüBÇôù[ò›[€àô\öYûR\›‹ûR
+›ö[ô»	õ€››ö[ô»	õ⁄ôX›õ€›
+Nàõ⁄Yû¬à	Ÿ\‹⁄[€ú»H	õ€›àTëP’‘ñW‘—TTêU‘àà	‹Ÿ\‹⁄[€ú…Œ¬àZŸ\ä	Ÿ\‹⁄[€úÀÃùYJN¬à	€\»Hô]» 	‹‹[]Nâ»à	õ€›àTëP’‘ñW‘—TTêU‘àà	‹ö]ò]I»àTëP’‘ñW‘—TTêU‘àà	‹›]I¬ààTëP’‘ñW‘—TTêU‘àà	ÿ€\Àú‹[]I N¬à	\Ÿ\àH	€\ÀOú]Y\ûJî—SP’\Ÿ\ó⁄Y\‹›€‹ô⁄\⁄îì”H€\◊›\Ÿ\ú»“TëHŸ⁄[ó€ò[YHH	‹ù[ù[YKXYZ[â»äKOôô]⁄
+ŒéëëU“–T‘”– N¬à^X›
+\◊ÿ\úò^J	\Ÿ\äK	–YZ[à∞ÔàU\›ôZâ N¬àŸ\‹⁄[€ó‹ÿ]ôW‹]
+	Ÿ\‹⁄[€ú N¬à[öW‹Ÿ]
+	‹Ÿ\‹⁄[€ãù\ŸW‹›öX›€[ŸIÀ	Ã	 N¬àŸ\‹⁄[€ó⁄Y
+	⁄\›‹û]\›YZ[â N¬àŸ\‹⁄[€ó‹›\ù
 
-        $mediaAdminPage = file_get_contents('http://127.0.0.1:' . $port . '/admin-media.php',
-            false, stream_context_create($calculatorOptions));
-        $mediaEditorPage = file_get_contents('http://127.0.0.1:' . $port . '/admin-media.php',
-            false, stream_context_create($calculatorEditorOptions));
-        expect(is_string($mediaAdminPage) && str_contains($mediaAdminPage, 'Bildverweise aus Alttexten zuordnen')
-            && is_string($mediaEditorPage) && !str_contains($mediaEditorPage, 'Bildverweise aus Alttexten zuordnen'),
-            'Der Hinweis zum Legacy-Medienabgleich ist nicht rollenabh√§ngig sichtbar.');
-        $calculatorAdmin = file_get_contents($calculatorAdminUrl, false, stream_context_create($calculatorOptions));
-        expect(is_string($calculatorAdmin) && str_contains($calculatorAdmin, 'href="admin-calculators.php"')
-            && preg_match('/name="revision" value="([a-f0-9]{64})"/', $calculatorAdmin, $calculatorRevision) === 1,
-            'Die Rechnerverwaltung ist im Backend nicht sichtbar.');
-        $calculatorDefinition = [
-            'kind' => 'calculator', 'status' => 'draft', 'id' => 'area', 'title' => 'Fl√§che',
-            'inputs' => [
-                ['key' => 'width', 'label' => 'Breite', 'unit' => 'm', 'type' => 'number', 'required' => true],
-                ['key' => 'height', 'label' => 'H√∂he', 'unit' => 'm', 'type' => 'number', 'required' => true],
-            ],
-            'formula' => 'width * height', 'unit' => 'm2', 'hints' => [],
-        ];
-        $calculatorPost = $calculatorOptions;
-        $calculatorPost['http']['method'] = 'POST';
-        $calculatorPost['http']['header'] .= "\r\nContent-Type: application/x-www-form-urlencoded";
-        $calculatorData = ['csrf' => $adminApiToken, 'revision' => $calculatorRevision[1],
-            'original_id' => '', 'definition' => json_encode($calculatorDefinition, JSON_THROW_ON_ERROR),
-            'example' => '{"width":2.5,"height":4}', 'action' => 'preview'];
-        $calculatorPost['http']['content'] = http_build_query($calculatorData);
-        $calculatedPreview = file_get_contents($calculatorAdminUrl, false, stream_context_create($calculatorPost));
-        $calculatorConfigPath = $root . DIRECTORY_SEPARATOR . 'content-data' . DIRECTORY_SEPARATOR . 'site-config'
-            . DIRECTORY_SEPARATOR . 'calculators.json';
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($calculatedPreview)
-            && str_contains($calculatedPreview, 'Ergebnis: <output>10 m2</output>')
-            && !file_exists($calculatorConfigPath),
-            'Die Rechner-Vorschau ist falsch oder hat Daten gespeichert.');
-        $calculatorPost['http']['content'] = http_build_query(array_replace($calculatorData, ['action' => 'save', 'csrf' => 'invalid']));
-        file_get_contents($calculatorAdminUrl, false, stream_context_create($calculatorPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403') && !file_exists($calculatorConfigPath),
-            'Die Rechnerverwaltung akzeptierte ein falsches CSRF-Token.');
-        $calculatorPost['http']['content'] = http_build_query(array_replace($calculatorData, ['action' => 'save']));
-        file_get_contents($calculatorAdminUrl, false, stream_context_create($calculatorPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303') && is_file($calculatorConfigPath),
-            'Der Rechnerentwurf wurde nicht gespeichert.');
-        $calculatorAdmin = file_get_contents($calculatorAdminUrl . '?id=area', false, stream_context_create($calculatorOptions));
-        expect(is_string($calculatorAdmin) && str_contains($calculatorAdmin, 'area')
-            && preg_match('/name="revision" value="([a-f0-9]{64})"/', $calculatorAdmin, $currentCalculatorRevision) === 1,
-            'Der gespeicherte Rechner ist im Backend nicht auffindbar.');
-        $calculatorPost['http']['content'] = http_build_query(array_replace($calculatorData, ['action' => 'save']));
-        file_get_contents($calculatorAdminUrl, false, stream_context_create($calculatorPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
-            'Eine veraltete Rechnerrevision wurde akzeptiert.');
-        $calculatorDefinition['status'] = 'published';
-        $calculatorData = array_replace($calculatorData, ['action' => 'save', 'original_id' => 'area',
-            'revision' => $currentCalculatorRevision[1],
-            'definition' => json_encode($calculatorDefinition, JSON_THROW_ON_ERROR)]);
-        $calculatorPost['http']['content'] = http_build_query($calculatorData);
-        file_get_contents($calculatorAdminUrl, false, stream_context_create($calculatorPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
-            'Ein Rechner wurde ohne ausdr√ºckliche Best√§tigung ver√∂ffentlicht.');
-        $calculatorPost['http']['content'] = http_build_query($calculatorData + ['confirm' => '1']);
-        file_get_contents($calculatorAdminUrl, false, stream_context_create($calculatorPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Der Rechner konnte nicht ausdr√ºcklich ver√∂ffentlicht werden.');
-        $calculatorAdmin = file_get_contents($calculatorAdminUrl, false, stream_context_create($calculatorOptions));
-        expect(is_string($calculatorAdmin)
-            && preg_match('/name="revision" value="([a-f0-9]{64})"/', $calculatorAdmin, $publishedCalculatorRevision) === 1,
-            'Die Rechnerrevision nach der Ver√∂ffentlichung fehlt.');
-        $calculatorPost['http']['content'] = http_build_query(['csrf' => $adminApiToken,
-            'action' => 'availability', 'revision' => $publishedCalculatorRevision[1], 'enabled' => '1']);
-        file_get_contents($calculatorAdminUrl, false, stream_context_create($calculatorPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
-            'Die √∂ffentliche Rechnerausgabe wurde ohne Best√§tigung aktiviert.');
-        $calculatorPost['http']['content'] = http_build_query(['csrf' => $adminApiToken,
-            'action' => 'availability', 'revision' => $publishedCalculatorRevision[1], 'enabled' => '1', 'confirm' => '1']);
-        file_get_contents($calculatorAdminUrl, false, stream_context_create($calculatorPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Die √∂ffentliche Rechnerausgabe konnte nicht aktiviert werden.');
-        $calculatorIndex = file_get_contents('http://127.0.0.1:' . $port . '/index.php', false, stream_context_create($publicOptions));
-        $calculatorPublic = file_get_contents($calculatorUrl, false, stream_context_create($publicOptions));
-        expect(is_string($calculatorIndex) && str_contains($calculatorIndex, 'href="calculator.php"')
-            && is_string($calculatorPublic) && str_contains($calculatorPublic, 'calculator.php?id=area'),
-            'Der ver√∂ffentlichte Rechner ist √∂ffentlich nicht auffindbar.');
-        $calculateOptions = $publicOptions;
-        $calculateOptions['http']['method'] = 'POST';
-        $calculateOptions['http']['header'] = 'Content-Type: application/x-www-form-urlencoded';
-        $calculateOptions['http']['content'] = http_build_query(['input' => ['width' => '2.5', 'height' => '4']]);
-        $calculated = file_get_contents($calculatorUrl . '?id=area', false, stream_context_create($calculateOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($calculated)
-            && str_contains($calculated, 'Ergebnis: <output>10 m2</output>'),
-            'Der √∂ffentliche Rechner liefert ein falsches Ergebnis.');
-        $calculateOptions['http']['content'] = http_build_query(['input' => ['width' => 'ung√ºltig', 'height' => '4']]);
-        file_get_contents($calculatorUrl . '?id=area', false, stream_context_create($calculateOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '422'),
-            'Der √∂ffentliche Rechner akzeptierte ung√ºltige Zahlen.');
-        $calculatorAdmin = file_get_contents($calculatorAdminUrl, false, stream_context_create($calculatorOptions));
-        expect(is_string($calculatorAdmin)
-            && preg_match('/name="revision" value="([a-f0-9]{64})"/', $calculatorAdmin, $tableRevision) === 1,
-            'Die Rechnerrevision nach der Aktivierung fehlt.');
-        $tableDefinition = ['kind' => 'table', 'status' => 'draft', 'id' => 'values', 'title' => 'Tabelle',
-            'columns' => [['key' => 'name', 'label' => 'Name', 'type' => 'text']],
-            'rows' => [['name' => '<script>alert(1)</script>']]];
-        $tableData = ['csrf' => $adminApiToken, 'revision' => $tableRevision[1], 'original_id' => '',
-            'action' => 'preview', 'definition' => json_encode($tableDefinition, JSON_THROW_ON_ERROR), 'example' => '{}'];
-        $calculatorPost['http']['content'] = http_build_query($tableData);
-        $tablePreview = file_get_contents($calculatorAdminUrl, false, stream_context_create($calculatorPost));
-        expect(is_string($tablePreview) && str_contains($tablePreview, '&lt;script&gt;alert(1)&lt;/script&gt;')
-            && !str_contains($tablePreview, '<script>alert(1)</script>'),
-            'Die Tabellenvorschau maskierte Zellinhalte nicht sicher.');
-        $calculatorPost['http']['content'] = http_build_query(array_replace($tableData, ['action' => 'save']));
-        file_get_contents($calculatorAdminUrl, false, stream_context_create($calculatorPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Der Tabellenentwurf konnte nicht gespeichert werden.');
-        file_get_contents($calculatorUrl . '?id=values', false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '404'),
-            'Ein Tabellenentwurf war √∂ffentlich erreichbar.');
-        $calculatorAdmin = file_get_contents($calculatorAdminUrl . '?id=values', false, stream_context_create($calculatorOptions));
-        expect(is_string($calculatorAdmin)
-            && preg_match('/name="revision" value="([a-f0-9]{64})"/', $calculatorAdmin, $draftTableRevision) === 1,
-            'Die gespeicherte Tabelle fehlt in der Verwaltung.');
-        $tableDefinition['status'] = 'published';
-        $calculatorPost['http']['content'] = http_build_query(array_replace($tableData, [
-            'action' => 'save', 'original_id' => 'values', 'revision' => $draftTableRevision[1],
-            'definition' => json_encode($tableDefinition, JSON_THROW_ON_ERROR), 'confirm' => '1',
-        ]));
-        file_get_contents($calculatorAdminUrl, false, stream_context_create($calculatorPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Die Tabelle konnte nicht ausdr√ºcklich ver√∂ffentlicht werden.');
-        $tablePublic = file_get_contents($calculatorUrl . '?id=values', false, stream_context_create($publicOptions));
-        expect(is_string($tablePublic) && str_contains($tablePublic, '&lt;script&gt;alert(1)&lt;/script&gt;')
-            && !str_contains($tablePublic, '<script>alert(1)</script>'),
-            'Die √∂ffentliche Tabelle fehlt oder gibt ungepr√ºftes HTML aus.');
-        $calculatorAdmin = file_get_contents($calculatorAdminUrl, false, stream_context_create($calculatorOptions));
-        expect(is_string($calculatorAdmin)
-            && preg_match('/name="revision" value="([a-f0-9]{64})"/', $calculatorAdmin, $activeCalculatorRevision) === 1,
-            'Die aktuelle Rechnerrevision fehlt.');
-        $invalidTableDefinition = $tableDefinition + ['unexpected' => 'ignored?'];
-        $calculatorPost['http']['content'] = http_build_query(array_replace($tableData, [
-            'action' => 'save', 'original_id' => 'values', 'revision' => $activeCalculatorRevision[1],
-            'definition' => json_encode($invalidTableDefinition, JSON_THROW_ON_ERROR), 'confirm' => '1',
-        ]));
-        file_get_contents($calculatorAdminUrl, false, stream_context_create($calculatorPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
-            'Unbekannte Felder in einer Rechnerdefinition wurden akzeptiert.');
-        $tableDefinition['status'] = 'withdrawn';
-        $calculatorPost['http']['content'] = http_build_query(array_replace($tableData, [
-            'action' => 'save', 'original_id' => 'values', 'revision' => $activeCalculatorRevision[1],
-            'definition' => json_encode($tableDefinition, JSON_THROW_ON_ERROR),
-        ]));
-        file_get_contents($calculatorAdminUrl, false, stream_context_create($calculatorPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Die Tabelle konnte nicht zur√ºckgezogen werden.');
-        file_get_contents($calculatorUrl . '?id=values', false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '404'),
-            'Eine zur√ºckgezogene Tabelle war √∂ffentlich erreichbar.');
-        $calculatorAdmin = file_get_contents($calculatorAdminUrl . '?id=values', false, stream_context_create($calculatorOptions));
-        expect(is_string($calculatorAdmin)
-            && preg_match('/name="revision" value="([a-f0-9]{64})"/', $calculatorAdmin, $withdrawnTableRevision) === 1,
-            'Die zur√ºckgezogene Tabelle fehlt in der Verwaltung.');
-        $deleteTableData = ['csrf' => $adminApiToken, 'action' => 'delete',
-            'revision' => $withdrawnTableRevision[1], 'original_id' => 'values'];
-        $calculatorPost['http']['content'] = http_build_query($deleteTableData);
-        file_get_contents($calculatorAdminUrl, false, stream_context_create($calculatorPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
-            'Eine Tabelle wurde ohne ausdr√ºckliche Best√§tigung gel√∂scht.');
-        $calculatorPost['http']['content'] = http_build_query($deleteTableData + ['confirm' => '1']);
-        file_get_contents($calculatorAdminUrl, false, stream_context_create($calculatorPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Die Tabelle konnte nicht best√§tigt gel√∂scht werden.');
-        file_get_contents($calculatorAdminUrl . '?id=values', false, stream_context_create($calculatorOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '404'),
-            'Die gel√∂schte Tabelle war in der Verwaltung weiter vorhanden.');
-        $calculatorAdmin = file_get_contents($calculatorAdminUrl, false, stream_context_create($calculatorOptions));
-        expect(is_string($calculatorAdmin)
-            && preg_match('/name="revision" value="([a-f0-9]{64})"/', $calculatorAdmin, $activeCalculatorRevision) === 1,
-            'Die Rechnerrevision nach der L√∂schung fehlt.');
-        $cms->exec("CREATE TRIGGER test_calculator_audit_failure BEFORE INSERT ON cms_audit_events "
-            . "WHEN NEW.action = 'calculators.changed' BEGIN SELECT RAISE(ABORT, 'fixture failure'); END");
-        try {
-            $calculatorPost['http']['content'] = http_build_query(['csrf' => $adminApiToken,
-                'action' => 'availability', 'revision' => $activeCalculatorRevision[1], 'enabled' => '0']);
-            file_get_contents($calculatorAdminUrl, false, stream_context_create($calculatorPost));
-            $auditFailureHeader = implode("\n", $http_response_header ?? []);
-        } finally {
-            $cms->exec('DROP TRIGGER test_calculator_audit_failure');
-        }
-        file_get_contents($calculatorUrl, false, stream_context_create($publicOptions));
-        expect(str_contains($auditFailureHeader, 'saved=audit-fehler')
-            && str_contains(($http_response_header ?? [])[0] ?? '', '404'),
-            'Ein Auditfehler nach erfolgreichem Deaktivieren wurde nicht eindeutig gemeldet.');
-        $updateEntry = static fn(string $slug): array => [
-            'slug' => $slug, 'title' => 'Paket <' . $slug . '>', 'excerpt' => '',
-            'body' => "# Neuer Text\n\nInhalt", 'type' => 'post', 'body_format' => 'structured',
-        ];
-        $updatePackage = json_encode(['format' => 'hybrid-cms-content-update-v1', 'entries' => [
-            $updateEntry('testseite'), $updateEntry('paket-neu'), $updateEntry('spaeter-belegt'),
-            $updateEntry('alte-query-adresse'),
-        ]], JSON_THROW_ON_ERROR);
-        $boundary = 'runtime-content-update-boundary';
-        $multipart = "--$boundary\r\nContent-Disposition: form-data; name=\"csrf\"\r\n\r\n$adminApiToken\r\n"
-            . "--$boundary\r\nContent-Disposition: form-data; name=\"action\"\r\n\r\nprepare\r\n"
-            . "--$boundary\r\nContent-Disposition: form-data; name=\"package\"; filename=\"package.json\"\r\n"
-            . "Content-Type: application/json\r\n\r\n$updatePackage\r\n--$boundary--\r\n";
-        $updateOptions['http']['method'] = 'POST';
-        $updateOptions['http']['header'] .= "\r\nContent-Type: multipart/form-data; boundary=$boundary";
-        $updateOptions['http']['content'] = $multipart;
-        $updatePreview = file_get_contents($updateUrl, false, stream_context_create($updateOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($updatePreview)
-            && str_contains($updatePreview, 'Paket &lt;paket-neu&gt;')
-            && str_contains($updatePreview, 'bereits belegt ‚Äì wird √ºbersprungen')
-            && preg_match('/name="generation" value="([a-f0-9]{32})"/', $updatePreview, $updateGeneration) === 1,
-            'Das Paket wurde nicht gesch√ºtzt und sicher zur Pr√ºfung angezeigt.');
-        $content->prepare(
-            'INSERT INTO content_redirects (site_id, redirect_id, legacy_namespace, legacy_source_id, '
-            . 'old_path, new_path, source, created_at, resolution_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-        )->execute(['runtime-test', str_repeat('b', 32), 'test-update', 'test-update',
-            '/SPAETER-BELEGT/', '/testseite', 'test', gmdate('Y-m-d\TH:i:s\Z'), 'unresolved']);
-        $content->prepare(
-            'INSERT INTO content_redirects (site_id, redirect_id, legacy_namespace, legacy_source_id, '
-            . 'old_path, new_path, source, created_at, resolution_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-        )->execute(['runtime-test', str_repeat('c', 32), 'test-update', 'test-update-query',
-            '/?seite=alte-query-adresse', '/testseite', 'test', gmdate('Y-m-d\TH:i:s\Z'), 'unresolved']);
-        $applyOptions = $publicOptions;
-        $applyOptions['http']['method'] = 'POST';
-        $applyOptions['http']['header'] = "Cookie: PHPSESSID=historytestadmin\r\nContent-Type: application/x-www-form-urlencoded";
-        $applyData = ['csrf' => $adminApiToken, 'action' => 'apply', 'generation' => $updateGeneration[1],
-            'package' => base64_encode($updatePackage), 'confirm' => '1'];
-        $applyOptions['http']['content'] = http_build_query(array_replace($applyData, ['package' => base64_encode('{}')]));
-        file_get_contents($updateUrl, false, stream_context_create($applyOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
-            'Ein ver√§ndertes Paket konnte nach der Vorschau √ºbernommen werden.');
-        $applyOptions['http']['content'] = http_build_query($applyData);
-        $updateResult = file_get_contents($updateUrl, false, stream_context_create($applyOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($updateResult)
-            && str_contains($updateResult, '1 Entw√ºrfe angelegt; 3 belegte Adressen √ºbersprungen')
-            && str_contains($updateResult, 'Letzter gespeicherter √úbernahmebericht')
-            && str_contains($updateResult, hash('sha256', $updatePackage)),
-            'Die Inhalts√ºbernahme hat freie oder zwischenzeitlich belegte Adressen falsch behandelt.');
-        $reportPage = file_get_contents($updateUrl, false, stream_context_create($shellOptions));
-        expect(is_string($reportPage) && str_contains($reportPage, hash('sha256', $updatePackage))
-            && str_contains($reportPage, 'Angelegt: paket-neu')
-            && str_contains($reportPage, '√úbersprungen: spaeter-belegt')
-            && str_contains($reportPage, '√úbersprungen: alte-query-adresse'),
-            'Der √úbernahmebericht war nach einem erneuten Aufruf nicht vollst√§ndig sichtbar.');
-        $imported = $content->query("SELECT lifecycle, body_format FROM content_versions WHERE slug = 'paket-neu'")
-            ->fetch(PDO::FETCH_ASSOC);
-        expect(is_array($imported) && $imported['lifecycle'] === 'draft' && $imported['body_format'] === 'structured',
-            'Ein Inhaltspaket wurde nicht als strukturierter Entwurf √ºbernommen.');
-        file_get_contents($updateUrl, false, stream_context_create($applyOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
-            'Die bereits verwendete Pr√ºfversion konnte erneut √ºbernommen werden.');
-        $updateConfigDirectory = $root . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR . 'config';
-        if (!is_dir($updateConfigDirectory)) {
-            mkdir($updateConfigDirectory, 0700, true);
-        }
-        file_put_contents($updateConfigDirectory . DIRECTORY_SEPARATOR . 'content-update-source.json', json_encode([
-            'repository' => 'example/content', 'commit' => str_repeat('a', 40),
-            'path' => 'content.json', 'sha256' => hash('sha256', $updatePackage),
-        ], JSON_THROW_ON_ERROR));
-        $githubPage = file_get_contents($updateUrl, false, stream_context_create($shellOptions));
-        expect(is_string($githubPage) && str_contains($githubPage, 'GitHub-Paket abrufen und pr√ºfen')
-            && str_contains($githubPage, 'example/content'),
-            'Die konfigurierte GitHub-Quelle ist im Backend nicht sichtbar.');
-        $applyOptions['http']['content'] = http_build_query([
-            'csrf' => $adminApiToken, 'action' => 'prepare-github', 'expected_source' => str_repeat('0', 64),
-        ]);
-        file_get_contents($updateUrl, false, stream_context_create($applyOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
-            'Eine ge√§nderte GitHub-Quelle wurde ohne erneute Best√§tigung akzeptiert.');
-        $siteCheckUrl = 'http://127.0.0.1:' . $port . '/admin-site-check.php';
-        file_get_contents($siteCheckUrl, false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Die Website-Pr√ºfung war ohne Anmeldung erreichbar.');
-        $siteCheckOptions = $publicOptions;
-        $siteCheckOptions['http']['header'] = 'Cookie: PHPSESSID=historytesteditor';
-        file_get_contents($siteCheckUrl, false, stream_context_create($siteCheckOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Ein Redaktionskonto konnte die Website-Pr√ºfung aufrufen.');
-        $siteCheckOptions['http']['header'] = 'Cookie: PHPSESSID=historytestadmin';
-        $siteCheckBody = file_get_contents($siteCheckUrl, false, stream_context_create($siteCheckOptions));
-        expect(is_string($siteCheckBody) && str_contains($siteCheckBody, 'Keine Websites konfiguriert'),
-            'Die Website-Pr√ºfung zeigt die fehlende Konfiguration nicht an.');
-        $privateConfig = $root . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR . 'config';
-        if (!is_dir($privateConfig)) {
-            mkdir($privateConfig, 0700, true);
-        }
-        file_put_contents($privateConfig . DIRECTORY_SEPARATOR . 'sites.json', json_encode([
-            'version' => 1,
-            'sites' => [[
-                'id' => 'example', 'base_url' => 'https://example.test/',
-                'canonical_host' => 'example.test', 'expected_title' => 'Start',
-                'detail_pages' => [['path' => 'detail', 'expected_title' => 'Detail']],
-                'portfolio' => ['name' => 'Testseite', 'brand' => 'Testmarke',
-                    'market' => 'DE', 'locale' => 'de-DE', 'theme' => 'Standard'],
-            ]],
-        ], JSON_THROW_ON_ERROR));
-        $statusUrl = 'http://127.0.0.1:' . $port . '/theme-status.php';
-        file_get_contents($statusUrl, false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '404'),
-            'Die Theme-Statusschnittstelle ist ohne Freigabe erreichbar.');
-        $peerToken = bin2hex(random_bytes(32));
-        file_put_contents($privateConfig . DIRECTORY_SEPARATOR . 'theme-status.json', json_encode([
-            'schema' => 1, 'tokens' => [$peerToken],
-        ], JSON_THROW_ON_ERROR));
-        $statusOptions = $publicOptions;
-        $statusOptions['http']['header'] = 'Authorization: Bearer ' . str_repeat('0', 64);
-        file_get_contents($statusUrl, false, stream_context_create($statusOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '404'),
-            'Die Theme-Statusschnittstelle akzeptiert ein falsches Token.');
-        $statusOptions['http']['header'] = 'Authorization: Bearer ' . $peerToken;
-        $statusBody = file_get_contents($statusUrl, false, stream_context_create($statusOptions));
-        $statusData = json_decode($statusBody, true, 8, JSON_THROW_ON_ERROR);
-        expect(($statusData['site_id'] ?? null) === 'runtime-test' && ($statusData['theme_id'] ?? null) === 'nordlicht'
-            && ($statusData['theme_version'] ?? null) === '1.0.0' && !str_contains($statusBody, $peerToken),
-            'Die gesch√ºtzte Theme-Statusschnittstelle lieferte falsche Daten.');
-        unlink($privateConfig . DIRECTORY_SEPARATOR . 'theme-status.json');
-        $siteCheckBody = file_get_contents($siteCheckUrl, false, stream_context_create($siteCheckOptions));
-        expect(is_string($siteCheckBody) && str_contains($siteCheckBody, 'https://example.test/')
-            && str_contains($siteCheckBody, 'Website jetzt pr√ºfen'),
-            'Ein konfiguriertes Pr√ºfziel ist im Backend nicht sichtbar.');
-        $portfolioUrl = 'http://127.0.0.1:' . $port . '/admin-site-portfolio.php';
-        file_get_contents($portfolioUrl, false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Das Website-Portfolio war ohne Anmeldung erreichbar.');
-        $portfolioOptions = $publicOptions;
-        $portfolioOptions['http']['header'] = 'Cookie: PHPSESSID=historytesteditor';
-        file_get_contents($portfolioUrl, false, stream_context_create($portfolioOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Ein Redaktionskonto konnte das Website-Portfolio lesen.');
-        $portfolioOptions['http']['header'] = 'Cookie: PHPSESSID=historytestadmin';
-        $portfolio = file_get_contents($portfolioUrl . '?q=Testmarke&market=DE',
-            false, stream_context_create($portfolioOptions));
-        expect(is_string($portfolio) && str_contains($portfolio, 'Testseite')
-            && str_contains($portfolio, 'https://example.test/admin.php')
-            && str_contains($portfolio, '1 von 1 Treffern'),
-            'Das Website-Portfolio zeigt oder filtert konfigurierte Sites falsch.');
-        $portfolio = file_get_contents($portfolioUrl . '?q=nicht-vorhanden',
-            false, stream_context_create($portfolioOptions));
-        expect(is_string($portfolio) && str_contains($portfolio, '0 von 1 Treffern')
-            && !str_contains($portfolio, 'https://example.test/admin.php'),
-            'Die Suche im Website-Portfolio filtert nicht.');
-        $siteCheckOptions['http']['method'] = 'POST';
-        $siteCheckOptions['http']['header'] .= "\r\nContent-Type: application/x-www-form-urlencoded";
-        $siteCheckOptions['http']['content'] = http_build_query(['csrf' => 'invalid', 'site' => 'example']);
-        file_get_contents($siteCheckUrl, false, stream_context_create($siteCheckOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Die Website-Pr√ºfung akzeptierte ein ung√ºltiges CSRF-Token.');
-        $siteCheckOptions['http']['content'] = http_build_query(['csrf' => $adminApiToken, 'site' => 'unknown']);
-        file_get_contents($siteCheckUrl, false, stream_context_create($siteCheckOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
-            'Die Website-Pr√ºfung akzeptierte ein nicht konfiguriertes Ziel.');
-        $taskSiteQuery = $content->prepare('SELECT site_id FROM content_items WHERE content_id = ?');
-        $taskSiteQuery->execute([$versions[0]['content_id']]);
-        $taskSite = $taskSiteQuery->fetchColumn();
-        $taskSiteQuery->closeCursor();
-        expect(is_string($taskSite), 'Die Website f√ºr den Aufgabentest fehlt.');
-        $editorialTaskId = bin2hex(random_bytes(16));
-        $content->prepare(
-            'INSERT INTO editorial_tasks (site_id, task_id, content_id, field_key, task_type, status, created_at) '
-            . 'VALUES (?, ?, ?, ?, ?, ?, ?)'
-        )->execute([$taskSite, $editorialTaskId, $versions[0]['content_id'], 'test-field',
-            'complete_field', 'pending', gmdate('Y-m-d\TH:i:s\Z')]);
-        $tasksUrl = 'http://127.0.0.1:' . $port . '/admin-tasks.php';
-        $tasksOptions = ['http' => ['ignore_errors' => true, 'follow_location' => 0, 'timeout' => 5]];
-        file_get_contents($tasksUrl, false, stream_context_create($tasksOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'), 'Redaktionsaufgaben waren anonym erreichbar.');
-        $tasksOptions['http']['header'] = 'Cookie: PHPSESSID=historytesteditor';
-        file_get_contents($tasksUrl, false, stream_context_create($tasksOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Nicht-Admins konnten die vertrauliche Aufgabenliste lesen.');
-        $tasksOptions['http']['header'] = 'Cookie: PHPSESSID=historytestadmin';
-        $tasksBody = file_get_contents($tasksUrl, false, stream_context_create($tasksOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($tasksBody)
-            && str_contains($tasksBody, $editorialTaskId) && str_contains($tasksBody, 'test-field'),
-            'Die offene Redaktionsaufgabe wurde nicht angezeigt.');
-        $tasksOptions['http']['method'] = 'POST';
-        $tasksOptions['http']['header'] .= "\r\nContent-Type: application/x-www-form-urlencoded";
-        $taskChange = ['csrf' => 'invalid', 'task_id' => $editorialTaskId, 'expected' => 'pending', 'status' => 'in_progress'];
-        $tasksOptions['http']['content'] = http_build_query($taskChange);
-        file_get_contents($tasksUrl, false, stream_context_create($tasksOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'), 'Eine Aufgaben√§nderung ohne CSRF-Schutz war m√∂glich.');
-        $taskChange['csrf'] = $adminApiToken;
-        $tasksOptions['http']['content'] = http_build_query($taskChange);
-        file_get_contents($tasksUrl, false, stream_context_create($tasksOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'), 'Die Aufgabe konnte nicht in Bearbeitung genommen werden.');
-        file_get_contents($tasksUrl, false, stream_context_create($tasksOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'), 'Eine veraltete Aufgaben√§nderung wurde akzeptiert.');
-        $tasksOptions['http']['content'] = http_build_query(array_replace($taskChange, ['expected' => 'in_progress', 'status' => 'done']));
-        file_get_contents($tasksUrl, false, stream_context_create($tasksOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'), 'Eine fehlende Angabe wurde manuell als erledigt markiert.');
-        $tasksOptions['http']['content'] = http_build_query(array_replace($taskChange, ['expected' => 'in_progress', 'status' => 'pending']));
-        file_get_contents($tasksUrl, false, stream_context_create($tasksOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'), 'Die Aufgabe konnte nicht wieder ge√∂ffnet werden.');
-        $taskEvents = $cms->prepare(
-            "SELECT COUNT(*) FROM cms_audit_events WHERE object_id = ? AND action = 'editorial.task.status_changed'"
-        );
-        $taskEvents->execute([$editorialTaskId]);
-        expect((int) $taskEvents->fetchColumn() === 2, 'Aufgaben√§nderungen wurden nicht protokolliert.');
-        $taskEvents->closeCursor();
-        $workshopUrl = 'http://127.0.0.1:' . $port . '/admin-workshop.php';
-        $workshopOptions = ['http' => ['ignore_errors' => true, 'follow_location' => 0, 'timeout' => 5]];
-        file_get_contents($workshopUrl, false, stream_context_create($workshopOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Die Werkstatt war unangemeldet zug√§nglich.');
-        $workshopOptions['http']['header'] = 'Cookie: PHPSESSID=historytesteditor';
-        file_get_contents($workshopUrl, false, stream_context_create($workshopOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Die Werkstatt war ohne Adminrolle zug√§nglich.');
-        $workshopOptions['http']['header'] = 'Cookie: PHPSESSID=historytestadmin';
-        $workshopBody = file_get_contents($workshopUrl . '?q=Probe', false, stream_context_create($workshopOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200')
-            && is_string($workshopBody) && str_contains($workshopBody, 'Probe &lt;script&gt;')
-            && !str_contains($workshopBody, 'Anderes Thema')
-            && preg_match('/name="state_revision" value="([a-f0-9]{64})"/', $workshopBody, $workshopRevision) === 1
-            && preg_match('/name="catalog_revision" value="([a-f0-9]{64})"/', $workshopBody, $workshopCatalogRevision) === 1,
-            'Werkstattaufgaben wurden nicht sicher und durchsuchbar angezeigt.');
-        $workshopData = [
-            'csrf' => $adminApiToken, 'task_id' => 'aufgabe-eins', 'status' => 'review',
-            'content_id' => $versions[0]['content_id'], 'state_revision' => $workshopRevision[1],
-            'catalog_revision' => $workshopCatalogRevision[1],
-        ];
-        $workshopOptions['http']['method'] = 'POST';
-        $workshopOptions['http']['header'] = "Cookie: PHPSESSID=historytesteditor\r\nContent-Type: application/x-www-form-urlencoded";
-        $workshopOptions['http']['content'] = http_build_query($workshopData);
-        file_get_contents($workshopUrl, false, stream_context_create($workshopOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'), 'Ein Redaktionskonto konnte Werkstattdaten √§ndern.');
-        $workshopOptions['http']['header'] = "Cookie: PHPSESSID=historytestadmin\r\nContent-Type: application/x-www-form-urlencoded";
-        $workshopOptions['http']['content'] = http_build_query(array_replace($workshopData, ['csrf' => 'invalid']));
-        file_get_contents($workshopUrl, false, stream_context_create($workshopOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'), 'Ein Werkstattupdate ohne CSRF-Schutz war m√∂glich.');
-        $workshopOptions['http']['content'] = http_build_query(array_replace($workshopData, ['content_id' => str_repeat('f', 32)]));
-        file_get_contents($workshopUrl, false, stream_context_create($workshopOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'), 'Ein unbekannter Werkstattinhalt wurde zugeordnet.');
-        $workshopOptions['http']['content'] = http_build_query($workshopData);
-        file_get_contents($workshopUrl, false, stream_context_create($workshopOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'), 'Die Werkstattaufgabe konnte nicht gespeichert werden.');
-        $workshopPath = $root . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR . 'state'
-            . DIRECTORY_SEPARATOR . 'workshop-status.json';
-        $workshopState = json_decode((string) file_get_contents($workshopPath), true, 16, JSON_THROW_ON_ERROR);
-        expect(($workshopState['statuses']['aufgabe-eins'] ?? null) === 'review'
-            && ($workshopState['links']['aufgabe-eins'] ?? null) === $versions[0]['content_id'],
-            'Werkstattstatus oder ausdr√ºckliche Inhaltszuordnung fehlt.');
-        file_get_contents($workshopUrl, false, stream_context_create($workshopOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'), 'Ein veralteter Werkstattstand wurde akzeptiert.');
-        $workshopOptions['http']['method'] = 'GET';
-        unset($workshopOptions['http']['content']);
-        $workshopBody = file_get_contents($workshopUrl . '?q=Probe', false, stream_context_create($workshopOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200')
-            && str_contains((string) $workshopBody, 'Zugeordneten Inhalt √∂ffnen')
-            && preg_match('/name="state_revision" value="([a-f0-9]{64})"/', (string) $workshopBody, $newWorkshopRevision) === 1,
-            'Die gespeicherte Werkstattzuordnung wurde nicht angezeigt.');
-        $content->prepare("UPDATE content_items SET deleted_at = '2024-01-01' WHERE content_id = :id")
-            ->execute(['id' => $versions[0]['content_id']]);
-        $workshopBody = file_get_contents($workshopUrl . '?q=Probe', false, stream_context_create($workshopOptions));
-        expect(str_contains((string) $workshopBody, 'Der zugeordnete Inhalt ist nicht mehr verf√ºgbar.')
-            && !str_contains((string) $workshopBody, 'Zugeordneten Inhalt √∂ffnen'),
-            'Eine gel√∂schte Werkstattzuordnung wurde nicht als fehlend angezeigt.');
-        $content->prepare('UPDATE content_items SET deleted_at = NULL WHERE content_id = :id')
-            ->execute(['id' => $versions[0]['content_id']]);
-        $workshopData['state_revision'] = $newWorkshopRevision[1];
-        $workshopOptions['http']['method'] = 'POST';
-        $workshopOptions['http']['content'] = http_build_query($workshopData);
-        $catalogPath = $root . DIRECTORY_SEPARATOR . 'content-data' . DIRECTORY_SEPARATOR . 'config'
-            . DIRECTORY_SEPARATOR . 'workshop-tasks.json';
-        $catalogBytes = file_get_contents($catalogPath);
-        file_put_contents($catalogPath, $catalogBytes . ' ');
-        file_get_contents($workshopUrl, false, stream_context_create($workshopOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'), 'Ein ge√§nderter Werkstattkatalog wurde nicht erkannt.');
-        file_put_contents($catalogPath, $catalogBytes);
-        $workshopOptions['http']['content'] = http_build_query(array_replace($workshopData, [
-            'status' => 'done', 'content_id' => '',
-        ]));
-        file_get_contents($workshopUrl, false, stream_context_create($workshopOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Eine Werkstattzuordnung konnte nicht entfernt werden.');
-        $workshopState = json_decode((string) file_get_contents($workshopPath), true, 16, JSON_THROW_ON_ERROR);
-        expect(($workshopState['statuses']['aufgabe-eins'] ?? null) === 'done'
-            && !isset($workshopState['links']['aufgabe-eins']),
-            'Der Werkstattstatus oder die entfernte Zuordnung wurde nicht gespeichert.');
-        $workshopAudit = $cms->query(
-            "SELECT COUNT(*) FROM cms_audit_events WHERE action = 'workshop.task.updated' AND object_id = 'aufgabe-eins'"
-        )->fetchColumn();
-        expect((int) $workshopAudit === 2, 'Werkstatt√§nderungen wurden nicht protokolliert.');
-        $badCatalog = json_decode($catalogBytes, true, 32, JSON_THROW_ON_ERROR);
-        $badCatalog['tasks'][] = $badCatalog['tasks'][0];
-        file_put_contents($catalogPath, json_encode($badCatalog, JSON_THROW_ON_ERROR));
-        $workshopOptions['http']['method'] = 'GET';
-        unset($workshopOptions['http']['content']);
-        file_get_contents($workshopUrl, false, stream_context_create($workshopOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '503'),
-            'Ein Werkstattkatalog mit doppelten Aufgaben wurde akzeptiert.');
-        file_put_contents($catalogPath, $catalogBytes);
-        rename($workshopPath, $workshopPath . '.missing');
-        file_get_contents($workshopUrl, false, stream_context_create($workshopOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '503'),
-            'Ein fehlender protokollierter Werkstattstatus wurde stillschweigend zur√ºckgesetzt.');
-        rename($workshopPath . '.missing', $workshopPath);
-        $publicWorkshop = 'http://127.0.0.1:' . $port . '/workshop.php';
-        $visitorOptions = ['http' => [
-            'ignore_errors' => true, 'follow_location' => 0, 'timeout' => 5,
-            'header' => 'Cookie: PHPSESSID=workshopvisitor',
-        ]];
-        $disabledWorkshop = file_get_contents($publicWorkshop . '?aufgabe=aufgabe-zwei', false, stream_context_create($visitorOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($disabledWorkshop)
-            && str_contains($disabledWorkshop, 'Einsendungen werden derzeit nicht angenommen')
-            && !str_contains($disabledWorkshop, 'name="attachment"'),
-            'Deaktivierter Werkstatteingang muss lesbar bleiben, aber ohne Einsendeformular.');
-        $disabledPost = $visitorOptions;
-        $disabledPost['http']['method'] = 'POST';
-        $disabledPost['http']['header'] .= "\r\nContent-Type: application/x-www-form-urlencoded";
-        $disabledPost['http']['content'] = http_build_query(['task' => 'aufgabe-zwei']);
-        file_get_contents($publicWorkshop, false, stream_context_create($disabledPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'), 'Deaktivierter Eingang akzeptiert Einsendungen.');
-        $publishedWorkshopPage = 'http://127.0.0.1:' . $port . '/index.php?seite=testseite';
-        $publishedBody = file_get_contents($publishedWorkshopPage, false, stream_context_create($visitorOptions));
-        expect(!str_contains((string) $publishedBody, 'href="workshop.php"'), 'Die deaktivierte Werkstatt wurde verlinkt.');
-        $workshopOptions['http']['method'] = 'POST';
-        $workshopOptions['http']['content'] = http_build_query([
-            'csrf' => $adminApiToken, 'action' => 'settings', 'enabled' => '1', 'expected' => '0',
-        ]);
-        file_get_contents($workshopUrl, false, stream_context_create($workshopOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Der Werkstatteingang konnte nicht aktiviert werden.');
-        file_get_contents($workshopUrl, false, stream_context_create($workshopOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
-            'Eine veraltete Werkstatteinstellung wurde akzeptiert.');
-        $publishedBody = file_get_contents($publishedWorkshopPage, false, stream_context_create($visitorOptions));
-        expect(str_contains((string) $publishedBody, 'href="workshop.php"'), 'Der √∂ffentliche Werkstattlink fehlt.');
-        $visitorBody = file_get_contents($publicWorkshop . '?aufgabe=aufgabe-zwei', false, stream_context_create($visitorOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200')
-            && str_contains((string) $visitorBody, 'Beitrag an die Redaktion'),
-            'Das ver√∂ffentlichte Werkstattformular fehlt.');
-        $themePreviewOptions = $publicOptions;
-        $themePreviewOptions['http']['header'] = 'Cookie: PHPSESSID=historytestadmin';
-        $themePage = file_get_contents('http://127.0.0.1:' . $port . '/admin-theme.php', false,
-            stream_context_create($themePreviewOptions));
-        expect(is_string($themePage) && preg_match('/href="index\.php\?(theme_preview=klar[^"]+)"/', $themePage, $workshopPreview) === 1,
-            'Der Theme-Vorschau-Link fehlt.');
-        $previewQuery = html_entity_decode($workshopPreview[1], ENT_QUOTES, 'UTF-8');
-        $previewWorkshopUrl = $publicWorkshop . '?aufgabe=aufgabe-zwei&' . $previewQuery;
-        $previewWorkshop = file_get_contents($previewWorkshopUrl, false, stream_context_create($themePreviewOptions));
-        expect(is_string($previewWorkshop) && str_contains($previewWorkshop, 'Einsendungen sind in der Theme-Vorschau deaktiviert')
-            && !str_contains($previewWorkshop, 'name="attachment"'), 'Die Vorschau zeigte ein aktives Werkstattformular.');
-        $previewPost = $themePreviewOptions;
-        $previewPost['http']['method'] = 'POST';
-        $previewPost['http']['header'] .= "\r\nContent-Type: application/x-www-form-urlencoded";
-        $previewPost['http']['content'] = http_build_query(['csrf' => $adminApiToken, 'task' => 'aufgabe-zwei',
-            'message' => 'Darf nicht gespeichert werden']);
-        file_get_contents($previewWorkshopUrl, false, stream_context_create($previewPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'In der Theme-Vorschau wurde eine Werkstatteinsendung angenommen.');
-        $submission = [
-            'csrf' => 'invalid', 'task' => 'aufgabe-zwei', 'message' => '<script>Privat</script>',
-            'name' => 'Test', 'email' => 'test@example.test', 'source' => '', 'rights' => 'unknown', 'consent' => '1',
-        ];
-        $visitorOptions['http']['method'] = 'POST';
-        $visitorOptions['http']['header'] .= "\r\nContent-Type: application/x-www-form-urlencoded";
-        $visitorOptions['http']['content'] = http_build_query($submission);
-        file_get_contents($publicWorkshop, false, stream_context_create($visitorOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Eine Werkstatteinsendung ohne CSRF-Schutz wurde akzeptiert.');
-        $submission['csrf'] = $workshopToken;
-        $visitorOptions['http']['content'] = http_build_query(array_replace($submission, ['consent' => '0']));
-        file_get_contents($publicWorkshop, false, stream_context_create($visitorOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'), 'Eine unbest√§tigte Einsendung wurde akzeptiert.');
-        $visitorOptions['http']['content'] = http_build_query($submission);
-        file_get_contents($publicWorkshop, false, stream_context_create($visitorOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'), 'Die private Texteinsendung wurde nicht gespeichert.');
-        $visitorOptions['http']['content'] = http_build_query(array_replace($submission, ['task' => 'aufgabe-eins']));
-        file_get_contents($publicWorkshop, false, stream_context_create($visitorOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'), 'Eine erledigte Aufgabe nahm eine Einsendung an.');
-        $image = imagecreatetruecolor(1, 1);
-        ob_start();
-        imagepng($image);
-        $workshopPng = ob_get_clean();
-        imagedestroy($image);
-        expect(is_string($workshopPng), 'Das Werkstatt-Testbild fehlt.');
-        $boundary = 'test' . bin2hex(random_bytes(12));
-        $parts = array_replace($submission, ['message' => '', 'source' => 'Eigene Aufnahme', 'location_consent' => '1', 'latitude' => '53.04', 'longitude' => '8.57', 'accuracy' => '12']);
-        $multipart = '';
-        foreach ($parts as $field => $value) {
-            $multipart .= "--$boundary\r\nContent-Disposition: form-data; name=\"$field\"\r\n\r\n$value\r\n";
-        }
-        $multipart .= "--$boundary\r\nContent-Disposition: form-data; name=\"attachment\"; filename=\"probe.png\"\r\n"
-            . "Content-Type: image/png\r\n\r\n$workshopPng\r\n--$boundary--\r\n";
-        $visitorOptions['http']['header'] = "Cookie: PHPSESSID=workshopvisitor\r\nContent-Type: multipart/form-data; boundary=$boundary";
-        $visitorOptions['http']['content'] = str_replace($workshopPng, "\x00\x01\x02\x03", $multipart);
-        file_get_contents($publicWorkshop, false, stream_context_create($visitorOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'), 'Ein ung√ºltiger Dateityp wurde akzeptiert.');
-        $visitorOptions['http']['content'] = str_replace('Eigene Aufnahme', '', $multipart);
-        file_get_contents($publicWorkshop, false, stream_context_create($visitorOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'), 'Eine Datei ohne Herkunft wurde akzeptiert.');
-        $visitorOptions['http']['content'] = $multipart;
-        file_get_contents($publicWorkshop, false, stream_context_create($visitorOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'), 'Die Quarant√§neeinsendung wurde nicht gespeichert.');
-        $inboxPath = $root . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR . 'state'
-            . DIRECTORY_SEPARATOR . 'workshop-inbox.sqlite';
-        $inboxDb = new PDO('sqlite:' . $inboxPath);
-        $entriesQuery = $inboxDb->query('SELECT site_id, entry_id, file_name FROM workshop_entries ORDER BY file_name IS NULL');
-        $workshopEntries = $entriesQuery->fetchAll(PDO::FETCH_ASSOC);
-        $entriesQuery->closeCursor();
-        expect(count($workshopEntries) === 2 && $workshopEntries[0]['file_name'] === 'probe.png',
-            'Der private Werkstatteingang enth√§lt falsche Daten.');
-        $attachmentId = $workshopEntries[0]['entry_id'];
-        $attachmentPath = $root . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR . 'state'
-            . DIRECTORY_SEPARATOR . 'workshop-uploads' . DIRECTORY_SEPARATOR . $attachmentId . DIRECTORY_SEPARATOR . 'original';
-        expect(file_get_contents($attachmentPath) === $workshopPng, 'Die Datei wurde nicht in Quarant√§ne gespeichert.');
-        $workshopOptions['http']['method'] = 'GET';
-        unset($workshopOptions['http']['content']);
-        $workshopBody = file_get_contents($workshopUrl, false, stream_context_create($workshopOptions));
-        expect(str_contains((string) $workshopBody, '&lt;script&gt;Privat&lt;/script&gt;')
-            && !str_contains((string) $workshopBody, '<script>Privat</script>'),
-            'Private Werkstatteingaben wurden nicht sicher angezeigt.');
-        expect(str_contains((string) $workshopBody, '53.04, 8.57') && str_contains((string) $workshopBody, '12 m'),
-            'Private Standortdaten konnten nicht im Admin eingesehen werden.');
-        $visitorLocationResponse = file_get_contents($publicWorkshop . '?aufgabe=aufgabe-zwei', false, stream_context_create(['http' => ['timeout' => 5]]));
-        expect(is_string($visitorLocationResponse) && !str_contains($visitorLocationResponse, '53.04, 8.57'),
-            'Private Standortdaten wurden √∂ffentlich angezeigt.');
-        $download = file_get_contents($workshopUrl . '?download=' . $attachmentId, false, stream_context_create($workshopOptions));
-        $downloadHeaders = $http_response_header ?? [];
-        expect(str_contains($downloadHeaders[0] ?? '', '200') && $download === $workshopPng
-            && stripos(implode("\n", $downloadHeaders), 'attachment; filename="einsendung.bin"') !== false,
-            'Die Quarant√§nedatei wurde nicht sicher heruntergeladen.');
-        file_get_contents($workshopUrl . '?download=' . $attachmentId, false, stream_context_create($visitorOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Eine anonyme Person konnte Quarant√§nedateien herunterladen.');
-        $editorWorkshopOptions = $workshopOptions;
-        $editorWorkshopOptions['http']['header'] = 'Cookie: PHPSESSID=historytesteditor';
-        file_get_contents($workshopUrl . '?download=' . $attachmentId, false, stream_context_create($editorWorkshopOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Ein Redakteur konnte ohne Adminberechtigung Quarant√§nedateien herunterladen.');
-        file_put_contents($attachmentPath, 'besch√§digt');
-        file_get_contents($workshopUrl . '?download=' . $attachmentId, false, stream_context_create($workshopOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '503'),
-            'Eine besch√§digte Quarant√§nedatei wurde ausgeliefert.');
-        file_put_contents($attachmentPath, $workshopPng);
-        $inboxState = $root . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR . 'state';
-        $orphan = $inboxState . DIRECTORY_SEPARATOR . 'workshop-uploads' . DIRECTORY_SEPARATOR . str_repeat('a', 32);
-        mkdir($orphan);
-        $workshopBody = file_get_contents($workshopUrl, false, stream_context_create($workshopOptions));
-        expect(str_contains((string) $workshopBody, '1 nicht zugeordnete Quarant√§neverzeichnisse'),
-            'Ein verwaistes Quarant√§neverzeichnis wurde nicht gemeldet.');
-        rmdir($orphan);
-        $visitorOptions['http']['header'] = "Cookie: PHPSESSID=workshopvisitor\r\nContent-Type: application/x-www-form-urlencoded";
-        $visitorOptions['http']['content'] = http_build_query($submission);
-        for ($i = 0; $i < 3; $i++) {
-            file_get_contents($publicWorkshop, false, stream_context_create($visitorOptions));
-            expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'), 'Eine zul√§ssige Einsendung wurde abgelehnt.');
-        }
-        file_get_contents($publicWorkshop, false, stream_context_create($visitorOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '429'), 'Das Sitzungslimit wurde nicht durchgesetzt.');
-        $inboxDb->exec('DELETE FROM workshop_submissions');
-        $rateInsert = $inboxDb->prepare('INSERT INTO workshop_submissions (site_id, submitted_at) VALUES (?, ?)');
-        for ($i = 0; $i < 30; $i++) {
-            $rateInsert->execute([$workshopEntries[0]['site_id'], time()]);
-        }
-        $visitorOptions['http']['header'] = "Cookie: PHPSESSID=workshopvisitor2\r\nContent-Type: application/x-www-form-urlencoded";
-        $visitorOptions['http']['content'] = http_build_query(array_replace($submission, ['csrf' => $secondWorkshopToken]));
-        file_get_contents($publicWorkshop, false, stream_context_create($visitorOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '429'), 'Das globale Einsendungslimit wurde nicht durchgesetzt.');
-        $inboxDb->exec('DELETE FROM workshop_submissions');
-        $workshopOptions['http']['method'] = 'POST';
-        $workshopOptions['http']['content'] = http_build_query([
-            'csrf' => $adminApiToken, 'action' => 'processed', 'entry_id' => $attachmentId,
-            'expected' => '0', 'processed' => '1',
-        ]);
-        file_get_contents($workshopUrl, false, stream_context_create($workshopOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'), 'Der Bearbeitungsstatus wurde nicht ge√§ndert.');
-        file_get_contents($workshopUrl, false, stream_context_create($workshopOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'), 'Ein veralteter Bearbeitungsstatus wurde akzeptiert.');
-        $workshopOptions['http']['content'] = http_build_query([
-            'csrf' => $adminApiToken, 'action' => 'delete', 'entry_id' => $attachmentId,
-        ]);
-        file_get_contents($workshopUrl, false, stream_context_create($workshopOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'), 'Eine unbest√§tigte L√∂schung wurde akzeptiert.');
-        $workshopOptions['http']['content'] = http_build_query([
-            'csrf' => $adminApiToken, 'action' => 'delete', 'entry_id' => $attachmentId, 'confirm' => '1',
-        ]);
-        file_get_contents($workshopUrl, false, stream_context_create($workshopOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303') && !file_exists($attachmentPath),
-            'Die best√§tigte Einsendung und ihre Datei wurden nicht gel√∂scht.');
-        $workshopOptions['http']['content'] = http_build_query([
-            'csrf' => $adminApiToken, 'action' => 'settings', 'enabled' => '0', 'expected' => '1',
-        ]);
-        file_get_contents($workshopUrl, false, stream_context_create($workshopOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'), 'Der Werkstatteingang konnte nicht deaktiviert werden.');
-        $visitorOptions['http']['method'] = 'GET';
-        unset($visitorOptions['http']['content']);
-        $disabledWorkshop = file_get_contents($publicWorkshop . '?aufgabe=aufgabe-zwei', false, stream_context_create($visitorOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($disabledWorkshop)
-            && !str_contains($disabledWorkshop, 'name="attachment"'), 'Der deaktivierte Eingang zeigte ein Einsendeformular.');
-        file_get_contents($publicWorkshop, false, stream_context_create($disabledPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'), 'Deaktivierter Eingang akzeptiert Einsendungen.');
-        $rateInsert = null;
-        $entriesQuery = null;
-        $inboxDb = null;
-        expect(rename($inboxPath, $inboxPath . '.missing'), 'Der Eingang konnte f√ºr den Fehlertest nicht umbenannt werden.');
-        $workshopOptions['http']['method'] = 'GET';
-        unset($workshopOptions['http']['content']);
-        file_get_contents($workshopUrl, false, stream_context_create($workshopOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '503'),
-            'Ein fehlender eingerichteter Werkstatteingang wurde nicht als Fehler erkannt.');
-        expect(rename($inboxPath . '.missing', $inboxPath), 'Der Eingang konnte nach dem Fehlertest nicht wiederhergestellt werden.');
-        $adminApiOptions['http']['method'] = 'POST';
-        $adminApiOptions['http']['header'] .= "\r\nContent-Type: application/json";
-        $apiCreate = ['action' => 'create', 'title' => 'API Test', 'slug' => 'api-test',
-            'summary' => '', 'body' => 'Urspr√ºnglicher Text', 'body_format' => 'structured'];
-        $adminApiOptions['http']['content'] = json_encode($apiCreate, JSON_THROW_ON_ERROR);
-        file_get_contents($adminApiUrl, false, stream_context_create($adminApiOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Die Schreib-API akzeptierte eine Anfrage ohne CSRF-Token.');
-        $adminApiOptions['http']['header'] .= "\r\nX-CSRF-Token: " . $adminApiToken;
-        $wrongTypeOptions = $adminApiOptions;
-        $wrongTypeOptions['http']['header'] = 'Cookie: PHPSESSID=historytestadmin'
-            . "\r\nContent-Type: text/plain\r\nX-CSRF-Token: " . $adminApiToken;
-        file_get_contents($adminApiUrl, false, stream_context_create($wrongTypeOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '415'),
-            'Die Schreib-API akzeptierte einen anderen Medientyp.');
-        $adminApiOptions['http']['content'] = json_encode(
-            $apiCreate + ['fields' => ['geheim' => 'verboten']], JSON_THROW_ON_ERROR
-        );
-        file_get_contents($adminApiUrl, false, stream_context_create($adminApiOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
-            'Die Schreib-API akzeptierte nicht unterst√ºtzte strukturierte Felder.');
-        $adminApiOptions['http']['content'] = json_encode(
-            array_diff_key($apiCreate, ['body' => true]), JSON_THROW_ON_ERROR
-        );
-        file_get_contents($adminApiUrl, false, stream_context_create($adminApiOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
-            'Die Schreib-API akzeptierte einen unvollst√§ndigen Entwurf.');
-        $adminApiOptions['http']['content'] = json_encode(
-            array_replace($apiCreate, ['body_format' => 'html']), JSON_THROW_ON_ERROR
-        );
-        file_get_contents($adminApiUrl, false, stream_context_create($adminApiOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
-            'Die Schreib-API akzeptierte ein nicht unterst√ºtztes Textformat.');
-        $adminApiOptions['http']['content'] = json_encode($apiCreate, JSON_THROW_ON_ERROR);
-        $adminApiBody = file_get_contents($adminApiUrl, false, stream_context_create($adminApiOptions));
-        $apiDraft = json_decode((string) $adminApiBody, true, 16, JSON_THROW_ON_ERROR)['data'] ?? null;
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '201') && is_array($apiDraft)
-            && ($apiDraft['version_no'] ?? null) === 1 && is_string($apiDraft['content_id'] ?? null),
-            'Die Schreib-API erstellte keinen Entwurf.');
-        $apiUpdate = ['action' => 'update', 'content_id' => $apiDraft['content_id'], 'version_no' => 1,
-            'title' => 'API ge√§ndert', 'slug' => 'api-test', 'summary' => '', 'body' => 'Neue Fassung'];
-        $adminApiOptions['http']['content'] = json_encode($apiUpdate, JSON_THROW_ON_ERROR);
-        $adminApiBody = file_get_contents($adminApiUrl, false, stream_context_create($adminApiOptions));
-        $apiUpdated = json_decode((string) $adminApiBody, true, 16, JSON_THROW_ON_ERROR);
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200')
-            && ($apiUpdated['data']['version_no'] ?? null) === 2,
-            'Die Schreib-API speicherte keine neue Entwurfsfassung.');
-        $formatQuery = $content->prepare('SELECT body_format FROM content_versions WHERE content_id = ? ORDER BY version_no');
-        $formatQuery->execute([$apiDraft['content_id']]);
-        expect($formatQuery->fetchAll(PDO::FETCH_COLUMN) === ['structured', 'structured'],
-            'Das angelegte Textformat wurde nicht gespeichert oder beim API-Update ohne Formatangabe ver√§ndert.');
-        $formatQuery->closeCursor();
-        $formatOnlyCreate = array_replace($apiCreate, ['title' => 'Format API', 'slug' => 'format-api', 'body_format' => 'plain']);
-        $adminApiOptions['http']['content'] = json_encode($formatOnlyCreate, JSON_THROW_ON_ERROR);
-        $formatOnlyResponse = file_get_contents($adminApiUrl, false, stream_context_create($adminApiOptions));
-        $formatOnly = json_decode((string) $formatOnlyResponse, true, 16, JSON_THROW_ON_ERROR)['data'] ?? null;
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '201') && is_array($formatOnly),
-            'Der Format-Testentwurf konnte nicht √ºber die API erstellt werden.');
-        $formatOnlyUpdate = ['action' => 'update', 'content_id' => $formatOnly['content_id'], 'version_no' => 1,
-            'title' => 'Format API', 'slug' => 'format-api', 'summary' => '', 'body' => '# √úberschrift',
-            'body_format' => 'structured'];
-        $adminApiOptions['http']['content'] = json_encode($formatOnlyUpdate, JSON_THROW_ON_ERROR);
-        file_get_contents($adminApiUrl, false, stream_context_create($adminApiOptions));
-        $formatQuery->execute([$formatOnly['content_id']]);
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200')
-            && $formatQuery->fetchAll(PDO::FETCH_COLUMN) === ['plain', 'structured'],
-            'Das API-Update √§nderte das Format nicht in einer neuen Fassung.');
-        $formatQuery->closeCursor();
-        $readOptions = ['http' => ['ignore_errors' => true, 'follow_location' => 0, 'timeout' => 5]];
-        $apiVersionUrl = $adminApiUrl . '?resource=version&content_id=' . $apiDraft['content_id'];
-        file_get_contents($apiVersionUrl, false, stream_context_create($readOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '401'), 'Ein Entwurf war ohne Anmeldung √ºber die API lesbar.');
-        $readOptions['http']['header'] = 'Cookie: PHPSESSID=historytesteditor';
-        $readBody = file_get_contents($adminApiUrl . '?resource=contents&q=api-test&page=1', false, stream_context_create($readOptions));
-        $readList = json_decode((string) $readBody, true, 32, JSON_THROW_ON_ERROR);
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200')
-            && ($readList['meta']['total'] ?? null) === 1 && ($readList['meta']['page_size'] ?? null) === 50
-            && ($readList['data'][0]['content_id'] ?? null) === $apiDraft['content_id']
-            && (int) ($readList['data'][0]['version_no'] ?? 0) === 2,
-            'Die redaktionelle API-Liste lieferte nicht die aktuelle Fassung.');
-        $readBody = file_get_contents($apiVersionUrl, false, stream_context_create($readOptions));
-        $readVersion = json_decode((string) $readBody, true, 32, JSON_THROW_ON_ERROR);
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200')
-            && ($readVersion['data']['version_no'] ?? null) === 2
-            && ($readVersion['data']['body'] ?? null) === 'Neue Fassung'
-            && ($readVersion['data']['body_editable'] ?? null) === true
-            && !array_key_exists('metadata_json', $readVersion['data'])
-            && !array_key_exists('body_json', $readVersion['data']),
-            'Die API lieferte eine ung√ºltige aktuelle Entwurfsfassung.');
-        $readBody = file_get_contents($adminApiUrl . '?resource=versions&content_id=' . $apiDraft['content_id'],
-            false, stream_context_create($readOptions));
-        $readHistory = json_decode((string) $readBody, true, 32, JSON_THROW_ON_ERROR);
-        expect(($readHistory['meta']['total'] ?? null) === 2 && count($readHistory['data'] ?? []) === 2,
-            'Der API-Fassungsverlauf ist unvollst√§ndig.');
-        $olderVersionId = $readHistory['data'][1]['version_id'];
-        $readBody = file_get_contents($apiVersionUrl . '&version_id=' . $olderVersionId,
-            false, stream_context_create($readOptions));
-        $readOlder = json_decode((string) $readBody, true, 32, JSON_THROW_ON_ERROR);
-        expect(($readOlder['data']['version_no'] ?? null) === 1 && ($readOlder['data']['body'] ?? null) === 'Urspr√ºnglicher Text',
-            'Die API lieferte nicht die angeforderte historische Fassung.');
-        $changeTestBody = $content->prepare('UPDATE content_versions SET body_json = :body WHERE version_id = :version');
-        try {
-            $changeTestBody->execute(['body' => '{"blocks":[{"text":"Nur Spezialeditor"}]}', 'version' => $olderVersionId]);
-            $readBody = file_get_contents($apiVersionUrl . '&version_id=' . $olderVersionId,
-                false, stream_context_create($readOptions));
-            $readUnsupported = json_decode((string) $readBody, true, 32, JSON_THROW_ON_ERROR);
-            expect(($readUnsupported['data']['body_editable'] ?? null) === false
-                && array_key_exists('body', $readUnsupported['data']) && $readUnsupported['data']['body'] === null,
-                'Ein nicht editierbarer Text wurde von der API als editierbar ausgegeben.');
-        } finally {
-            $changeTestBody->execute([
-                'body' => json_encode('Urspr√ºnglicher Text', JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
-                'version' => $olderVersionId,
-            ]);
-        }
-        file_get_contents($apiVersionUrl . '&version_id=' . $versions[0]['version_id'],
-            false, stream_context_create($readOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '404'),
-            'Die API ordnete eine Fassung dem falschen Inhalt zu.');
-        foreach (['?resource=contents&page=0', '?resource=contents&other=1', '?resource=version&content_id[]=x'] as $invalidQuery) {
-            file_get_contents($adminApiUrl . $invalidQuery, false, stream_context_create($readOptions));
-            expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
-                'Die redaktionelle API akzeptierte eine ung√ºltige Abfrage.');
-        }
-        $editorApiTokenBody = file_get_contents($adminApiUrl, false, stream_context_create($readOptions));
-        $editorApiToken = json_decode((string) $editorApiTokenBody, true, 16, JSON_THROW_ON_ERROR)['data']['csrf_token'] ?? null;
-        expect(is_string($editorApiToken), 'Das Redaktionstoken f√ºr den Beziehungstest fehlt.');
-        $editorApiPost = $readOptions;
-        $editorApiPost['http']['method'] = 'POST';
-        $editorApiPost['http']['header'] .= "\r\nContent-Type: application/json\r\nX-CSRF-Token: " . $editorApiToken;
-        file_get_contents($adminApiUrl . '?resource=tasks', false, stream_context_create($readOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Nicht-Admins konnten Redaktionsaufgaben √ºber die API lesen.');
-        $taskApiInput = ['action' => 'task_status', 'task_id' => $editorialTaskId,
-            'expected' => 'pending', 'status' => 'in_progress'];
-        $editorApiPost['http']['content'] = json_encode($taskApiInput, JSON_THROW_ON_ERROR);
-        file_get_contents($adminApiUrl, false, stream_context_create($editorApiPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Nicht-Admins konnten Redaktionsaufgaben √ºber die API √§ndern.');
-        $adminApiOptions['http']['content'] = json_encode($taskApiInput, JSON_THROW_ON_ERROR);
-        file_get_contents($adminApiUrl, false, stream_context_create($adminApiOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200'),
-            'Ein Admin konnte den Aufgabenstatus nicht √ºber die API √§ndern.');
-        $taskReadOptions = ['http' => ['ignore_errors' => true, 'follow_location' => 0, 'timeout' => 5,
-            'header' => 'Cookie: PHPSESSID=historytestadmin']];
-        $taskApiBody = file_get_contents($adminApiUrl . '?resource=tasks&status=in_progress',
-            false, stream_context_create($taskReadOptions));
-        $taskApiList = json_decode((string) $taskApiBody, true, 16, JSON_THROW_ON_ERROR);
-        expect(in_array($editorialTaskId, array_column($taskApiList['data'] ?? [], 'task_id'), true),
-            'Die API zeigt die bearbeitete Aufgabe nicht an.');
-        $relationInput = [
-            'action' => 'add_relation', 'content_id' => $apiDraft['content_id'],
-            'target_content_id' => $versions[0]['content_id'], 'relation_type' => 'api_test',
-            'sort_order' => 10, 'label' => 'API-Verweis',
-        ];
-        $editorApiPost['http']['content'] = json_encode($relationInput, JSON_THROW_ON_ERROR);
-        $relationBody = file_get_contents($adminApiUrl, false, stream_context_create($editorApiPost));
-        $relationResult = json_decode((string) $relationBody, true, 16, JSON_THROW_ON_ERROR);
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '201')
-            && is_string($relationResult['data']['relation_id'] ?? null), 'Eine API-Beziehung wurde nicht angelegt.');
-        file_get_contents($adminApiUrl, false, stream_context_create($editorApiPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'), 'Eine doppelte API-Beziehung wurde angelegt.');
-        $relationBody = file_get_contents($adminApiUrl . '?resource=relations&content_id=' . $apiDraft['content_id'],
-            false, stream_context_create($readOptions));
-        $relationsResult = json_decode((string) $relationBody, true, 16, JSON_THROW_ON_ERROR);
-        expect(($relationsResult['data'][0]['relation_id'] ?? null) === $relationResult['data']['relation_id']
-            && ($relationsResult['meta']['has_more'] ?? null) === false, 'Die API-Beziehung ist nicht lesbar.');
-        $siteQuery = $content->prepare('SELECT site_id FROM content_items WHERE content_id = ?');
-        $siteQuery->execute([$apiDraft['content_id']]);
-        $relationSite = $siteQuery->fetchColumn();
-        $siteQuery->closeCursor();
-        expect(is_string($relationSite), 'Die Website f√ºr den Beziehungstest fehlt.');
-        $manyRelations = $content->prepare(
-            'INSERT INTO content_relations (site_id, relation_id, from_content_id, to_content_id, relation_type, sort_order, created_at) '
-            . 'VALUES (?, ?, ?, ?, ?, ?, ?)'
-        );
-        for ($i = 0; $i < 50; $i++) {
-            $manyRelations->execute([$relationSite, bin2hex(random_bytes(16)), $apiDraft['content_id'],
-                $versions[0]['content_id'], 'api_page_' . $i, $i + 11, gmdate('Y-m-d\TH:i:s\Z')]);
-        }
-        $firstPage = file_get_contents($adminApiUrl . '?resource=relations&content_id=' . $apiDraft['content_id'],
-            false, stream_context_create($readOptions));
-        $secondPage = file_get_contents($adminApiUrl . '?resource=relations&content_id=' . $apiDraft['content_id'] . '&page=2',
-            false, stream_context_create($readOptions));
-        $firstPage = json_decode((string) $firstPage, true, 16, JSON_THROW_ON_ERROR);
-        $secondPage = json_decode((string) $secondPage, true, 16, JSON_THROW_ON_ERROR);
-        expect(count($firstPage['data'] ?? []) === 50 && ($firstPage['meta']['has_more'] ?? null) === true
-            && count($secondPage['data'] ?? []) === 1 && ($secondPage['meta']['has_more'] ?? null) === false,
-            'Die API-Beziehungsseiten sind fehlerhaft.');
-        $editorApiPost['http']['content'] = json_encode([
-            'action' => 'add_evidence', 'content_id' => $apiDraft['content_id'],
-            'source_content_id' => $versions[0]['content_id'], 'block_id' => 'block-1',
-            'relation_type' => 'api_source', 'locator' => 'Seite 12',
-        ], JSON_THROW_ON_ERROR);
-        $evidenceBody = file_get_contents($adminApiUrl, false, stream_context_create($editorApiPost));
-        $evidenceResult = json_decode((string) $evidenceBody, true, 16, JSON_THROW_ON_ERROR);
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '201')
-            && is_string($evidenceResult['data']['evidence_id'] ?? null), 'Ein API-Quellenbezug wurde nicht angelegt.');
-        $reviewInput = [
-            'action' => 'review_evidence', 'evidence_id' => $evidenceResult['data']['evidence_id'], 'status' => 'verified',
-        ];
-        $editorApiPost['http']['content'] = json_encode($reviewInput, JSON_THROW_ON_ERROR);
-        file_get_contents($adminApiUrl, false, stream_context_create($editorApiPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Ein Redaktionskonto konnte Quellen ohne Adminrechte freigeben.');
-        $evidenceBody = file_get_contents($adminApiUrl . '?resource=evidence&content_id=' . $apiDraft['content_id'],
-            false, stream_context_create($readOptions));
-        $evidenceList = json_decode((string) $evidenceBody, true, 16, JSON_THROW_ON_ERROR);
-        expect(($evidenceList['data'][0]['review_status'] ?? null) === 'unreviewed',
-            'Ein unberechtigter Pr√ºfversuch √§nderte den Quellenstatus.');
-        $adminApiOptions['http']['content'] = json_encode($reviewInput, JSON_THROW_ON_ERROR);
-        file_get_contents($adminApiUrl, false, stream_context_create($adminApiOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200'), 'Ein Admin konnte die Quelle nicht pr√ºfen.');
-        $evidenceBody = file_get_contents($adminApiUrl . '?resource=evidence&content_id=' . $apiDraft['content_id'],
-            false, stream_context_create($readOptions));
-        $evidenceList = json_decode((string) $evidenceBody, true, 16, JSON_THROW_ON_ERROR);
-        expect(($evidenceList['data'][0]['review_status'] ?? null) === 'verified',
-            'Die API zeigt den gepr√ºften Quellenstatus nicht an.');
-        $adminApiOptions['http']['content'] = json_encode([
-            'action' => 'publish', 'content_id' => $apiDraft['content_id'], 'version_no' => 1,
-        ], JSON_THROW_ON_ERROR);
-        file_get_contents($adminApiUrl, false, stream_context_create($adminApiOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
-            'Die Schreib-API ver√∂ffentlichte eine veraltete Fassung.');
-        $content->prepare('UPDATE content_versions SET body_format = ?, body_json = ? WHERE content_id = ? AND version_no = 2')
-            ->execute(['structured', json_encode(':::block unbekannt {}', JSON_THROW_ON_ERROR), $apiDraft['content_id']]);
-        $adminApiOptions['http']['content'] = json_encode([
-            'action' => 'publish', 'content_id' => $apiDraft['content_id'], 'version_no' => 2,
-        ], JSON_THROW_ON_ERROR);
-        $invalidPublish = file_get_contents($adminApiUrl, false, stream_context_create($adminApiOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400')
-            && is_string($invalidPublish) && str_contains($invalidPublish, 'Funktionsblock'),
-            'Die Schreib-API ver√∂ffentlichte einen nicht unterst√ºtzten Funktionsblock.');
-        $content->prepare('UPDATE content_versions SET body_format = ?, body_json = ? WHERE content_id = ? AND version_no = 2')
-            ->execute(['plain', json_encode('Neue Fassung', JSON_THROW_ON_ERROR), $apiDraft['content_id']]);
-        $requiredFixture = $content->prepare('SELECT version_id, role_key FROM content_versions '
-            . 'WHERE content_id = ? AND version_no = 2');
-        $requiredFixture->execute([$apiDraft['content_id']]);
-        $requiredVersion = $requiredFixture->fetch(PDO::FETCH_ASSOC);
-        $requiredFixture->closeCursor();
-        expect(is_array($requiredVersion), 'Der Entwurf f√ºr den Pflichtfeldtest fehlt.');
-        $fieldDefinitionPost = $taskReadOptions;
-        $fieldDefinitionPost['http']['method'] = 'POST';
-        $fieldDefinitionPost['http']['header'] .= "\r\nContent-Type: application/x-www-form-urlencoded";
-        $lengthField = [
-            'csrf' => $adminApiToken, 'action' => 'save-field-definition', 'role_key' => $requiredVersion['role_key'],
-            'field_key' => 'laengenprobe', 'value_type' => 'text', 'label' => 'L√§ngenprobe',
-            'completeness_policy' => 'optional', 'update_validation' => '1', 'min_length' => '2', 'max_length' => '4',
-        ];
-        $fieldDefinitionPost['http']['content'] = http_build_query($lengthField);
-        file_get_contents('http://127.0.0.1:' . $port . '/admin.php', false, stream_context_create($fieldDefinitionPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Textl√§ngenregeln konnten in der Feldverwaltung nicht gespeichert werden.');
-        $lengthEditorUrl = 'http://127.0.0.1:' . $port . '/admin.php?bearbeiten=' . $apiDraft['content_id'];
-        $lengthEditor = file_get_contents($lengthEditorUrl, false, stream_context_create($readOptions));
-        expect(is_string($lengthEditor) && str_contains($lengthEditor, 'mindestens 2 Zeichen')
-            && str_contains($lengthEditor, 'h√∂chstens 4 Zeichen'), 'Textl√§ngenregeln fehlen im Editor.');
-        $invalidLengthPost = $readOptions;
-        $invalidLengthPost['http']['method'] = 'POST';
-        $invalidLengthPost['http']['header'] .= "\r\nContent-Type: application/x-www-form-urlencoded";
-        $invalidLengthPost['http']['content'] = http_build_query([
-            'csrf' => $editorApiToken, 'action' => 'save-draft', 'content_id' => $apiDraft['content_id'],
-            'version_no' => 2, 'title' => 'API ge√§ndert', 'slug' => 'api-test', 'summary' => '',
-            'body' => 'Neue Fassung', 'body_format' => 'plain', 'fields' => ['laengenprobe' => 'x'],
-        ]);
-        $invalidLengthEditor = file_get_contents($lengthEditorUrl, false, stream_context_create($invalidLengthPost));
-        expect(is_string($invalidLengthEditor) && str_contains($invalidLengthEditor, 'Zeichenl√§nge')
-            && str_contains($invalidLengthEditor, 'L√§ngenprobe'),
-            'Der Editor akzeptierte einen ung√ºltigen Textfeldwert oder meldete ihn nicht.');
-        unset($lengthField['update_validation']);
-        $lengthField['label'] = 'L√§ngenprobe ge√§ndert';
-        $fieldDefinitionPost['http']['content'] = http_build_query($lengthField);
-        file_get_contents('http://127.0.0.1:' . $port . '/admin.php', false, stream_context_create($fieldDefinitionPost));
-        $storedLengthRules = $content->query("SELECT validation_rules_json FROM content_field_definitions "
-            . "WHERE site_id = 'runtime-test' AND field_key = 'laengenprobe'")->fetchColumn();
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303')
-            && json_decode((string) $storedLengthRules, true, 8, JSON_THROW_ON_ERROR)
-                === ['min_length' => 2, 'max_length' => 4],
-            'Eine √Ñnderung ohne ausdr√ºckliche Auswahl entfernte die Textl√§ngenregeln.');
-        $content->exec("DELETE FROM content_field_definitions WHERE site_id = 'runtime-test' AND field_key = 'laengenprobe'");
-        $dateField = [
-            'csrf' => $adminApiToken, 'action' => 'save-field-definition', 'role_key' => $requiredVersion['role_key'],
-            'field_key' => 'datumsprobe', 'value_type' => 'date', 'label' => 'Datumsprobe',
-            'completeness_policy' => 'optional', 'update_validation' => '1',
-            'min_date' => '2024-02-29', 'max_date' => '2024-03-02',
-        ];
-        $fieldDefinitionPost['http']['content'] = http_build_query($dateField);
-        file_get_contents('http://127.0.0.1:' . $port . '/admin.php', false, stream_context_create($fieldDefinitionPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Datumsregeln konnten in der Feldverwaltung nicht gespeichert werden.');
-        $dateEditor = file_get_contents($lengthEditorUrl, false, stream_context_create($readOptions));
-        expect(is_string($dateEditor) && str_contains($dateEditor, 'fr√ºhestens 2024-02-29')
-            && str_contains($dateEditor, 'sp√§testens 2024-03-02'), 'Datumsregeln fehlen im Editor.');
-        $invalidLengthPost['http']['content'] = http_build_query([
-            'csrf' => $editorApiToken, 'action' => 'save-draft', 'content_id' => $apiDraft['content_id'],
-            'version_no' => 2, 'title' => 'API ge√§ndert', 'slug' => 'api-test', 'summary' => '',
-            'body' => 'Neue Fassung', 'body_format' => 'plain', 'fields' => ['datumsprobe' => '2024-03-03'],
-        ]);
-        $invalidDateEditor = file_get_contents($lengthEditorUrl, false, stream_context_create($invalidLengthPost));
-        expect(is_string($invalidDateEditor) && str_contains($invalidDateEditor, 'Zeitraums')
-            && str_contains($invalidDateEditor, 'Datumsprobe'), 'Der Editor akzeptierte ein Datum au√üerhalb der Grenzen.');
-        $content->exec("DELETE FROM content_field_definitions WHERE site_id = 'runtime-test' AND field_key = 'datumsprobe'");
-        $addField = $content->prepare('INSERT INTO content_field_definitions '
-            . '(site_id, role_key, field_key, value_type, label, public_visible, sensitive, validation_rules_json, completeness_policy) '
-            . "VALUES ('runtime-test', ?, ?, ?, ?, 0, ?, '{}', ?)");
-        $addField->execute([$requiredVersion['role_key'], 'pflicht_probe', 'text', 'Pflicht Probe', 0, 'required']);
-        $addField->execute([$requiredVersion['role_key'], 'pflicht_bool', 'boolean', 'Ja Nein', 0, 'required']);
-        $addField->execute([$requiredVersion['role_key'], 'intern_probe', 'text', 'Interner Geheimname', 1, 'required']);
-        $addField->execute([$requiredVersion['role_key'], 'empfohlen_probe', 'text', 'Empfohlen', 0, 'recommended']);
-        $requiredSiteBytes = file_get_contents($siteConfigFile);
-        $requiredSite = json_decode($requiredSiteBytes, true, 8, JSON_THROW_ON_ERROR);
-        $requiredSite['require_complete_fields_before_publish'] = 'true';
-        file_put_contents($siteConfigFile, json_encode($requiredSite, JSON_THROW_ON_ERROR));
-        file_get_contents($adminApiUrl, false, stream_context_create($adminApiOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '503'),
-            'Eine ung√ºltige Pflichtfeldeinstellung wurde akzeptiert.');
-        $requiredSite['require_complete_fields_before_publish'] = null;
-        file_put_contents($siteConfigFile, json_encode($requiredSite, JSON_THROW_ON_ERROR));
-        file_get_contents($adminApiUrl, false, stream_context_create($adminApiOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '503'),
-            'Eine leere Pflichtfeldeinstellung wurde akzeptiert.');
-        $requiredSite['require_complete_fields_before_publish'] = true;
-        file_put_contents($siteConfigFile, json_encode($requiredSite, JSON_THROW_ON_ERROR));
-        $blockedPublish = file_get_contents($adminApiUrl, false, stream_context_create($adminApiOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400') && is_string($blockedPublish)
-            && str_contains($blockedPublish, 'Pflicht Probe') && str_contains($blockedPublish, 'Ja Nein')
-            && str_contains($blockedPublish, 'Vertrauliches Pflichtfeld')
-            && !str_contains($blockedPublish, 'Interner Geheimname'),
-            'Die redaktionelle API ver√∂ffentlichte eine Fassung ohne Pflichtfelder.');
-        $requiredEditor = file_get_contents('http://127.0.0.1:' . $port . '/admin.php?bearbeiten=' . $apiDraft['content_id'],
-            false, stream_context_create($readOptions));
-        expect(is_string($requiredEditor) && str_contains($requiredEditor, 'Fehlende Pflichtfelder:')
-            && str_contains($requiredEditor, 'Pflicht Probe') && str_contains($requiredEditor, 'Vertrauliches Pflichtfeld')
-            && !str_contains($requiredEditor, 'Interner Geheimname'),
-            'Fehlende Pflichtfelder fehlen im Editor oder vertrauliche Feldnamen sind sichtbar.');
-        $adminRequiredEditor = file_get_contents('http://127.0.0.1:' . $port . '/admin.php?bearbeiten=' . $apiDraft['content_id'],
-            false, stream_context_create($taskReadOptions));
-        expect(is_string($adminRequiredEditor) && str_contains($adminRequiredEditor, 'Interner Geheimname'),
-            'Admins k√∂nnen das fehlende vertrauliche Pflichtfeld nicht identifizieren.');
-        $scheduleRequired = $readOptions;
-        $scheduleRequired['http']['method'] = 'POST';
-        $scheduleRequired['http']['header'] .= "\r\nContent-Type: application/x-www-form-urlencoded";
-        $scheduleRequired['http']['content'] = http_build_query([
-            'csrf' => $editorApiToken, 'action' => 'schedule', 'content_id' => $apiDraft['content_id'],
-            'version_no' => 2, 'scheduled_at' => gmdate('Y-m-d\TH:i', time() + 3600),
-        ]);
-        $blockedSchedule = file_get_contents('http://127.0.0.1:' . $port . '/admin.php',
-            false, stream_context_create($scheduleRequired));
-        expect(is_string($blockedSchedule) && str_contains($blockedSchedule, 'Pflicht Probe'),
-            'Ein Termin konnte trotz fehlender Pflichtfelder geplant werden.');
-        $bulkRequired = $scheduleRequired;
-        $bulkRequired['http']['content'] = http_build_query([
-            'csrf' => $editorApiToken, 'action' => 'publish', 'confirm' => '1',
-            'content' => [$apiDraft['content_id'] . ':2'],
-        ]);
-        $blockedBulk = file_get_contents('http://127.0.0.1:' . $port . '/admin-content-bulk.php',
-            false, stream_context_create($bulkRequired));
-        expect(is_string($blockedBulk) && str_contains($blockedBulk, 'Nicht ver√∂ffentlicht:')
-            && str_contains($blockedBulk, 'Pflicht Probe') && !str_contains($blockedBulk, 'Interner Geheimname'),
-            'Eine Massenaktion umging die Pflichtfeldpr√ºfung oder zeigte vertrauliche Feldnamen.');
-        $publicationCount = $content->prepare('SELECT COUNT(*) FROM content_publications WHERE content_id = ?');
-        $publicationCount->execute([$apiDraft['content_id']]);
-        expect((int) $publicationCount->fetchColumn() === 0, 'Eine abgelehnte Ver√∂ffentlichung wurde gespeichert.');
-        $publicationCount->closeCursor();
-        $requiredValue = $content->prepare('INSERT INTO content_field_values '
-            . '(site_id, version_id, field_key, value_json, value_status, source_content_id) '
-            . "VALUES ('runtime-test', ?, ?, ?, ?, NULL)");
-        $requiredValue->execute([$requiredVersion['version_id'], 'pflicht_probe', 'null', 'missing']);
-        $requiredValue->execute([$requiredVersion['version_id'], 'pflicht_bool', 'false', 'provided']);
-        $requiredValue->execute([$requiredVersion['version_id'], 'intern_probe', '"vorhanden"', 'provided']);
-        $blockedPublish = file_get_contents($adminApiUrl, false, stream_context_create($adminApiOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400') && is_string($blockedPublish)
-            && str_contains($blockedPublish, 'Pflicht Probe') && !str_contains($blockedPublish, 'Ja Nein'),
-            'Leere Pflichtwerte oder ein g√ºltiger Ja/Nein-Wert wurden falsch bewertet.');
-        $content->prepare("UPDATE content_field_values SET value_json = ?, value_status = 'provided' "
-            . "WHERE version_id = ? AND field_key = 'pflicht_probe'")
-            ->execute([json_encode('Ausgef√ºllt', JSON_THROW_ON_ERROR), $requiredVersion['version_id']]);
-        file_get_contents($adminApiUrl, false, stream_context_create($adminApiOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200'),
-            'Die Schreib-API ver√∂ffentlichte die best√§tigte Fassung nicht.');
-        $publishedFixture = $content->prepare('SELECT version_id, published_at FROM content_publications WHERE content_id = ?');
-        $publishedFixture->execute([$apiDraft['content_id']]);
-        $publishedRow = $publishedFixture->fetch(PDO::FETCH_ASSOC);
-        $publishedFixture->closeCursor();
-        expect(is_array($publishedRow), 'Die Ver√∂ffentlichung f√ºr den Terminpr√ºfungstest fehlt.');
-        $content->prepare('UPDATE content_publications SET published_at = NULL, scheduled_at = ? '
-            . 'WHERE content_id = ? AND version_id = ?')
-            ->execute([gmdate('Y-m-d\TH:i:s\Z', time() + 3600), $apiDraft['content_id'], $publishedRow['version_id']]);
-        $newRequiredField = [
-            'csrf' => $adminApiToken, 'action' => 'save-field-definition', 'role_key' => $requiredVersion['role_key'],
-            'field_key' => 'neues_pflichtfeld', 'value_type' => 'text', 'label' => 'Neues Pflichtfeld',
-            'completeness_policy' => 'required',
-        ];
-        $fieldDefinitionPost['http']['content'] = http_build_query($newRequiredField);
-        $blockedDefinition = file_get_contents('http://127.0.0.1:' . $port . '/admin.php',
-            false, stream_context_create($fieldDefinitionPost));
-        expect(is_string($blockedDefinition) && str_contains($blockedDefinition, 'geplanten Ver√∂ffentlichung'),
-            'Ein neues Pflichtfeld konnte einen geplanten Termin ung√ºltig machen.');
-        $definitionCount = $content->query("SELECT COUNT(*) FROM content_field_definitions "
-            . "WHERE site_id = 'runtime-test' AND field_key = 'neues_pflichtfeld'")->fetchColumn();
-        expect((int) $definitionCount === 0, 'Eine abgelehnte Felddefinition wurde gespeichert.');
-        $content->prepare('UPDATE content_publications SET published_at = ?, scheduled_at = NULL '
-            . 'WHERE content_id = ? AND version_id = ?')
-            ->execute([$publishedRow['published_at'], $apiDraft['content_id'], $publishedRow['version_id']]);
-        file_put_contents($siteConfigFile, $requiredSiteBytes);
-        $content->exec("DELETE FROM content_field_values WHERE field_key IN ('pflicht_probe', 'pflicht_bool', 'intern_probe', 'empfohlen_probe')");
-        $content->exec("DELETE FROM content_field_definitions WHERE field_key IN ('pflicht_probe', 'pflicht_bool', 'intern_probe', 'empfohlen_probe')");
-        $publicApiBody = file_get_contents('http://127.0.0.1:' . $port . '/api.php?slug=api-test',
-            false, stream_context_create(['http' => ['timeout' => 5]]));
-        $publicApi = json_decode((string) $publicApiBody, true, 16, JSON_THROW_ON_ERROR);
-        expect(($publicApi['data']['title'] ?? null) === 'API ge√§ndert',
-            'Der √ºber die Schreib-API ver√∂ffentlichte Inhalt fehlt in der √∂ffentlichen API.');
-        $content->prepare('UPDATE content_versions SET language = ? WHERE content_id = ? AND version_no = 3')
-            ->execute(['ar', $apiDraft['content_id']]);
-        $languageApi = file_get_contents('http://127.0.0.1:' . $port . '/api.php?language=ar&fields=slug,language',
-            false, stream_context_create(['http' => ['timeout' => 5]]));
-        $languageData = json_decode((string) $languageApi, true, 16, JSON_THROW_ON_ERROR);
-        expect(($languageData['data'] ?? null) === [['slug' => 'api-test', 'language' => 'ar']],
-            'Die API filtert nicht nach der Sprache der ver√∂ffentlichten Fassung.');
-        $languageDetail = file_get_contents('http://127.0.0.1:' . $port . '/api.php?slug=api-test&language=ar&fields=language',
-            false, stream_context_create(['http' => ['timeout' => 5]]));
-        $languageDetailData = json_decode((string) $languageDetail, true, 16, JSON_THROW_ON_ERROR);
-        expect(($languageDetailData['data'] ?? null) === ['language' => 'ar'],
-            'Der Sprachfilter liefert die passende Einzelabfrage nicht.');
-        $languageDetail = file_get_contents('http://127.0.0.1:' . $port . '/api.php?slug=api-test&language=de',
-            false, stream_context_create(['http' => ['timeout' => 5, 'ignore_errors' => true]]));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '404'),
-            'Ein Inhalt mit anderer Sprache wurde trotz Sprachfilter ausgegeben.');
-        file_get_contents('http://127.0.0.1:' . $port . '/api.php?language=ar-invalid',
-            false, stream_context_create(['http' => ['timeout' => 5, 'ignore_errors' => true]]));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'), 'Eine ung√ºltige Sprache wurde akzeptiert.');
-        $languagePage = file_get_contents('http://127.0.0.1:' . $port . '/index.php?seite=api-test',
-            false, stream_context_create(['http' => ['timeout' => 5]]));
-        expect(is_string($languagePage) && str_contains($languagePage, '<article lang="ar" dir="auto">'),
-            'Der ver√∂ffentlichte Inhalt kennzeichnet Sprache und Schreibrichtung nicht.');
-        $languageSearch = file_get_contents('http://127.0.0.1:' . $port . '/suche.php?q=api-test',
-            false, stream_context_create(['http' => ['timeout' => 5]]));
-        expect(is_string($languageSearch) && str_contains($languageSearch, '<article lang="ar" dir="auto">'),
-            'Das Suchergebnis kennzeichnet seine Inhaltssprache nicht.');
-        $testPageQuery = $content->query("SELECT content_id FROM content_versions WHERE slug = 'testseite' "
-            . "AND lifecycle = 'published' ORDER BY version_no DESC LIMIT 1");
-        $testPageId = $testPageQuery->fetchColumn();
-        $testPageQuery->closeCursor();
-        expect(is_string($testPageId), 'Die √∂ffentliche Testseite f√ºr √úbersetzungen fehlt.');
-        $translationId = bin2hex(random_bytes(16));
-        $translationInsert = $content->prepare(
-            "INSERT INTO content_relations (site_id, relation_id, from_content_id, to_content_id, relation_type, sort_order, created_at) "
-            . "VALUES ('runtime-test', ?, ?, ?, 'translation-public', 0, '2020')"
-        );
-        $translationInsert->execute([$translationId, $apiDraft['content_id'], $testPageId]);
-        $translationSiteBytes = file_get_contents($siteConfigFile);
-        $translationSite = json_decode($translationSiteBytes, true, 8, JSON_THROW_ON_ERROR);
-        $translationSite['public_base_url'] = 'https://example.test/unterseite/';
-        file_put_contents($siteConfigFile, json_encode($translationSite, JSON_THROW_ON_ERROR));
-        $languagePage = file_get_contents('http://127.0.0.1:' . $port . '/index.php?seite=api-test&sprache=ar',
-            false, stream_context_create($metadataOptions));
-        expect(is_string($languagePage) && str_contains($languagePage, 'index.php?seite=testseite&amp;sprache=de')
-            && str_contains($languagePage, 'hreflang="de"'), 'Die ver√∂ffentlichte √úbersetzung fehlt.');
-        expect(str_contains($languagePage, '<link rel="alternate" hreflang="ar" href="https://example.test/unterseite/index.php?seite=api-test">')
-            && str_contains($languagePage, '<link rel="alternate" hreflang="de" href="https://example.test/unterseite/index.php?seite=testseite">')
-            && !str_contains($languagePage, 'attacker.invalid'),
-            'Die SEO-Sprachversionen enthalten falsche √∂ffentliche Adressen.');
-        $draftQuery = $content->query("SELECT content_id FROM content_versions WHERE slug = 'redaktionsentwurf' "
-            . "AND lifecycle = 'draft' ORDER BY version_no DESC LIMIT 1");
-        $draftTranslationId = $draftQuery->fetchColumn();
-        $draftQuery->closeCursor();
-        expect(is_string($draftTranslationId), 'Ein unver√∂ffentlichter Testinhalt fehlt.');
-        $draftRelationId = bin2hex(random_bytes(16));
-        $translationInsert->execute([$draftRelationId, $apiDraft['content_id'], $draftTranslationId]);
-        $languagePage = file_get_contents('http://127.0.0.1:' . $port . '/index.php?seite=api-test',
-            false, stream_context_create(['http' => ['timeout' => 5]]));
-        expect(is_string($languagePage) && !str_contains($languagePage, 'redaktionsentwurf'),
-            'Eine unver√∂ffentlichte √úbersetzung wurde verlinkt.');
-        $content->prepare('DELETE FROM content_relations WHERE site_id = ? AND relation_id = ?')
-            ->execute(['runtime-test', $draftRelationId]);
-        $translationExpiryQuery = $content->prepare('SELECT version_id, expires_at FROM content_publications '
-            . 'WHERE site_id = ? AND content_id = ?');
-        $translationExpiryQuery->execute(['runtime-test', $testPageId]);
-        $translationExpiries = $translationExpiryQuery->fetchAll(PDO::FETCH_ASSOC);
-        $translationExpiryQuery->closeCursor();
-        $content->prepare('UPDATE content_publications SET expires_at = ? WHERE site_id = ? AND content_id = ?')
-            ->execute(['2001-01-01T00:00:00Z', 'runtime-test', $testPageId]);
-        $expiredTranslation = file_get_contents('http://127.0.0.1:' . $port . '/index.php?seite=api-test',
-            false, stream_context_create($publicOptions));
-        expect(is_string($expiredTranslation) && !str_contains($expiredTranslation, '<link rel="alternate" hreflang='),
-            'Eine abgelaufene √úbersetzung wurde als SEO-Sprachversion ausgegeben.');
-        $restoreTranslationExpiry = $content->prepare('UPDATE content_publications SET expires_at = ? '
-            . 'WHERE site_id = ? AND version_id = ?');
-        foreach ($translationExpiries as $translationExpiry) {
-            $restoreTranslationExpiry->execute([$translationExpiry['expires_at'], 'runtime-test', $translationExpiry['version_id']]);
-        }
-        $languagePage = file_get_contents('http://127.0.0.1:' . $port . '/index.php?seite=testseite&sprache=de',
-            false, stream_context_create(['http' => ['timeout' => 5]]));
-        expect(is_string($languagePage) && str_contains($languagePage, 'index.php?seite=api-test&amp;sprache=ar')
-            && str_contains($languagePage, 'hreflang="ar"')
-            && str_contains($languagePage, '<link rel="alternate" hreflang="ar" href="https://example.test/unterseite/index.php?seite=api-test">')
-            && str_contains($languagePage, '<link rel="alternate" hreflang="de" href="https://example.test/unterseite/index.php?seite=testseite">'),
-            'Die √úbersetzungsbeziehung ist √∂ffentlich nicht beidseitig.');
-        $content->prepare('DELETE FROM content_relations WHERE site_id = ? AND relation_id = ?')
-            ->execute(['runtime-test', $translationId]);
-        file_put_contents($siteConfigFile, $translationSiteBytes);
-        $languageHome = file_get_contents('http://127.0.0.1:' . $port . '/index.php?sprache=ar',
-            false, stream_context_create(['http' => ['timeout' => 5]]));
-        expect(is_string($languageHome) && str_contains($languageHome, 'index.php?seite=api-test')
-            && !str_contains($languageHome, 'index.php?seite=testseite')
-            && str_contains($languageHome, 'ansicht=alle&amp;sprache=ar')
-            && !str_contains($languageHome, 'ansicht=beitraege&amp;sprache=ar'),
-            'Die √∂ffentliche Sprachansicht filtert Inhalte nicht oder verliert den Filter in der Navigation.');
-        file_get_contents('http://127.0.0.1:' . $port . '/index.php?seite=api-test&sprache=de',
-            false, stream_context_create(['http' => ['timeout' => 5, 'ignore_errors' => true]]));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '404'),
-            'Eine Inhaltsadresse wurde mit falscher Sprache ausgeliefert.');
-        file_get_contents('http://127.0.0.1:' . $port . '/index.php?sprache=ar-invalid',
-            false, stream_context_create(['http' => ['timeout' => 5, 'ignore_errors' => true]]));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
-            'Die √∂ffentliche Ansicht akzeptierte einen ung√ºltigen Sprachcode.');
-        $content->prepare('UPDATE content_versions SET language = ? WHERE content_id = ? AND version_no = 3')
-            ->execute(['de', $apiDraft['content_id']]);
-        $apiSource = $content->prepare(
-            'SELECT version_id FROM content_versions WHERE content_id = :id AND version_no = 1'
-        );
-        $apiSource->execute(['id' => $apiDraft['content_id']]);
-        $apiSourceId = $apiSource->fetchColumn();
-        $apiSource->closeCursor();
-        $adminApiOptions['http']['content'] = json_encode([
-            'action' => 'restore', 'content_id' => $apiDraft['content_id'], 'version_no' => 3,
-            'source_version_id' => $apiSourceId,
-        ], JSON_THROW_ON_ERROR);
-        $adminApiBody = file_get_contents($adminApiUrl, false, stream_context_create($adminApiOptions));
-        $apiRestored = json_decode((string) $adminApiBody, true, 16, JSON_THROW_ON_ERROR);
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200')
-            && ($apiRestored['data']['version_no'] ?? null) === 4,
-            'Die Schreib-API stellte eine historische Fassung nicht als Entwurf wieder her.');
-        $structuredSourceQuery = $content->query(
-            "SELECT v.content_id, v.version_id FROM content_versions v WHERE v.slug = 'strukturierter-datensatz' "
-            . 'AND EXISTS (SELECT 1 FROM content_field_values f WHERE f.version_id = v.version_id) '
-            . 'AND EXISTS (SELECT 1 FROM content_media_usages m WHERE m.version_id = v.version_id) '
-            . 'ORDER BY v.version_no DESC LIMIT 1'
-        );
-        $structuredSource = $structuredSourceQuery->fetch(PDO::FETCH_ASSOC);
-        $structuredSourceQuery->closeCursor();
-        $structuredLatestQuery = $content->prepare(
-            'SELECT MAX(version_no) FROM content_versions WHERE content_id = :id'
-        );
-        expect(is_array($structuredSource), 'Eine verkn√ºpfte historische Testfassung fehlt.');
-        $structuredLatestQuery->execute(['id' => $structuredSource['content_id']]);
-        $structuredLatest = (int) $structuredLatestQuery->fetchColumn();
-        $structuredLatestQuery->closeCursor();
-        $adminApiOptions['http']['content'] = json_encode([
-            'action' => 'restore', 'content_id' => $structuredSource['content_id'],
-            'version_no' => $structuredLatest, 'source_version_id' => $structuredSource['version_id'],
-        ], JSON_THROW_ON_ERROR);
-        file_get_contents($adminApiUrl, false, stream_context_create($adminApiOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200'),
-            'Eine historische Fassung mit Verkn√ºpfungen konnte nicht √ºbernommen werden.');
-        $structuredCurrent = $content->query(
-            "SELECT content_id, version_id, version_no, title, slug, summary, body_json FROM content_versions "
-            . "WHERE slug = 'strukturierter-datensatz' ORDER BY version_no DESC LIMIT 1"
-        );
-        $structuredBefore = $structuredCurrent->fetch(PDO::FETCH_ASSOC);
-        $structuredCurrent->closeCursor();
-        expect(is_array($structuredBefore), 'Strukturierter API-Testinhalt fehlt.');
-        $linkedFields = $content->prepare(
-            'SELECT field_key, value_json, value_status FROM content_field_values WHERE version_id = :version ORDER BY field_key'
-        );
-        $linkedFields->execute(['version' => $structuredBefore['version_id']]);
-        $fieldsBefore = $linkedFields->fetchAll(PDO::FETCH_ASSOC);
-        $linkedFields->closeCursor();
-        $linkedMedia = $content->prepare(
-            'SELECT media_id FROM content_media_usages WHERE version_id = :version ORDER BY media_id'
-        );
-        $linkedMedia->execute(['version' => $structuredBefore['version_id']]);
-        $mediaBefore = $linkedMedia->fetchAll(PDO::FETCH_COLUMN);
-        $linkedMedia->closeCursor();
-        expect($fieldsBefore !== [] && $mediaBefore !== [], 'Strukturierte API-Testdaten fehlen.');
-        $adminApiOptions['http']['content'] = json_encode([
-            'action' => 'update', 'content_id' => $structuredBefore['content_id'],
-            'version_no' => (int) $structuredBefore['version_no'], 'title' => $structuredBefore['title'],
-            'slug' => $structuredBefore['slug'], 'summary' => $structuredBefore['summary'] ?? '',
-            'body' => json_decode($structuredBefore['body_json'], true, 16, JSON_THROW_ON_ERROR),
-        ], JSON_THROW_ON_ERROR);
-        $adminApiBody = file_get_contents($adminApiUrl, false, stream_context_create($adminApiOptions));
-        $structuredUpdate = json_decode((string) $adminApiBody, true, 16, JSON_THROW_ON_ERROR);
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200'),
-            'Die Schreib-API konnte einen Inhalt mit strukturierten Daten nicht bearbeiten.');
-        $newVersion = $content->prepare(
-            'SELECT version_id FROM content_versions WHERE content_id = :id AND version_no = :number'
-        );
-        $newVersion->execute(['id' => $structuredBefore['content_id'], 'number' => $structuredUpdate['data']['version_no']]);
-        $newVersionId = $newVersion->fetchColumn();
-        $newVersion->closeCursor();
-        $linkedFields->execute(['version' => $newVersionId]);
-        $fieldsAfter = $linkedFields->fetchAll(PDO::FETCH_ASSOC);
-        $linkedFields->closeCursor();
-        $linkedMedia->execute(['version' => $newVersionId]);
-        $mediaAfter = $linkedMedia->fetchAll(PDO::FETCH_COLUMN);
-        $linkedMedia->closeCursor();
-        expect($fieldsAfter === $fieldsBefore && $mediaAfter === $mediaBefore,
-            'Die Schreib-API verwarf strukturierte Felder oder Medienzuordnungen.');
+N¬à	‘—T‘“S”àH¬à	‹‹]ÿYZ[ó›\Ÿ\ó⁄Y	»Oà	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊Kà	‹‹]‹\‹›€‹ô›ô\ú⁄[€â»Oà\⁄
+	‹⁄LçMâÀ	\Ÿ\ñ…‹\‹›€‹ô⁄\⁄	◊JKà	‹‹]€\›ÿX›]ö]I»Oà[YJ
+KàN¬àŸ\‹⁄[€ó›‹ö]Wÿ€‹ŸJ
+N¬à	Y]‹àH	€\ÀOú]Y\ûJî—SP’\Ÿ\ó⁄Y\‹›€‹ô⁄\⁄îì”H€\◊›\Ÿ\ú»“TëHŸ⁄[ó€ò[YHH	‹ù[ù[YKYY]‹â»äKOôô]⁄
+ŒéëëU“–T‘”– N¬à^X›
+\◊ÿ\úò^J	Y]‹äK	‘ôYZ›[€ú⁄€€ù»∞ÔàU\›ôZâ N¬àŸ\‹⁄[€ó⁄Y
+	⁄\›‹û]\›Y]‹â N¬àŸ\‹⁄[€ó‹›\ù
 
-        $auditUrl = 'http://127.0.0.1:' . $port . '/admin-audit.php';
-        $auditOptions = ['http' => ['ignore_errors' => true, 'follow_location' => 0, 'timeout' => 5]];
-        file_get_contents($auditUrl, false, stream_context_create($auditOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Das Auditprotokoll war unangemeldet zug√§nglich.');
-        $auditOptions['http']['header'] = 'Cookie: PHPSESSID=historytesteditor';
-        file_get_contents($auditUrl, false, stream_context_create($auditOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Ein Redaktionskonto konnte das Auditprotokoll lesen.');
-        $auditInsert = $cms->prepare(
-            'INSERT INTO cms_audit_events (event_id, site_id, actor_id, action, object_type, object_id, created_at, details_json) '
-            . 'VALUES (:id, :site, :actor, :action, :type, :object, :created, :details)'
-        );
-        $auditInsert->execute([
-            'id' => str_repeat('f', 32), 'site' => 'runtime-test', 'actor' => $user['user_id'],
-            'action' => 'test.event', 'type' => 'test', 'object' => '1', 'created' => '2099-01-01T00:00:00Z',
-            'details' => '{"text":"<script>Audit</script>"}',
-        ]);
-        $auditInsert->closeCursor();
-        $auditOptions['http']['header'] = 'Cookie: PHPSESSID=historytestadmin';
-        $auditBody = file_get_contents($auditUrl, false, stream_context_create($auditOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($auditBody)
-            && str_contains($auditBody, '&lt;script&gt;Audit&lt;/script&gt;')
-            && !str_contains($auditBody, '<script>Audit</script>'),
-            'Das Auditprotokoll ist nicht sicher f√ºr Admins dargestellt.');
-        file_get_contents($auditUrl . '?page=0', false, stream_context_create($auditOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
-            'Eine ung√ºltige Audit-Seitennummer wurde akzeptiert.');
+N¬à	‘—T‘“S”àH¬à	‹‹]ÿYZ[ó›\Ÿ\ó⁄Y	»Oà	Y]‹ñ…›\Ÿ\ó⁄Y	◊Kà	‹‹]‹\‹›€‹ô›ô\ú⁄[€â»Oà\⁄
+	‹⁄LçMâÀ	Y]‹ñ…‹\‹›€‹ô⁄\⁄	◊JKà	‹‹]€\›ÿX›]ö]I»Oà[YJ
+KàN¬àŸ\‹⁄[€ó›‹ö]Wÿ€‹ŸJ
+N¬à	Ÿ⁄[ï⁄Ÿ[àHö[åö^
+ò[ô€Wÿû]\ ÃäJN¬àŸ\‹⁄[€ó⁄Y
+	€Ÿ⁄[ù\›	 N¬àŸ\‹⁄[€ó‹›\ù
 
-        $rightsUrl = 'http://127.0.0.1:' . $port . '/admin-rights.php';
-        $rightsOptions = ['http' => ['ignore_errors' => true, 'follow_location' => 0, 'timeout' => 5]];
-        file_get_contents($rightsUrl, false, stream_context_create($rightsOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Private Rechteanfragen waren unangemeldet erreichbar.');
-        $rightsOptions['http']['header'] = 'Cookie: PHPSESSID=historytesteditor';
-        file_get_contents($rightsUrl, false, stream_context_create($rightsOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Ein Redaktionskonto konnte private Rechteanfragen lesen.');
-        $rightsOptions['http']['header'] = 'Cookie: PHPSESSID=historytestadmin';
-        $rightsBody = file_get_contents($rightsUrl, false, stream_context_create($rightsOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($rightsBody)
-            && str_contains($rightsBody, '&lt;script&gt;Rechte&lt;/script&gt;')
-            && !str_contains($rightsBody, '<script>Rechte</script>')
-            && str_contains($rightsBody, 'Gepr√ºft')
-            && preg_match('/name="csrf" value="([a-f0-9]+)"/', $rightsBody, $rightsCsrf) === 1
-            && preg_match('/name="revision" value="([a-f0-9]+)"/', $rightsBody, $rightsRevision) === 1,
-            'Rechteanfragen sind f√ºr Admins nicht korrekt oder nicht sicher dargestellt.');
-        $rightsOptions['http']['method'] = 'POST';
-        $rightsOptions['http']['header'] .= "\r\nContent-Type: application/x-www-form-urlencoded";
-        $rightsOptions['http']['content'] = http_build_query(['csrf' => 'invalid']);
-        file_get_contents($rightsUrl, false, stream_context_create($rightsOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Eine Rechte√§nderung ohne g√ºltiges CSRF-Token wurde akzeptiert.');
-        $rightsOptions['http']['content'] = http_build_query([
-            'csrf' => $rightsCsrf[1], 'id' => 1, 'revision' => $rightsRevision[1], 'status' => 'requested',
-            'confirmation' => '', 'confirmation_date' => '', 'scope' => 'Nutzung', 'notes' => 'HTTP-Test',
-            'linked_content_id' => $versions[0]['content_id'], 'linked_media_id' => str_repeat('c', 32),
-        ]);
-        file_get_contents($rightsUrl, false, stream_context_create($rightsOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Admins konnten eine Rechteanfrage √ºber HTTP nicht speichern.');
-        file_get_contents($rightsUrl, false, stream_context_create($rightsOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
-            'Eine veraltete Rechte√§nderung wurde √ºber HTTP akzeptiert.');
+N¬à	‘—T‘“S”àH…ÿ‹‹ôâ»Oà	Ÿ⁄[ï⁄Ÿ[óN¬àŸ\‹⁄[€ó›‹ö]Wÿ€‹ŸJ
+N¬à	ô]öY]”Ÿ⁄[ï⁄Ÿ[àHö[åö^
+ò[ô€Wÿû]\ ÃäJN¬àŸ\‹⁄[€ó⁄Y
+	‹ô]öY]€Ÿ⁄[â N¬àŸ\‹⁄[€ó‹›\ù
 
-        $contactUrl = 'http://127.0.0.1:' . $port . '/contact.php';
-        $contactAdminUrl = 'http://127.0.0.1:' . $port . '/admin-contact.php';
-        $contactPublicOptions = ['http' => [
-            'ignore_errors' => true, 'follow_location' => 0, 'timeout' => 5,
-            'header' => 'Cookie: PHPSESSID=contacttest',
-        ]];
-        $contactFallback = file_get_contents($contactUrl, false, stream_context_create($contactPublicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($contactFallback)
-            && str_contains($contactFallback, 'Das Kontaktformular ist derzeit nicht verf√ºgbar')
-            && !str_contains($contactFallback, 'name="message"'),
-            'Die deaktivierte Kontaktseite zeigt kein sicheres Formular-Fallback.');
-        $disabledContactPost = $contactPublicOptions;
-        $disabledContactPost['http']['method'] = 'POST';
-        $disabledContactPost['http']['content'] = 'message=Test';
-        $disabledContactPost['http']['header'] .= "\r\nContent-Type: application/x-www-form-urlencoded";
-        file_get_contents($contactUrl, false, stream_context_create($disabledContactPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Das deaktivierte Kontaktformular akzeptiert eine Nachricht.');
-        $contactAdminOptions = ['http' => [
-            'ignore_errors' => true, 'follow_location' => 0, 'timeout' => 5,
-            'header' => 'Cookie: PHPSESSID=historytesteditor',
-        ]];
-        file_get_contents($contactAdminUrl, false, stream_context_create($contactAdminOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Ein Redaktionskonto konnte den privaten Kontakteingang lesen.');
-        $contactAdminOptions['http']['header'] = 'Cookie: PHPSESSID=historytestadmin';
-        $adminContactBody = file_get_contents($contactAdminUrl, false, stream_context_create($contactAdminOptions));
-        expect(is_string($adminContactBody) && str_contains($adminContactBody, 'Deaktiviert')
-            && preg_match('/name="csrf" value="([a-f0-9]+)"/', $adminContactBody, $contactAdminCsrf) === 1,
-            'Der Kontakteingang konnte nicht verwaltet werden.');
-        $contactAdminOptions['http']['method'] = 'POST';
-        $contactAdminOptions['http']['header'] .= "\r\nContent-Type: application/x-www-form-urlencoded";
-        $contactAdminOptions['http']['content'] = http_build_query([
-            'csrf' => $contactAdminCsrf[1], 'action' => 'settings', 'expected' => '0', 'enabled' => '1',
-        ]);
-        file_get_contents($contactAdminUrl, false, stream_context_create($contactAdminOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Das Kontaktformular konnte nicht aktiviert werden.');
-        $homepageBody = file_get_contents('http://127.0.0.1:' . $port . '/index.php',
-            false, stream_context_create(['http' => ['timeout' => 5]]));
-        expect(is_string($homepageBody) && str_contains($homepageBody, 'href="contact.php"'),
-            'Das aktive Kontaktformular wurde nicht auf der Website verlinkt.');
-        $contactBody = file_get_contents($contactUrl, false, stream_context_create($contactPublicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($contactBody)
-            && str_contains($contactBody, 'Nachricht senden'),
-            'Das aktivierte Kontaktformular war nicht erreichbar.');
-        $previewContactUrl = $contactUrl . '?' . $previewQuery;
-        $previewContact = file_get_contents($previewContactUrl, false, stream_context_create($themePreviewOptions));
-        expect(is_string($previewContact) && str_contains($previewContact, 'Kontaktformular ist in der Theme-Vorschau deaktiviert')
-            && !str_contains($previewContact, 'name="message"'), 'Die Vorschau zeigte ein aktives Kontaktformular.');
-        $previewPost['http']['content'] = http_build_query(['csrf' => $adminApiToken, 'name' => 'Test',
-            'email' => 'test@example.test', 'message' => 'Darf nicht gespeichert werden']);
-        file_get_contents($previewContactUrl, false, stream_context_create($previewPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'In der Theme-Vorschau wurde eine Kontaktnachricht angenommen.');
-        $contactPublicOptions['http']['method'] = 'POST';
-        $contactPublicOptions['http']['header'] .= "\r\nContent-Type: application/x-www-form-urlencoded";
-        $contactPublicOptions['http']['content'] = http_build_query([
-            'csrf' => 'invalid', 'name' => 'Test', 'email' => 'test@example.test', 'message' => 'Hallo',
-        ]);
-        file_get_contents($contactUrl, false, stream_context_create($contactPublicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Eine Kontaktnachricht ohne g√ºltiges CSRF-Token wurde akzeptiert.');
-        $contactPublicOptions['http']['content'] = http_build_query([
-            'csrf' => $contactToken, 'name' => 'Test', 'email' => 'test@example.test',
-            'message' => '<script>Kontakt</script>',
-        ]);
-        for ($attempt = 0; $attempt < 5; $attempt++) {
-            file_get_contents($contactUrl, false, stream_context_create($contactPublicOptions));
-            expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-                'Eine zul√§ssige Kontaktnachricht wurde nicht angenommen.');
-        }
-        file_get_contents($contactUrl, false, stream_context_create($contactPublicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '429'),
-            'Das Sitzungslimit f√ºr Kontaktnachrichten wurde nicht durchgesetzt.');
-        $contactAdminOptions['http']['method'] = 'GET';
-        unset($contactAdminOptions['http']['content']);
-        $adminContactBody = file_get_contents($contactAdminUrl, false, stream_context_create($contactAdminOptions));
-        expect(is_string($adminContactBody) && str_contains($adminContactBody, '&lt;script&gt;Kontakt&lt;/script&gt;')
-            && !str_contains($adminContactBody, '<script>Kontakt</script>')
-            && preg_match('/name="message_id" value="([a-f0-9]{32})"/', $adminContactBody, $contactMessage) === 1,
-            'Die private Nachricht wurde nicht sicher dargestellt.');
-        $contactAdminOptions['http']['method'] = 'POST';
-        $contactAdminOptions['http']['content'] = http_build_query([
-            'csrf' => $contactAdminCsrf[1], 'action' => 'delete', 'message_id' => $contactMessage[1],
-        ]);
-        file_get_contents($contactAdminUrl, false, stream_context_create($contactAdminOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
-            'Eine Kontaktnachricht wurde ohne Best√§tigung gel√∂scht.');
-        $contactAdminOptions['http']['content'] = http_build_query([
-            'csrf' => $contactAdminCsrf[1], 'action' => 'delete', 'message_id' => $contactMessage[1], 'confirm' => '1',
-        ]);
-        file_get_contents($contactAdminUrl, false, stream_context_create($contactAdminOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Die best√§tigte L√∂schung einer Kontaktnachricht schlug fehl.');
-        $contactAdminOptions['http']['content'] = http_build_query([
-            'csrf' => $contactAdminCsrf[1], 'action' => 'settings', 'expected' => '1', 'enabled' => '0',
-        ]);
-        file_get_contents($contactAdminUrl, false, stream_context_create($contactAdminOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Das Kontaktformular konnte nicht deaktiviert werden.');
-        $contactPublicOptions['http']['method'] = 'GET';
-        unset($contactPublicOptions['http']['content']);
-        $contactFallback = file_get_contents($contactUrl, false, stream_context_create($contactPublicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($contactFallback)
-            && !str_contains($contactFallback, 'name="message"')
-            && str_contains($contactFallback, 'Das Kontaktformular ist derzeit nicht verf√ºgbar'),
-            'Die deaktivierte Kontaktseite bietet kein sicheres Fallback.');
+N¬à	‘—T‘“S”àH…ÿ‹‹ôâ»Oà	ô]öY]”Ÿ⁄[ï⁄Ÿ[óN¬àŸ\‹⁄[€ó›‹ö]Wÿ€‹ŸJ
+N¬à	€€ùX›⁄Ÿ[àHö[åö^
+ò[ô€Wÿû]\ ÃäJN¬àŸ\‹⁄[€ó⁄Y
+	ÿ€€ùX›\›	 N¬àŸ\‹⁄[€ó‹›\ù
 
-        $url = 'http://127.0.0.1:' . $port . '/admin.php?versionen=' . $versions[0]['content_id']
-            . '&version_a=' . $versions[0]['version_id'] . '&version_b=' . $versions[1]['version_id'];
-        $options = ['http' => ['ignore_errors' => true, 'follow_location' => 0, 'timeout' => 5]];
-        file_get_contents($url, false, stream_context_create($options));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Der Fassungsvergleich ist ohne Anmeldung erreichbar.');
-        $options['http']['header'] = 'Cookie: PHPSESSID=historytestadmin';
-        $body = file_get_contents($url, false, stream_context_create($options));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($body)
-            && str_contains($body, 'Vergleich: Fassung')
-            && str_contains($body, '&lt;script&gt;') && !str_contains($body, '<script>'),
-            'Der angemeldete Fassungsvergleich oder das HTML-Escaping ist fehlerhaft: '
-            . implode(' | ', $http_response_header ?? []) . ' ' . (string) file_get_contents($log));
-        expect(str_contains($body, 'preview.php?inhalt=' . $versions[0]['content_id']),
-            'Der Fassungsverlauf verlinkt keine Vorschau.');
-        $draftId = $content->query(
-            "SELECT content_id FROM content_versions WHERE slug = 'redaktionsentwurf' LIMIT 1"
-        )->fetchColumn();
-        $draftList = file_get_contents('http://127.0.0.1:' . $port . '/admin.php?suche=redaktionsentwurf',
-            false, stream_context_create($options));
-        expect(is_string($draftId) && is_string($draftList)
-            && str_contains($draftList, 'name="version_no" value="1"')
-            && preg_match('/name="csrf" value="([a-f0-9]+)"/', $draftList, $publishCsrf) === 1,
-            'Das Ver√∂ffentlichungsformular enth√§lt keine erwartete Fassung.');
-        foreach (['/admin.php?suche=redaktionsentwurf', '/admin-content.php?suche=redaktionsentwurf',
-            '/admin-content.php?suche=redaktionsentwurf&ansicht=karten'] as $noCoverPath) {
-            $noCover = file_get_contents('http://127.0.0.1:' . $port . $noCoverPath, false, stream_context_create($options));
-            expect(is_string($noCover) && str_contains($noCover, 'cms-content-thumb-generic'),
-                'A missing cover has no placeholder.');
-        }
-        $draftQuery = $content->prepare('SELECT version_id, title FROM content_versions WHERE content_id = ? ORDER BY version_no DESC LIMIT 1');
-        $draftQuery->execute([$draftId]);
-        $draftVersion = $draftQuery->fetch(PDO::FETCH_ASSOC);
-        $draftQuery->closeCursor();
-        expect(is_array($draftVersion), 'Eine Entwurfsfassung f√ºr die Vorschau fehlt.');
-        $previewUrl = 'http://127.0.0.1:' . $port . '/preview.php?inhalt=' . $draftId
-            . '&fassung=' . $draftVersion['version_id'];
-        $previewOptions = ['http' => ['ignore_errors' => true, 'follow_location' => 0, 'timeout' => 5]];
-        file_get_contents($previewUrl, false, stream_context_create($previewOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'), 'Die Vorschau war ohne Anmeldung erreichbar.');
-        $previewOptions['http']['header'] = 'Cookie: PHPSESSID=historytesteditor';
-        $previewBody = file_get_contents($previewUrl, false, stream_context_create($previewOptions));
-        $previewHeaders = implode("\n", $http_response_header ?? []);
-        expect(str_contains($previewHeaders, '200') && is_string($previewBody)
-            && str_contains($previewBody, htmlspecialchars($draftVersion['title'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'))
-            && str_contains($previewBody, 'Gesch√ºtzte Vorschau')
-            && stripos($previewHeaders, 'Cache-Control: no-store') !== false
-            && stripos($previewHeaders, 'X-Robots-Tag: noindex, nofollow') !== false,
-            'Die gesch√ºtzte Entwurfsvorschau oder ihre Datenschutzheader fehlen.');
-        $editDraft = file_get_contents('http://127.0.0.1:' . $port . '/admin.php?bearbeiten=' . $draftId,
-            false, stream_context_create($previewOptions));
-        expect(is_string($editDraft) && str_contains($editDraft, 'preview.php?inhalt=' . $draftId)
-            && str_contains($editDraft, 'data-editor-form') && str_contains($editDraft, 'data-editor-state')
-            && str_contains($editDraft, 'name="body_format"') && str_contains($editDraft, 'Strukturierter Text')
-            && str_contains($editDraft, 'formaction="preview-unsaved.php"')
-            && str_contains($editDraft, 'Text auf Barrierefreiheit pr√ºfen')
-            && str_contains($editDraft, 'data-editor-publish')
-            && str_contains($editDraft, '<summary>Suchvorschau</summary>')
-            && str_contains($editDraft, 'Kein Kurztext vorhanden.')
-            && str_contains($editDraft, 'Gespeicherte Fassung ver√∂ffentlichen')
-            && str_contains($editDraft, 'name="version_no" value="1"'),
-            'Editorinformationen, gespeicherte Vorschau oder versionsgebundene Ver√∂ffentlichung fehlen.');
-        $draftSummary = 'Privater Entwurf "nur Redaktion" <script>';
-        $content->prepare('UPDATE content_versions SET summary = ? WHERE version_id = ?')
-            ->execute([$draftSummary, $draftVersion['version_id']]);
-        $seoDraft = file_get_contents('http://127.0.0.1:' . $port . '/admin.php?bearbeiten=' . $draftId,
-            false, stream_context_create($previewOptions));
-        $seoStart = is_string($seoDraft) ? strstr($seoDraft, '<summary>Suchvorschau</summary>') : false;
-        $seoPanel = is_string($seoStart) ? strstr($seoStart, '</details>', true) : false;
-        expect(is_string($seoPanel) && str_contains($seoPanel, htmlspecialchars($draftSummary, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'))
-            && !str_contains($seoPanel, '<script>'), 'Die Suchvorschau maskiert den gespeicherten Kurztext nicht.');
-        $draftPublic = file_get_contents('http://127.0.0.1:' . $port . '/index.php?seite=redaktionsentwurf',
-            false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '404') && is_string($draftPublic)
-            && !str_contains($draftPublic, $draftSummary) && !str_contains($draftPublic, 'name="description"'),
-            'Ein Entwurf wurde durch √∂ffentliche Metadaten offengelegt.');
-        $content->prepare('UPDATE content_versions SET summary = ? WHERE version_id = ?')
-            ->execute(['', $draftVersion['version_id']]);
-        $publishedMeta = $content->query(
-            "SELECT v.version_id, v.summary FROM content_versions v JOIN content_publications p "
-            . "ON p.site_id = v.site_id AND p.version_id = v.version_id "
-            . "WHERE v.slug = 'testseite' AND v.lifecycle = 'published' "
-            . "ORDER BY COALESCE(p.published_at, p.scheduled_at) DESC, v.version_no DESC LIMIT 1"
-        )->fetch(PDO::FETCH_ASSOC);
-        expect(is_array($publishedMeta), 'Die ver√∂ffentlichte Fassung f√ºr den Metadatentest fehlt.');
-        $metaSummary = '√ñffentlich "zitiert" <script>';
-        $content->prepare('UPDATE content_versions SET summary = ? WHERE version_id = ?')
-            ->execute([$metaSummary, $publishedMeta['version_id']]);
-        $seoPublic = file_get_contents('http://127.0.0.1:' . $port . '/index.php?seite=testseite',
-            false, stream_context_create($publicOptions));
-        expect(is_string($seoPublic) && str_contains($seoPublic, '<meta name="description" content="'
-            . htmlspecialchars($metaSummary, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '">')
-            && !str_contains($seoPublic, '<script>'),
-            'Die Meta-Description der ver√∂ffentlichten Fassung fehlt oder ist nicht maskiert.');
-        $content->prepare('UPDATE content_versions SET summary = ? WHERE version_id = ?')
-            ->execute([$publishedMeta['summary'], $publishedMeta['version_id']]);
-        expect(preg_match('/name="csrf" value="([a-f0-9]+)"/', $editDraft, $editorCsrf) === 1,
-            'Das Editortoken fehlt.');
-        $unsavedUrl = 'http://127.0.0.1:' . $port . '/preview-unsaved.php';
-        file_get_contents($unsavedUrl, false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Die ungespeicherte Vorschau war ohne Anmeldung erreichbar.');
-        file_get_contents($unsavedUrl, false, stream_context_create($previewOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '405'),
-            'Die ungespeicherte Vorschau akzeptierte GET.');
-        $unsavedOptions = $previewOptions;
-        $unsavedOptions['http']['method'] = 'POST';
-        $unsavedOptions['http']['header'] .= "\r\nContent-Type: application/x-www-form-urlencoded";
-        $unsavedData = ['csrf' => $editorCsrf[1], 'content_id' => $draftId, 'version_no' => '1',
-            'title' => 'Vorschau <script>', 'summary' => 'Nicht gespeichert', 'body' => 'Nur im Formular'];
-        $unsavedOptions['http']['content'] = http_build_query(array_replace($unsavedData, ['csrf' => 'invalid']));
-        file_get_contents($unsavedUrl, false, stream_context_create($unsavedOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Die ungespeicherte Vorschau akzeptierte ein ung√ºltiges CSRF-Token.');
-        $unsavedOptions['http']['content'] = http_build_query($unsavedData);
-        $unsavedPreview = file_get_contents($unsavedUrl, false, stream_context_create($unsavedOptions));
-        $unsavedHeaders = implode("\n", $http_response_header ?? []);
-        expect(str_contains($unsavedHeaders, '200') && is_string($unsavedPreview)
-            && str_contains($unsavedPreview, 'Vorschau &lt;script&gt;')
-            && str_contains($unsavedPreview, 'Nur im Formular') && !str_contains($unsavedPreview, '<script>')
-            && str_contains($unsavedPreview, 'Es wurde nichts gespeichert.')
-            && stripos($unsavedHeaders, 'Cache-Control: no-store') !== false
-            && stripos($unsavedHeaders, 'X-Robots-Tag: noindex, nofollow') !== false,
-            'Die ungespeicherte Vorschau zeigt Eingaben oder Sicherheitsheader falsch an.');
-        $unsavedOptions['http']['content'] = http_build_query(array_replace($unsavedData, [
-            'body_format' => 'structured', 'body' => ':::block faq {"frage":"Vorschaufrage","antwort":"Antwort"}',
-        ]));
-        $changedFormatPreview = file_get_contents($unsavedUrl, false, stream_context_create($unsavedOptions));
-        expect(is_string($changedFormatPreview) && str_contains($changedFormatPreview, '<summary>Vorschaufrage</summary>'),
-            'Die ungespeicherte Vorschau √ºbernahm das ausgew√§hlte Textformat nicht.');
-        $unsavedOptions['http']['content'] = http_build_query(array_replace($unsavedData, ['body_format' => 'html']));
-        file_get_contents($unsavedUrl, false, stream_context_create($unsavedOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
-            'Die ungespeicherte Vorschau akzeptierte ein unbekanntes Textformat.');
-        $draftQuery->execute([$draftId]);
-        $draftAfterPreview = $draftQuery->fetch(PDO::FETCH_ASSOC);
-        $draftQuery->closeCursor();
-        expect($draftAfterPreview === $draftVersion, 'Die Vorschau hat die gespeicherte Fassung ver√§ndert.');
-        $content->prepare('UPDATE content_versions SET body_format = ? WHERE version_id = ?')
-            ->execute(['structured', $draftVersion['version_id']]);
-        $structuredEditor = file_get_contents('http://127.0.0.1:' . $port . '/admin.php?bearbeiten=' . $draftId,
-            false, stream_context_create($previewOptions));
-        expect(is_string($structuredEditor) && str_contains($structuredEditor, 'FAQ- und √ñffnungszeitenbl√∂cke')
-            && str_contains($structuredEditor, '<option value="opening-hours">√ñffnungszeiten</option>'),
-            'Der Hinweis auf verf√ºgbare Funktionsbl√∂cke fehlt im Editor.');
-        $functionalText = ':::block faq {"frage":"Frage <script>","antwort":"Antwort"}' . "\n\n"
-            . ':::block opening-hours {"timezone":"Europe/Berlin","week":{"mon":[["08:00","12:00"]]}}';
-        $unsavedOptions['http']['content'] = http_build_query(array_replace($unsavedData, ['body' => $functionalText]));
-        $functionalPreview = file_get_contents($unsavedUrl, false, stream_context_create($unsavedOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($functionalPreview)
-            && str_contains($functionalPreview, '<summary>Frage &lt;script&gt;</summary>')
-            && str_contains($functionalPreview, '√ñffnungszeiten')
-            && str_contains($functionalPreview, '08:00') && !str_contains($functionalPreview, '<script>'),
-            'FAQ oder √ñffnungszeiten sind in der gesch√ºtzten Vorschau nicht sicher sichtbar.');
-        $unsavedOptions['http']['content'] = http_build_query(array_replace($unsavedData, [
-            'release_check' => '1', 'body' => "## √úbersprungene Ebene\n\n[hier](https://example.test/)",
-        ]));
-        $report = file_get_contents($unsavedUrl, false, stream_context_create($unsavedOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($report)
-            && str_contains($report, 'Freigabecheck f√ºr aktuelle Texteingaben')
-            && str_contains($report, '√ºberspringt') && str_contains($report, 'Warnung')
-            && str_contains($report, 'Medien, Zusatzfelder und die Website')
-            && !str_contains($report, '<script>'),
-            'Der Freigabecheck ist im Editor nicht erreichbar oder zeigt Befunde falsch an.');
-        $unsavedOptions['http']['content'] = http_build_query(array_replace($unsavedData, [
-            'release_check' => '1', 'body_format' => 'structured',
-            'body' => ":::block unbekannt {}\n\n![Bild](https://example.test/image.png)",
-        ]));
-        $blockReport = file_get_contents($unsavedUrl, false, stream_context_create($unsavedOptions));
-        expect(is_string($blockReport) && str_contains($blockReport, 'Funktionsblock ist ung√ºltig')
-            && str_contains($blockReport, 'Bildangabe ist ung√ºltig'),
-            'Ung√ºltige Bild- und Funktionsbl√∂cke sind im Editor-Freigabecheck nicht sichtbar.');
-        $content->prepare('UPDATE content_versions SET body_format = ? WHERE version_id = ?')
-            ->execute(['plain', $draftVersion['version_id']]);
-        $draftQuery->execute([$draftId]);
-        expect($draftQuery->fetch(PDO::FETCH_ASSOC) === $draftVersion,
-            'Der Freigabecheck hat die gespeicherte Fassung ver√§ndert.');
-        $draftQuery->closeCursor();
-        $unsavedOptions['http']['content'] = http_build_query(array_replace($unsavedData, ['version_no' => '999']));
-        file_get_contents($unsavedUrl, false, stream_context_create($unsavedOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '404'),
-            'Die Vorschau akzeptierte eine unbekannte Ausgangsfassung.');
-        $editPostOptions = $previewOptions;
-        $editPostOptions['http']['method'] = 'POST';
-        $editPostOptions['http']['header'] .= "\r\nContent-Type: application/x-www-form-urlencoded";
-        $editPostOptions['http']['content'] = http_build_query([
-            'csrf' => $editorCsrf[1], 'action' => 'save-draft', 'content_id' => $draftId,
-            'version_no' => '1', 'title' => 'Ungespeicherter Testtitel', 'slug' => 'testseite',
-            'summary' => 'Unver√∂ffentlichter Kurztext', 'body' => 'Unver√∂ffentlichter Text',
-        ]);
-        $editError = file_get_contents('http://127.0.0.1:' . $port . '/admin.php?bearbeiten=' . $draftId,
-            false, stream_context_create($editPostOptions));
-        expect(is_string($editError) && str_contains($editError, 'bereits vergeben')
-            && str_contains($editError, 'Ungespeicherter Testtitel')
-            && str_contains($editError, 'Unver√∂ffentlichter Text')
-            && str_contains($editError, 'data-editor-dirty="true"')
-            && str_contains($editError, 'name="version_no" value="1"'),
-            'Ein fehlgeschlagener Speicherversuch verlor Eingaben oder die erwartete Fassung.');
-        $errorSeoStart = strstr($editError, '<summary>Suchvorschau</summary>');
-        $errorSeo = is_string($errorSeoStart) ? strstr($errorSeoStart, '</details>', true) : false;
-        expect(is_string($errorSeo) && !str_contains($errorSeo, 'Unver√∂ffentlichter Kurztext')
-            && str_contains($errorSeo, 'Kein Kurztext vorhanden.'),
-            'Die Suchvorschau zeigte ungespeicherte statt gespeicherter Eingaben.');
-        $editPostOptions['http']['content'] = http_build_query([
-            'csrf' => $editorCsrf[1], 'action' => 'save-draft', 'content_id' => $draftId,
-            'version_no' => '999', 'title' => 'Konflikttext erhalten', 'slug' => 'redaktionsentwurf',
-            'summary' => '', 'body' => 'Nicht √ºberschreiben',
-        ]);
-        $editConflict = file_get_contents('http://127.0.0.1:' . $port . '/admin.php?bearbeiten=' . $draftId,
-            false, stream_context_create($editPostOptions));
-        expect(is_string($editConflict) && str_contains($editConflict, 'Konflikttext erhalten')
-            && str_contains($editConflict, 'name="version_no" value="999"')
-            && str_contains($editConflict, 'Sichern Sie Ihre Eingaben und laden Sie die Seite neu.'),
-            'Ein Versionskonflikt verlor Eingaben oder ersetzte die erwartete Fassung.');
-        $scriptVersion = $content->query(
-            "SELECT content_id, version_id FROM content_versions WHERE body_json LIKE '%<script>%' LIMIT 1"
-        )->fetch(PDO::FETCH_ASSOC);
-        expect(is_array($scriptVersion), 'Eine Fassung mit Test-Markup fehlt.');
-        $scriptPreview = file_get_contents('http://127.0.0.1:' . $port . '/preview.php?inhalt='
-            . $scriptVersion['content_id'] . '&fassung=' . $scriptVersion['version_id'],
-            false, stream_context_create($previewOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($scriptPreview)
-            && str_contains($scriptPreview, '&lt;script&gt;') && !str_contains($scriptPreview, '<script>'),
-            'Markup in einer Fassung wurde in der Vorschau nicht sicher dargestellt.');
-        $wrongPreview = 'http://127.0.0.1:' . $port . '/preview.php?inhalt=' . $draftId
-            . '&fassung=' . $versions[0]['version_id'];
-        file_get_contents($wrongPreview, false, stream_context_create($previewOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '404'),
-            'Die Vorschau akzeptierte eine Fassung eines anderen Inhalts.');
-        $previewOptions['http']['method'] = 'POST';
-        file_get_contents($previewUrl, false, stream_context_create($previewOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '405'), 'Die Vorschau akzeptierte eine POST-Anfrage.');
-        $publishOptions = $options;
-        $publishOptions['http']['method'] = 'POST';
-        $publishOptions['http']['header'] .= "\r\nContent-Type: application/x-www-form-urlencoded";
-        $publishOptions['http']['content'] = http_build_query([
-            'csrf' => $publishCsrf[1], 'action' => 'publish', 'content_id' => $draftId, 'version_no' => 2,
-        ]);
-        $publishBody = file_get_contents('http://127.0.0.1:' . $port . '/admin.php',
-            false, stream_context_create($publishOptions));
-        $publishedDraft = $content->prepare('SELECT COUNT(*) FROM content_publications WHERE content_id = :id');
-        $publishedDraft->execute(['id' => $draftId]);
-        $publishedDraftCount = (int) $publishedDraft->fetchColumn();
-        $publishedDraft->closeCursor();
-        expect(is_string($publishBody) && str_contains($publishBody, 'zwischenzeitlich ge√§ndert')
-            && $publishedDraftCount === 0,
-            'Eine nicht best√§tigte Entwurfsfassung wurde √ºber HTTP ver√∂ffentlicht.');
-        $structuredVersions = $content->query(
-            "SELECT content_id, version_id FROM content_versions WHERE content_id = "
-            . "(SELECT content_id FROM content_versions WHERE slug = 'strukturierter-datensatz' LIMIT 1) "
-            . "AND version_no IN (1, 2) ORDER BY version_no"
-        )->fetchAll(PDO::FETCH_ASSOC);
-        expect(count($structuredVersions) === 2, 'Strukturierte Fassungen f√ºr HTTP-Test fehlen.');
-        $bodyQuery = $content->prepare('SELECT body_format, body_json FROM content_versions WHERE version_id = ?');
-        $bodyQuery->execute([$structuredVersions[1]['version_id']]);
-        $previewOriginalBody = $bodyQuery->fetch(PDO::FETCH_ASSOC);
-        $bodyQuery->closeCursor();
-        $inlineText = "Text vor dem Bild\n\n![Ignorierter Alternativtext](media:123)\n\nText nach dem Bild"
-            . "\n\n![Nicht zugeordnet](media:999)";
-        $updateBody = $content->prepare('UPDATE content_versions SET body_format = ?, body_json = ? WHERE version_id = ?');
-        $updateBody->execute(['structured', json_encode($inlineText, JSON_THROW_ON_ERROR),
-            $structuredVersions[1]['version_id']]);
-        $structuredPreviewUrl = 'http://127.0.0.1:' . $port . '/preview.php?inhalt='
-            . $structuredVersions[1]['content_id'] . '&fassung=' . $structuredVersions[1]['version_id'];
-        $structuredPreviewBody = file_get_contents($structuredPreviewUrl, false, stream_context_create($options));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($structuredPreviewBody)
-            && str_contains($structuredPreviewBody, 'Geburtsjahr') && str_contains($structuredPreviewBody, '1984')
-            && !str_contains($structuredPreviewBody, 'example.test/source')
-            && str_contains($structuredPreviewBody, 'admin-media.php?asset=' . $mediaId . '&amp;file=0')
-            && substr_count($structuredPreviewBody, 'admin-media.php?asset=' . $mediaId . '&amp;file=0') === 1
-            && strpos($structuredPreviewBody, 'Text vor dem Bild') < strpos($structuredPreviewBody, 'admin-media.php?asset=' . $mediaId)
-            && strpos($structuredPreviewBody, 'admin-media.php?asset=' . $mediaId) < strpos($structuredPreviewBody, 'Text nach dem Bild')
-            && str_contains($structuredPreviewBody, 'Bildverweis noch nicht freigegeben.')
-            && str_contains($structuredPreviewBody, 'index.php?seite=testseite')
-            && str_contains($structuredPreviewBody, 'Seite 7'),
-            'Die Vorschau zeigt √∂ffentliche oder vertrauliche Felder falsch an.');
-        $reviewStructuredPreview = file_get_contents($structuredPreviewUrl, false, stream_context_create($reviewOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($reviewStructuredPreview)
-            && str_contains($reviewStructuredPreview, '1984')
-            && !str_contains($reviewStructuredPreview, 'example.test/source')
-            && !str_contains($reviewStructuredPreview, 'admin-media.php')
-            && str_contains($reviewStructuredPreview, 'Originalmedien'),
-            'Die Pr√ºfvorschau zeigt vertrauliche Felder oder Originalmedien.');
-        $previewImageUrl = 'http://127.0.0.1:' . $port . '/admin-media.php?asset=' . $mediaId . '&file=0';
-        file_get_contents($previewImageUrl, false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Ein Vorschau-Medium war ohne Anmeldung erreichbar.');
-        $privateImage = file_get_contents($previewImageUrl, false, stream_context_create($options));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && $privateImage === $testImageBytes,
-            'Das verkn√ºpfte Medium war in der gesch√ºtzten Vorschau nicht abrufbar.');
-        $content->prepare("UPDATE media_assets SET rights_status = 'restricted' WHERE media_id = ?")->execute([$mediaId]);
-        $restrictedPreview = file_get_contents($structuredPreviewUrl, false, stream_context_create($options));
-        expect(is_string($restrictedPreview) && !str_contains($restrictedPreview, 'admin-media.php?asset=' . $mediaId)
-            && str_contains($restrictedPreview, 'Nicht alle verkn√ºpften Medien')
-            && str_contains($restrictedPreview, 'Bildverweis noch nicht freigegeben.'),
-            'Ein nicht freigegebenes Medium erschien in der gespeicherten Vorschau.');
-        $content->prepare("UPDATE media_assets SET rights_status = 'approved' WHERE media_id = ?")->execute([$mediaId]);
-        $content->prepare("UPDATE evidence_links SET review_status = 'unreviewed' WHERE content_id = ?")
-            ->execute([$structuredVersions[1]['content_id']]);
-        $unreviewedPreview = file_get_contents($structuredPreviewUrl, false, stream_context_create($options));
-        expect(is_string($unreviewedPreview) && !str_contains($unreviewedPreview, 'Seite 7'),
-            'Ein ungepr√ºfter Quellenbezug erschien in der Vorschau.');
-        $content->prepare("UPDATE evidence_links SET review_status = 'verified' WHERE content_id = ?")
-            ->execute([$structuredVersions[1]['content_id']]);
-        $updateBody->execute([$previewOriginalBody['body_format'], $previewOriginalBody['body_json'],
-            $structuredVersions[1]['version_id']]);
-        $publication = $content->prepare(
-            'SELECT p.site_id, p.version_id FROM content_publications p JOIN content_versions v '
-            . 'ON v.site_id = p.site_id AND v.version_id = p.version_id '
-            . 'WHERE p.content_id = ? AND v.lifecycle = ? '
-            . 'ORDER BY COALESCE(p.published_at, p.scheduled_at) DESC, v.version_no DESC LIMIT 1'
-        );
-        $publication->execute([$structuredVersions[1]['content_id'], 'published']);
-        $publishedVersion = $publication->fetch(PDO::FETCH_ASSOC);
-        $publication->closeCursor();
-        expect(is_array($publishedVersion), 'Eine ver√∂ffentlichte Fassung f√ºr den Medientest fehlt.');
-        $usageId = bin2hex(random_bytes(16));
-        $content->prepare('INSERT INTO content_media_usages (site_id, usage_id, media_id, content_id, version_id, '
-            . 'usage_role, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-            ->execute([$publishedVersion['site_id'], $usageId, $mediaId, $structuredVersions[1]['content_id'],
-                $publishedVersion['version_id'], 'body', 0, gmdate('Y-m-d\TH:i:s\Z')]);
-        $bodyQuery->execute([$publishedVersion['version_id']]);
-        $publishedOriginalBody = $bodyQuery->fetch(PDO::FETCH_ASSOC);
-        $bodyQuery->closeCursor();
-        $updateBody->execute(['structured', json_encode($inlineText, JSON_THROW_ON_ERROR), $publishedVersion['version_id']]);
-        $publicPage = file_get_contents('http://127.0.0.1:' . $port . '/index.php?seite=strukturierter-datensatz',
-            false, stream_context_create($publicOptions));
-        expect(is_string($publicPage) && str_contains($publicPage,
-            'media.php?id=' . $mediaId . '&amp;file=' . str_repeat('d', 64))
-            && str_contains($publicPage, 'gallery.php?seite=strukturierter-datensatz')
-            && substr_count($publicPage, 'media.php?id=' . $mediaId . '&amp;file=' . str_repeat('d', 64)) === 1
-            && strpos($publicPage, 'Text vor dem Bild') < strpos($publicPage, 'media.php?id=' . $mediaId)
-            && strpos($publicPage, 'media.php?id=' . $mediaId) < strpos($publicPage, 'Text nach dem Bild')
-            && str_contains($publicPage, 'Bildverweis noch nicht freigegeben.')
-            && !str_contains($publicPage, 'Ignorierter Alternativtext') && !str_contains($publicPage, '&amp;amp;file='),
-            'Die ver√∂ffentlichte Seite enth√§lt einen fehlerhaft maskierten Medienlink.');
-        $galleryUrl = 'http://127.0.0.1:' . $port . '/gallery.php?seite=strukturierter-datensatz';
-        $gallery = file_get_contents($galleryUrl, false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($gallery)
-            && substr_count($gallery, 'media.php?id=' . $mediaId . '&amp;file=' . str_repeat('d', 64)) === 1
-            && str_contains($gallery, 'bilderbibliothek.php?id=' . $mediaId . '&amp;file=' . str_repeat('d', 64))
-            && !str_contains($gallery, 'media:999') && str_contains($gallery, 'Zur√ºck zum Inhalt'),
-            'Die Bilder√ºbersicht zeigt freigegebene oder nicht zugeordnete Bilder falsch.');
-        $emptyGallery = file_get_contents($galleryUrl . '&q=nicht-vorhanden', false, stream_context_create($publicOptions));
-        expect(is_string($emptyGallery) && str_contains($emptyGallery, 'Keine passenden freigegebenen Bilder')
-            && !str_contains($emptyGallery, 'media.php?id=' . $mediaId),
-            'Der Galerie-Suchfilter zeigt nicht passende Bilder.');
-        file_get_contents('http://127.0.0.1:' . $port . '/gallery.php?seite=redaktionsentwurf',
-            false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '404'),
-            'Eine unver√∂ffentlichte Seite war √ºber die Bilder√ºbersicht erreichbar.');
-        $galleryPost = $publicOptions;
-        $galleryPost['http']['method'] = 'POST';
-        file_get_contents($galleryUrl, false, stream_context_create($galleryPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '405'),
-            'Die Bilder√ºbersicht akzeptierte eine schreibende Anfrage.');
-        $publicImage = file_get_contents('http://127.0.0.1:' . $port . '/media.php?id=' . $mediaId
-            . '&file=' . str_repeat('d', 64), false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($publicImage)
-            && str_starts_with($publicImage, "\x89PNG\r\n\x1a\n"),
-            'Das freigegebene √∂ffentliche Bild wurde nicht bereitgestellt.');
-        $updateBody->execute(['structured', json_encode(str_repeat("![Bild](media:123)\n\n", 25), JSON_THROW_ON_ERROR),
-            $publishedVersion['version_id']]);
-        $firstGalleryPage = file_get_contents($galleryUrl, false, stream_context_create($publicOptions));
-        $secondGalleryPage = file_get_contents($galleryUrl . '&page=2', false, stream_context_create($publicOptions));
-        expect(is_string($firstGalleryPage) && is_string($secondGalleryPage)
-            && substr_count($firstGalleryPage, 'media.php?id=' . $mediaId . '&amp;file=') === 24
-            && substr_count($secondGalleryPage, 'media.php?id=' . $mediaId . '&amp;file=') === 1
-            && str_contains($firstGalleryPage, 'Seite 1 von 2') && str_contains($secondGalleryPage, 'Seite 2 von 2'),
-            'Die Bilder√ºbersicht zeigt Bildzahl oder Seitennavigation falsch.');
-        file_get_contents($galleryUrl . '&page=3', false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '404'),
-            'Eine nicht vorhandene Galerieseite wurde akzeptiert.');
-        $updateBody->execute(['structured', json_encode('!{decorative}(media:123)', JSON_THROW_ON_ERROR),
-            $publishedVersion['version_id']]);
-        $decorativePage = file_get_contents('http://127.0.0.1:' . $port . '/index.php?seite=strukturierter-datensatz',
-            false, stream_context_create($publicOptions));
-        expect(is_string($decorativePage) && str_contains($decorativePage,
-            'media.php?id=' . $mediaId . '&amp;file=' . str_repeat('d', 64) . '" alt=""')
-            && !str_contains($decorativePage, 'gallery.php?seite='),
-            'Ein dekorativer Bildverweis erhielt keinen leeren Alternativtext.');
-        $decorativeGallery = file_get_contents($galleryUrl, false, stream_context_create($publicOptions));
-        expect(is_string($decorativeGallery) && !str_contains($decorativeGallery, 'media.php?id=' . $mediaId),
-            'Ein dekoratives Bild erschien in der Bilder√ºbersicht.');
-        $localText = "Vorher\n\n![Bild](assets/images/legacy.png)\n\nNachher";
-        $updateBody->execute(['structured', json_encode($localText, JSON_THROW_ON_ERROR), $publishedVersion['version_id']]);
-        $localPage = file_get_contents('http://127.0.0.1:' . $port . '/index.php?seite=strukturierter-datensatz',
-            false, stream_context_create($publicOptions));
-        expect(is_string($localPage) && strpos($localPage, 'Vorher') < strpos($localPage, 'media.php?id=' . $mediaId)
-            && strpos($localPage, 'media.php?id=' . $mediaId) < strpos($localPage, 'Nachher')
-            && !str_contains($localPage, 'src="assets/images/legacy.png"'),
-            'Ein eindeutig zugeordneter Archivbildpfad wurde nicht √ºber die gesch√ºtzte Medienroute eingebunden.');
-        $localGallery = file_get_contents($galleryUrl, false, stream_context_create($publicOptions));
-        expect(is_string($localGallery) && str_contains($localGallery, 'media.php?id=' . $mediaId),
-            'Ein eindeutig zugeordneter Archivbildpfad fehlt in der Bilder√ºbersicht.');
-        $catalogPath = $root . DIRECTORY_SEPARATOR . 'content-data' . DIRECTORY_SEPARATOR . 'content'
-            . DIRECTORY_SEPARATOR . 'cms' . DIRECTORY_SEPARATOR . 'media-catalog.json';
-        $originalCatalog = file_get_contents($catalogPath);
-        $ambiguousCatalog = json_decode($originalCatalog, true, 64, JSON_THROW_ON_ERROR);
-        $ambiguousCatalog['assets'][] = [
-            'asset_key' => str_repeat('e', 32), 'legacy_media_id' => '124', 'deleted' => false,
-            'legacy_record' => ['legacyArchiveFile' => 'assets/images/legacy.png'], 'files' => [],
-        ];
-        file_put_contents($catalogPath, json_encode($ambiguousCatalog, JSON_THROW_ON_ERROR));
-        $ambiguousPage = file_get_contents('http://127.0.0.1:' . $port . '/index.php?seite=strukturierter-datensatz',
-            false, stream_context_create($publicOptions));
-        expect(is_string($ambiguousPage) && str_contains($ambiguousPage, 'Bildverweis noch nicht freigegeben.')
-            && !str_contains($ambiguousPage, 'src="assets/images/legacy.png"'),
-            'Ein mehrdeutiger Archivbildpfad wurde automatisch zugeordnet.');
-        $ambiguousGallery = file_get_contents($galleryUrl, false, stream_context_create($publicOptions));
-        expect(is_string($ambiguousGallery) && !str_contains($ambiguousGallery, 'media.php?id=' . $mediaId),
-            'Ein mehrdeutiger Archivbildpfad erschien in der Bilder√ºbersicht.');
-        file_put_contents($catalogPath, $originalCatalog);
-        $updateBody->execute(['structured', json_encode("```\n![Beispiel](media:123)\n```", JSON_THROW_ON_ERROR),
-            $publishedVersion['version_id']]);
-        $codePage = file_get_contents('http://127.0.0.1:' . $port . '/index.php?seite=strukturierter-datensatz',
-            false, stream_context_create($publicOptions));
-        expect(is_string($codePage) && str_contains($codePage, '<code>![Beispiel](media:123)</code>')
-            && str_contains($codePage, 'media.php?id=' . $mediaId . '&amp;file=' . str_repeat('d', 64)),
-            'Ein Bildbeispiel innerhalb eines Codeblocks wurde als aktive Referenz behandelt.');
-        $codeGallery = file_get_contents($galleryUrl, false, stream_context_create($publicOptions));
-        expect(is_string($codeGallery) && !str_contains($codeGallery, 'media.php?id=' . $mediaId),
-            'Ein Bildbeispiel aus einem Codeblock erschien in der Bilder√ºbersicht.');
-        $updateBody->execute(['structured', json_encode($inlineText, JSON_THROW_ON_ERROR), $publishedVersion['version_id']]);
-        $content->prepare("UPDATE media_assets SET rights_status = 'restricted' WHERE media_id = ?")->execute([$mediaId]);
-        $restrictedInline = file_get_contents('http://127.0.0.1:' . $port . '/index.php?seite=strukturierter-datensatz',
-            false, stream_context_create($publicOptions));
-        expect(is_string($restrictedInline) && !str_contains($restrictedInline, 'media.php?id=' . $mediaId)
-            && str_contains($restrictedInline, 'Bildverweis noch nicht freigegeben.')
-            && !str_contains($restrictedInline, 'gallery.php?seite='),
-            'Ein eingeschr√§nktes Medium wurde √ºber einen Textverweis ver√∂ffentlicht.');
-        $restrictedGallery = file_get_contents($galleryUrl, false, stream_context_create($publicOptions));
-        expect(is_string($restrictedGallery) && !str_contains($restrictedGallery, 'media.php?id=' . $mediaId),
-            'Ein eingeschr√§nktes Medium erschien in der Bilder√ºbersicht.');
-        $content->prepare("UPDATE media_assets SET rights_status = 'approved' WHERE media_id = ?")->execute([$mediaId]);
-        $content->prepare('DELETE FROM content_media_usages WHERE usage_id = ?')->execute([$usageId]);
-        $unlinkedInline = file_get_contents('http://127.0.0.1:' . $port . '/index.php?seite=strukturierter-datensatz',
-            false, stream_context_create($publicOptions));
-        expect(is_string($unlinkedInline) && !str_contains($unlinkedInline, 'media.php?id=' . $mediaId)
-            && str_contains($unlinkedInline, 'Bildverweis noch nicht freigegeben.'),
-            'Ein nicht mit der Fassung verkn√ºpftes Medium wurde ver√∂ffentlicht.');
-        $updateBody->execute([$publishedOriginalBody['body_format'], $publishedOriginalBody['body_json'],
-            $publishedVersion['version_id']]);
-        $structuredOlderUrl = 'http://127.0.0.1:' . $port . '/preview.php?inhalt='
-            . $structuredVersions[0]['content_id'] . '&fassung=' . $structuredVersions[0]['version_id'];
-        $structuredOlderBody = file_get_contents($structuredOlderUrl, false, stream_context_create($options));
-        expect(is_string($structuredOlderBody) && !str_contains($structuredOlderBody, '1984'),
-            'Die Vorschau zeigt Feldwerte einer anderen Fassung an.');
-        $structuredUrl = 'http://127.0.0.1:' . $port . '/admin.php?versionen=' . $structuredVersions[0]['content_id']
-            . '&version_a=' . $structuredVersions[0]['version_id'] . '&version_b=' . $structuredVersions[1]['version_id'];
-        $adminComparisonBody = file_get_contents($structuredUrl, false, stream_context_create($options));
-        expect(is_string($adminComparisonBody) && str_contains($adminComparisonBody, 'example.test'),
-            'Admins sehen vertrauliche Felder im Fassungsvergleich nicht.');
-        $editorComparisonOptions = $options;
-        $editorComparisonOptions['http']['header'] = 'Cookie: PHPSESSID=historytesteditor';
-        $editorComparisonBody = file_get_contents($structuredUrl, false, stream_context_create($editorComparisonOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($editorComparisonBody)
-            && str_contains($editorComparisonBody, '1984') && !str_contains($editorComparisonBody, 'example.test'),
-            'Der Fassungsvergleich gibt vertrauliche Felder an Nicht-Admins aus.');
-        $apiCompareUrl = $adminApiUrl . '?resource=comparison&content_id=' . $structuredVersions[0]['content_id']
-            . '&before_id=' . $structuredVersions[0]['version_id'] . '&after_id=' . $structuredVersions[1]['version_id'];
-        $apiEditorComparison = file_get_contents($apiCompareUrl, false, stream_context_create($editorComparisonOptions));
-        $apiEditorHeaders = $http_response_header ?? [];
-        $apiAdminComparison = file_get_contents($apiCompareUrl, false, stream_context_create($options));
-        expect(str_contains($apiEditorHeaders[0] ?? '', '200')
-            && is_string($apiEditorComparison) && str_contains($apiEditorComparison, '1984')
-            && !str_contains($apiEditorComparison, 'example.test')
-            && is_string($apiAdminComparison) && str_contains($apiAdminComparison, 'example.test'),
-            'Der API-Fassungsvergleich sch√ºtzt vertrauliche Felder nicht entsprechend der Rolle.');
-        $reviewComparison = file_get_contents($apiCompareUrl, false, stream_context_create($reviewOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($reviewComparison)
-            && str_contains($reviewComparison, '1984') && !str_contains($reviewComparison, 'example.test'),
-            'Der Pr√ºfzugang sieht vertrauliche Felder im API-Fassungsvergleich.');
-        $logout = $reviewOptions;
-        $logout['http']['method'] = 'POST';
-        $logout['http']['header'] .= "\r\nContent-Type: application/x-www-form-urlencoded";
-        $logout['http']['content'] = http_build_query(['csrf' => $reviewToken]);
-        file_get_contents($reviewUrl . 'logout.php', false, stream_context_create($logout));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'), 'Abmeldung des Pr√ºfzugangs fehlgeschlagen.');
-        file_get_contents($reviewUrl . 'admin-review.php', false, stream_context_create($reviewOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'), 'Pr√ºfzugang blieb nach Abmeldung aktiv.');
-        file_get_contents($apiCompareUrl . '&unknown=1', false, stream_context_create($options));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
-            'Der API-Fassungsvergleich akzeptierte unbekannte Parameter.');
-        $foreignQuery = $content->prepare('SELECT version_id FROM content_versions WHERE content_id <> :id LIMIT 1');
-        $foreignQuery->execute(['id' => $versions[0]['content_id']]);
-        $foreignVersion = $foreignQuery->fetchColumn();
-        $foreignQuery->closeCursor();
-        expect(is_string($foreignVersion), 'Fremde Testfassung fehlt.');
-        $foreignUrl = 'http://127.0.0.1:' . $port . '/admin.php?versionen=' . $versions[0]['content_id']
-            . '&version_a=' . $versions[0]['version_id'] . '&version_b=' . $foreignVersion;
-        file_get_contents($foreignUrl, false, stream_context_create($options));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
-            'Eine Fassung aus einem anderen Inhalt wurde im Vergleich akzeptiert.');
-        $longId = $content->query("SELECT content_id FROM content_versions WHERE slug = 'langer-text' LIMIT 1")->fetchColumn();
-        expect(is_string($longId), 'Langer Inhalt f√ºr HTTP-Test fehlt.');
-        $editorBody = file_get_contents(
-            'http://127.0.0.1:' . $port . '/admin.php?bearbeiten=' . $longId,
-            false,
-            stream_context_create($options)
-        );
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($editorBody)
-            && str_contains($editorBody, str_repeat('a', 25000)),
-            'Ein langer Text wurde im Editor abgeschnitten.');
-        $searchBody = file_get_contents(
-            'http://127.0.0.1:' . $port . '/admin.php?suche=search-109',
-            false,
-            stream_context_create($options)
-        );
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($searchBody)
-            && str_contains($searchBody, 'Archiv 109') && str_contains($searchBody, 'classic / search-109'),
-            'Die Legacy-ID-Suche ist im Backend nicht nutzbar.');
-        $draftUrl = 'http://127.0.0.1:' . $port . '/admin-legacy-drafts.php?entwurf=' . str_repeat('f', 32);
-        $editorOptions = $options;
-        $editorOptions['http']['header'] = 'Cookie: PHPSESSID=historytesteditor';
-        file_get_contents($draftUrl, false, stream_context_create($editorOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Nicht privilegierte Redakteure k√∂nnen Legacy-Arbeitsentw√ºrfe lesen.');
-        $draftBody = file_get_contents($draftUrl, false, stream_context_create($options));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($draftBody)
-            && str_contains($draftBody, '&lt;script&gt;legacy&lt;/script&gt;')
-            && !str_contains($draftBody, '<script>legacy</script>'),
-            'Legacy-Arbeitsentwurf fehlt oder wird unsicher ausgegeben.');
-        $draftSearchUrl = 'http://127.0.0.1:' . $port . '/admin-legacy-drafts.php';
-        $draftSearch = file_get_contents($draftSearchUrl . '?suche=topic-4&status=pending-review',
-            false, stream_context_create($options));
-        expect(is_string($draftSearch) && str_contains($draftSearch, '1 Arbeitsentw√ºrfe')
-            && str_contains($draftSearch, str_repeat('e', 32)) && !str_contains($draftSearch, str_repeat('f', 32)),
-            'Gesicherte Altangaben sind nicht durchsuchbar oder der Statusfilter ist fehlerhaft.');
-        $draftSearch = file_get_contents($draftSearchUrl . '?suche=%25%25%25',
-            false, stream_context_create($options));
-        expect(is_string($draftSearch) && str_contains($draftSearch, '0 Arbeitsentw√ºrfe'),
-            'Platzhalterzeichen wurden in der Altentwurfssuche nicht maskiert.');
-        $draftSearch = file_get_contents($draftSearchUrl . '?suche=____',
-            false, stream_context_create($options));
-        expect(is_string($draftSearch) && str_contains($draftSearch, '0 Arbeitsentw√ºrfe'),
-            'Unterstriche wurden in der Altentwurfssuche als Platzhalter interpretiert.');
-        file_get_contents($draftSearchUrl . '?status=invalid', false, stream_context_create($options));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
-            'Die Altentwurfssuche akzeptierte einen ung√ºltigen Status.');
-        $recoveryUrl = 'http://127.0.0.1:' . $port . '/admin-legacy-drafts.php?entwurf=' . str_repeat('e', 32);
-        $recoveryBody = file_get_contents($recoveryUrl, false, stream_context_create($options));
-        expect(is_string($recoveryBody) && str_contains($recoveryBody, 'classic_topics')
-            && preg_match('/name="csrf" value="([a-f0-9]+)"/', $recoveryBody, $recoveryToken) === 1,
-            'Der √ºbernehmbare Arbeitsentwurf zeigt keine √úbernahmebedingungen oder keinen CSRF-Schutz.');
-        $content->exec(
-            "INSERT INTO content_working_drafts (site_id, draft_id, legacy_namespace, legacy_source_id, content_id, "
-            . "base_version_id, snapshot_json, updated_at, resolution_status) SELECT site_id, '" . str_repeat('d', 32)
-            . "', 'structured', 'test-structured', content_id, base_version_id, snapshot_json, updated_at, resolution_status "
-            . "FROM content_working_drafts WHERE draft_id = '" . str_repeat('e', 32) . "'"
-        );
-        $unsupportedDraft = file_get_contents($draftSearchUrl . '?entwurf=' . str_repeat('d', 32),
-            false, stream_context_create($options));
-        expect(is_string($unsupportedDraft) && str_contains($unsupportedDraft, 'noch nicht automatisch √ºbernommen')
-            && !str_contains($unsupportedDraft, '>Als neuen Entwurf √ºbernehmen</button>'),
-            'F√ºr einen nicht unterst√ºtzten Altentwurf wurde eine unwirksame √úbernahme angeboten.');
-        $recoveryData = [
-            'csrf' => $recoveryToken[1], 'entwurf' => str_repeat('e', 32), 'seite' => '1',
-            'expected_version' => sprintf('%032x', 200000), 'acknowledge' => '1',
-        ];
-        $recoveryPost = $options;
-        $recoveryPost['http']['method'] = 'POST';
-        $recoveryPost['http']['header'] .= "\r\nContent-Type: application/x-www-form-urlencoded";
-        $recoveryPost['http']['content'] = http_build_query(array_replace($recoveryData, ['csrf' => 'invalid']));
-        file_get_contents($recoveryUrl, false, stream_context_create($recoveryPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Die √úbernahme akzeptiert einen ung√ºltigen CSRF-Token.');
-        $recoveryPost['http']['content'] = http_build_query(array_replace($recoveryData, ['expected_version' => str_repeat('a', 32)]));
-        file_get_contents($recoveryUrl, false, stream_context_create($recoveryPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
-            'Die √úbernahme akzeptiert eine veraltete Basisfassung.');
-        $recoveryPost['http']['content'] = http_build_query($recoveryData);
-        $editorPost = $recoveryPost;
-        $editorPost['http']['header'] = "Cookie: PHPSESSID=historytesteditor\r\nContent-Type: application/x-www-form-urlencoded";
-        file_get_contents($recoveryUrl, false, stream_context_create($editorPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Ein Redaktionskonto konnte einen Altentwurf √ºbernehmen.');
-        file_get_contents($recoveryUrl, false, stream_context_create($recoveryPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Der Altentwurf konnte nicht √ºbernommen werden: ' . implode(' | ', $http_response_header ?? [])
-                . ' ' . (string) file_get_contents($log));
-        $recovered = $content->query(
-            "SELECT title, body_format, body_json, metadata_json, lifecycle FROM content_versions "
-            . "WHERE content_id = '" . sprintf('%032x', 100000) . "' AND version_no = 2"
-        )->fetch(PDO::FETCH_ASSOC);
-        $recoveredMetadata = is_array($recovered) ? json_decode($recovered['metadata_json'], true, 64, JSON_THROW_ON_ERROR) : null;
-        $recoveredSnapshot = is_array($recoveredMetadata)
-            ? json_decode($recoveredMetadata['legacy_working_draft_recovery']['snapshot_json'], true, 64, JSON_THROW_ON_ERROR)
-            : null;
-        expect(is_array($recovered) && $recovered['title'] === 'Wiederhergestellter Titel'
-            && $recovered['body_format'] === 'structured' && $recovered['lifecycle'] === 'draft'
-            && json_decode($recovered['body_json'], true, 8, JSON_THROW_ON_ERROR) === "# Alter Entwurf\n\n**Text**"
-            && ($recoveredSnapshot['classic_topics']['primary'] ?? null) === 'topic-4'
-            && $content->query("SELECT resolution_status FROM content_working_drafts WHERE draft_id = '"
-                . str_repeat('e', 32) . "'")->fetchColumn() === 'recovered'
-            && (int) $content->query("SELECT COUNT(*) FROM content_publications WHERE content_id = '"
-                . sprintf('%032x', 100000) . "'")->fetchColumn() === 0,
-            'Der Altentwurf wurde nicht vollst√§ndig erhalten oder versehentlich ver√∂ffentlicht.');
-        $recoveredSearch = file_get_contents($draftSearchUrl . '?suche=43&status=recovered',
-            false, stream_context_create($options));
-        expect(is_string($recoveredSearch) && str_contains($recoveredSearch, '1 Arbeitsentw√ºrfe')
-            && str_contains($recoveredSearch, str_repeat('e', 32)),
-            '√úbernommene Altentw√ºrfe sind nicht anhand von Status und Legacy-ID auffindbar.');
-        $recoveredEditor = file_get_contents(
-            'http://127.0.0.1:' . $port . '/admin.php?bearbeiten=' . sprintf('%032x', 100000),
-            false,
-            stream_context_create($options)
-        );
-        expect(is_string($recoveredEditor) && str_contains($recoveredEditor, 'Nicht zugeordnete Altangaben')
-            && str_contains($recoveredEditor, 'admin-legacy-drafts.php?entwurf=' . str_repeat('e', 32)),
-            'Der Editor weist nicht auf die noch zu pr√ºfenden Altangaben hin.');
-        file_get_contents($recoveryUrl, false, stream_context_create($recoveryPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
-            'Derselbe Altentwurf wurde erneut √ºbernommen.');
-        expect((int) $cms->query("SELECT COUNT(*) FROM cms_audit_events WHERE action IN "
-            . "('legacy_draft.recovery_requested', 'legacy_draft.recovered')")->fetchColumn() === 2,
-            'Die √úbernahme wurde nicht nachvollziehbar protokolliert.');
-        $content->exec("UPDATE content_working_drafts SET resolution_status = 'merge-review' WHERE draft_id = '"
-            . str_repeat('d', 32) . "'");
-        $mergeEditorUrl = 'http://127.0.0.1:' . $port . '/admin.php?bearbeiten=' . sprintf('%032x', 100000);
-        $mergeEditor = file_get_contents($mergeEditorUrl, false, stream_context_create($editorOptions));
-        expect(is_string($mergeEditor) && str_contains($mergeEditor, 'Manueller Abgleich erforderlich')
-            && str_contains($mergeEditor, 'Kurztext des Altentwurfs')
-            && str_contains($mergeEditor, 'classic_topics') && str_contains($mergeEditor, 'resolve_legacy_merge')
-            && preg_match('/name="csrf" value="([a-f0-9]+)"/', $mergeEditor, $mergeToken) === 1,
-            'Der manuelle Altentwurfsabgleich ist f√ºr Redakteure nicht zug√§nglich.');
-        $mergeCurrent = $content->query("SELECT title, slug, summary, body_json, version_no FROM content_versions "
-            . "WHERE content_id = '" . sprintf('%032x', 100000) . "' ORDER BY version_no DESC LIMIT 1")
-            ->fetch(PDO::FETCH_ASSOC);
-        $mergePost = $editorOptions;
-        $mergePost['http']['method'] = 'POST';
-        $mergePost['http']['header'] .= "\r\nContent-Type: application/x-www-form-urlencoded";
-        $mergePost['http']['content'] = http_build_query([
-            'csrf' => $mergeToken[1], 'action' => 'save-draft', 'content_id' => sprintf('%032x', 100000),
-            'version_no' => $mergeCurrent['version_no'], 'title' => $mergeCurrent['title'], 'slug' => $mergeCurrent['slug'],
-            'summary' => $mergeCurrent['summary'] ?? '', 'body' => json_decode($mergeCurrent['body_json'], true),
-            'resolve_legacy_merge' => '1',
-        ]);
-        file_get_contents($mergeEditorUrl, false, stream_context_create($mergePost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303')
-            && $content->query("SELECT resolution_status FROM content_working_drafts WHERE draft_id = '"
-                . str_repeat('d', 32) . "'")->fetchColumn() === 'merge-resolved',
-            'Der manuelle Abgleich konnte nicht durch einen Redakteur abgeschlossen werden.');
-        $auditUrl = 'http://127.0.0.1:' . $port . '/admin-link-audit.php';
-        file_get_contents($auditUrl, false, stream_context_create($editorOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Nicht privilegierte Redakteure k√∂nnen die Linkpr√ºfung ausf√ºhren.');
-        $auditPost = $options;
-        $auditPost['http']['method'] = 'POST';
-        $auditPost['http']['header'] .= "\r\nContent-Type: application/x-www-form-urlencoded";
-        $auditPost['http']['content'] = http_build_query(['csrf' => 'invalid']);
-        file_get_contents($auditUrl, false, stream_context_create($auditPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Die Linkpr√ºfung akzeptiert einen ung√ºltigen CSRF-Token.');
-        $auditPost['http']['content'] = http_build_query(['csrf' => $recoveryToken[1]]);
-        $auditBody = file_get_contents($auditUrl, false, stream_context_create($auditPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($auditBody)
-            && str_contains($auditBody, 'pruefseite') && str_contains($auditBody, 'Linkposition 2')
-            && !str_contains($auditBody, 'private-token'),
-            'Die Linkpr√ºfung zeigt das Ergebnis nicht sicher an.');
-        file_get_contents('http://127.0.0.1:' . $port . '/admin-theme.php', false, stream_context_create($editorOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Nicht privilegierte Redakteure k√∂nnen Theme-Einstellungen √§ndern.');
-        $themeBody = file_get_contents('http://127.0.0.1:' . $port . '/theme.php', false, stream_context_create($options));
-        $themeHeaders = $http_response_header ?? [];
-        expect(str_contains($themeHeaders[0] ?? '', '200') && is_string($themeBody)
-            && str_contains(strtolower(implode("\n", $themeHeaders)), 'content-type: text/css')
-            && str_contains($themeBody, 'body.starter.design-nordlicht'),
-            'Das gew√§hlte Core-Theme wird nicht korrekt ausgeliefert.');
-        $publicBody = file_get_contents('http://127.0.0.1:' . $port . '/index.php', false, stream_context_create($options));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($publicBody)
-            && str_contains($publicBody, 'href="theme.php"') && str_contains($publicBody, 'design-nordlicht'),
-            'Das gew√§hlte Core-Theme ist nicht in die √∂ffentliche Seite eingebunden.');
-        $themeAdmin = file_get_contents('http://127.0.0.1:' . $port . '/admin-theme.php', false, stream_context_create($options));
-        expect(is_string($themeAdmin) && preg_match('/name="csrf" value="([a-f0-9]+)"/', $themeAdmin, $token) === 1,
-            'Das Theme-Formular enth√§lt keinen CSRF-Schutz.');
-        $releaseFile = $privateConfig . DIRECTORY_SEPARATOR . 'theme-releases.json';
-        file_put_contents($releaseFile, json_encode(['schema' => 1, 'core_version' => '2.0.0',
-            'themes' => ['klar' => '1.2.0']], JSON_THROW_ON_ERROR));
-        $releasePage = file_get_contents('http://127.0.0.1:' . $port . '/admin-theme.php', false, stream_context_create($options));
-        expect(is_string($releasePage) && str_contains($releasePage, 'Update v1.2.0 mit Core v2.0.0 verf√ºgbar')
-            && str_contains($releasePage, 'Changelog und Core-Kompatibilit√§t'),
-            'Die Theme-Releaseinformationen werden nicht korrekt angezeigt.');
-        unlink($releaseFile);
-        expect(str_contains($themeAdmin, 'Aktives Theme') && str_contains($themeAdmin, 'Klar')
-            && str_contains($themeAdmin, 'Nordlicht')
-            && preg_match('/href="(index\.php\?theme_preview=klar[^"]+)"/', $themeAdmin, $previewMatch) === 1,
-            'Theme-Katalog oder Vorschau fehlen.');
-        foreach (['zahlenforum', 'werkportraet'] as $editorialId) {
-            expect(preg_match('/href="(index\.php\?theme_preview=' . $editorialId . '[^"]+)"/', $themeAdmin, $editorialMatch) === 1,
-                'Eine redaktionelle Theme-Vorschau fehlt: ' . $editorialId);
-            $editorialPreview = 'http://127.0.0.1:' . $port . '/' . html_entity_decode($editorialMatch[1], ENT_QUOTES, 'UTF-8');
-            $editorialHome = file_get_contents($editorialPreview, false, stream_context_create($options));
-            expect(is_string($editorialHome) && str_contains(($http_response_header ?? [])[0] ?? '', '200')
-                && str_contains($editorialHome, 'editorial-home-' . $editorialId)
-                && str_contains($editorialHome, 'class="editorial-hero"')
-                && str_contains($editorialHome, 'class="atlas-mobile-menu"')
-                && !str_contains($editorialHome, 'redaktionsentwurf'),
-                'Das neue Theme rendert nicht die echte Startseitenvorlage: ' . $editorialId);
-            $editorialContent = file_get_contents($editorialPreview . '&seite=testseite', false, stream_context_create($options));
-            expect(is_string($editorialContent) && str_contains(($http_response_header ?? [])[0] ?? '', '200')
-                && str_contains($editorialContent, 'class="editorial-article-header"')
-                && str_contains($editorialContent, 'class="editorial-breadcrumb"'),
-                'Die redaktionelle Beitragsvorlage fehlt: ' . $editorialId);
-            expect(preg_match('/href="(theme\.php\?theme_preview=' . $editorialId . '[^"]+)"/', $editorialHome, $editorialCssMatch) === 1,
-                'Das Stylesheet der Theme-Vorschau fehlt.');
-            $editorialCss = file_get_contents('http://127.0.0.1:' . $port . '/'
-                . html_entity_decode($editorialCssMatch[1], ENT_QUOTES, 'UTF-8'), false, stream_context_create($options));
-            expect(is_string($editorialCss) && str_contains($editorialCss, 'body.starter.design-' . $editorialId)
-                && str_contains($editorialCss, '--ed-section-space') && str_contains($editorialCss, 'prefers-reduced-motion'),
-                'Das neue Theme liefert keine vollst√§ndigen responsive Styles.');
-            $editorialAdmin = file_get_contents('http://127.0.0.1:' . $port . '/admin-theme.php?configure=' . $editorialId,
-                false, stream_context_create($options));
-            expect(is_string($editorialAdmin) && str_contains($editorialAdmin, 'hero_title')
-                && str_contains($editorialAdmin, 'hero_image') && str_contains($editorialAdmin, 'hero_art_text')
-                && str_contains($editorialAdmin, 'section_spacing'),
-                'Die neue Vorlage ist nicht im Expert-Bereich konfigurierbar.');
-        }
-        $previewUrl = 'http://127.0.0.1:' . $port . '/' . html_entity_decode($previewMatch[1], ENT_QUOTES, 'UTF-8');
-        $previewBody = file_get_contents($previewUrl, false, stream_context_create($options));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($previewBody)
-            && str_contains($previewBody, 'design-klar') && str_contains($previewBody, 'Theme-Vorschau')
-            && preg_match('/href="(theme\.php\?theme_preview=klar[^"]+)"/', $previewBody, $previewCss) === 1,
-            'Die signierte Theme-Vorschau zeigt das Zieltheme nicht.');
-        $previewSiteConfigBytes = file_get_contents($siteConfigFile);
-        $previewSiteConfig = json_decode($previewSiteConfigBytes, true, 8, JSON_THROW_ON_ERROR);
-        $previewSiteConfig['public_base_url'] = 'https://example.test/unterseite/';
-        file_put_contents($siteConfigFile, json_encode($previewSiteConfig, JSON_THROW_ON_ERROR));
-        $previewContent = file_get_contents($previewUrl . '&seite=testseite', false, stream_context_create($options));
-        $previewHeaders = implode("\n", $http_response_header ?? []);
-        expect(is_string($previewContent) && str_contains($previewHeaders, '200')
-            && stripos($previewHeaders, 'X-Robots-Tag: noindex, nofollow') !== false
-            && !str_contains($previewContent, 'rel="canonical"') && !str_contains($previewContent, 'application/ld+json'),
-            'Eine Theme-Vorschau gibt √∂ffentliche SEO-Metadaten aus.');
-        file_put_contents($siteConfigFile, $previewSiteConfigBytes);
-        $previewCssUrl = 'http://127.0.0.1:' . $port . '/' . html_entity_decode($previewCss[1], ENT_QUOTES, 'UTF-8');
-        $previewStyle = file_get_contents($previewCssUrl, false, stream_context_create($options));
-        expect(is_string($previewStyle) && str_contains($previewStyle, 'body.starter.design-klar'),
-            'Das Vorschau-Stylesheet zeigt das falsche Theme.');
-        file_get_contents($previewUrl, false, stream_context_create($editorOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Eine fremde Sitzung konnte den Vorschau-Link verwenden.');
-        file_get_contents($previewUrl . '0', false, stream_context_create($options));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Eine manipulierte Vorschau-Signatur wurde akzeptiert.');
-        $publicBody = file_get_contents('http://127.0.0.1:' . $port . '/index.php', false, stream_context_create($options));
-        expect(is_string($publicBody) && str_contains($publicBody, 'design-nordlicht'),
-            'Die Vorschau hat das aktive Theme ver√§ndert.');
-        $confirmation = file_get_contents('http://127.0.0.1:' . $port . '/admin-theme.php?confirm=klar',
-            false, stream_context_create($options));
-        expect(is_string($confirmation) && str_contains($confirmation, 'Theme wechseln?')
-            && str_contains($confirmation, 'ver√∂ffentlichten strukturierten Texten')
-            && str_contains($confirmation, 'Wechsel best√§tigen'),
-            'Der Theme-Wechsel zeigt keine Best√§tigung mit Kompatibilit√§tspr√ºfung.');
-        $configuration = file_get_contents('http://127.0.0.1:' . $port . '/admin-theme.php?configure=klar',
-            false, stream_context_create($options));
-        expect(is_string($configuration) && preg_match('/name="revision" value="([a-f0-9]{64})"/', $configuration, $revision) === 1
-            && str_contains($configuration, 'name="values[logo]"')
-            && str_contains($configuration, 'name="values[favicon]"')
-            && str_contains($configuration, 'data-theme-color-profile'),
-            'Das Theme-Konfigurationsformular fehlt.');
-        $post = $options;
-        $post['http']['method'] = 'POST';
-        $post['http']['header'] .= "\r\nContent-Type: application/x-www-form-urlencoded";
-        $post['http']['content'] = http_build_query(['csrf' => $token[1], 'action' => 'settings', 'theme_id' => 'klar',
-            'revision' => $revision[1], 'custom' => ['accent' => '1', 'background' => '1', 'font' => '1',
-                'width' => '1', 'header' => '1', 'logo' => '1', 'favicon' => '1', 'header_position' => '1',
-                'navigation_alignment' => '1', 'navigation_style' => '1', 'footer_layout' => '1',
-                'box_style' => '1', 'image_style' => '1', 'section_spacing' => '1', 'animation' => '1'],
-            'values' => ['accent' => '#345678', 'background' => '#abcdef', 'font' => 'serif',
-                'width' => 'wide', 'header' => 'compact', 'logo' => 'siteasset:site-image.png',
-                'favicon' => 'siteasset:site-image.png', 'header_position' => 'sticky',
-                'navigation_alignment' => 'center', 'navigation_style' => 'pills', 'footer_layout' => 'compact',
-                'box_style' => 'soft', 'image_style' => 'rounded', 'section_spacing' => 'compact',
-                'animation' => 'subtle']]);
-        file_get_contents('http://127.0.0.1:' . $port . '/admin-theme.php', false, stream_context_create($post));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Theme-Overrides konnten nicht gespeichert werden.');
-        $previewStyle = file_get_contents($previewCssUrl, false, stream_context_create($options));
-        expect(is_string($previewStyle) && str_contains($previewStyle, '--pub-primary: #345678')
-            && str_contains($previewStyle, '--pub-bg: #abcdef') && str_contains($previewStyle, '--pub-font: Georgia, serif')
-            && str_contains($previewStyle, 'max-width: 1280px') && str_contains($previewStyle, 'min-height: 3rem')
-            && str_contains($previewStyle, 'position: sticky') && str_contains($previewStyle, 'border-radius: 999px')
-            && str_contains($previewStyle, 'prefers-reduced-motion'),
-            'Gespeicherte Theme-Overrides werden nicht in der Vorschau angewendet.');
-        $previewBrand = file_get_contents($previewUrl, false, stream_context_create($options));
-        expect(is_string($previewBrand) && str_contains($previewBrand, 'rel="icon"')
-            && str_contains($previewBrand, 'class="site-logo atlas-logo"')
-            && str_contains($previewBrand, 'theme-asset.php?name=site-image.png'),
-            'Logo oder Favicon werden im √∂ffentlichen Theme nicht verwendet.');
-        $configuration = file_get_contents('http://127.0.0.1:' . $port . '/admin-theme.php?configure=klar',
-            false, stream_context_create($options));
-        expect(is_string($configuration) && preg_match('/name="revision" value="([a-f0-9]{64})"/', $configuration, $revision) === 1,
-            'Das Theme-Konfigurationsformular ist nach dem Speichern nicht verf√ºgbar.');
-        $post['http']['content'] = http_build_query(['csrf' => $token[1], 'action' => 'reset', 'theme_id' => 'klar',
-            'revision' => $revision[1]]);
-        file_get_contents('http://127.0.0.1:' . $port . '/admin-theme.php', false, stream_context_create($post));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Theme-Overrides konnten nicht zur√ºckgesetzt werden.');
-        $previewStyle = file_get_contents($previewCssUrl, false, stream_context_create($options));
-        expect(is_string($previewStyle) && str_contains($previewStyle, '--pub-primary: #155e75'),
-            'Der Theme-Default wurde nicht wiederhergestellt.');
-        expect(preg_match('/href="(index\.php\?theme_preview=heimatatlas[^"]+)"/', $themeAdmin, $atlasMatch) === 1,
-            'Die Heimatatlas-Vorschau fehlt.');
-        $atlasUrl = 'http://127.0.0.1:' . $port . '/' . html_entity_decode($atlasMatch[1], ENT_QUOTES, 'UTF-8');
-        $atlasBody = file_get_contents($atlasUrl, false, stream_context_create($options));
-        expect(is_string($atlasBody) && str_contains($atlasBody, 'design-heimatatlas')
-            && str_contains($atlasBody, 'Geschichte. Sagen. Heimat.')
-            && str_contains($atlasBody, 'Auf Spurensuche')
-            && !str_contains($atlasBody, 'assets/heimatatlas-logo.jpg')
-            && !str_contains($atlasBody, 'Ganderkesee')
-            && !str_contains($atlasBody, 'id="content-language"'),
-            'Die Heimatatlas-Vorschau zeigt die Standardregionen nicht.');
-        $allTypes = file_get_contents($atlasUrl . '&ansicht=alle', false, stream_context_create($options));
-        expect(is_string($allTypes) && str_contains($allTypes, '<h1>Alle Inhalte</h1>')
-            && str_contains($allTypes, 'seite=testseite'), 'Die √úbersicht aller Inhaltstypen fehlt im Heimatatlas.');
-        $allTypesOtherTheme = file_get_contents('http://127.0.0.1:' . $port . '/index.php?ansicht=alle',
-            false, stream_context_create($options));
-        expect(is_string($allTypesOtherTheme) && str_contains($allTypesOtherTheme, '<h1>Alle Inhalte</h1>')
-            && str_contains($allTypesOtherTheme, 'seite=testseite'),
-            'Die √úbersicht aller Inhaltstypen ist vom Theme abh√§ngig.');
-        $emptyAtlas = file_get_contents($atlasUrl . '&sprache=fr', false, stream_context_create($options));
-        expect(is_string($emptyAtlas) && substr_count($emptyAtlas, 'class="atlas-card atlas-feature"') <= 4
-            && !str_contains($emptyAtlas, 'assets/heimatatlas-orte.jpg')
-            && (str_contains($emptyAtlas, 'Keine passenden Inhalte ver√∂ffentlicht') || str_contains($emptyAtlas, 'keine ver√∂ffentlichten Inhalte')),
-            'Heimatatlas zeigt bei fehlenden Inhalten keine ehrliche Leermeldung.');
-        $publishedVersions = $content->prepare("SELECT v.content_id, v.version_id, v.role_key, v.language FROM content_versions v "
-            . "WHERE v.content_id IN (?, ?) AND v.version_id = (SELECT p.version_id FROM content_publications p "
-            . "JOIN content_versions pv ON pv.version_id = p.version_id AND pv.site_id = p.site_id "
-            . "WHERE p.content_id = v.content_id AND p.site_id = v.site_id AND pv.lifecycle = 'published' "
-            . "AND COALESCE(p.published_at, p.scheduled_at) <= ? AND (p.expires_at IS NULL OR p.expires_at > ?) "
-            . "ORDER BY COALESCE(p.published_at, p.scheduled_at) DESC, pv.version_no DESC LIMIT 1)");
-        $now = gmdate('Y-m-d\TH:i:s\Z');
-        $publishedVersions->execute([$apiDraft['content_id'], $testPageId, $now, $now]);
-        $languageFixtures = $publishedVersions->fetchAll(PDO::FETCH_ASSOC);
-        expect(count($languageFixtures) === 2, 'Die ver√∂ffentlichten Sprachtest-Inhalte fehlen.');
-        $updateFixture = $content->prepare('UPDATE content_versions SET role_key = ?, language = ? WHERE version_id = ?');
-        foreach ($languageFixtures as $fixture) {
-            $updateFixture->execute(['post', $fixture['content_id'] === $apiDraft['content_id'] ? 'ar' : 'de', $fixture['version_id']]);
-        }
-        $browserOptions = $options;
-        $browserOptions['http']['header'] .= "\r\nAccept-Language: de-DE;q=0.4, ar-EG;q=0.9";
-        $browserListing = file_get_contents($atlasUrl . '&ansicht=beitraege', false, stream_context_create($browserOptions));
-        expect(is_string($browserListing) && preg_match('~<ul class="content-list atlas-listing-results">(.*?)</ul>~s', $browserListing, $languageList) === 1
-            && str_contains($languageList[1], 'seite=api-test') && !str_contains($languageList[1], 'seite=testseite')
-            && str_contains(implode("\n", $http_response_header ?? []), 'Vary: Accept-Language'),
-            'Die priorisierte Browsersprache wird nicht f√ºr Heimatatlas-√úbersichten verwendet.');
-        $explicitListing = file_get_contents($atlasUrl . '&ansicht=beitraege&sprache=de', false, stream_context_create($browserOptions));
-        expect(is_string($explicitListing) && preg_match('~<ul class="content-list atlas-listing-results">(.*?)</ul>~s', $explicitListing, $languageList) === 1
-            && str_contains($languageList[1], 'seite=testseite') && !str_contains($languageList[1], 'seite=api-test'),
-            'Eine ausdr√ºcklich gew√§hlte Sprache √ºberschreibt die Browsersprache nicht.');
-        $allListing = file_get_contents($atlasUrl . '&ansicht=beitraege&sprache=', false, stream_context_create($browserOptions));
-        expect(is_string($allListing) && preg_match('~<ul class="content-list atlas-listing-results">(.*?)</ul>~s', $allListing, $languageList) === 1
-            && str_contains($languageList[1], 'seite=testseite') && str_contains($languageList[1], 'seite=api-test')
-            && str_contains($allListing, 'href="index.php?sprache="')
-            && !str_contains($allListing, 'ansicht=sagen&amp;sprache=')
-            && str_contains($allListing, 'admin-content.php?typ=post&amp;sprache='),
-            'Die explizite Auswahl aller Sprachen wird nicht beibehalten.');
-        $filteredListing = file_get_contents($atlasUrl . '&ansicht=beitraege&sprache=&q=API&sort=title',
-            false, stream_context_create($browserOptions));
-        expect(is_string($filteredListing)
-            && preg_match('~<ul class="content-list atlas-listing-results">(.*?)</ul>~s', $filteredListing, $languageList) === 1
-            && str_contains($languageList[1], 'seite=api-test') && !str_contains($languageList[1], 'seite=testseite')
-            && str_contains($filteredListing, '1 ver√∂ffentlichter Beitrag'),
-            'Die Suche in der Heimatatlas-√úbersicht filtert oder z√§hlt Inhalte nicht korrekt.');
-        $invalidListingOptions = $browserOptions;
-        $invalidListingOptions['http']['ignore_errors'] = true;
-        file_get_contents($atlasUrl . '&ansicht=beitraege&sort=invalid', false, stream_context_create($invalidListingOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
-            'Die Heimatatlas-√úbersicht akzeptiert ung√ºltige Filter.');
-        $directPage = file_get_contents($atlasUrl . '&seite=testseite', false, stream_context_create($browserOptions));
-        expect(is_string($directPage) && str_contains(($http_response_header ?? [])[0] ?? '', '200'),
-            'Ein direkter Inhaltslink wurde durch die Browsersprache unzug√§nglich.');
-        $fallbackOptions = $options;
-        $fallbackOptions['http']['header'] .= "\r\nAccept-Language: fr-CA, fr;q=0.8";
-        $fallbackListing = file_get_contents($atlasUrl . '&ansicht=beitraege', false, stream_context_create($fallbackOptions));
-        expect(is_string($fallbackListing) && preg_match('~<ul class="content-list atlas-listing-results">(.*?)</ul>~s', $fallbackListing, $languageList) === 1
-            && str_contains($languageList[1], 'seite=testseite') && !str_contains($languageList[1], 'seite=api-test'),
-            'Bei fehlender Browsersprache wird nicht auf die Website-Sprache zur√ºckgefallen.');
-        foreach (['orte' => 'Orte entdecken', 'themen' => 'Themen entdecken'] as $view => $heading) {
-            $listing = file_get_contents($atlasUrl . '&ansicht=' . $view, false, stream_context_create($options));
-            expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($listing)
-                && str_contains($listing, '<h1>' . $heading . '</h1>'),
-                'Eine Heimatatlas-√úbersicht ist nicht verf√ºgbar.');
-        }
-        $atlasForm = file_get_contents('http://127.0.0.1:' . $port . '/admin-theme.php?configure=heimatatlas',
-            false, stream_context_create($options));
-        expect(is_string($atlasForm) && str_contains($atlasForm, 'role="tablist"')
-            && str_contains($atlasForm, 'name="values[logo]"') && str_contains($atlasForm, 'name="values[hero_image]"')
-            && str_contains($atlasForm, 'name="values[favicon]"') && str_contains($atlasForm, 'name="values[home_layout]"')
-            && str_contains($atlasForm, 'name="values[language_selector]"')
-            && str_contains($atlasForm, 'name="values[language_default]"')
-            && str_contains($atlasForm, 'asset:test-atlas.png')
-            && str_contains($atlasForm, 'siteasset:site-image.png')
-            && preg_match('/name="revision" value="([a-f0-9]{64})"/', $atlasForm, $atlasRevision) === 1,
-            'Die Heimatatlas-Konfiguration enth√§lt nicht alle Bereiche.');
-        $post['http']['content'] = http_build_query(['csrf' => $token[1], 'action' => 'settings',
-            'theme_id' => 'heimatatlas', 'revision' => $atlasRevision[1],
-            'custom' => ['hero_title' => '1', 'hero' => '1', 'logo' => '1', 'hero_image' => '1',
-                'language_selector' => '1', 'language_default' => '1', 'place_art' => '1',
-                'landscape_art' => '1', 'places_title' => '1', 'placeholder_1' => '1'],
-            'values' => ['hero_title' => 'Mein Titel', 'hero' => 'off', 'logo' => 'siteasset:site-image.png', 'hero_image' => 'none',
-                'language_selector' => 'on', 'language_default' => 'site', 'place_art' => 'siteasset:site-image.png',
-                'landscape_art' => 'siteasset:site-image.png', 'places_title' => 'Orte vor Ort',
-                'placeholder_1' => 'siteasset:site-image.png']]);
-        file_get_contents('http://127.0.0.1:' . $port . '/admin-theme.php', false, stream_context_create($post));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'), 'Heimatatlas-Einstellungen konnten nicht gespeichert werden.');
-        $atlasBody = file_get_contents($atlasUrl, false, stream_context_create($options));
-        expect(is_string($atlasBody) && !str_contains($atlasBody, 'class="atlas-hero"')
-            && str_contains($atlasBody, 'theme-asset.php?name=site-image.png')
-            && str_contains($atlasBody, 'Auf Spurensuche') && str_contains($atlasBody, 'id="content-language"'),
-            'Heimatatlas-Overrides wurden nicht angewendet.');
-        $siteListing = file_get_contents($atlasUrl . '&ansicht=beitraege', false, stream_context_create($browserOptions));
-        expect(is_string($siteListing) && preg_match('~<ul class="content-list atlas-listing-results">(.*?)</ul>~s', $siteListing, $languageList) === 1
-            && str_contains($languageList[1], 'seite=testseite') && !str_contains($languageList[1], 'seite=api-test'),
-            'Die Website-Sprache kann nicht als Sprachvorgabe ausgew√§hlt werden.');
-        expect(preg_match('/href="(theme\.php\?theme_preview=heimatatlas[^"]+)"/', $atlasBody, $atlasCss) === 1,
-            'Das Heimatatlas-Stylesheet fehlt.');
-        $atlasStyle = file_get_contents('http://127.0.0.1:' . $port . '/'
-            . html_entity_decode($atlasCss[1], ENT_QUOTES, 'UTF-8'), false, stream_context_create($options));
-        expect(is_string($atlasStyle) && str_contains($atlasStyle, '--atlas-hero-image: none'),
-            'Das abgew√§hlte B√ºhnenbild wird nicht ber√ºcksichtigt.');
-        expect(str_contains($atlasStyle, '--atlas-landscape-image: url("theme-asset.php?name=site-image.png")'),
-            'Das konfigurierte Website-Bild wird nicht im Theme verwendet.');
-        expect(str_contains($atlasStyle, 'width: 100%; max-width: none'),
-            'Die breite Heimatatlas-Variante begrenzt die Fensterbreite erneut.');
-        $siteImage = file_get_contents('http://127.0.0.1:' . $port . '/theme-asset.php?name=site-image.png',
-            false, stream_context_create($publicOptions));
-        expect(is_string($siteImage) && str_starts_with($siteImage, "\x89PNG\r\n\x1a\n")
-            && str_contains(($http_response_header ?? [])[0] ?? '', '200'),
-            'Ein ausgew√§hltes Website-Bild wird nicht ausgeliefert.');
-        foreach (['unselected.png', '..%2Fsite-config%2Fsite.json'] as $name) {
-            @file_get_contents('http://127.0.0.1:' . $port . '/theme-asset.php?name=' . $name,
-                false, stream_context_create($publicOptions));
-            expect(str_contains(($http_response_header ?? [])[0] ?? '', '404'),
-                'Eine nicht ausgew√§hlte oder ung√ºltige Website-Datei wurde ausgeliefert.');
-        }
-        // Activate temporarily: listings must use the active theme's placeholder, not a preview.
-        $post['http']['content'] = http_build_query(['csrf' => $token[1], 'action' => 'activate',
-            'theme_id' => 'heimatatlas', 'expected_theme_id' => 'nordlicht']);
-        file_get_contents('http://127.0.0.1:' . $port . '/admin-theme.php', false, stream_context_create($post));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'), 'Cannot activate the fixture theme.');
-        try {
-            foreach (['/admin.php?suche=redaktionsentwurf', '/admin-content.php?suche=redaktionsentwurf',
-                '/admin-content.php?suche=redaktionsentwurf&ansicht=karten'] as $listingPath) {
-                $activePlaceholder = file_get_contents('http://127.0.0.1:' . $port . $listingPath,
-                    false, stream_context_create($options));
-                expect(is_string($activePlaceholder) && str_contains($activePlaceholder,
-                    'class="cms-content-thumb-placeholder" src="theme-asset.php?name=site-image.png"'),
-                    'Active theme placeholder missing in admin listing.');
-            }
-        } finally {
-            $post['http']['content'] = http_build_query(['csrf' => $token[1], 'action' => 'activate',
-                'theme_id' => 'nordlicht', 'expected_theme_id' => 'heimatatlas']);
-            file_get_contents('http://127.0.0.1:' . $port . '/admin-theme.php', false, stream_context_create($post));
-        }
-        $customPlaces = file_get_contents($atlasUrl . '&ansicht=orte', false, stream_context_create($options));
-        expect(is_string($customPlaces) && str_contains($customPlaces, '<h1>Orte vor Ort</h1>')
-            && str_contains($customPlaces, 'atlas-places-hero'),
-            'Die Website-Vorgaben f√ºr Orts√ºbersicht und Illustration fehlen.');
-        $atlasForm = file_get_contents('http://127.0.0.1:' . $port . '/admin-theme.php?configure=heimatatlas',
-            false, stream_context_create($options));
-        expect(is_string($atlasForm) && str_contains($atlasForm, 'value="Mein Titel"')
-            && preg_match('/name="revision" value="([a-f0-9]{64})"/', $atlasForm, $atlasRevision) === 1,
-            'Heimatatlas-Text wurde nicht unver√§ndert gespeichert.');
-        $post['http']['content'] = http_build_query(['csrf' => $token[1], 'action' => 'reset',
-            'theme_id' => 'heimatatlas', 'revision' => $atlasRevision[1]]);
-        file_get_contents('http://127.0.0.1:' . $port . '/admin-theme.php', false, stream_context_create($post));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'), 'Heimatatlas-Defaults konnten nicht wiederhergestellt werden.');
-        foreach ($languageFixtures as $fixture) {
-            $updateFixture->execute([$fixture['role_key'], $fixture['language'], $fixture['version_id']]);
-        }
-        $post['http']['content'] = http_build_query(['csrf' => 'invalid', 'action' => 'activate', 'theme_id' => 'klar', 'expected_theme_id' => 'nordlicht']);
-        file_get_contents('http://127.0.0.1:' . $port . '/admin-theme.php', false, stream_context_create($post));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Die Theme-Auswahl akzeptiert Anfragen ohne g√ºltigen CSRF-Token.');
-        $post['http']['content'] = http_build_query(['csrf' => $token[1], 'action' => 'activate', 'theme_id' => 'klar', 'expected_theme_id' => 'nordlicht']);
-        file_get_contents('http://127.0.0.1:' . $port . '/admin-theme.php', false, stream_context_create($post));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Die Theme-Auswahl konnte im Backend nicht gespeichert werden.');
-        $themeBody = file_get_contents('http://127.0.0.1:' . $port . '/theme.php', false, stream_context_create($options));
-        expect(is_string($themeBody) && str_contains($themeBody, 'body.starter.design-klar'),
-            'Die im Backend gespeicherte Theme-Auswahl ist nicht aktiv.');
-        $pluginUrl = 'http://127.0.0.1:' . $port . '/admin-plugins.php';
-        file_get_contents($pluginUrl, false, stream_context_create($editorOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Nicht privilegierte Redakteure k√∂nnen Plugins verwalten.');
-        $pluginBody = file_get_contents($pluginUrl, false, stream_context_create($options));
-        expect(is_string($pluginBody) && str_contains($pluginBody, 'Beispielhinweis')
-            && preg_match('/name="csrf" value="([a-f0-9]+)"/', $pluginBody, $pluginToken) === 1
-            && preg_match('/name="revision" value="([a-f0-9]{64})"/', $pluginBody, $pluginRevision) === 1,
-            'Die Pluginverwaltung zeigt keinen gepr√ºften Katalog oder keine Schutzwerte.');
-        $pluginPost = $options;
-        $pluginPost['http']['method'] = 'POST';
-        $pluginPost['http']['header'] .= "\r\nContent-Type: application/x-www-form-urlencoded";
-        $pluginData = ['csrf' => $pluginToken[1], 'revision' => $pluginRevision[1],
-            'plugin_id' => 'beispiel-hinweis', 'action' => 'enable'];
-        $pluginPost['http']['content'] = http_build_query(array_replace($pluginData, ['csrf' => 'invalid']));
-        file_get_contents($pluginUrl, false, stream_context_create($pluginPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Die Pluginverwaltung akzeptiert einen ung√ºltigen CSRF-Token.');
-        $pluginPost['http']['content'] = http_build_query($pluginData);
-        file_get_contents($pluginUrl, false, stream_context_create($pluginPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'), 'Plugin konnte nicht aktiviert werden.');
-        $pluginPublic = file_get_contents('http://127.0.0.1:' . $port . '/index.php', false, stream_context_create($options));
-        expect(is_string($pluginPublic) && str_contains($pluginPublic, 'Dies ist ein Beispielhinweis des CMS.')
-            && str_contains($pluginPublic, 'Beispiel f√ºr einen Fu√übereich-Hinweis.'),
-            'Das aktivierte Plugin erscheint nicht in der √∂ffentlichen Darstellung.');
-        $pluginPost['http']['content'] = http_build_query(array_replace($pluginData, ['action' => 'disable']));
-        file_get_contents($pluginUrl, false, stream_context_create($pluginPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
-            'Eine veraltete Plugin-Auswahl konnte die aktuelle √ºberschreiben.');
-        $pluginStatePath = $root . DIRECTORY_SEPARATOR . 'content-data' . DIRECTORY_SEPARATOR . 'site-config'
-            . DIRECTORY_SEPARATOR . 'plugins.json';
-        $pluginState = json_decode((string) file_get_contents($pluginStatePath), true, 16, JSON_THROW_ON_ERROR);
-        $pluginState['plugins'][0]['manifest_sha256'] = str_repeat('0', 64);
-        file_put_contents($pluginStatePath, json_encode($pluginState, JSON_THROW_ON_ERROR));
-        file_get_contents('http://127.0.0.1:' . $port . '/index.php', false, stream_context_create($options));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '503'),
-            'Ein ge√§ndertes aktives Plugin wurde nicht sicher abgewiesen.');
-        $pluginBody = file_get_contents($pluginUrl, false, stream_context_create($options));
-        expect(is_string($pluginBody) && str_contains($pluginBody, 'Update n√∂tig') && str_contains($pluginBody, 'Manifest aktualisieren')
-            && preg_match('/name="revision" value="([a-f0-9]{64})"/', $pluginBody, $updatedRevision) === 1,
-            'Ein ge√§ndertes Plugin kann nicht √ºber die Verwaltung gepr√ºft werden.');
-        $pluginPost['http']['content'] = http_build_query(array_replace($pluginData, [
-            'action' => 'update', 'revision' => $updatedRevision[1],
-        ]));
-        file_get_contents($pluginUrl, false, stream_context_create($pluginPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Das ge√§nderte Plugin konnte nicht ausdr√ºcklich aktualisiert werden.');
-        $pluginBody = file_get_contents($pluginUrl, false, stream_context_create($options));
-        expect(is_string($pluginBody) && preg_match('/name="revision" value="([a-f0-9]{64})"/', $pluginBody, $updatedRevision) === 1,
-            'Pluginrevision nach Aktualisierung fehlt.');
-        $pluginPost['http']['content'] = http_build_query(array_replace($pluginData, [
-            'action' => 'remove', 'revision' => $updatedRevision[1],
-        ]));
-        file_get_contents($pluginUrl, false, stream_context_create($pluginPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'), 'Plugin konnte nicht entfernt werden.');
-        $pluginPublic = file_get_contents('http://127.0.0.1:' . $port . '/index.php', false, stream_context_create($options));
-        expect(is_string($pluginPublic) && !str_contains($pluginPublic, 'Dies ist ein Beispielhinweis des CMS.'),
-            'Ein entferntes Plugin blieb √∂ffentlich aktiv.');
-        $pluginBody = file_get_contents($pluginUrl, false, stream_context_create($options));
-        expect(is_string($pluginBody) && preg_match('/name="revision" value="([a-f0-9]{64})"/', $pluginBody, $updatedRevision) === 1,
-            'Pluginrevision f√ºr Navigation fehlt.');
-        $navigationData = ['csrf' => $pluginToken[1], 'revision' => $updatedRevision[1],
-            'plugin_id' => 'beispiel-navigation', 'action' => 'install'];
-        $pluginPost['http']['content'] = http_build_query($navigationData);
-        file_get_contents($pluginUrl, false, stream_context_create($pluginPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'), 'Navigationsplugin konnte nicht installiert werden.');
-        $pluginBody = file_get_contents($pluginUrl, false, stream_context_create($options));
-        expect(is_string($pluginBody) && preg_match('/name="revision" value="([a-f0-9]{64})"/', $pluginBody, $updatedRevision) === 1,
-            'Pluginrevision nach Installation fehlt.');
-        $pluginPost['http']['content'] = http_build_query(array_replace($navigationData, [
-            'action' => 'enable', 'revision' => $updatedRevision[1],
-        ]));
-        file_get_contents($pluginUrl, false, stream_context_create($pluginPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'), 'Navigationsplugin konnte nicht aktiviert werden.');
-        $adminWithPlugin = file_get_contents('http://127.0.0.1:' . $port . '/admin.php', false, stream_context_create($options));
-        expect(is_string($adminWithPlugin) && str_contains($adminWithPlugin, 'Beispiel-Link')
-            && str_contains($adminWithPlugin, 'https://example.org/'),
-            'Ein aktivierter Plugin-Link erscheint nicht in der Redaktion.');
+N¬à	‘—T‘“S”àH…ÿ‹‹ôâ»Oà	€€ùX›⁄Ÿ[óN¬àŸ\‹⁄[€ó›‹ö]Wÿ€‹ŸJ
+N¬à	€‹ö‹⁄‹⁄Ÿ[àHö[åö^
+ò[ô€Wÿû]\ ÃäJN¬àŸ\‹⁄[€ó⁄Y
+	›€‹ö‹⁄‹ö\⁄]‹â N¬àŸ\‹⁄[€ó‹›\ù
 
-        $pluginApiUrl = 'http://127.0.0.1:' . $port . '/plugin-api.php?plugin=beispiel-api-info';
-        file_get_contents($pluginApiUrl, false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '404'),
-            'Eine nicht installierte Plugin-Information ist √∂ffentlich erreichbar.');
-        file_get_contents('http://127.0.0.1:' . $port . '/plugin-api.php?plugin=beispiel-navigation', false,
-            stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '404'),
-            'Ein Plugin ohne API-F√§higkeit liefert eine √∂ffentliche Information.');
-        file_get_contents('http://127.0.0.1:' . $port . '/plugin-api.php?plugin[]=beispiel-api-info', false,
-            stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'), 'Eine ung√ºltige Plugin-Kennung wurde akzeptiert.');
-        file_get_contents($pluginApiUrl . '&unknown=1', false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'), 'Unbekannte API-Parameter wurden akzeptiert.');
-        $pluginApiPost = $publicOptions;
-        $pluginApiPost['http']['method'] = 'POST';
-        file_get_contents($pluginApiUrl, false, stream_context_create($pluginApiPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '405')
-            && in_array('Allow: GET', $http_response_header ?? [], true), 'Die Plugin-API erlaubt eine andere Methode als GET.');
-        $pluginBody = file_get_contents($pluginUrl, false, stream_context_create($options));
-        expect(is_string($pluginBody) && str_contains($pluginBody, 'Beispiel API-Information')
-            && preg_match('/name="revision" value="([a-f0-9]{64})"/', $pluginBody, $updatedRevision) === 1,
-            'Das API-Plugin oder die Pluginrevision fehlt in der Verwaltung.');
-        $apiPluginData = ['csrf' => $pluginToken[1], 'revision' => $updatedRevision[1],
-            'plugin_id' => 'beispiel-api-info', 'action' => 'install'];
-        $pluginPost['http']['content'] = http_build_query($apiPluginData);
-        file_get_contents($pluginUrl, false, stream_context_create($pluginPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'), 'Das API-Plugin konnte nicht installiert werden.');
-        file_get_contents($pluginApiUrl, false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '404'),
-            'Ein installiertes, deaktiviertes API-Plugin ist √∂ffentlich erreichbar.');
-        $pluginBody = file_get_contents($pluginUrl, false, stream_context_create($options));
-        expect(is_string($pluginBody) && !str_contains($pluginBody, 'plugin-api.php?plugin=beispiel-api-info')
-            && preg_match('/name="revision" value="([a-f0-9]{64})"/', $pluginBody, $updatedRevision) === 1,
-            'F√ºr das deaktivierte API-Plugin wird ein √∂ffentlicher Link angezeigt.');
-        $pluginPost['http']['content'] = http_build_query(array_replace($apiPluginData, [
-            'action' => 'enable', 'revision' => $updatedRevision[1],
-        ]));
-        file_get_contents($pluginUrl, false, stream_context_create($pluginPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'), 'Das API-Plugin konnte nicht aktiviert werden.');
-        $apiBody = file_get_contents($pluginApiUrl, false, stream_context_create($publicOptions));
-        $apiHeaders = $http_response_header ?? [];
-        expect(is_string($apiBody) && json_decode($apiBody, true, 16, JSON_THROW_ON_ERROR) === ['data' => [
-            'plugin' => 'beispiel-api-info', 'title' => 'Beispielinformation',
-            'text' => 'Diese Information stammt aus einem aktivierten Plugin.',
-        ]] && str_contains($apiHeaders[0] ?? '', '200') && in_array('Cache-Control: no-store', $apiHeaders, true),
-            'Die aktivierte Plugin-API liefert nicht die erwartete ungecachte Information.');
-        $pluginBody = file_get_contents($pluginUrl, false, stream_context_create($options));
-        expect(is_string($pluginBody) && str_contains($pluginBody, 'plugin-api.php?plugin=beispiel-api-info')
-            && preg_match('/name="revision" value="([a-f0-9]{64})"/', $pluginBody, $updatedRevision) === 1,
-            'Der aktive API-Endpunkt ist nicht in der Pluginverwaltung sichtbar.');
-        $originalPluginState = file_get_contents($pluginStatePath);
-        $pluginState = json_decode((string) $originalPluginState, true, 16, JSON_THROW_ON_ERROR);
-        foreach ($pluginState['plugins'] as &$pluginRecord) {
-            if ($pluginRecord['id'] === 'beispiel-api-info') {
-                $pluginRecord['manifest_sha256'] = str_repeat('0', 64);
-            }
-        }
-        unset($pluginRecord);
-        file_put_contents($pluginStatePath, json_encode($pluginState, JSON_THROW_ON_ERROR));
-        $apiBody = file_get_contents($pluginApiUrl, false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '503')
-            && is_string($apiBody) && !str_contains($apiBody, 'Beispielinformation'),
-            'Die API liefert Informationen trotz ver√§nderter Plugin-Freigabe aus.');
-        file_put_contents($pluginStatePath, $originalPluginState);
-        $pluginPost['http']['content'] = http_build_query(array_replace($apiPluginData, [
-            'action' => 'disable', 'revision' => $updatedRevision[1],
-        ]));
-        file_get_contents($pluginUrl, false, stream_context_create($pluginPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'), 'Das API-Plugin konnte nicht deaktiviert werden.');
-        file_get_contents($pluginApiUrl, false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '404'),
-            'Die Information eines deaktivierten API-Plugins blieb √∂ffentlich.');
-        $pluginBody = file_get_contents($pluginUrl, false, stream_context_create($options));
-        expect(is_string($pluginBody) && !str_contains($pluginBody, 'plugin-api.php?plugin=beispiel-api-info'),
-            'Der Link eines deaktivierten API-Plugins blieb in der Verwaltung sichtbar.');
+N¬à	‘—T‘“S”àH…ÿ‹‹ôâ»Oà	€‹ö‹⁄‹⁄Ÿ[óN¬àŸ\‹⁄[€ó›‹ö]Wÿ€‹ŸJ
+N¬à	ŸX€€ô€‹ö‹⁄‹⁄Ÿ[àHö[åö^
+ò[ô€Wÿû]\ ÃäJN¬àŸ\‹⁄[€ó⁄Y
+	›€‹ö‹⁄‹ö\⁄]‹åâ N¬àŸ\‹⁄[€ó‹›\ù
 
-        // Browser workflow: checking an external adapter has no side effect, and
-        // installing/activating it remains a separate reviewed plugin action.
-        $portableUrl = 'http://127.0.0.1:' . $port . '/admin-plugin-import.php';
-        $portablePath = dirname($pluginStatePath) . DIRECTORY_SEPARATOR . 'portable-plugins.json';
-        file_get_contents($portableUrl, false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'), 'Externer Plugin-Import ist √∂ffentlich erreichbar.');
-        file_get_contents($portableUrl, false, stream_context_create($editorOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'), 'Editor kann externe Plugins importieren.');
-        $portableBody = file_get_contents($portableUrl, false, stream_context_create($options));
-        expect(is_string($portableBody) && str_contains($portableBody, 'Paket nur pr√ºfen')
-            && preg_match('/name="csrf" value="([a-f0-9]+)"/', $portableBody, $portableCsrf) === 1,
-            'Die gesch√ºtzte Importvorschau fehlt.');
-        $portableAdapter = json_encode(['format' => 'hybrid-cms-portable-plugin', 'schema' => 1,
-            'source' => ['system' => 'wordpress', 'slug' => 'runtime-hinweis', 'version' => '4.3',
-                'url' => 'https://example.test/plugin', 'license' => 'MIT'],
-            'manifest' => ['schema' => 1, 'id' => 'ext-wordpress-runtime-hinweis', 'name' => 'Portabler Runtime-Hinweis',
-                'version' => '1.0.0', 'license' => 'MIT', 'capabilities' => ['public.notice'],
-                'settings' => ['public.notice' => ['text' => 'Portabler Runtime-Testhinweis']]]], JSON_THROW_ON_ERROR);
-        $portableUpload = $options;
-        $portableUpload['http']['method'] = 'POST';
-        $boundary = 'test-' . bin2hex(random_bytes(12));
-        $portableUpload['http']['header'] .= "\r\nContent-Type: multipart/form-data; boundary=" . $boundary;
-        $portableUpload['http']['content'] = '--' . $boundary . "\r\nContent-Disposition: form-data; name=\"csrf\"\r\n\r\n"
-            . $portableCsrf[1] . "\r\n--" . $boundary . "\r\nContent-Disposition: form-data; name=\"action\"\r\n\r\nprepare\r\n--"
-            . $boundary . "\r\nContent-Disposition: form-data; name=\"package\"; filename=\"adapter.json\"\r\n"
-            . "Content-Type: application/json\r\n\r\n" . $portableAdapter . "\r\n--" . $boundary . "--\r\n";
-        file_get_contents($portableUrl, false, stream_context_create($portableUpload));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303') && !file_exists($portablePath),
-            'Die Browser-Vorschau schrieb ungepr√ºft eine Paketfreigabe.');
-        $portableBody = file_get_contents($portableUrl, false, stream_context_create($options));
-        expect(is_string($portableBody) && str_contains($portableBody, hash('sha256', $portableAdapter))
-            && preg_match('/name="generation" value="([a-f0-9]{32})"/', $portableBody, $generation) === 1,
-            'Pr√ºfhash oder Best√§tigungszustand fehlt in der Paketvorschau.');
-        $portablePost = $options;
-        $portablePost['http']['method'] = 'POST';
-        $portablePost['http']['header'] .= "\r\nContent-Type: application/x-www-form-urlencoded";
-        $portableAction = ['csrf' => $portableCsrf[1], 'action' => 'approve', 'generation' => $generation[1], 'rights' => '1'];
-        $portablePost['http']['content'] = http_build_query(array_replace($portableAction, ['csrf' => 'invalid']));
-        file_get_contents($portableUrl, false, stream_context_create($portablePost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403') && !file_exists($portablePath),
-            'Paketfreigabe ohne CSRF war m√∂glich.');
-        $portablePost['http']['content'] = http_build_query(array_replace($portableAction, ['rights' => '0']));
-        file_get_contents($portableUrl, false, stream_context_create($portablePost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400') && !file_exists($portablePath),
-            'Paketfreigabe ohne Rechtebest√§tigung war m√∂glich.');
-        $portablePost['http']['content'] = http_build_query($portableAction);
-        file_get_contents($portableUrl, false, stream_context_create($portablePost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303') && is_file($portablePath),
-            'Gepr√ºfter Adapter wurde nicht freigegeben.');
-        $portablePublic = file_get_contents('http://127.0.0.1:' . $port . '/index.php', false, stream_context_create($publicOptions));
-        expect(is_string($portablePublic) && !str_contains($portablePublic, 'Portabler Runtime-Testhinweis'),
-            'Die Rechtefreigabe hat das Modul automatisch aktiviert.');
-        $portablePluginId = 'ext-wordpress-runtime-hinweis';
-        foreach (['install', 'enable'] as $portablePluginAction) {
-            $pluginBody = file_get_contents($pluginUrl, false, stream_context_create($options));
-            expect(is_string($pluginBody) && str_contains($pluginBody, $portablePluginId)
-                && preg_match('/name="revision" value="([a-f0-9]{64})"/', $pluginBody, $portableRevision) === 1,
-                'Externe Freigabe fehlt im regul√§ren Plugin-Katalog.');
-            $pluginPost['http']['content'] = http_build_query(['csrf' => $pluginToken[1], 'plugin_id' => $portablePluginId,
-                'action' => $portablePluginAction, 'revision' => $portableRevision[1]]);
-            file_get_contents($pluginUrl, false, stream_context_create($pluginPost));
-            expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'), 'Portable Installation bzw. Aktivierung fehlgeschlagen.');
-        }
-        $portablePublic = file_get_contents('http://127.0.0.1:' . $port . '/index.php', false, stream_context_create($publicOptions));
-        expect(is_string($portablePublic) && str_contains($portablePublic, 'Portabler Runtime-Testhinweis'),
-            'Das separat aktivierte Drittanbietermodul ist √∂ffentlich nicht funktionsf√§hig.');
-        $portablePreimage = file_get_contents($portablePath);
-        $portableDamaged = json_decode($portablePreimage, true, 32, JSON_THROW_ON_ERROR);
-        $portableDamaged['releases'][0]['source']['license'] = 'Ung√ºltige √Ñnderung';
-        file_put_contents($portablePath, json_encode($portableDamaged, JSON_THROW_ON_ERROR));
-        $portablePublic = file_get_contents('http://127.0.0.1:' . $port . '/index.php', false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '200') && is_string($portablePublic)
-            && !str_contains($portablePublic, 'Portabler Runtime-Testhinweis'),
-            'Besch√§digte externe Freigabe wurde gerendert oder blockierte die unabh√§ngige √∂ffentliche Seite.');
-        file_put_contents($portablePath, $portablePreimage);
-        foreach (['disable', 'remove'] as $portablePluginAction) {
-            $pluginBody = file_get_contents($pluginUrl, false, stream_context_create($options));
-            expect(is_string($pluginBody) && preg_match('/name="revision" value="([a-f0-9]{64})"/', $pluginBody, $portableRevision) === 1,
-                'Modul-√Ñnderungsstand fehlt.');
-            $pluginPost['http']['content'] = http_build_query(['csrf' => $pluginToken[1], 'plugin_id' => $portablePluginId,
-                'action' => $portablePluginAction, 'revision' => $portableRevision[1]]);
-            file_get_contents($pluginUrl, false, stream_context_create($pluginPost));
-            expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'), 'Portables Modul konnte nicht unabh√§ngig entfernt werden.');
-        }
-        $portableRegistry = json_decode((string) file_get_contents($portablePath), true, 32, JSON_THROW_ON_ERROR);
-        $portablePost['http']['content'] = http_build_query(['csrf' => $portableCsrf[1], 'action' => 'revoke',
-            'release' => $portablePluginId . ':1.0.0', 'receipt' => $portableRegistry['releases'][0]['approval_sha256'], 'confirm' => '1']);
-        file_get_contents($portableUrl, false, stream_context_create($portablePost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303')
-            && json_decode((string) file_get_contents($portablePath), true, 32, JSON_THROW_ON_ERROR)['releases'] === [],
-            'Externe Katalogfreigabe konnte nicht unabh√§ngig zur√ºckgenommen werden.');
+N¬à	‘—T‘“S”àH…ÿ‹‹ôâ»Oà	ŸX€€ô€‹ö‹⁄‹⁄Ÿ[óN¬àŸ\‹⁄[€ó›‹ö]Wÿ€‹ŸJ
+N¬à	€€ù[ùHô]» 	‹‹[]Nâ»à	õ€›àTëP’‘ñW‘—TTêU‘àà	‹ö]ò]I»àTëP’‘ñW‘—TTêU‘àà	‹›]I¬ààTëP’‘ñW‘—TTêU‘àà	ÿ€€ù[ùú‹[]I N¬à	YYXRYH›ó‹ô\X]
+	ÿ…ÀÃäN¬à	YYXQ\ôX›‹ûHH	õ€›àTëP’‘ñW‘—TTêU‘àà	ÿ€€ù[ùY]I»àTëP’‘ñW‘—TTêU‘àà	ÿ€€ù[ù	¬ààTëP’‘ñW‘—TTêU‘àà	ÿ€\…»àTëP’‘ñW‘—TTêU‘àà	€ò]]ôI»àTëP’‘ñW‘—TTêU‘àà	€YYXI¬ààTëP’‘ñW‘—TTêU‘àà	YYXRY¬àZŸ\ä	YYXQ\ôX›‹ûKÃùYJN¬à	\›[XYŸHH[XYŸX‹ôX]]ùYX€€‹äKJN¬àÿó‹›\ù
 
-        expect(preg_match('/name="csrf" value="([a-f0-9]+)"/', $adminWithPlugin, $resetToken) === 1,
-            'Das Admin-Token f√ºr die Kennwortverwaltung fehlt.');
-        $aiUrl = 'http://127.0.0.1:' . $port . '/admin-ai-generate.php';
-        file_get_contents($aiUrl, false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Die lokale KI-Erzeugung war ohne Anmeldung erreichbar.');
-        $aiPost = $editorOptions;
-        $aiPost['http']['method'] = 'POST';
-        $aiPost['http']['header'] .= "\r\nContent-Type: application/x-www-form-urlencoded";
-        $aiData = ['csrf' => $editorCsrf[1], 'action' => 'generate',
-            'topic' => 'Lokales Testthema', 'sources' => 'Lokale Testquelle'];
-        $aiPost['http']['content'] = http_build_query(array_replace($aiData, ['csrf' => 'invalid']));
-        file_get_contents($aiUrl, false, stream_context_create($aiPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Die lokale KI-Erzeugung akzeptierte ein ung√ºltiges CSRF-Token.');
-        $remoteMarker = $root . DIRECTORY_SEPARATOR . 'remote-model';
-        $generateMarker = $root . DIRECTORY_SEPARATOR . 'generate-called';
-        file_put_contents($remoteMarker, '1');
-        $aiPost['http']['content'] = http_build_query($aiData);
-        $remoteAi = file_get_contents($aiUrl, false, stream_context_create($aiPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '503') && is_string($remoteAi)
-            && str_contains($remoteAi, 'Kein geeignetes lokal installiertes')
-            && !file_exists($generateMarker),
-            'Ein fernes Modell wurde nicht vor der Erzeugung abgewiesen.');
-        unlink($remoteMarker);
-        $incompleteMarker = $root . DIRECTORY_SEPARATOR . 'incomplete-output';
-        file_put_contents($incompleteMarker, '1');
-        $incompleteAi = file_get_contents($aiUrl, false, stream_context_create($aiPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '503') && is_string($incompleteAi)
-            && str_contains($incompleteAi, 'keinen vollst√§ndigen verwendbaren Vorschlag'),
-            'Eine unvollst√§ndige Modellausgabe wurde akzeptiert.');
-        unlink($incompleteMarker);
-        unlink($generateMarker);
-        file_get_contents($aiUrl, false, stream_context_create($aiPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303') && is_file($generateMarker),
-            'Der lokale KI-Testvorschlag konnte nicht erzeugt werden.');
-        $localAi = file_get_contents($aiUrl, false, stream_context_create($editorOptions));
-        expect(is_string($localAi) && str_contains($localAi, 'Lokaler Testvorschlag &lt;script&gt;')
-            && preg_match('/name="local_token" value="([a-f0-9]{64})"/', $localAi, $localAiToken) === 1,
-            'Die lokale KI-Ausgabe oder ihr Sitzungstoken fehlt.');
-        $aiHandoff = [
-            'csrf' => $editorCsrf[1], 'action' => 'review', 'local_token' => $localAiToken[1],
-            'title' => 'Lokaler KI-Test', 'slug' => 'lokaler-ki-test', 'type' => 'page', 'excerpt' => '',
-            'proposal' => 'Manipulierter KI-Text', 'sources' => 'Manipulierte Quelle',
-        ];
-        $aiPost['http']['content'] = http_build_query(array_replace($aiHandoff, ['local_token' => str_repeat('0', 64)]));
-        file_get_contents($aiUrl, false, stream_context_create($aiPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
-            'Ein ung√ºltiges Token konnte eine lokale Ausgabe √ºbernehmen.');
-        $aiPost['http']['content'] = http_build_query($aiHandoff);
-        file_get_contents($aiUrl, false, stream_context_create($aiPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Die lokale Ausgabe konnte nicht zur Pr√ºfung √ºbergeben werden.');
-        $proposalUrl = 'http://127.0.0.1:' . $port . '/admin-proposal.php';
-        $aiReview = file_get_contents($proposalUrl, false, stream_context_create($editorOptions));
-        expect(is_string($aiReview) && str_contains($aiReview, 'Lokaler Testvorschlag &lt;script&gt;Text&lt;/script&gt;')
-            && str_contains($aiReview, 'Lokale Testquelle') && !str_contains($aiReview, 'Manipulierter KI-Text')
-            && preg_match('/name="review_token" value="([a-f0-9]{64})"/', $aiReview, $aiReviewToken) === 1,
-            'Bei der Pr√ºfungs√ºbergabe wurde die lokale Ausgabe ver√§ndert.');
-        $aiPost['http']['content'] = http_build_query(['csrf' => $editorCsrf[1], 'action' => 'accept',
-            'review_token' => $aiReviewToken[1], 'confirm' => '1']);
-        file_get_contents($proposalUrl, false, stream_context_create($aiPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Der gepr√ºfte lokale KI-Vorschlag konnte nicht √ºbernommen werden.');
-        $aiDraft = $content->query(
-            "SELECT content_id, body_json, lifecycle FROM content_versions WHERE slug = 'lokaler-ki-test'"
-        )->fetch(PDO::FETCH_ASSOC);
-        $aiBody = is_array($aiDraft) ? json_decode($aiDraft['body_json'], true, 16, JSON_THROW_ON_ERROR) : null;
-        expect(is_array($aiDraft) && $aiDraft['lifecycle'] === 'draft' && is_string($aiBody)
-            && str_contains($aiBody, 'Lokaler Testvorschlag <script>Text</script>')
-            && str_contains($aiBody, 'Lokale Testquelle') && str_contains($aiBody, 'local-test:latest'),
-            'Der lokale KI-Entwurf enth√§lt nicht den gepr√ºften Text samt Herkunft.');
-        file_get_contents($proposalUrl, false, stream_context_create($publicOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Die Vorschlagspr√ºfung war ohne Anmeldung erreichbar.');
-        $proposalPost = $editorOptions;
-        $proposalPost['http']['method'] = 'POST';
-        $proposalPost['http']['header'] .= "\r\nContent-Type: application/x-www-form-urlencoded";
-        $proposalData = [
-            'csrf' => $editorCsrf[1], 'action' => 'review', 'title' => 'Gepr√ºfter Vorschlag',
-            'slug' => 'gepruefter-vorschlag', 'type' => 'page', 'excerpt' => 'Kurztext',
-            'origin' => 'Manuell √ºbernommen', 'kind' => 'ai',
-            'sources' => 'Quelle <script>ungesichert</script>', 'proposal' => 'Gepr√ºfter urspr√ºnglicher Text',
-        ];
-        $proposalPost['http']['content'] = http_build_query(array_replace($proposalData, ['csrf' => 'invalid']));
-        file_get_contents($proposalUrl, false, stream_context_create($proposalPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Ein Vorschlag konnte ohne CSRF-Schutz vorbereitet werden.');
-        $proposalPost['http']['content'] = http_build_query($proposalData);
-        file_get_contents($proposalUrl, false, stream_context_create($proposalPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Ein Vorschlag konnte nicht zur Pr√ºfung vorbereitet werden.');
-        $proposalReview = file_get_contents($proposalUrl, false, stream_context_create($editorOptions));
-        expect(is_string($proposalReview) && str_contains($proposalReview, 'Gepr√ºfter urspr√ºnglicher Text')
-            && str_contains($proposalReview, '&lt;script&gt;ungesichert&lt;/script&gt;')
-            && !str_contains($proposalReview, '<script>ungesichert</script>')
-            && preg_match('/name="review_token" value="([a-f0-9]{64})"/', $proposalReview, $proposalToken) === 1,
-            'Die sitzungsgebundene Vorschlagspr√ºfung oder ihre Maskierung fehlt.');
-        $acceptData = ['csrf' => $editorCsrf[1], 'action' => 'accept', 'review_token' => $proposalToken[1],
-            'confirm' => '1', 'title' => 'Manipulierter Titel', 'proposal' => 'Manipulierter Text'];
-        $proposalPost['http']['content'] = http_build_query(array_replace($acceptData, ['confirm' => '0']));
-        file_get_contents($proposalUrl, false, stream_context_create($proposalPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
-            'Ein Vorschlag wurde ohne ausdr√ºckliche Best√§tigung √ºbernommen.');
-        $proposalPost['http']['content'] = http_build_query(array_replace($acceptData, ['review_token' => str_repeat('0', 64)]));
-        file_get_contents($proposalUrl, false, stream_context_create($proposalPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
-            'Ein veraltetes Vorschlagstoken wurde akzeptiert.');
-        $otherProposalPost = $proposalPost;
-        $otherProposalPost['http']['header'] = "Cookie: PHPSESSID=historytestadmin\r\nContent-Type: application/x-www-form-urlencoded";
-        $otherProposalPost['http']['content'] = http_build_query(array_replace($acceptData, ['csrf' => $resetToken[1]]));
-        file_get_contents($proposalUrl, false, stream_context_create($otherProposalPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
-            'Eine andere Sitzung konnte die Vorschlagspr√ºfung √ºbernehmen.');
-        $proposalPost['http']['content'] = http_build_query($acceptData);
-        file_get_contents($proposalUrl, false, stream_context_create($proposalPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Der gepr√ºfte Vorschlag konnte nicht √ºbernommen werden.');
-        $proposalQuery = $content->query(
-            "SELECT content_id, title, body_json, lifecycle FROM content_versions WHERE slug = 'gepruefter-vorschlag'"
-        );
-        $proposalDraft = $proposalQuery->fetch(PDO::FETCH_ASSOC);
-        $proposalQuery->closeCursor();
-        $proposalBody = is_array($proposalDraft) ? json_decode($proposalDraft['body_json'], true, 16, JSON_THROW_ON_ERROR) : null;
-        expect(is_array($proposalDraft) && $proposalDraft['title'] === 'Gepr√ºfter Vorschlag'
-            && $proposalDraft['lifecycle'] === 'draft' && is_string($proposalBody)
-            && str_contains($proposalBody, 'Gepr√ºfter urspr√ºnglicher Text')
-            && str_contains($proposalBody, 'Quelle <script>ungesichert</script>')
-            && !str_contains($proposalBody, 'Manipulierter Text'),
-            'Nicht der gepr√ºfte Stand wurde als unver√∂ffentlichter Entwurf gespeichert.');
-        $proposalPublications = $content->prepare('SELECT COUNT(*) FROM content_publications WHERE content_id = ?');
-        $proposalPublications->execute([$proposalDraft['content_id']]);
-        expect((int) $proposalPublications->fetchColumn() === 0,
-            'Ein √ºbernommener Vorschlag wurde ohne weitere Freigabe ver√∂ffentlicht.');
-        $proposalPublications->closeCursor();
-        file_get_contents($proposalUrl, false, stream_context_create($proposalPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '400'),
-            'Ein bereits √ºbernommener Vorschlag konnte erneut √ºbernommen werden.');
+N¬à[XYŸ\ô 	\›[XYŸJN¬à	\›[XYŸPû]\»HÿóŸŸ]ÿ€X[ä
+N¬à[XYŸY\›õﬁJ	\›[XYŸJN¬à^X›
+\◊‹›ö[ô 	\›[XYŸPû]\ K	—\»YYY[ãU\›ö[ôZâ N¬àö[W‹]ÿ€€ù[ù 	YYXQ\ôX›‹ûHàTëP’‘ñW‘—TTêU‘àà	€‹öY⁄[ò[úô…À	\›[XYŸPû]\ N¬à	\›ö[HH¬à	‹]	»Oà	€YYXK…»à	YYXRYà	À€‹öY⁄[ò[úô…À	€Z[YW›\I»Oà	⁄[XYŸK‹ô…Àà	ÿû]W‹⁄^ôI»Oà›õ[ä	\›[XYŸPû]\ K	‹⁄LçMâ»Oà\⁄
+	‹⁄LçMâÀ	\›[XYŸPû]\ KàN¬à	ÿ][Ÿ»H¬à	Ÿõ‹õX]	»Oà	⁄XúöYX€\À[YYXKXÿ][Ÿ…À	‹ÿ⁄[XW›ô\ú⁄[€â»OàK	‹⁄]W⁄Ÿ^I»Oà	‹ù[ù[YK]\›	Àà	ÿ\‹Ÿ]…»Oà÷¬à	ÿ\‹Ÿ]⁄Ÿ^I»Oà	YYXRY	€YÿXﬁW€YYXW⁄Y	»Oà	ÃLå…À	Ÿ[]Y	»Oàò[ŸKà	€YÿXﬁW‹ôX€‹ô	»Oà…€YÿXﬁP\ò⁄]ôQö[I»Oà	ÿ\‹Ÿ]À⁄[XYŸ\À€YÿXﬁKúô…◊K	Ÿö[\…»Oà…\›ö[WKàWKàN¬àö[W‹]ÿ€€ù[ù 	õ€›àTëP’‘ñW‘—TTêU‘àà	ÿ€€ù[ùY]I»àTëP’‘ñW‘—TTêU‘àà	ÿ€€ù[ù	¬ààTëP’‘ñW‘—TTêU‘àà	ÿ€\…»àTëP’‘ñW‘—TTêU‘àà	€YYXKXÿ][ŸÀöú€€âÀàú€€óŸ[ò€ŸJ	ÿ][ŸÀî””ó’ì’◊””ó—Tîì‘äJN¬à	YÿXﬁT⁄]HH	õ€›àTëP’‘ñW‘—TTêU‘àà	ÿ€€ù[ùY]I»àTëP’‘ñW‘—TTêU‘àà	ÿ€€ù[ù	¬ààTëP’‘ñW‘—TTêU‘àà	ÿ€\…»àTëP’‘ñW‘—TTêU‘àà	‹⁄]IŒ¬àZŸ\ä	YÿXﬁT⁄]KÃùYJN¬àö[W‹]ÿ€€ù[ù 	YÿXﬁT⁄]HàTëP’‘ñW‘—TTêU‘àà	›ŸXú⁄]KY[[Y[ùÀöú€€âÀú€€óŸ[ò€ŸJ¬à	€ò]öYÿ][€â»Oà…‹ö[X\ûI»Oà¬à…›\ôŸ]	»Oà	‹õ›]Nù‹X‹…À	€Xô[	»Oà	œÿ‹ö\ê[‹ÿ‹ö\â◊Kà…›\ôŸ]	»Oà	‹YŸNù\›ŸZ]IÀ	€Xô[	»Oà	–[\àŸZ][õ[ö…◊Kà…›\ôŸ]	»Oà	‹YŸNõöX⁄]õ‹ö[ô[âÀ	€Xô[	»Oà	’[ö€\â◊KàWKà	⁄€YI»Oà¬à	€XZ[ó‹ŸX›[€ú…»Oà÷…›\ôŸ]	»Oà	‹YŸNù\›ŸZ]IÀ	€Xô[	»Oà	–[Hÿ\ùIÀ	⁄[XYŸW€YYXW⁄Y	»OàóWKà	ÿ€‹I»Oà…Ÿ^‹ôW⁄XY[ô…»Oà	–[H0Áô\úÿ⁄öYù	◊KàKàKî””ó’ì’◊””ó—Tîì‘äJN¬àö[W‹]ÿ€€ù[ù 	õ€›àTëP’‘ñW‘—TTêU‘àà	ÿ€€ù[ùY]I»àTëP’‘ñW‘—TTêU‘àà	‹⁄]KX€€ôöY…¬ààTëP’‘ñW‘—TTêU‘àà	›ŸXú⁄]KY[[Y[ùÀöú€€âÀú€€óŸ[ò€ŸJ¬à	‹ÿ⁄[XW›ô\ú⁄[€â»OàK	‹⁄]W⁄Y	»Oà	‹ù[ù[YK]\›	À	Ÿ[òXõY	»Oàò[ŸKà	€ò]öYÿ][€â»Oà◊K	Ÿõ€›\ó€[ö‹…»Oà◊K	Ÿõ€›\ó€õ›I»Oà	…ÀàKî””ó’ì’◊””ó—Tîì‘äJN¬à	€€ù[ùOúô\\ôJ	’TUHYYXWŸö[\»—Uû]W‹⁄^ôHHÀ⁄X⁄‹›[HH»“TëHö[W⁄YH… BàOô^X›]J‹›õ[ä	\›[XYŸPû]\ K\⁄
+	‹⁄LçMâÀ	\›[XYŸPû]\ K›ó‹ô\X]
+	Ÿ	Àç
+WJN¬à	€€ù[ùOúô\\ôJàíSî—TïSï»YYXWÿ\‹Ÿ]‹€›\òŸ\»
+⁄]W⁄YYYXW⁄Y€›\òŸW‹ﬁ\›[KYÿXﬁW⁄Y
+HÇààïêSQT»
+ÀÀ	‹ù[ù[YK]\›[ò]]ôIÀ	ÃLå… HÇà
+KOô^X›]J…‹ù[ù[YK]\›	À	YYXRYJN¬à	]Y\ûHH	€€ù[ùOú]Y\ûJàî—SP’€€ù[ù⁄Yô\ú⁄[€ó⁄Yô\ú⁄[€ó€õ»îì”H€€ù[ù›ô\ú⁄[€ú»Çààï“TëH€€ù[ù⁄YH
+—SP’€€ù[ù⁄Yîì”H€€ù[ù›ô\ú⁄[€ú»“TëH€Y»H	›\›ŸZ]I»SRUJHÇààêSëô\ú⁄[€ó€õ»Sà
+KJH‘ëTàñHô\ú⁄[€ó€õ»Çà
+N¬à	ô\ú⁄[€ú»H	]Y\ûKOôô]⁄[
+ŒéëëU“–T‘”– N¬à^X›
+€›[ù
+	ô\ú⁄[€ú HèHã	—ò\‹›[ôŸ[à∞ÔàU\›ôZ[ãâ N¬à	€ÿ⁄Ÿ]H›ôX[W‹€ÿ⁄Ÿ]‹Ÿ\ùô\ä	›‹ãÀÃLçÀåååNå	À	\úõõÀ	\úú›äN¬à^X›
+\◊‹ô\€›\òŸJ	€ÿ⁄Ÿ]
+K	“U\›‹ù€€õùHöX⁄ô\Ÿ\ùöY\ùŸ\ô[ãâ N¬à	‹ùH
+[ù
+H›Xú›ä›úò⁄ä›ôX[W‹€ÿ⁄Ÿ]ŸŸ]€ò[YJ	€ÿ⁄Ÿ]ò[ŸJK	Œâ KJN¬àò€‹ŸJ	€ÿ⁄Ÿ]
+N¬à	Ÿ»H	õ€›àTëP’‘ñW‘—TTêU‘àà	⁄]\›õŸ…Œ¬à	[ÿ⁄‘€ÿ⁄Ÿ]H›ôX[W‹€ÿ⁄Ÿ]‹Ÿ\ùô\ä	›‹ãÀÃLçÀåååNå	À	\úõõÀ	\úú›äN¬à^X›
+\◊‹ô\€›\òŸJ	[ÿ⁄‘€ÿ⁄Ÿ]
+K	““KU\›‹ù€€õùHöX⁄ô\Ÿ\ùöY\ùŸ\ô[ãâ N¬à	[ÿ⁄‘‹ùH
+[ù
+H›Xú›ä›úò⁄ä›ôX[W‹€ÿ⁄Ÿ]ŸŸ]€ò[YJ	[ÿ⁄‘€ÿ⁄Ÿ]ò[ŸJK	Œâ KJN¬àò€‹ŸJ	[ÿ⁄‘€ÿ⁄Ÿ]
+N¬à	ô]ö[›\–ZT‹ùHŸ][ùä	–”TÃNW””SPW‘‘ï	 N¬à	ô]ö[›\”[ÿ⁄‘õ€›HŸ][ùä	–”T◊–RW”S–“◊‘ì”’	 N¬à][ùä	–”TÃNW””SPW‘‘ïI»à	[ÿ⁄‘‹ù
+N¬à][ùä	–”T◊–RW”S–“◊‘ì”’I»à	õ€›
+N¬à	[ÿ⁄»Hõÿ◊€‹[äà‘–íSêTñK	ÀT…À	ÃLçÀåååNâ»à	[ÿ⁄‘‹ù	õ⁄ôX›õ€›àTëP’‘ñW‘—TTêU‘àà	›\›…¬ààTëP’‘ñW‘—TTêU‘àà	Ÿö^\ô\…»àTëP’‘ñW‘—TTêU‘àà	‹‹][€[XK[[ÿ⁄Àú	◊KàÃOà…‹\IÀ	‹â◊KHOà…Ÿö[IÀ	ŸÀ	ÿI◊KàOà…Ÿö[IÀ	ŸÀ	ÿI◊WK	[ÿ⁄‘\\¬à
+N¬àYà
+Z\◊‹ô\€›\òŸJ	[ÿ⁄ JH¬à][ùä	ô]ö[›\–ZT‹ùOOHò[ŸH»	–”TÃNW””SPW‘‘ï	»à	–”TÃNW””SPW‘‘ïI»à	ô]ö[›\–ZT‹ù
+N¬à][ùä	ô]ö[›\”[ÿ⁄‘õ€›OOHò[ŸH»	–”T◊–RW”S–“◊‘ì”’	»à	–”T◊–RW”S–“◊‘ì”’I»à	ô]ö[›\”[ÿ⁄‘õ€›
+N¬àõ›»ô]»ù[ù[YQ^Ÿ\[€ä	““KU\›Ÿ\ùô\à€€õùHöX⁄Ÿ\›\ù]Ÿ\ô[ãâ N¬àBàò€‹ŸJ	[ÿ⁄‘\\÷ÃJN¬à	Ÿ\ùô\àHõÿ◊€‹[äà‘–íSêTñK	ÀY	À	‹Ÿ\‹⁄[€ãúÿ]ôW‹]I»à	Ÿ\‹⁄[€úÀ	ÀT…À	ÃLçÀåååNâ»à	‹ùà	À]	À	õ⁄ôX›õ€›àTëP’‘ñW‘—TTêU‘àà	‹XõX…◊KàÃOà…‹\IÀ	‹â◊KHOà…Ÿö[IÀ	ŸÀ	ÿI◊KàOà…Ÿö[IÀ	ŸÀ	ÿI◊WKà	\\¬à
+N¬àYà
+Z\◊‹ô\€›\òŸJ	Ÿ\ùô\äJH¬àõÿ◊›\õZ[ò]J	[ÿ⁄ N¬àõÿ◊ÿ€‹ŸJ	[ÿ⁄ N¬à][ùä	ô]ö[›\–ZT‹ùOOHò[ŸH»	–”TÃNW””SPW‘‘ï	»à	–”TÃNW””SPW‘‘ïI»à	ô]ö[›\–ZT‹ù
+N¬à][ùä	ô]ö[›\”[ÿ⁄‘õ€›OOHò[ŸH»	–”T◊–RW”S–“◊‘ì”’	»à	–”T◊–RW”S–“◊‘ì”’I»à	ô]ö[›\”[ÿ⁄‘õ€›
+N¬àõ›»ô]»ù[ù[YQ^Ÿ\[€ä	“U\›Ÿ\ùô\à€€õùHöX⁄Ÿ\›\ù]Ÿ\ô[ãâ N¬àBàò€‹ŸJ	\\÷ÃJN¬àûH¬à	ôXYHHò[ŸN¬àõ‹à
+	HH»	HL»	J  H¬à	õÿôHHú€ÿ⁄€‹[ä	ÃLçÀåååIÀ	‹ù
+N¬àYà
+	õÿôHOOHò[ŸJH¬àò€‹ŸJ	õÿôJN¬à	ôXYHHùYN¬àúôXZŒ¬àBà\€Y\
+L
+N¬àBà^X›
+	ôXYK	“U\›Ÿ\ùô\à\›öX⁄\úôZX⁄ò\ãâ N¬à	[ÿ⁄‘ôXYHHò[ŸN¬àõ‹à
+	HH»	HL»	J  H¬à	õÿôHHú€ÿ⁄€‹[ä	ÃLçÀåååIÀ	[ÿ⁄‘‹ù
+N¬àYà
+	õÿôHOOHò[ŸJH¬àò€‹ŸJ	õÿôJN¬à	[ÿ⁄‘ôXYHHùYN¬àúôXZŒ¬àBà\€Y\
+L
+N¬àBà^X›
+	[ÿ⁄‘ôXYK	““KU\›Ÿ\ùô\à\›öX⁄\úôZX⁄ò\ãâ N¬à	XõX”‹[€ú»H…⁄	»Oà…⁄Y€õ‹ôWŸ\úõ‹ú…»OàùYK	Ÿõ€›◊€ÿÿ][€â»Oà	›[Y[›]	»OàWWN¬à	Y]Y]U\õH	⁄ãÀÃLçÀåååNâ»à	‹ùà	À‹ŸX\ò⁄[Y]Y]Kú	Œ¬àö[WŸŸ]ÿ€€ù[ù 	Y]Y]U\õà	œŸÿ›[Y[ù\⁄][X\	Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—Z[ôH⁄][X\ÿ\à⁄ôH€€ôöY›\öY\ùH0Ìôôô[ùX⁄Hò\⁄\ÿYô\‹ŸHô\ô∞Ôÿò\ãâ N¬à	Ÿ[‘YŸU\õH	⁄ãÀÃLçÀåååNâ»à	‹ùà	À⁄[ô^ú‹ŸZ]O]\›ŸZ]IŒ¬à	Ÿ[‘YŸHHö[WŸŸ]ÿ€€ù[ù 	Ÿ[‘YŸU\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	Ÿ[‘YŸJH	âà\›óÿ€€ùZ[ú 	Ÿ[‘YŸK	‹ô[Hòÿ[õ€öXÿ[â Bà	âà\›óÿ€€ùZ[ú 	Ÿ[‘YŸK	ÿ\Xÿ][€ã€
+⁄ú€€â Kà	”⁄ôH0Ìôôô[ùX⁄Hò\⁄\ÿYô\‹ŸH›\ô[àXú€€]H—SÀQ][à]\ŸŸYŸXô[ãâ N¬à	Ÿ[“€YU\õH	⁄ãÀÃLçÀåååNâ»à	‹ùà	À⁄[ô^ú	Œ¬à	Ÿ[“€YHHö[WŸŸ]ÿ€€ù[ù 	Ÿ[“€YU\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	Ÿ[“€YJH	âà\›óÿ€€ùZ[ú 	Ÿ[“€YK	‹ô[Hòÿ[õ€öXÿ[â Kà	—YH›\ùŸZ]H\öY[⁄ôH€€ôöY›\öY\ùHò\⁄\ÿYô\‹ŸHZ[ôHÿ[õ€ö\ÿ⁄HYô\‹ŸKâ N¬à	⁄]P€€ôöY—ö[HH	õ€›àTëP’‘ñW‘—TTêU‘àà	ÿ€€ù[ùY]I»àTëP’‘ñW‘—TTêU‘àà	‹⁄]KX€€ôöY…¬ààTëP’‘ñW‘—TTêU‘àà	‹⁄]Köú€€âŒ¬à	⁄]P€€ôöY–û]\»Hö[WŸŸ]ÿ€€ù[ù 	⁄]P€€ôöY—ö[JN¬à	⁄]P€€ôöY—]HHú€€óŸX€ŸJ	⁄]P€€ôöY–û]\ÀùYKî””ó’ì’◊””ó—Tîì‘äN¬à	⁄]P€€ôöY—]V…‹XõX◊ÿò\ŸW›\õ	◊HH	⁄ŒãÀŸ]ö[ù\›^[\Kù\›…Œ¬àö[W‹]ÿ€€ù[ù 	⁄]P€€ôöY—ö[Kú€€óŸ[ò€ŸJ	⁄]P€€ôöY—]Kî””ó’ì’◊””ó—Tîì‘äJN¬àö[WŸŸ]ÿ€€ù[ù 	Y]Y]U\õà	œŸÿ›[Y[ù\⁄][X\	Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÕL… Kà	—Z[ôH[ôÔYŸH0Ìôôô[ùX⁄Hò\⁄\ÿYô\‹ŸH›\ôHZﬁô\Y\ùâ N¬àö[WŸŸ]ÿ€€ù[ù 	Ÿ[‘YŸU\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÕL… Kà	—Z[ôH[ôÔYŸH0Ìôôô[ùX⁄Hò\⁄\ÿYô\‹ŸH›\ôH∞Ôà—SÀQ][àZﬁô\Y\ùâ N¬à	⁄]P€€ôöY—]V…‹XõX◊ÿò\ŸW›\õ	◊HH	⁄ŒãÀŸ^[\Kù\››[ù\úŸZ]K…Œ¬à	⁄]P€€ôöY—]V…‹⁄]WŸ\ÿ‹ö\[€â◊HH	—Ÿ\∞ÔùH0Ìôôô[ùX⁄Hô\ÿ⁄ôZXù[ôÀâŒ¬àö[W‹]ÿ€€ù[ù 	⁄]P€€ôöY—ö[Kú€€óŸ[ò€ŸJ	⁄]P€€ôöY—]Kî””ó’ì’◊””ó—Tîì‘äJN¬à	Y]Y]S‹[€ú»H	XõX”‹[€úŒ¬à	Y]Y]S‹[€ú÷…⁄	◊V…⁄XY\â◊HH	“‹›à]X⁄Ÿ\ãö[ùò[Y	Œ¬à	Ÿ[“€YHHö[WŸŸ]ÿ€€ù[ù 	Ÿ[“€YU\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	Y]Y]S‹[€ú JN¬à^X›
+\◊‹›ö[ô 	Ÿ[“€YJH	âà›óÿ€€ùZ[ú 	Ÿ[“€YK	œ[ö»ô[Hòÿ[õ€öXÿ[àôYèHöŒãÀŸ^[\Kù\››[ù\úŸZ]K»èâ Bà	âà\›óÿ€€ùZ[ú 	Ÿ[“€YK	ÿ]X⁄Ÿ\ãö[ùò[Y	 Bà	âà›óÿ€€ùZ[ú 	Ÿ[“€YK	œY]Hò[YOHô\ÿ‹ö\[€àà€€ù[ùHëŸ\∞ÔùH0Ìôôô[ùX⁄Hô\ÿ⁄ôZXù[ôÀàèâ Bà	âàôY◊€X]⁄
+	ﬂèÿ‹ö\\OHò\Xÿ][€ã€
+⁄ú€€àèääè O‹ÿ‹ö\üú…À	Ÿ[“€YK	€YTŸ[“ú€€äHOOHKà	—YH›\ùŸZ]H[ù0ÈŸZ[ôH€‹úôZ›[à—SÀQ][ãâ N¬à	€YTŸ[»Hú€€óŸX€ŸJ	€YTŸ[“ú€€ñÃWKùYKMãî””ó’ì’◊””ó—Tîì‘äN¬à^X›
 
-        $coverPost = $options;
-        $coverPost['http']['method'] = 'POST';
-        $coverPost['http']['header'] .= "\r\nContent-Type: application/x-www-form-urlencoded";
-        $coverForm = [
-            'csrf' => $resetToken[1], 'action' => 'create-draft', 'title' => 'Titelbild im Editor',
-            'slug' => 'titelbild-im-editor', 'summary' => 'Kurztext', 'body' => 'Text',
-            'role_key' => 'page', 'cover_media_id' => $mediaId,
-        ];
-        $coverPost['http']['content'] = http_build_query($coverForm);
-        $invalidCover = file_get_contents('http://127.0.0.1:' . $port . '/admin.php',
-            false, stream_context_create($coverPost));
-        expect(is_string($invalidCover) && str_contains($invalidCover, 'ausgew√§hltes Medium'),
-            'Ein nicht ausgew√§hltes Titelbild wurde akzeptiert.');
-        expect((int) $content->query("SELECT COUNT(*) FROM content_versions WHERE slug = 'titelbild-im-editor'")->fetchColumn() === 0,
-            'Eine ung√ºltige Titelbildauswahl hat einen Entwurf gespeichert.');
-        $coverForm['media_ids'] = [$mediaId];
-        $coverPost['http']['content'] = http_build_query($coverForm);
-        $content->prepare("UPDATE media_files SET mime_type = 'application/pdf' WHERE file_id = ?")
-            ->execute([str_repeat('d', 64)]);
-        try {
-            $invalidCover = file_get_contents('http://127.0.0.1:' . $port . '/admin.php',
-                false, stream_context_create($coverPost));
-            expect(is_string($invalidCover) && str_contains($invalidCover, 'geeigneter Bilddatei'),
-                'Eine Nichtbilddatei wurde als Titelbild akzeptiert.');
-        } finally {
-            $content->prepare("UPDATE media_files SET mime_type = 'image/png' WHERE file_id = ?")
-                ->execute([str_repeat('d', 64)]);
-        }
-        file_get_contents('http://127.0.0.1:' . $port . '/admin.php', false, stream_context_create($coverPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Ein Entwurf mit Titelbild konnte nicht angelegt werden.');
-        $coverDraft = $content->query("SELECT content_id, version_id FROM content_versions "
-            . "WHERE slug = 'titelbild-im-editor' AND version_no = 1")->fetch(PDO::FETCH_ASSOC);
-        expect(is_array($coverDraft), 'Der Titelbildentwurf fehlt.');
-        $coverRole = $content->prepare('SELECT usage_role FROM content_media_usages WHERE version_id = ? AND media_id = ?');
-        $coverRole->execute([$coverDraft['version_id'], $mediaId]);
-        expect($coverRole->fetchColumn() === 'cover', 'Das gew√§hlte Titelbild wurde nicht gespeichert.');
-        $coverRole->closeCursor();
-        $coverEditUrl = 'http://127.0.0.1:' . $port . '/admin.php?bearbeiten=' . $coverDraft['content_id'];
-        $coverEditor = file_get_contents($coverEditUrl, false, stream_context_create($options));
-        expect(is_string($coverEditor) && str_contains($coverEditor, 'name="cover_media_id"')
-            && str_contains($coverEditor, 'Bestehende Zuordnung beibehalten (1)'),
-            'Die Titelbildauswahl oder die bestehende Zuordnung fehlt im Editor.');
-        $coverListUrl = 'http://127.0.0.1:' . $port . '/admin.php?suche=titelbild-im-editor';
-        $coverThumb = 'admin-media.php?asset=' . $mediaId . '&amp;file=cover&amp;thumbnail=1';
-        $coverDraftRights = $content->prepare('SELECT rights_status FROM media_assets WHERE media_id = ?');
-        $coverDraftRights->execute([$mediaId]);
-        $savedDraftRights = $coverDraftRights->fetchColumn();
-        $coverDraftRights->closeCursor();
-        $content->prepare("UPDATE media_assets SET rights_status = 'restricted' WHERE media_id = ?")->execute([$mediaId]);
-        try {
-            foreach ([$coverListUrl, 'http://127.0.0.1:' . $port . '/admin-content.php?suche=titelbild-im-editor',
-                'http://127.0.0.1:' . $port . '/admin-content.php?suche=titelbild-im-editor&ansicht=karten'] as $listingUrl) {
-                $coverListing = file_get_contents($listingUrl, false, stream_context_create($options));
-                expect(is_string($coverListing) && str_contains($coverListing, 'cms-content-thumb-cover')
-                    && str_contains($coverListing, $coverThumb),
-                    'An authenticated listing does not show the restricted draft cover.');
-            }
-            $publicCoverDraft = file_get_contents('http://127.0.0.1:' . $port . '/index.php?seite=titelbild-im-editor',
-                false, stream_context_create($publicOptions));
-            expect(is_string($publicCoverDraft) && !str_contains($publicCoverDraft, $coverThumb),
-                'Protected cover URL leaked on the public page.');
-        } finally {
-            $content->prepare('UPDATE media_assets SET rights_status = ? WHERE media_id = ?')->execute([$savedDraftRights, $mediaId]);
-        }
-        $coverForm['action'] = 'save-draft';
-        $coverForm['content_id'] = $coverDraft['content_id'];
-        unset($coverForm['role_key']);
-        $invalidCoverForm = $coverForm;
-        unset($invalidCoverForm['media_ids']);
-        $invalidCoverForm['version_no'] = 1;
-        $coverPost['http']['content'] = http_build_query($invalidCoverForm);
-        $invalidCoverEdit = file_get_contents('http://127.0.0.1:' . $port . '/admin.php',
-            false, stream_context_create($coverPost));
-        expect(is_string($invalidCoverEdit) && str_contains($invalidCoverEdit, 'ausgew√§hltes Medium'),
-            'Eine ung√ºltige Titelbild√§nderung wurde akzeptiert.');
-        $coverVersionCount = $content->prepare('SELECT MAX(version_no) FROM content_versions WHERE content_id = ?');
-        $coverVersionCount->execute([$coverDraft['content_id']]);
-        expect((int) $coverVersionCount->fetchColumn() === 1,
-            'Eine ung√ºltige Titelbild√§nderung erzeugte eine neue Fassung.');
-        $coverVersionCount->closeCursor();
-        foreach (['__keep' => 'cover', '' => 'inline', $mediaId => 'cover'] as $choice => $expectedRole) {
-            $coverForm['version_no'] = isset($coverForm['version_no']) ? $coverForm['version_no'] + 1 : 1;
-            $coverForm['cover_media_id'] = $choice;
-            $coverPost['http']['content'] = http_build_query($coverForm);
-            file_get_contents('http://127.0.0.1:' . $port . '/admin.php', false, stream_context_create($coverPost));
-            expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-                'Eine Titelbild√§nderung konnte nicht gespeichert werden.');
-            $latestCover = $content->prepare('SELECT u.usage_role FROM content_versions v JOIN content_media_usages u '
-                . 'ON u.site_id = v.site_id AND u.version_id = v.version_id '
-                . 'WHERE v.content_id = ? AND v.version_no = ? AND u.media_id = ?');
-            $latestCover->execute([$coverDraft['content_id'], $coverForm['version_no'] + 1, $mediaId]);
-            expect($latestCover->fetchColumn() === $expectedRole, 'Die Titelbild√§nderung wurde falsch √ºbernommen.');
-            $latestCover->closeCursor();
-        }
-        $coverPost['http']['content'] = http_build_query([
-            'csrf' => $resetToken[1], 'action' => 'publish', 'content_id' => $coverDraft['content_id'],
-            'version_no' => 4,
-        ]);
-        file_get_contents('http://127.0.0.1:' . $port . '/admin.php', false, stream_context_create($coverPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Der Entwurf mit Titelbild konnte nicht ver√∂ffentlicht werden.');
-        $coverPublication = $content->prepare('SELECT u.usage_role FROM content_publications p '
-            . 'JOIN content_media_usages u ON u.site_id = p.site_id AND u.version_id = p.version_id '
-            . 'WHERE p.content_id = ? AND u.media_id = ?');
-        $coverPublication->execute([$coverDraft['content_id'], $mediaId]);
-        expect($coverPublication->fetchColumn() === 'cover', 'Die Titelbildauswahl ging bei der Ver√∂ffentlichung verloren.');
-        $coverPublication->closeCursor();
-        $coverSiteBytes = file_get_contents($siteConfigFile);
-        $coverSiteConfig = json_decode($coverSiteBytes, true, 16, JSON_THROW_ON_ERROR);
-        $coverSiteConfig['public_base_url'] = 'https://example.test/unterseite/';
-        $coverOldRights = $content->prepare('SELECT rights_status FROM media_assets WHERE media_id = ?');
-        $coverOldRights->execute([$mediaId]);
-        $coverRights = $coverOldRights->fetchColumn();
-        $coverOldRights->closeCursor();
-        expect(is_string($coverRights), 'Die Rechteangabe f√ºr das Titelbild fehlt.');
-        file_put_contents($siteConfigFile, json_encode($coverSiteConfig, JSON_THROW_ON_ERROR));
-        $content->prepare("UPDATE media_assets SET rights_status = 'approved' WHERE media_id = ?")->execute([$mediaId]);
-        try {
-            foreach ([$coverListUrl, 'http://127.0.0.1:' . $port . '/admin-content.php?suche=titelbild-im-editor',
-                'http://127.0.0.1:' . $port . '/admin-content.php?suche=titelbild-im-editor&ansicht=karten'] as $listingUrl) {
-                $coverListing = file_get_contents($listingUrl, false, stream_context_create($options));
-                expect(is_string($coverListing) && str_contains($coverListing, $coverThumb),
-                    'An approved, published cover is missing from an admin listing.');
-            }
-            $publishedCoverPage = file_get_contents(
-                'http://127.0.0.1:' . $port . '/index.php?seite=titelbild-im-editor',
-                false, stream_context_create($publicOptions)
-            );
-            expect(is_string($publishedCoverPage) && str_contains($publishedCoverPage,
-                '<meta property="og:image" content="https://example.test/unterseite/media.php?id='
-                . $mediaId . '&amp;file=' . str_repeat('d', 64) . '">'),
-                'Das im Editor ausgew√§hlte Titelbild fehlt nach der Ver√∂ffentlichung in den Metadaten.');
-        } finally {
-            file_put_contents($siteConfigFile, $coverSiteBytes);
-            $content->prepare('UPDATE media_assets SET rights_status = ? WHERE media_id = ?')->execute([$coverRights, $mediaId]);
-        }
+	€YTŸ[÷…–\I◊Hœ»ù[
+HOOH	’ŸXî⁄]I»	âà
+	€YTŸ[÷…€ò[YI◊Hœ»ù[
+HOOH	‘ù[ù[YH\›	¬à	âà
+	€YTŸ[÷…›\õ	◊Hœ»ù[
+HOOH	⁄ŒãÀŸ^[\Kù\››[ù\úŸZ]K…Àà	—YH›ùZ›\öY\ù[à][à\à›\ùŸZ]H⁄[ô[ôÔYÀâ N¬à	Yò][€YHHö[WŸŸ]ÿ€€ù[ù 	Ÿ[“€YU\õà	œ‹‹òX⁄OYIÀò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	Yò][€YJH	âà›óÿ€€ùZ[ú 	Yò][€YK	‹ô[Hòÿ[õ€öXÿ[àôYèHöŒãÀŸ^[\Kù\››[ù\úŸZ]K»â Kà	—YH^^ö]H›[ô\ô‹òX⁄H\öY[ŸZ[ôHÿ[õ€ö\ÿ⁄H›\ùŸZ][òYô\‹ŸKâ N¬à	›ô\ùöY]‘Ÿ[»Hö[WŸŸ]ÿ€€ù[ù 	Ÿ[“€YU\õà	œÿ[ú⁄X⁄X[Iú‹òX⁄OYIÀò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	Y]Y]S‹[€ú JN¬à^X›
+\◊‹›ö[ô 	›ô\ùöY]‘Ÿ[ Bà	âà›óÿ€€ùZ[ú 	›ô\ùöY]‘Ÿ[À	‹ô[Hòÿ[õ€öXÿ[àôYèHöŒãÀŸ^[\Kù\››[ù\úŸZ]K⁄[ô^úÿ[ú⁄X⁄X[Hâ Bà	âà›óÿ€€ùZ[ú 	›ô\ùöY]‘Ÿ[À	œY]Hò[YOHô\ÿ‹ö\[€àâ Bà	âà›óÿ€€ùZ[ú 	›ô\ùöY]‘Ÿ[À	»ê\Héàê€€X›[€îYŸHâ H	âà\›óÿ€€ùZ[ú 	›ô\ùöY]‘Ÿ[À	ÿ]X⁄Ÿ\ãö[ùò[Y	 Kà	—YH0Áô\ú⁄X⁄‹ŸZ]H\öY[ŸZ[ôHZYŸ[ú›0ÈôYŸ[àÿ[õ€ö\ÿ⁄[àY]Y][ãâ N¬àõ‹ôXX⁄
+…œ‹O]\›	À	œÿ[ú⁄X⁄X[IúO]\›	À	œÿ[ú⁄X⁄X[IúYŸOLâ◊H\»	ö[\ôY]Y\ûJH¬à	ö[\ôY€YHHö[WŸŸ]ÿ€€ù[ù 	Ÿ[“€YU\õà	ö[\ôY]Y\ûKò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	ö[\ôY€YJH	âà\›óÿ€€ùZ[ú 	ö[\ôY€YK	‹ô[Hòÿ[õ€öXÿ[â Bà	âà\›óÿ€€ùZ[ú 	ö[\ôY€YK	ÿ\Xÿ][€ã€
+⁄ú€€â Bà	âà›ö\‹ [\ŸJóàã	‹ô\‹€úŸW⁄XY\àœ»◊JK	÷Tõÿõ›ÀUYŒàõ⁄[ô^õ€›… HOOHò[ŸKà	—Z[ôHŸYö[\ùH[ú⁄X⁄\öY[[ô^Y\òò\ôH—SÀQ][ãâ N¬àBà	⁄][X\Hö[WŸŸ]ÿ€€ù[ù 	Y]Y]U\õà	œŸÿ›[Y[ù\⁄][X\	Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	Y]Y]S‹[€ú JN¬à	⁄][X\XY\ú»H[\ŸJóàã	‹ô\‹€úŸW⁄XY\àœ»◊JN¬à^X›
+›óÿ€€ùZ[ú 	⁄][X\XY\úÀ	Ãå	 H	âà\◊‹›ö[ô 	⁄][X\
+Bà	âà›ö\‹ 	⁄][X\XY\úÀ	ÿ\Xÿ][€ãﬁ[	 HOOHò[ŸBà	âà›óÿ€€ùZ[ú 	⁄][X\	œÿœöŒãÀŸ^[\Kù\››[ù\úŸZ]K⁄[ô^ú‹ŸZ]O]\›ŸZ]O€ÿœâ Bà	âà\›óÿ€€ùZ[ú 	⁄][X\	‹›X⁄Kú	 Bà	âà›óÿ€€ùZ[ú 	⁄][X\	œÿœöŒãÀŸ^[\Kù\››[ù\úŸZ]K⁄[ô^úÿ[ú⁄X⁄X[O€ÿœâ Bà	âà\›óÿ€€ùZ[ú 	⁄][X\	ÿ[ú⁄X⁄[‹ùI Bà	âà\›óÿ€€ùZ[ú 	⁄][X\	‹ôYZ›[€úŸ[ù›\ôâ H	âà\›óÿ€€ùZ[ú 	⁄][X\	ÿ]X⁄Ÿ\ãö[ùò[Y	 Kà	—YH⁄][X\[ù0Èò[ÿ⁄HYô\‹Ÿ[àŸ\à[ùô\∞Ìôôô[ùX⁄H[ö[Kâ N¬à	⁄][X\ÿ›[Y[ùHô]»”Qÿ›[Y[ù
 
-        $resetPost = $options;
-        $resetPost['http']['method'] = 'POST';
-        $resetPost['http']['header'] .= "\r\nContent-Type: application/x-www-form-urlencoded";
-        $resetData = [
-            'csrf' => $resetToken[1], 'action' => 'reset-user-password', 'user_id' => $editor['user_id'],
-            'password' => 'Neues-sicheres-Testkennwort-123', 'password_confirm' => 'Neues-sicheres-Testkennwort-123',
-        ];
-        $resetPost['http']['content'] = http_build_query(array_replace($resetData, ['csrf' => 'invalid']));
-        file_get_contents('http://127.0.0.1:' . $port . '/admin.php', false, stream_context_create($resetPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '403'),
-            'Die Kennwort√§nderung akzeptierte einen ung√ºltigen CSRF-Token.');
-        $editorReset = $resetPost;
-        $editorReset['http']['header'] = "Cookie: PHPSESSID=historytesteditor\r\nContent-Type: application/x-www-form-urlencoded";
-        $editorReset['http']['content'] = http_build_query(array_replace($resetData, ['csrf' => $editorCsrf[1]]));
-        $rejectedReset = file_get_contents('http://127.0.0.1:' . $port . '/admin.php',
-            false, stream_context_create($editorReset));
-        expect(is_string($rejectedReset) && str_contains($rejectedReset, 'Nur Admins d√ºrfen Kennw√∂rter zur√ºcksetzen'),
-            'Ein Redaktionskonto konnte die Kennwortverwaltung aufrufen.');
-        foreach ([
-            ['password_confirm' => 'Anderes-sicheres-Kennwort-123'],
-            ['password' => str_repeat('a', 73), 'password_confirm' => str_repeat('a', 73)],
-            ['password' => "123456789012345\0", 'password_confirm' => "123456789012345\0"],
-        ] as $invalidPassword) {
-            $resetPost['http']['content'] = http_build_query(array_replace($resetData, $invalidPassword));
-            $rejectedReset = file_get_contents('http://127.0.0.1:' . $port . '/admin.php',
-                false, stream_context_create($resetPost));
-            expect(is_string($rejectedReset) && str_contains($rejectedReset, 'ung√ºltig'),
-                'Ein ung√ºltiges Kennwort wurde akzeptiert.');
-        }
-        $resetPost['http']['content'] = http_build_query($resetData);
-        file_get_contents('http://127.0.0.1:' . $port . '/admin.php', false, stream_context_create($resetPost));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Das Redaktionskennwort konnte nicht zur√ºckgesetzt werden.');
-        $newHash = $cms->prepare('SELECT password_hash FROM cms_users WHERE user_id = ?');
-        $newHash->execute([$editor['user_id']]);
-        $storedHash = $newHash->fetchColumn();
-        $newHash->closeCursor();
-        expect(is_string($storedHash) && password_verify($resetData['password'], $storedHash)
-            && !password_verify('runtime-editor-password-123', $storedHash),
-            'Das Kennwort wurde nicht korrekt erneuert.');
-        file_get_contents('http://127.0.0.1:' . $port . '/admin.php',
-            false, stream_context_create($editorOptions));
-        expect(str_contains(($http_response_header ?? [])[0] ?? '', '303'),
-            'Eine bestehende Sitzung blieb nach der Kennwort√§nderung g√ºltig.');
-        $audit = $cms->prepare("SELECT details_json FROM cms_audit_events WHERE action = 'user.password_reset' AND object_id = ?");
-        $audit->execute([$editor['user_id']]);
-        $auditDetails = $audit->fetchAll(PDO::FETCH_COLUMN);
-        expect(count($auditDetails) === 1 && !str_contains($auditDetails[0], $resetData['password']),
-            'Die Kennwort√§nderung wurde nicht sicher protokolliert.');
-        $resetPost['http']['content'] = http_build_query(array_replace($resetData, ['user_id' => $user['user_id']]));
-        file_get_contents('http://127.0.0.1:' . $port . '/admin.php', false, stream_context_create($resetPost));
-        $ownHeaders = implode("\n", $http_response_header ?? []);
-        expect(str_contains($ownHeaders, '303') && stripos($ownHeaders, 'Location: login.php?password=changed') !== false,
-            'Die eigene Kennwort√§nderung erforderte keine erneute Anmeldung.');
+N¬à^X›
+	⁄][X\ÿ›[Y[ùOõÿYS
+	⁄][X\
+K	—YH⁄][X\\›ŸZ[àÔYŸ\»Sâ N¬à	Ÿ[‘YŸHHö[WŸŸ]ÿ€€ù[ù 	Ÿ[‘YŸU\õà	…ú‹òX⁄OYIÀò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	Y]Y]S‹[€ú JN¬à	Ÿ[“XY\ú»H	‹ô\‹€úŸW⁄XY\àœ»◊N¬à^X›
+\◊‹›ö[ô 	Ÿ[‘YŸJH	âà›óÿ€€ùZ[ú 	Ÿ[“XY\ú÷ÃHœ»	…À	Ãå	 Bà	âà›óÿ€€ùZ[ú 	Ÿ[‘YŸK	œ[ö»ô[Hòÿ[õ€öXÿ[àôYèHöŒãÀŸ^[\Kù\››[ù\úŸZ]K⁄[ô^ú‹ŸZ]O]\›ŸZ]Hèâ Bà	âà›óÿ€€ùZ[ú 	Ÿ[‘YŸK	œY]Hõ‹\ùOHõŸŒù\õà€€ù[ùHöŒãÀŸ^[\Kù\››[ù\úŸZ]K⁄[ô^ú‹ŸZ]O]\›ŸZ]Hèâ Bà	âà›óÿ€€ùZ[ú 	Ÿ[‘YŸK	œY]Hò[YOHù⁄]\éòÿ\ôà€€ù[ùHú›[[X\ûHèâ Bà	âà\›óÿ€€ùZ[ú 	Ÿ[‘YŸK	ÿ]X⁄Ÿ\ãö[ùò[Y	 Bà	âàôY◊€X]⁄
+	ﬂèÿ‹ö\\OHò\Xÿ][€ã€
+⁄ú€€àèääè O‹ÿ‹ö\üú…À	Ÿ[‘YŸK	Ÿ[“ú€€äHOOHKà	—YH0Ìôôô[ùX⁄HŸZ]H[ù0Èò[ÿ⁄HŸ\àôZ[ôH—SÀSY]Y][ãâ N¬à	Ÿ[—]HHú€€óŸX€ŸJ	Ÿ[“ú€€ñÃWKùYKMãî””ó’ì’◊””ó—Tîì‘äN¬à^X›
 
-        // Isolated fixture: the fallback may expose only an explicitly published contact link.
-        $legalSite = $content->query('SELECT site_id FROM content_items LIMIT 1')->fetchColumn();
-        $nowLegal = gmdate('Y-m-d\TH:i:s\Z', time() - 10);
-        $legalItem = $content->prepare('INSERT INTO content_items (site_id, content_id, created_at) VALUES (?, ?, ?)');
-        $legalVersion = $content->prepare(
-            'INSERT INTO content_versions (site_id, version_id, content_id, version_no, role_key, template_key, title, '
-            . 'slug, language, body_format, body_json, metadata_json, lifecycle, schema_version, created_at) '
-            . "VALUES (?, ?, ?, 1, 'page', 'default', ?, ?, 'de', 'plain', ?, '{}', ?, 1, ?)"
-        );
-        $legalPublish = $content->prepare(
-            'INSERT INTO content_publications (site_id, content_id, version_id, published_at, route) VALUES (?, ?, ?, ?, ?)'
-        );
-        foreach ([
-            ['impressum', 'Impressum', "E-Mail: [redaktion@example.test](mailto:redaktion@example.test)\r\n\r\nWeitere Angaben", 'published'],
-            ['datenschutzerklaerung', 'Datenschutz', 'Test Datenschutz', 'published'],
-            ['kontakt', 'Privater Entwurf', 'E-Mail: [privat@example.test](mailto:privat@example.test)', 'draft'],
-        ] as [$legalSlug, $legalTitle, $legalBody, $legalStatus]) {
-            $legalId = bin2hex(random_bytes(16));
-            $legalVersionId = bin2hex(random_bytes(16));
-            $legalItem->execute([$legalSite, $legalId, $nowLegal]);
-            $legalVersion->execute([$legalSite, $legalVersionId, $legalId, $legalTitle, $legalSlug,
-                json_encode($legalBody, JSON_THROW_ON_ERROR), $legalStatus, $nowLegal]);
-            if ($legalStatus === 'published') {
-                $legalPublish->execute([$legalSite, $legalId, $legalVersionId, $nowLegal, '/' . $legalSlug]);
-            }
-        }
-        $legalFallback = file_get_contents($contactUrl, false, stream_context_create($contactPublicOptions));
-        expect(is_string($legalFallback) && str_contains($legalFallback, 'href="mailto:redaktion@example.test"')
-            && str_contains($legalFallback, 'href="index.php?seite=impressum"')
-            && !str_contains($legalFallback, 'privat@example.test') && !str_contains($legalFallback, 'name="message"'),
-            'Der sichere Kontaktfallback verbindet keine ver√∂ffentlichte Kontaktadresse.');
-        expect(is_string(file_get_contents('http://127.0.0.1:' . $port . '/index.php'))
-            && str_contains((string) file_get_contents('http://127.0.0.1:' . $port . '/index.php'), 'href="contact.php"'),
-            'Der ver√∂ffentlichte Kontaktfallback wird nicht verlinkt.');
-        $inboxDb = new PDO('sqlite:' . $inboxPath);
-        $inboxDb->exec('UPDATE workshop_settings SET enabled = 1');
-        $legalWorkshop = file_get_contents($publicWorkshop . '?aufgabe=aufgabe-zwei', false,
-            stream_context_create(['http' => ['timeout' => 5]]));
-        expect(is_string($legalWorkshop) && str_contains($legalWorkshop, 'href="index.php?seite=datenschutzerklaerung"')
-            && str_contains($legalWorkshop, 'Datenschutzerkl√§rung zur Verarbeitung Ihrer Einsendung'),
-            'Der direkte Datenschutzhinweis fehlt im Werkstattformular.');
-    } finally {
-        proc_terminate($server);
-        proc_close($server);
-        proc_terminate($mock);
-        proc_close($mock);
-        putenv($previousAiPort === false ? 'CMS19_OLLAMA_PORT' : 'CMS19_OLLAMA_PORT=' . $previousAiPort);
-        putenv($previousMockRoot === false ? 'CMS_AI_MOCK_ROOT' : 'CMS_AI_MOCK_ROOT=' . $previousMockRoot);
-    }
-}
+	Ÿ[—]V…–€€ù^	◊Hœ»ù[
+HOOH	⁄ŒãÀ‹ÿ⁄[XKõ‹ô…¬à	âà
+	Ÿ[—]V…›\õ	◊Hœ»ù[
+HOOH	⁄ŒãÀŸ^[\Kù\››[ù\úŸZ]K⁄[ô^ú‹ŸZ]O]\›ŸZ]I¬à	âà
+	Ÿ[—]V…⁄[ì[ô›XYŸI◊Hœ»ù[
+HOOH	ŸIÀà	—YH›ùZ›\öY\ù[à—SÀQ][à[ù[[àò[ÿ⁄HŸ\ùKâ N¬à	Z\‹⁄[ô‘Ÿ[‘YŸHHö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	À⁄[ô^ú‹ŸZ]O\ôYZ›[€úŸ[ù›\ôâÀàò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 H	âà\◊‹›ö[ô 	Z\‹⁄[ô‘Ÿ[‘YŸJBà	âà\›óÿ€€ùZ[ú 	Z\‹⁄[ô‘Ÿ[‘YŸK	‹ô[Hòÿ[õ€öXÿ[â H	âà\›óÿ€€ùZ[ú 	Z\‹⁄[ô‘Ÿ[‘YŸK	ÿ\Xÿ][€ã€
+⁄ú€€â Kà	—∞ÔàZ[ô[à[ùô\∞Ìôôô[ùX⁄[à[ö[Ÿ\ô[à—SÀQ][à]\ŸŸYŸXô[ãâ N¬à	Xõ\⁄Yô\ú⁄[€àH	€€ù[ùOú]Y\ûJàî—SP’ãùô\ú⁄[€ó⁄Yãù]Kãú›[[X\ûKãúõ€W⁄Ÿ^Hîì”H€€ù[ù›ô\ú⁄[€ú»àÇààíì“Sà€€ù[ù‹XõXÿ][€ú»”àùô\ú⁄[€ó⁄YHãùô\ú⁄[€ó⁄YSëú⁄]W⁄YHãú⁄]W⁄YÇààï“TëHãú€Y»H	›\›ŸZ]I»SëãõYôXﬁX€HH	‹Xõ\⁄Y	»Çàà	”‘ëTàñHãùô\ú⁄[€ó€õ»T–»SRUI¬à
+KOôô]⁄
+ŒéëëU“–T‘”– N¬à^X›
+\◊ÿ\úò^J	Xõ\⁄Yô\ú⁄[€äK	—Z[ôHô\∞Ìôôô[ùX⁄Hò\‹›[ô»∞Ôà[à—SÀU\›ôZâ N¬à^X›
 
-function runRuntimeAssertions(string $projectRoot): void
-{
-    require_once $projectRoot . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'app'
-        . DIRECTORY_SEPARATOR . 'split-runtime.php';
-    require_once $projectRoot . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'app'
-        . DIRECTORY_SEPARATOR . 'split-content-api.php';
-    require_once $projectRoot . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'app'
-        . DIRECTORY_SEPARATOR . 'split-content-history.php';
-    require_once $projectRoot . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'app'
-        . DIRECTORY_SEPARATOR . 'split-content-list.php';
-    require_once $projectRoot . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'app'
-        . DIRECTORY_SEPARATOR . 'split-link-audit.php';
-    require_once $projectRoot . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'app'
-        . DIRECTORY_SEPARATOR . 'split-plugins.php';
-    require_once $projectRoot . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'app'
-        . DIRECTORY_SEPARATOR . 'split-login-throttle.php';
-    require_once $projectRoot . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'app'
-        . DIRECTORY_SEPARATOR . 'split-rights-requests.php';
-    require_once $projectRoot . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'app'
-        . DIRECTORY_SEPARATOR . 'split-contact.php';
-    require_once $projectRoot . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'app'
-        . DIRECTORY_SEPARATOR . 'split-website-elements.php';
-    $site = splitSiteInstance();
-    expect($site['site_key'] === 'runtime-test', 'Die Site-Konfiguration wurde nicht geladen.');
-    $olderWebsite = splitWebsiteElementsDefaults();
-    $olderWebsite['home_cards'] = [['label' => 'Alt', 'target' => 'content:' . str_repeat('a', 32)]];
-    expect(splitWebsiteElementsValidate($olderWebsite)['home_cards'][0]['media_id'] === '',
-        '√Ñltere Startseitenkarten ohne Bild konnten nicht weiterverwendet werden.');
-    $atlasNavigation = splitWebsiteElementsDefaults();
-    $atlasNavigation['navigation'] = array_map(static fn(string $route): array =>
-        ['label' => $route, 'target' => 'route:' . $route], ['places', 'chronology', 'topics', 'posts']);
-    expect(count(splitWebsiteElementsValidate($atlasNavigation)['navigation']) === 4,
-        'Die Atlas-√úbersichten konnten nicht als redaktionelle Navigation gew√§hlt werden.');
-    for ($attempt = 0; $attempt < 10; $attempt++) {
-        expect(splitLoginThrottle($site['site_id'], '192.0.2.1', 10000) === 0,
-            'Der Anmeldeschutz sperrte zu fr√ºh.');
-    }
-    expect(splitLoginThrottle($site['site_id'], '192.0.2.1', 10000) === 600
-        && splitLoginThrottle($site['site_id'], '192.0.2.2', 10000) === 0
-        && splitLoginThrottle('other-site', '192.0.2.1', 10000) === 0
-        && splitLoginThrottle($site['site_id'], '192.0.2.1', 10600) === 0,
-        'Anmeldesperre, Trennung oder Ablauf funktionieren nicht.');
-    $invalidAddressRejected = false;
-    try {
-        splitLoginThrottle($site['site_id'], 'not-an-address', 10600);
-    } catch (SplitRuntimeException) {
-        $invalidAddressRejected = true;
-    }
-    expect($invalidAddressRejected, 'Der Anmeldeschutz akzeptierte eine ung√ºltige Clientadresse.');
-    $throttlePath = splitRuntimeRoot() . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR . 'state'
-        . DIRECTORY_SEPARATOR . 'login-throttle.sqlite';
-    $throttle = new PDO('sqlite:' . $throttlePath);
-    $throttle->exec('PRAGMA user_version = 99');
-    $throttle = null;
-    $invalidSchemaRejected = false;
-    try {
-        splitLoginThrottle($site['site_id'], '192.0.2.1', 10600);
-    } catch (SplitRuntimeException) {
-        $invalidSchemaRejected = true;
-    } finally {
-        $throttle = new PDO('sqlite:' . $throttlePath);
-        $throttle->exec('PRAGMA user_version = 1');
-        $throttle = null;
-    }
-    expect($invalidSchemaRejected, 'Eine unbekannte Anmeldeschutz-Datenbankversion wurde akzeptiert.');
-    $cms = splitCmsDatabase();
-    $userQuery = $cms->prepare(
-        'SELECT user_id, password_hash FROM cms_users WHERE site_id = :site_id AND login_name = :login_name'
-    );
-    $userQuery->execute(['site_id' => $site['site_id'], 'login_name' => 'runtime-admin']);
-    $user = $userQuery->fetch();
-    $password = getenv('CMS_BOOTSTRAP_PASSWORD');
-    expect(is_array($user) && is_string($password) && password_verify($password, $user['password_hash']),
-        'Das CLI-Administratorkonto wurde nicht korrekt eingerichtet.');
+	Ÿ[—]V…–\I◊Hœ»ù[
+HOOH
+	Xõ\⁄Yô\ú⁄[€ñ…‹õ€W⁄Ÿ^I◊HOOH	‹‹›	»»	–\ùX€I»à	’ŸXîYŸI Bà	âà
+	Ÿ[—]V…⁄XY[ôI◊Hœ»	Ÿ[—]V…€ò[YI◊Hœ»ù[
+HOOH	Xõ\⁄Yô\ú⁄[€ñ…›]I◊Bà	âà
+	Ÿ[—]V…Ÿ\ÿ‹ö\[€â◊Hœ»ù[
+HOOH	Xõ\⁄Yô\ú⁄[€ñ…‹›[[X\ûI◊Kà	—YH—SÀQ][à[ù‹ôX⁄[àöX⁄\àô\∞Ìôôô[ùX⁄[àò\‹›[ôÀâ N¬àÀ»[\‹ò\ö[HX\ö»€õHHX›]ôHXõXÿ][€à[õ\›YX]ö[ô»€\àô]ö\⁄[€ú»[ù›X⁄YÇà	Y]Y]TôXYH	€€ù[ùOúô\\ôJ	‘—SP’Y]Y]W⁄ú€€àîì”H€€ù[ù›ô\ú⁄[€ú»“TëHô\ú⁄[€ó⁄YH… N¬à	Y]Y]TôXYOô^X›]J…Xõ\⁄Yô\ú⁄[€ñ…›ô\ú⁄[€ó⁄Y	◊WJN¬à	‹öY⁄[ò[Y]Y]HH	Y]Y]TôXYOôô]⁄€€[[ä
+N¬à	Y]Y]TôXYOò€‹ŸP›\ú€‹ä
+N¬à	Y]Y]U\]HH	€€ù[ùOúô\\ôJ	’TUH€€ù[ù›ô\ú⁄[€ú»—UY]Y]W⁄ú€€àH»“TëHô\ú⁄[€ó⁄YH… N¬à	[õ\›YY]Y]HHú€€óŸX€ŸJ	‹öY⁄[ò[Y]Y]Kò[ŸKçî””ó’ì’◊””ó—Tîì‘äN¬à	[õ\›YY]Y]KOúXõX◊›[õ\›YHùYN¬à	Y]Y]U\]KOô^X›]J⁄ú€€óŸ[ò€ŸJ	[õ\›YY]Y]Kî””ó’ì’◊””ó—Tîì‘äK	Xõ\⁄Yô\ú⁄[€ñ…›ô\ú⁄[€ó⁄Y	◊WJN¬àûH¬à	Y[àHö[WŸŸ]ÿ€€ù[ù 	Ÿ[‘YŸU\õà	…ú‹òX⁄OYIÀò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à	Y[íXY\ú»H[\ŸJóàã	‹ô\‹€úŸW⁄XY\àœ»◊JN¬à^X›
+›óÿ€€ùZ[ú 	Y[íXY\úÀ	Ãå	 H	âà›ö\‹ 	Y[íXY\úÀ	÷Tõÿõ›ÀUYŒàõ⁄[ô^õŸõ€›… HOOHò[ŸBà	âà\◊‹›ö[ô 	Y[äH	âà›óÿ€€ùZ[ú 	Y[ã	œY]Hò[YOHúõÿõ›»à€€ù[ùHõõ⁄[ô^õŸõ€›»èâ Bà	âà\›óÿ€€ùZ[ú 	Y[ã	ÿ\Xÿ][€ã€
+⁄ú€€â H	âà\›óÿ€€ùZ[ú 	Y[ã	‹ô[Hòÿ[õ€öXÿ[â Kà	’[õ\›YYŸH]\›ô[XZ[à\ôX›HôXYXõH⁄]›][ô^XõHY]Y]Kâ N¬àõ‹ôXX⁄
+…À⁄[ô^úÿ[ú⁄X⁄X[IÀ	À‹›X⁄Kú‹O]\›ŸZ]IÀà	À‹ŸX\ò⁄[Y]Y]KúŸÿ›[Y[ù\⁄][X\	◊H\»	\›[ô H¬à	\›YHö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	\›[ôÀàò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	\›Y
+H	âà\›óÿ€€ùZ[ú 	\›Y	‹ŸZ]O]\›ŸZ]I Kà	’[õ\›YXõXÿ][€à^‹ŸYûHXõX»\ÿ€›ô\ûNà	»à	\›[ô N¬àBà	\›Y\HHö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	Àÿ\Kú	Ààò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à	\Q]HHú€€óŸX€ŸJ	\›Y\KùYKçî””ó’ì’◊””ó—Tîì‘äN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 Bà	âàZ[óÿ\úò^J	›\›ŸZ]IÀ\úò^Wÿ€€[[ä	\Q]V…Ÿ]I◊K	‹€Y… KùYJKà	’[õ\›YXõXÿ][€à^‹ŸYûHHXõX»TH\›[ôÀâ N¬àö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	Àÿ\Kú‹€Yœ]\›ŸZ]IÀàò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	’[õ\›YXõXÿ][€à]\›õ›ôH[]ô\ôYûHHXõX»TKâ N¬àHö[ò[H¬à	Y]Y]U\]KOô^X›]J…‹öY⁄[ò[Y]Y]K	Xõ\⁄Yô\ú⁄[€ñ…›ô\ú⁄[€ó⁄Y	◊WJN¬àBà	Ÿ[”YYXQö^\ôHH	€€ù[ùOúô\\ôJ	‘—SP’öY⁄◊‹›]\À[›^îì”HYYXWÿ\‹Ÿ]»“TëHYYXW⁄YH… N¬à	Ÿ[”YYXQö^\ôKOô^X›]J…YYXRYJN¬à	Ÿ[”YYXS‹öY⁄[ò[H	Ÿ[”YYXQö^\ôKOôô]⁄
+ŒéëëU“–T‘”– N¬à	Ÿ[”YYXQö^\ôKOò€‹ŸP›\ú€‹ä
+N¬à^X›
+\◊ÿ\úò^J	Ÿ[”YYXS‹öY⁄[ò[
+K	—\»\›YY][H∞ÔàYH—SÀT∞Ôù[ô»ôZâ N¬à	Ÿ[’\ÿYŸHHö[åö^
+ò[ô€Wÿû]\ MäJN¬à	€€ù[ùOúô\\ôJ	“Sî—TïSï»€€ù[ù€YYXW›\ÿYŸ\»
+⁄]W⁄Y\ÿYŸW⁄YYYXW⁄Y€€ù[ù⁄Yô\ú⁄[€ó⁄Y	¬àà	›\ÿYŸW‹õ€K€‹ù€‹ô\ã‹ôX]Yÿ]
+HêSQT»
+ÀÀÀÀÀÀÀ I BàOô^X›]J…‹ù[ù[YK]\›	À	Ÿ[’\ÿYŸK	YYXRY	ô\ú⁄[€ú÷ÃV…ÿ€€ù[ù⁄Y	◊Kà	Xõ\⁄Yô\ú⁄[€ñ…›ô\ú⁄[€ó⁄Y	◊K	⁄[õ[ôIÀ€Y]J	÷K[KYöNú◊â WJN¬à	€€ù[ùOúô\\ôJïTUHYYXWÿ\‹Ÿ]»—UöY⁄◊‹›]\»H	ÿ\õ›ôY	À[›^H»“TëHYYXW⁄YH»äBàOô^X›]J…–ö[	àô\ÿ⁄ôZXù[ôœâÀ	YYXRYJN¬àûH¬à	[õ[ôTŸ[»Hö[WŸŸ]ÿ€€ù[ù 	Ÿ[‘YŸU\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	[õ[ôTŸ[ H	âà\›óÿ€€ùZ[ú 	[õ[ôTŸ[À	‹õ‹\ùOHõŸŒö[XYŸHâ Kà	—Z[àõ‹õX[\»[ö[ÿö[›\ôH⁄ôH][ö[ù[‹ôù[ô»[»—SÀPö[]\ŸŸYŸXô[ãâ N¬à	€€ù[ùOúô\\ôJïTUH€€ù[ù€YYXW›\ÿYŸ\»—U\ÿYŸW‹õ€HH	ÿ€›ô\â»“TëH\ÿYŸW⁄YH»äBàOô^X›]J…Ÿ[’\ÿYŸWJN¬à	€›ô\îŸ[»Hö[WŸŸ]ÿ€€ù[ù 	Ÿ[‘YŸU\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à	€›ô\ï\õH	⁄ŒãÀŸ^[\Kù\››[ù\úŸZ]K€YYXKú⁄YI»à	YYXRYà	…ôö[OI»à›ó‹ô\X]
+	Ÿ	Àç
+N¬à^X›
+\◊‹›ö[ô 	€›ô\îŸ[ H	âà›óÿ€€ùZ[ú 	€›ô\îŸ[À	œY]Hõ‹\ùOHõŸŒö[XYŸHà€€ù[ùHâ¬àà[‹X⁄X[⁄\ú 	€›ô\ï\õSï‘US’TÀ	’UãN	 Hà	»èâ Bà	âà›óÿ€€ùZ[ú 	€›ô\îŸ[À	œY]Hò[YOHù⁄]\éö[XYŸHâ Bà	âà›óÿ€€ùZ[ú 	€›ô\îŸ[À	ÿ€€ù[ùHêö[	ò[\»	õ–ô\ÿ⁄ôZXù[ô…ô›»â Bà	âàôY◊€X]⁄
+	ﬂèÿ‹ö\\OHò\Xÿ][€ã€
+⁄ú€€àèääè O‹ÿ‹ö\üú…À	€›ô\îŸ[À	€›ô\íú€€äHOOHKà	—\»úôZYŸYŸXô[ôH][ö[ôZŸ\à⁄\ô[ú⁄X⁄\à]\ŸŸYŸXô[ãâ N¬à	€›ô\ë]HHú€€óŸX€ŸJ	€›ô\íú€€ñÃWKùYKMãî””ó’ì’◊””ó—Tîì‘äN¬à^X›
 
-    $content = splitContentDatabase();
-    $editorId = splitCreateUser(
-        'runtime-editor',
-        'Runtime Editor',
-        '',
-        'runtime-editor-password-123',
-        'editor',
-        $user['user_id']
-    );
-    expect(splitValidPassword(str_repeat('a', 72)) && !splitValidPassword(str_repeat('a', 73))
-        && splitValidPassword(str_repeat('√§', 16)) && !splitValidPassword(str_repeat('√§', 8))
-        && !splitValidPassword("123456789012345\0"),
-        'Die Kennwortvalidierung beachtet Zeichen, Bytes oder Nullbytes nicht.');
-    $unauthorizedReset = false;
-    try {
-        splitResetUserPassword($user['user_id'], 'Nur-ein-sicheres-Testkennwort', $editorId);
-    } catch (InvalidArgumentException) {
-        $unauthorizedReset = true;
-    }
-    expect($unauthorizedReset, 'Ein Redaktionskonto konnte Kennw√∂rter auf Diensteebene zur√ºcksetzen.');
-    expect(splitContactDatabase(false) === null, 'Ein nicht eingerichteter Kontakteingang war bereits aktiv.');
-    splitContactSetEnabled(true, false, $user['user_id']);
-    $contactDatabase = splitContactDatabase(false);
-    expect($contactDatabase instanceof PDO && splitContactEnabled($contactDatabase, $site['site_id']),
-        'Der Kontakteingang konnte nicht aktiviert werden.');
-    $contactEditorDenied = false;
-    try {
-        splitContactMessages($contactDatabase, $site['site_id'], $editorId);
-    } catch (InvalidArgumentException) {
-        $contactEditorDenied = true;
-    }
-    expect($contactEditorDenied, 'Ein Redaktionskonto konnte private Kontaktnachrichten lesen.');
-    $invalidContactRejected = false;
-    try {
-        splitContactSubmit($contactDatabase, $site['site_id'], [
-            'name' => 'Test', 'email' => 'invalid', 'message' => 'Nachricht',
-        ], time());
-    } catch (InvalidArgumentException) {
-        $invalidContactRejected = true;
-    }
-    expect($invalidContactRejected, 'Eine ung√ºltige Kontaktnachricht wurde akzeptiert.');
-    splitContactSubmit($contactDatabase, $site['site_id'], [
-        'name' => 'Test', 'email' => 'test@example.test', 'message' => 'Nachricht',
-    ], time());
-    $contactMessages = splitContactMessages($contactDatabase, $site['site_id'], $user['user_id']);
-    expect(count($contactMessages) === 1 && $contactMessages[0]['message'] === 'Nachricht',
-        'Eine Kontaktnachricht wurde nicht privat gespeichert.');
-    $rateInsert = $contactDatabase->prepare(
-        'INSERT INTO contact_submissions (site_id, submitted_at) VALUES (:site, :time)'
-    );
-    for ($i = 1; $i < SPLIT_CONTACT_SITE_LIMIT; $i++) {
-        $rateInsert->execute(['site' => $site['site_id'], 'time' => time()]);
-    }
-    $globalLimitRejected = false;
-    try {
-        splitContactSubmit($contactDatabase, $site['site_id'], [
-            'name' => 'Test', 'email' => 'test@example.test', 'message' => '√úber Limit',
-        ], time());
-    } catch (SplitContactLimitException) {
-        $globalLimitRejected = true;
-    }
-    expect($globalLimitRejected
-        && count(splitContactMessages($contactDatabase, $site['site_id'], $user['user_id'])) === 1,
-        'Das globale Kontaktlimit wurde √ºberschritten.');
-    $contactDatabase->exec('DELETE FROM contact_submissions');
-    $rateInsert = null;
-    $staleContactRejected = false;
-    try {
-        splitContactSetEnabled(false, false, $user['user_id']);
-    } catch (InvalidArgumentException) {
-        $staleContactRejected = true;
-    }
-    expect($staleContactRejected, 'Eine veraltete Kontakteinstellung wurde akzeptiert.');
-    splitContactDelete($contactDatabase, $site['site_id'], $contactMessages[0]['message_id'], $user['user_id']);
-    splitContactSetEnabled(false, true, $user['user_id']);
-    expect(splitContactMessages($contactDatabase, $site['site_id'], $user['user_id']) === []
-        && !splitContactEnabled($contactDatabase, $site['site_id']),
-        'Eine Kontaktnachricht wurde nicht gel√∂scht oder das Formular nicht deaktiviert.');
-    $contactDatabase = null;
-    $contactPath = splitRuntimeRoot() . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR . 'state'
-        . DIRECTORY_SEPARATOR . 'contact.sqlite';
-    expect(rename($contactPath, $contactPath . '.test-missing'), 'Kontaktbestand konnte f√ºr den Test nicht verschoben werden.');
-    try {
-        foreach ([false, true] as $create) {
-            $missingRejected = false;
-            try {
-                splitContactDatabase($create);
-            } catch (SplitRuntimeException) {
-                $missingRejected = true;
-            }
-            expect($missingRejected, 'Ein fehlender eingerichteter Kontakteingang wurde stillschweigend ersetzt.');
-        }
-    } finally {
-        expect(rename($contactPath . '.test-missing', $contactPath), 'Kontaktbestand konnte nicht wiederhergestellt werden.');
-    }
-    $rightsState = splitRightsRead();
-    expect(is_array($rightsState) && count($rightsState['requests']) === 1,
-        'Der historische Rechtebestand wurde nicht importiert.');
-    $rightsEntry = $rightsState['requests'][0];
-    $rightsRevision = splitRightsRevision($rightsEntry);
-    $rightsInput = [
-        'status' => 'confirmed', 'confirmation' => 'Schriftlich', 'confirmation_date' => '2024-02-29',
-        'scope' => 'Online', 'notes' => 'Gepr√ºft',
-        'linked_content_id' => '', 'linked_media_id' => '',
-    ];
-    $editorRightsRejected = false;
-    try {
-        splitUpdateRightsRequest(1, $rightsRevision, $rightsInput, $editorId);
-    } catch (InvalidArgumentException) {
-        $editorRightsRejected = true;
-    }
-    expect($editorRightsRejected, 'Eine Redaktion ohne Adminrolle konnte Rechteanfragen √§ndern.');
-    $invalidDateRejected = false;
-    try {
-        splitUpdateRightsRequest(1, $rightsRevision, array_replace($rightsInput, ['confirmation_date' => '2023-02-29']), $user['user_id']);
-    } catch (InvalidArgumentException) {
-        $invalidDateRejected = true;
-    }
-    expect($invalidDateRejected, 'Ein ung√ºltiges Best√§tigungsdatum wurde akzeptiert.');
-    $invalidLinkRejected = false;
-    try {
-        splitUpdateRightsRequest(1, $rightsRevision, array_replace(
-            $rightsInput, ['linked_content_id' => str_repeat('f', 32)]
-        ), $user['user_id']);
-    } catch (InvalidArgumentException) {
-        $invalidLinkRejected = true;
-    }
-    expect($invalidLinkRejected, 'Ein unbekannter Inhalt wurde einer Rechteanfrage zugeordnet.');
-    splitUpdateRightsRequest(1, $rightsRevision, $rightsInput, $user['user_id']);
-    $updatedRights = splitRightsRead()['requests'][0];
-    expect($updatedRights['status'] === 'confirmed' && $updatedRights['notes'] === 'Gepr√ºft'
-        && $updatedRights['media_id'] === 12 && $updatedRights['article_slug'] === 'testseite'
-        && $updatedRights['owner'] === 'Testperson',
-        'Eine Rechte√§nderung verwarf historische Angaben.');
-    $staleRightsRejected = false;
-    try {
-        splitUpdateRightsRequest(1, $rightsRevision, $rightsInput, $user['user_id']);
-    } catch (InvalidArgumentException) {
-        $staleRightsRejected = true;
-    }
-    expect($staleRightsRejected, 'Eine veraltete Rechte√§nderung wurde akzeptiert.');
-    $repeatImportRejected = false;
-    try {
-        splitImportRights(splitRuntimeRoot() . DIRECTORY_SEPARATOR . 'legacy-rights.json');
-    } catch (InvalidArgumentException) {
-        $repeatImportRejected = true;
-    }
-    expect($repeatImportRejected && splitRightsRead()['requests'][0]['notes'] === 'Gepr√ºft',
-        'Ein erneuter Import √ºberschrieb den bestehenden Rechtebestand.');
-    expect((int) $cms->query(
-        "SELECT COUNT(*) FROM cms_audit_events WHERE action IN ('rights.import_requested', 'rights.imported', "
-        . "'rights.update_requested', 'rights.updated')"
-    )->fetchColumn() === 4, 'Import oder √Ñnderung des Rechtebestands wurden nicht auditiert.');
-    $editorQuery = $cms->prepare(
-        'SELECT u.status, u.password_hash, r.role_key FROM cms_users u '
-        . 'JOIN cms_user_roles r ON r.site_id = u.site_id AND r.user_id = u.user_id '
-        . 'WHERE u.site_id = :site_id AND u.user_id = :user_id'
-    );
-    $editorQuery->execute(['site_id' => $site['site_id'], 'user_id' => $editorId]);
-    $editor = $editorQuery->fetch();
-    expect(is_array($editor) && $editor['status'] === 'active' && $editor['role_key'] === 'editor'
-        && password_verify('runtime-editor-password-123', $editor['password_hash']),
-        'Das Redaktionskonto wurde nicht korrekt eingerichtet.');
+	€›ô\ë]V…⁄[XYŸI◊Hœ»ù[
+HOOH	€›ô\ï\õ	—\»][ö[ôZ[Hî””ãSâ N¬à	€›ô\îô\‹€úŸHHö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	À€YYXKú⁄YI»à	YYXRYàà	…ôö[OI»à›ó‹ô\X]
+	Ÿ	Àç
+Kò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 H	âà	€›ô\îô\‹€úŸHOOH	\›[XYŸPû]\Àà	—\»ô\∞Ìôôô[ùX⁄H—SÀU][ö[\›öX⁄XúùYòò\ãâ N¬àÀ»\›‹öXÿ[Y[€õHTì»\ŸHHô\ûHÿ[YH[]ô\ûH[ô\ãù]ô\]Z\ôHH\›Y›\úô[ùXõXÿ][€ãÇà	YÿXﬁSYYXU\õH	⁄ãÀÃLçÀåååNâ»à	‹ùà	À€YYXKú⁄YI»à	YYXRY¬à	YÿXﬁTôXYH›]X»ù[ò›[€à
+›ö[ô»	\õ›ö[ô»	Y]ŸH	——U	 H\ŸH
+	XõX”‹[€ú Nà\úò^H¬à	‹[€ú»H	XõX”‹[€úŒ»	‹[€ú÷…⁄	◊V…€Y]Ÿ	◊HH	Y]Ÿ¬à	õŸHHö[WŸŸ]ÿ€€ù[ù 	\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹[€ú JN¬àô]\õà ›ö[ô IõŸK[\ŸJóàã	‹ô\‹€úŸW⁄XY\àœ»◊JWN¬àN¬à…YÿXﬁPõŸK	YÿXﬁRXY\ú◊HH	YÿXﬁTôXY
+	YÿXﬁSYYXU\õ
+N¬à^X›
+	YÿXﬁPõŸHOOH	€›ô\îô\‹€úŸH	âà›óÿ€€ùZ[ú 	YÿXﬁRXY\úÀ	»å	 Bà	âà›óÿ€€ùZ[ú 	YÿXﬁRXY\úÀ	–ÿX⁄KP€€ùõ€àõÀ\›‹ôI Bà	âà›óÿ€€ùZ[ú 	YÿXﬁRXY\úÀ	÷P€€ù[ùU\KS‹[€úŒàõ‹€öYôâ K	”YÿXﬁHYYXH[]ô\ûH\ö]HòZ[Yâ N¬à…YÿXﬁRXY	YÿXﬁRXYXY\ú◊HH	YÿXﬁTôXY
+	YÿXﬁSYYXU\õ	“PQ	 N¬à^X›
+	YÿXﬁRXYOOH	…»	âà›óÿ€€ùZ[ú 	YÿXﬁRXYXY\úÀ	»å	 K	”YÿXﬁHYYXHPQòZ[Yâ N¬àõ‹ôXX⁄
+…YÿXﬁSYYXU\õâ…ù[XèLÃå	À	YÿXﬁSYYXU\õâ…ûLIÀ	YÿXﬁSYYXU\õâ…öYIÀâYYXRYà›ó‹ô\XŸJ	⁄YIÀ	⁄Y	MPâMQIÀ	YÿXﬁSYYXU\õ
+K›ó‹ô\XŸJ	⁄YIÀ	…MéYIÀ	YÿXﬁSYYXU\õ
+Kà›ó‹ô\XŸJ	YYXRY›ù›\\ä	YYXRY
+K	YÿXﬁSYYXU\õ
+Kà›ó‹ô\XŸJ	YYXRY›ó‹ô\X]
+	ŸâÀÃäK	YÿXﬁSYYXU\õ
+WH\»	[ùò[YYÿXﬁJH¬à^X›
+›óÿ€€ùZ[ú 	YÿXﬁTôXY
+	[ùò[YYÿXﬁJVÃWK	»	 K	“[ùò[YYÿXﬁHYYXH[X\»XÿŸ\Yâ N¬àBà^X›
+›óÿ€€ùZ[ú 	YÿXﬁTôXY
+	YÿXﬁSYYXU\õ	‘‘’	 VÃWK	»	 K	”YÿXﬁHYYXHXÿŸ\Y‘’â N¬à	YYXU\ÿYŸSY]Y]OI€€ù[ùOúô\\ôJ	‘—SP’T’Sê’ãùô\ú⁄[€ó⁄YãõY]Y]W⁄ú€€àîì”H€€ù[ù€YYXW›\ÿYŸ\»Hì“Sà€€ù[ù›ô\ú⁄[€ú»à”àãú⁄]W⁄Y]Kú⁄]W⁄YSëãùô\ú⁄[€ó⁄Y]Kùô\ú⁄[€ó⁄Y“TëHKú⁄]W⁄YO»SëKõYYXW⁄YO… N¬à	YYXU\ÿYŸSY]Y]KOô^X›]J…‹ù[ù[YK]\›	À	YYXRYJN»	YYXU\ÿYŸTõ›‹œIYYXU\ÿYŸSY]Y]KOôô]⁄[
+ŒéëëU“–T‘”– N¬à	YYXU\ÿYŸSY]Y]KOò€‹ŸP›\ú€‹ä
+N¬àûH¬àõ‹ôXX⁄
+	YYXU\ÿYŸTõ›‹»\»	õ› ^¬à	[õ\›YYYXSY]Y]OZú€€óŸX€ŸJ	õ›÷…€Y]Y]W⁄ú€€â◊Kò[ŸKçî””ó’ì’◊””ó—Tîì‘äN¬à	[õ\›YYYXSY]Y]KOúXõX◊›[õ\›Y]ùYN¬à	Y]Y]U\]KOô^X›]J⁄ú€€óŸ[ò€ŸJ	[õ\›YYYXSY]Y]Kî””ó’ì’◊””ó—Tîì‘äK	õ›÷…›ô\ú⁄[€ó⁄Y	◊WJN¬àBà^X›
+›óÿ€€ùZ[ú 	YÿXﬁTôXY
+	YÿXﬁSYYXU\õ
+VÃWK	»	 Bà	âà›óÿ€€ùZ[ú 	YÿXﬁTôXY
+	YÿXﬁSYYXU\õâ…ôö[OIÀú›ó‹ô\X]
+	Ÿ	Àç
+JVÃWK	»å	 Kà	”YÿXﬁH[õ\›YYYXH\ÿ€‹ŸY‹à^X⁄]€õ›€àö[HTì⁄[ôŸYâ N¬àHö[ò[H¬àõ‹ôXX⁄
+	YYXU\ÿYŸTõ›‹»\»	õ› IY]Y]U\]KOô^X›]J…õ›÷…€Y]Y]W⁄ú€€â◊K	õ›÷…›ô\ú⁄[€ó⁄Y	◊WJN¬àBà	€€ù[ùOúô\\ôJïTUHYYXWŸö[\»—Uò\öX[ù⁄Ÿ^OI›[XõòZ[	»“TëHö[W⁄YO»äKOô^X›]J‹›ó‹ô\X]
+	Ÿ	Àç
+WJN¬à^X›
+›óÿ€€ùZ[ú 	YÿXﬁTôXY
+	YÿXﬁSYYXU\õ
+VÃWK	»	 K	”õ€ã[‹öY⁄[ò[YYXHŸ[X›Yâ N¬à	€€ù[ùOúô\\ôJïTUHYYXWŸö[\»—Uò\öX[ù⁄Ÿ^OI€‹öY⁄[ò[	»“TëHö[W⁄YO»äKOô^X›]J‹›ó‹ô\X]
+	Ÿ	Àç
+WJN¬à	\Xÿ]Qö[RY\›ó‹ô\X]
+	ÿIÀç
+N¬à	€€ù[ùOúô\\ôJ	“Sî—TïSï»YYXWŸö[\»
+⁄]W⁄Yö[W⁄YYYXW⁄Yò\öX[ù⁄Ÿ^K›‹òYŸW⁄Ÿ^KZ[YW›\Kû]W‹⁄^ôK⁄X⁄‹›[JHêSQT»
+ÀÀÀÀÀÀÀ I BàOô^X›]J…‹ù[ù[YK]\›	À	\Xÿ]Qö[RY	YYXRY	€‹öY⁄[ò[	À	€YYXK…ÀâYYXRYâÀŸ\Xÿ]Kúô…À	⁄[XYŸK‹ô…À›õ[ä	\›[XYŸPû]\ K\⁄
+	‹⁄LçMâÀ	\›[XYŸPû]\ WJN¬à^X›
+›óÿ€€ùZ[ú 	YÿXﬁTôXY
+	YÿXﬁSYYXU\õ
+VÃWK	»	 K	–[XöY›[›\»‹öY⁄[ò[YYXH[X\»XÿŸ\Yâ N¬à	€€ù[ùOúô\\ôJ	—SUHîì”HYYXWŸö[\»“TëHö[W⁄YO… KOô^X›]J…\Xÿ]Qö[RYJN¬à	YÿXﬁT]IYYXQ\ôX›‹ûKëTëP’‘ñW‘—TTêU‘ãâ€‹öY⁄[ò[úô…Œ¬àö[W‹]ÿ€€ù[ù 	YÿXﬁT]	ÿ€‹úù\	 N¬à^X›
+›óÿ€€ùZ[ú 	YÿXﬁTôXY
+	YÿXﬁSYYXU\õ
+VÃWK	»	 K	–€‹úù\YÿXﬁHYYXH[]ô\ôYâ N¬àö[W‹]ÿ€€ù[ù 	YÿXﬁT]	\›[XYŸPû]\ N¬à	€€ù[ùOúô\\ôJïTUHYYXWÿ\‹Ÿ]»—UöY⁄◊‹›]\œI›[ùô\öYöYY	»“TëHYYXW⁄YO»äKOô^X›]J…YYXRYJN¬à^X›
+›óÿ€€ùZ[ú 	YÿXﬁTôXY
+	YÿXﬁSYYXU\õ
+VÃWK	»	 K	’[ùô\öYöYYYÿXﬁHYYXH[]ô\ôYâ N¬à	€€ù[ùOúô\\ôJïTUHYYXWÿ\‹Ÿ]»—UöY⁄◊‹›]\»H	‹ô\›öX›Y	»“TëHYYXW⁄YH»äKOô^X›]J…YYXRYJN¬à^X›
+›óÿ€€ùZ[ú 	YÿXﬁTôXY
+	YÿXﬁSYYXU\õ
+VÃWK	»	 K	‘ô]õ⁄ŸYYÿXﬁHYYXHô[XZ[ôYXÿŸ\‹⁄XõKâ N¬à	ô\›öX›YŸ[»Hö[WŸŸ]ÿ€€ù[ù 	Ÿ[‘YŸU\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	ô\›öX›YŸ[ H	âà\›óÿ€€ùZ[ú 	ô\›öX›YŸ[À	‹õ‹\ùOHõŸŒö[XYŸHâ Bà	âà\›óÿ€€ùZ[ú 	ô\›öX›YŸ[À	€ò[YOHù⁄]\éö[XYŸHâ Kà	—Z[àöX⁄úôZYŸYŸXô[ô\»][ö[›\ôH[à—SÀSY]Y][àô\∞Ìôôô[ùX⁄â N¬àö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	À€YYXKú⁄YI»à	YYXRYàà	…ôö[OI»à›ó‹ô\X]
+	Ÿ	Àç
+Kò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—\»Z[ôŸ\ÿ⁄∞Èö›H][ö[õYXà0Ìôôô[ùX⁄XúùYòò\ãâ N¬àHö[ò[H¬à	€€ù[ùOúô\\ôJ	—SUHîì”H€€ù[ù€YYXW›\ÿYŸ\»“TëH\ÿYŸW⁄YH… KOô^X›]J…Ÿ[’\ÿYŸWJN¬à	€€ù[ùOúô\\ôJ	’TUHYYXWÿ\‹Ÿ]»—UöY⁄◊‹›]\»HÀ[›^H»“TëHYYXW⁄YH… BàOô^X›]J…Ÿ[”YYXS‹öY⁄[ò[…‹öY⁄◊‹›]\…◊K	Ÿ[”YYXS‹öY⁄[ò[…ÿ[›^	◊K	YYXRYJN¬àBà	]X⁄’^H	œ‹ÿ‹ö\èÿ‹ö\ò[\ù
+úŸ[»äO‹ÿ‹ö\âŒ¬à	\]TŸ[—ö^\ôHH	€€ù[ùOúô\\ôJ	’TUH€€ù[ù›ô\ú⁄[€ú»—U]HHÀ›[[X\ûHH»“TëHô\ú⁄[€ó⁄YH… N¬à	\]TŸ[—ö^\ôKOô^X›]J…]X⁄’^	]X⁄’^	Xõ\⁄Yô\ú⁄[€ñ…›ô\ú⁄[€ó⁄Y	◊WJN¬à	[úÿYôTŸ[‘YŸHHö[WŸŸ]ÿ€€ù[ù 	Ÿ[‘YŸU\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	[úÿYôTŸ[‘YŸJH	âà\›óÿ€€ùZ[ú 	[úÿYôTŸ[‘YŸK	]X⁄’^
+Bà	âàôY◊€X]⁄
+	ﬂèÿ‹ö\\OHò\Xÿ][€ã€
+⁄ú€€àèääè O‹ÿ‹ö\üú…À	[úÿYôTŸ[‘YŸK	[úÿYôTŸ[“ú€€äHOOHKà	‘—SÀQ][à[ù[[àöX⁄X\⁄⁄Y\ùHSHŸ\àÿ‹ö\U^Kâ N¬à	[úÿYôTŸ[—]HHú€€óŸX€ŸJ	[úÿYôTŸ[“ú€€ñÃWKùYKMãî””ó’ì’◊””ó—Tîì‘äN¬à^X›
 
-    $duplicateUserRejected = false;
-    try {
-        splitCreateUser(
-            'runtime-editor',
-            'Duplicate Editor',
-            '',
-            'runtime-editor-password-456',
-            'editor',
-            $user['user_id']
-        );
-    } catch (InvalidArgumentException) {
-        $duplicateUserRejected = true;
-    }
-    expect($duplicateUserRejected, 'Ein doppelter Benutzername wurde akzeptiert.');
+	[úÿYôTŸ[—]V…⁄XY[ôI◊Hœ»	[úÿYôTŸ[—]V…€ò[YI◊Hœ»ù[
+HOOH	]X⁄’^à	âà
+	[úÿYôTŸ[—]V…Ÿ\ÿ‹ö\[€â◊Hœ»ù[
+HOOH	]X⁄’^à	”X\⁄⁄Y\ùH›ùZ›\öY\ùH—SÀQ][à⁄[ôöX⁄ô\õ\›úôZH\ÿò\ãâ N¬à	\]TŸ[—ö^\ôKOô^X›]J…Xõ\⁄Yô\ú⁄[€ñ…›]I◊Kù[	Xõ\⁄Yô\ú⁄[€ñ…›ô\ú⁄[€ó⁄Y	◊WJN¬à	[\TŸ[‘YŸHHö[WŸŸ]ÿ€€ù[ù 	Ÿ[‘YŸU\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	[\TŸ[‘YŸJH	âà›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 Bà	âà\›óÿ€€ùZ[ú 	[\TŸ[‘YŸK	€ŸŒô\ÿ‹ö\[€â Kà	—Z[àôZ[ô\à›\ûù^ô\ö[ô\ùYH]\ŸÿXôHŸ\à\ûô]Y›Z[ôHò[ÿ⁄Hô\ÿ⁄ôZXù[ôÀâ N¬à	\]TŸ[—ö^\ôKOô^X›]J…Xõ\⁄Yô\ú⁄[€ñ…›]I◊K	Xõ\⁄Yô\ú⁄[€ñ…‹›[[X\ûI◊K	Xõ\⁄Yô\ú⁄[€ñ…›ô\ú⁄[€ó⁄Y	◊WJN¬à	XõXÿ][€ï[Y\»H	€€ù[ùOúô\\ôJà	‘—SP’ô\ú⁄[€ó⁄YXõ\⁄Yÿ]ÿ⁄Y[Yÿ]^\ô\◊ÿ]îì”H€€ù[ù‹XõXÿ][€ú»“TëH€€ù[ù⁄YH…¬à
+N¬à	XõXÿ][€ï[Y\ÀOô^X›]J…ô\ú⁄[€ú÷ÃV…ÿ€€ù[ù⁄Y	◊WJN¬à	‹öY⁄[ò[XõXÿ][€ú»H	XõXÿ][€ï[Y\ÀOôô]⁄[
+ŒéëëU“–T‘”– N¬à	XõXÿ][€ï[Y\ÀOò€‹ŸP›\ú€‹ä
+N¬à^X›
+	‹öY⁄[ò[XõXÿ][€ú»OOH◊K	’ô\∞Ìôôô[ùX⁄[ô‹ﬁôZ][à∞Ôà[à⁄][X\U\›ôZ[ãâ N¬à	€€ù[ùOúô\\ôJ	’TUH€€ù[ù‹XõXÿ][€ú»—UXõ\⁄Yÿ]HïSÿ⁄Y[Yÿ]HÀ^\ô\◊ÿ]HïS	¬àà	’“TëH€€ù[ù⁄YH… KOô^X›]J…ÃéNNKLKLUååâÀ	ô\ú⁄[€ú÷ÃV…ÿ€€ù[ù⁄Y	◊WJN¬à	ù]\ôT⁄][X\Hö[WŸŸ]ÿ€€ù[ù 	Y]Y]U\õà	œŸÿ›[Y[ù\⁄][X\	Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	ù]\ôT⁄][X\
+H	âà\›óÿ€€ùZ[ú 	ù]\ôT⁄][X\	‹ŸZ]O]\›ŸZ]I Kà	—Z[ôHùZÔôùYŸHô\∞Ìôôô[ùX⁄[ô»\úÿ⁄Y[à[à\à⁄][X\â N¬à	ù]\ôTŸ[‘YŸHHö[WŸŸ]ÿ€€ù[ù 	Ÿ[‘YŸU\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 H	âà\◊‹›ö[ô 	ù]\ôTŸ[‘YŸJBà	âà\›óÿ€€ùZ[ú 	ù]\ôTŸ[‘YŸK	ÿ\Xÿ][€ã€
+⁄ú€€â Kà	—Z[ôHùZÔôùYŸHô\∞Ìôôô[ùX⁄[ô»\ûô]Y›H0Ìôôô[ùX⁄H—SÀQ][ãâ N¬à	€€ù[ùOúô\\ôJ	’TUH€€ù[ù‹XõXÿ][€ú»—UXõ\⁄Yÿ]HÀÿ⁄Y[Yÿ]HïS^\ô\◊ÿ]H»	¬àà	’“TëH€€ù[ù⁄YH… KOô^X›]J…ÃåLKLUååâÀ	ÃåKLKLUååâÀ	ô\ú⁄[€ú÷ÃV…ÿ€€ù[ù⁄Y	◊WJN¬à	^\ôY⁄][X\Hö[WŸŸ]ÿ€€ù[ù 	Y]Y]U\õà	œŸÿ›[Y[ù\⁄][X\	Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	^\ôY⁄][X\
+H	âà\›óÿ€€ùZ[ú 	^\ôY⁄][X\	‹ŸZ]O]\›ŸZ]I Kà	—Z[ôHXôŸ[]Yô[ôHô\∞Ìôôô[ùX⁄[ô»\úÿ⁄Y[à[à\à⁄][X\â N¬à	^\ôYŸ[‘YŸHHö[WŸŸ]ÿ€€ù[ù 	Ÿ[‘YŸU\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 H	âà\◊‹›ö[ô 	^\ôYŸ[‘YŸJBà	âà\›óÿ€€ùZ[ú 	^\ôYŸ[‘YŸK	ÿ\Xÿ][€ã€
+⁄ú€€â Kà	—Z[ôHXôŸ[]Yô[ôHô\∞Ìôôô[ùX⁄[ô»\ûô]Y›H0Ìôôô[ùX⁄H—SÀQ][ãâ N¬à	ô\›‹ôTXõXÿ][€àH	€€ù[ùOúô\\ôJ	’TUH€€ù[ù‹XõXÿ][€ú»—UXõ\⁄Yÿ]HÀÿ⁄Y[Yÿ]HÀ	¬àà	Ÿ^\ô\◊ÿ]H»“TëHô\ú⁄[€ó⁄YH… N¬àõ‹ôXX⁄
+	‹öY⁄[ò[XõXÿ][€ú»\»	XõXÿ][€äH¬à	ô\›‹ôTXõXÿ][€ãOô^X›]J…XõXÿ][€ñ…‹Xõ\⁄Yÿ]	◊K	XõXÿ][€ñ…‹ÿ⁄Y[Yÿ]	◊Kà	XõXÿ][€ñ…Ÿ^\ô\◊ÿ]	◊K	XõXÿ][€ñ…›ô\ú⁄[€ó⁄Y	◊WJN¬àBà	€€ù[ùOúô\\ôJ	’TUH€€ù[ù⁄][\»—U[]Yÿ]H»“TëH€€ù[ù⁄YH… BàOô^X›]JŸ€Y]J	÷K[KYöNú◊â K	ô\ú⁄[€ú÷ÃV…ÿ€€ù[ù⁄Y	◊WJN¬à	[]Y⁄][X\Hö[WŸŸ]ÿ€€ù[ù 	Y]Y]U\õà	œŸÿ›[Y[ù\⁄][X\	Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	[]Y⁄][X\
+H	âà\›óÿ€€ùZ[ú 	[]Y⁄][X\	‹ŸZ]O]\›ŸZ]I Kà	—Z[àŸ[0Ìúÿ⁄\à[ö[\úÿ⁄Y[à[à\à⁄][X\â N¬à	€€ù[ùOúô\\ôJ	’TUH€€ù[ù⁄][\»—U[]Yÿ]HïS“TëH€€ù[ù⁄YH… BàOô^X›]J…ô\ú⁄[€ú÷ÃV…ÿ€€ù[ù⁄Y	◊WJN¬à	õÿõ›»Hö[WŸŸ]ÿ€€ù[ù 	Y]Y]U\õà	œŸÿ›[Y[ù\õÿõ›…Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	õÿõ› H	âà›óÿ€€ùZ[ú 	õÿõ›À	—\ÿ[›Œà›[ù\úŸZ]KÿYZ[â Bà	âà›óÿ€€ùZ[ú 	õÿõ›À	‘⁄][X\àŒãÀŸ^[\Kù\››[ù\úŸZ]K‹⁄][X\û[	 Kà	‹õÿõ›Àù[ù0Èò[ÿ⁄HòYKâ N¬à	XY‹[€ú»H	XõX”‹[€úŒ¬à	XY‹[€ú÷…⁄	◊V…€Y]Ÿ	◊HH	“PQ	Œ¬à	XYHö[WŸŸ]ÿ€€ù[ù 	Y]Y]U\õà	œŸÿ›[Y[ù\⁄][X\	Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XY‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 H	âà	XYOOH	…Àà	—YH⁄][X\ôX[ù€‹ù]PQöX⁄€‹úôZ›â N¬à	XY‹[€ú÷…⁄	◊V…€Y]Ÿ	◊HH	‘‘’	Œ¬àö[WŸŸ]ÿ€€ù[ù 	Y]Y]U\õà	œŸÿ›[Y[ù\⁄][X\	Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XY‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÕI Kà	—YH⁄][X\Zﬁô\Y\ùZ[ôH[ûù[0È‹⁄YŸHY]ŸKâ N¬àö[W‹]ÿ€€ù[ù 	⁄]P€€ôöY—ö[K	⁄]P€€ôöY–û]\ N¬à	\‹Ÿ]\õH	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ãX\‹Ÿ]Àú	Œ¬àõ‹ôXX⁄
+…ÿ‹‹…»Oà	›^ÿ‹‹…À	⁄ú…»Oà	ÿ\Xÿ][€ã⁄ò]ò\ÿ‹ö\	◊H\»	\‹Ÿ]Oà	\JH¬à	\‹Ÿ]õŸHHö[WŸŸ]ÿ€€ù[ù 	\‹Ÿ]\õà	œŸö[OI»à	\‹Ÿ]ò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à	\‹Ÿ]XY\ú»H[\ŸJóàã	‹ô\‹€úŸW⁄XY\àœ»◊JN¬à^X›
+\◊‹›ö[ô 	\‹Ÿ]õŸJH	âà›õ[ä	\‹Ÿ]õŸJHàL	âà›óÿ€€ùZ[ú 	\‹Ÿ]XY\úÀ	Ãå	 Bà	âà›ö\‹ 	\‹Ÿ]XY\úÀ	–€€ù[ùU\Nà	»à	\JHOOHò[ŸBà	âà›ö\‹ 	\‹Ÿ]XY\úÀ	÷P€€ù[ùU\KS‹[€úŒàõ‹€öYôâ HOOHò[ŸKà	–YZ[ãTô\‹€›\òŸHŸ\à⁄X⁄\öZ]⁄XY\àôZà	»à	\‹Ÿ]
+N¬àBàõ‹ôXX⁄
+…œŸö[OKããÿ\‹‹]\ù[ù[YKú	À	œŸö[V◊OX‹‹…À	œŸö[OX‹‹…ô^òOZú…◊H\»	[ùò[Y\‹Ÿ]
+H¬àö[WŸŸ]ÿ€€ù[ù 	\‹Ÿ]\õà	[ùò[Y\‹Ÿ]ò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—YHYZ[ãTô\‹€›\òŸHZﬁô\Y\ùHZ[ô[à[ôÔYŸ[à]Z[ò[Y[ãâ N¬àBà	Ÿ⁄[îYŸHHö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	À€Ÿ⁄[ãú	Ààò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	Ÿ⁄[îYŸJH	âà›óÿ€€ùZ[ú 	Ÿ⁄[îYŸK	ÿ€\‹œHò€\À[Ÿ⁄[àâ Bà	âà\›óÿ€€ùZ[ú 	Ÿ⁄[îYŸK	‘ôYZ›[€ú€ò]öYÿ][€â Bà	âà›óÿ€€ùZ[ú 	Ÿ⁄[îYŸK	œ€XZ[èèÿõŸOè⁄[â Kà	—YH[õY[\ŸZ]H]ŸZ[ôH€‹úôZ›Hÿ\›[ú⁄X⁄â N¬à	⁄[‹[€ú»H	XõX”‹[€úŒ¬à	⁄[‹[€ú÷…⁄	◊V…⁄XY\â◊HH	–€€⁄⁄YNà—T‘“QZ\›‹û]\›Y]‹âŒ¬à	Y]‹î⁄[Hö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ãú	Ààò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	⁄[‹[€ú JN¬à^X›
+\◊‹›ö[ô 	Y]‹î⁄[
+H	âà›óÿ€€ùZ[ú 	Y]‹î⁄[	‘ôYZ›[€ú€ò]öYÿ][€â Bà	âà›óÿ€€ùZ[ú 	Y]‹î⁄[	ÿYZ[ã[YYXKú	 H	âà\›óÿ€€ùZ[ú 	Y]‹î⁄[	ÿYZ[ã\öY⁄Àú	 Bà	âà\›óÿ€€ùZ[ú 	Y]‹î⁄[	ÿYZ[ã\⁄]KX⁄X⁄Àú	 Bà	âà\›óÿ€€ùZ[ú 	Y]‹î⁄[	ÿYZ[ã\⁄]K\‹ùõ€[Àú	 Bà	âà\›óÿ€€ùZ[ú 	Y]‹î⁄[	ÿYZ[ãX€€ù[ù]\]Kú	 Bà	âà\›óÿ€€ùZ[ú 	Y]‹î⁄[	ÿYZ[ã[YÿXﬁKYòYùÀú	 Bà	âà\›óÿ€€ùZ[ú 	Y]‹î⁄[	⁄YHòô[ù]ô\àâ Bà	âà›óÿ€€ùZ[ú 	Y]‹î⁄[	œ€XZ[èèŸ]èèŸ]èèÿõŸOè⁄[â Kà	—YHôYZ›[€ú€ò]öYÿ][€à\›[ùõ€›0ÈôY»Ÿ\à[ù0ÈYZ[òô\ôZX⁄Kâ N¬à^X›
+ôY◊€X]⁄
+	ﬂè‹[à€\‹œHò€\ÀXúò[ô[Ÿ€»èãäèœù]€à\OHòù]€àà€\‹œHò€\À\⁄YXò\ã]ŸŸ€Hâ¬àà	Àäèœÿù]€èè‹‹[èüú…À	Y]‹î⁄[
+HOOHBà	âà›óÿ€€ùZ[ú 	Y]‹î⁄[	œH€\‹œHò€\ÀXúò[ôX€‹HàôYèHòYZ[ãY\⁄õÿ\ôúèâ Bà	âà›Xú›óÿ€›[ù
+	Y]‹î⁄[	ÿ€\‹œHò€\À\⁄YXò\ã]ŸŸ€Hâ HOOHKà	—\àŸZ][õZ\›[úÿ⁄[\à]\‹»[H”TÀSŸ€»YYŸ[à[ô\à[ö»ù\à0Áô\ú⁄X⁄\ö[[àõZXô[ãâ N¬à	⁄[‹[€ú÷…⁄	◊V…⁄XY\â◊HH	–€€⁄⁄YNà—T‘“QZ\›‹û]\›YZ[âŒ¬à	YZ[î⁄[Hö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ãú	Ààò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	⁄[‹[€ú JN¬àõ‹ôXX⁄
+…ÿYZ[ã[XZ[Z[òõﬁú	À	ÿYZ[ã[XZ[ú	À	ÿYZ[ã[XZ[X€€\‹ŸKú	À	ÿYZ[ã[XZ[\Ÿ][ô‹Àú	À	ÿYZ[ã\öY⁄Àú	◊H\»	XZ[YŸJH¬à	XZ[õŸHHö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	À…»à	XZ[YŸKò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	⁄[‹[€ú JN¬à^X›
+\◊‹›ö[ô 	XZ[õŸJH	âà›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 Bà	âà›óÿ€€ùZ[ú 	XZ[õŸK	ÿ\öXK[Xô[HëKSXZ[Uô\ùÿ[[ô»â Bà	âà›óÿ€€ùZ[ú 	XZ[õŸK	ÿYZ[ã[XZ[\Ÿ][ô‹Àú	 K	”XZ[TôY⁄\›\àôZà	»à	XZ[YŸJN¬àBà^X›
+\◊‹›ö[ô 	YZ[î⁄[
+H	âà›óÿ€€ùZ[ú 	YZ[î⁄[	ÿYZ[ã[XZ[Z[òõﬁú	 Bà	âà›óÿ€€ùZ[ú 	YZ[î⁄[	ÿYZ[ã[YÿXﬁKYòYùÀú	 Bà	âà›óÿ€€ùZ[ú 	YZ[î⁄[	ÿYZ[ã\⁄]KX⁄X⁄Àú	 Bà	âà›óÿ€€ùZ[ú 	YZ[î⁄[	ÿYZ[ã\⁄]K\‹ùõ€[Àú	 Bà	âà›óÿ€€ùZ[ú 	YZ[î⁄[	ÿYZ[ãX€€ù[ù]\]Kú	 Bà	âà›óÿ€€ùZ[ú 	YZ[î⁄[	⁄YHòô[ù]ô\àâ H	âà›óÿ€€ùZ[ú 	YZ[î⁄[	⁄YHôô[Yö[ö][€ô[àâ Bà	âà›óÿ€€ùZ[ú 	YZ[î⁄[	ÿX›[€èHõŸ€›]úâ Bà	âàôY◊€X]⁄
+	ÀÿX›[€èHõŸ€›]úèè[ú]\OHöY[ààò[YOHò‹‹ôààò[YOHñÿKYåNWJ»ã…À	YZ[î⁄[
+HOOHKà	—YHYZ[õò]öYÿ][€àŸ\à\àŸ\ÿ⁄0ÔùHŸ€›]ôZâ N¬à	ŸŸŸY[ìŸ⁄[àHö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	À€Ÿ⁄[ãú	Ààò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	⁄[‹[€ú JN¬à^X›
+\◊‹›ö[ô 	ŸŸŸY[ìŸ⁄[äH	âà›óÿ€€ùZ[ú 	ŸŸŸY[ìŸ⁄[ã	ÿ€\‹œHò€\À[Ÿ⁄[àâ Bà	âà\›óÿ€€ùZ[ú 	ŸŸŸY[ìŸ⁄[ã	‘ôYZ›[€ú€ò]öYÿ][€â Bà	âà›óÿ€€ùZ[ú 	ŸŸŸY[ìŸ⁄[ã	œ€XZ[èèÿõŸOè⁄[â Kà	—YH[õY[[ô»\›Z]ô\›Z[ô\à⁄]ù[ô»›ùZ›\ô[[ôÔYÀâ N¬à	€Y\YŸTXõXÿ][€àH	€€ù[ùOúô\\ôJà	‘—SP’ùô\ú⁄[€ó⁄Yîì”H€€ù[ù‹XõXÿ][€ú»ì“Sà€€ù[ù›ô\ú⁄[€ú»à	¬àà	””àãú⁄]W⁄YHú⁄]W⁄YSëãùô\ú⁄[€ó⁄YHùô\ú⁄[€ó⁄Y	¬àà	’“TëHò€€ù[ù⁄YH»SëãõYôXﬁX€HH»	¬àà	”‘ëTàñH”–ST–—JúXõ\⁄Yÿ]úÿ⁄Y[Yÿ]
+HT–Àãùô\ú⁄[€ó€õ»T–»SRUI¬à
+N¬à	€Y\YŸTXõXÿ][€ãOô^X›]J…ô\ú⁄[€ú÷ÃV…ÿ€€ù[ù⁄Y	◊K	‹Xõ\⁄Y	◊JN¬à	€Y\YŸUô\ú⁄[€àH	€Y\YŸTXõXÿ][€ãOôô]⁄€€[[ä
+N¬à	€Y\YŸTXõXÿ][€ãOò€‹ŸP›\ú€‹ä
+N¬à^X›
+\◊‹›ö[ô 	€Y\YŸUô\ú⁄[€äK	—Z[ôHô\∞Ìôôô[ùX⁄Hò\‹›[ô»∞ÔàYH›\ùŸZ]HôZâ N¬à	€Y\YŸU\ÿYŸHHö[åö^
+ò[ô€Wÿû]\ MäJN¬à	€€ù[ùOúô\\ôJ	“Sî—TïSï»€€ù[ù€YYXW›\ÿYŸ\»
+⁄]W⁄Y\ÿYŸW⁄YYYXW⁄Y€€ù[ù⁄Yô\ú⁄[€ó⁄Y	¬àà	›\ÿYŸW‹õ€K€‹ù€‹ô\ã‹ôX]Yÿ]
+HêSQT»
+ÀÀÀÀÀÀÀ I BàOô^X›]J…‹ù[ù[YK]\›	À	€Y\YŸU\ÿYŸK	YYXRY	ô\ú⁄[€ú÷ÃV…ÿ€€ù[ù⁄Y	◊Kà	€Y\YŸUô\ú⁄[€ã	ÿõŸIÀ€Y]J	÷K[KYöNú◊â WJN¬à	ÿ[\ûU\õH	⁄ãÀÃLçÀåååNâ»à	‹ùà	Àÿö[\òöXõ[›ZÀú	Œ¬à	ÿ[\ûHHö[WŸŸ]ÿ€€ù[ù 	ÿ[\ûU\õà	œ‹O]\›ŸZ]IÀò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 H	âà\◊‹›ö[ô 	ÿ[\ûJBà	âà›Xú›óÿ€›[ù
+	ÿ[\ûK	œ[Y»‹òœHõYYXKú⁄YI»à	YYXRYà	…ò[\Ÿö[OI HOOHBà	âà›óÿ€€ùZ[ú 	ÿ[\ûK	‹‹ò‹Ÿ]HõYYXKú⁄YI»à	YYXRYà	…ò[\Ÿö[OI»à›ó‹ô\X]
+	Ÿ	Àç
+Hà	…ò[\›[XèLÃåâ Bà	âà›óÿ€€ùZ[ú 	ÿ[\ûK	ÿö[\òöXõ[›ZÀú⁄YI»à	YYXRYà	…ò[\Ÿö[OI Bà	âà›óÿ€€ùZ[ú 	ÿ[\ûK	⁄[ô^ú‹ŸZ]O]\›ŸZ]I Kà	—\»ö[\ò⁄]àôZY›Z[àúôZYŸYŸXô[ô\»ö[Ÿ\àŸZ[ôHù[‹ôù[ô»öX⁄€‹úôZ›â N¬à	YYXQ]Z[Hö[WŸŸ]ÿ€€ù[ù 	ÿ[\ûU\õà	œ⁄YI»à	YYXRYà	…ôö[OI»à›ó‹ô\X]
+	Ÿ	Àç
+Kàò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 H	âà\◊‹›ö[ô 	YYXQ]Z[
+Bà	âà›óÿ€€ùZ[ú 	YYXQ]Z[	”‹öY⁄[ò[]ZH0Ìôôõô[â Bà	âà›óÿ€€ùZ[ú 	YYXQ]Z[	’ô\ùŸ[ô[ô»[H\ò⁄]â Bà	âà›óÿ€€ùZ[ú 	YYXQ]Z[	⁄[ô^ú‹ŸZ]O]\›ŸZ]I Kà	—YHúôZYŸYŸXô[ôHYYY[ãQ]Z[[ú⁄X⁄Ÿ\àZôH\ò⁄]ùô\ö€∞Ôù[ô»ôZâ N¬à	YYXT€›\òŸTYŸHHö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	À⁄[ô^ú‹ŸZ]O]\›ŸZ]IÀàò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	YYXT€›\òŸTYŸJBà	âà›óÿ€€ùZ[ú 	YYXT€›\òŸTYŸK	ÿö[\òöXõ[›ZÀú⁄YI»à	YYXRYà	…ò[\Ÿö[OI Kà	—YHYYY[ãQ]Z[ŸZ]H\›õ€HùYŸZ0ÌúöYŸ[à[ö[]\»öX⁄\úôZX⁄ò\ãâ N¬àö[WŸŸ]ÿ€€ù[ù 	ÿ[\ûU\õà	œ⁄YI»à	YYXRYà	…ôö[OI»à›ó‹ô\X]
+	ŸIÀç
+Kàò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—YHYYY[ãQ]Z[[ú⁄X⁄ÿXàZ[ôHöX⁄ô\ùŸ[ô]H]ZHúôZKâ N¬à	⁄]TŸX\ò⁄\õH	⁄ãÀÃLçÀåååNâ»à	‹ùà	À‹›X⁄Kú	Œ¬à	YYXTŸX\ò⁄Hö[WŸŸ]ÿ€€ù[ù 	⁄]TŸX\ò⁄\õà	œ‹O]\›ŸZ]Iù\[YYXIÀàò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 H	âà\◊‹›ö[ô 	YYXTŸX\ò⁄
+Bà	âà›óÿ€€ùZ[ú 	YYXTŸX\ò⁄	ÿö[\òöXõ[›ZÀú⁄YI»à	YYXRYà	…ò[\Ÿö[OI Bà	âà›óÿ€€ùZ[ú 	YYXTŸX\ò⁄	”YY][H0≠… Kà	—YHô\ôZX⁄Ôô\ô‹ôZYô[ôH›X⁄Hö[ô]úôZYŸYŸXô[ôHYYY[àöX⁄â N¬à	YŸTŸX\ò⁄Hö[WŸŸ]ÿ€€ù[ù 	⁄]TŸX\ò⁄\õà	œ‹O]\›ŸZ]IÀàò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	YŸTŸX\ò⁄
+H	âà›óÿ€€ùZ[ú 	YŸTŸX\ò⁄	⁄[ô^ú‹ŸZ]O]\›ŸZ]I Bà	âà›óÿ€€ùZ[ú 	YŸTŸX\ò⁄	€ò[YOHù[XHâ H	âà›óÿ€€ùZ[ú 	YŸTŸX\ò⁄	€ò[YOHùõ€àâ Kà	—YH›X⁄Hö[ô]ô\∞Ìôôô[ùX⁄HŸZ][àöX⁄Ÿ\àôZY›ZôHö[\àöX⁄â N¬àõ‹ôXX⁄
+…œ›\◊O[YYXIÀ	œ›[XV◊OXXò…À	œ›õ€èLÃ	òö\œLL	◊H\»	[ùò[Y⁄]TŸX\ò⁄
+H¬àö[WŸŸ]ÿ€€ù[ù 	⁄]TŸX\ò⁄\õà	[ùò[Y⁄]TŸX\ò⁄ò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—YH›X⁄HZﬁô\Y\ùH[ôÔYŸHö[\ãâ N¬àBàõ‹ôXX⁄
+…œ‹V◊O^	À	œ‹YŸOL	À	œ‹YŸOLåâ◊H\»	[ùò[Yÿ[\ûJH¬àö[WŸŸ]ÿ€€ù[ù 	ÿ[\ûU\õà	[ùò[Yÿ[\ûKò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 K	—\»ö[\ò⁄]àZﬁô\Y\ùHZ[ôH[ôÔYŸH›X⁄Kâ N¬àBàõ‹ôXX⁄
+…œ⁄Y◊O^	ôö[O^	À	œ⁄YI»à	YYXRY	œ⁄YI»à	YYXRYà	…ôö[OZ[ùò[Y	◊H\»	[ùò[YYYXQ]Z[
+H¬àö[WŸŸ]ÿ€€ù[ù 	ÿ[\ûU\õà	[ùò[YYYXQ]Z[ò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—YHYYY[ãQ]Z[[ú⁄X⁄Zﬁô\Y\ùH[ôÔYŸHŸ[õù[ôŸ[ãâ N¬àBà	ÿ[\ûT‹›H	XõX”‹[€úŒ¬à	ÿ[\ûT‹›…⁄	◊V…€Y]Ÿ	◊HH	‘‘’	Œ¬àö[WŸŸ]ÿ€€ù[ù 	ÿ[\ûU\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ÿ[\ûT‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÕI K	—\»ö[\ò⁄]àZﬁô\Y\ùHZ[ôH‘’P[ôúòYŸKâ N¬à	ŸXú⁄]U\õH	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ã]ŸXú⁄]Kú	Œ¬àö[WŸŸ]ÿ€€ù[ù 	ŸXú⁄]U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… Kà	’ŸXú⁄]KPò]\›Z[ôHÿ\ô[à⁄ôH[õY[[ô»\úôZX⁄ò\ãâ N¬à	Y]‹ì‹[€ú»H	XõX”‹[€úŒ¬à	Y]‹ì‹[€ú÷…⁄	◊V…⁄XY\â◊HH	–€€⁄⁄YNà—T‘“QZ\›‹û]\›Y]‹âŒ¬àö[WŸŸ]ÿ€€ù[ù 	ŸXú⁄]U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	Y]‹ì‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ… Kà	‘ôYZ›[€ú⁄€€ù[à\ôù[àŸXú⁄]KPò]\›Z[ôHô\ùÿ[[ãâ N¬à	ŸXú⁄]PõŸHHö[WŸŸ]ÿ€€ù[ù 	ŸXú⁄]U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	⁄[‹[€ú JN¬à^X›
+\◊‹›ö[ô 	ŸXú⁄]PõŸJH	âà›óÿ€€ùZ[ú 	ŸXú⁄]PõŸK	…õ‹ÿ‹ö\	ô›–[	õÀ‹ÿ‹ö\	ô›… Bà	âà\›óÿ€€ùZ[ú 	ŸXú⁄]PõŸK	œÿ‹ö\ê[‹ÿ‹ö\â Bà	âà›óÿ€€ùZ[ú 	ŸXú⁄]PõŸK	“ŸZ[ôH0Ìôôô[ùX⁄Hò\⁄\ÿYô\‹ŸHZ[ôŸ\öX⁄]	 Bà	âàôY◊€X]⁄
+	À€ò[YOHò‹‹ôààò[YOHäÿKYåNWJ Hã…À	ŸXú⁄]PõŸK	ŸXú⁄]P‹‹ôäHOOHBà	âàôY◊€X]⁄
+	À€ò[YOHô^X›Y‹ô]ö\⁄[€ààò[YOHäÿKYåNW^ÕçJHã…À	ŸXú⁄]PõŸK	ŸXú⁄]Tô]ö\⁄[€äHOOHKà	—YHŸ\ÿ⁄0ÔùH[[ú⁄X⁄Ÿ\à\»õ‹õ][\à\àŸXú⁄]KPò]\›Z[ôHôZâ N¬à	ŸXú⁄]T⁄]Pû]\»Hö[WŸŸ]ÿ€€ù[ù 	⁄]P€€ôöY—ö[JN¬à	ŸXú⁄]T⁄]HHú€€óŸX€ŸJ	ŸXú⁄]T⁄]Pû]\ÀùYKî””ó’ì’◊””ó—Tîì‘äN¬à	ŸXú⁄]T⁄]V…‹XõX◊ÿò\ŸW›\õ	◊HH	⁄ŒãÀŸ^[\Kù\››[ù\úŸZ]K…Œ¬àö[W‹]ÿ€€ù[ù 	⁄]P€€ôöY—ö[Kú€€óŸ[ò€ŸJ	ŸXú⁄]T⁄]Kî””ó’ì’◊””ó—Tîì‘äJN¬à	ŸXú⁄]TŸ[»Hö[WŸŸ]ÿ€€ù[ù 	ŸXú⁄]U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	⁄[‹[€ú JN¬à^X›
+\◊‹›ö[ô 	ŸXú⁄]TŸ[ H	âà›óÿ€€ùZ[ú 	ŸXú⁄]TŸ[À	‘›X⁄X\ÿ⁄[ô[ãPò\⁄\ÿYô\‹ŸNâ Bà	âà›óÿ€€ùZ[ú 	ŸXú⁄]TŸ[À	⁄ŒãÀŸ^[\Kù\››[ù\úŸZ]K… Bà	âà›óÿ€€ùZ[ú 	ŸXú⁄]TŸ[À	‹ŸX\ò⁄[Y]Y]KúŸÿ›[Y[ù\⁄][X\	 Kà	—YH€€ôöY›\öY\ùH›X⁄X\ÿ⁄[ô[ãPò\⁄\ÿYô\‹ŸH\›[HòX⁄Ÿ[ôöX⁄⁄X⁄ò\ãâ N¬à	ŸXú⁄]T⁄]V…‹XõX◊ÿò\ŸW›\õ	◊HH	⁄ŒãÀŸ]ö[ù\›^[\Kù\›…Œ¬àö[W‹]ÿ€€ù[ù 	⁄]P€€ôöY—ö[Kú€€óŸ[ò€ŸJ	ŸXú⁄]T⁄]Kî””ó’ì’◊””ó—Tîì‘äJN¬à	ŸXú⁄]TŸ[»Hö[WŸŸ]ÿ€€ù[ù 	ŸXú⁄]U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	⁄[‹[€ú JN¬à^X›
+\◊‹›ö[ô 	ŸXú⁄]TŸ[ H	âà›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 Bà	âà›óÿ€€ùZ[ú 	ŸXú⁄]TŸ[À	‘›X⁄X\ÿ⁄[ô[ãPò\⁄\ÿYô\‹ŸH[ôÔY… Kà	—Z[ôHôZ\öYùH›X⁄X\ÿ⁄[ô[ãR€€ôöY›\ò][€à\›[HòX⁄Ÿ[ôöX⁄⁄X⁄ò\ãâ N¬àö[W‹]ÿ€€ù[ù 	⁄]P€€ôöY—ö[K	ŸXú⁄]T⁄]Pû]\ N¬à	ŸXú⁄]T‹›H	⁄[‹[€úŒ¬à	ŸXú⁄]T‹›…⁄	◊V…€Y]Ÿ	◊HH	‘‘’	Œ¬à	ŸXú⁄]T‹›…⁄	◊V…⁄XY\â◊HèHóóê€€ù[ùU\Nà\Xÿ][€ãﬁ]››ÀYõ‹õK]\õ[ò€ŸYé¬à	ŸXú⁄]P€€ôöY—ö[HH	õ€›àTëP’‘ñW‘—TTêU‘àà	ÿ€€ù[ùY]I»àTëP’‘ñW‘—TTêU‘àà	‹⁄]KX€€ôöY…¬ààTëP’‘ñW‘—TTêU‘àà	›ŸXú⁄]KY[[Y[ùÀöú€€âŒ¬à	ŸXú⁄]PôYõ‹ôTõ‹‹ÿ[Hö[WŸŸ]ÿ€€ù[ù 	ŸXú⁄]P€€ôöY—ö[JN¬à	ŸXú⁄]T‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ¬à	ÿ‹‹ôâ»Oà	ŸXú⁄]P‹‹ôñÃWK	Ÿ^X›Y‹ô]ö\⁄[€â»Oà	ŸXú⁄]Tô]ö\⁄[€ñÃWKà	ÿX›[€â»Oà	‹ô\\ôK[YÿXﬁIÀ	ÿ€€ôö\õI»Oà	ÃIÀàJN¬à	ŸXú⁄]Tõ‹‹ÿ[Hö[WŸŸ]ÿ€€ù[ù 	ŸXú⁄]U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ŸXú⁄]T‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 H	âà\◊‹›ö[ô 	ŸXú⁄]Tõ‹‹ÿ[
+Bà	âà›óÿ€€ùZ[ú 	ŸXú⁄]Tõ‹‹ÿ[	’õ‹òô[Y›[ô»\ú›[öX⁄Ÿ\‹ZX⁄\ù[ôöX⁄Z›]öY\ùâ Bà	âà›óÿ€€ùZ[ú 	ŸXú⁄]Tõ‹‹ÿ[	Ãà[H[ö‹»€€õù[àöX⁄Z[ô]]Y»0Ôô\õõ€[Y[àŸ\ô[â Bà	âà›óÿ€€ùZ[ú 	ŸXú⁄]Tõ‹‹ÿ[	ÃHö[ù[‹ôù[ôŸ[àpÔ‹Ÿ[àŸ\∞Ôù	 Bà	âà›óÿ€€ùZ[ú 	ŸXú⁄]Tõ‹‹ÿ[	›ò[YOHê[\àŸZ][õ[ö»â Bà	âà›óÿ€€ùZ[ú 	ŸXú⁄]Tõ‹‹ÿ[	›ò[YOHò€€ù[ùâ»à	ô\ú⁄[€ú÷ÃV…ÿ€€ù[ù⁄Y	◊Hà	»àŸ[X›Y	 Bà	âà›óÿ€€ùZ[ú 	ŸXú⁄]Tõ‹‹ÿ[	›ò[YOHê[Hÿ\ùHâ Bà	âàö[WŸŸ]ÿ€€ù[ù 	ŸXú⁄]P€€ôöY—ö[JHOOH	ŸXú⁄]PôYõ‹ôTõ‹‹ÿ[à	—YH[HŸXú⁄]KR€€ôöY›\ò][€à›\ôH[ú⁄X⁄\àõ‹òô[Y›Ÿ\à⁄ôHô\›0ÈY›[ô»Ÿ\‹ZX⁄\ùâ N¬à	ŸXú⁄]Uò[Y\»H¬à	ÿ‹‹ôâ»Oà	ŸXú⁄]P‹‹ôñÃWK	Ÿ^X›Y‹ô]ö\⁄[€â»Oà	ŸXú⁄]Tô]ö\⁄[€ñÃWK	ÿX›[€â»Oà	‹ÿ]ôIÀ	Ÿ[òXõY	»Oà	ÃIÀà	€ò]öYÿ][€â»Oà¬à…€Xô[	»Oà	‘›\ùÿ‹ö\âÀ	›\ôŸ]	»Oà	‹õ›]Nö€YI◊Kà…€Xô[	»Oà	Âôôô[ùX⁄HŸZ]IÀ	›\ôŸ]	»Oà	ÿ€€ù[ùâ»à	ô\ú⁄[€ú÷ÃV…ÿ€€ù[ù⁄Y	◊WKà…€Xô[	»Oà	“€€ùZ›	À	›\ôŸ]	»Oà	‹õ›]Nò€€ùX›	◊Kà…€Xô[	»Oà	–ö[\ò⁄]âÀ	›\ôŸ]	»Oà	‹õ›]Nö[XYŸK[Xúò\ûI◊KàKà	Ÿõ€›\ó€[ö‹…»Oà÷…€Xô[	»Oà	‘›X⁄H	àYZâÀ	›\ôŸ]	»Oà	‹õ›]NúŸX\ò⁄	◊WKà	Ÿõ€›\ó€õ›I»Oà	—ùpÁ»ÿ‹ö\âÀà	⁄€YWŸ[òXõY	»Oà	ÃIÀ	⁄€YW⁄XY[ô…»Oà	’[Y[àÿ‹ö\âÀà	⁄€YWÿÿ\ô…»Oà÷…€Xô[	»Oà	“ÿ\ùHZ[ú…À	›\ôŸ]	»Oà	ÿ€€ù[ùâ»à	ô\ú⁄[€ú÷ÃV…ÿ€€ù[ù⁄Y	◊Kà	€YYXW⁄Y	»Oà	YYXRYWKà	ÿ\ò⁄]ôW⁄XY[ô…»Oà	–\ò⁄]âÀ	ÿ\ò⁄]ôWÿÿ\ô…»Oà÷…€Xô[	»Oà	…À	›\ôŸ]	»Oà	…À	€YYXW⁄Y	»Oà	…◊WKàN¬à	ŸXú⁄]T‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	ŸXú⁄]Uò[Y\À…ÿ‹‹ôâ»Oà	⁄[ùò[Y	◊JJN¬àö[WŸŸ]ÿ€€ù[ù 	ŸXú⁄]U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ŸXú⁄]T‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ… Kà	’ŸXú⁄]KPò]\›Z[ôH€€õù[à⁄ôH‘‘ëãU⁄Ÿ[àŸ\‹ZX⁄\ùŸ\ô[ãâ N¬à	òYù€€ù[ùH	€€ù[ùOú]Y\ûJàî—SP’€€ù[ù⁄Yîì”H€€ù[ù›ô\ú⁄[€ú»“TëH€Y»H	‹ôYZ›[€úŸ[ù›\ôâ»SRUHÇà
+KOôô]⁄€€[[ä
+N¬à	òYŸXú⁄]Uò[Y\»H	ŸXú⁄]Uò[Y\Œ¬à	òYŸXú⁄]Uò[Y\÷…€ò]öYÿ][€â◊VÃWV…›\ôŸ]	◊HH	ÿ€€ù[ùâ»à	òYù€€ù[ù¬à	ŸXú⁄]T‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ	òYŸXú⁄]Uò[Y\ N¬à	òYŸXú⁄]HHö[WŸŸ]ÿ€€ù[ù 	ŸXú⁄]U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ŸXú⁄]T‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 H	âà\◊‹›ö[ô 	òYŸXú⁄]JBà	âà›óÿ€€ùZ[ú 	òYŸXú⁄]K	”ô]YH[ö[€[ö‹»pÔ‹Ÿ[à]Yàô\∞Ìôôô[ùX⁄H[ö[HôZYŸ[ãâ Bà	âà›óÿ€€ùZ[ú 	òYŸXú⁄]K	‘›\ù	õ‹ÿ‹ö\	ô›… Kà	—Z[à[ù›\ôú€[ö»›\ôHZﬁô\Y\ùŸ\à[ôÔYŸHõ‹õ][\ôZ[ôÿXô[à⁄[ôŸ[àô\õ‹ô[ãâ N¬à	òYŸXú⁄]Uò[Y\»H	ŸXú⁄]Uò[Y\Œ¬à	òYŸXú⁄]Uò[Y\÷…⁄€YWÿÿ\ô…◊VÃV…€YYXW⁄Y	◊HH›ó‹ô\X]
+	ŸâÀÃäN¬à	ŸXú⁄]T‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ	òYŸXú⁄]Uò[Y\ N¬à	òYŸXú⁄]HHö[WŸŸ]ÿ€€ù[ù 	ŸXú⁄]U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ŸXú⁄]T‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 H	âà\◊‹›ö[ô 	òYŸXú⁄]JBà	âà›óÿ€€ùZ[ú 	òYŸXú⁄]K	“ÿ\ù[òö[\àpÔ‹Ÿ[àúôZYŸYŸXô[â Kà	—Z[àöX⁄ùYŸ[‹ôô]\»ÿ\ù[òö[›\ôHZﬁô\Y\ùâ N¬à	ŸXú⁄]T‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ	ŸXú⁄]Uò[Y\ N¬àö[WŸŸ]ÿ€€ù[ù 	ŸXú⁄]U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ŸXú⁄]T‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… Kà	’ŸXú⁄]KPò]\›Z[ôH€€õù[àöX⁄Ÿ\‹ZX⁄\ùŸ\ô[ãâ N¬à	ŸXú⁄]TXõX»Hö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	À⁄[ô^ú	Ààò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	ŸXú⁄]TXõX H	âà›óÿ€€ùZ[ú 	ŸXú⁄]TXõXÀ	‘›\ù	õ‹ÿ‹ö\	ô›… Bà	âà›óÿ€€ùZ[ú 	ŸXú⁄]TXõXÀ	⁄[ô^ú‹ŸZ]O]\›ŸZ]Hè∞Âôôô[ùX⁄HŸZ]OÿOâ Bà	âà›óÿ€€ùZ[ú 	ŸXú⁄]TXõXÀ	ÿö[\òöXõ[›ZÀúèêö[\ò⁄]èÿOâ Bà	âà\›óÿ€€ùZ[ú 	ŸXú⁄]TXõXÀ	œí€€ùZ›ÿOâ H	âà›óÿ€€ùZ[ú 	ŸXú⁄]TXõXÀ	‘›X⁄H	ò[\»YZâ Bà	âà›óÿ€€ùZ[ú 	ŸXú⁄]TXõXÀ	—ùpÁ»	õ‹ÿ‹ö\	ô›… Bà	âà›óÿ€€ùZ[ú 	ŸXú⁄]TXõXÀ	’[Y[à	õ‹ÿ‹ö\	ô›… Bà	âà›óÿ€€ùZ[ú 	ŸXú⁄]TXõXÀ	⁄[ô^ú‹ŸZ]O]\›ŸZ]Hèíÿ\ùHZ[úœÿOâ Bà	âà›óÿ€€ùZ[ú 	ŸXú⁄]TXõXÀ	€YYXKú⁄YI»à	YYXRYà	…ò[\Ÿö[OI»à›ó‹ô\X]
+	Ÿ	Àç
+JBà	âà\›óÿ€€ùZ[ú 	ŸXú⁄]TXõXÀ	œÿ‹ö\â Kà	–Z›]öY\ùHŸXú⁄]KPò]\›Z[ôH›\ô[àò[ÿ⁄[ú⁄X⁄\àŸ\àZ]XZ›]öY\ù[H€€ùZ›]\ŸŸYŸXô[ãâ N¬à	€€ù[ùOúô\\ôJïTUHYYXWÿ\‹Ÿ]»—UöY⁄◊‹›]\»H	‹ô\›öX›Y	»“TëHYYXW⁄YH»äKOô^X›]J…YYXRYJN¬à	ô\›öX›Yÿ\ôHö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	À⁄[ô^ú	Ààò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	ô\›öX›Yÿ\ô
+H	âà›óÿ€€ùZ[ú 	ô\›öX›Yÿ\ô	œíÿ\ùHZ[úœÿOâ Bà	âà\›óÿ€€ùZ[ú 	ô\›öX›Yÿ\ô	€YYXKú⁄YI»à	YYXRY
+Kà	—Z[àöX⁄úôZYŸYŸXô[ô\»ÿ\ù[òö[õYXà0Ìôôô[ùX⁄⁄X⁄ò\ãâ N¬à	ô\›öX›Yÿ[\ûHHö[WŸŸ]ÿ€€ù[ù 	ÿ[\ûU\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	ô\›öX›Yÿ[\ûJH	âà\›óÿ€€ùZ[ú 	ô\›öX›Yÿ[\ûK	€YYXKú⁄YI»à	YYXRY
+Kà	—Z[àöX⁄úôZYŸYŸXô[ô\»ö[õYXà[Hö[\ò⁄]à⁄X⁄ò\ãâ N¬à	ô\›öX›YYZ[àHö[WŸŸ]ÿ€€ù[ù 	ŸXú⁄]U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	⁄[‹[€ú JN¬à^X›
+\◊‹›ö[ô 	ô\›öX›YYZ[äBà	âà›óÿ€€ùZ[ú 	ô\›öX›YYZ[ã	”öX⁄0Ìôôô[ùX⁄ô\ô∞Ôÿò\éà	»à	YYXRY
+Bà	âàôY◊€X]⁄
+	À€ò[YOHô^X›Y‹ô]ö\⁄[€ààò[YOHäÿKYåNW^ÕçJHã…À	ô\›öX›YYZ[ã	ô\›öX›Yô]ö\⁄[€äHOOHKà	—YHô\›Z[ôHÿ\ù[òö[ù[‹ôù[ô»›\ôHôZHù\∞Ô⁄ŸŸ^õŸŸ[ô[àôX⁄[àöX⁄\ö[[ãâ N¬à	ô\›öX›Yò[Y\»H	ŸXú⁄]Uò[Y\Œ¬à	ô\›öX›Yò[Y\÷…Ÿ^X›Y‹ô]ö\⁄[€â◊HH	ô\›öX›Yô]ö\⁄[€ñÃWN¬à	ô\›öX›Yò[Y\÷…Ÿõ€›\ó€õ›I◊HH	—Ÿ\∞Ôù\à[ùŸZ\…Œ¬à	ŸXú⁄]T‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ	ô\›öX›Yò[Y\ N¬àö[WŸŸ]ÿ€€ù[ù 	ŸXú⁄]U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ŸXú⁄]T‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… Kà	—Z[ôHô\›Z[ôKù\∞Ô⁄ŸŸ^õŸŸ[ôHö[ù[‹ôù[ô»ô\ö[ô\ùH[òXö0Èô⁄YŸH0·ô\ù[ôŸ[ãâ N¬à	€€ù[ùOúô\\ôJïTUHYYXWÿ\‹Ÿ]»—UöY⁄◊‹›]\»H	ÿ\õ›ôY	»“TëHYYXW⁄YH»äKOô^X›]J…YYXRYJN¬à	€€ù[ùOúô\\ôJ	’TUH€€ù[ù⁄][\»—U[]Yÿ]H»“TëH€€ù[ù⁄YH… BàOô^X›]JŸ€Y]J	÷K[KYöNú◊â K	ô\ú⁄[€ú÷ÃV…ÿ€€ù[ù⁄Y	◊WJN¬à	Y[ïŸXú⁄]HHö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	À⁄[ô^ú	Ààò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	Y[ïŸXú⁄]JH	âà\›óÿ€€ùZ[ú 	Y[ïŸXú⁄]K	œ∞Âôôô[ùX⁄HŸZ]OÿOâ Bà	âà\›óÿ€€ùZ[ú 	Y[ïŸXú⁄]K	œíÿ\ùHZ[úœÿOâ Bà	âà›óÿ€€ùZ[ú 	Y[ïŸXú⁄]K	⁄ŸZ[ôH›\ùŸZ][öÿ\ù[àZ]ô\∞Ìôôô[ùX⁄[à[ö[[â Kà	—Z[àù\∞Ô⁄ŸŸ^õŸŸ[ô\à[ö[õYXà[HY[∞ÔŸ\à]Yà\à›\ùŸZ]H⁄X⁄ò\ãâ N¬à	Y[ëÿ[\ûHHö[WŸŸ]ÿ€€ù[ù 	ÿ[\ûU\õà	œ‹O]\›ŸZ]IÀò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	Y[ëÿ[\ûJH	âà\›óÿ€€ùZ[ú 	Y[ëÿ[\ûK	⁄[ô^ú‹ŸZ]O]\›ŸZ]I Kà	—Z[àù\∞Ô⁄ŸŸ^õŸŸ[ô\à[ö[õYXà[Hö[\ò⁄]à⁄X⁄ò\ãâ N¬à	€€ù[ùOúô\\ôJ	’TUH€€ù[ù⁄][\»—U[]Yÿ]HïS“TëH€€ù[ù⁄YH… BàOô^X›]J…ô\ú⁄[€ú÷ÃV…ÿ€€ù[ù⁄Y	◊WJN¬à	ŸXú⁄]T‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ	ŸXú⁄]Uò[Y\ N¬àö[WŸŸ]ÿ€€ù[ù 	ŸXú⁄]U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ŸXú⁄]T‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—Z[ôHô\ò[]HôX\òôZ][ô»]ŸXú⁄]KPò]\›Z[ôH0Ôô\úÿ⁄öYXô[ãâ N¬à	ŸXú⁄]PõŸHHö[WŸŸ]ÿ€€ù[ù 	ŸXú⁄]U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	⁄[‹[€ú JN¬à^X›
+\◊‹›ö[ô 	ŸXú⁄]PõŸJBà	âàôY◊€X]⁄
+	À€ò[YOHô^X›Y‹ô]ö\⁄[€ààò[YOHäÿKYåNW^ÕçJHã…À	ŸXú⁄]PõŸK	ô]’ŸXú⁄]Tô]ö\⁄[€äHOOHKà	—\àô]YHôX\òôZ][ô‹‹›[ô\àŸXú⁄]KPò]\›Z[ôHôZâ N¬à	ŸXú⁄]Uò[Y\÷…Ÿ^X›Y‹ô]ö\⁄[€â◊HH	ô]’ŸXú⁄]Tô]ö\⁄[€ñÃWN¬à	ŸXú⁄]Uò[Y\÷…Ÿ[òXõY	◊HH	Ã	Œ¬à	ŸXú⁄]T‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ	ŸXú⁄]Uò[Y\ N¬àö[WŸŸ]ÿ€€ù[ù 	ŸXú⁄]U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ŸXú⁄]T‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… Kà	’ŸXú⁄]KPò]\›Z[ôH€€õù[àöX⁄XZ›]öY\ùŸ\ô[ãâ N¬à	Yò][ŸXú⁄]HHö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	À⁄[ô^ú	Ààò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	Yò][ŸXú⁄]JH	âà›óÿ€€ùZ[ú 	Yò][ŸXú⁄]K	œHôYèHú›X⁄Kúèî›X⁄OÿOâ Bà	âà\›óÿ€€ùZ[ú 	Yò][ŸXú⁄]K	‘›X⁄H	ò[\»YZâ Kà	—YH\ú‹∞Ôô€X⁄Hò]öYÿ][€à›\ôHôZ[HXZ›]öY\ô[àöX⁄⁄YY\ö\ôŸ\›[â N¬à	ŸXú⁄]P]Y]H	€\ÀOú]Y\ûJàî—SP’”’Sï
 
-    $editorCannotManageUsers = false;
-    try {
-        splitCreateUser(
-            'unauthorized-user',
-            'Unauthorized User',
-            '',
-            'unauthorized-password-123',
-            'editor',
-            $editorId
-        );
-    } catch (InvalidArgumentException) {
-        $editorCannotManageUsers = true;
-    }
-    expect($editorCannotManageUsers, 'Ein Redaktionskonto konnte Benutzer anlegen.');
+äHîì”H€\◊ÿ]Y]Ÿ]ô[ù»“TëHX›[€àSà
+	›ŸXú⁄]WŸ[[Y[ùÀò⁄[ôŸW‹ô\]Y\›Y	À	›ŸXú⁄]WŸ[[Y[ùÀò⁄[ôŸY	 HÇà
+KOôô]⁄€€[[ä
+N¬à^X›
 
-    $lastAdminProtected = false;
-    try {
-        splitSetUserAccess($user['user_id'], 'editor', true, $user['user_id']);
-    } catch (InvalidArgumentException) {
-        $lastAdminProtected = true;
-    }
-    expect($lastAdminProtected, 'Das letzte aktive Admin-Konto konnte herabgestuft werden.');
+[ù
+H	ŸXú⁄]P]Y]OOHã	·ô\ù[ôŸ[à[àŸXú⁄]KPò]\›Z[ô[à›\ô[àöX⁄õ€›0ÈôY»õ›⁄€€Y\ùâ N¬à	€€ù[ùOúô\\ôJ	—SUHîì”H€€ù[ù€YYXW›\ÿYŸ\»“TëH\ÿYŸW⁄YH… KOô^X›]J…€Y\YŸU\ÿYŸWJN¬à	ŸX\ò⁄\õH	⁄ãÀÃLçÀåååNâ»à	‹ùà	À‹›X⁄Kú	Œ¬à	ŸX\ò⁄õŸHHö[WŸŸ]ÿ€€ù[ù 	ŸX\ò⁄\õà	œ‹O]\›ŸZ]IÀò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 H	âà\◊‹›ö[ô 	ŸX\ò⁄õŸJBà	âà›óÿ€€ùZ[ú 	ŸX\ò⁄õŸK	⁄[ô^ú‹ŸZ]O]\›ŸZ]I Bà	âà\›óÿ€€ùZ[ú 	ŸX\ò⁄õŸK	‹ôYZ›[€úŸ[ù›\ôâ Kà	—YH›X⁄HôZY›ô\∞Ìôôô[ùX⁄H[ö[Hò[ÿ⁄[ãâ N¬à	ŸX\ò⁄õŸHHö[WŸŸ]ÿ€€ù[ù 	ŸX\ò⁄\õà	œ‹O\ôYZ›[€úŸ[ù›\ôâÀò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	ŸX\ò⁄õŸJH	âà›óÿ€€ùZ[ú 	ŸX\ò⁄õŸK	“ŸZ[ôH\‹Ÿ[ô[àô\∞Ìôôô[ùX⁄[à[ö[HŸ\àúôZYŸYŸXô[ô[àYYY[àŸYù[ô[ãâ Bà	âà\›óÿ€€ùZ[ú 	ŸX\ò⁄õŸK	⁄[ô^ú‹ŸZ]O\ôYZ›[€úŸ[ù›\ôâ Kà	—YH0Ìôôô[ùX⁄H›X⁄HôZY›HZ[ô[à[ù›\ôãâ N¬à	ŸX\ò⁄õŸHHö[WŸŸ]ÿ€€ù[ù 	ŸX\ò⁄\õà	œ‹OIL–‹ÿ‹ö\	L—IÀò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	ŸX\ò⁄õŸJH	âà›óÿ€€ùZ[ú 	ŸX\ò⁄õŸK	…õ‹ÿ‹ö\	ô›… Bà	âà\›óÿ€€ùZ[ú 	ŸX\ò⁄õŸK	œÿ‹ö\â K	—YH›X⁄HX\⁄⁄Y\ùH[à›X⁄ôY‹öYôàöX⁄â N¬à	ŸX\ò⁄õŸHHö[WŸŸ]ÿ€€ù[ù 	ŸX\ò⁄\õà	œ‹OILçIÀò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	ŸX\ò⁄õŸJH	âà\›óÿ€€ùZ[ú 	ŸX\ò⁄õŸK	⁄[ô^ú‹ŸZ]O]\›ŸZ]I Kà	—Z[à]ö[\à›\ôH[à\à›X⁄H[»⁄[ÿ\ô[ù\úô]Y\ùâ N¬à	ŸX\ò⁄\HH	⁄ãÀÃLçÀåååNâ»à	‹ùà	Àÿ\Kú‹O]\›ŸZ]IŒ¬à	ŸX\ò⁄\PõŸHHö[WŸŸ]ÿ€€ù[ù 	ŸX\ò⁄\Kò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à	ŸX\ò⁄\Tô\›[Hú€€óŸX€ŸJ
+›ö[ô H	ŸX\ò⁄\PõŸKùYKÃãî””ó’ì’◊””ó—Tîì‘äN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 Bà	âà
+	ŸX\ò⁄\Tô\›[…Ÿ]I◊VÃV…‹€Y…◊Hœ»ù[
+HOOH	›\›ŸZ]I¬à	âà
+	ŸX\ò⁄\Tô\›[…€Y]I◊V…€[Z]	◊Hœ»ù[
+HOOHLà	—YH0Ìôôô[ùX⁄H›X⁄PTHYYô\ùHŸZ[àôY‹ô[ûù\»\ôŸXõö\Àâ N¬àõ‹ôXX⁄
+…œ‹V◊O^	À	œ‹O]\›	ú€Yœ]\›ŸZ]I◊H\»	[ùò[YŸX\ò⁄
+H¬àö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	Àÿ\Kú	»à	[ùò[YŸX\ò⁄àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 K	—YH›X⁄PTHZﬁô\Y\ùHZ[ôH[ôÔYŸH[ôúòYŸKâ N¬àBà	Ÿ⁄[ï\õH	⁄ãÀÃLçÀåååNâ»à	‹ùà	À€Ÿ⁄[ãú	Œ¬à	Ÿ⁄[ì‹[€ú»H…⁄	»Oà¬à	€Y]Ÿ	»Oà	‘‘’	À	⁄Y€õ‹ôWŸ\úõ‹ú…»OàùYK	Ÿõ€›◊€ÿÿ][€â»Oà	›[Y[›]	»OàLà	⁄XY\â»Oàê€€⁄⁄YNà—T‘“Q[Ÿ⁄[ù\›óê€€ù[ùU\Nà\Xÿ][€ãﬁ]››ÀYõ‹õK]\õ[ò€ŸYãàWN¬à	Ÿ⁄[ì‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ¬à	ÿ‹‹ôâ»Oà	⁄[ùò[Y	À	€Ÿ⁄[ó€ò[YI»Oà	‹ù[ù[YKXYZ[âÀ	‹\‹›€‹ô	»Oà	⁄[ùò[Y	ÀàJN¬àö[WŸŸ]ÿ€€ù[ù 	Ÿ⁄[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	Ÿ⁄[ì‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ… Kà	—YH[õY[[ô»Zﬁô\Y\ùHZ[à[ôÔYŸ\»‘‘ëãU⁄Ÿ[ãâ N¬à	Ÿ⁄[ì‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ¬à	ÿ‹‹ôâ»Oà	Ÿ⁄[ï⁄Ÿ[ã	€Ÿ⁄[ó€ò[YI»Oà	‹ù[ù[YKXYZ[âÀ	‹\‹›€‹ô	»Oà	⁄[ùò[Y	ÀàJN¬àõ‹à
+	][\H»	][\L»	][\
+  H¬à	Ÿ⁄[ì‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ¬à	ÿ‹‹ôâ»Oà	Ÿ⁄[ï⁄Ÿ[ã	€Ÿ⁄[ó€ò[YI»Oà	][\	HàOOH»	‹ù[ù[YKXYZ[â»à	‘ïSïSQKPQRSâÀ	‹\‹›€‹ô	»Oà	⁄[ùò[Y	ÀàJN¬à	õŸHHö[WŸŸ]ÿ€€ù[ù 	Ÿ⁄[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	Ÿ⁄[ì‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 Bà	âà\◊‹›ö[ô 	õŸJH	âà›óÿ€€ùZ[ú 	õŸK	–[õY[[ô»ôZŸ\ÿ⁄YŸ[ãâ Kà	—Z[àù[0È‹⁄YŸ\à[õY[]ô\ú›X⁄›\ôHöX⁄€‹úôZ›ô\ò\òôZ]]â N¬àBàö[WŸŸ]ÿ€€ù[ù 	Ÿ⁄[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	Ÿ⁄[ì‹[€ú JN¬à	Ÿ⁄[íXY\ú»H	‹ô\‹€úŸW⁄XY\àœ»◊N¬à^X›
+›óÿ€€ùZ[ú 	Ÿ⁄[íXY\ú÷ÃHœ»	…À	ÕéI Bà	âàôY◊€X]⁄
+	À‹ô]ûKXYù\éó ñÃKNWVÃNWJã⁄IÀ[\ŸJóàã	Ÿ⁄[íXY\ú JHOOHKà	—\à[õY[\ÿ⁄]à‹\úùH0Ôô\û∞ÈYŸHô\ú›X⁄HöX⁄Z]ÿ\ù^ôZ]â N¬à	õ›HHô]» 	‹‹[]Nâ»à	õ€›àTëP’‘ñW‘—TTêU‘àà	‹ö]ò]I»àTëP’‘ñW‘—TTêU‘àà	‹›]I¬ààTëP’‘ñW‘—TTêU‘àà	€Ÿ⁄[ã]õ›Kú‹[]I N¬à	õ›KOô^X 	’TUHŸ⁄[ó›⁄[ô›‹»—U⁄[ô›◊‹›\ùHI N¬à	õ›HHù[¬à	Ÿ⁄[ì‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ¬à	ÿ‹‹ôâ»Oà	Ÿ⁄[ï⁄Ÿ[ã	€Ÿ⁄[ó€ò[YI»Oà	‘ù[ù[YKPYZ[âÀ	‹\‹›€‹ô	»OàŸ][ùä	–”T◊–ì”’’êT‘T‘’”‘ë	 KàJN¬àö[WŸŸ]ÿ€€ù[ù 	Ÿ⁄[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	Ÿ⁄[ì‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… Kà	”òX⁄Xõ]Yà\à[õY[\‹\úôH\›ŸZ[ôHÔYŸH[õY[[ô»pÌô€X⁄â N¬à	Ÿ⁄[ê]Y]H	€\ÀOú]Y\ûJàî—SP’X›[€ãX›‹ó⁄Y]Z[◊⁄ú€€àîì”H€\◊ÿ]Y]Ÿ]ô[ù»Çààï“TëHX›[€àSà
+	ÿ]]õŸ⁄[óŸòZ[Y	À	ÿ]]õŸ⁄[ó›ô\öYöYY	 HÇà
+KOôô]⁄[
+ŒéëëU“–T‘”– N¬à	Ÿ⁄[êX›[€ú»H\úò^Wÿ€›[ù›ò[Y\ \úò^Wÿ€€[[ä	Ÿ⁄[ê]Y]	ÿX›[€â JN¬à^X›
 
-    splitSetUserAccess($editorId, 'admin', true, $user['user_id']);
-    splitSetUserAccess($editorId, 'editor', false, $user['user_id']);
-    $editorQuery->execute(['site_id' => $site['site_id'], 'user_id' => $editorId]);
-    $editor = $editorQuery->fetch();
-    expect(is_array($editor) && $editor['status'] === 'disabled' && $editor['role_key'] === 'editor',
-        'Benutzerrolle oder Deaktivierungsstatus wurde nicht gespeichert.');
-    expect((int) $cms->query(
-        "SELECT COUNT(*) FROM cms_audit_events WHERE action IN ('user.created', 'user.access_changed')"
-    )->fetchColumn() === 3, 'Benutzer√§nderungen wurden nicht im Audit-Protokoll festgehalten.');
+	Ÿ⁄[êX›[€ú÷…ÿ]]õŸ⁄[óŸòZ[Y	◊Hœ»
+HOOHLà	âà
+	Ÿ⁄[êX›[€ú÷…ÿ]]õŸ⁄[ó›ô\öYöYY	◊Hœ»
+HOOHKà	–[õY[]ô\ú›X⁄H›\ô[àöX⁄€‹úôZ›õ›⁄€€Y\ùâ N¬àõ‹ôXX⁄
+	Ÿ⁄[ê]Y]\»	]ô[ù
+H¬à	]Z[»Hú€€óŸX€ŸJ	]ô[ù…Ÿ]Z[◊⁄ú€€â◊KùYKMãî””ó’ì’◊””ó—Tîì‘äN¬à^X›
 
-    splitCreateUser('runtime-reviewer', 'Runtime Reviewer', '', 'runtime-reviewer-password-123',
-        'reviewer', $user['user_id']);
-    splitSetUserAccess($editorId, 'editor', true, $user['user_id']);
-    $editorContentId = splitCreateDraft('Redaktionsentwurf', 'redaktionsentwurf', '', 'Text', $editorId);
-    $editorVersionQuery = $content->prepare(
-        'SELECT version_id FROM content_versions WHERE site_id = :site AND content_id = :id'
-    );
-    $editorVersionQuery->execute(['site' => $site['site_id'], 'id' => $editorContentId]);
-    $editorVersionId = $editorVersionQuery->fetchColumn();
-    splitSetUserAccess($editorId, 'editor', false, $user['user_id']);
-    $forbiddenOperations = [
-        static fn() => splitCreateDraft('Unberechtigt', 'unberechtigt', '', '', $editorId),
-        static fn() => splitUpdateDraft($editorContentId, 1, 'Unberechtigt', 'redaktionsentwurf', '', '', $editorId),
-        static fn() => splitRestoreVersionAsDraft($editorContentId, $editorVersionId, 1, $editorId),
-        static fn() => splitPublishDraft($editorContentId, $editorId, 1),
-        static fn() => splitCreateDraft('Unbekannt', 'unbekannt', '', '', str_repeat('f', 32)),
-    ];
-    foreach ($forbiddenOperations as $operation) {
-        $rejected = false;
-        try {
-            $operation();
-        } catch (InvalidArgumentException) {
-            $rejected = true;
-        }
-        expect($rejected, 'Ein nicht berechtigter Akteur konnte Inhalte √§ndern.');
-    }
+	]Z[÷…‹ô[[›WÿYô\‹…◊Hœ»ù[
+HOOH	ÃLçÀåååI¬à	âà	]ô[ù…ÿX›‹ó⁄Y	◊HOOH	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊Kà	—\»[õY[\õ›⁄€€[ù0ÈŸZ[ôH\ôZ›H€Y[ùYô\‹ŸHŸ\àŸZ[ô[àZ›]\ãâ N¬àBÇà	ô]öY]”Ÿ⁄[àH	Ÿ⁄[ì‹[€úŒ¬à	ô]öY]”Ÿ⁄[ñ…⁄	◊V…⁄XY\â◊HHê€€⁄⁄YNà—T‘“Q\ô]öY]€Ÿ⁄[óóê€€ù[ùU\Nà\Xÿ][€ãﬁ]››ÀYõ‹õK]\õ[ò€ŸYé¬à	ô]öY]”Ÿ⁄[ñ…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ¬à	ÿ‹‹ôâ»Oà	ô]öY]”Ÿ⁄[ï⁄Ÿ[ã	€Ÿ⁄[ó€ò[YI»Oà	‹ù[ù[YK\ô]öY]Ÿ\âÀ	‹\‹›€‹ô	»Oà	‹ù[ù[YK\ô]öY]Ÿ\ã\\‹›€‹ôLLå…ÀàJN¬àö[WŸŸ]ÿ€€ù[ù 	Ÿ⁄[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ô]öY]”Ÿ⁄[äJN¬à	ô]öY]“XY\ú»H[\ŸJóàã	‹ô\‹€úŸW⁄XY\àœ»◊JN¬à^X›
+›óÿ€€ùZ[ú 	ô]öY]“XY\úÀ	ÃÃ… H	âà›ö\‹ 	ô]öY]“XY\úÀ	”ÿÿ][€éàYZ[ã\ô]öY]Àú	 HOOHò[ŸBà	âàôY◊€X]⁄
+	À‘Ÿ]P€€⁄⁄YNó î—T‘“QJ◊é◊J K⁄IÀ	ô]öY]“XY\úÀ	ô]öY]–€€⁄⁄YJHOOHKà	—YH∞Ôò[õY[[ô»Ÿ\àŸZ]\õZ][ô»\›ôZŸ\ÿ⁄YŸ[ãâ N¬à	ô]öY]”‹[€ú»H…⁄	»Oà¬à	⁄Y€õ‹ôWŸ\úõ‹ú…»OàùYK	Ÿõ€›◊€ÿÿ][€â»Oà	›[Y[›]	»OàKà	⁄XY\â»Oà	–€€⁄⁄YNà—T‘“QI»à	ô]öY]–€€⁄⁄YVÃWKàWN¬à	ô]öY]’\õH	⁄ãÀÃLçÀåååNâ»à	‹ùà	À…Œ¬à	ô]öY]‘YŸHHö[WŸŸ]ÿ€€ù[ù 	ô]öY]’\õà	ÿYZ[ã\ô]öY]Àú‹›X⁄O]\›ŸZ]IÀàò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ô]öY]”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 H	âà\◊‹›ö[ô 	ô]öY]‘YŸJBà	âà›óÿ€€ùZ[ú 	ô]öY]‘YŸK	›\›ŸZ]I H	âà›óÿ€€ùZ[ú 	ô]öY]‘YŸK	‹ô]öY]Àú⁄[ö[I Bà	âà\›óÿ€€ùZ[ú 	ô]öY]‘YŸK	ÿYZ[ã[YYXKú	 H	âà\›óÿ€€ùZ[ú 	ô]öY]‘YŸK	ÿYZ[ãú	 Kà	—YH∞Ô∞Ôô\ú⁄X⁄Ÿ\àZôHZ[ôŸ\ÿ⁄∞Èö›Hò]öYÿ][€à\›ôZ\öYùâ N¬à	ô]öY]‘ô]öY]»Hö[WŸŸ]ÿ€€ù[ù 	ô]öY]’\õà	‹ô]öY]Àú⁄[ö[I»à	ô\ú⁄[€ú÷ÃV…ÿ€€ù[ù⁄Y	◊Bàà	…ôò\‹›[ôœI»à	ô\ú⁄[€ú÷ÃV…›ô\ú⁄[€ó⁄Y	◊Kò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ô]öY]”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 H	âà\◊‹›ö[ô 	ô]öY]‘ô]öY] Bà	âà›óÿ€€ùZ[ú 	ô]öY]‘ô]öY]À	ÿYZ[ã\ô]öY]Àú	 H	âà\›óÿ€€ùZ[ú 	ô]öY]‘ô]öY]À	ÿYZ[ã[YYXKú	 Kà	—YH∞Ôùõ‹úÿ⁄]H\›öX⁄\úôZX⁄ò\àŸ\àô\ùŸZ\›]Yàö]ò]HYYY[ãâ N¬à	ô]öY]–\HH	ô]öY]’\õà	ÿ\KXYZ[ãú	Œ¬à	ô]öY]’⁄Ÿ[êõŸHHö[WŸŸ]ÿ€€ù[ù 	ô]öY]–\Kò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ô]öY]”‹[€ú JN¬à	ô]öY]’⁄Ÿ[àHú€€óŸX€ŸJ
+›ö[ô H	ô]öY]’⁄Ÿ[êõŸKùYKMãî””ó’ì’◊””ó—Tîì‘äV…Ÿ]I◊V…ÿ‹‹ôó›⁄Ÿ[â◊Hœ»ù[¬à^X›
+\◊‹›ö[ô 	ô]öY]’⁄Ÿ[äK	—\à∞ÔûùYÿ[ô»]ŸZ[à⁄]ù[ô‹›⁄Ÿ[ãâ N¬àö[WŸŸ]ÿ€€ù[ù 	ô]öY]–\Hà	œ‹ô\€›\òŸOX€€ù[ù…Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ô]öY]”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 K	—YH\Ÿ[ôH[ö[ÀPTH\›Ÿ\‹\úùâ N¬àõ‹ôXX⁄
+…›\⁄‹…À	Ÿ]öY[òŸIÀ	‹ô[][€ú…◊H\»	ô\€›\òŸJH¬àö[WŸŸ]ÿ€€ù[ù 	ô]öY]–\Hà	œ‹ô\€›\òŸOI»à	ô\€›\òŸHà	…ò€€ù[ù⁄YI»à	ô\ú⁄[€ú÷ÃV…ÿ€€ù[ù⁄Y	◊Kàò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ô]öY]”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ… Kà	’ô\ùò][X⁄HTKTô\‹€›\òŸH∞Ôà∞ÔûùYÿ[ô»\úôZX⁄ò\éà	»à	ô\€›\òŸJN¬àBà	ô]öY]‘‹›H	ô]öY]”‹[€úŒ¬à	ô]öY]‘‹›…⁄	◊V…€Y]Ÿ	◊HH	‘‘’	Œ¬à	ô]öY]‘‹›…⁄	◊V…⁄XY\â◊HèHóóê€€ù[ùU\Nà\Xÿ][€ã⁄ú€€óóñP‘‘ëãU⁄Ÿ[éààà	ô]öY]’⁄Ÿ[é¬à	ô]öY]‘‹›…⁄	◊V…ÿ€€ù[ù	◊HH	ﬁ»òX›[€àéàò‹ôX]Hãù]Héàï[ô\õ]Xùãú€Y»éàù[ô\õ]Xùãú›[[X\ûHéààãòõŸHéààüIŒ¬àö[WŸŸ]ÿ€€ù[ù 	ô]öY]–\Kò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ô]öY]‘‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ… K	—\à∞ÔûùYÿ[ô»€€õùHYHTHô\∞Èô\õãâ N¬àö[WŸŸ]ÿ€€ù[ù 	ô]öY]’\õà	‹ô]öY]À][úÿ]ôYú	Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ô]öY]‘‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ… Kà	—\à∞ÔûùYÿ[ô»€€õùHYHõ‹úÿ⁄]H[ôŸ\‹ZX⁄\ù\àZ[ôÿXô[àô\ùŸ[ô[ãâ N¬àõ‹ôXX⁄
+€ÿä	õ⁄ôX›õ€›àTëP’‘ñW‘—TTêU‘àà	‹XõX…»àTëP’‘ñW‘—TTêU‘àà	ÿYZ[äãú	 H\»	YZ[ëö[JH¬à	ò[YHHò\Ÿ[ò[YJ	YZ[ëö[JN¬àYà
+[óÿ\úò^J	ò[YK…ÿYZ[ãX\‹Ÿ]Àú	À	ÿYZ[ã\ô]öY]Àú	◊KùYJJH¬à€€ù[ùYN¬àBàö[WŸŸ]ÿ€€ù[ù 	ô]öY]’\õà	ò[YKò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ô]öY]”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ… Kà	–YZ[ö\›ò][€ú‹ŸZ]H∞Ôà∞ÔûùYÿ[ô»\úôZX⁄ò\éà	»à	ò[YJN¬àö[WŸŸ]ÿ€€ù[ù 	ô]öY]’\õà	ò[YKò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ô]öY]‘‹›
+JN¬à	›]\»H
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…Œ¬à^X›
+›óÿ€€ùZ[ú 	›]\À	Õ… H›óÿ€€ùZ[ú 	›]\À	ÕI Kà	–YZ[ö\›ò][€ú‹ŸZ]HZﬁô\Y\ùHZ[ô[àÿ⁄ôZXô[ô[à∞ÔûùYÿ[ôŒà	»à	ò[YJN¬àBà	ô]öY]“YH	€\ÀOú]Y\ûJî—SP’\Ÿ\ó⁄Yîì”H€\◊›\Ÿ\ú»“TëHŸ⁄[ó€ò[YHH	‹ù[ù[YK\ô]öY]Ÿ\â»äKOôô]⁄€€[[ä
+N¬à	⁄[ôŸTõ€HH	€\ÀOúô\\ôJïTUH€\◊›\Ÿ\ó‹õ€\»—Uõ€W⁄Ÿ^HH»“TëH\Ÿ\ó⁄YH»äN¬à	⁄[ôŸTõ€KOô^X›]J…ŸY]‹âÀ	ô]öY]“YJN¬àö[WŸŸ]ÿ€€ù[ù 	ô]öY]’\õà	ÿYZ[ãú	Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ô]öY]”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 K	—Z[ôHôY∞Ìúô\ù[ô»⁄\ö›HöX⁄€Ÿõ‹ùâ N¬à	⁄[ôŸTõ€KOô^X›]J…‹ô]öY]Ÿ\âÀ	ô]öY]“YJN¬àö[WŸŸ]ÿ€€ù[ù 	ô]öY]’\õà	ÿYZ[ãú	Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ô]öY]”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ… K	—Z[ôH\òXú›Yù[ô»⁄\ö›HöX⁄€Ÿõ‹ùâ N¬à	YZ[ê\U\õH	⁄ãÀÃLçÀåååNâ»à	‹ùà	Àÿ\KXYZ[ãú	Œ¬à	YZ[ê\S‹[€ú»H…⁄	»Oà…⁄Y€õ‹ôWŸ\úõ‹ú…»OàùYK	Ÿõ€›◊€ÿÿ][€â»Oà	›[Y[›]	»OàWWN¬àö[WŸŸ]ÿ€€ù[ù 	YZ[ê\U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	YZ[ê\S‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÕI Kà	—YHÿ⁄ôZXãPTHÿ\à[ò[ôŸ[Y[]ùYÈô€X⁄â N¬à	YZ[ê\S‹[€ú÷…⁄	◊V…⁄XY\â◊HH	–€€⁄⁄YNà—T‘“QZ\›‹û]\›YZ[âŒ¬à	YZ[ê\PõŸHHö[WŸŸ]ÿ€€ù[ù 	YZ[ê\U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	YZ[ê\S‹[€ú JN¬à	YZ[ê\U⁄Ÿ[àHú€€óŸX€ŸJ
+›ö[ô H	YZ[ê\PõŸKùYKMãî””ó’ì’◊””ó—Tîì‘äV…Ÿ]I◊V…ÿ‹‹ôó›⁄Ÿ[â◊Hœ»ù[¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 H	âà\◊‹›ö[ô 	YZ[ê\U⁄Ÿ[äKà	—YHÿ⁄ôZXãPTH›[HŸZ[ô[à⁄]ù[ô‹‹ÿ⁄]àô\ôZ]â N¬à	\]U\õH	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ãX€€ù[ù]\]Kú	Œ¬àö[WŸŸ]ÿ€€ù[ù 	\]U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… Kà	“[ö[›\]\»ÿ\ô[à⁄ôH[õY[[ô»\úôZX⁄ò\ãâ N¬à	\]S‹[€ú»H	XõX”‹[€úŒ¬à	\]S‹[€ú÷…⁄	◊V…⁄XY\â◊HH	–€€⁄⁄YNà—T‘“QZ\›‹û]\›Y]‹âŒ¬àö[WŸŸ]ÿ€€ù[ù 	\]U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	\]S‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ… Kà	—Z[àôYZ›[€ú⁄€€ù»€€õùH[ö[›\]\»]\Ÿ∞Ôô[ãâ N¬à	\]S‹[€ú÷…⁄	◊V…⁄XY\â◊HH	–€€⁄⁄YNà—T‘“QZ\›‹û]\›YZ[âŒ¬à	\]TYŸHHö[WŸŸ]ÿ€€ù[ù 	\]U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	\]S‹[€ú JN¬à^X›
+\◊‹›ö[ô 	\]TYŸJH	âà›óÿ€€ùZ[ú 	\]TYŸK	“î””ãR[ö[‹ZŸ]	 Kà	—YHõ‹òô\ôZ][ô»Z[ô\»[ö[‹ZŸ]»ôZ[HòX⁄Ÿ[ôâ N¬à	òX⁄›\\õH	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ãXòX⁄›\ú	Œ¬àö[WŸŸ]ÿ€€ù[ù 	òX⁄›\\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… Kà	—YH⁄X⁄\ù[ô‹ÿ[õZ][ô»ÿ\à⁄ôH[õY[[ô»\úôZX⁄ò\ãâ N¬à	òX⁄›\‹[€ú»H	XõX”‹[€úŒ¬à	òX⁄›\‹[€ú÷…⁄	◊V…⁄XY\â◊HH	–€€⁄⁄YNà—T‘“QZ\›‹û]\›Y]‹âŒ¬àö[WŸŸ]ÿ€€ù[ù 	òX⁄›\\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	òX⁄›\‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ… Kà	—Z[àôYZ›[€ú⁄€€ù»€€õùHYHYZ[ö\›ò]]ôH⁄X⁄\ù[ô‹ÿ[õZ][ô»]YúùYô[ãâ N¬à	òX⁄›\‹[€ú÷…⁄	◊V…⁄XY\â◊HH	–€€⁄⁄YNà—T‘“QZ\›‹û]\›YZ[âŒ¬à	òX⁄›\YŸHHö[WŸŸ]ÿ€€ù[ù 	òX⁄›\\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	òX⁄›\‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 H	âà\◊‹›ö[ô 	òX⁄›\YŸJBà	âà›óÿ€€ùZ[ú 	òX⁄›\YŸK	⁄ôYèHòYZ[ãXòX⁄›\úâ Bà	âà›óÿ€€ùZ[ú 	òX⁄›\YŸK	Ÿ^\õô\Àô\úÿ⁄0Ô‹Ÿ[\»öY[	 Bà	âà›óÿ€€ùZ[ú 	òX⁄›\YŸK	›ô\öYûKZ[ú›[òŸKXòX⁄›\ú	 Bà	âà›óÿ€€ùZ[ú 	òX⁄›\YŸK	ÿ⁄X⁄À\ô\›‹ôYZ[ú›[òŸKú	 Bà	âà›óÿ€€ùZ[ú 	òX⁄›\YŸK	‹∞ÔùŸY\àô\úÿ⁄0Ô‹Ÿ[[ô»õÿ⁄⁄YY\ö\ú›[ò\öŸZ]	 Bà	âà›óÿ€€ùZ[ú 	òX⁄›\YŸK	—YHZ›]öY\ù[ô»\ôõ€›]\‹ÿ⁄YpÁ€X⁄Ÿôõ[ôI Kà	—YH⁄X⁄\ù[ô‹ÿ[õZ][ô»\›[HòX⁄Ÿ[ôöX⁄⁄X⁄ò\àŸ\àô\ÿ⁄ôZXùZô[à[Yò[ô»ò[ÿ⁄â N¬à	òX⁄›\‹[€ú÷…⁄	◊V…€Y]Ÿ	◊HH	‘‘’	Œ¬àö[WŸŸ]ÿ€€ù[ù 	òX⁄›\\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	òX⁄›\‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÕI Kà	—YH⁄X⁄\ù[ô‹ÿ[õZ][ô»Zﬁô\Y\ùHZ[ôHÿ⁄ôZXô[ôH[ôúòYŸKâ N¬à	ÿ[›[]‹êYZ[ï\õH	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ãXÿ[›[]‹úÀú	Œ¬à	ÿ[›[]‹ï\õH	⁄ãÀÃLçÀåååNâ»à	‹ùà	Àÿÿ[›[]‹ãú	Œ¬àö[WŸŸ]ÿ€€ù[ù 	ÿ[›[]‹ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—YH0Ìôôô[ùX⁄HôX⁄ô\ò]\ŸÿXôHÿ\à⁄ôHZ›]öY\ù[ô»\úôZX⁄ò\ãâ N¬àö[WŸŸ]ÿ€€ù[ù 	ÿ[›[]‹êYZ[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… Kà	—YHôX⁄ô\ùô\ùÿ[[ô»ÿ\à⁄ôH[õY[[ô»\úôZX⁄ò\ãâ N¬à	ÿ[›[]‹ëY]‹ì‹[€ú»H	XõX”‹[€úŒ¬à	ÿ[›[]‹ëY]‹ì‹[€ú÷…⁄	◊V…⁄XY\â◊HH	–€€⁄⁄YNà—T‘“QZ\›‹û]\›Y]‹âŒ¬àö[WŸŸ]ÿ€€ù[ù 	ÿ[›[]‹êYZ[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ÿ[›[]‹ëY]‹ì‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ… Kà	—YHôX⁄ô\ùô\ùÿ[[ô»ÿ\à∞ÔàôYZ›[€ú⁄€€ù[àùYÈô€X⁄â N¬à	ÿ[›[]‹ì‹[€ú»H	XõX”‹[€úŒ¬à	ÿ[›[]‹ì‹[€ú÷…⁄	◊V…⁄XY\â◊HH	–€€⁄⁄YNà—T‘“QZ\›‹û]\›YZ[âŒ¬à	ÿ[›[]‹ë\⁄õÿ\ôHö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ãY\⁄õÿ\ôú	Ààò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ÿ[›[]‹ì‹[€ú JN¬à	ÿ[›[]‹ëY]‹ë\⁄õÿ\ôHö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ãY\⁄õÿ\ôú	Ààò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ÿ[›[]‹ëY]‹ì‹[€ú JN¬à^X›
+\◊‹›ö[ô 	ÿ[›[]‹ë\⁄õÿ\ô
+H	âà›óÿ€€ùZ[ú 	ÿ[›[]‹ë\⁄õÿ\ô	⁄ôYèHòYZ[ãXÿ[›[]‹úÀúâ Bà	âà\◊‹›ö[ô 	ÿ[›[]‹ëY]‹ë\⁄õÿ\ô
+H	âà\›óÿ€€ùZ[ú 	ÿ[›[]‹ëY]‹ë\⁄õÿ\ô	⁄ôYèHòYZ[ãXÿ[›[]‹úÀúâ Kà	—\àôX⁄ô\òô\ôZX⁄\›[H\⁄õÿ\ôöX⁄õ€[òXö0Èô⁄Y»⁄X⁄ò\ãâ N¬àÀ»ô\öYûHXY€õ‹›X‹»\ôHYZ[ã[€õH[ôô]ô\à›€ô‹òYH‹à›ô\ù‹ö]HHô]Ÿ\à€‹öŸõ›»ãÇà	€‹öŸõ›—ö[HH	õ€›à	À‹ö]ò]K‹›]KŸY]‹öX[]€‹öŸõ›Àú‹[]IŒ¬à	€‹öŸõ›’\›àHô]» 	‹‹[]Nâ»à	€‹öŸõ›—ö[JN¬à	€‹öŸõ›’ô\ú⁄[€àH
+[ù
+H	€‹öŸõ›’\›ãOú]Y\ûJ	‘êQ”PH\Ÿ\ó›ô\ú⁄[€â KOôô]⁄€€[[ä
+N¬à^X›
+	€‹öŸõ›’ô\ú⁄[€àOOH	’\›U€‹öŸõ›»›\ôHöX⁄ôY›[0Èà[ö]X[\⁄Y\ùâ N¬à	€‹öŸõ›’\›ãOô^X 	‘êQ”PH\Ÿ\ó›ô\ú⁄[€àH… N¬à	€‹öŸõ›’\›àHù[¬à	€‹öŸõ›“\⁄H\⁄Ÿö[J	‹⁄LçMâÀ	€‹öŸõ›—ö[JN¬àûH¬à	XY€õ‹ŸPYZ[àHö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ãY\⁄õÿ\ôú	Ààò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ÿ[›[]‹ì‹[€ú JN¬à	XY€õ‹ŸQY]‹àHö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ãY\⁄õÿ\ôú	Ààò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ÿ[›[]‹ëY]‹ì‹[€ú JN¬à^X›
+\◊‹›ö[ô 	XY€õ‹ŸPYZ[äH	âà›óÿ€€ùZ[ú 	XY€õ‹ŸPYZ[ã	’€‹öŸõ›ÀQXY€õ‹ŸH
+YZ[ö\›ò][€äI Bà	âà›óÿ€€ùZ[ú 	XY€õ‹ŸPYZ[ã	œ€ŸOúÿ⁄[XK]ô\ú⁄[€èÿ€ŸOâ Bà	âà›óÿ€€ùZ[ú 	XY€õ‹ŸPYZ[ã	–€‹ôH\ùÿ\ù]è‹›õ€ôœà	 Bà	âà›óÿ€€ùZ[ú 	XY€õ‹ŸPYZ[ã	—][òò[ö‹ÿ⁄[XNè‹›õ€ôœà… Bà	âà›óÿ€€ùZ[ú 	XY€õ‹ŸPYZ[ã	—\ûôZ]öX⁄ô\ô∞Ôÿò\â Bà	âà\›óÿ€€ùZ[ú 	XY€õ‹ŸPYZ[ã	€‹öŸõ›—ö[JBà	âà\◊‹›ö[ô 	XY€õ‹ŸQY]‹äH	âà\›óÿ€€ùZ[ú 	XY€õ‹ŸQY]‹ã	’€‹öŸõ›ÀQXY€õ‹ŸH
+YZ[ö\›ò][€äI Bà	âà›óÿ€€ùZ[ú 	XY€õ‹ŸQY]‹ã	—\ûôZ]öX⁄ô\ô∞Ôÿò\â Bà	âà\⁄Ÿö[J	‹⁄LçMâÀ	€‹öŸõ›—ö[JHOOH	€‹öŸõ›“\⁄à	’€‹öŸõ›ÀQXY€õ‹ŸHŸôô[òò\ùòYKôX⁄HŸ\à0Èô\ùZ[ôHô]Y\ôH][òò[öÀâ N¬àHö[ò[H¬à	€‹öŸõ›’\›àHô]» 	‹‹[]Nâ»à	€‹öŸõ›—ö[JN¬à	€‹öŸõ›’\›ãOô^X 	‘êQ”PH\Ÿ\ó›ô\ú⁄[€àH	»à	€‹öŸõ›’ô\ú⁄[€äN¬à	€‹öŸõ›’\›àHù[¬àBÇà	YYXPYZ[îYŸHHö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ã[YYXKú	Ààò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ÿ[›[]‹ì‹[€ú JN¬à	YYXQY]‹îYŸHHö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ã[YYXKú	Ààò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ÿ[›[]‹ëY]‹ì‹[€ú JN¬à^X›
+\◊‹›ö[ô 	YYXPYZ[îYŸJH	âà›óÿ€€ùZ[ú 	YYXPYZ[îYŸK	–ö[ô\ùŸZ\ŸH]\»[^[àù[‹ôô[â Bà	âà\◊‹›ö[ô 	YYXQY]‹îYŸJH	âà\›óÿ€€ùZ[ú 	YYXQY]‹îYŸK	–ö[ô\ùŸZ\ŸH]\»[^[àù[‹ôô[â Kà	—\à[ùŸZ\»ù[HYÿXﬁKSYYY[òXô€ZX⁄\›öX⁄õ€[òXö0Èô⁄Y»⁄X⁄ò\ãâ N¬à	ÿ[›[]‹êYZ[àHö[WŸŸ]ÿ€€ù[ù 	ÿ[›[]‹êYZ[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ÿ[›[]‹ì‹[€ú JN¬à^X›
+\◊‹›ö[ô 	ÿ[›[]‹êYZ[äH	âà›óÿ€€ùZ[ú 	ÿ[›[]‹êYZ[ã	⁄ôYèHòYZ[ãXÿ[›[]‹úÀúâ Bà	âàôY◊€X]⁄
+	À€ò[YOHúô]ö\⁄[€ààò[YOHäÿKYåNW^ÕçJHã…À	ÿ[›[]‹êYZ[ã	ÿ[›[]‹îô]ö\⁄[€äHOOHKà	—YHôX⁄ô\ùô\ùÿ[[ô»\›[HòX⁄Ÿ[ôöX⁄⁄X⁄ò\ãâ N¬à	ÿ[›[]‹ëYö[ö][€àH¬à	⁄⁄[ô	»Oà	ÿÿ[›[]‹âÀ	‹›]\…»Oà	ŸòYù	À	⁄Y	»Oà	ÿ\ôXIÀ	›]I»Oà	—õ0È⁄IÀà	⁄[ú]…»Oà¬à…⁄Ÿ^I»Oà	›⁄Y	À	€Xô[	»Oà	–úôZ]IÀ	›[ö]	»Oà	€IÀ	›\I»Oà	€ù[Xô\âÀ	‹ô\]Z\ôY	»OàùYWKà…⁄Ÿ^I»Oà	⁄ZY⁄	À	€Xô[	»Oà	“0ÌöIÀ	›[ö]	»Oà	€IÀ	›\I»Oà	€ù[Xô\âÀ	‹ô\]Z\ôY	»OàùYWKàKà	Ÿõ‹õ][I»Oà	›⁄Y
+àZY⁄	À	›[ö]	»Oà	€LâÀ	⁄[ù…»Oà◊KàN¬à	ÿ[›[]‹î‹›H	ÿ[›[]‹ì‹[€úŒ¬à	ÿ[›[]‹î‹›…⁄	◊V…€Y]Ÿ	◊HH	‘‘’	Œ¬à	ÿ[›[]‹î‹›…⁄	◊V…⁄XY\â◊HèHóóê€€ù[ùU\Nà\Xÿ][€ãﬁ]››ÀYõ‹õK]\õ[ò€ŸYé¬à	ÿ[›[]‹ë]HH…ÿ‹‹ôâ»Oà	YZ[ê\U⁄Ÿ[ã	‹ô]ö\⁄[€â»Oà	ÿ[›[]‹îô]ö\⁄[€ñÃWKà	€‹öY⁄[ò[⁄Y	»Oà	…À	ŸYö[ö][€â»Oàú€€óŸ[ò€ŸJ	ÿ[›[]‹ëYö[ö][€ãî””ó’ì’◊””ó—Tîì‘äKà	Ÿ^[\I»Oà	ﬁ»ù⁄YéåãçKöZY⁄éçIÀ	ÿX›[€â»Oà	‹ô]öY]…◊N¬à	ÿ[›[]‹î‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ	ÿ[›[]‹ë]JN¬à	ÿ[›[]Yô]öY]»Hö[WŸŸ]ÿ€€ù[ù 	ÿ[›[]‹êYZ[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ÿ[›[]‹î‹›
+JN¬à	ÿ[›[]‹ê€€ôöY‘]H	õ€›àTëP’‘ñW‘—TTêU‘àà	ÿ€€ù[ùY]I»àTëP’‘ñW‘—TTêU‘àà	‹⁄]KX€€ôöY…¬ààTëP’‘ñW‘—TTêU‘àà	ÿÿ[›[]‹úÀöú€€âŒ¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 H	âà\◊‹›ö[ô 	ÿ[›[]Yô]öY] Bà	âà›óÿ€€ùZ[ú 	ÿ[›[]Yô]öY]À	—\ôŸXõö\Œà›]]åLLè€›]]â Bà	âàYö[WŸ^\› 	ÿ[›[]‹ê€€ôöY‘]
+Kà	—YHôX⁄ô\ãUõ‹úÿ⁄]H\›ò[ÿ⁄Ÿ\à]][àŸ\‹ZX⁄\ùâ N¬à	ÿ[›[]‹î‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	ÿ[›[]‹ë]K…ÿX›[€â»Oà	‹ÿ]ôIÀ	ÿ‹‹ôâ»Oà	⁄[ùò[Y	◊JJN¬àö[WŸŸ]ÿ€€ù[ù 	ÿ[›[]‹êYZ[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ÿ[›[]‹î‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ… H	âàYö[WŸ^\› 	ÿ[›[]‹ê€€ôöY‘]
+Kà	—YHôX⁄ô\ùô\ùÿ[[ô»Zﬁô\Y\ùHZ[àò[ÿ⁄\»‘‘ëãU⁄Ÿ[ãâ N¬à	ÿ[›[]‹î‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	ÿ[›[]‹ë]K…ÿX›[€â»Oà	‹ÿ]ôI◊JJN¬àö[WŸŸ]ÿ€€ù[ù 	ÿ[›[]‹êYZ[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ÿ[›[]‹î‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… H	âà\◊Ÿö[J	ÿ[›[]‹ê€€ôöY‘]
+Kà	—\àôX⁄ô\ô[ù›\ôà›\ôHöX⁄Ÿ\‹ZX⁄\ùâ N¬à	ÿ[›[]‹êYZ[àHö[WŸŸ]ÿ€€ù[ù 	ÿ[›[]‹êYZ[ï\õà	œ⁄YX\ôXIÀò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ÿ[›[]‹ì‹[€ú JN¬à^X›
+\◊‹›ö[ô 	ÿ[›[]‹êYZ[äH	âà›óÿ€€ùZ[ú 	ÿ[›[]‹êYZ[ã	ÿ\ôXI Bà	âàôY◊€X]⁄
+	À€ò[YOHúô]ö\⁄[€ààò[YOHäÿKYåNW^ÕçJHã…À	ÿ[›[]‹êYZ[ã	›\úô[ùÿ[›[]‹îô]ö\⁄[€äHOOHKà	—\àŸ\‹ZX⁄\ùHôX⁄ô\à\›[HòX⁄Ÿ[ôöX⁄]Yôö[ôò\ãâ N¬à	ÿ[›[]‹î‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	ÿ[›[]‹ë]K…ÿX›[€â»Oà	‹ÿ]ôI◊JJN¬àö[WŸŸ]ÿ€€ù[ù 	ÿ[›[]‹êYZ[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ÿ[›[]‹î‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—Z[ôHô\ò[]HôX⁄ô\úô]ö\⁄[€à›\ôHZﬁô\Y\ùâ N¬à	ÿ[›[]‹ëYö[ö][€ñ…‹›]\…◊HH	‹Xõ\⁄Y	Œ¬à	ÿ[›[]‹ë]HH\úò^W‹ô\XŸJ	ÿ[›[]‹ë]K…ÿX›[€â»Oà	‹ÿ]ôIÀ	€‹öY⁄[ò[⁄Y	»Oà	ÿ\ôXIÀà	‹ô]ö\⁄[€â»Oà	›\úô[ùÿ[›[]‹îô]ö\⁄[€ñÃWKà	ŸYö[ö][€â»Oàú€€óŸ[ò€ŸJ	ÿ[›[]‹ëYö[ö][€ãî””ó’ì’◊””ó—Tîì‘äWJN¬à	ÿ[›[]‹î‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ	ÿ[›[]‹ë]JN¬àö[WŸŸ]ÿ€€ù[ù 	ÿ[›[]‹êYZ[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ÿ[›[]‹î‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—Z[àôX⁄ô\à›\ôH⁄ôH]\Ÿ∞Ô⁄€X⁄Hô\›0ÈY›[ô»ô\∞Ìôôô[ùX⁄â N¬à	ÿ[›[]‹î‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ	ÿ[›[]‹ë]H
+»…ÿ€€ôö\õI»Oà	ÃI◊JN¬àö[WŸŸ]ÿ€€ù[ù 	ÿ[›[]‹êYZ[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ÿ[›[]‹î‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… Kà	—\àôX⁄ô\à€€õùHöX⁄]\Ÿ∞Ô⁄€X⁄ô\∞Ìôôô[ùX⁄Ÿ\ô[ãâ N¬à	ÿ[›[]‹êYZ[àHö[WŸŸ]ÿ€€ù[ù 	ÿ[›[]‹êYZ[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ÿ[›[]‹ì‹[€ú JN¬à^X›
+\◊‹›ö[ô 	ÿ[›[]‹êYZ[äBà	âàôY◊€X]⁄
+	À€ò[YOHúô]ö\⁄[€ààò[YOHäÿKYåNW^ÕçJHã…À	ÿ[›[]‹êYZ[ã	Xõ\⁄Yÿ[›[]‹îô]ö\⁄[€äHOOHKà	—YHôX⁄ô\úô]ö\⁄[€àòX⁄\àô\∞Ìôôô[ùX⁄[ô»ôZâ N¬à	ÿ[›[]‹î‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ…ÿ‹‹ôâ»Oà	YZ[ê\U⁄Ÿ[ãà	ÿX›[€â»Oà	ÿ]òZ[Xö[]IÀ	‹ô]ö\⁄[€â»Oà	Xõ\⁄Yÿ[›[]‹îô]ö\⁄[€ñÃWK	Ÿ[òXõY	»Oà	ÃI◊JN¬àö[WŸŸ]ÿ€€ù[ù 	ÿ[›[]‹êYZ[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ÿ[›[]‹î‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—YH0Ìôôô[ùX⁄HôX⁄ô\ò]\ŸÿXôH›\ôH⁄ôHô\›0ÈY›[ô»Z›]öY\ùâ N¬à	ÿ[›[]‹î‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ…ÿ‹‹ôâ»Oà	YZ[ê\U⁄Ÿ[ãà	ÿX›[€â»Oà	ÿ]òZ[Xö[]IÀ	‹ô]ö\⁄[€â»Oà	Xõ\⁄Yÿ[›[]‹îô]ö\⁄[€ñÃWK	Ÿ[òXõY	»Oà	ÃIÀ	ÿ€€ôö\õI»Oà	ÃI◊JN¬àö[WŸŸ]ÿ€€ù[ù 	ÿ[›[]‹êYZ[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ÿ[›[]‹î‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… Kà	—YH0Ìôôô[ùX⁄HôX⁄ô\ò]\ŸÿXôH€€õùHöX⁄Z›]öY\ùŸ\ô[ãâ N¬à	ÿ[›[]‹í[ô^Hö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	À⁄[ô^ú	Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à	ÿ[›[]‹îXõX»Hö[WŸŸ]ÿ€€ù[ù 	ÿ[›[]‹ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	ÿ[›[]‹í[ô^
+H	âà›óÿ€€ùZ[ú 	ÿ[›[]‹í[ô^	⁄ôYèHòÿ[›[]‹ãúâ Bà	âà\◊‹›ö[ô 	ÿ[›[]‹îXõX H	âà›óÿ€€ùZ[ú 	ÿ[›[]‹îXõXÀ	ÿÿ[›[]‹ãú⁄YX\ôXI Kà	—\àô\∞Ìôôô[ùX⁄HôX⁄ô\à\›0Ìôôô[ùX⁄öX⁄]Yôö[ôò\ãâ N¬à	ÿ[›[]S‹[€ú»H	XõX”‹[€úŒ¬à	ÿ[›[]S‹[€ú÷…⁄	◊V…€Y]Ÿ	◊HH	‘‘’	Œ¬à	ÿ[›[]S‹[€ú÷…⁄	◊V…⁄XY\â◊HH	–€€ù[ùU\Nà\Xÿ][€ãﬁ]››ÀYõ‹õK]\õ[ò€ŸY	Œ¬à	ÿ[›[]S‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ…⁄[ú]	»Oà…›⁄Y	»Oà	ÃãçIÀ	⁄ZY⁄	»Oà	Õ	◊WJN¬à	ÿ[›[]YHö[WŸŸ]ÿ€€ù[ù 	ÿ[›[]‹ï\õà	œ⁄YX\ôXIÀò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ÿ[›[]S‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 H	âà\◊‹›ö[ô 	ÿ[›[]Y
+Bà	âà›óÿ€€ùZ[ú 	ÿ[›[]Y	—\ôŸXõö\Œà›]]åLLè€›]]â Kà	—\à0Ìôôô[ùX⁄HôX⁄ô\àYYô\ùZ[àò[ÿ⁄\»\ôŸXõö\Àâ N¬à	ÿ[›[]S‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ…⁄[ú]	»Oà…›⁄Y	»Oà	›[ôÔY…À	⁄ZY⁄	»Oà	Õ	◊WJN¬àö[WŸŸ]ÿ€€ù[ù 	ÿ[›[]‹ï\õà	œ⁄YX\ôXIÀò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ÿ[›[]S‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õåâ Kà	—\à0Ìôôô[ùX⁄HôX⁄ô\àZﬁô\Y\ùH[ôÔYŸHòZ[ãâ N¬à	ÿ[›[]‹êYZ[àHö[WŸŸ]ÿ€€ù[ù 	ÿ[›[]‹êYZ[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ÿ[›[]‹ì‹[€ú JN¬à^X›
+\◊‹›ö[ô 	ÿ[›[]‹êYZ[äBà	âàôY◊€X]⁄
+	À€ò[YOHúô]ö\⁄[€ààò[YOHäÿKYåNW^ÕçJHã…À	ÿ[›[]‹êYZ[ã	XõTô]ö\⁄[€äHOOHKà	—YHôX⁄ô\úô]ö\⁄[€àòX⁄\àZ›]öY\ù[ô»ôZâ N¬à	XõQYö[ö][€àH…⁄⁄[ô	»Oà	›XõIÀ	‹›]\…»Oà	ŸòYù	À	⁄Y	»Oà	›ò[Y\…À	›]I»Oà	’Xô[IÀà	ÿ€€[[ú…»Oà÷…⁄Ÿ^I»Oà	€ò[YIÀ	€Xô[	»Oà	”ò[YIÀ	›\I»Oà	›^	◊WKà	‹õ›‹…»Oà÷…€ò[YI»Oà	œÿ‹ö\ò[\ù
+JO‹ÿ‹ö\â◊WWN¬à	XõQ]HH…ÿ‹‹ôâ»Oà	YZ[ê\U⁄Ÿ[ã	‹ô]ö\⁄[€â»Oà	XõTô]ö\⁄[€ñÃWK	€‹öY⁄[ò[⁄Y	»Oà	…Àà	ÿX›[€â»Oà	‹ô]öY]…À	ŸYö[ö][€â»Oàú€€óŸ[ò€ŸJ	XõQYö[ö][€ãî””ó’ì’◊””ó—Tîì‘äK	Ÿ^[\I»Oà	ﬁﬂI◊N¬à	ÿ[›[]‹î‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ	XõQ]JN¬à	XõTô]öY]»Hö[WŸŸ]ÿ€€ù[ù 	ÿ[›[]‹êYZ[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ÿ[›[]‹î‹›
+JN¬à^X›
+\◊‹›ö[ô 	XõTô]öY] H	âà›óÿ€€ùZ[ú 	XõTô]öY]À	…õ‹ÿ‹ö\	ô›ÿ[\ù
+JIõÀ‹ÿ‹ö\	ô›… Bà	âà\›óÿ€€ùZ[ú 	XõTô]öY]À	œÿ‹ö\ò[\ù
+JO‹ÿ‹ö\â Kà	—YHXô[[ùõ‹úÿ⁄]HX\⁄⁄Y\ùHô[[ö[HöX⁄⁄X⁄\ãâ N¬à	ÿ[›[]‹î‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	XõQ]K…ÿX›[€â»Oà	‹ÿ]ôI◊JJN¬àö[WŸŸ]ÿ€€ù[ù 	ÿ[›[]‹êYZ[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ÿ[›[]‹î‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… Kà	—\àXô[[ô[ù›\ôà€€õùHöX⁄Ÿ\‹ZX⁄\ùŸ\ô[ãâ N¬àö[WŸŸ]ÿ€€ù[ù 	ÿ[›[]‹ï\õà	œ⁄Y]ò[Y\…Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—Z[àXô[[ô[ù›\ôàÿ\à0Ìôôô[ùX⁄\úôZX⁄ò\ãâ N¬à	ÿ[›[]‹êYZ[àHö[WŸŸ]ÿ€€ù[ù 	ÿ[›[]‹êYZ[ï\õà	œ⁄Y]ò[Y\…Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ÿ[›[]‹ì‹[€ú JN¬à^X›
+\◊‹›ö[ô 	ÿ[›[]‹êYZ[äBà	âàôY◊€X]⁄
+	À€ò[YOHúô]ö\⁄[€ààò[YOHäÿKYåNW^ÕçJHã…À	ÿ[›[]‹êYZ[ã	òYùXõTô]ö\⁄[€äHOOHKà	—YHŸ\‹ZX⁄\ùHXô[HôZ[à\àô\ùÿ[[ôÀâ N¬à	XõQYö[ö][€ñ…‹›]\…◊HH	‹Xõ\⁄Y	Œ¬à	ÿ[›[]‹î‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	XõQ]K¬à	ÿX›[€â»Oà	‹ÿ]ôIÀ	€‹öY⁄[ò[⁄Y	»Oà	›ò[Y\…À	‹ô]ö\⁄[€â»Oà	òYùXõTô]ö\⁄[€ñÃWKà	ŸYö[ö][€â»Oàú€€óŸ[ò€ŸJ	XõQYö[ö][€ãî””ó’ì’◊””ó—Tîì‘äK	ÿ€€ôö\õI»Oà	ÃIÀàJJN¬àö[WŸŸ]ÿ€€ù[ù 	ÿ[›[]‹êYZ[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ÿ[›[]‹î‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… Kà	—YHXô[H€€õùHöX⁄]\Ÿ∞Ô⁄€X⁄ô\∞Ìôôô[ùX⁄Ÿ\ô[ãâ N¬à	XõTXõX»Hö[WŸŸ]ÿ€€ù[ù 	ÿ[›[]‹ï\õà	œ⁄Y]ò[Y\…Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	XõTXõX H	âà›óÿ€€ùZ[ú 	XõTXõXÀ	…õ‹ÿ‹ö\	ô›ÿ[\ù
+JIõÀ‹ÿ‹ö\	ô›… Bà	âà\›óÿ€€ùZ[ú 	XõTXõXÀ	œÿ‹ö\ò[\ù
+JO‹ÿ‹ö\â Kà	—YH0Ìôôô[ùX⁄HXô[HôZŸ\à⁄Xù[ôŸ\∞Ôù\»S]\Àâ N¬à	ÿ[›[]‹êYZ[àHö[WŸŸ]ÿ€€ù[ù 	ÿ[›[]‹êYZ[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ÿ[›[]‹ì‹[€ú JN¬à^X›
+\◊‹›ö[ô 	ÿ[›[]‹êYZ[äBà	âàôY◊€X]⁄
+	À€ò[YOHúô]ö\⁄[€ààò[YOHäÿKYåNW^ÕçJHã…À	ÿ[›[]‹êYZ[ã	X›]ôPÿ[›[]‹îô]ö\⁄[€äHOOHKà	—YHZ›Y[HôX⁄ô\úô]ö\⁄[€àôZâ N¬à	[ùò[YXõQYö[ö][€àH	XõQYö[ö][€à
+»…›[ô^X›Y	»Oà	⁄Y€õ‹ôY…◊N¬à	ÿ[›[]‹î‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	XõQ]K¬à	ÿX›[€â»Oà	‹ÿ]ôIÀ	€‹öY⁄[ò[⁄Y	»Oà	›ò[Y\…À	‹ô]ö\⁄[€â»Oà	X›]ôPÿ[›[]‹îô]ö\⁄[€ñÃWKà	ŸYö[ö][€â»Oàú€€óŸ[ò€ŸJ	[ùò[YXõQYö[ö][€ãî””ó’ì’◊””ó—Tîì‘äK	ÿ€€ôö\õI»Oà	ÃIÀàJJN¬àö[WŸŸ]ÿ€€ù[ù 	ÿ[›[]‹êYZ[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ÿ[›[]‹î‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	’[òôZÿ[õùHô[\à[àZ[ô\àôX⁄ô\ôYö[ö][€à›\ô[àZﬁô\Y\ùâ N¬à	XõQYö[ö][€ñ…‹›]\…◊HH	›⁄]ò]€âŒ¬à	ÿ[›[]‹î‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	XõQ]K¬à	ÿX›[€â»Oà	‹ÿ]ôIÀ	€‹öY⁄[ò[⁄Y	»Oà	›ò[Y\…À	‹ô]ö\⁄[€â»Oà	X›]ôPÿ[›[]‹îô]ö\⁄[€ñÃWKà	ŸYö[ö][€â»Oàú€€óŸ[ò€ŸJ	XõQYö[ö][€ãî””ó’ì’◊””ó—Tîì‘äKàJJN¬àö[WŸŸ]ÿ€€ù[ù 	ÿ[›[]‹êYZ[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ÿ[›[]‹î‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… Kà	—YHXô[H€€õùHöX⁄ù\∞Ô⁄ŸŸ^õŸŸ[àŸ\ô[ãâ N¬àö[WŸŸ]ÿ€€ù[ù 	ÿ[›[]‹ï\õà	œ⁄Y]ò[Y\…Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—Z[ôHù\∞Ô⁄ŸŸ^õŸŸ[ôHXô[Hÿ\à0Ìôôô[ùX⁄\úôZX⁄ò\ãâ N¬à	ÿ[›[]‹êYZ[àHö[WŸŸ]ÿ€€ù[ù 	ÿ[›[]‹êYZ[ï\õà	œ⁄Y]ò[Y\…Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ÿ[›[]‹ì‹[€ú JN¬à^X›
+\◊‹›ö[ô 	ÿ[›[]‹êYZ[äBà	âàôY◊€X]⁄
+	À€ò[YOHúô]ö\⁄[€ààò[YOHäÿKYåNW^ÕçJHã…À	ÿ[›[]‹êYZ[ã	⁄]ò]€ïXõTô]ö\⁄[€äHOOHKà	—YHù\∞Ô⁄ŸŸ^õŸŸ[ôHXô[HôZ[à\àô\ùÿ[[ôÀâ N¬à	[]UXõQ]HH…ÿ‹‹ôâ»Oà	YZ[ê\U⁄Ÿ[ã	ÿX›[€â»Oà	Ÿ[]IÀà	‹ô]ö\⁄[€â»Oà	⁄]ò]€ïXõTô]ö\⁄[€ñÃWK	€‹öY⁄[ò[⁄Y	»Oà	›ò[Y\…◊N¬à	ÿ[›[]‹î‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ	[]UXõQ]JN¬àö[WŸŸ]ÿ€€ù[ù 	ÿ[›[]‹êYZ[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ÿ[›[]‹î‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—Z[ôHXô[H›\ôH⁄ôH]\Ÿ∞Ô⁄€X⁄Hô\›0ÈY›[ô»Ÿ[0Ìúÿ⁄â N¬à	ÿ[›[]‹î‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ	[]UXõQ]H
+»…ÿ€€ôö\õI»Oà	ÃI◊JN¬àö[WŸŸ]ÿ€€ù[ù 	ÿ[›[]‹êYZ[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ÿ[›[]‹î‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… Kà	—YHXô[H€€õùHöX⁄ô\›0ÈY›Ÿ[0Ìúÿ⁄Ÿ\ô[ãâ N¬àö[WŸŸ]ÿ€€ù[ù 	ÿ[›[]‹êYZ[ï\õà	œ⁄Y]ò[Y\…Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ÿ[›[]‹ì‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—YHŸ[0Ìúÿ⁄HXô[Hÿ\à[à\àô\ùÿ[[ô»ŸZ]\àõ‹ö[ô[ãâ N¬à	ÿ[›[]‹êYZ[àHö[WŸŸ]ÿ€€ù[ù 	ÿ[›[]‹êYZ[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ÿ[›[]‹ì‹[€ú JN¬à^X›
+\◊‹›ö[ô 	ÿ[›[]‹êYZ[äBà	âàôY◊€X]⁄
+	À€ò[YOHúô]ö\⁄[€ààò[YOHäÿKYåNW^ÕçJHã…À	ÿ[›[]‹êYZ[ã	X›]ôPÿ[›[]‹îô]ö\⁄[€äHOOHKà	—YHôX⁄ô\úô]ö\⁄[€àòX⁄\à0Ìúÿ⁄[ô»ôZâ N¬à	€\ÀOô^X ê‘ëPUHíQ——Tà\›ÿÿ[›[]‹óÿ]Y]ŸòZ[\ôHëQì‘ëHSî—Tï”à€\◊ÿ]Y]Ÿ]ô[ù»Çààï“SàëUÀòX›[€àH	ÿÿ[›[]‹úÀò⁄[ôŸY	»ëQ“Sà—SP’êRT—JPì‘ï	Ÿö^\ôHòZ[\ôI N»SëäN¬àûH¬à	ÿ[›[]‹î‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ…ÿ‹‹ôâ»Oà	YZ[ê\U⁄Ÿ[ãà	ÿX›[€â»Oà	ÿ]òZ[Xö[]IÀ	‹ô]ö\⁄[€â»Oà	X›]ôPÿ[›[]‹îô]ö\⁄[€ñÃWK	Ÿ[òXõY	»Oà	Ã	◊JN¬àö[WŸŸ]ÿ€€ù[ù 	ÿ[›[]‹êYZ[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ÿ[›[]‹î‹›
+JN¬à	]Y]òZ[\ôRXY\àH[\ŸJóàã	‹ô\‹€úŸW⁄XY\àœ»◊JN¬àHö[ò[H¬à	€\ÀOô^X 	—ì‘íQ——Tà\›ÿÿ[›[]‹óÿ]Y]ŸòZ[\ôI N¬àBàö[WŸŸ]ÿ€€ù[ù 	ÿ[›[]‹ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 	]Y]òZ[\ôRXY\ã	‹ÿ]ôYX]Y]YôZ\â Bà	âà›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—Z[à]Y]ôZ\àòX⁄\ôõ€‹ôZX⁄[HXZ›]öY\ô[à›\ôHöX⁄Z[ô]]Y»Ÿ[Y[]â N¬à	\]Q[ùûHH›]X»õä›ö[ô»	€Y Nà\úò^HOà¬à	‹€Y…»Oà	€YÀ	›]I»Oà	‘ZŸ]	»à	€Y»à	œâÀ	Ÿ^Ÿ\ú	»Oà	…Àà	ÿõŸI»Oàà»ô]Y\à^óí[ö[ã	›\I»Oà	‹‹›	À	ÿõŸWŸõ‹õX]	»Oà	‹›ùX›\ôY	ÀàN¬à	\]TX⁄ÿYŸHHú€€óŸ[ò€ŸJ…Ÿõ‹õX]	»Oà	⁄XúöYX€\ÀX€€ù[ù]\]K]åIÀ	Ÿ[ùöY\…»Oà¬à	\]Q[ùûJ	›\›ŸZ]I K	\]Q[ùûJ	‹ZŸ][ô]I K	\]Q[ùûJ	‹‹Y]\ãXô[Y›	 Kà	\]Q[ùûJ	ÿ[K\]Y\ûKXYô\‹ŸI KàWKî””ó’ì’◊””ó—Tîì‘äN¬à	õ›[ô\ûHH	‹ù[ù[YKX€€ù[ù]\]KXõ›[ô\ûIŒ¬à	][\\ùHãKIõ›[ô\ûWóê€€ù[ùQ\‹‹⁄][€éàõ‹õKY]N»ò[YOWò‹‹ôóóóóóâYZ[ê\U⁄Ÿ[óóàÇààãKIõ›[ô\ûWóê€€ù[ùQ\‹‹⁄][€éàõ‹õKY]N»ò[YOWòX›[€óóóóóúô\\ôWóàÇààãKIõ›[ô\ûWóê€€ù[ùQ\‹‹⁄][€éàõ‹õKY]N»ò[YOWúX⁄ÿYŸWé»ö[[ò[YOWúX⁄ÿYŸKöú€€óóóàÇààê€€ù[ùU\Nà\Xÿ][€ã⁄ú€€óóóóâ\]TX⁄ÿYŸWóãKIõ›[ô\ûKKWóàé¬à	\]S‹[€ú÷…⁄	◊V…€Y]Ÿ	◊HH	‘‘’	Œ¬à	\]S‹[€ú÷…⁄	◊V…⁄XY\â◊HèHóóê€€ù[ùU\Nà][\\ùŸõ‹õKY]N»õ›[ô\ûOIõ›[ô\ûHé¬à	\]S‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HH	][\\ù¬à	\]Tô]öY]»Hö[WŸŸ]ÿ€€ù[ù 	\]U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	\]S‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 H	âà\◊‹›ö[ô 	\]Tô]öY] Bà	âà›óÿ€€ùZ[ú 	\]Tô]öY]À	‘ZŸ]	õ‹ZŸ][ô]Iô›… Bà	âà›óÿ€€ùZ[ú 	\]Tô]öY]À	ÿô\ôZ]»ô[Y›8†$»⁄\ô0Ôô\ú‹ù[ôŸ[â Bà	âàôY◊€X]⁄
+	À€ò[YOHôŸ[ô\ò][€ààò[YOHäÿKYåNW^ÃÃüJHã…À	\]Tô]öY]À	\]QŸ[ô\ò][€äHOOHKà	—\»ZŸ]›\ôHöX⁄Ÿ\ÿ⁄0Ôù[ô⁄X⁄\àù\à∞Ôù[ô»[ôŸ^ôZY›â N¬à	€€ù[ùOúô\\ôJà	“Sî—TïSï»€€ù[ù‹ôY\ôX›»
+⁄]W⁄YôY\ôX›⁄YYÿXﬁW€ò[Y\‹XŸKYÿXﬁW‹€›\òŸW⁄Y	¬àà	€€‹]ô]◊‹]€›\òŸK‹ôX]Yÿ]ô\€€][€ó‹›]\ HêSQT»
+ÀÀÀÀÀÀÀÀ I¬à
+KOô^X›]J…‹ù[ù[YK]\›	À›ó‹ô\X]
+	ÿâÀÃäK	›\›]\]IÀ	›\›]\]IÀà	À‘‘QUTãPëSQ’…À	À›\›ŸZ]IÀ	›\›	À€Y]J	÷K[KYöNú◊â K	›[úô\€€ôY	◊JN¬à	€€ù[ùOúô\\ôJà	“Sî—TïSï»€€ù[ù‹ôY\ôX›»
+⁄]W⁄YôY\ôX›⁄YYÿXﬁW€ò[Y\‹XŸKYÿXﬁW‹€›\òŸW⁄Y	¬àà	€€‹]ô]◊‹]€›\òŸK‹ôX]Yÿ]ô\€€][€ó‹›]\ HêSQT»
+ÀÀÀÀÀÀÀÀ I¬à
+KOô^X›]J…‹ù[ù[YK]\›	À›ó‹ô\X]
+	ÿ…ÀÃäK	›\›]\]IÀ	›\›]\]K\]Y\ûIÀà	Àœ‹ŸZ]OX[K\]Y\ûKXYô\‹ŸIÀ	À›\›ŸZ]IÀ	›\›	À€Y]J	÷K[KYöNú◊â K	›[úô\€€ôY	◊JN¬à	\S‹[€ú»H	XõX”‹[€úŒ¬à	\S‹[€ú÷…⁄	◊V…€Y]Ÿ	◊HH	‘‘’	Œ¬à	\S‹[€ú÷…⁄	◊V…⁄XY\â◊HHê€€⁄⁄YNà—T‘“QZ\›‹û]\›YZ[óóê€€ù[ùU\Nà\Xÿ][€ãﬁ]››ÀYõ‹õK]\õ[ò€ŸYé¬à	\Q]HH…ÿ‹‹ôâ»Oà	YZ[ê\U⁄Ÿ[ã	ÿX›[€â»Oà	ÿ\IÀ	ŸŸ[ô\ò][€â»Oà	\]QŸ[ô\ò][€ñÃWKà	‹X⁄ÿYŸI»Oàò\ŸMçŸ[ò€ŸJ	\]TX⁄ÿYŸJK	ÿ€€ôö\õI»Oà	ÃI◊N¬à	\S‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	\Q]K…‹X⁄ÿYŸI»Oàò\ŸMçŸ[ò€ŸJ	ﬁﬂI WJJN¬àö[WŸŸ]ÿ€€ù[ù 	\]U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	\S‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—Z[àô\∞Èô\ù\»ZŸ]€€õùHòX⁄\àõ‹úÿ⁄]H0Ôô\õõ€[Y[àŸ\ô[ãâ N¬à	\S‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ	\Q]JN¬à	\]Tô\›[Hö[WŸŸ]ÿ€€ù[ù 	\]U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	\S‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 H	âà\◊‹›ö[ô 	\]Tô\›[
+Bà	âà›óÿ€€ùZ[ú 	\]Tô\›[	ÃH[ùÔôôH[ôŸ[Y›»»ô[Y›HYô\‹Ÿ[à0Ôô\ú‹ù[ôŸ[â Bà	âà›óÿ€€ùZ[ú 	\]Tô\›[	”]ù\àŸ\‹ZX⁄\ù\à0Áô\õòZYXô\öX⁄	 Bà	âà›óÿ€€ùZ[ú 	\]Tô\›[\⁄
+	‹⁄LçMâÀ	\]TX⁄ÿYŸJJKà	—YH[ö[Ôô\õòZYH]úôZYHŸ\àù⁄\ÿ⁄[ûôZ]X⁄ô[Y›HYô\‹Ÿ[àò[ÿ⁄ôZ[ô[â N¬à	ô\‹ùYŸHHö[WŸŸ]ÿ€€ù[ù 	\]U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	⁄[‹[€ú JN¬à^X›
+\◊‹›ö[ô 	ô\‹ùYŸJH	âà›óÿ€€ùZ[ú 	ô\‹ùYŸK\⁄
+	‹⁄LçMâÀ	\]TX⁄ÿYŸJJBà	âà›óÿ€€ùZ[ú 	ô\‹ùYŸK	–[ôŸ[Y›àZŸ][ô]I Bà	âà›óÿ€€ùZ[ú 	ô\‹ùYŸK	Áô\ú‹ù[ôŸ[éà‹Y]\ãXô[Y›	 Bà	âà›óÿ€€ùZ[ú 	ô\‹ùYŸK	Áô\ú‹ù[ôŸ[éà[K\]Y\ûKXYô\‹ŸI Kà	—\à0Áô\õòZYXô\öX⁄ÿ\àòX⁄Z[ô[H\õô]][à]YúùYàöX⁄õ€›0ÈôY»⁄X⁄ò\ãâ N¬à	[\‹ùYH	€€ù[ùOú]Y\ûJî—SP’YôXﬁX€KõŸWŸõ‹õX]îì”H€€ù[ù›ô\ú⁄[€ú»“TëH€Y»H	‹ZŸ][ô]I»äBàOôô]⁄
+ŒéëëU“–T‘”– N¬à^X›
+\◊ÿ\úò^J	[\‹ùY
+H	âà	[\‹ùY…€YôXﬁX€I◊HOOH	ŸòYù	»	âà	[\‹ùY…ÿõŸWŸõ‹õX]	◊HOOH	‹›ùX›\ôY	Àà	—Z[à[ö[‹ZŸ]›\ôHöX⁄[»›ùZ›\öY\ù\à[ù›\ôà0Ôô\õõ€[Y[ãâ N¬àö[WŸŸ]ÿ€€ù[ù 	\]U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	\S‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—YHô\ôZ]»ô\ùŸ[ô]H∞Ôùô\ú⁄[€à€€õùH\õô]]0Ôô\õõ€[Y[àŸ\ô[ãâ N¬à	\]P€€ôöY—\ôX›‹ûHH	õ€›àTëP’‘ñW‘—TTêU‘àà	‹ö]ò]I»àTëP’‘ñW‘—TTêU‘àà	ÿ€€ôöY…Œ¬àYà
+Z\◊Ÿ\ä	\]P€€ôöY—\ôX›‹ûJJH¬àZŸ\ä	\]P€€ôöY—\ôX›‹ûKÃùYJN¬àBàö[W‹]ÿ€€ù[ù 	\]P€€ôöY—\ôX›‹ûHàTëP’‘ñW‘—TTêU‘àà	ÿ€€ù[ù]\]K\€›\òŸKöú€€âÀú€€óŸ[ò€ŸJ¬à	‹ô\‹⁄]‹ûI»Oà	Ÿ^[\Kÿ€€ù[ù	À	ÿ€€[Z]	»Oà›ó‹ô\X]
+	ÿIÀ
+Kà	‹]	»Oà	ÿ€€ù[ùöú€€âÀ	‹⁄LçMâ»Oà\⁄
+	‹⁄LçMâÀ	\]TX⁄ÿYŸJKàKî””ó’ì’◊””ó—Tîì‘äJN¬à	⁄]XîYŸHHö[WŸŸ]ÿ€€ù[ù 	\]U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	⁄[‹[€ú JN¬à^X›
+\◊‹›ö[ô 	⁄]XîYŸJH	âà›óÿ€€ùZ[ú 	⁄]XîYŸK	—⁄]XãTZŸ]XúùYô[à[ô∞Ôô[â Bà	âà›óÿ€€ùZ[ú 	⁄]XîYŸK	Ÿ^[\Kÿ€€ù[ù	 Kà	—YH€€ôöY›\öY\ùH⁄]XãT]Y[H\›[HòX⁄Ÿ[ôöX⁄⁄X⁄ò\ãâ N¬à	\S‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ¬à	ÿ‹‹ôâ»Oà	YZ[ê\U⁄Ÿ[ã	ÿX›[€â»Oà	‹ô\\ôKY⁄]XâÀ	Ÿ^X›Y‹€›\òŸI»Oà›ó‹ô\X]
+	Ã	Àç
+KàJN¬àö[WŸŸ]ÿ€€ù[ù 	\]U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	\S‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—Z[ôHŸpÈô\ùH⁄]XãT]Y[H›\ôH⁄ôH\õô]]Hô\›0ÈY›[ô»Zﬁô\Y\ùâ N¬à	⁄]P⁄X⁄’\õH	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ã\⁄]KX⁄X⁄Àú	Œ¬àö[WŸŸ]ÿ€€ù[ù 	⁄]P⁄X⁄’\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… Kà	—YHŸXú⁄]KT∞Ôù[ô»ÿ\à⁄ôH[õY[[ô»\úôZX⁄ò\ãâ N¬à	⁄]P⁄X⁄”‹[€ú»H	XõX”‹[€úŒ¬à	⁄]P⁄X⁄”‹[€ú÷…⁄	◊V…⁄XY\â◊HH	–€€⁄⁄YNà—T‘“QZ\›‹û]\›Y]‹âŒ¬àö[WŸŸ]ÿ€€ù[ù 	⁄]P⁄X⁄’\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	⁄]P⁄X⁄”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ… Kà	—Z[àôYZ›[€ú⁄€€ù»€€õùHYHŸXú⁄]KT∞Ôù[ô»]YúùYô[ãâ N¬à	⁄]P⁄X⁄”‹[€ú÷…⁄	◊V…⁄XY\â◊HH	–€€⁄⁄YNà—T‘“QZ\›‹û]\›YZ[âŒ¬à	⁄]P⁄X⁄–õŸHHö[WŸŸ]ÿ€€ù[ù 	⁄]P⁄X⁄’\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	⁄]P⁄X⁄”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	⁄]P⁄X⁄–õŸJH	âà›óÿ€€ùZ[ú 	⁄]P⁄X⁄–õŸK	“ŸZ[ôHŸXú⁄]\»€€ôöY›\öY\ù	 Kà	—YHŸXú⁄]KT∞Ôù[ô»ôZY›YHôZ[ôH€€ôöY›\ò][€àöX⁄[ãâ N¬à	ö]ò]P€€ôöY»H	õ€›àTëP’‘ñW‘—TTêU‘àà	‹ö]ò]I»àTëP’‘ñW‘—TTêU‘àà	ÿ€€ôöY…Œ¬àYà
+Z\◊Ÿ\ä	ö]ò]P€€ôöY JH¬àZŸ\ä	ö]ò]P€€ôöYÀÃùYJN¬àBàö[W‹]ÿ€€ù[ù 	ö]ò]P€€ôöY»àTëP’‘ñW‘—TTêU‘àà	‹⁄]\Àöú€€âÀú€€óŸ[ò€ŸJ¬à	›ô\ú⁄[€â»OàKà	‹⁄]\…»Oà÷¬à	⁄Y	»Oà	Ÿ^[\IÀ	ÿò\ŸW›\õ	»Oà	⁄ŒãÀŸ^[\Kù\›…Àà	ÿÿ[õ€öXÿ[⁄‹›	»Oà	Ÿ^[\Kù\›	À	Ÿ^X›Y›]I»Oà	‘›\ù	Àà	Ÿ]Z[‹YŸ\…»Oà÷…‹]	»Oà	Ÿ]Z[	À	Ÿ^X›Y›]I»Oà	—]Z[	◊WKà	‹‹ùõ€[…»Oà…€ò[YI»Oà	’\›ŸZ]IÀ	ÿúò[ô	»Oà	’\›X\öŸIÀà	€X\öŸ]	»Oà	—IÀ	€ÿÿ[I»Oà	ŸKQIÀ	›[YI»Oà	‘›[ô\ô	◊KàWKàKî””ó’ì’◊””ó—Tîì‘äJN¬à	›]\’\õH	⁄ãÀÃLçÀåååNâ»à	‹ùà	À›[YK\›]\Àú	Œ¬àö[WŸŸ]ÿ€€ù[ù 	›]\’\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—YH[YKT›]\‹ÿ⁄ö]›[H\›⁄ôHúôZYÿXôH\úôZX⁄ò\ãâ N¬à	Y\ï⁄Ÿ[àHö[åö^
+ò[ô€Wÿû]\ ÃäJN¬àö[W‹]ÿ€€ù[ù 	ö]ò]P€€ôöY»àTëP’‘ñW‘—TTêU‘àà	›[YK\›]\Àöú€€âÀú€€óŸ[ò€ŸJ¬à	‹ÿ⁄[XI»OàK	›⁄Ÿ[ú…»Oà…Y\ï⁄Ÿ[óKàKî””ó’ì’◊””ó—Tîì‘äJN¬à	›]\”‹[€ú»H	XõX”‹[€úŒ¬à	›]\”‹[€ú÷…⁄	◊V…⁄XY\â◊HH	–]]‹ö^ò][€éàôX\ô\à	»à›ó‹ô\X]
+	Ã	Àç
+N¬àö[WŸŸ]ÿ€€ù[ù 	›]\’\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	›]\”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—YH[YKT›]\‹ÿ⁄ö]›[HZﬁô\Y\ùZ[àò[ÿ⁄\»⁄Ÿ[ãâ N¬à	›]\”‹[€ú÷…⁄	◊V…⁄XY\â◊HH	–]]‹ö^ò][€éàôX\ô\à	»à	Y\ï⁄Ÿ[é¬à	›]\–õŸHHö[WŸŸ]ÿ€€ù[ù 	›]\’\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	›]\”‹[€ú JN¬à	›]\—]HHú€€óŸX€ŸJ	›]\–õŸKùYKî””ó’ì’◊””ó—Tîì‘äN¬à^X›
 
-    expect(splitPublishedPages() === [], 'Nicht ver√∂ffentlichte Inhalte wurden √∂ffentlich sichtbar.');
-    $contentId = splitCreateDraft('Testseite', 'testseite', 'Kurztext', '<script>alert(1)</script>', $user['user_id']);
-    $content->prepare('UPDATE content_versions SET metadata_json = :metadata WHERE site_id = :site AND content_id = :id')
-        ->execute(['metadata' => '{"legacy":{"unmapped":"preserve"}}', 'site' => $site['site_id'], 'id' => $contentId]);
-    $updatedVersion = splitUpdateDraft(
-        $contentId,
-        1,
-        '√úberarbeitete Testseite',
-        'testseite',
-        'Aktualisierter Kurztext',
-        '<script>alert(1)</script>',
-        $user['user_id']
-    );
-    expect($updatedVersion === 2, 'Eine Bearbeitung wurde nicht als neue Fassung gespeichert.');
-    $metadataQuery = $content->prepare(
-        'SELECT metadata_json FROM content_versions WHERE site_id = :site AND content_id = :id AND version_no = 2'
-    );
-    $metadataQuery->execute(['site' => $site['site_id'], 'id' => $contentId]);
-    expect($metadataQuery->fetchColumn() === '{"legacy":{"unmapped":"preserve"}}',
-        'Eine Bearbeitung hat vorhandene Fassungsmetadaten verworfen.');
-    $staleUpdateRejected = false;
-    try {
-        splitUpdateDraft($contentId, 1, 'Veraltete Fassung', 'testseite', '', '', $user['user_id']);
-    } catch (InvalidArgumentException) {
-        $staleUpdateRejected = true;
-    }
-    expect($staleUpdateRejected, 'Eine Bearbeitung mit veralteter Versionsnummer wurde akzeptiert.');
-    expect(splitPublishedPages() === [], 'Ein Entwurf wurde vor der Ver√∂ffentlichung angezeigt.');
-    [$apiStatus, $apiResponse] = splitContentApiResponse('GET', []);
-    expect($apiStatus === 200 && $apiResponse['data'] === [],
-        'Die Content-API hat einen unver√∂ffentlichten Entwurf ausgegeben.');
-    [$apiStatus, $apiResponse] = splitContentApiResponse('GET', ['slug' => 'testseite']);
-    expect($apiStatus === 404 && $apiResponse['error']['code'] === 'not_found',
-        'Die Content-API hat einen unver√∂ffentlichten Entwurf einzeln ausgegeben.');
-    [$apiStatus, $apiResponse] = splitContentApiResponse('POST', []);
-    expect($apiStatus === 405 && $apiResponse['error']['code'] === 'method_not_allowed',
-        'Die Content-API akzeptiert unerlaubte Methoden.');
-    [$apiStatus, $apiResponse] = splitContentApiResponse('GET', ['slug' => ['testseite']]);
-    expect($apiStatus === 400 && $apiResponse['error']['code'] === 'invalid_slug',
-        'Die Content-API akzeptiert einen ung√ºltigen Slug.');
-    $stalePublishRejected = false;
-    try {
-        splitPublishDraft($contentId, $user['user_id'], 1);
-    } catch (InvalidArgumentException) {
-        $stalePublishRejected = true;
-    }
-    expect($stalePublishRejected && splitPublishedPages() === [],
-        'Eine veraltete Entwurfsfassung konnte ver√∂ffentlicht werden.');
-    splitPublishDraft($contentId, $user['user_id'], 2);
-    $pages = splitPublishedPages();
-    expect(count($pages) === 1 && $pages[0]['slug'] === 'testseite'
-        && $pages[0]['title'] === '√úberarbeitete Testseite',
-        'Die ver√∂ffentlichte Fassung fehlt in der √∂ffentlichen Abfrage.');
-    expect(splitPlainBody($pages[0]['body_json']) === '<script>alert(1)</script>',
-        'Der Textk√∂rper wurde bei der Speicherung ver√§ndert.');
-    [$apiStatus, $apiResponse] = splitContentApiResponse('GET', ['slug' => 'testseite']);
-    expect($apiStatus === 200 && $apiResponse['data']['title'] === '√úberarbeitete Testseite'
-        && $apiResponse['data']['body'] === '<script>alert(1)</script>',
-        'Die Content-API liefert die ver√∂ffentlichte Fassung nicht korrekt.');
-    $html = splitRenderBody($pages[0]['body_json']);
-    expect(str_contains($html, '&lt;script&gt;') && !str_contains($html, '<script>'),
-        'Der Seitentext wird nicht sicher HTML-escaped.');
-    $structuredHtml = splitRenderBody(json_encode(
-        "# Abschnitt\n\n**Fett** und [Beleg](https://example.test/)\n\n![Bild](media:1)\n\n"
-        . '[Medium](media:2) <script>alert(1)</script>',
-        JSON_THROW_ON_ERROR
-    ), 'structured');
-    expect(str_contains($structuredHtml, '<h2 id="abschnitt-1">Abschnitt</h2>')
-        && str_contains($structuredHtml, '<strong>Fett</strong>')
-        && str_contains($structuredHtml, 'Bildverweis noch nicht freigegeben.')
-        && str_contains($structuredHtml, '[Medium](media:2)')
-        && str_contains($structuredHtml, '&lt;script&gt;')
-        && !str_contains($structuredHtml, '<script>'),
-        'Strukturierter Text wurde nicht sicher dargestellt.');
-    expect(splitUpdateDraft(
-        $contentId,
-        3,
-        'Neue Arbeitsfassung',
-        'neue-adresse',
-        '',
-        'Noch unver√∂ffentlicht',
-        $user['user_id']
-    ) === 4, 'Eine ver√∂ffentlichte Fassung konnte nicht als neue Arbeitsfassung bearbeitet werden.');
-    $pages = splitPublishedPages();
-    expect(count($pages) === 1 && $pages[0]['title'] === '√úberarbeitete Testseite',
-        'Eine unver√∂ffentlichte √Ñnderung hat die √∂ffentliche Fassung ersetzt.');
-    splitPublishDraft($contentId, $user['user_id'], 4);
-    $pages = splitPublishedPages();
-    expect(count($pages) === 1 && $pages[0]['title'] === 'Neue Arbeitsfassung'
-        && $pages[0]['slug'] === 'neue-adresse',
-        'Die aktualisierte Arbeitsfassung wurde nicht ver√∂ffentlicht.');
+	›]\—]V…‹⁄]W⁄Y	◊Hœ»ù[
+HOOH	‹ù[ù[YK]\›	»	âà
+	›]\—]V…›[YW⁄Y	◊Hœ»ù[
+HOOH	€õ‹ôX⁄	¬à	âà
+	›]\—]V…›[YW›ô\ú⁄[€â◊Hœ»ù[
+HOOH	ÃKåå	»	âà\›óÿ€€ùZ[ú 	›]\–õŸK	Y\ï⁄Ÿ[äKà	—YHŸ\ÿ⁄0ÔùH[YKT›]\‹ÿ⁄ö]›[HYYô\ùHò[ÿ⁄H][ãâ N¬à[õ[ö 	ö]ò]P€€ôöY»àTëP’‘ñW‘—TTêU‘àà	›[YK\›]\Àöú€€â N¬à	⁄]P⁄X⁄–õŸHHö[WŸŸ]ÿ€€ù[ù 	⁄]P⁄X⁄’\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	⁄]P⁄X⁄”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	⁄]P⁄X⁄–õŸJH	âà›óÿ€€ùZ[ú 	⁄]P⁄X⁄–õŸK	⁄ŒãÀŸ^[\Kù\›… Bà	âà›óÿ€€ùZ[ú 	⁄]P⁄X⁄–õŸK	’ŸXú⁄]Hô]ù∞Ôô[â Kà	—Z[à€€ôöY›\öY\ù\»∞ÔûöY[\›[HòX⁄Ÿ[ôöX⁄⁄X⁄ò\ãâ N¬à	‹ùõ€[’\õH	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ã\⁄]K\‹ùõ€[Àú	Œ¬àö[WŸŸ]ÿ€€ù[ù 	‹ùõ€[’\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… Kà	—\»ŸXú⁄]KT‹ùõ€[»ÿ\à⁄ôH[õY[[ô»\úôZX⁄ò\ãâ N¬à	‹ùõ€[”‹[€ú»H	XõX”‹[€úŒ¬à	‹ùõ€[”‹[€ú÷…⁄	◊V…⁄XY\â◊HH	–€€⁄⁄YNà—T‘“QZ\›‹û]\›Y]‹âŒ¬àö[WŸŸ]ÿ€€ù[ù 	‹ùõ€[’\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹ùõ€[”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ… Kà	—Z[àôYZ›[€ú⁄€€ù»€€õùH\»ŸXú⁄]KT‹ùõ€[»\Ÿ[ãâ N¬à	‹ùõ€[”‹[€ú÷…⁄	◊V…⁄XY\â◊HH	–€€⁄⁄YNà—T‘“QZ\›‹û]\›YZ[âŒ¬à	‹ùõ€[»Hö[WŸŸ]ÿ€€ù[ù 	‹ùõ€[’\õà	œ‹OU\›X\öŸIõX\öŸ]QIÀàò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹ùõ€[”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	‹ùõ€[ H	âà›óÿ€€ùZ[ú 	‹ùõ€[À	’\›ŸZ]I Bà	âà›óÿ€€ùZ[ú 	‹ùõ€[À	⁄ŒãÀŸ^[\Kù\›ÿYZ[ãú	 Bà	âà›óÿ€€ùZ[ú 	‹ùõ€[À	ÃHõ€àHôYôô\õâ Kà	—\»ŸXú⁄]KT‹ùõ€[»ôZY›Ÿ\àö[\ù€€ôöY›\öY\ùH⁄]\»ò[ÿ⁄â N¬à	‹ùõ€[»Hö[WŸŸ]ÿ€€ù[ù 	‹ùõ€[’\õà	œ‹O[öX⁄]õ‹ö[ô[âÀàò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹ùõ€[”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	‹ùõ€[ H	âà›óÿ€€ùZ[ú 	‹ùõ€[À	Ãõ€àHôYôô\õâ Bà	âà\›óÿ€€ùZ[ú 	‹ùõ€[À	⁄ŒãÀŸ^[\Kù\›ÿYZ[ãú	 Kà	—YH›X⁄H[HŸXú⁄]KT‹ùõ€[»ö[\ùöX⁄â N¬à	⁄]P⁄X⁄”‹[€ú÷…⁄	◊V…€Y]Ÿ	◊HH	‘‘’	Œ¬à	⁄]P⁄X⁄”‹[€ú÷…⁄	◊V…⁄XY\â◊HèHóóê€€ù[ùU\Nà\Xÿ][€ãﬁ]››ÀYõ‹õK]\õ[ò€ŸYé¬à	⁄]P⁄X⁄”‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ…ÿ‹‹ôâ»Oà	⁄[ùò[Y	À	‹⁄]I»Oà	Ÿ^[\I◊JN¬àö[WŸŸ]ÿ€€ù[ù 	⁄]P⁄X⁄’\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	⁄]P⁄X⁄”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ… Kà	—YHŸXú⁄]KT∞Ôù[ô»Zﬁô\Y\ùHZ[à[ôÔYŸ\»‘‘ëãU⁄Ÿ[ãâ N¬à	⁄]P⁄X⁄”‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ…ÿ‹‹ôâ»Oà	YZ[ê\U⁄Ÿ[ã	‹⁄]I»Oà	›[ö€õ›€â◊JN¬àö[WŸŸ]ÿ€€ù[ù 	⁄]P⁄X⁄’\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	⁄]P⁄X⁄”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—YHŸXú⁄]KT∞Ôù[ô»Zﬁô\Y\ùHZ[àöX⁄€€ôöY›\öY\ù\»öY[â N¬à	\⁄‘⁄]T]Y\ûHH	€€ù[ùOúô\\ôJ	‘—SP’⁄]W⁄Yîì”H€€ù[ù⁄][\»“TëH€€ù[ù⁄YH… N¬à	\⁄‘⁄]T]Y\ûKOô^X›]J…ô\ú⁄[€ú÷ÃV…ÿ€€ù[ù⁄Y	◊WJN¬à	\⁄‘⁄]HH	\⁄‘⁄]T]Y\ûKOôô]⁄€€[[ä
+N¬à	\⁄‘⁄]T]Y\ûKOò€‹ŸP›\ú€‹ä
+N¬à^X›
+\◊‹›ö[ô 	\⁄‘⁄]JK	—YHŸXú⁄]H∞Ôà[à]YôÿXô[ù\›ôZâ N¬à	Y]‹öX[\⁄“YHö[åö^
+ò[ô€Wÿû]\ MäJN¬à	€€ù[ùOúô\\ôJà	“Sî—TïSï»Y]‹öX[›\⁄‹»
+⁄]W⁄Y\⁄◊⁄Y€€ù[ù⁄YöY[⁄Ÿ^K\⁄◊›\K›]\À‹ôX]Yÿ]
+H	¬àà	’êSQT»
+ÀÀÀÀÀÀ I¬à
+KOô^X›]J…\⁄‘⁄]K	Y]‹öX[\⁄“Y	ô\ú⁄[€ú÷ÃV…ÿ€€ù[ù⁄Y	◊K	›\›YöY[	Àà	ÿ€€\]WŸöY[	À	‹[ô[ô…À€Y]J	÷K[KYöNú◊â WJN¬à	\⁄‹’\õH	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ã]\⁄‹Àú	Œ¬à	\⁄‹”‹[€ú»H…⁄	»Oà…⁄Y€õ‹ôWŸ\úõ‹ú…»OàùYK	Ÿõ€›◊€ÿÿ][€â»Oà	›[Y[›]	»OàWWN¬àö[WŸŸ]ÿ€€ù[ù 	\⁄‹’\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	\⁄‹”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… K	‘ôYZ›[€úÿ]YôÿXô[àÿ\ô[à[õ€û[H\úôZX⁄ò\ãâ N¬à	\⁄‹”‹[€ú÷…⁄	◊V…⁄XY\â◊HH	–€€⁄⁄YNà—T‘“QZ\›‹û]\›Y]‹âŒ¬àö[WŸŸ]ÿ€€ù[ù 	\⁄‹’\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	\⁄‹”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ… Kà	”öX⁄PYZ[ú»€€õù[àYHô\ùò][X⁄H]YôÿXô[õ\›H\Ÿ[ãâ N¬à	\⁄‹”‹[€ú÷…⁄	◊V…⁄XY\â◊HH	–€€⁄⁄YNà—T‘“QZ\›‹û]\›YZ[âŒ¬à	\⁄‹–õŸHHö[WŸŸ]ÿ€€ù[ù 	\⁄‹’\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	\⁄‹”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 H	âà\◊‹›ö[ô 	\⁄‹–õŸJBà	âà›óÿ€€ùZ[ú 	\⁄‹–õŸK	Y]‹öX[\⁄“Y
+H	âà›óÿ€€ùZ[ú 	\⁄‹–õŸK	›\›YöY[	 Kà	—YHŸôô[ôHôYZ›[€úÿ]YôÿXôH›\ôHöX⁄[ôŸ^ôZY›â N¬à	\⁄‹”‹[€ú÷…⁄	◊V…€Y]Ÿ	◊HH	‘‘’	Œ¬à	\⁄‹”‹[€ú÷…⁄	◊V…⁄XY\â◊HèHóóê€€ù[ùU\Nà\Xÿ][€ãﬁ]››ÀYõ‹õK]\õ[ò€ŸYé¬à	\⁄–⁄[ôŸHH…ÿ‹‹ôâ»Oà	⁄[ùò[Y	À	›\⁄◊⁄Y	»Oà	Y]‹öX[\⁄“Y	Ÿ^X›Y	»Oà	‹[ô[ô…À	‹›]\…»Oà	⁄[ó‹õŸ‹ô\‹…◊N¬à	\⁄‹”‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ	\⁄–⁄[ôŸJN¬àö[WŸŸ]ÿ€€ù[ù 	\⁄‹’\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	\⁄‹”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ… K	—Z[ôH]YôÿXô[∞Èô\ù[ô»⁄ôH‘‘ëãTÿ⁄]àÿ\àpÌô€X⁄â N¬à	\⁄–⁄[ôŸV…ÿ‹‹ôâ◊HH	YZ[ê\U⁄Ÿ[é¬à	\⁄‹”‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ	\⁄–⁄[ôŸJN¬àö[WŸŸ]ÿ€€ù[ù 	\⁄‹’\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	\⁄‹”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… K	—YH]YôÿXôH€€õùHöX⁄[àôX\òôZ][ô»Ÿ[õ€[Y[àŸ\ô[ãâ N¬àö[WŸŸ]ÿ€€ù[ù 	\⁄‹’\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	\⁄‹”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 K	—Z[ôHô\ò[]H]YôÿXô[∞Èô\ù[ô»›\ôHZﬁô\Y\ùâ N¬à	\⁄‹”‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	\⁄–⁄[ôŸK…Ÿ^X›Y	»Oà	⁄[ó‹õŸ‹ô\‹…À	‹›]\…»Oà	Ÿ€ôI◊JJN¬àö[WŸŸ]ÿ€€ù[ù 	\⁄‹’\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	\⁄‹”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 K	—Z[ôHôZ[ôH[ôÿXôH›\ôHX[ùY[[»\õYY›X\ö⁄Y\ùâ N¬à	\⁄‹”‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	\⁄–⁄[ôŸK…Ÿ^X›Y	»Oà	⁄[ó‹õŸ‹ô\‹…À	‹›]\…»Oà	‹[ô[ô…◊JJN¬àö[WŸŸ]ÿ€€ù[ù 	\⁄‹’\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	\⁄‹”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… K	—YH]YôÿXôH€€õùHöX⁄⁄YY\àŸpÌôôõô]Ÿ\ô[ãâ N¬à	\⁄—]ô[ù»H	€\ÀOúô\\ôJàî—SP’”’Sï
 
-    $sourceVersionQuery = $content->prepare(
-        'SELECT version_id FROM content_versions WHERE site_id = :site_id '
-        . 'AND content_id = :content_id AND version_no = 2'
-    );
-    $sourceVersionQuery->execute(['site_id' => $site['site_id'], 'content_id' => $contentId]);
-    $sourceVersionId = $sourceVersionQuery->fetchColumn();
-    expect(is_string($sourceVersionId), 'Die historische Testfassung fehlt.');
-    $currentVersionQuery = $content->prepare(
-        'SELECT version_id FROM content_versions WHERE site_id = :site_id '
-        . 'AND content_id = :content_id AND version_no = 5'
-    );
-    $currentVersionQuery->execute(['site_id' => $site['site_id'], 'content_id' => $contentId]);
-    $currentVersionId = $currentVersionQuery->fetchColumn();
-    expect(is_string($currentVersionId), 'Die aktuelle Testfassung fehlt.');
-    $comparison = splitCompareContentVersions($content, $site['site_id'], $contentId, $sourceVersionId, $currentVersionId);
-    expect($comparison['before_version'] === 2 && $comparison['after_version'] === 5
-        && in_array('Titel', array_column($comparison['changes'], 'label'), true)
-        && in_array('Text', array_column($comparison['changes'], 'label'), true),
-        'Der Fassungsvergleich zeigt die Text√§nderungen nicht korrekt an.');
-    expect(splitCompareContentVersions($content, $site['site_id'], $contentId, $sourceVersionId, $sourceVersionId)['changes'] === [],
-        'Identische Fassungen wurden als unterschiedlich gemeldet.');
-    $otherSiteRejected = false;
-    try {
-        splitCompareContentVersions($content, 'other-site', $contentId, $sourceVersionId, $currentVersionId);
-    } catch (InvalidArgumentException) {
-        $otherSiteRejected = true;
-    }
-    expect($otherSiteRejected, 'Der Fassungsvergleich hat standortfremde Daten zug√§nglich gemacht.');
-    $staleRestoreRejected = false;
-    try {
-        splitRestoreVersionAsDraft($contentId, $sourceVersionId, 4, $user['user_id']);
-    } catch (InvalidArgumentException) {
-        $staleRestoreRejected = true;
-    }
-    expect($staleRestoreRejected, 'Eine Wiederherstellung mit veraltetem Stand wurde akzeptiert.');
-    expect(splitRestoreVersionAsDraft($contentId, $sourceVersionId, 5, $user['user_id']) === 6,
-        'Die historische Fassung wurde nicht als neuer Entwurf wiederhergestellt.');
-    $pages = splitPublishedPages();
-    expect(count($pages) === 1 && $pages[0]['title'] === 'Neue Arbeitsfassung',
-        'Die Wiederherstellung hat die ver√∂ffentlichte Fassung sofort ersetzt.');
-    splitPublishDraft($contentId, $user['user_id'], 6);
-    $pages = splitPublishedPages();
-    expect(count($pages) === 1 && $pages[0]['title'] === '√úberarbeitete Testseite'
-        && $pages[0]['slug'] === 'testseite',
-        'Die wiederhergestellte Fassung konnte nicht ver√∂ffentlicht werden.');
+äHîì”H€\◊ÿ]Y]Ÿ]ô[ù»“TëHÿöôX›⁄YH»SëX›[€àH	ŸY]‹öX[ù\⁄Àú›]\◊ÿ⁄[ôŸY	»Çà
+N¬à	\⁄—]ô[ùÀOô^X›]J…Y]‹öX[\⁄“YJN¬à^X›
 
-    $auditQuery = $cms->prepare(
-        'SELECT action, actor_id, details_json FROM cms_audit_events WHERE site_id = :site AND object_id = :id'
-    );
-    $auditQuery->execute(['site' => $site['site_id'], 'id' => $contentId]);
-    $events = $auditQuery->fetchAll();
-    $actions = array_count_values(array_column($events, 'action'));
-    foreach ([
-        'content.create_requested' => 1, 'content.created' => 1,
-        'content.update_requested' => 2, 'content.updated' => 2,
-        'content.restore_requested' => 1, 'content.restored_as_draft' => 1,
-        'content.publish_requested' => 3, 'content.published' => 3,
-    ] as $action => $expectedCount) {
-        expect(($actions[$action] ?? 0) === $expectedCount, 'Redaktionsaktion nicht vollst√§ndig protokolliert: ' . $action);
-    }
-    foreach ($events as $event) {
-        $details = json_decode($event['details_json'], true, 16, JSON_THROW_ON_ERROR);
-        expect($event['actor_id'] === $user['user_id'] && isset($details['version_id'], $details['version_no']),
-            'Redaktionsaudit enth√§lt keinen Akteur oder keine Fassung.');
-    }
-    $cms->exec("CREATE TRIGGER test_audit_failure BEFORE INSERT ON cms_audit_events "
-        . "WHEN NEW.action = 'content.update_requested' BEGIN SELECT RAISE(FAIL, 'audit unavailable'); END");
-    $auditFailureRejected = false;
-    try {
-        splitUpdateDraft($contentId, 7, 'Nicht speichern', 'testseite', '', '', $user['user_id']);
-    } catch (PDOException) {
-        $auditFailureRejected = true;
-    } finally {
-        $cms->exec('DROP TRIGGER test_audit_failure');
-    }
-    $versionCount = $content->prepare('SELECT MAX(version_no) FROM content_versions WHERE site_id = :site AND content_id = :id');
-    $versionCount->execute(['site' => $site['site_id'], 'id' => $contentId]);
-    expect($auditFailureRejected && (int) $versionCount->fetchColumn() === 7,
-        'Eine √Ñnderung wurde trotz fehlgeschlagener Audit-Absicht gespeichert.');
+[ù
+H	\⁄—]ô[ùÀOôô]⁄€€[[ä
+HOOHã	–]YôÿXô[∞Èô\ù[ôŸ[à›\ô[àöX⁄õ›⁄€€Y\ùâ N¬à	\⁄—]ô[ùÀOò€‹ŸP›\ú€‹ä
+N¬à	€‹ö‹⁄‹\õH	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ã]€‹ö‹⁄‹ú	Œ¬à	€‹ö‹⁄‹‹[€ú»H…⁄	»Oà…⁄Y€õ‹ôWŸ\úõ‹ú…»OàùYK	Ÿõ€›◊€ÿÿ][€â»Oà	›[Y[›]	»OàWWN¬àö[WŸŸ]ÿ€€ù[ù 	€‹ö‹⁄‹\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	€‹ö‹⁄‹‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… Kà	—YHŸ\ö‹›]ÿ\à[ò[ôŸ[Y[]ùYÈô€X⁄â N¬à	€‹ö‹⁄‹‹[€ú÷…⁄	◊V…⁄XY\â◊HH	–€€⁄⁄YNà—T‘“QZ\›‹û]\›Y]‹âŒ¬àö[WŸŸ]ÿ€€ù[ù 	€‹ö‹⁄‹\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	€‹ö‹⁄‹‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ… Kà	—YHŸ\ö‹›]ÿ\à⁄ôHYZ[úõ€HùYÈô€X⁄â N¬à	€‹ö‹⁄‹‹[€ú÷…⁄	◊V…⁄XY\â◊HH	–€€⁄⁄YNà—T‘“QZ\›‹û]\›YZ[âŒ¬à	€‹ö‹⁄‹õŸHHö[WŸŸ]ÿ€€ù[ù 	€‹ö‹⁄‹\õà	œ‹OTõÿôIÀò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	€‹ö‹⁄‹‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 Bà	âà\◊‹›ö[ô 	€‹ö‹⁄‹õŸJH	âà›óÿ€€ùZ[ú 	€‹ö‹⁄‹õŸK	‘õÿôH	õ‹ÿ‹ö\	ô›… Bà	âà\›óÿ€€ùZ[ú 	€‹ö‹⁄‹õŸK	–[ô\ô\»[XI Bà	âàôY◊€X]⁄
+	À€ò[YOHú›]W‹ô]ö\⁄[€ààò[YOHäÿKYåNW^ÕçJHã…À	€‹ö‹⁄‹õŸK	€‹ö‹⁄‹ô]ö\⁄[€äHOOHBà	âàôY◊€X]⁄
+	À€ò[YOHòÿ][Ÿ◊‹ô]ö\⁄[€ààò[YOHäÿKYåNW^ÕçJHã…À	€‹ö‹⁄‹õŸK	€‹ö‹⁄‹ÿ][Ÿ‘ô]ö\⁄[€äHOOHKà	’Ÿ\ö‹›]]YôÿXô[à›\ô[àöX⁄⁄X⁄\à[ô\ò⁄›X⁄ò\à[ôŸ^ôZY›â N¬à	€‹ö‹⁄‹]HH¬à	ÿ‹‹ôâ»Oà	YZ[ê\U⁄Ÿ[ã	›\⁄◊⁄Y	»Oà	ÿ]YôÿXôKYZ[ú…À	‹›]\…»Oà	‹ô]öY]…Àà	ÿ€€ù[ù⁄Y	»Oà	ô\ú⁄[€ú÷ÃV…ÿ€€ù[ù⁄Y	◊K	‹›]W‹ô]ö\⁄[€â»Oà	€‹ö‹⁄‹ô]ö\⁄[€ñÃWKà	ÿÿ][Ÿ◊‹ô]ö\⁄[€â»Oà	€‹ö‹⁄‹ÿ][Ÿ‘ô]ö\⁄[€ñÃWKàN¬à	€‹ö‹⁄‹‹[€ú÷…⁄	◊V…€Y]Ÿ	◊HH	‘‘’	Œ¬à	€‹ö‹⁄‹‹[€ú÷…⁄	◊V…⁄XY\â◊HHê€€⁄⁄YNà—T‘“QZ\›‹û]\›Y]‹óóê€€ù[ùU\Nà\Xÿ][€ãﬁ]››ÀYõ‹õK]\õ[ò€ŸYé¬à	€‹ö‹⁄‹‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ	€‹ö‹⁄‹]JN¬àö[WŸŸ]ÿ€€ù[ù 	€‹ö‹⁄‹\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	€‹ö‹⁄‹‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ… K	—Z[àôYZ›[€ú⁄€€ù»€€õùHŸ\ö‹›]][à0Èô\õãâ N¬à	€‹ö‹⁄‹‹[€ú÷…⁄	◊V…⁄XY\â◊HHê€€⁄⁄YNà—T‘“QZ\›‹û]\›YZ[óóê€€ù[ùU\Nà\Xÿ][€ãﬁ]››ÀYõ‹õK]\õ[ò€ŸYé¬à	€‹ö‹⁄‹‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	€‹ö‹⁄‹]K…ÿ‹‹ôâ»Oà	⁄[ùò[Y	◊JJN¬àö[WŸŸ]ÿ€€ù[ù 	€‹ö‹⁄‹\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	€‹ö‹⁄‹‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ… K	—Z[àŸ\ö‹›]\]H⁄ôH‘‘ëãTÿ⁄]àÿ\àpÌô€X⁄â N¬à	€‹ö‹⁄‹‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	€‹ö‹⁄‹]K…ÿ€€ù[ù⁄Y	»Oà›ó‹ô\X]
+	ŸâÀÃäWJJN¬àö[WŸŸ]ÿ€€ù[ù 	€‹ö‹⁄‹\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	€‹ö‹⁄‹‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 K	—Z[à[òôZÿ[õù\àŸ\ö‹›][ö[›\ôHùYŸ[‹ôô]â N¬à	€‹ö‹⁄‹‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ	€‹ö‹⁄‹]JN¬àö[WŸŸ]ÿ€€ù[ù 	€‹ö‹⁄‹\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	€‹ö‹⁄‹‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… K	—YHŸ\ö‹›]]YôÿXôH€€õùHöX⁄Ÿ\‹ZX⁄\ùŸ\ô[ãâ N¬à	€‹ö‹⁄‹]H	õ€›àTëP’‘ñW‘—TTêU‘àà	‹ö]ò]I»àTëP’‘ñW‘—TTêU‘àà	‹›]I¬ààTëP’‘ñW‘—TTêU‘àà	›€‹ö‹⁄‹\›]\Àöú€€âŒ¬à	€‹ö‹⁄‹›]HHú€€óŸX€ŸJ
+›ö[ô Hö[WŸŸ]ÿ€€ù[ù 	€‹ö‹⁄‹]
+KùYKMãî””ó’ì’◊””ó—Tîì‘äN¬à^X›
 
-    $rejectedDuplicate = false;
-    try {
-        splitCreateDraft('Andere Seite', 'testseite', '', '', $user['user_id']);
-    } catch (InvalidArgumentException) {
-        $rejectedDuplicate = true;
-    }
-    expect($rejectedDuplicate, 'Doppelte Seitenadressen wurden akzeptiert.');
+	€‹ö‹⁄‹›]V…‹›]\Ÿ\…◊V…ÿ]YôÿXôKYZ[ú…◊Hœ»ù[
+HOOH	‹ô]öY]…¬à	âà
+	€‹ö‹⁄‹›]V…€[ö‹…◊V…ÿ]YôÿXôKYZ[ú…◊Hœ»ù[
+HOOH	ô\ú⁄[€ú÷ÃV…ÿ€€ù[ù⁄Y	◊Kà	’Ÿ\ö‹›]›]\»Ÿ\à]\Ÿ∞Ô⁄€X⁄H[ö[ﬁù[‹ôù[ô»ôZâ N¬àö[WŸŸ]ÿ€€ù[ù 	€‹ö‹⁄‹\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	€‹ö‹⁄‹‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 K	—Z[àô\ò[]\àŸ\ö‹›]›[ô›\ôHZﬁô\Y\ùâ N¬à	€‹ö‹⁄‹‹[€ú÷…⁄	◊V…€Y]Ÿ	◊HH	——U	Œ¬à[úŸ]
+	€‹ö‹⁄‹‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊JN¬à	€‹ö‹⁄‹õŸHHö[WŸŸ]ÿ€€ù[ù 	€‹ö‹⁄‹\õà	œ‹OTõÿôIÀò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	€‹ö‹⁄‹‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 Bà	âà›óÿ€€ùZ[ú 
+›ö[ô H	€‹ö‹⁄‹õŸK	÷ùYŸ[‹ôô][à[ö[0Ìôôõô[â Bà	âàôY◊€X]⁄
+	À€ò[YOHú›]W‹ô]ö\⁄[€ààò[YOHäÿKYåNW^ÕçJHã…À
+›ö[ô H	€‹ö‹⁄‹õŸK	ô]’€‹ö‹⁄‹ô]ö\⁄[€äHOOHKà	—YHŸ\‹ZX⁄\ùHŸ\ö‹›]ù[‹ôù[ô»›\ôHöX⁄[ôŸ^ôZY›â N¬à	€€ù[ùOúô\\ôJïTUH€€ù[ù⁄][\»—U[]Yÿ]H	ÃåçLKLI»“TëH€€ù[ù⁄YHöYäBàOô^X›]J…⁄Y	»Oà	ô\ú⁄[€ú÷ÃV…ÿ€€ù[ù⁄Y	◊WJN¬à	€‹ö‹⁄‹õŸHHö[WŸŸ]ÿ€€ù[ù 	€‹ö‹⁄‹\õà	œ‹OTõÿôIÀò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	€‹ö‹⁄‹‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+›ö[ô H	€‹ö‹⁄‹õŸK	—\àùYŸ[‹ôô]H[ö[\›öX⁄YZàô\ô∞Ôÿò\ãâ Bà	âà\›óÿ€€ùZ[ú 
+›ö[ô H	€‹ö‹⁄‹õŸK	÷ùYŸ[‹ôô][à[ö[0Ìôôõô[â Kà	—Z[ôHŸ[0Ìúÿ⁄HŸ\ö‹›]ù[‹ôù[ô»›\ôHöX⁄[»ôZ[ô[ôŸ^ôZY›â N¬à	€€ù[ùOúô\\ôJ	’TUH€€ù[ù⁄][\»—U[]Yÿ]HïS“TëH€€ù[ù⁄YHöY	 BàOô^X›]J…⁄Y	»Oà	ô\ú⁄[€ú÷ÃV…ÿ€€ù[ù⁄Y	◊WJN¬à	€‹ö‹⁄‹]V…‹›]W‹ô]ö\⁄[€â◊HH	ô]’€‹ö‹⁄‹ô]ö\⁄[€ñÃWN¬à	€‹ö‹⁄‹‹[€ú÷…⁄	◊V…€Y]Ÿ	◊HH	‘‘’	Œ¬à	€‹ö‹⁄‹‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ	€‹ö‹⁄‹]JN¬à	ÿ][Ÿ‘]H	õ€›àTëP’‘ñW‘—TTêU‘àà	ÿ€€ù[ùY]I»àTëP’‘ñW‘—TTêU‘àà	ÿ€€ôöY…¬ààTëP’‘ñW‘—TTêU‘àà	›€‹ö‹⁄‹]\⁄‹Àöú€€âŒ¬à	ÿ][Ÿ–û]\»Hö[WŸŸ]ÿ€€ù[ù 	ÿ][Ÿ‘]
+N¬àö[W‹]ÿ€€ù[ù 	ÿ][Ÿ‘]	ÿ][Ÿ–û]\»à	»	 N¬àö[WŸŸ]ÿ€€ù[ù 	€‹ö‹⁄‹\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	€‹ö‹⁄‹‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 K	—Z[àŸpÈô\ù\àŸ\ö‹›]ÿ][Ÿ»›\ôHöX⁄\öÿ[õùâ N¬àö[W‹]ÿ€€ù[ù 	ÿ][Ÿ‘]	ÿ][Ÿ–û]\ N¬à	€‹ö‹⁄‹‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	€‹ö‹⁄‹]K¬à	‹›]\…»Oà	Ÿ€ôIÀ	ÿ€€ù[ù⁄Y	»Oà	…ÀàJJN¬àö[WŸŸ]ÿ€€ù[ù 	€‹ö‹⁄‹\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	€‹ö‹⁄‹‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… Kà	—Z[ôHŸ\ö‹›]ù[‹ôù[ô»€€õùHöX⁄[ùô\õùŸ\ô[ãâ N¬à	€‹ö‹⁄‹›]HHú€€óŸX€ŸJ
+›ö[ô Hö[WŸŸ]ÿ€€ù[ù 	€‹ö‹⁄‹]
+KùYKMãî””ó’ì’◊””ó—Tîì‘äN¬à^X›
 
-    splitUpsertContentFieldDefinition($content, $site['site_id'], 'person', 'birth-year', 'number',
-        'Geburtsjahr', true, false, 'required');
-    splitUpsertContentFieldDefinition($content, $site['site_id'], 'person', 'source-url', 'url',
-        'Quellenadresse', false, true, 'recommended');
-    splitUpsertContentFieldDefinition($content, $site['site_id'], 'person', 'verified', 'boolean',
-        'Gepr√ºft', false, false, 'optional');
-    splitUpsertContentFieldDefinition($content, $site['site_id'], 'person', 'event-date', 'date',
-        'Ereignisdatum', false, false, 'optional');
-    splitUpsertContentFieldDefinition($content, $site['site_id'], 'person', 'metadata', 'json',
-        'Metadaten', false, false, 'optional');
-    $sensitivePublicFieldRejected = false;
-    try {
-        splitUpsertContentFieldDefinition($content, $site['site_id'], 'person', 'secret', 'text',
-            'Vertraulicher Wert', true, true, 'optional');
-    } catch (InvalidArgumentException) {
-        $sensitivePublicFieldRejected = true;
-    }
-    expect($sensitivePublicFieldRejected, 'Ein vertrauliches Feld wurde zur Ver√∂ffentlichung freigegeben.');
-    expect(in_array('person', splitContentRoles($content, $site['site_id']), true),
-        'Der neue Inhaltstyp wurde nicht verf√ºgbar gemacht.');
-    $testMediaId = str_repeat('c', 32);
-    $content->prepare(
-        'INSERT INTO media_assets '
-        . '(site_id, media_id, storage_key, media_type, mime_type, rights_status, created_at, metadata_json) '
-        . 'VALUES (:site_id, :media_id, :storage_key, :media_type, :mime_type, :rights_status, :created_at, :metadata_json)'
-    )->execute([
-        'site_id' => $site['site_id'],
-        'media_id' => $testMediaId,
-        'storage_key' => 'runtime-media',
-        'media_type' => 'image',
-        'mime_type' => 'image/png',
-        'rights_status' => 'unverified',
-        'created_at' => gmdate('Y-m-d\TH:i:s\Z'),
-        'metadata_json' => '{}',
-    ]);
-    $rightsRevision = splitRightsRevision(splitRightsRead()['requests'][0]);
-    splitUpdateRightsRequest(1, $rightsRevision, array_replace($rightsInput, [
-        'linked_content_id' => $contentId, 'linked_media_id' => $testMediaId,
-    ]), $user['user_id']);
-    $linkedRights = splitRightsRead()['requests'][0];
-    expect($linkedRights['linked_content_id'] === $contentId && $linkedRights['linked_media_id'] === $testMediaId
-        && $linkedRights['media_id'] === 12 && $linkedRights['article_slug'] === 'testseite',
-        'Eine ausdr√ºckliche Zuordnung verwarf historische Kennungen.');
-    $content->prepare(
-        'INSERT INTO media_files '
-        . '(site_id, file_id, media_id, variant_key, storage_key, mime_type, byte_size, checksum) '
-        . 'VALUES (:site_id, :file_id, :media_id, :variant_key, :storage_key, :mime_type, :byte_size, :checksum)'
-    )->execute([
-        'site_id' => $site['site_id'],
-        'file_id' => str_repeat('d', 64),
-        'media_id' => $testMediaId,
-        'variant_key' => 'original',
-        'storage_key' => 'media/' . $testMediaId . '/original.png',
-        'mime_type' => 'image/png',
-        'byte_size' => 1,
-        'checksum' => str_repeat('e', 64),
-    ]);
-    expect(count(splitAvailableMedia($content, $site['site_id'])) === 1,
-        'Ein aktives Medium mit Datei wurde nicht ausw√§hlbar.');
-    $structuredId = splitCreateDraft(
-        'Strukturierter Datensatz',
-        'strukturierter-datensatz',
-        '',
-        '',
-        $user['user_id'],
-        'person',
-        [],
-        [$testMediaId]
-    );
-    $initialVersionQuery = $content->prepare(
-        'SELECT version_id FROM content_versions WHERE site_id = :site_id AND content_id = :content_id '
-        . 'AND version_no = 1'
-    );
-    $initialVersionQuery->execute(['site_id' => $site['site_id'], 'content_id' => $structuredId]);
-    $initialVersionId = $initialVersionQuery->fetchColumn();
-    expect(count(splitContentMediaUsages($content, $site['site_id'], $initialVersionId)) === 1,
-        'Ein ausgew√§hltes Medium wurde nicht an die Inhaltsfassung gebunden.');
-    $taskCount = $content->prepare(
-        'SELECT COUNT(*) FROM editorial_tasks WHERE site_id = :site_id AND content_id = :content_id '
-        . 'AND status = :status'
-    );
-    $taskCount->execute(['site_id' => $site['site_id'], 'content_id' => $structuredId, 'status' => 'pending']);
-    expect((int) $taskCount->fetchColumn() === 2, 'Fehlende Pflicht-/Empfehlungsfelder erzeugen keine Aufgaben.');
-    $structuredVersion = splitUpdateDraft(
-        $structuredId,
-        1,
-        'Strukturierter Datensatz',
-        'strukturierter-datensatz',
-        '',
-        '',
-        $user['user_id'],
-        [
-            'birth-year' => '1984',
-            'source-url' => 'https://example.test/source',
-            'verified' => '1',
-            'event-date' => '2024-02-29',
-            'metadata' => '{"note":"gepr√ºft"}',
-        ]
-    );
-    expect($structuredVersion === 2, 'Strukturierte Felder konnten nicht als Fassung gespeichert werden.');
-    $structuredVersionQuery = $content->prepare(
-        'SELECT version_id FROM content_versions WHERE site_id = :site_id AND content_id = :content_id '
-        . 'AND version_no = :version_no'
-    );
-    $structuredVersionQuery->execute([
-        'site_id' => $site['site_id'],
-        'content_id' => $structuredId,
-        'version_no' => 2,
-    ]);
-    $structuredVersionId = $structuredVersionQuery->fetchColumn();
-    $structuredValues = splitContentFieldValues($content, $site['site_id'], $structuredVersionId);
-    expect($structuredValues['birth-year'] === 1984 && $structuredValues['verified'] === true
-        && $structuredValues['source-url'] === 'https://example.test/source'
-        && $structuredValues['event-date'] === '2024-02-29'
-        && $structuredValues['metadata'] === ['note' => 'gepr√ºft'],
-        'Strukturierte Werte wurden nicht typisiert gespeichert.');
-    $editorComparison = splitCompareContentVersions(
-        $content, $site['site_id'], $structuredId, $initialVersionId, $structuredVersionId
-    );
-    $adminComparison = splitCompareContentVersions(
-        $content, $site['site_id'], $structuredId, $initialVersionId, $structuredVersionId, true
-    );
-    expect(str_contains(json_encode($editorComparison, JSON_THROW_ON_ERROR), '1984')
-        && !str_contains(json_encode($editorComparison, JSON_THROW_ON_ERROR), 'example.test')
-        && str_contains(json_encode($adminComparison, JSON_THROW_ON_ERROR), 'example.test'),
-        'Der Fassungsvergleich zeigt strukturierte Werte oder vertrauliche Felder falsch an.');
-    $invalidStructuredUpdateRejected = false;
-    try {
-        splitUpdateDraft(
-            $structuredId,
-            2,
-            'Ung√ºltiger Datensatz',
-            'strukturierter-datensatz',
-            '',
-            '',
-            $user['user_id'],
-            ['birth-year' => '1985', 'source-url' => 'javascript:alert(1)']
-        );
-    } catch (InvalidArgumentException) {
-        $invalidStructuredUpdateRejected = true;
-    }
-    expect($invalidStructuredUpdateRejected, 'Eine ung√ºltige strukturierte URL wurde akzeptiert.');
-    $structuredVersion = splitUpdateDraft(
-        $structuredId,
-        2,
-        'Strukturierter Datensatz',
-        'strukturierter-datensatz',
-        '',
-        '',
-        $user['user_id'],
-        ['birth-year' => '1985', 'verified' => '0']
-    );
-    expect($structuredVersion === 3, 'Eine fehlende vertrauliche Eingabe verhinderte die Bearbeitung.');
-    $structuredVersionQuery->execute([
-        'site_id' => $site['site_id'],
-        'content_id' => $structuredId,
-        'version_no' => 3,
-    ]);
-    $structuredFinalVersionId = $structuredVersionQuery->fetchColumn();
-    $structuredValues = splitContentFieldValues($content, $site['site_id'], $structuredFinalVersionId);
-    expect($structuredValues['source-url'] === 'https://example.test/source'
-        && $structuredValues['birth-year'] === 1985 && $structuredValues['verified'] === false,
-        'Eine nicht editierbare vertrauliche Eingabe wurde nicht sicher √ºbernommen.');
-    $taskCount->execute(['site_id' => $site['site_id'], 'content_id' => $structuredId, 'status' => 'pending']);
-    expect((int) $taskCount->fetchColumn() === 0, 'Vollst√§ndige Felder haben offene Redaktionsaufgaben behalten.');
-    $content->prepare("UPDATE content_media_usages SET usage_role = 'cover' "
-        . 'WHERE site_id = ? AND content_id = ? AND version_id = ? AND media_id = ?')
-        ->execute([$site['site_id'], $structuredId, $structuredFinalVersionId, $testMediaId]);
-    publishLatestRuntimeDraft($structuredId, $user['user_id']);
-    $relationId = splitAddContentRelation(
-        $content,
-        $site['site_id'],
-        $structuredId,
-        $contentId,
-        'references',
-        2,
-        'Belegseite'
-    );
-    $relations = splitContentRelations($content, $site['site_id'], $structuredId);
-    expect(count($relations) === 1 && $relations[0]['relation_id'] === $relationId
-        && $relations[0]['target_title'] === '√úberarbeitete Testseite'
-        && $relations[0]['label'] === 'Belegseite',
-        'Die Inhaltsbeziehung wurde nicht vollst√§ndig geladen.');
-    $duplicateRelationRejected = false;
-    try {
-        splitAddContentRelation($content, $site['site_id'], $structuredId, $contentId, 'references', 3, '');
-    } catch (InvalidArgumentException) {
-        $duplicateRelationRejected = true;
-    }
-    expect($duplicateRelationRejected, 'Eine doppelte Inhaltsbeziehung wurde akzeptiert.');
-    // Native imports carry camel-case relationship types. Editing must retain their exact semantics.
-    $content->beginTransaction();
-    try {
-        foreach (['belongsTo', 'relatedTo', 'cites'] as $type) {
-            $id = splitAddContentRelation($content, $site['site_id'], $structuredId, $contentId, $type, 0, '');
-            $lookup = $content->prepare('SELECT relation_type FROM content_relations WHERE site_id = ? AND relation_id = ?');
-            $lookup->execute([$site['site_id'], $id]);
-            expect($lookup->fetchColumn() === $type, 'Native Beziehung wurde ver√§ndert: ' . $type);
-        }
-        $invalidRejected = false;
-        try {
-            splitAddContentRelation($content, $site['site_id'], $structuredId, $contentId, 'unknownType', 0, '');
-        } catch (InvalidArgumentException) {
-            $invalidRejected = true;
-        }
-        expect($invalidRejected, 'Unbekannte CamelCase-Beziehung wurde akzeptiert.');
-    } finally {
-        $content->rollBack();
-    }
-    $evidenceId = splitAddEvidenceLink(
-        $content,
-        $site['site_id'],
-        $structuredId,
-        $contentId,
-        'body-1',
-        'supports',
-        'Seite 7'
-    );
-    $unreviewedEvidence = splitEvidenceLinks($content, $site['site_id'], $structuredId);
-    $publishedPages = splitPublishedPages();
-    $publishedStructuredPage = array_values(array_filter(
-        $publishedPages,
-        static fn(array $page): bool => $page['slug'] === 'strukturierter-datensatz'
-    ))[0] ?? null;
-    expect(count($unreviewedEvidence) === 1 && $unreviewedEvidence[0]['review_status'] === 'unreviewed'
-        && is_array($publishedStructuredPage) && $publishedStructuredPage['public_evidence'] === [],
-        'Ungepr√ºfte Quellenbez√ºge wurden √∂ffentlich sichtbar.');
-    $duplicateEvidenceRejected = false;
-    try {
-        splitAddEvidenceLink($content, $site['site_id'], $structuredId, $contentId, 'body-1', 'supports', 'Seite 7');
-    } catch (InvalidArgumentException) {
-        $duplicateEvidenceRejected = true;
-    }
-    expect($duplicateEvidenceRejected, 'Ein doppelter Quellenbezug wurde akzeptiert.');
-    splitReviewEvidenceLink($content, $site['site_id'], $evidenceId, 'verified', $user['user_id']);
-    $publishedPages = splitPublishedPages();
-    $publishedStructuredPage = array_values(array_filter(
-        $publishedPages,
-        static fn(array $page): bool => $page['slug'] === 'strukturierter-datensatz'
-    ))[0] ?? null;
-    $publicEvidence = is_array($publishedStructuredPage) ? $publishedStructuredPage['public_evidence'] : [];
-    expect(count($publicEvidence) === 1 && $publicEvidence[0]['source_title'] === '√úberarbeitete Testseite'
-        && $publicEvidence[0]['source_slug'] === 'testseite' && $publicEvidence[0]['locator'] === 'Seite 7',
-        'Gepr√ºfte Quellenbez√ºge zu ver√∂ffentlichten Quellen wurden nicht angezeigt.');
-    $targetedPage = splitPublishedPages('strukturierter-datensatz');
-    expect(count($targetedPage) === 1 && $targetedPage[0]['public_evidence'] === $publicEvidence,
-        'Eine gezielte Inhaltsabfrage verlor den Bezug zu einer anderen ver√∂ffentlichten Quelle.');
-    [$apiStatus, $apiResponse] = splitContentApiResponse('GET', ['slug' => 'strukturierter-datensatz']);
-    expect($apiStatus === 200 && count($apiResponse['data']['evidence']) === 1
-        && $apiResponse['data']['evidence'][0]['slug'] === 'testseite',
-        'Die gezielte API-Abfrage verlor einen √∂ffentlichen Quellenbezug.');
-    $content->prepare('UPDATE content_items SET deleted_at = :deleted WHERE site_id = :site AND content_id = :id')
-        ->execute(['deleted' => '2024-01-01T00:00:00Z', 'site' => $site['site_id'], 'id' => $contentId]);
-    expect(splitPublishedPages('strukturierter-datensatz')[0]['public_evidence'] === [],
-        'Eine gel√∂schte Quelle blieb als √∂ffentlicher Quellenbezug sichtbar.');
-    $content->prepare('UPDATE content_items SET deleted_at = NULL WHERE site_id = :site AND content_id = :id')
-        ->execute(['site' => $site['site_id'], 'id' => $contentId]);
-    $incompleteId = splitCreateDraft(
-        'Unvollst√§ndiger Datensatz',
-        'unvollstaendiger-datensatz',
-        '',
-        '',
-        $user['user_id'],
-        'person'
-    );
-    splitPublishDraft($incompleteId, $user['user_id'], 1);
-    $incompletePages = splitPublishedPages('unvollstaendiger-datensatz');
-    expect(count($incompletePages) === 1 && $incompletePages[0]['public_fields'] === [],
-        'Fehlende redaktionelle Angaben haben die Ver√∂ffentlichung verhindert oder offengelegt.');
-    [$firstStatus, $firstPage] = splitContentApiResponse('GET', ['limit' => '1']);
-    [$secondStatus, $secondPage] = splitContentApiResponse('GET', ['limit' => '1', 'offset' => '1']);
-    expect($firstStatus === 200 && $secondStatus === 200
-        && count($firstPage['data']) === 1 && count($secondPage['data']) === 1
-        && $firstPage['data'][0]['id'] !== $secondPage['data'][0]['id']
-        && $firstPage['meta'] === ['limit' => 1, 'offset' => 0, 'has_more' => true],
-        'Die API-Seitennavigation lieferte keine getrennten, begrenzten Ergebnisse.');
-    [$emptyStatus, $emptyPage] = splitContentApiResponse('GET', ['limit' => '1', 'offset' => '1000000']);
-    expect($emptyStatus === 200 && $emptyPage['data'] === [] && $emptyPage['meta']['has_more'] === false,
-        'Eine leere API-Seite wurde nicht korrekt gekennzeichnet.');
-    [$filteredStatus, $filteredPage] = splitContentApiResponse('GET', [
-        'type' => 'person', 'sort' => 'title_asc', 'limit' => '1', 'fields' => 'slug,title',
-    ]);
-    [$filteredNextStatus, $filteredNext] = splitContentApiResponse('GET', [
-        'type' => 'person', 'sort' => 'title_asc', 'limit' => '1', 'offset' => '1', 'fields' => 'slug,title',
-    ]);
-    expect($filteredStatus === 200 && $filteredNextStatus === 200
-        && $filteredPage['data'] === [['title' => 'Strukturierter Datensatz', 'slug' => 'strukturierter-datensatz']]
-        && $filteredNext['data'] === [['title' => 'Unvollst√§ndiger Datensatz', 'slug' => 'unvollstaendiger-datensatz']]
-        && $filteredPage['meta']['has_more'] === true && $filteredNext['meta']['has_more'] === false,
-        'Typfilter, Sortierung, Feldauswahl oder Seitennavigation der API sind fehlerhaft.');
-    [$descendingStatus, $descending] = splitContentApiResponse('GET', [
-        'type' => 'person', 'sort' => 'title_desc', 'fields' => 'title',
-    ]);
-    expect($descendingStatus === 200 && array_column($descending['data'], 'title')
-        === ['Unvollst√§ndiger Datensatz', 'Strukturierter Datensatz'],
-        'Die absteigende API-Sortierung ist fehlerhaft.');
-    $content->beginTransaction();
-    try {
-        $changeDate = $content->prepare('UPDATE content_publications SET published_at = :date WHERE content_id = :id');
-        $changeDate->execute(['date' => '2001-01-01T00:00:00Z', 'id' => $structuredId]);
-        $changeDate->execute(['date' => '2002-01-01T00:00:00Z', 'id' => $incompleteId]);
-        [$ascStatus, $ascDates] = splitContentApiResponse('GET', [
-            'type' => 'person', 'sort' => 'published_asc', 'fields' => 'slug',
-        ]);
-        [$descStatus, $descDates] = splitContentApiResponse('GET', [
-            'type' => 'person', 'sort' => 'published_desc', 'fields' => 'slug',
-        ]);
-        expect($ascStatus === 200 && $descStatus === 200
-            && array_column($ascDates['data'], 'slug') === ['strukturierter-datensatz', 'unvollstaendiger-datensatz']
-            && array_column($descDates['data'], 'slug') === ['unvollstaendiger-datensatz', 'strukturierter-datensatz'],
-            'Die Sortierung nach Ver√∂ffentlichungszeitpunkt ist fehlerhaft.');
-    } finally {
-        $content->rollBack();
-    }
-    [$singleSparseStatus, $singleSparse] = splitContentApiResponse('GET', [
-        'slug' => 'strukturierter-datensatz', 'fields' => 'title,evidence',
-    ]);
-    expect($singleSparseStatus === 200 && array_keys($singleSparse['data']) === ['title', 'evidence']
-        && $singleSparse['data']['evidence'][0]['slug'] === 'testseite',
-        'Die Feldauswahl f√ºr einen einzelnen Inhalt ist fehlerhaft.');
-    [$searchTypeStatus, $searchType] = splitContentApiResponse('GET', [
-        'type' => 'person', 'q' => 'unvollstaendig', 'fields' => 'slug',
-    ]);
-    expect($searchTypeStatus === 200 && $searchType['data'] === [['slug' => 'unvollstaendiger-datensatz']],
-        'Suchbegriff und Typfilter lassen sich nicht kombinieren.');
-    [$draftStatus] = splitContentApiResponse('GET', ['slug' => 'redaktionsentwurf', 'fields' => 'title']);
-    expect($draftStatus === 404, 'Die Feldauswahl machte einen Entwurf √∂ffentlich sichtbar.');
-    foreach ([
-        ['type' => ['person']], ['type' => 'person;DROP'], ['sort' => 'title;DROP'],
-        ['sort' => ['title_asc']], ['sort' => null], ['fields' => ''], ['fields' => ['title']],
-        ['fields' => 'title,title'], ['fields' => 'title,password_hash'],
-        ['slug' => 'testseite', 'type' => 'page'], ['slug' => 'testseite', 'sort' => 'title_asc'],
-    ] as $invalidFilter) {
-        [$status] = splitContentApiResponse('GET', $invalidFilter);
-        expect($status === 400, 'Die API akzeptierte einen ung√ºltigen Filter oder eine ung√ºltige Feldauswahl.');
-    }
-    foreach ([
-        ['limit' => '0'], ['limit' => '101'], ['limit' => ['1']], ['offset' => '-1'],
-        ['offset' => '1000001'], ['limit' => '01'], ['slug' => 'testseite', 'limit' => '1'],
-    ] as $invalidPagination) {
-        [$status] = splitContentApiResponse('GET', $invalidPagination);
-        expect($status === 400, 'Die API akzeptierte ung√ºltige Seitennavigation.');
-    }
-    $publishedStructured = $content->prepare(
-        'SELECT v.version_id FROM content_publications p JOIN content_versions v '
-        . 'ON v.site_id = p.site_id AND v.version_id = p.version_id '
-        . 'WHERE p.site_id = :site_id AND p.content_id = :content_id'
-    );
-    $publishedStructured->execute(['site_id' => $site['site_id'], 'content_id' => $structuredId]);
-    $publishedVersionId = $publishedStructured->fetchColumn();
-    $publishedValues = splitContentFieldValues($content, $site['site_id'], $publishedVersionId);
-    expect($publishedValues['birth-year'] === 1985
-        && $publishedValues['source-url'] === 'https://example.test/source',
-        'Die Ver√∂ffentlichung hat strukturierte Feldwerte nicht √ºbernommen.');
-    expect(count(splitContentMediaUsages($content, $site['site_id'], $publishedVersionId)) === 1,
-        'Eine verkn√ºpfte Mediendatei wurde beim Ver√∂ffentlichen nicht √ºbernommen.');
-    expect(splitContentMediaUsages($content, $site['site_id'], $publishedVersionId)[0]['usage_role'] === 'cover',
-        'Die Titelbildzuordnung wurde beim Ver√∂ffentlichen nicht √ºbernommen.');
-    splitSetMediaRightsStatus($content, $site['site_id'], $testMediaId, 'approved');
-    $publicMedia = splitPublicMediaRecord($content, $site['site_id'], $testMediaId, str_repeat('d', 64));
-    expect(is_array($publicMedia) && $publicMedia['storage_key'] === 'media/' . $testMediaId . '/original.png',
-        'Ein freigegebenes Medium einer aktuell ver√∂ffentlichten Fassung wurde nicht verf√ºgbar.');
-    $publishedMediaPage = splitPublishedPages('strukturierter-datensatz')[0];
-    expect(count($publishedMediaPage['public_media']) === 1
-        && $publishedMediaPage['public_media'][0]['file_id'] === str_repeat('d', 64),
-        'Freigegebene Medien wurden nicht in die √∂ffentliche Seite eingebunden.');
-    $reusablePublicImageQuery = splitPublicMediaUsageQuery($content);
-    expect(splitReadPublicMediaUsages($reusablePublicImageQuery, $site['site_id'], $publishedVersionId)
-        === $publishedMediaPage['public_media'], 'Prepared query changed the approved public image projection.');
-    splitSetMediaRightsStatus($content, $site['site_id'], $testMediaId, 'restricted');
-    expect(splitReadPublicMediaUsages($reusablePublicImageQuery, $site['site_id'], $publishedVersionId) === [],
-        'Reusing a prepared statement exposed revoked media.');
-    expect(splitPublicMediaRecord($content, $site['site_id'], $testMediaId, str_repeat('d', 64)) === null,
-        'Ein eingeschr√§nktes Medium wurde √∂ffentlich verf√ºgbar gemacht.');
-    expect(splitPublishedPages('strukturierter-datensatz')[0]['public_media'] === [],
-        'Ein eingeschr√§nktes Medium wurde in der √∂ffentlichen Seite angezeigt.');
-    splitUpsertContentFieldDefinition($content, $site['site_id'], 'article', 'source-url', 'url',
-        '√ñffentliche Adresse', true, false, 'optional');
-    splitUpsertContentFieldDefinition($content, $site['site_id'], 'article', 'birth-year', 'number',
-        'Anderer Inhaltstyp', true, false, 'optional');
-    $publicFields = splitPublishedPages('strukturierter-datensatz')[0]['public_fields'];
-    expect(count($publicFields) === 1 && $publicFields[0]['field_key'] === 'birth-year'
-        && $publicFields[0]['value'] === 1985,
-        'Nur ausdr√ºcklich √∂ffentliche, nicht vertrauliche Felder d√ºrfen erscheinen.');
-    [$apiStatus, $apiResponse] = splitContentApiResponse('GET', ['slug' => 'strukturierter-datensatz']);
-    expect($apiStatus === 200 && count($apiResponse['data']['fields']) === 1
-        && $apiResponse['data']['fields'][0]['field_key'] === 'birth-year'
-        && !str_contains(json_encode($apiResponse, JSON_THROW_ON_ERROR), 'example.test/source'),
-        'Die Content-API hat vertrauliche oder falsche Felder ausgegeben.');
-    [$sparseStatus, $sparseResponse] = splitContentApiResponse('GET', [
-        'slug' => 'strukturierter-datensatz', 'fields' => 'fields,media',
-    ]);
-    expect($sparseStatus === 200 && $sparseResponse['data']['fields'] === $apiResponse['data']['fields']
-        && $sparseResponse['data']['media'] === []
-        && !str_contains(json_encode($sparseResponse, JSON_THROW_ON_ERROR), 'example.test/source'),
-        'Die Feldauswahl umging die Freigabe vertraulicher Felder oder eingeschr√§nkter Medien.');
-    splitSetMediaRightsStatus($content, $site['site_id'], $testMediaId, 'approved');
-    expect(splitUpdateDraft(
-        $structuredId,
-        4,
-        'Strukturierter Datensatz',
-        'strukturierter-datensatz',
-        '',
-        '',
-        $user['user_id'],
-        null,
-        []
-    ) === 5, 'Eine Medienverwendung konnte nicht aus der neuen Fassung entfernt werden.');
-    $structuredVersionQuery->execute([
-        'site_id' => $site['site_id'], 'content_id' => $structuredId, 'version_no' => 5,
-    ]);
-    $withoutMediaId = $structuredVersionQuery->fetchColumn();
-    $mediaComparison = splitCompareContentVersions(
-        $content, $site['site_id'], $structuredId, $initialVersionId, $withoutMediaId
-    );
-    expect(in_array('Medienverkn√ºpfungen', array_column($mediaComparison['changes'], 'label'), true)
-        && str_contains(json_encode($mediaComparison, JSON_THROW_ON_ERROR), $testMediaId),
-        'Eine entfernte Medienverkn√ºpfung fehlt im Fassungsvergleich.');
-    publishLatestRuntimeDraft($structuredId, $user['user_id']);
-    expect(splitPublicMediaRecord($content, $site['site_id'], $testMediaId, str_repeat('d', 64)) === null,
-        'Ein Medium aus einer abgel√∂sten Ver√∂ffentlichung blieb √∂ffentlich erreichbar.');
-    expect(splitPublishedPages('strukturierter-datensatz')[0]['public_media'] === [],
-        'Ein altes Medium blieb in der neuen ver√∂ffentlichten Fassung sichtbar.');
-    $longBody = str_repeat('a', 25000);
-    $longContentId = splitCreateDraft('Langer Text', 'langer-text', '', $longBody, $user['user_id']);
-    splitPublishDraft($longContentId, $user['user_id'], 1);
-    [$apiStatus, $apiResponse] = splitContentApiResponse('GET', ['slug' => 'langer-text']);
-    expect($apiStatus === 200 && $apiResponse['data']['body'] === $longBody,
-        'Die Content-API hat einen l√§ngeren ver√∂ffentlichten Text abgeschnitten.');
-    expect(str_contains(splitRenderBody(json_encode($longBody, JSON_THROW_ON_ERROR)), $longBody),
-        'Die √∂ffentliche Darstellung hat einen l√§ngeren Text abgeschnitten.');
-    $structuredBodyId = splitCreateDraft('Blockinhalt', 'blockinhalt', '', 'Ausgangstext', $user['user_id']);
-    $content->prepare('UPDATE content_versions SET body_json = :body WHERE site_id = :site AND content_id = :id')
-        ->execute([
-            'body' => '{"blocks":[{"text":"Erhalten"}]}',
-            'site' => $site['site_id'],
-            'id' => $structuredBodyId,
-        ]);
-    $structuredBodyRejected = false;
-    try {
-        splitUpdateDraft($structuredBodyId, 1, 'Blockinhalt', 'blockinhalt', '', 'Verlust', $user['user_id']);
-    } catch (InvalidArgumentException) {
-        $structuredBodyRejected = true;
-    }
-    expect($structuredBodyRejected, 'Ein strukturierter Text konnte verlustbehaftet √ºberschrieben werden.');
-    $deletedId = splitCreateDraft('Gel√∂schter Test', 'geloeschter-test', '', 'Text', $user['user_id']);
-    $content->prepare('UPDATE content_items SET deleted_at = :deleted WHERE site_id = :site AND content_id = :id')
-        ->execute(['deleted' => '2024-01-01T00:00:00Z', 'site' => $site['site_id'], 'id' => $deletedId]);
-    $deletedPublicationRejected = false;
-    try {
-        splitPublishDraft($deletedId, $user['user_id'], 1);
-    } catch (InvalidArgumentException) {
-        $deletedPublicationRejected = true;
-    }
-    expect($deletedPublicationRejected, 'Ein gel√∂schter Inhalt konnte ver√∂ffentlicht werden.');
-    $linkContentId = splitCreateDraft(
-        'Linkpr√ºfung', 'pruefseite', '',
-        '[G√ºltig](index.php?seite=testseite) [Fehlt](index.php?seite=nicht-da) '
-            . '[Extern](https://example.invalid/private-token)',
-        $user['user_id']
-    );
-    $content->prepare('UPDATE content_versions SET body_format = :format WHERE site_id = :site AND content_id = :id')
-        ->execute(['format' => 'structured', 'site' => $site['site_id'], 'id' => $linkContentId]);
-    splitPublishDraft($linkContentId, $user['user_id'], 1);
-    $content->prepare(
-        'INSERT INTO content_redirects (site_id, redirect_id, legacy_namespace, legacy_source_id, old_path, new_path, '
-        . 'source, created_at, target_content_id, resolution_status) VALUES (:site, :id, :namespace, :legacy, '
-        . ':old, :new, :source, :created, NULL, :status)'
-    )->execute([
-        'site' => $site['site_id'], 'id' => str_repeat('8', 32), 'namespace' => 'legacy', 'legacy' => 'audit',
-        'old' => '/test-weiterleitung', 'new' => '/nicht-da', 'source' => 'legacy',
-        'created' => '2024-01-01T00:00:00Z', 'status' => 'resolved',
-    ]);
-    $linkReport = splitAuditPublicLinks();
-    $linkFindings = array_values(array_filter($linkReport['findings'], static fn(array $entry): bool =>
-        $entry['kind'] === 'link' && $entry['slug'] === 'pruefseite'));
-    expect($linkReport['complete'] && $linkReport['ok'] >= 1 && $linkReport['broken'] >= 2
-        && $linkReport['skipped'] >= 1 && count($linkFindings) === 1 && $linkFindings[0]['position'] === 2
-        && !str_contains(json_encode($linkReport, JSON_THROW_ON_ERROR), 'private-token'),
-        'Die lokale Linkpr√ºfung bewertet Links oder Weiterleitungen falsch.');
-    $duplicateId = splitCreateDraft('Doppelter Altinhalt', 'alter-test', '', 'Text', $user['user_id']);
-    $content->prepare('UPDATE content_versions SET slug = :slug WHERE site_id = :site AND content_id = :id')
-        ->execute(['slug' => 'testseite', 'site' => $site['site_id'], 'id' => $duplicateId]);
-    expect(splitUpdateDraft($duplicateId, 1, 'Doppelter Altinhalt', 'testseite', '', 'Ge√§nderter Text', $user['user_id']) === 2,
-        'Ein bereits kollidierender Legacy-Slug verhindert das Speichern eines Entwurfs.');
-    $duplicatePublicationRejected = false;
-    try {
-        publishLatestRuntimeDraft($duplicateId, $user['user_id']);
-    } catch (InvalidArgumentException) {
-        $duplicatePublicationRejected = true;
-    }
-    expect($duplicatePublicationRejected, 'Zwei √∂ffentliche Inhalte konnten dieselbe Adresse erhalten.');
-    $content->prepare('UPDATE content_versions SET slug = :slug WHERE site_id = :site AND content_id = :id AND version_no = 2')
-        ->execute(['slug' => 'ung√ºltige adresse', 'site' => $site['site_id'], 'id' => $duplicateId]);
-    $invalidPublicationRejected = false;
-    try {
-        publishLatestRuntimeDraft($duplicateId, $user['user_id']);
-    } catch (InvalidArgumentException) {
-        $invalidPublicationRejected = true;
-    }
-    expect($invalidPublicationRejected, 'Eine ung√ºltige Legacy-Adresse konnte ver√∂ffentlicht werden.');
-    $deletedRouteId = splitCreateDraft('Alte Adresse', 'geloeschte-adresse', '', 'Alt', $user['user_id']);
-    splitPublishDraft($deletedRouteId, $user['user_id'], 1);
-    $content->prepare('UPDATE content_items SET deleted_at = :deleted WHERE site_id = :site AND content_id = :id')
-        ->execute(['deleted' => '2024-01-01T00:00:00Z', 'site' => $site['site_id'], 'id' => $deletedRouteId]);
-    $replacementId = splitCreateDraft('Neuer Inhalt', 'ersatz-adresse', '', 'Neu', $user['user_id']);
-    $content->prepare('UPDATE content_versions SET slug = :slug WHERE site_id = :site AND content_id = :id')
-        ->execute(['slug' => 'geloeschte-adresse', 'site' => $site['site_id'], 'id' => $replacementId]);
-    splitPublishDraft($replacementId, $user['user_id'], 1);
-    $replacement = splitPublishedPages('geloeschte-adresse');
-    expect(count($replacement) === 1 && $replacement[0]['content_id'] === $replacementId,
-        'Ein gel√∂schter Inhalt blockierte eine bereits bestehende kollidierende Legacy-Adresse.');
-    $itemInsert = $content->prepare(
-        'INSERT INTO content_items (site_id, content_id, legacy_namespace, legacy_source_id, created_at) '
-        . 'VALUES (:site, :id, :namespace, :legacy, :created)'
-    );
-    $versionInsert = $content->prepare(
-        'INSERT INTO content_versions (site_id, version_id, content_id, version_no, role_key, template_key, title, '
-        . 'slug, language, body_format, body_json, metadata_json, lifecycle, schema_version, created_at) '
-        . 'VALUES (:site, :version, :id, 1, :role, :template, :title, :slug, :language, :format, :body, '
-        . ':metadata, :lifecycle, 1, :created)'
-    );
-    for ($i = 0; $i < 110; $i++) {
-        $id = sprintf('%032x', $i + 100000);
-        $itemInsert->execute([
-            'site' => $site['site_id'], 'id' => $id, 'namespace' => 'classic',
-            'legacy' => 'search-' . $i, 'created' => '2024-01-01T00:00:00Z',
-        ]);
-        $versionInsert->execute([
-            'site' => $site['site_id'], 'version' => sprintf('%032x', $i + 200000), 'id' => $id,
-            'role' => 'page', 'template' => 'default', 'title' => $i === 0 ? 'Archiv %_ Beispiel' : 'Archiv ' . $i,
-            'slug' => 'listing-' . $i, 'language' => 'de', 'format' => 'plain', 'body' => '""',
-            'metadata' => '{}', 'lifecycle' => 'draft', 'created' => '2024-01-01T00:00:00Z',
-        ]);
-    }
-    $firstPage = splitListContent($content, $site['site_id'], 'Archiv', 1);
-    $thirdPage = splitListContent($content, $site['site_id'], 'Archiv', 3);
-    expect($firstPage['total'] === 110 && count($firstPage['items']) === 50 && $firstPage['pages'] === 3
-        && count($thirdPage['items']) === 10,
-        'Die Inhaltsliste zeigt nicht alle Treffer seitenweise an.');
-    expect(splitListContent($content, $site['site_id'], '%_', 1)['total'] === 1,
-        'Suchzeichen wurden als Platzhalter statt als Text behandelt.');
-    expect(splitListContent($content, $site['site_id'], 'search-109', 1)['total'] === 1
-        && splitListContent($content, 'other-site', 'Archiv', 1)['total'] === 0,
-        'Legacy-ID-Suche oder Standorttrennung der Inhaltsliste ist fehlerhaft.');
-    $content->prepare(
-        'INSERT INTO content_working_drafts (site_id, draft_id, legacy_namespace, legacy_source_id, '
-        . 'content_id, base_version_id, snapshot_json, updated_at, resolution_status) '
-        . 'VALUES (:site, :draft, :namespace, :legacy, :content, :base, :snapshot, :updated, :status)'
-    )->execute([
-        'site' => $site['site_id'], 'draft' => str_repeat('f', 32), 'namespace' => 'classic', 'legacy' => '42',
-        'content' => $contentId, 'base' => $sourceVersionId,
-        'snapshot' => json_encode(['body' => '<script>legacy</script>'], JSON_THROW_ON_ERROR),
-        'updated' => '2024-01-01T00:00:00Z', 'status' => 'pending-review',
-    ]);
-    $recoverySnapshot = [
-        'title' => 'Wiederhergestellter Titel', 'slug' => 'listing-0', 'excerpt' => 'Alt-Kurztext',
-        'body' => "# Alter Entwurf\n\n**Text**", 'type' => 'page', 'status' => 'published',
-        'body_format' => 'structured', 'relations' => [], 'classic_topics' => ['primary' => 'topic-4'],
-    ];
-    $content->prepare(
-        'INSERT INTO content_working_drafts (site_id, draft_id, legacy_namespace, legacy_source_id, '
-        . 'content_id, base_version_id, snapshot_json, updated_at, resolution_status) '
-        . 'VALUES (:site, :draft, :namespace, :legacy, :content, :base, :snapshot, :updated, :status)'
-    )->execute([
-        'site' => $site['site_id'], 'draft' => str_repeat('e', 32), 'namespace' => 'classic', 'legacy' => '43',
-        'content' => sprintf('%032x', 100000), 'base' => sprintf('%032x', 200000),
-        'snapshot' => json_encode($recoverySnapshot, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
-        'updated' => '2024-01-02T00:00:00Z', 'status' => 'pending-review',
-    ]);
-    splitSetUserAccess($editorId, 'editor', true, $user['user_id']);
-    $themes = splitThemeCatalog();
-    expect(isset($themes['nordlicht'], $themes['klar']) && splitThemeSelection() === null,
-        'Core-Theme-Pakete oder Standardauswahl sind ung√ºltig.');
-    $releaseRange = ['min_core' => '2.0.0', 'max_core' => '3.0.0'];
-    expect(splitThemeCoreCompatibility(null, $releaseRange) === 'unknown'
-        && splitThemeCoreCompatibility('1.0.0', $releaseRange) === 'outside'
-        && splitThemeCoreCompatibility('4.0.0', $releaseRange) === 'outside'
-        && splitThemeCoreCompatibility('2.0.0', $releaseRange) === 'within'
-        && splitThemeCoreCompatibility('2.0.0', ['min_core' => null, 'max_core' => null]) === 'unknown',
-        'Die Core-Kompatibilit√§t wurde falsch bewertet.');
-    require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'app'
-        . DIRECTORY_SEPARATOR . 'split-theme-peers.php';
-    $counts = splitThemeKnownSiteCounts('local', 'klar', '1.0.0', [
-        ['site_id' => 'remote', 'theme_id' => 'nordlicht', 'version' => '1.0.0', 'error' => null],
-        ['site_id' => 'remote', 'theme_id' => 'nordlicht', 'version' => '1.0.0', 'error' => null],
-        ['site_id' => 'conflict', 'theme_id' => 'klar', 'version' => '1.0.0', 'error' => null],
-        ['site_id' => 'conflict', 'theme_id' => 'klar', 'version' => '2.0.0', 'error' => null],
-        ['error' => 'nicht erreichbar'],
-    ]);
-    expect($counts['counts'] === ['klar' => 1, 'nordlicht' => 1] && $counts['conflicts'] === ['conflict'],
-        'Doppelte oder widerspr√ºchliche Theme-Istst√§nde wurden falsch gez√§hlt.');
-    foreach (['http://127.0.0.1/theme-status.php', 'https://example.test/theme-status.php?query=1'] as $url) {
-        $rejected = false;
-        try {
-            splitThemePeerRequest($url, str_repeat('a', 64));
-        } catch (SplitRuntimeException) {
-            $rejected = true;
-        }
-        expect($rejected, 'Eine unsichere Theme-Gegenstellenadresse wurde akzeptiert.');
-    }
-    $editorThemeRejected = false;
-    try {
-        splitSaveThemeSelection('nordlicht', null, $editorId);
-    } catch (InvalidArgumentException) {
-        $editorThemeRejected = true;
-    }
-    expect($editorThemeRejected && splitThemeSelection() === null, 'Ein Editor konnte das Theme √§ndern.');
-    splitSaveThemeSelection('nordlicht', null, $user['user_id']);
-    expect(splitThemeSelection() === 'nordlicht', 'Die Theme-Auswahl wurde nicht gespeichert.');
-    $staleThemeRejected = false;
-    try {
-        splitSaveThemeSelection('klar', null, $user['user_id']);
-    } catch (InvalidArgumentException) {
-        $staleThemeRejected = true;
-    }
-    expect($staleThemeRejected && splitThemeSelection() === 'nordlicht',
-        'Eine veraltete Theme-Auswahl konnte eine √Ñnderung √ºberschreiben.');
-    splitSaveThemeSettings('nordlicht', ['accent' => '#123456'], splitThemeSettingsRevision([]), $user['user_id']);
-    $staleSettingsRejected = false;
-    try {
-        splitSaveThemeSettings('klar', ['font' => 'serif'], splitThemeSettingsRevision([]), $user['user_id']);
-    } catch (InvalidArgumentException) {
-        $staleSettingsRejected = true;
-    }
-    expect($staleSettingsRejected, 'Eine veraltete Theme-Konfiguration konnte gespeichert werden.');
-    $compatibility = splitThemeCompatibility([
-        ['content_id' => 'test', 'title' => 'Ung√ºltiger Block', 'body_format' => 'structured',
-            'body_json' => json_encode(":::block unbekannt {}\n\n```\n:::block unbekannt {}\n```", JSON_THROW_ON_ERROR)],
-        ['content_id' => 'valid', 'title' => 'G√ºltig', 'body_format' => 'structured',
-            'body_json' => json_encode(':::block faq {"frage":"Frage","antwort":"Antwort"}', JSON_THROW_ON_ERROR)],
-    ]);
-    expect(count($compatibility) === 1 && $compatibility[0]['content_id'] === 'test'
-        && $compatibility[0]['count'] === 1, 'Die Theme-Kompatibilit√§tspr√ºfung bewertet Funktionsbl√∂cke falsch.');
-    $fieldFixture = new PDO('sqlite::memory:');
-    $fieldFixture->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-    $fieldFixture->exec('CREATE TABLE content_field_definitions (site_id TEXT, role_key TEXT, field_key TEXT, label TEXT, completeness_policy TEXT, sensitive INTEGER DEFAULT 0);
-        CREATE TABLE content_field_values (site_id TEXT, version_id TEXT, field_key TEXT, value_status TEXT);
-        INSERT INTO content_field_definitions (site_id, role_key, field_key, label, completeness_policy)
-            VALUES ("runtime-test", "page", "hero", "Titelbild", "required"),
-            ("runtime-test", "page", "note", "Notiz", "optional");
-        INSERT INTO content_field_values VALUES ("runtime-test", "v1", "hero", "missing")');
-    $fieldIssues = splitThemeCompatibility([['content_id' => 'test', 'title' => 'Test', 'body_format' => 'plain',
-        'body_json' => '""', 'version_id' => 'v1', 'role_key' => 'page']], $fieldFixture, 'runtime-test');
-    expect(count($fieldIssues) === 1 && $fieldIssues[0]['missing_fields'] === ['Titelbild'],
-        'Fehlende redaktionelle Pflichtfelder wurden nicht korrekt gemeldet.');
-    splitSaveThemeSelection('klar', 'nordlicht', $user['user_id']);
-    expect(splitThemeSelectionState()['previous_theme_id'] === 'nordlicht'
-        && splitThemeSettings()['nordlicht']['accent'] === '#123456',
-        'Rollback oder gespeicherte Theme-Konfiguration fehlt.');
-    $invalidThemeSettingsRejected = false;
-    try {
-        splitSaveThemeSettings('klar', ['accent' => 'red; }'], splitThemeSettingsRevision(splitThemeSettings()), $user['user_id']);
-    } catch (InvalidArgumentException) {
-        $invalidThemeSettingsRejected = true;
-    }
-    expect($invalidThemeSettingsRejected, 'Ung√ºltige CSS-Werte wurden akzeptiert.');
-    splitSaveThemeSelection(null, 'klar', $user['user_id']);
-    expect(splitThemeSelection() === null, 'Die bisherige Darstellung konnte nicht wiederhergestellt werden.');
-    splitSaveThemeSelection('nordlicht', null, $user['user_id']);
-    expect((int) $cms->query("SELECT COUNT(*) FROM cms_audit_events WHERE action = 'theme.changed'")->fetchColumn() === 4,
-        'Theme-√Ñnderungen wurden nicht im Audit-Protokoll festgehalten.');
-    $later = gmdate('Y-m-d\TH:i:s\Z', time() + 3600);
-    splitThemeRequestChange('klar', 'nordlicht', $later, $user['user_id']);
-    $planned = splitThemeSelectionState();
-    expect($planned['theme_id'] === 'nordlicht' && $planned['pending_change']['target'] === 'klar',
-        'Ein zuk√ºnftiger Theme-Wechsel wurde vorzeitig aktiviert oder nicht gespeichert.');
-    $pendingRevision = hash('sha256', json_encode($planned['pending_change'], JSON_THROW_ON_ERROR));
-    $blocked = false;
-    try {
-        splitSaveThemeSelection('klar', 'nordlicht', $user['user_id']);
-    } catch (InvalidArgumentException) {
-        $blocked = true;
-    }
-    expect($blocked, 'Ein offener geplanter Wechsel konnte √ºberschrieben werden.');
-    splitThemeDecideChange('cancel', $pendingRevision, $user['user_id']);
-    expect(splitThemeSelection() === 'nordlicht' && splitThemeSelectionState()['pending_change'] === null,
-        'Der geplante Wechsel konnte nicht zur√ºckgezogen werden.');
-    splitThemeRequestChange('klar', 'nordlicht', $later, $user['user_id']);
-    $scheduledFile = splitThemeSelectionPath();
-    $scheduledData = json_decode(file_get_contents($scheduledFile), true, 16, JSON_THROW_ON_ERROR);
-    $scheduledData['pending_change']['scheduled_at'] = gmdate('Y-m-d\TH:i:s\Z', time() - 10);
-    file_put_contents($scheduledFile, json_encode($scheduledData, JSON_THROW_ON_ERROR));
-    expect(splitThemeSelection() === 'klar' && splitThemeSelectionState()['previous_theme_id'] === 'nordlicht',
-        'Ein f√§lliger Theme-Wechsel ist nicht wirksam.');
-    splitSaveThemeSelection('nordlicht', 'klar', $user['user_id']);
-    $pluginCatalog = splitPluginCatalog();
-    expect(count($pluginCatalog['entries']) === 3 && $pluginCatalog['problems'] === [] && splitPluginState() === [],
-        'Der gepr√ºfte Plugin-Katalog oder der Ausgangszustand ist ung√ºltig.');
-    $apiManifest = array_column($pluginCatalog['entries'], 'manifest', 'id')['beispiel-api-info'];
-    unset($apiManifest['settings']['public.api-info']['title']);
-    expect(\HybridCms\Plugins\inspectManifest($apiManifest)['manifest'] === null,
-        'Eine API-Information ohne Titel wurde akzeptiert.');
-    $apiManifest['settings']['public.api-info']['title'] = str_repeat('x', 121);
-    expect(\HybridCms\Plugins\inspectManifest($apiManifest)['manifest'] === null,
-        'Ein zu langer Titel der API-Information wurde akzeptiert.');
-    $pluginRevision = splitPluginRevision(splitPluginState());
-    $editorPluginRejected = false;
-    try {
-        splitChangePluginState('beispiel-hinweis', 'install', $pluginRevision, $editorId);
-    } catch (InvalidArgumentException) {
-        $editorPluginRejected = true;
-    }
-    expect($editorPluginRejected && splitPluginState() === [], 'Ein Editor konnte ein Plugin installieren.');
-    splitChangePluginState('beispiel-hinweis', 'install', $pluginRevision, $user['user_id']);
-    $stalePluginRejected = false;
-    try {
-        splitChangePluginState('beispiel-hinweis', 'enable', $pluginRevision, $user['user_id']);
-    } catch (InvalidArgumentException) {
-        $stalePluginRejected = true;
-    }
-    expect($stalePluginRejected && splitActivePlugins() === [], 'Eine veraltete Plugin-Auswahl wurde akzeptiert.');
-    splitChangePluginState('beispiel-hinweis', 'enable', splitPluginRevision(splitPluginState()), $user['user_id']);
-    $activePlugins = splitActivePlugins();
-    expect(count($activePlugins) === 1
-        && str_contains(splitPluginSlot($activePlugins, 'public.main.before'), 'Beispielhinweis')
-        && str_contains(splitPluginSlot($activePlugins, 'public.footer.note'), 'Fu√übereich-Hinweis'),
-        'Das aktivierte Plugin wird nicht in den vorgesehenen Slots ausgegeben.');
-    $unsafePlugin = [['capabilities' => ['public.notice'],
-        'settings' => ['public.notice' => ['text' => '<script>alert(1)</script>']]]];
-    expect(str_contains(splitPluginSlot($unsafePlugin, 'public.main.before'), '&lt;script&gt;')
-        && !str_contains(splitPluginSlot($unsafePlugin, 'public.main.before'), '<script>'),
-        'Plugin-Texte werden nicht sicher ausgegeben.');
-    splitChangePluginState('beispiel-hinweis', 'disable', splitPluginRevision(splitPluginState()), $user['user_id']);
-    expect(splitActivePlugins() === [], 'Ein deaktiviertes Plugin blieb aktiv.');
-    $checkId = splitCreateDraft('Freigabepr√ºfung', 'freigabepruefung', '',
-        "## Fehler\r\n\r\n```\r\n## Code\r\n```", $user['user_id'], 'page', [], [$testMediaId]);
-    $content->prepare('UPDATE content_versions SET body_format = ?, metadata_json = ? WHERE content_id = ?')
-        ->execute(['structured', '{"legacy":{"unmapped":"preserve"}}', $checkId]);
-    $rejected = false;
-    try {
-        splitPublishDraft($checkId, $user['user_id'], 1);
-    } catch (InvalidArgumentException $exception) {
-        $rejected = str_contains($exception->getMessage(), 'Freigabecheck')
-            && str_contains($exception->getMessage(), '√ºberspringt');
-    }
-    expect($rejected && splitPublishedPages('freigabepruefung') === [],
-        'Eine fehlerhafte √úberschriftenfolge wurde ver√∂ffentlicht.');
-    expect(splitRepairFlatHeadingDraft($checkId, 1, $user['user_id']) === 2,
-        'Der abgelehnte Entwurf konnte nicht korrigiert werden.');
-    $correctedQuery = $content->prepare('SELECT body_json, metadata_json FROM content_versions WHERE content_id = ? AND version_no = 2');
-    $correctedQuery->execute([$checkId]);
-    $corrected = $correctedQuery->fetch(PDO::FETCH_ASSOC);
-    expect(is_array($corrected) && json_decode($corrected['body_json'], true, 64, JSON_THROW_ON_ERROR)
-        === "# Fehler\r\n\r\n```\r\n## Code\r\n```"
-        && $corrected['metadata_json'] === '{"legacy":{"unmapped":"preserve"}}',
-        'Die √úberschriftenkorrektur ver√§nderte Code oder Metadaten.');
-    $correctedMedia = $content->prepare('SELECT COUNT(*) FROM content_media_usages u '
-        . 'JOIN content_versions v ON v.site_id = u.site_id AND v.version_id = u.version_id '
-        . 'WHERE v.content_id = ? AND v.version_no = 2 AND u.media_id = ?');
-    $correctedMedia->execute([$checkId, $testMediaId]);
-    expect((int) $correctedMedia->fetchColumn() === 1,
-        'Die √úberschriftenkorrektur verwarf eine Medienzuordnung.');
-    $rejected = false;
-    try {
-        splitRepairFlatHeadingDraft($checkId, 1, $user['user_id']);
-    } catch (InvalidArgumentException) {
-        $rejected = true;
-    }
-    expect($rejected, 'Eine veraltete Fassung konnte korrigiert werden.');
-    $mixedId = splitCreateDraft('Gemischte Ebenen', 'gemischte-ebenen', '', "## Erstes\n\n# Zweites", $user['user_id']);
-    $content->prepare('UPDATE content_versions SET body_format = ? WHERE content_id = ?')
-        ->execute(['structured', $mixedId]);
-    $rejected = false;
-    try {
-        splitRepairFlatHeadingDraft($mixedId, 1, $user['user_id']);
-    } catch (InvalidArgumentException) {
-        $rejected = true;
-    }
-    expect($rejected, 'Verschiedene √úberschriftenebenen wurden automatisch ver√§ndert.');
-    splitPublishDraft($checkId, $user['user_id'], 2);
-    expect(count(splitPublishedPages('freigabepruefung')) === 1,
-        'Eine Warnung blockierte die Ver√∂ffentlichung einer korrigierten Fassung.');
-    $blockText = ':::block faq {"frage":"Frage <script>","antwort":"Antwort"}' . "\n\n"
-        . ':::block opening-hours {"timezone":"Europe/Berlin","week":{"mon":[["08:00","12:00"]]}}'
-        . "\n\n" . ':::block person {"name":"Muster","lebensdaten":"1900‚Äì1980","text":"Biografie","quelle":"[Quelle](media:2)"}'
-        . "\n\n" . ':::block source-note {"beleg":"[Fundstelle](https://example.test/)","hinweis":"Hinweis"}'
-        . "\n\n" . ':::block tool-link {"id":"nicht-verfuegbar"}'
-        . "\n\n" . ':::block faq {"frage":"unvollst√§ndig"}'
-        . "\n\n```\n" . ':::block faq {"frage":"Code","antwort":"Code"}' . "\n```";
-    $blockOutput = splitRenderBody(json_encode($blockText, JSON_THROW_ON_ERROR), 'structured');
-    expect(str_contains($blockOutput, '<summary>Frage &lt;script&gt;</summary>')
-        && str_contains($blockOutput, '√ñffnungszeiten') && str_contains($blockOutput, '08:00')
-        && str_contains($blockOutput, '<h2>Muster</h2>') && str_contains($blockOutput, '[Quelle](media:2)')
-        && str_contains($blockOutput, '<a href="https://example.test/">Fundstelle</a>')
-        && str_contains($blockOutput, 'Dieser Funktionsblock ist noch nicht verf√ºgbar.')
-        && str_contains($blockOutput, '<pre><code>:::block faq')
-        && !str_contains($blockOutput, '<script>'),
-        'Funktionsbl√∂cke werden nicht sicher und kontextabh√§ngig gerendert.');
-    $validBlock = ':::block person {"name":"Muster","lebensdaten":"1900‚Äì1980","text":"Biografie","quelle":"Quelle"}';
-    $personReport = splitReleaseTextReport('Titel', '', json_encode($validBlock, JSON_THROW_ON_ERROR), 'structured');
-    expect(count(array_filter($personReport->findings,
-        static fn($finding): bool => $finding->severity === \HybridCms\Accessibility\Severity::error)) === 0,
-        'Ein Personenblock erzeugt eine fehlerhafte √úberschriftenhierarchie.');
-    $invalidBlocks = ":::block unbekannt {}\n\n![Bild](https://example.test/image.png)";
-    $invalidReport = splitReleaseTextReport('Titel', '', json_encode($invalidBlocks, JSON_THROW_ON_ERROR), 'structured');
-    expect(count(array_filter($invalidReport->findings,
-        static fn($finding): bool => $finding->severity === \HybridCms\Accessibility\Severity::error)) === 2,
-        'Ung√ºltige strukturierte Bild- oder Funktionsbl√∂cke wurden nicht als Fehler erkannt.');
-    $codeReport = splitReleaseTextReport('Titel', '', json_encode("```\n" . $invalidBlocks . "\n```", JSON_THROW_ON_ERROR), 'structured');
-    expect(count(array_filter($codeReport->findings,
-        static fn($finding): bool => $finding->severity === \HybridCms\Accessibility\Severity::error)) === 0,
-        'Beispiele in Codebl√∂cken wurden als aktive Funktions- oder Bildbl√∂cke gepr√ºft.');
-    $plainReport = splitReleaseTextReport('Titel', '', json_encode($invalidBlocks, JSON_THROW_ON_ERROR), 'plain');
-    expect(count(array_filter($plainReport->findings,
-        static fn($finding): bool => $finding->severity === \HybridCms\Accessibility\Severity::error)) === 0,
-        'Klartext wurde f√§lschlich als strukturierter Block gepr√ºft.');
-    $invalidId = splitCreateDraft('Fehlerhafter Block', 'fehlerhafter-block', '', $invalidBlocks,
-        $user['user_id'], bodyFormat: 'structured');
-    $invalidRejected = false;
-    try {
-        splitPublishDraft($invalidId, $user['user_id'], 1);
-    } catch (InvalidArgumentException $exception) {
-        $invalidRejected = str_contains($exception->getMessage(), 'Funktionsblock');
-    }
-    expect($invalidRejected && splitPublishedPages('fehlerhafter-block') === [],
-        'Ein nicht unterst√ºtzter Block wurde trotz Freigabefehler ver√∂ffentlicht.');
-    splitUpdateDraft($invalidId, 1, 'Korrigierter Block', 'fehlerhafter-block', '', $validBlock, $user['user_id']);
-    splitPublishDraft($invalidId, $user['user_id'], 2);
-    expect(count(splitPublishedPages('fehlerhafter-block')) === 1,
-        'Ein korrigierter Block konnte nicht ver√∂ffentlicht werden.');
-    expect(str_contains(\HybridCms\PageBlocks\render('person', [
-        'name' => 'Muster', 'lebensdaten' => '1900‚Äì1980', 'text' => 'Biografie', 'quelle' => 'Quelle',
-    ]), '<h3>Muster</h3>'), 'Der bisherige Personenblock-Renderer wurde ver√§ndert.');
-    $formatContent = splitCreateDraft('Formatwechsel', 'formatwechsel', '', $validBlock, $user['user_id'],
-        bodyFormat: 'structured');
-    expect(splitUpdateDraft($formatContent, 1, 'Formatwechsel', 'formatwechsel', '', $validBlock,
-        $user['user_id'], bodyFormat: 'plain') === 2, 'Das Textformat konnte nicht explizit ge√§ndert werden.');
-    $formats = $content->prepare('SELECT body_format, body_json FROM content_versions WHERE content_id = ? ORDER BY version_no');
-    $formats->execute([$formatContent]);
-    $formatVersions = $formats->fetchAll(PDO::FETCH_ASSOC);
-    expect(count($formatVersions) === 2 && $formatVersions[0]['body_format'] === 'structured'
-        && $formatVersions[1]['body_format'] === 'plain' && $formatVersions[0]['body_json'] === $formatVersions[1]['body_json'],
-        'Der Formatwechsel hat den Text oder die urspr√ºngliche Fassung ver√§ndert.');
-    require_once $projectRoot . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'app'
-        . DIRECTORY_SEPARATOR . 'split-content-update.php';
-    $packageEntry = static fn(string $slug): array => [
-        'slug' => $slug, 'title' => 'Transaktion', 'excerpt' => '', 'body' => 'Text',
-        'type' => 'page', 'body_format' => 'plain',
-    ];
-    $package = json_encode(['format' => 'hybrid-cms-content-update-v1', 'entries' => [
-        $packageEntry('tx-a'), $packageEntry('tx-fail'),
-    ]], JSON_THROW_ON_ERROR);
-    $githubSource = ['repository' => 'example/content', 'commit' => str_repeat('a', 40),
-        'path' => 'content.json', 'sha256' => hash('sha256', $package)];
-    $retrieved = \HybridCms\ContentUpdate\pull($githubSource,
-        static fn(string $url, int $limit): string => $package);
-    expect($retrieved === $package, 'Das freigegebene GitHub-Paket konnte nicht gepr√ºft werden.');
-    $digestRejected = false;
-    try {
-        \HybridCms\ContentUpdate\pull($githubSource,
-            static fn(string $url, int $limit): string => '{}');
-    } catch (\HybridCms\ContentUpdate\ContentUpdateException) {
-        $digestRejected = true;
-    }
-    expect($digestRejected, 'Ein GitHub-Paket mit falscher Pr√ºfsumme wurde akzeptiert.');
-    $content->exec("CREATE TRIGGER test_content_update_failure BEFORE INSERT ON content_versions "
-        . "WHEN NEW.slug = 'tx-fail' BEGIN SELECT RAISE(ABORT, 'fixture failure'); END");
-    $failed = false;
-    try {
-        splitApplyContentUpdate($package, $user['user_id']);
-    } catch (PDOException) {
-        $failed = true;
-    } finally {
-        $content->exec('DROP TRIGGER test_content_update_failure');
-    }
-    expect($failed && (int) $content->query(
-        "SELECT COUNT(*) FROM content_versions WHERE slug IN ('tx-a', 'tx-fail')"
-    )->fetchColumn() === 0, 'Ein fehlerhaftes Inhaltspaket wurde teilweise √ºbernommen.');
-    $reportPackage = json_encode(['format' => 'hybrid-cms-content-update-v1',
-        'entries' => [$packageEntry('audit-bericht-ausfall')]], JSON_THROW_ON_ERROR);
-    $cms->exec("CREATE TRIGGER test_content_update_audit_failure BEFORE INSERT ON cms_audit_events "
-        . "WHEN NEW.action = 'content_update.applied' BEGIN SELECT RAISE(ABORT, 'fixture failure'); END");
-    try {
-        $withoutReport = splitApplyContentUpdate($reportPackage, $user['user_id']);
-    } finally {
-        $cms->exec('DROP TRIGGER test_content_update_audit_failure');
-    }
-    expect(!$withoutReport['report_saved'] && $withoutReport['created'] === ['audit-bericht-ausfall']
-        && (int) $content->query(
-            "SELECT COUNT(*) FROM content_versions WHERE slug = 'audit-bericht-ausfall' AND lifecycle = 'draft'"
-        )->fetchColumn() === 1,
-        'Ein Auditfehler nach erfolgreicher √úbernahme wurde nicht eindeutig gemeldet.');
-    splitRecordAudit($cms, $site['site_id'], $user['user_id'], 'content_update.applied', 'content_update',
-        str_repeat('c', 64), ['created' => 1, 'skipped' => 2], gmdate('Y-m-d\TH:i:s\Z'));
-    $oldReport = splitLastContentUpdateReport();
-    expect(is_array($oldReport) && $oldReport['created_count'] === 1 && $oldReport['skipped_count'] === 2
-        && $oldReport['created'] === null,
-        'Ein √§lterer √úbernahmebericht ohne Adressliste konnte nicht gelesen werden.');
-    require_once $projectRoot . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'app'
-        . DIRECTORY_SEPARATOR . 'verification.php';
-    $siteConfig = [
-        'id' => 'example', 'base_url' => 'https://example.test/', 'canonical_host' => 'example.test',
-        'expected_title' => 'Start', 'detail_pages' => [['path' => 'detail', 'expected_title' => 'Detail']],
-    ];
-    $requests = [];
-    $findings = \HybridCms\Verification\verifySiteWithRequester(
-        $siteConfig,
-        $siteConfig['base_url'],
-        static function (string $url) use (&$requests): array {
-            $requests[] = $url;
-            $detail = str_ends_with($url, '/detail');
-            $title = $detail ? 'Detail' : 'Start';
-            return ['status' => 200, 'location' => null, 'body' => '<html><head><title>' . $title
-                . '</title><link rel="canonical" href="https://example.test/"></head><body>'
-                . ($detail ? 'Detailinhalt' : 'Startinhalt') . '</body></html>'];
-        }
-    );
-    expect(count($requests) === 2
-        && \HybridCms\Verification\verificationSummary($findings)['verdict'] === 'ERREICHBAR',
-        'Die Website-Pr√ºfung bewertet g√ºltige Start- und Detailseiten falsch.');
-    expect($content->query('PRAGMA foreign_key_check')->fetch() === false,
-        'Der Runtime-Schreibpfad hat ung√ºltige Fremdschl√ºssel erzeugt.');
-}
+	€‹ö‹⁄‹›]V…‹›]\Ÿ\…◊V…ÿ]YôÿXôKYZ[ú…◊Hœ»ù[
+HOOH	Ÿ€ôI¬à	âàZ\‹Ÿ]
+	€‹ö‹⁄‹›]V…€[ö‹…◊V…ÿ]YôÿXôKYZ[ú…◊JKà	—\àŸ\ö‹›]›]\»Ÿ\àYH[ùô\õùHù[‹ôù[ô»›\ôHöX⁄Ÿ\‹ZX⁄\ùâ N¬à	€‹ö‹⁄‹]Y]H	€\ÀOú]Y\ûJàî—SP’”’Sï
 
-function publishLatestRuntimeDraft(string $contentId, string $userId): void
-{
-    $query = splitContentDatabase()->prepare(
-        'SELECT MAX(version_no) FROM content_versions WHERE site_id = :site AND content_id = :id'
-    );
-    $query->execute(['site' => splitSiteConfig()['site_id'], 'id' => $contentId]);
-    $version = $query->fetchColumn();
-    $query->closeCursor();
-    expect($version !== false && $version !== null, 'Testentwurf fehlt.');
-    splitPublishDraft($contentId, $userId, (int) $version);
-}
+äHîì”H€\◊ÿ]Y]Ÿ]ô[ù»“TëHX›[€àH	›€‹ö‹⁄‹ù\⁄Àù\]Y	»SëÿöôX›⁄YH	ÿ]YôÿXôKYZ[ú…»Çà
+KOôô]⁄€€[[ä
+N¬à^X›
 
-function runCommand(array $command): void
-{
-    $process = proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
-    if (!is_resource($process)) {
-        throw new RuntimeException('Ein Runtime-Testprozess konnte nicht gestartet werden.');
-    }
-    fclose($pipes[0]);
-    $stdout = stream_get_contents($pipes[1]);
-    $stderr = stream_get_contents($pipes[2]);
-    fclose($pipes[1]);
-    fclose($pipes[2]);
-    $code = proc_close($process);
-    if ($code !== 0) {
-        throw new RuntimeException('Ein Runtime-Testprozess ist fehlgeschlagen: ' . $stdout . $stderr);
-    }
-}
+[ù
+H	€‹ö‹⁄‹]Y]OOHã	’Ÿ\ö‹›]0Èô\ù[ôŸ[à›\ô[àöX⁄õ›⁄€€Y\ùâ N¬à	òYÿ][Ÿ»Hú€€óŸX€ŸJ	ÿ][Ÿ–û]\ÀùYKÃãî””ó’ì’◊””ó—Tîì‘äN¬à	òYÿ][Ÿ÷…›\⁄‹…◊V◊HH	òYÿ][Ÿ÷…›\⁄‹…◊VÃN¬àö[W‹]ÿ€€ù[ù 	ÿ][Ÿ‘]ú€€óŸ[ò€ŸJ	òYÿ][ŸÀî””ó’ì’◊””ó—Tîì‘äJN¬à	€‹ö‹⁄‹‹[€ú÷…⁄	◊V…€Y]Ÿ	◊HH	——U	Œ¬à[úŸ]
+	€‹ö‹⁄‹‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊JN¬àö[WŸŸ]ÿ€€ù[ù 	€‹ö‹⁄‹\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	€‹ö‹⁄‹‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÕL… Kà	—Z[àŸ\ö‹›]ÿ][Ÿ»Z]‹[[à]YôÿXô[à›\ôHZﬁô\Y\ùâ N¬àö[W‹]ÿ€€ù[ù 	ÿ][Ÿ‘]	ÿ][Ÿ–û]\ N¬àô[ò[YJ	€‹ö‹⁄‹]	€‹ö‹⁄‹]à	ÀõZ\‹⁄[ô… N¬àö[WŸŸ]ÿ€€ù[ù 	€‹ö‹⁄‹\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	€‹ö‹⁄‹‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÕL… Kà	—Z[àôZ[ô\àõ›⁄€€Y\ù\àŸ\ö‹›]›]\»›\ôH›[ÿ⁄ŸZYŸ[ôù\∞Ô⁄ŸŸ\Ÿ]ùâ N¬àô[ò[YJ	€‹ö‹⁄‹]à	ÀõZ\‹⁄[ô…À	€‹ö‹⁄‹]
+N¬à	XõX’€‹ö‹⁄‹H	⁄ãÀÃLçÀåååNâ»à	‹ùà	À›€‹ö‹⁄‹ú	Œ¬à	ö\⁄]‹ì‹[€ú»H…⁄	»Oà¬à	⁄Y€õ‹ôWŸ\úõ‹ú…»OàùYK	Ÿõ€›◊€ÿÿ][€â»Oà	›[Y[›]	»OàKà	⁄XY\â»Oà	–€€⁄⁄YNà—T‘“Q]€‹ö‹⁄‹ö\⁄]‹âÀàWN¬à	\ÿXõY€‹ö‹⁄‹Hö[WŸŸ]ÿ€€ù[ù 	XõX’€‹ö‹⁄‹à	œÿ]YôÿXôOX]YôÿXôK^ùŸZIÀò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ö\⁄]‹ì‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 H	âà\◊‹›ö[ô 	\ÿXõY€‹ö‹⁄‹
+Bà	âà›óÿ€€ùZ[ú 	\ÿXõY€‹ö‹⁄‹	—Z[úŸ[ô[ôŸ[àŸ\ô[à\ûôZ]öX⁄[ôŸ[õ€[Y[â Bà	âà\›óÿ€€ùZ[ú 	\ÿXõY€‹ö‹⁄‹	€ò[YOHò]X⁄Y[ùâ Kà	—XZ›]öY\ù\àŸ\ö‹›]Z[ôÿ[ô»]\‹»\ÿò\àõZXô[ãXô\à⁄ôHZ[úŸ[ôYõ‹õ][\ãâ N¬à	\ÿXõY‹›H	ö\⁄]‹ì‹[€úŒ¬à	\ÿXõY‹›…⁄	◊V…€Y]Ÿ	◊HH	‘‘’	Œ¬à	\ÿXõY‹›…⁄	◊V…⁄XY\â◊HèHóóê€€ù[ùU\Nà\Xÿ][€ãﬁ]››ÀYõ‹õK]\õ[ò€ŸYé¬à	\ÿXõY‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ…›\⁄…»Oà	ÿ]YôÿXôK^ùŸZI◊JN¬àö[WŸŸ]ÿ€€ù[ù 	XõX’€‹ö‹⁄‹ò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	\ÿXõY‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ… K	—XZ›]öY\ù\àZ[ôÿ[ô»Zﬁô\Y\ùZ[úŸ[ô[ôŸ[ãâ N¬à	Xõ\⁄Y€‹ö‹⁄‹YŸHH	⁄ãÀÃLçÀåååNâ»à	‹ùà	À⁄[ô^ú‹ŸZ]O]\›ŸZ]IŒ¬à	Xõ\⁄YõŸHHö[WŸŸ]ÿ€€ù[ù 	Xõ\⁄Y€‹ö‹⁄‹YŸKò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ö\⁄]‹ì‹[€ú JN¬à^X›
+\›óÿ€€ùZ[ú 
+›ö[ô H	Xõ\⁄YõŸK	⁄ôYèHù€‹ö‹⁄‹úâ K	—YHXZ›]öY\ùHŸ\ö‹›]›\ôHô\õ[ö›â N¬à	€‹ö‹⁄‹‹[€ú÷…⁄	◊V…€Y]Ÿ	◊HH	‘‘’	Œ¬à	€‹ö‹⁄‹‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ¬à	ÿ‹‹ôâ»Oà	YZ[ê\U⁄Ÿ[ã	ÿX›[€â»Oà	‹Ÿ][ô‹…À	Ÿ[òXõY	»Oà	ÃIÀ	Ÿ^X›Y	»Oà	Ã	ÀàJN¬àö[WŸŸ]ÿ€€ù[ù 	€‹ö‹⁄‹\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	€‹ö‹⁄‹‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… Kà	—\àŸ\ö‹›]Z[ôÿ[ô»€€õùHöX⁄Z›]öY\ùŸ\ô[ãâ N¬àö[WŸŸ]ÿ€€ù[ù 	€‹ö‹⁄‹\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	€‹ö‹⁄‹‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—Z[ôHô\ò[]HŸ\ö‹›]Z[ú›[[ô»›\ôHZﬁô\Y\ùâ N¬à	Xõ\⁄YõŸHHö[WŸŸ]ÿ€€ù[ù 	Xõ\⁄Y€‹ö‹⁄‹YŸKò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ö\⁄]‹ì‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+›ö[ô H	Xõ\⁄YõŸK	⁄ôYèHù€‹ö‹⁄‹úâ K	—\à0Ìôôô[ùX⁄HŸ\ö‹›][ö»ôZâ N¬à	ö\⁄]‹êõŸHHö[WŸŸ]ÿ€€ù[ù 	XõX’€‹ö‹⁄‹à	œÿ]YôÿXôOX]YôÿXôK^ùŸZIÀò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ö\⁄]‹ì‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 Bà	âà›óÿ€€ùZ[ú 
+›ö[ô H	ö\⁄]‹êõŸK	–ôZ]òY»[àYHôYZ›[€â Kà	—\»ô\∞Ìôôô[ùX⁄HŸ\ö‹›]õ‹õ][\àôZâ N¬à	[YTô]öY]”‹[€ú»H	XõX”‹[€úŒ¬à	[YTô]öY]”‹[€ú÷…⁄	◊V…⁄XY\â◊HH	–€€⁄⁄YNà—T‘“QZ\›‹û]\›YZ[âŒ¬à	[YTYŸHHö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ã][YKú	Àò[ŸKà›ôX[Wÿ€€ù^ÿ‹ôX]J	[YTô]öY]”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	[YTYŸJH	âàôY◊€X]⁄
+	À⁄ôYèHö[ô^ú [YW‹ô]öY]œZ€\ñ◊àóJ Hã…À	[YTYŸK	€‹ö‹⁄‹ô]öY] HOOHKà	—\à[YKUõ‹úÿ⁄]KS[ö»ôZâ N¬à	ô]öY]‘]Y\ûHH[Ÿ[ù]WŸX€ŸJ	€‹ö‹⁄‹ô]öY]÷ÃWKSï‘US’TÀ	’UãN	 N¬à	ô]öY]’€‹ö‹⁄‹\õH	XõX’€‹ö‹⁄‹à	œÿ]YôÿXôOX]YôÿXôK^ùŸZIâ»à	ô]öY]‘]Y\ûN¬à	ô]öY]’€‹ö‹⁄‹Hö[WŸŸ]ÿ€€ù[ù 	ô]öY]’€‹ö‹⁄‹\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	[YTô]öY]”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	ô]öY]’€‹ö‹⁄‹
+H	âà›óÿ€€ùZ[ú 	ô]öY]’€‹ö‹⁄‹	—Z[úŸ[ô[ôŸ[à⁄[ô[à\à[YKUõ‹úÿ⁄]HXZ›]öY\ù	 Bà	âà\›óÿ€€ùZ[ú 	ô]öY]’€‹ö‹⁄‹	€ò[YOHò]X⁄Y[ùâ K	—YHõ‹úÿ⁄]HôZY›HZ[àZ›]ô\»Ÿ\ö‹›]õ‹õ][\ãâ N¬à	ô]öY]‘‹›H	[YTô]öY]”‹[€úŒ¬à	ô]öY]‘‹›…⁄	◊V…€Y]Ÿ	◊HH	‘‘’	Œ¬à	ô]öY]‘‹›…⁄	◊V…⁄XY\â◊HèHóóê€€ù[ùU\Nà\Xÿ][€ãﬁ]››ÀYõ‹õK]\õ[ò€ŸYé¬à	ô]öY]‘‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ…ÿ‹‹ôâ»Oà	YZ[ê\U⁄Ÿ[ã	›\⁄…»Oà	ÿ]YôÿXôK^ùŸZIÀà	€Y\‹ÿYŸI»Oà	—\ôàöX⁄Ÿ\‹ZX⁄\ùŸ\ô[â◊JN¬àö[WŸŸ]ÿ€€ù[ù 	ô]öY]’€‹ö‹⁄‹\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ô]öY]‘‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ… Kà	“[à\à[YKUõ‹úÿ⁄]H›\ôHZ[ôHŸ\ö‹›]Z[úŸ[ô[ô»[ôŸ[õ€[Y[ãâ N¬à	›XõZ\‹⁄[€àH¬à	ÿ‹‹ôâ»Oà	⁄[ùò[Y	À	›\⁄…»Oà	ÿ]YôÿXôK^ùŸZIÀ	€Y\‹ÿYŸI»Oà	œÿ‹ö\îö]ò]‹ÿ‹ö\âÀà	€ò[YI»Oà	’\›	À	Ÿ[XZ[	»Oà	›\›^[\Kù\›	À	‹€›\òŸI»Oà	…À	‹öY⁄…»Oà	›[ö€õ›€âÀ	ÿ€€úŸ[ù	»Oà	ÃIÀàN¬à	ö\⁄]‹ì‹[€ú÷…⁄	◊V…€Y]Ÿ	◊HH	‘‘’	Œ¬à	ö\⁄]‹ì‹[€ú÷…⁄	◊V…⁄XY\â◊HèHóóê€€ù[ùU\Nà\Xÿ][€ãﬁ]››ÀYõ‹õK]\õ[ò€ŸYé¬à	ö\⁄]‹ì‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ	›XõZ\‹⁄[€äN¬àö[WŸŸ]ÿ€€ù[ù 	XõX’€‹ö‹⁄‹ò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ö\⁄]‹ì‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ… Kà	—Z[ôHŸ\ö‹›]Z[úŸ[ô[ô»⁄ôH‘‘ëãTÿ⁄]à›\ôHZﬁô\Y\ùâ N¬à	›XõZ\‹⁄[€ñ…ÿ‹‹ôâ◊HH	€‹ö‹⁄‹⁄Ÿ[é¬à	ö\⁄]‹ì‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	›XõZ\‹⁄[€ã…ÿ€€úŸ[ù	»Oà	Ã	◊JJN¬àö[WŸŸ]ÿ€€ù[ù 	XõX’€‹ö‹⁄‹ò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ö\⁄]‹ì‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 K	—Z[ôH[òô\›0ÈY›HZ[úŸ[ô[ô»›\ôHZﬁô\Y\ùâ N¬à	ö\⁄]‹ì‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ	›XõZ\‹⁄[€äN¬àö[WŸŸ]ÿ€€ù[ù 	XõX’€‹ö‹⁄‹ò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ö\⁄]‹ì‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… K	—YHö]ò]H^Z[úŸ[ô[ô»›\ôHöX⁄Ÿ\‹ZX⁄\ùâ N¬à	ö\⁄]‹ì‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	›XõZ\‹⁄[€ã…›\⁄…»Oà	ÿ]YôÿXôKYZ[ú…◊JJN¬àö[WŸŸ]ÿ€€ù[ù 	XõX’€‹ö‹⁄‹ò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ö\⁄]‹ì‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 K	—Z[ôH\õYY›H]YôÿXôHòZHZ[ôHZ[úŸ[ô[ô»[ãâ N¬à	[XYŸHH[XYŸX‹ôX]]ùYX€€‹äKJN¬àÿó‹›\ù
 
-function expect(bool $condition, string $message): void
-{
-    if (!$condition) {
-        throw new RuntimeException($message);
-    }
-}
+N¬à[XYŸ\ô 	[XYŸJN¬à	€‹ö‹⁄‹ô»HÿóŸŸ]ÿ€X[ä
+N¬à[XYŸY\›õﬁJ	[XYŸJN¬à^X›
+\◊‹›ö[ô 	€‹ö‹⁄‹ô K	—\»Ÿ\ö‹›]U\›ö[ôZâ N¬à	õ›[ô\ûHH	›\›	»àö[åö^
+ò[ô€Wÿû]\ LäJN¬à	\ù»H\úò^W‹ô\XŸJ	›XõZ\‹⁄[€ã…€Y\‹ÿYŸI»Oà	…À	‹€›\òŸI»Oà	—ZYŸ[ôH]YõòZYIÀ	€ÿÿ][€óÿ€€úŸ[ù	»Oà	ÃIÀ	€]]YI»Oà	ÕLÀå	À	€€ô⁄]YI»Oà	ŒçM…À	ÿXÿ›\òXﬁI»Oà	ÃLâ◊JN¬à	][\\ùH	…Œ¬àõ‹ôXX⁄
+	\ù»\»	öY[Oà	ò[YJH¬à	][\\ùèHãKIõ›[ô\ûWóê€€ù[ùQ\‹‹⁄][€éàõ‹õKY]N»ò[YOWâöY[óóóóâò[YWóàé¬àBà	][\\ùèHãKIõ›[ô\ûWóê€€ù[ùQ\‹‹⁄][€éàõ‹õKY]N»ò[YOWò]X⁄Y[ùé»ö[[ò[YOWúõÿôKúô◊óóàÇààê€€ù[ùU\Nà[XYŸK‹ô◊óóóâ€‹ö‹⁄‹ô◊óãKIõ›[ô\ûKKWóàé¬à	ö\⁄]‹ì‹[€ú÷…⁄	◊V…⁄XY\â◊HHê€€⁄⁄YNà—T‘“Q]€‹ö‹⁄‹ö\⁄]‹óóê€€ù[ùU\Nà][\\ùŸõ‹õKY]N»õ›[ô\ûOIõ›[ô\ûHé¬à	ö\⁄]‹ì‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HH›ó‹ô\XŸJ	€‹ö‹⁄‹ôÀóWó»ã	][\\ù
+N¬àö[WŸŸ]ÿ€€ù[ù 	XõX’€‹ö‹⁄‹ò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ö\⁄]‹ì‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 K	—Z[à[ôÔYŸ\à]Z]\›\ôHZﬁô\Y\ùâ N¬à	ö\⁄]‹ì‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HH›ó‹ô\XŸJ	—ZYŸ[ôH]YõòZYIÀ	…À	][\\ù
+N¬àö[WŸŸ]ÿ€€ù[ù 	XõX’€‹ö‹⁄‹ò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ö\⁄]‹ì‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 K	—Z[ôH]ZH⁄ôH\ö›[ôù›\ôHZﬁô\Y\ùâ N¬à	ö\⁄]‹ì‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HH	][\\ù¬àö[WŸŸ]ÿ€€ù[ù 	XõX’€‹ö‹⁄‹ò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ö\⁄]‹ì‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… K	—YH]X\ò[ù0ÈôYZ[úŸ[ô[ô»›\ôHöX⁄Ÿ\‹ZX⁄\ùâ N¬à	[òõﬁ]H	õ€›àTëP’‘ñW‘—TTêU‘àà	‹ö]ò]I»àTëP’‘ñW‘—TTêU‘àà	‹›]I¬ààTëP’‘ñW‘—TTêU‘àà	›€‹ö‹⁄‹Z[òõﬁú‹[]IŒ¬à	[òõﬁàHô]» 	‹‹[]Nâ»à	[òõﬁ]
+N¬à	[ùöY\‘]Y\ûHH	[òõﬁãOú]Y\ûJ	‘—SP’⁄]W⁄Y[ùûW⁄Yö[W€ò[YHîì”H€‹ö‹⁄‹Ÿ[ùöY\»‘ëTàñHö[W€ò[YHT»ïS	 N¬à	€‹ö‹⁄‹[ùöY\»H	[ùöY\‘]Y\ûKOôô]⁄[
+ŒéëëU“–T‘”– N¬à	[ùöY\‘]Y\ûKOò€‹ŸP›\ú€‹ä
+N¬à^X›
+€›[ù
+	€‹ö‹⁄‹[ùöY\ HOOHà	âà	€‹ö‹⁄‹[ùöY\÷ÃV…Ÿö[W€ò[YI◊HOOH	‹õÿôKúô…Àà	—\àö]ò]HŸ\ö‹›]Z[ôÿ[ô»[ù0Èò[ÿ⁄H][ãâ N¬à	]X⁄Y[ùYH	€‹ö‹⁄‹[ùöY\÷ÃV…Ÿ[ùûW⁄Y	◊N¬à	]X⁄Y[ù]H	õ€›àTëP’‘ñW‘—TTêU‘àà	‹ö]ò]I»àTëP’‘ñW‘—TTêU‘àà	‹›]I¬ààTëP’‘ñW‘—TTêU‘àà	›€‹ö‹⁄‹]\ÿY…»àTëP’‘ñW‘—TTêU‘àà	]X⁄Y[ùYàTëP’‘ñW‘—TTêU‘àà	€‹öY⁄[ò[	Œ¬à^X›
+ö[WŸŸ]ÿ€€ù[ù 	]X⁄Y[ù]
+HOOH	€‹ö‹⁄‹ôÀ	—YH]ZH›\ôHöX⁄[à]X\ò[ù0ÈôHŸ\‹ZX⁄\ùâ N¬à	€‹ö‹⁄‹‹[€ú÷…⁄	◊V…€Y]Ÿ	◊HH	——U	Œ¬à[úŸ]
+	€‹ö‹⁄‹‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊JN¬à	€‹ö‹⁄‹õŸHHö[WŸŸ]ÿ€€ù[ù 	€‹ö‹⁄‹\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	€‹ö‹⁄‹‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+›ö[ô H	€‹ö‹⁄‹õŸK	…õ‹ÿ‹ö\	ô›‘ö]ò]	õÀ‹ÿ‹ö\	ô›… Bà	âà\›óÿ€€ùZ[ú 
+›ö[ô H	€‹ö‹⁄‹õŸK	œÿ‹ö\îö]ò]‹ÿ‹ö\â Kà	‘ö]ò]HŸ\ö‹›]Z[ôÿXô[à›\ô[àöX⁄⁄X⁄\à[ôŸ^ôZY›â N¬à^X›
+›óÿ€€ùZ[ú 
+›ö[ô H	€‹ö‹⁄‹õŸK	ÕLÀåçM… H	âà›óÿ€€ùZ[ú 
+›ö[ô H	€‹ö‹⁄‹õŸK	ÃLàI Kà	‘ö]ò]H›[ô‹ù][à€€õù[àöX⁄[HYZ[àZ[ôŸ\ŸZ[àŸ\ô[ãâ N¬à	ö\⁄]‹ìÿÿ][€îô\‹€úŸHHö[WŸŸ]ÿ€€ù[ù 	XõX’€‹ö‹⁄‹à	œÿ]YôÿXôOX]YôÿXôK^ùŸZIÀò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J…⁄	»Oà…›[Y[›]	»OàWWJJN¬à^X›
+\◊‹›ö[ô 	ö\⁄]‹ìÿÿ][€îô\‹€úŸJH	âà\›óÿ€€ùZ[ú 	ö\⁄]‹ìÿÿ][€îô\‹€úŸK	ÕLÀåçM… Kà	‘ö]ò]H›[ô‹ù][à›\ô[à0Ìôôô[ùX⁄[ôŸ^ôZY›â N¬à	›€õÿYHö[WŸŸ]ÿ€€ù[ù 	€‹ö‹⁄‹\õà	œŸ›€õÿYI»à	]X⁄Y[ùYò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	€‹ö‹⁄‹‹[€ú JN¬à	›€õÿYXY\ú»H	‹ô\‹€úŸW⁄XY\àœ»◊N¬à^X›
+›óÿ€€ùZ[ú 	›€õÿYXY\ú÷ÃHœ»	…À	Ãå	 H	âà	›€õÿYOOH	€‹ö‹⁄‹ô¬à	âà›ö\‹ [\ŸJóàã	›€õÿYXY\ú K	ÿ]X⁄Y[ù»ö[[ò[YOHôZ[úŸ[ô[ôÀòö[àâ HOOHò[ŸKà	—YH]X\ò[ù0ÈôY]ZH›\ôHöX⁄⁄X⁄\à\ù[ù\ôŸ[Y[ãâ N¬àö[WŸŸ]ÿ€€ù[ù 	€‹ö‹⁄‹\õà	œŸ›€õÿYI»à	]X⁄Y[ùYò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ö\⁄]‹ì‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… Kà	—Z[ôH[õ€û[YH\ú€€à€€õùH]X\ò[ù0ÈôY]ZY[à\ù[ù\õY[ãâ N¬à	Y]‹ï€‹ö‹⁄‹‹[€ú»H	€‹ö‹⁄‹‹[€úŒ¬à	Y]‹ï€‹ö‹⁄‹‹[€ú÷…⁄	◊V…⁄XY\â◊HH	–€€⁄⁄YNà—T‘“QZ\›‹û]\›Y]‹âŒ¬àö[WŸŸ]ÿ€€ù[ù 	€‹ö‹⁄‹\õà	œŸ›€õÿYI»à	]X⁄Y[ùYò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	Y]‹ï€‹ö‹⁄‹‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ… Kà	—Z[àôYZ›]\à€€õùH⁄ôHYZ[òô\ôX⁄Y›[ô»]X\ò[ù0ÈôY]ZY[à\ù[ù\õY[ãâ N¬àö[W‹]ÿ€€ù[ù 	]X⁄Y[ù]	ÿô\ÿ⁄0ÈY›	 N¬àö[WŸŸ]ÿ€€ù[ù 	€‹ö‹⁄‹\õà	œŸ›€õÿYI»à	]X⁄Y[ùYò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	€‹ö‹⁄‹‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÕL… Kà	—Z[ôHô\ÿ⁄0ÈY›H]X\ò[ù0ÈôY]ZH›\ôH]\ŸŸ[YYô\ùâ N¬àö[W‹]ÿ€€ù[ù 	]X⁄Y[ù]	€‹ö‹⁄‹ô N¬à	[òõﬁ›]HH	õ€›àTëP’‘ñW‘—TTêU‘àà	‹ö]ò]I»àTëP’‘ñW‘—TTêU‘àà	‹›]IŒ¬à	‹ú[àH	[òõﬁ›]HàTëP’‘ñW‘—TTêU‘àà	›€‹ö‹⁄‹]\ÿY…»àTëP’‘ñW‘—TTêU‘àà›ó‹ô\X]
+	ÿIÀÃäN¬àZŸ\ä	‹ú[äN¬à	€‹ö‹⁄‹õŸHHö[WŸŸ]ÿ€€ù[ù 	€‹ö‹⁄‹\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	€‹ö‹⁄‹‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+›ö[ô H	€‹ö‹⁄‹õŸK	ÃHöX⁄ùYŸ[‹ôô]H]X\ò[ù0Èô]ô\ûôZX⁄ö\‹ŸI Kà	—Z[àô\ùÿZ\›\»]X\ò[ù0Èô]ô\ûôZX⁄ö\»›\ôHöX⁄Ÿ[Y[]â N¬àõY\ä	‹ú[äN¬à	ö\⁄]‹ì‹[€ú÷…⁄	◊V…⁄XY\â◊HHê€€⁄⁄YNà—T‘“Q]€‹ö‹⁄‹ö\⁄]‹óóê€€ù[ùU\Nà\Xÿ][€ãﬁ]››ÀYõ‹õK]\õ[ò€ŸYé¬à	ö\⁄]‹ì‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ	›XõZ\‹⁄[€äN¬àõ‹à
+	HH»	HŒ»	J  H¬àö[WŸŸ]ÿ€€ù[ù 	XõX’€‹ö‹⁄‹ò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ö\⁄]‹ì‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… K	—Z[ôHù[0È‹⁄YŸHZ[úŸ[ô[ô»›\ôHXôŸ[Zùâ N¬àBàö[WŸŸ]ÿ€€ù[ù 	XõX’€‹ö‹⁄‹ò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ö\⁄]‹ì‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÕéI K	—\»⁄]ù[ô‹€[Z]›\ôHöX⁄\ò⁄Ÿ\Ÿ]ùâ N¬à	[òõﬁãOô^X 	—SUHîì”H€‹ö‹⁄‹‹›XõZ\‹⁄[€ú… N¬à	ò]R[úŸ\ùH	[òõﬁãOúô\\ôJ	“Sî—TïSï»€‹ö‹⁄‹‹›XõZ\‹⁄[€ú»
+⁄]W⁄Y›XõZ]Yÿ]
+HêSQT»
+À I N¬àõ‹à
+	HH»	HÃ»	J  H¬à	ò]R[úŸ\ùOô^X›]J…€‹ö‹⁄‹[ùöY\÷ÃV…‹⁄]W⁄Y	◊K[YJ
+WJN¬àBà	ö\⁄]‹ì‹[€ú÷…⁄	◊V…⁄XY\â◊HHê€€⁄⁄YNà—T‘“Q]€‹ö‹⁄‹ö\⁄]‹åóóê€€ù[ùU\Nà\Xÿ][€ãﬁ]››ÀYõ‹õK]\õ[ò€ŸYé¬à	ö\⁄]‹ì‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	›XõZ\‹⁄[€ã…ÿ‹‹ôâ»Oà	ŸX€€ô€‹ö‹⁄‹⁄Ÿ[óJJN¬àö[WŸŸ]ÿ€€ù[ù 	XõX’€‹ö‹⁄‹ò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ö\⁄]‹ì‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÕéI K	—\»€ÿò[HZ[úŸ[ô[ô‹€[Z]›\ôHöX⁄\ò⁄Ÿ\Ÿ]ùâ N¬à	[òõﬁãOô^X 	—SUHîì”H€‹ö‹⁄‹‹›XõZ\‹⁄[€ú… N¬à	€‹ö‹⁄‹‹[€ú÷…⁄	◊V…€Y]Ÿ	◊HH	‘‘’	Œ¬à	€‹ö‹⁄‹‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ¬à	ÿ‹‹ôâ»Oà	YZ[ê\U⁄Ÿ[ã	ÿX›[€â»Oà	‹õÿŸ\‹ŸY	À	Ÿ[ùûW⁄Y	»Oà	]X⁄Y[ùYà	Ÿ^X›Y	»Oà	Ã	À	‹õÿŸ\‹ŸY	»Oà	ÃIÀàJN¬àö[WŸŸ]ÿ€€ù[ù 	€‹ö‹⁄‹\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	€‹ö‹⁄‹‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… K	—\àôX\òôZ][ô‹‹›]\»›\ôHöX⁄ŸpÈô\ùâ N¬àö[WŸŸ]ÿ€€ù[ù 	€‹ö‹⁄‹\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	€‹ö‹⁄‹‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 K	—Z[àô\ò[]\àôX\òôZ][ô‹‹›]\»›\ôHZﬁô\Y\ùâ N¬à	€‹ö‹⁄‹‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ¬à	ÿ‹‹ôâ»Oà	YZ[ê\U⁄Ÿ[ã	ÿX›[€â»Oà	Ÿ[]IÀ	Ÿ[ùûW⁄Y	»Oà	]X⁄Y[ùYàJN¬àö[WŸŸ]ÿ€€ù[ù 	€‹ö‹⁄‹\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	€‹ö‹⁄‹‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 K	—Z[ôH[òô\›0ÈY›H0Ìúÿ⁄[ô»›\ôHZﬁô\Y\ùâ N¬à	€‹ö‹⁄‹‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ¬à	ÿ‹‹ôâ»Oà	YZ[ê\U⁄Ÿ[ã	ÿX›[€â»Oà	Ÿ[]IÀ	Ÿ[ùûW⁄Y	»Oà	]X⁄Y[ùY	ÿ€€ôö\õI»Oà	ÃIÀàJN¬àö[WŸŸ]ÿ€€ù[ù 	€‹ö‹⁄‹\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	€‹ö‹⁄‹‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… H	âàYö[WŸ^\› 	]X⁄Y[ù]
+Kà	—YHô\›0ÈY›HZ[úŸ[ô[ô»[ôZôH]ZH›\ô[àöX⁄Ÿ[0Ìúÿ⁄â N¬à	€‹ö‹⁄‹‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ¬à	ÿ‹‹ôâ»Oà	YZ[ê\U⁄Ÿ[ã	ÿX›[€â»Oà	‹Ÿ][ô‹…À	Ÿ[òXõY	»Oà	Ã	À	Ÿ^X›Y	»Oà	ÃIÀàJN¬àö[WŸŸ]ÿ€€ù[ù 	€‹ö‹⁄‹\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	€‹ö‹⁄‹‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… K	—\àŸ\ö‹›]Z[ôÿ[ô»€€õùHöX⁄XZ›]öY\ùŸ\ô[ãâ N¬à	ö\⁄]‹ì‹[€ú÷…⁄	◊V…€Y]Ÿ	◊HH	——U	Œ¬à[úŸ]
+	ö\⁄]‹ì‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊JN¬à	\ÿXõY€‹ö‹⁄‹Hö[WŸŸ]ÿ€€ù[ù 	XõX’€‹ö‹⁄‹à	œÿ]YôÿXôOX]YôÿXôK^ùŸZIÀò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ö\⁄]‹ì‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 H	âà\◊‹›ö[ô 	\ÿXõY€‹ö‹⁄‹
+Bà	âà\›óÿ€€ùZ[ú 	\ÿXõY€‹ö‹⁄‹	€ò[YOHò]X⁄Y[ùâ K	—\àXZ›]öY\ùHZ[ôÿ[ô»ôZY›HZ[àZ[úŸ[ôYõ‹õ][\ãâ N¬àö[WŸŸ]ÿ€€ù[ù 	XõX’€‹ö‹⁄‹ò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	\ÿXõY‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ… K	—XZ›]öY\ù\àZ[ôÿ[ô»Zﬁô\Y\ùZ[úŸ[ô[ôŸ[ãâ N¬à	ò]R[úŸ\ùHù[¬à	[ùöY\‘]Y\ûHHù[¬à	[òõﬁàHù[¬à^X›
+ô[ò[YJ	[òõﬁ]	[òõﬁ]à	ÀõZ\‹⁄[ô… K	—\àZ[ôÿ[ô»€€õùH∞Ôà[àôZ\ù\›öX⁄[Xô[ò[õùŸ\ô[ãâ N¬à	€‹ö‹⁄‹‹[€ú÷…⁄	◊V…€Y]Ÿ	◊HH	——U	Œ¬à[úŸ]
+	€‹ö‹⁄‹‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊JN¬àö[WŸŸ]ÿ€€ù[ù 	€‹ö‹⁄‹\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	€‹ö‹⁄‹‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÕL… Kà	—Z[àôZ[ô\àZ[ôŸ\öX⁄]\àŸ\ö‹›]Z[ôÿ[ô»›\ôHöX⁄[»ôZ\à\öÿ[õùâ N¬à^X›
+ô[ò[YJ	[òõﬁ]à	ÀõZ\‹⁄[ô…À	[òõﬁ]
+K	—\àZ[ôÿ[ô»€€õùHòX⁄[HôZ\ù\›öX⁄⁄YY\ö\ôŸ\›[Ÿ\ô[ãâ N¬à	YZ[ê\S‹[€ú÷…⁄	◊V…€Y]Ÿ	◊HH	‘‘’	Œ¬à	YZ[ê\S‹[€ú÷…⁄	◊V…⁄XY\â◊HèHóóê€€ù[ùU\Nà\Xÿ][€ã⁄ú€€àé¬à	\P‹ôX]HH…ÿX›[€â»Oà	ÿ‹ôX]IÀ	›]I»Oà	–TH\›	À	‹€Y…»Oà	ÿ\K]\›	Àà	‹›[[X\ûI»Oà	…À	ÿõŸI»Oà	’\ú‹∞Ôô€X⁄\à^	À	ÿõŸWŸõ‹õX]	»Oà	‹›ùX›\ôY	◊N¬à	YZ[ê\S‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHú€€óŸ[ò€ŸJ	\P‹ôX]Kî””ó’ì’◊””ó—Tîì‘äN¬àö[WŸŸ]ÿ€€ù[ù 	YZ[ê\U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	YZ[ê\S‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ… Kà	—YHÿ⁄ôZXãPTHZﬁô\Y\ùHZ[ôH[ôúòYŸH⁄ôH‘‘ëãU⁄Ÿ[ãâ N¬à	YZ[ê\S‹[€ú÷…⁄	◊V…⁄XY\â◊HèHóóñP‘‘ëãU⁄Ÿ[éààà	YZ[ê\U⁄Ÿ[é¬à	‹õ€ô’\S‹[€ú»H	YZ[ê\S‹[€úŒ¬à	‹õ€ô’\S‹[€ú÷…⁄	◊V…⁄XY\â◊HH	–€€⁄⁄YNà—T‘“QZ\›‹û]\›YZ[â¬ààóóê€€ù[ùU\Nà^‹Z[óóñP‘‘ëãU⁄Ÿ[éààà	YZ[ê\U⁄Ÿ[é¬àö[WŸŸ]ÿ€€ù[ù 	YZ[ê\U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹õ€ô’\S‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÕMI Kà	—YHÿ⁄ôZXãPTHZﬁô\Y\ùHZ[ô[à[ô\ô[àYYY[ù\â N¬à	YZ[ê\S‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHú€€óŸ[ò€ŸJà	\P‹ôX]H
+»…ŸöY[…»Oà…ŸŸZZ[I»Oà	›ô\òõ›[â◊WKî””ó’ì’◊””ó—Tîì‘Çà
+N¬àö[WŸŸ]ÿ€€ù[ù 	YZ[ê\U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	YZ[ê\S‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—YHÿ⁄ôZXãPTHZﬁô\Y\ùHöX⁄[ù\ú›0ÔùH›ùZ›\öY\ùHô[\ãâ N¬à	YZ[ê\S‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHú€€óŸ[ò€ŸJà\úò^WŸYôó⁄Ÿ^J	\P‹ôX]K…ÿõŸI»OàùYWJKî””ó’ì’◊””ó—Tîì‘Çà
+N¬àö[WŸŸ]ÿ€€ù[ù 	YZ[ê\U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	YZ[ê\S‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—YHÿ⁄ôZXãPTHZﬁô\Y\ùHZ[ô[à[ùõ€›0ÈôYŸ[à[ù›\ôãâ N¬à	YZ[ê\S‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHú€€óŸ[ò€ŸJà\úò^W‹ô\XŸJ	\P‹ôX]K…ÿõŸWŸõ‹õX]	»Oà	⁄[	◊JKî””ó’ì’◊””ó—Tîì‘Çà
+N¬àö[WŸŸ]ÿ€€ù[ù 	YZ[ê\U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	YZ[ê\S‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—YHÿ⁄ôZXãPTHZﬁô\Y\ùHZ[àöX⁄[ù\ú›0Ôù\»^õ‹õX]â N¬à	YZ[ê\S‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHú€€óŸ[ò€ŸJ	\P‹ôX]Kî””ó’ì’◊””ó—Tîì‘äN¬à	YZ[ê\PõŸHHö[WŸŸ]ÿ€€ù[ù 	YZ[ê\U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	YZ[ê\S‹[€ú JN¬à	\QòYùHú€€óŸX€ŸJ
+›ö[ô H	YZ[ê\PõŸKùYKMãî””ó’ì’◊””ó—Tîì‘äV…Ÿ]I◊Hœ»ù[¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃåI H	âà\◊ÿ\úò^J	\QòYù
+Bà	âà
+	\QòYù…›ô\ú⁄[€ó€õ…◊Hœ»ù[
+HOOHH	âà\◊‹›ö[ô 	\QòYù…ÿ€€ù[ù⁄Y	◊Hœ»ù[
+Kà	—YHÿ⁄ôZXãPTH\ú›[HŸZ[ô[à[ù›\ôãâ N¬à	\U\]HH…ÿX›[€â»Oà	›\]IÀ	ÿ€€ù[ù⁄Y	»Oà	\QòYù…ÿ€€ù[ù⁄Y	◊K	›ô\ú⁄[€ó€õ…»OàKà	›]I»Oà	–THŸpÈô\ù	À	‹€Y…»Oà	ÿ\K]\›	À	‹›[[X\ûI»Oà	…À	ÿõŸI»Oà	”ô]YHò\‹›[ô…◊N¬à	YZ[ê\S‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHú€€óŸ[ò€ŸJ	\U\]Kî””ó’ì’◊””ó—Tîì‘äN¬à	YZ[ê\PõŸHHö[WŸŸ]ÿ€€ù[ù 	YZ[ê\U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	YZ[ê\S‹[€ú JN¬à	\U\]YHú€€óŸX€ŸJ
+›ö[ô H	YZ[ê\PõŸKùYKMãî””ó’ì’◊””ó—Tîì‘äN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 Bà	âà
+	\U\]Y…Ÿ]I◊V…›ô\ú⁄[€ó€õ…◊Hœ»ù[
+HOOHãà	—YHÿ⁄ôZXãPTH‹ZX⁄\ùHŸZ[ôHô]YH[ù›\ôúŸò\‹›[ôÀâ N¬à	õ‹õX]]Y\ûHH	€€ù[ùOúô\\ôJ	‘—SP’õŸWŸõ‹õX]îì”H€€ù[ù›ô\ú⁄[€ú»“TëH€€ù[ù⁄YH»‘ëTàñHô\ú⁄[€ó€õ… N¬à	õ‹õX]]Y\ûKOô^X›]J…\QòYù…ÿ€€ù[ù⁄Y	◊WJN¬à^X›
+	õ‹õX]]Y\ûKOôô]⁄[
+ŒéëëU“–””SSäHOOH…‹›ùX›\ôY	À	‹›ùX›\ôY	◊Kà	—\»[ôŸ[Y›H^õ‹õX]›\ôHöX⁄Ÿ\‹ZX⁄\ùŸ\àôZ[HTKU\]H⁄ôHõ‹õX][ôÿXôHô\∞Èô\ùâ N¬à	õ‹õX]]Y\ûKOò€‹ŸP›\ú€‹ä
+N¬à	õ‹õX]€õP‹ôX]HH\úò^W‹ô\XŸJ	\P‹ôX]K…›]I»Oà	—õ‹õX]TIÀ	‹€Y…»Oà	Ÿõ‹õX]X\IÀ	ÿõŸWŸõ‹õX]	»Oà	‹Z[â◊JN¬à	YZ[ê\S‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHú€€óŸ[ò€ŸJ	õ‹õX]€õP‹ôX]Kî””ó’ì’◊””ó—Tîì‘äN¬à	õ‹õX]€õTô\‹€úŸHHö[WŸŸ]ÿ€€ù[ù 	YZ[ê\U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	YZ[ê\S‹[€ú JN¬à	õ‹õX]€õHHú€€óŸX€ŸJ
+›ö[ô H	õ‹õX]€õTô\‹€úŸKùYKMãî””ó’ì’◊””ó—Tîì‘äV…Ÿ]I◊Hœ»ù[¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃåI H	âà\◊ÿ\úò^J	õ‹õX]€õJKà	—\àõ‹õX]U\›[ù›\ôà€€õùHöX⁄0Ôô\àYHTH\ú›[Ÿ\ô[ãâ N¬à	õ‹õX]€õU\]HH…ÿX›[€â»Oà	›\]IÀ	ÿ€€ù[ù⁄Y	»Oà	õ‹õX]€õV…ÿ€€ù[ù⁄Y	◊K	›ô\ú⁄[€ó€õ…»OàKà	›]I»Oà	—õ‹õX]TIÀ	‹€Y…»Oà	Ÿõ‹õX]X\IÀ	‹›[[X\ûI»Oà	…À	ÿõŸI»Oà	»»0Áô\úÿ⁄öYù	Àà	ÿõŸWŸõ‹õX]	»Oà	‹›ùX›\ôY	◊N¬à	YZ[ê\S‹[€ú÷…⁄	◊V…ÿ€€ù[ù	◊HHú€€óŸ[ò€ŸJ	õ‹õX]€õU\]Kî””ó’ì’◊””ó—Tîì‘äN¬àö[WŸŸ]ÿ€€ù[ù 	YZ[ê\U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	YZ[ê\S‹[€ú JN¬à	õ‹õX]]Y\ûKOô^X›]J…õ‹õX]€õV…ÿ€€ù[ù⁄Y	◊WJN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 Bà	âà	õ‹õX]]Y\ûKOôô]⁄[
+ŒéëëU“–””SSäHOOH…‹Z[âÀ	‹›ùX›\ôY	◊Kà	—\»TKU\]H0Èô\ùH\»õ‹õX]öX⁄[àZ[ô\àô]Y[àò\‹›[ôÀâ N¬à	õ‹õX]]Y\ûKOò€‹ŸP›\ú€‹ä
+N¬à	ôXY‹[€ú»H…⁄	»Oà…⁄Y€õ‹ôWŸ\úõ‹ú…»OàùYK	Ÿõ€›◊€ÿÿ][€â»Oà	›[Y[›]	»OàWWN¬à	\Uô\ú⁄[€ï\õH	YZ[ê\U\õà	œ‹ô\€›\òŸO]ô\ú⁄[€âò€€ù[ù⁄YI»à	\QòYù…ÿ€€ù[ù⁄Y	◊N¬àö[WŸŸ]ÿ€€ù[ù 	\Uô\ú⁄[€ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ôXY‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÕI K	—Z[à[ù›\ôàÿ\à⁄ôH[õY[[ô»0Ôô\àYHTH\ÿò\ãâ N¬à	ôXY‹[€ú÷…⁄	◊V…⁄XY\â◊HH	–€€⁄⁄YNà—T‘“QZ\›‹û]\›Y]‹âŒ¬à	ôXYõŸHHö[WŸŸ]ÿ€€ù[ù 	YZ[ê\U\õà	œ‹ô\€›\òŸOX€€ù[ù…úOX\K]\›	úYŸOLIÀò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ôXY‹[€ú JN¬à	ôXY\›Hú€€óŸX€ŸJ
+›ö[ô H	ôXYõŸKùYKÃãî””ó’ì’◊””ó—Tîì‘äN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 Bà	âà
+	ôXY\›…€Y]I◊V…››[	◊Hœ»ù[
+HOOHH	âà
+	ôXY\›…€Y]I◊V…‹YŸW‹⁄^ôI◊Hœ»ù[
+HOOHLà	âà
+	ôXY\›…Ÿ]I◊VÃV…ÿ€€ù[ù⁄Y	◊Hœ»ù[
+HOOH	\QòYù…ÿ€€ù[ù⁄Y	◊Bà	âà
+[ù
+H
+	ôXY\›…Ÿ]I◊VÃV…›ô\ú⁄[€ó€õ…◊Hœ»
+HOOHãà	—YHôYZ›[€ô[HTKS\›HYYô\ùHöX⁄YHZ›Y[Hò\‹›[ôÀâ N¬à	ôXYõŸHHö[WŸŸ]ÿ€€ù[ù 	\Uô\ú⁄[€ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ôXY‹[€ú JN¬à	ôXYô\ú⁄[€àHú€€óŸX€ŸJ
+›ö[ô H	ôXx€ç¥∂âûÀk∫wµÁH›óÿ€€ùZ[ú [\ŸJóàã	‹ô\‹€úŸW⁄XY\àœ»◊JK	’ò\ûNàXÿŸ\S[ô›XYŸI Kà	—YHö[‹ö\⁄Y\ùHúõ›‹Ÿ\ú‹òX⁄H⁄\ôöX⁄∞ÔàZ[X]]\ÀpÁô\ú⁄X⁄[àô\ùŸ[ô]â N¬à	^X⁄]\›[ô»Hö[WŸŸ]ÿ€€ù[ù 	]\’\õà	…ò[ú⁄X⁄XôZ]òYYŸIú‹òX⁄OYIÀò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	úõ›‹Ÿ\ì‹[€ú JN¬à^X›
+\◊‹›ö[ô 	^X⁄]\›[ô H	âàôY◊€X]⁄
+	ﬂè[€\‹œHò€€ù[ù[\›]\À[\›[ôÀ\ô\›[»èääè O›[üú…À	^X⁄]\›[ôÀ	[ô›XYŸS\›
+HOOHBà	âà›óÿ€€ùZ[ú 	[ô›XYŸS\›ÃWK	‹ŸZ]O]\›ŸZ]I H	âà\›óÿ€€ùZ[ú 	[ô›XYŸS\›ÃWK	‹ŸZ]OX\K]\›	 Kà	—Z[ôH]\Ÿ∞Ô⁄€X⁄Ÿ]ÈH‹òX⁄H0Ôô\úÿ⁄ôZXùYHúõ›‹Ÿ\ú‹òX⁄HöX⁄â N¬à	[\›[ô»Hö[WŸŸ]ÿ€€ù[ù 	]\’\õà	…ò[ú⁄X⁄XôZ]òYYŸIú‹òX⁄OIÀò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	úõ›‹Ÿ\ì‹[€ú JN¬à^X›
+\◊‹›ö[ô 	[\›[ô H	âàôY◊€X]⁄
+	ﬂè[€\‹œHò€€ù[ù[\›]\À[\›[ôÀ\ô\›[»èääè O›[üú…À	[\›[ôÀ	[ô›XYŸS\›
+HOOHBà	âà›óÿ€€ùZ[ú 	[ô›XYŸS\›ÃWK	‹ŸZ]O]\›ŸZ]I H	âà›óÿ€€ùZ[ú 	[ô›XYŸS\›ÃWK	‹ŸZ]OX\K]\›	 Bà	âà›óÿ€€ùZ[ú 	[\›[ôÀ	⁄ôYèHö[ô^ú‹‹òX⁄OHâ Bà	âà\›óÿ€€ùZ[ú 	[\›[ôÀ	ÿ[ú⁄X⁄\ÿYŸ[âò[\‹‹òX⁄OI Bà	âà›óÿ€€ùZ[ú 	[\›[ôÀ	ÿYZ[ãX€€ù[ùú›\\‹›	ò[\‹‹òX⁄OI Kà	—YH^^ö]H]\›ÿZ[\à‹òX⁄[à⁄\ôöX⁄ôZXôZ[[ãâ N¬à	ö[\ôY\›[ô»Hö[WŸŸ]ÿ€€ù[ù 	]\’\õà	…ò[ú⁄X⁄XôZ]òYYŸIú‹òX⁄OIúOPTIú€‹ù]]IÀàò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	úõ›‹Ÿ\ì‹[€ú JN¬à^X›
+\◊‹›ö[ô 	ö[\ôY\›[ô Bà	âàôY◊€X]⁄
+	ﬂè[€\‹œHò€€ù[ù[\›]\À[\›[ôÀ\ô\›[»èääè O›[üú…À	ö[\ôY\›[ôÀ	[ô›XYŸS\›
+HOOHBà	âà›óÿ€€ùZ[ú 	[ô›XYŸS\›ÃWK	‹ŸZ]OX\K]\›	 H	âà\›óÿ€€ùZ[ú 	[ô›XYŸS\›ÃWK	‹ŸZ]O]\›ŸZ]I Bà	âà›óÿ€€ùZ[ú 	ö[\ôY\›[ôÀ	ÃHô\∞Ìôôô[ùX⁄\àôZ]òY… Kà	—YH›X⁄H[à\àZ[X]]\ÀpÁô\ú⁄X⁄ö[\ùŸ\à∞È[ö[HöX⁄€‹úôZ›â N¬à	[ùò[Y\›[ô”‹[€ú»H	úõ›‹Ÿ\ì‹[€úŒ¬à	[ùò[Y\›[ô”‹[€ú÷…⁄	◊V…⁄Y€õ‹ôWŸ\úõ‹ú…◊HHùYN¬àö[WŸŸ]ÿ€€ù[ù 	]\’\õà	…ò[ú⁄X⁄XôZ]òYYŸIú€‹ùZ[ùò[Y	Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	[ùò[Y\›[ô”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—YHZ[X]]\ÀpÁô\ú⁄X⁄Zﬁô\Y\ù[ôÔYŸHö[\ãâ N¬à	\ôX›YŸHHö[WŸŸ]ÿ€€ù[ù 	]\’\õà	…úŸZ]O]\›ŸZ]IÀò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	úõ›‹Ÿ\ì‹[€ú JN¬à^X›
+\◊‹›ö[ô 	\ôX›YŸJH	âà›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 Kà	—Z[à\ôZ›\à[ö[€[ö»›\ôH\ò⁄YHúõ›‹Ÿ\ú‹òX⁄H[ûùYÈô€X⁄â N¬à	ò[òX⁄”‹[€ú»H	‹[€úŒ¬à	ò[òX⁄”‹[€ú÷…⁄	◊V…⁄XY\â◊HèHóóêXÿŸ\S[ô›XYŸNàúãP–Kúé‹OLéé¬à	ò[òX⁄”\›[ô»Hö[WŸŸ]ÿ€€ù[ù 	]\’\õà	…ò[ú⁄X⁄XôZ]òYYŸIÀò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ò[òX⁄”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	ò[òX⁄”\›[ô H	âàôY◊€X]⁄
+	ﬂè[€\‹œHò€€ù[ù[\›]\À[\›[ôÀ\ô\›[»èääè O›[üú…À	ò[òX⁄”\›[ôÀ	[ô›XYŸS\›
+HOOHBà	âà›óÿ€€ùZ[ú 	[ô›XYŸS\›ÃWK	‹ŸZ]O]\›ŸZ]I H	âà\›óÿ€€ùZ[ú 	[ô›XYŸS\›ÃWK	‹ŸZ]OX\K]\›	 Kà	–ôZHôZ[ô\àúõ›‹Ÿ\ú‹òX⁄H⁄\ôöX⁄]YàYHŸXú⁄]KT‹òX⁄Hù\∞Ô⁄ŸŸYò[[ãâ N¬àõ‹ôXX⁄
+…€‹ùI»Oà	”‹ùH[ùX⁄Ÿ[âÀ	›[Y[â»Oà	’[Y[à[ùX⁄Ÿ[â◊H\»	öY]»Oà	XY[ô H¬à	\›[ô»Hö[WŸŸ]ÿ€€ù[ù 	]\’\õà	…ò[ú⁄X⁄I»à	öY]Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 H	âà\◊‹›ö[ô 	\›[ô Bà	âà›óÿ€€ùZ[ú 	\›[ôÀ	œOâ»à	XY[ô»à	œ⁄Oâ Kà	—Z[ôHZ[X]]\ÀpÁô\ú⁄X⁄\›öX⁄ô\ô∞Ôÿò\ãâ N¬àBà	]\—õ‹õHHö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ã][YKúÿ€€ôöY›\ôOZZ[X]]\…Ààò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹[€ú JN¬à^X›
+\◊‹›ö[ô 	]\—õ‹õJH	âà›óÿ€€ùZ[ú 	]\—õ‹õK	‹õ€OHùXõ\›â Bà	âà›óÿ€€ùZ[ú 	]\—õ‹õK	€ò[YOHùò[Y\÷€Ÿ€◊Hâ H	âà›óÿ€€ùZ[ú 	]\—õ‹õK	€ò[YOHùò[Y\÷⁄\õ◊⁄[XYŸWHâ Bà	âà›óÿ€€ùZ[ú 	]\—õ‹õK	€ò[YOHùò[Y\÷Ÿò]öX€€óHâ H	âà›óÿ€€ùZ[ú 	]\—õ‹õK	€ò[YOHùò[Y\÷⁄€YW€^[›]Hâ Bà	âà›óÿ€€ùZ[ú 	]\—õ‹õK	€ò[YOHùò[Y\÷€[ô›XYŸW‹Ÿ[X›‹óHâ Bà	âà›óÿ€€ùZ[ú 	]\—õ‹õK	€ò[YOHùò[Y\÷€[ô›XYŸWŸYò][Hâ Bà	âà›óÿ€€ùZ[ú 	]\—õ‹õK	ÿ\‹Ÿ]ù\›X]\Àúô… Bà	âà›óÿ€€ùZ[ú 	]\—õ‹õK	‹⁄]X\‹Ÿ]ú⁄]KZ[XYŸKúô… Bà	âàôY◊€X]⁄
+	À€ò[YOHúô]ö\⁄[€ààò[YOHäÿKYåNW^ÕçJHã…À	]\—õ‹õK	]\‘ô]ö\⁄[€äHOOHKà	—YHZ[X]]\ÀR€€ôöY›\ò][€à[ù0ÈöX⁄[Hô\ôZX⁄Kâ N¬à	‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ…ÿ‹‹ôâ»Oà	⁄Ÿ[ñÃWK	ÿX›[€â»Oà	‹Ÿ][ô‹…Àà	›[YW⁄Y	»Oà	⁄Z[X]]\…À	‹ô]ö\⁄[€â»Oà	]\‘ô]ö\⁄[€ñÃWKà	ÿ›\›€I»Oà…⁄\õ◊›]I»Oà	ÃIÀ	⁄\õ…»Oà	ÃIÀ	€Ÿ€…»Oà	ÃIÀ	⁄\õ◊⁄[XYŸI»Oà	ÃIÀà	€[ô›XYŸW‹Ÿ[X›‹â»Oà	ÃIÀ	€[ô›XYŸWŸYò][	»Oà	ÃIÀ	‹XŸWÿ\ù	»Oà	ÃIÀà	€[ôÿÿ\Wÿ\ù	»Oà	ÃIÀ	‹XŸ\◊›]I»Oà	ÃIÀ	‹XŸZ€\óÃI»Oà	ÃI◊Kà	›ò[Y\…»Oà…⁄\õ◊›]I»Oà	”YZ[à][	À	⁄\õ…»Oà	€ŸôâÀ	€Ÿ€…»Oà	‹⁄]X\‹Ÿ]ú⁄]KZ[XYŸKúô…À	⁄\õ◊⁄[XYŸI»Oà	€õ€ôIÀà	€[ô›XYŸW‹Ÿ[X›‹â»Oà	€€âÀ	€[ô›XYŸWŸYò][	»Oà	‹⁄]IÀ	‹XŸWÿ\ù	»Oà	‹⁄]X\‹Ÿ]ú⁄]KZ[XYŸKúô…Àà	€[ôÿÿ\Wÿ\ù	»Oà	‹⁄]X\‹Ÿ]ú⁄]KZ[XYŸKúô…À	‹XŸ\◊›]I»Oà	”‹ùHõ‹à‹ù	Àà	‹XŸZ€\óÃI»Oà	‹⁄]X\‹Ÿ]ú⁄]KZ[XYŸKúô…◊WJN¬àö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ã][YKú	Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… K	“Z[X]]\ÀQZ[ú›[[ôŸ[à€€õù[àöX⁄Ÿ\‹ZX⁄\ùŸ\ô[ãâ N¬à	]\–õŸHHö[WŸŸ]ÿ€€ù[ù 	]\’\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹[€ú JN¬à^X›
+\◊‹›ö[ô 	]\–õŸJH	âà\›óÿ€€ùZ[ú 	]\–õŸK	ÿ€\‹œHò]\ÀZ\õ»â Bà	âà›óÿ€€ùZ[ú 	]\–õŸK	›[YKX\‹Ÿ]ú€ò[YO\⁄]KZ[XYŸKúô… Bà	âà›óÿ€€ùZ[ú 	]\–õŸK	–]Yà‹\ô[ú›X⁄I H	âà›óÿ€€ùZ[ú 	]\–õŸK	⁄YHò€€ù[ù[[ô›XYŸHâ Kà	“Z[X]]\ÀS›ô\úöY\»›\ô[àöX⁄[ôŸ]Ÿ[ô]â N¬à	⁄]S\›[ô»Hö[WŸŸ]ÿ€€ù[ù 	]\’\õà	…ò[ú⁄X⁄XôZ]òYYŸIÀò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	úõ›‹Ÿ\ì‹[€ú JN¬à^X›
+\◊‹›ö[ô 	⁄]S\›[ô H	âàôY◊€X]⁄
+	ﬂè[€\‹œHò€€ù[ù[\›]\À[\›[ôÀ\ô\›[»èääè O›[üú…À	⁄]S\›[ôÀ	[ô›XYŸS\›
+HOOHBà	âà›óÿ€€ùZ[ú 	[ô›XYŸS\›ÃWK	‹ŸZ]O]\›ŸZ]I H	âà\›óÿ€€ùZ[ú 	[ô›XYŸS\›ÃWK	‹ŸZ]OX\K]\›	 Kà	—YHŸXú⁄]KT‹òX⁄Hÿ[õàöX⁄[»‹òX⁄õ‹ôÿXôH]\ŸŸ]ÈŸ\ô[ãâ N¬à^X›
+ôY◊€X]⁄
+	À⁄ôYèHä[YWú›[YW‹ô]öY]œZZ[X]]\÷◊àóJ Hã…À	]\–õŸK	]\–‹‹ HOOHKà	—\»Z[X]]\ÀT›[\⁄Y]ôZâ N¬à	]\‘›[HHö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	À…¬àà[Ÿ[ù]WŸX€ŸJ	]\–‹‹÷ÃWKSï‘US’TÀ	’UãN	 Kò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹[€ú JN¬à^X›
+\◊‹›ö[ô 	]\‘›[JH	âà›óÿ€€ùZ[ú 	]\‘›[K	ÀKX]\ÀZ\õÀZ[XYŸNàõ€ôI Kà	—\»XôŸ]ÈH∞Ôô[òö[⁄\ôöX⁄ô\∞Ô⁄‹⁄X⁄Y›â N¬à^X›
+›óÿ€€ùZ[ú 	]\‘›[K	ÀKX]\À[[ôÿÿ\KZ[XYŸNà\õ
+ù[YKX\‹Ÿ]ú€ò[YO\⁄]KZ[XYŸKúô»äI Kà	—\»€€ôöY›\öY\ùHŸXú⁄]KPö[⁄\ôöX⁄[H[YHô\ùŸ[ô]â N¬à^X›
+›óÿ€€ùZ[ú 	]\‘›[K	›⁄YàL	N»X^]⁄Yàõ€ôI Kà	—YHúôZ]HZ[X]]\ÀUò\öX[ùHôY‹ô[ûùYHô[ú›\òúôZ]H\õô]]â N¬à	⁄]R[XYŸHHö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	À›[YKX\‹Ÿ]ú€ò[YO\⁄]KZ[XYŸKúô…Ààò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	⁄]R[XYŸJH	âà›ó‹›\ù◊›⁄]
+	⁄]R[XYŸKóTë◊óóXWàäBà	âà›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 Kà	—Z[à]\ŸŸ]È\»ŸXú⁄]KPö[⁄\ôöX⁄]\ŸŸ[YYô\ùâ N¬àõ‹ôXX⁄
+…›[úŸ[X›Yúô…À	ÀãâLëú⁄]KX€€ôöY…Lëú⁄]Köú€€â◊H\»	ò[YJH¬àö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	À›[YKX\‹Ÿ]ú€ò[YOI»à	ò[YKàò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—Z[ôHöX⁄]\ŸŸ]ÈHŸ\à[ôÔYŸHŸXú⁄]KQ]ZH›\ôH]\ŸŸ[YYô\ùâ N¬àBàÀ»X›]ò]H[\‹ò\ö[Nà\›[ô‹»]\›\ŸHHX›]ôH[YI‹»XŸZ€\ãõ›Hô]öY]ÀÇà	‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ…ÿ‹‹ôâ»Oà	⁄Ÿ[ñÃWK	ÿX›[€â»Oà	ÿX›]ò]IÀà	›[YW⁄Y	»Oà	⁄Z[X]]\…À	Ÿ^X›Y›[YW⁄Y	»Oà	€õ‹ôX⁄	◊JN¬àö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ã][YKú	Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… K	–ÿ[õõ›X›]ò]HHö^\ôH[YKâ N¬àûH¬àõ‹ôXX⁄
+…ÀÿYZ[ãú‹›X⁄O\ôYZ›[€úŸ[ù›\ôâÀ	ÀÿYZ[ãX€€ù[ùú‹›X⁄O\ôYZ›[€úŸ[ù›\ôâÀà	ÀÿYZ[ãX€€ù[ùú‹›X⁄O\ôYZ›[€úŸ[ù›\ôâò[ú⁄X⁄Zÿ\ù[â◊H\»	\›[ô‘]
+H¬à	X›]ôTXŸZ€\àHö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	\›[ô‘]àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹[€ú JN¬à^X›
+\◊‹›ö[ô 	X›]ôTXŸZ€\äH	âà›óÿ€€ùZ[ú 	X›]ôTXŸZ€\ãà	ÿ€\‹œHò€\ÀX€€ù[ù][Xã\XŸZ€\àà‹òœHù[YKX\‹Ÿ]ú€ò[YO\⁄]KZ[XYŸKúô»â Kà	–X›]ôH[YHXŸZ€\àZ\‹⁄[ô»[àYZ[à\›[ôÀâ N¬àBàHö[ò[H¬à	‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ…ÿ‹‹ôâ»Oà	⁄Ÿ[ñÃWK	ÿX›[€â»Oà	ÿX›]ò]IÀà	›[YW⁄Y	»Oà	€õ‹ôX⁄	À	Ÿ^X›Y›[YW⁄Y	»Oà	⁄Z[X]]\…◊JN¬àö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ã][YKú	Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹›
+JN¬àBà	›\›€TXŸ\»Hö[WŸŸ]ÿ€€ù[ù 	]\’\õà	…ò[ú⁄X⁄[‹ùIÀò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹[€ú JN¬à^X›
+\◊‹›ö[ô 	›\›€TXŸ\ H	âà›óÿ€€ùZ[ú 	›\›€TXŸ\À	œOì‹ùHõ‹à‹ù⁄Oâ Bà	âà›óÿ€€ùZ[ú 	›\›€TXŸ\À	ÿ]\À\XŸ\ÀZ\õ… Kà	—YHŸXú⁄]KUõ‹ôÿXô[à∞Ôà‹ùÔô\ú⁄X⁄[ô[\›ò][€àôZ[ãâ N¬à	]\—õ‹õHHö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ã][YKúÿ€€ôöY›\ôOZZ[X]]\…Ààò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹[€ú JN¬à^X›
+\◊‹›ö[ô 	]\—õ‹õJH	âà›óÿ€€ùZ[ú 	]\—õ‹õK	›ò[YOHìYZ[à][â Bà	âàôY◊€X]⁄
+	À€ò[YOHúô]ö\⁄[€ààò[YOHäÿKYåNW^ÕçJHã…À	]\—õ‹õK	]\‘ô]ö\⁄[€äHOOHKà	“Z[X]]\ÀU^›\ôHöX⁄[ùô\∞Èô\ùŸ\‹ZX⁄\ùâ N¬à	‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ…ÿ‹‹ôâ»Oà	⁄Ÿ[ñÃWK	ÿX›[€â»Oà	‹ô\Ÿ]	Àà	›[YW⁄Y	»Oà	⁄Z[X]]\…À	‹ô]ö\⁄[€â»Oà	]\‘ô]ö\⁄[€ñÃWWJN¬àö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ã][YKú	Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… K	“Z[X]]\ÀQYò][»€€õù[àöX⁄⁄YY\ö\ôŸ\›[Ÿ\ô[ãâ N¬àõ‹ôXX⁄
+	[ô›XYŸQö^\ô\»\»	ö^\ôJH¬à	\]Qö^\ôKOô^X›]J…ö^\ôV…‹õ€W⁄Ÿ^I◊K	ö^\ôV…€[ô›XYŸI◊K	ö^\ôV…›ô\ú⁄[€ó⁄Y	◊WJN¬àBà	‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ…ÿ‹‹ôâ»Oà	⁄[ùò[Y	À	ÿX›[€â»Oà	ÿX›]ò]IÀ	›[YW⁄Y	»Oà	⁄€\âÀ	Ÿ^X›Y›[YW⁄Y	»Oà	€õ‹ôX⁄	◊JN¬àö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ã][YKú	Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ… Kà	—YH[YKP]\›ÿZZﬁô\Y\ù[ôúòYŸ[à⁄ôHÔYŸ[à‘‘ëãU⁄Ÿ[ãâ N¬à	‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ…ÿ‹‹ôâ»Oà	⁄Ÿ[ñÃWK	ÿX›[€â»Oà	ÿX›]ò]IÀ	›[YW⁄Y	»Oà	⁄€\âÀ	Ÿ^X›Y›[YW⁄Y	»Oà	€õ‹ôX⁄	◊JN¬àö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ã][YKú	Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… Kà	—YH[YKP]\›ÿZ€€õùH[HòX⁄Ÿ[ôöX⁄Ÿ\‹ZX⁄\ùŸ\ô[ãâ N¬à	[YPõŸHHö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	À›[YKú	Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹[€ú JN¬à^X›
+\◊‹›ö[ô 	[YPõŸJH	âà›óÿ€€ùZ[ú 	[YPõŸK	ÿõŸKú›\ù\ãô\⁄Y€ãZ€\â Kà	—YH[HòX⁄Ÿ[ôŸ\‹ZX⁄\ùH[YKP]\›ÿZ\›öX⁄Z›]ãâ N¬à	Y⁄[ï\õH	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ã\Y⁄[úÀú	Œ¬àö[WŸŸ]ÿ€€ù[ù 	Y⁄[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	Y]‹ì‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ… Kà	”öX⁄ö]ö[Y⁄Y\ùHôYZ›]\ôHÌõõô[àY⁄[ú»ô\ùÿ[[ãâ N¬à	Y⁄[êõŸHHö[WŸŸ]ÿ€€ù[ù 	Y⁄[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹[€ú JN¬à^X›
+\◊‹›ö[ô 	Y⁄[êõŸJH	âà›óÿ€€ùZ[ú 	Y⁄[êõŸK	–ôZ\‹Y[[ùŸZ\… Bà	âàôY◊€X]⁄
+	À€ò[YOHò‹‹ôààò[YOHäÿKYåNWJ Hã…À	Y⁄[êõŸK	Y⁄[ï⁄Ÿ[äHOOHBà	âàôY◊€X]⁄
+	À€ò[YOHúô]ö\⁄[€ààò[YOHäÿKYåNW^ÕçJHã…À	Y⁄[êõŸK	Y⁄[îô]ö\⁄[€äHOOHKà	—YHY⁄[ùô\ùÿ[[ô»ôZY›ŸZ[ô[àŸ\∞Ôù[àÿ][Ÿ»Ÿ\àŸZ[ôHÿ⁄]ùŸ\ùKâ N¬à	Y⁄[î‹›H	‹[€úŒ¬à	Y⁄[î‹›…⁄	◊V…€Y]Ÿ	◊HH	‘‘’	Œ¬à	Y⁄[î‹›…⁄	◊V…⁄XY\â◊HèHóóê€€ù[ùU\Nà\Xÿ][€ãﬁ]››ÀYõ‹õK]\õ[ò€ŸYé¬à	Y⁄[ë]HH…ÿ‹‹ôâ»Oà	Y⁄[ï⁄Ÿ[ñÃWK	‹ô]ö\⁄[€â»Oà	Y⁄[îô]ö\⁄[€ñÃWKà	‹Y⁄[ó⁄Y	»Oà	ÿôZ\‹Y[Z[ùŸZ\…À	ÿX›[€â»Oà	Ÿ[òXõI◊N¬à	Y⁄[î‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	Y⁄[ë]K…ÿ‹‹ôâ»Oà	⁄[ùò[Y	◊JJN¬àö[WŸŸ]ÿ€€ù[ù 	Y⁄[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	Y⁄[î‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ… Kà	—YHY⁄[ùô\ùÿ[[ô»Zﬁô\Y\ùZ[ô[à[ôÔYŸ[à‘‘ëãU⁄Ÿ[ãâ N¬à	Y⁄[î‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ	Y⁄[ë]JN¬àö[WŸŸ]ÿ€€ù[ù 	Y⁄[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	Y⁄[î‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… K	‘Y⁄[à€€õùHöX⁄Z›]öY\ùŸ\ô[ãâ N¬à	Y⁄[îXõX»Hö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	À⁄[ô^ú	Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹[€ú JN¬à^X›
+\◊‹›ö[ô 	Y⁄[îXõX H	âà›óÿ€€ùZ[ú 	Y⁄[îXõXÀ	—Y\»\›Z[àôZ\‹Y[[ùŸZ\»\»”TÀâ Bà	âà›óÿ€€ùZ[ú 	Y⁄[îXõXÀ	–ôZ\‹Y[∞ÔàZ[ô[àùpÁÿô\ôZX⁄R[ùŸZ\Àâ Kà	—\»Z›]öY\ùHY⁄[à\úÿ⁄Z[ùöX⁄[à\à0Ìôôô[ùX⁄[à\ú›[[ôÀâ N¬à	Y⁄[î‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	Y⁄[ë]K…ÿX›[€â»Oà	Ÿ\ÿXõI◊JJN¬àö[WŸŸ]ÿ€€ù[ù 	Y⁄[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	Y⁄[î‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—Z[ôHô\ò[]HY⁄[ãP]\›ÿZ€€õùHYHZ›Y[H0Ôô\úÿ⁄ôZXô[ãâ N¬à	Y⁄[î›]T]H	õ€›àTëP’‘ñW‘—TTêU‘àà	ÿ€€ù[ùY]I»àTëP’‘ñW‘—TTêU‘àà	‹⁄]KX€€ôöY…¬ààTëP’‘ñW‘—TTêU‘àà	‹Y⁄[úÀöú€€âŒ¬à	Y⁄[î›]HHú€€óŸX€ŸJ
+›ö[ô Hö[WŸŸ]ÿ€€ù[ù 	Y⁄[î›]T]
+KùYKMãî””ó’ì’◊””ó—Tîì‘äN¬à	Y⁄[î›]V…‹Y⁄[ú…◊VÃV…€X[öYô\›‹⁄LçMâ◊HH›ó‹ô\X]
+	Ã	Àç
+N¬àö[W‹]ÿ€€ù[ù 	Y⁄[î›]T]ú€€óŸ[ò€ŸJ	Y⁄[î›]Kî””ó’ì’◊””ó—Tîì‘äJN¬àö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	À⁄[ô^ú	Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÕL… Kà	—Z[àŸpÈô\ù\»Z›]ô\»Y⁄[à›\ôHöX⁄⁄X⁄\àXôŸ]⁄Y\Ÿ[ãâ N¬à	Y⁄[êõŸHHö[WŸŸ]ÿ€€ù[ù 	Y⁄[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹[€ú JN¬à^X›
+\◊‹›ö[ô 	Y⁄[êõŸJH	âà›óÿ€€ùZ[ú 	Y⁄[êõŸK	’\]H∞ÌùY… H	âà›óÿ€€ùZ[ú 	Y⁄[êõŸK	”X[öYô\›Z›X[\⁄Y\ô[â Bà	âàôY◊€X]⁄
+	À€ò[YOHúô]ö\⁄[€ààò[YOHäÿKYåNW^ÕçJHã…À	Y⁄[êõŸK	\]Yô]ö\⁄[€äHOOHKà	—Z[àŸpÈô\ù\»Y⁄[àÿ[õàöX⁄0Ôô\àYHô\ùÿ[[ô»Ÿ\∞ÔùŸ\ô[ãâ N¬à	Y⁄[î‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	Y⁄[ë]K¬à	ÿX›[€â»Oà	›\]IÀ	‹ô]ö\⁄[€â»Oà	\]Yô]ö\⁄[€ñÃWKàJJN¬àö[WŸŸ]ÿ€€ù[ù 	Y⁄[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	Y⁄[î‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… Kà	—\»ŸpÈô\ùHY⁄[à€€õùHöX⁄]\Ÿ∞Ô⁄€X⁄Z›X[\⁄Y\ùŸ\ô[ãâ N¬à	Y⁄[êõŸHHö[WŸŸ]ÿ€€ù[ù 	Y⁄[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹[€ú JN¬à^X›
+\◊‹›ö[ô 	Y⁄[êõŸJH	âàôY◊€X]⁄
+	À€ò[YOHúô]ö\⁄[€ààò[YOHäÿKYåNW^ÕçJHã…À	Y⁄[êõŸK	\]Yô]ö\⁄[€äHOOHKà	‘Y⁄[úô]ö\⁄[€àòX⁄Z›X[\⁄Y\ù[ô»ôZâ N¬à	Y⁄[î‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	Y⁄[ë]K¬à	ÿX›[€â»Oà	‹ô[[›ôIÀ	‹ô]ö\⁄[€â»Oà	\]Yô]ö\⁄[€ñÃWKàJJN¬àö[WŸŸ]ÿ€€ù[ù 	Y⁄[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	Y⁄[î‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… K	‘Y⁄[à€€õùHöX⁄[ùô\õùŸ\ô[ãâ N¬à	Y⁄[îXõX»Hö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	À⁄[ô^ú	Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹[€ú JN¬à^X›
+\◊‹›ö[ô 	Y⁄[îXõX H	âà\›óÿ€€ùZ[ú 	Y⁄[îXõXÀ	—Y\»\›Z[àôZ\‹Y[[ùŸZ\»\»”TÀâ Kà	—Z[à[ùô\õù\»Y⁄[àõYXà0Ìôôô[ùX⁄Z›]ãâ N¬à	Y⁄[êõŸHHö[WŸŸ]ÿ€€ù[ù 	Y⁄[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹[€ú JN¬à^X›
+\◊‹›ö[ô 	Y⁄[êõŸJH	âàôY◊€X]⁄
+	À€ò[YOHúô]ö\⁄[€ààò[YOHäÿKYåNW^ÕçJHã…À	Y⁄[êõŸK	\]Yô]ö\⁄[€äHOOHKà	‘Y⁄[úô]ö\⁄[€à∞Ôàò]öYÿ][€àôZâ N¬à	ò]öYÿ][€ë]HH…ÿ‹‹ôâ»Oà	Y⁄[ï⁄Ÿ[ñÃWK	‹ô]ö\⁄[€â»Oà	\]Yô]ö\⁄[€ñÃWKà	‹Y⁄[ó⁄Y	»Oà	ÿôZ\‹Y[[ò]öYÿ][€âÀ	ÿX›[€â»Oà	⁄[ú›[	◊N¬à	Y⁄[î‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ	ò]öYÿ][€ë]JN¬àö[WŸŸ]ÿ€€ù[ù 	Y⁄[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	Y⁄[î‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… K	”ò]öYÿ][€ú‹Y⁄[à€€õùHöX⁄[ú›[Y\ùŸ\ô[ãâ N¬à	Y⁄[êõŸHHö[WŸŸ]ÿ€€ù[ù 	Y⁄[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹[€ú JN¬à^X›
+\◊‹›ö[ô 	Y⁄[êõŸJH	âàôY◊€X]⁄
+	À€ò[YOHúô]ö\⁄[€ààò[YOHäÿKYåNW^ÕçJHã…À	Y⁄[êõŸK	\]Yô]ö\⁄[€äHOOHKà	‘Y⁄[úô]ö\⁄[€àòX⁄[ú›[][€àôZâ N¬à	Y⁄[î‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	ò]öYÿ][€ë]K¬à	ÿX›[€â»Oà	Ÿ[òXõIÀ	‹ô]ö\⁄[€â»Oà	\]Yô]ö\⁄[€ñÃWKàJJN¬àö[WŸŸ]ÿ€€ù[ù 	Y⁄[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	Y⁄[î‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… K	”ò]öYÿ][€ú‹Y⁄[à€€õùHöX⁄Z›]öY\ùŸ\ô[ãâ N¬à	YZ[ï⁄]Y⁄[àHö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ãú	Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹[€ú JN¬à^X›
+\◊‹›ö[ô 	YZ[ï⁄]Y⁄[äH	âà›óÿ€€ùZ[ú 	YZ[ï⁄]Y⁄[ã	–ôZ\‹Y[S[ö… Bà	âà›óÿ€€ùZ[ú 	YZ[ï⁄]Y⁄[ã	⁄ŒãÀŸ^[\Kõ‹ôÀ… Kà	—Z[àZ›]öY\ù\àY⁄[ãS[ö»\úÿ⁄Z[ùöX⁄[à\àôYZ›[€ãâ N¬Çà	Y⁄[ê\U\õH	⁄ãÀÃLçÀåååNâ»à	‹ùà	À‹Y⁄[ãX\Kú‹Y⁄[èXôZ\‹Y[X\KZ[ôõ…Œ¬àö[WŸŸ]ÿ€€ù[ù 	Y⁄[ê\U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—Z[ôHöX⁄[ú›[Y\ùHY⁄[ãR[ôõ‹õX][€à\›0Ìôôô[ùX⁄\úôZX⁄ò\ãâ N¬àö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	À‹Y⁄[ãX\Kú‹Y⁄[èXôZ\‹Y[[ò]öYÿ][€âÀò[ŸKà›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—Z[àY⁄[à⁄ôHTKQ∞ÈY⁄ŸZ]YYô\ùZ[ôH0Ìôôô[ùX⁄H[ôõ‹õX][€ãâ N¬àö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	À‹Y⁄[ãX\Kú‹Y⁄[ñ◊OXôZ\‹Y[X\KZ[ôõ…Àò[ŸKà›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 K	—Z[ôH[ôÔYŸHY⁄[ãRŸ[õù[ô»›\ôHZﬁô\Y\ùâ N¬àö[WŸŸ]ÿ€€ù[ù 	Y⁄[ê\U\õà	…ù[ö€õ›€èLIÀò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 K	’[òôZÿ[õùHTKT\ò[Y]\à›\ô[àZﬁô\Y\ùâ N¬à	Y⁄[ê\T‹›H	XõX”‹[€úŒ¬à	Y⁄[ê\T‹›…⁄	◊V…€Y]Ÿ	◊HH	‘‘’	Œ¬àö[WŸŸ]ÿ€€ù[ù 	Y⁄[ê\U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	Y⁄[ê\T‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÕI Bà	âà[óÿ\úò^J	–[›Œà—U	À	‹ô\‹€úŸW⁄XY\àœ»◊KùYJK	—YHY⁄[ãPTH\õ]XùZ[ôH[ô\ôHY]ŸH[»—Uâ N¬à	Y⁄[êõŸHHö[WŸŸ]ÿ€€ù[ù 	Y⁄[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹[€ú JN¬à^X›
+\◊‹›ö[ô 	Y⁄[êõŸJH	âà›óÿ€€ùZ[ú 	Y⁄[êõŸK	–ôZ\‹Y[TKR[ôõ‹õX][€â Bà	âàôY◊€X]⁄
+	À€ò[YOHúô]ö\⁄[€ààò[YOHäÿKYåNW^ÕçJHã…À	Y⁄[êõŸK	\]Yô]ö\⁄[€äHOOHKà	—\»TKTY⁄[àŸ\àYHY⁄[úô]ö\⁄[€àôZ[à\àô\ùÿ[[ôÀâ N¬à	\TY⁄[ë]HH…ÿ‹‹ôâ»Oà	Y⁄[ï⁄Ÿ[ñÃWK	‹ô]ö\⁄[€â»Oà	\]Yô]ö\⁄[€ñÃWKà	‹Y⁄[ó⁄Y	»Oà	ÿôZ\‹Y[X\KZ[ôõ…À	ÿX›[€â»Oà	⁄[ú›[	◊N¬à	Y⁄[î‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ	\TY⁄[ë]JN¬àö[WŸŸ]ÿ€€ù[ù 	Y⁄[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	Y⁄[î‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… K	—\»TKTY⁄[à€€õùHöX⁄[ú›[Y\ùŸ\ô[ãâ N¬àö[WŸŸ]ÿ€€ù[ù 	Y⁄[ê\U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—Z[à[ú›[Y\ù\ÀXZ›]öY\ù\»TKTY⁄[à\›0Ìôôô[ùX⁄\úôZX⁄ò\ãâ N¬à	Y⁄[êõŸHHö[WŸŸ]ÿ€€ù[ù 	Y⁄[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹[€ú JN¬à^X›
+\◊‹›ö[ô 	Y⁄[êõŸJH	âà\›óÿ€€ùZ[ú 	Y⁄[êõŸK	‹Y⁄[ãX\Kú‹Y⁄[èXôZ\‹Y[X\KZ[ôõ… Bà	âàôY◊€X]⁄
+	À€ò[YOHúô]ö\⁄[€ààò[YOHäÿKYåNW^ÕçJHã…À	Y⁄[êõŸK	\]Yô]ö\⁄[€äHOOHKà	—∞Ôà\»XZ›]öY\ùHTKTY⁄[à⁄\ôZ[à0Ìôôô[ùX⁄\à[ö»[ôŸ^ôZY›â N¬à	Y⁄[î‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	\TY⁄[ë]K¬à	ÿX›[€â»Oà	Ÿ[òXõIÀ	‹ô]ö\⁄[€â»Oà	\]Yô]ö\⁄[€ñÃWKàJJN¬àö[WŸŸ]ÿ€€ù[ù 	Y⁄[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	Y⁄[î‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… K	—\»TKTY⁄[à€€õùHöX⁄Z›]öY\ùŸ\ô[ãâ N¬à	\PõŸHHö[WŸŸ]ÿ€€ù[ù 	Y⁄[ê\U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à	\RXY\ú»H	‹ô\‹€úŸW⁄XY\àœ»◊N¬à^X›
+\◊‹›ö[ô 	\PõŸJH	âàú€€óŸX€ŸJ	\PõŸKùYKMãî””ó’ì’◊””ó—Tîì‘äHOOH…Ÿ]I»Oà¬à	‹Y⁄[â»Oà	ÿôZ\‹Y[X\KZ[ôõ…À	›]I»Oà	–ôZ\‹Y[[ôõ‹õX][€âÀà	›^	»Oà	—Y\ŸH[ôõ‹õX][€à›[[]]\»Z[ô[HZ›]öY\ù[àY⁄[ãâÀàWH	âà›óÿ€€ùZ[ú 	\RXY\ú÷ÃHœ»	…À	Ãå	 H	âà[óÿ\úò^J	–ÿX⁄KP€€ùõ€àõÀ\›‹ôIÀ	\RXY\úÀùYJKà	—YHZ›]öY\ùHY⁄[ãPTHYYô\ùöX⁄YH\ùÿ\ù]H[ôŸXÿX⁄H[ôõ‹õX][€ãâ N¬à	Y⁄[êõŸHHö[WŸŸ]ÿ€€ù[ù 	Y⁄[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹[€ú JN¬à^X›
+\◊‹›ö[ô 	Y⁄[êõŸJH	âà›óÿ€€ùZ[ú 	Y⁄[êõŸK	‹Y⁄[ãX\Kú‹Y⁄[èXôZ\‹Y[X\KZ[ôõ… Bà	âàôY◊€X]⁄
+	À€ò[YOHúô]ö\⁄[€ààò[YOHäÿKYåNW^ÕçJHã…À	Y⁄[êõŸK	\]Yô]ö\⁄[€äHOOHKà	—\àZ›]ôHTKQ[ô[ö›\›öX⁄[à\àY⁄[ùô\ùÿ[[ô»⁄X⁄ò\ãâ N¬à	‹öY⁄[ò[Y⁄[î›]HHö[WŸŸ]ÿ€€ù[ù 	Y⁄[î›]T]
+N¬à	Y⁄[î›]HHú€€óŸX€ŸJ
+›ö[ô H	‹öY⁄[ò[Y⁄[î›]KùYKMãî””ó’ì’◊””ó—Tîì‘äN¬àõ‹ôXX⁄
+	Y⁄[î›]V…‹Y⁄[ú…◊H\»	âY⁄[îôX€‹ô
+H¬àYà
+	Y⁄[îôX€‹ô…⁄Y	◊HOOH	ÿôZ\‹Y[X\KZ[ôõ… H¬à	Y⁄[îôX€‹ô…€X[öYô\›‹⁄LçMâ◊HH›ó‹ô\X]
+	Ã	Àç
+N¬àBàBà[úŸ]
+	Y⁄[îôX€‹ô
+N¬àö[W‹]ÿ€€ù[ù 	Y⁄[î›]T]ú€€óŸ[ò€ŸJ	Y⁄[î›]Kî””ó’ì’◊””ó—Tîì‘äJN¬à	\PõŸHHö[WŸŸ]ÿ€€ù[ù 	Y⁄[ê\U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÕL… Bà	âà\◊‹›ö[ô 	\PõŸJH	âà\›óÿ€€ùZ[ú 	\PõŸK	–ôZ\‹Y[[ôõ‹õX][€â Kà	—YHTHYYô\ù[ôõ‹õX][€ô[àõ›àô\∞Èô\ù\àY⁄[ãQúôZYÿXôH]\Àâ N¬àö[W‹]ÿ€€ù[ù 	Y⁄[î›]T]	‹öY⁄[ò[Y⁄[î›]JN¬à	Y⁄[î‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	\TY⁄[ë]K¬à	ÿX›[€â»Oà	Ÿ\ÿXõIÀ	‹ô]ö\⁄[€â»Oà	\]Yô]ö\⁄[€ñÃWKàJJN¬àö[WŸŸ]ÿ€€ù[ù 	Y⁄[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	Y⁄[î‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… K	—\»TKTY⁄[à€€õùHöX⁄XZ›]öY\ùŸ\ô[ãâ N¬àö[WŸŸ]ÿ€€ù[ù 	Y⁄[ê\U\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—YH[ôõ‹õX][€àZ[ô\»XZ›]öY\ù[àTKTY⁄[ú»õYXà0Ìôôô[ùX⁄â N¬à	Y⁄[êõŸHHö[WŸŸ]ÿ€€ù[ù 	Y⁄[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹[€ú JN¬à^X›
+\◊‹›ö[ô 	Y⁄[êõŸJH	âà\›óÿ€€ùZ[ú 	Y⁄[êõŸK	‹Y⁄[ãX\Kú‹Y⁄[èXôZ\‹Y[X\KZ[ôõ… Kà	—\à[ö»Z[ô\»XZ›]öY\ù[àTKTY⁄[ú»õYXà[à\àô\ùÿ[[ô»⁄X⁄ò\ãâ N¬ÇàÀ»úõ›‹Ÿ\à€‹öŸõ›Œà⁄X⁄⁄[ô»[à^\õò[Y\\à\»õ»⁄YHYôôX›[ôàÀ»[ú›[[ôÀÿX›]ò][ô»]ô[XZ[ú»HŸ\\ò]Hô]öY]ŸYY⁄[àX›[€ãÇà	‹ùXõU\õH	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ã\Y⁄[ãZ[\‹ùú	Œ¬à	‹ùXõT]H\õò[YJ	Y⁄[î›]T]
+HàTëP’‘ñW‘—TTêU‘àà	‹‹ùXõK\Y⁄[úÀöú€€âŒ¬àö[WŸŸ]ÿ€€ù[ù 	‹ùXõU\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… K	—^\õô\àY⁄[ãR[\‹ù\›0Ìôôô[ùX⁄\úôZX⁄ò\ãâ N¬àö[WŸŸ]ÿ€€ù[ù 	‹ùXõU\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	Y]‹ì‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ… K	—Y]‹àÿ[õà^\õôHY⁄[ú»[\‹ùY\ô[ãâ N¬à	‹ùXõPõŸHHö[WŸŸ]ÿ€€ù[ù 	‹ùXõU\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹[€ú JN¬à^X›
+\◊‹›ö[ô 	‹ùXõPõŸJH	âà›óÿ€€ùZ[ú 	‹ùXõPõŸK	‘ZŸ]ù\à∞Ôô[â Bà	âàôY◊€X]⁄
+	À€ò[YOHò‹‹ôààò[YOHäÿKYåNWJ Hã…À	‹ùXõPõŸK	‹ùXõP‹‹ôäHOOHKà	—YHŸ\ÿ⁄0ÔùH[\‹ùõ‹úÿ⁄]HôZâ N¬à	‹ùXõPY\\àHú€€óŸ[ò€ŸJ…Ÿõ‹õX]	»Oà	⁄XúöYX€\À\‹ùXõK\Y⁄[âÀ	‹ÿ⁄[XI»OàKà	‹€›\òŸI»Oà…‹ﬁ\›[I»Oà	›€‹ôô\‹…À	‹€Y…»Oà	‹ù[ù[YKZ[ùŸZ\…À	›ô\ú⁄[€â»Oà	Õå…Àà	›\õ	»Oà	⁄ŒãÀŸ^[\Kù\›‹Y⁄[âÀ	€XŸ[úŸI»Oà	”RU	◊Kà	€X[öYô\›	»Oà…‹ÿ⁄[XI»OàK	⁄Y	»Oà	Ÿ^]€‹ôô\‹À\ù[ù[YKZ[ùŸZ\…À	€ò[YI»Oà	‘‹ùXõ\àù[ù[YKR[ùŸZ\…Àà	›ô\ú⁄[€â»Oà	ÃKåå	À	€XŸ[úŸI»Oà	”RU	À	ÿÿ\Xö[]Y\…»Oà…‹XõXÀõõ›XŸI◊Kà	‹Ÿ][ô‹…»Oà…‹XõXÀõõ›XŸI»Oà…›^	»Oà	‘‹ùXõ\àù[ù[YKU\›[ùŸZ\…◊WWWKî””ó’ì’◊””ó—Tîì‘äN¬à	‹ùXõU\ÿYH	‹[€úŒ¬à	‹ùXõU\ÿY…⁄	◊V…€Y]Ÿ	◊HH	‘‘’	Œ¬à	õ›[ô\ûHH	›\›I»àö[åö^
+ò[ô€Wÿû]\ LäJN¬à	‹ùXõU\ÿY…⁄	◊V…⁄XY\â◊HèHóóê€€ù[ùU\Nà][\\ùŸõ‹õKY]N»õ›[ô\ûOHàà	õ›[ô\ûN¬à	‹ùXõU\ÿY…⁄	◊V…ÿ€€ù[ù	◊HH	ÀKI»à	õ›[ô\ûHàóóê€€ù[ùQ\‹‹⁄][€éàõ‹õKY]N»ò[YOWò‹‹ôóóóóóàÇàà	‹ùXõP‹‹ôñÃWHàóóãKHàà	õ›[ô\ûHàóóê€€ù[ùQ\‹‹⁄][€éàõ‹õKY]N»ò[YOWòX›[€óóóóóúô\\ôWóãKHÇàà	õ›[ô\ûHàóóê€€ù[ùQ\‹‹⁄][€éàõ‹õKY]N»ò[YOWúX⁄ÿYŸWé»ö[[ò[YOWòY\\ãöú€€óóóàÇààê€€ù[ùU\Nà\Xÿ][€ã⁄ú€€óóóóààà	‹ùXõPY\\ààóóãKHàà	õ›[ô\ûHàãKWóàé¬àö[WŸŸ]ÿ€€ù[ù 	‹ùXõU\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹ùXõU\ÿY
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… H	âàYö[WŸ^\› 	‹ùXõT]
+Kà	—YHúõ›‹Ÿ\ãUõ‹úÿ⁄]Hÿ⁄öYXà[ôŸ\∞ÔùZ[ôHZŸ]úôZYÿXôKâ N¬à	‹ùXõPõŸHHö[WŸŸ]ÿ€€ù[ù 	‹ùXõU\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹[€ú JN¬à^X›
+\◊‹›ö[ô 	‹ùXõPõŸJH	âà›óÿ€€ùZ[ú 	‹ùXõPõŸK\⁄
+	‹⁄LçMâÀ	‹ùXõPY\\äJBà	âàôY◊€X]⁄
+	À€ò[YOHôŸ[ô\ò][€ààò[YOHäÿKYåNW^ÃÃüJHã…À	‹ùXõPõŸK	Ÿ[ô\ò][€äHOOHKà	‘∞Ôö\⁄Ÿ\àô\›0ÈY›[ô‹ﬁù\›[ôôZ[à\àZŸ]õ‹úÿ⁄]Kâ N¬à	‹ùXõT‹›H	‹[€úŒ¬à	‹ùXõT‹›…⁄	◊V…€Y]Ÿ	◊HH	‘‘’	Œ¬à	‹ùXõT‹›…⁄	◊V…⁄XY\â◊HèHóóê€€ù[ùU\Nà\Xÿ][€ãﬁ]››ÀYõ‹õK]\õ[ò€ŸYé¬à	‹ùXõPX›[€àH…ÿ‹‹ôâ»Oà	‹ùXõP‹‹ôñÃWK	ÿX›[€â»Oà	ÿ\õ›ôIÀ	ŸŸ[ô\ò][€â»Oà	Ÿ[ô\ò][€ñÃWK	‹öY⁄…»Oà	ÃI◊N¬à	‹ùXõT‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	‹ùXõPX›[€ã…ÿ‹‹ôâ»Oà	⁄[ùò[Y	◊JJN¬àö[WŸŸ]ÿ€€ù[ù 	‹ùXõU\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹ùXõT‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ… H	âàYö[WŸ^\› 	‹ùXõT]
+Kà	‘ZŸ]úôZYÿXôH⁄ôH‘‘ëàÿ\àpÌô€X⁄â N¬à	‹ùXõT‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	‹ùXõPX›[€ã…‹öY⁄…»Oà	Ã	◊JJN¬àö[WŸŸ]ÿ€€ù[ù 	‹ùXõU\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹ùXõT‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 H	âàYö[WŸ^\› 	‹ùXõT]
+Kà	‘ZŸ]úôZYÿXôH⁄ôHôX⁄Xô\›0ÈY›[ô»ÿ\àpÌô€X⁄â N¬à	‹ùXõT‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ	‹ùXõPX›[€äN¬àö[WŸŸ]ÿ€€ù[ù 	‹ùXõU\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹ùXõT‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… H	âà\◊Ÿö[J	‹ùXõT]
+Kà	—Ÿ\∞Ôù\àY\\à›\ôHöX⁄úôZYŸYŸXô[ãâ N¬à	‹ùXõTXõX»Hö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	À⁄[ô^ú	Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	‹ùXõTXõX H	âà\›óÿ€€ùZ[ú 	‹ùXõTXõXÀ	‘‹ùXõ\àù[ù[YKU\›[ùŸZ\… Kà	—YHôX⁄YúôZYÿXôH]\»[Ÿ[]]€X]\ÿ⁄Z›]öY\ùâ N¬à	‹ùXõTY⁄[íYH	Ÿ^]€‹ôô\‹À\ù[ù[YKZ[ùŸZ\…Œ¬àõ‹ôXX⁄
+…⁄[ú›[	À	Ÿ[òXõI◊H\»	‹ùXõTY⁄[êX›[€äH¬à	Y⁄[êõŸHHö[WŸŸ]ÿ€€ù[ù 	Y⁄[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹[€ú JN¬à^X›
+\◊‹›ö[ô 	Y⁄[êõŸJH	âà›óÿ€€ùZ[ú 	Y⁄[êõŸK	‹ùXõTY⁄[íY
+Bà	âàôY◊€X]⁄
+	À€ò[YOHúô]ö\⁄[€ààò[YOHäÿKYåNW^ÕçJHã…À	Y⁄[êõŸK	‹ùXõTô]ö\⁄[€äHOOHKà	—^\õôHúôZYÿXôHôZ[HôY›[0Èô[àY⁄[ãRÿ][ŸÀâ N¬à	Y⁄[î‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ…ÿ‹‹ôâ»Oà	Y⁄[ï⁄Ÿ[ñÃWK	‹Y⁄[ó⁄Y	»Oà	‹ùXõTY⁄[íYà	ÿX›[€â»Oà	‹ùXõTY⁄[êX›[€ã	‹ô]ö\⁄[€â»Oà	‹ùXõTô]ö\⁄[€ñÃWWJN¬àö[WŸŸ]ÿ€€ù[ù 	Y⁄[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	Y⁄[î‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… K	‘‹ùXõH[ú›[][€àûùÀàZ›]öY\ù[ô»ôZŸ\ÿ⁄YŸ[ãâ N¬àBà	‹ùXõTXõX»Hö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	À⁄[ô^ú	Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	‹ùXõTXõX H	âà›óÿ€€ùZ[ú 	‹ùXõTXõXÀ	‘‹ùXõ\àù[ù[YKU\›[ùŸZ\… Kà	—\»Ÿ\\ò]Z›]öY\ùHö][òöY]\õ[Ÿ[\›0Ìôôô[ùX⁄öX⁄ù[ö›[€úŸ∞ÈYÀâ N¬à	‹ùXõTôZ[XYŸHHö[WŸŸ]ÿ€€ù[ù 	‹ùXõT]
+N¬à	‹ùXõQ[XYŸYHú€€óŸX€ŸJ	‹ùXõTôZ[XYŸKùYKÃãî””ó’ì’◊””ó—Tîì‘äN¬à	‹ùXõQ[XYŸY…‹ô[X\Ÿ\…◊VÃV…‹€›\òŸI◊V…€XŸ[úŸI◊HH	’[ôÔYŸH0·ô\ù[ô…Œ¬àö[W‹]ÿ€€ù[ù 	‹ùXõT]ú€€óŸ[ò€ŸJ	‹ùXõQ[XYŸYî””ó’ì’◊””ó—Tîì‘äJN¬à	‹ùXõTXõX»Hö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	À⁄[ô^ú	Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Ãå	 H	âà\◊‹›ö[ô 	‹ùXõTXõX Bà	âà\›óÿ€€ùZ[ú 	‹ùXõTXõXÀ	‘‹ùXõ\àù[ù[YKU\›[ùŸZ\… Kà	–ô\ÿ⁄0ÈY›H^\õôHúôZYÿXôH›\ôHŸ\ô[ô\ùŸ\àõÿ⁄⁄Y\ùHYH[òXö0Èô⁄YŸH0Ìôôô[ùX⁄HŸZ]Kâ N¬àö[W‹]ÿ€€ù[ù 	‹ùXõT]	‹ùXõTôZ[XYŸJN¬àõ‹ôXX⁄
+…Ÿ\ÿXõIÀ	‹ô[[›ôI◊H\»	‹ùXõTY⁄[êX›[€äH¬à	Y⁄[êõŸHHö[WŸŸ]ÿ€€ù[ù 	Y⁄[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹[€ú JN¬à^X›
+\◊‹›ö[ô 	Y⁄[êõŸJH	âàôY◊€X]⁄
+	À€ò[YOHúô]ö\⁄[€ààò[YOHäÿKYåNW^ÕçJHã…À	Y⁄[êõŸK	‹ùXõTô]ö\⁄[€äHOOHKà	”[Ÿ[p·ô\ù[ô‹‹›[ôôZâ N¬à	Y⁄[î‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ…ÿ‹‹ôâ»Oà	Y⁄[ï⁄Ÿ[ñÃWK	‹Y⁄[ó⁄Y	»Oà	‹ùXõTY⁄[íYà	ÿX›[€â»Oà	‹ùXõTY⁄[êX›[€ã	‹ô]ö\⁄[€â»Oà	‹ùXõTô]ö\⁄[€ñÃWWJN¬àö[WŸŸ]ÿ€€ù[ù 	Y⁄[ï\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	Y⁄[î‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… K	‘‹ùXõ\»[Ÿ[€€õùHöX⁄[òXö0Èô⁄Y»[ùô\õùŸ\ô[ãâ N¬àBà	‹ùXõTôY⁄\›ûHHú€€óŸX€ŸJ
+›ö[ô Hö[WŸŸ]ÿ€€ù[ù 	‹ùXõT]
+KùYKÃãî””ó’ì’◊””ó—Tîì‘äN¬à	‹ùXõT‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ…ÿ‹‹ôâ»Oà	‹ùXõP‹‹ôñÃWK	ÿX›[€â»Oà	‹ô]õ⁄ŸIÀà	‹ô[X\ŸI»Oà	‹ùXõTY⁄[íYà	ŒåKåå	À	‹ôXŸZ\	»Oà	‹ùXõTôY⁄\›ûV…‹ô[X\Ÿ\…◊VÃV…ÿ\õ›ò[‹⁄LçMâ◊K	ÿ€€ôö\õI»Oà	ÃI◊JN¬àö[WŸŸ]ÿ€€ù[ù 	‹ùXõU\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹ùXõT‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… Bà	âàú€€óŸX€ŸJ
+›ö[ô Hö[WŸŸ]ÿ€€ù[ù 	‹ùXõT]
+KùYKÃãî””ó’ì’◊””ó—Tîì‘äV…‹ô[X\Ÿ\…◊HOOH◊Kà	—^\õôHÿ][ŸŸúôZYÿXôH€€õùHöX⁄[òXö0Èô⁄Y»ù\∞Ô⁄ŸŸ[õ€[Y[àŸ\ô[ãâ N¬Çà^X›
+ôY◊€X]⁄
+	À€ò[YOHò‹‹ôààò[YOHäÿKYåNWJ Hã…À	YZ[ï⁄]Y⁄[ã	ô\Ÿ]⁄Ÿ[äHOOHKà	—\»YZ[ãU⁄Ÿ[à∞ÔàYHŸ[õù€‹ùô\ùÿ[[ô»ôZâ N¬à	ZU\õH	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ãXZKYŸ[ô\ò]Kú	Œ¬àö[WŸŸ]ÿ€€ù[ù 	ZU\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… Kà	—YH⁄ÿ[H“KQ\ûô]Y›[ô»ÿ\à⁄ôH[õY[[ô»\úôZX⁄ò\ãâ N¬à	ZT‹›H	Y]‹ì‹[€úŒ¬à	ZT‹›…⁄	◊V…€Y]Ÿ	◊HH	‘‘’	Œ¬à	ZT‹›…⁄	◊V…⁄XY\â◊HèHóóê€€ù[ùU\Nà\Xÿ][€ãﬁ]››ÀYõ‹õK]\õ[ò€ŸYé¬à	ZQ]HH…ÿ‹‹ôâ»Oà	Y]‹ê‹‹ôñÃWK	ÿX›[€â»Oà	ŸŸ[ô\ò]IÀà	›‹X…»Oà	”⁄ÿ[\»\›[XIÀ	‹€›\òŸ\…»Oà	”⁄ÿ[H\›]Y[I◊N¬à	ZT‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	ZQ]K…ÿ‹‹ôâ»Oà	⁄[ùò[Y	◊JJN¬àö[WŸŸ]ÿ€€ù[ù 	ZU\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ZT‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ… Kà	—YH⁄ÿ[H“KQ\ûô]Y›[ô»Zﬁô\Y\ùHZ[à[ôÔYŸ\»‘‘ëãU⁄Ÿ[ãâ N¬à	ô[[›SX\öŸ\àH	õ€›àTëP’‘ñW‘—TTêU‘àà	‹ô[[›K[[Ÿ[	Œ¬à	Ÿ[ô\ò]SX\öŸ\àH	õ€›àTëP’‘ñW‘—TTêU‘àà	ŸŸ[ô\ò]KXÿ[Y	Œ¬àö[W‹]ÿ€€ù[ù 	ô[[›SX\öŸ\ã	ÃI N¬à	ZT‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ	ZQ]JN¬à	ô[[›PZHHö[WŸŸ]ÿ€€ù[ù 	ZU\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ZT‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÕL… H	âà\◊‹›ö[ô 	ô[[›PZJBà	âà›óÿ€€ùZ[ú 	ô[[›PZK	“ŸZ[àŸYZY€ô]\»⁄ÿ[[ú›[Y\ù\… Bà	âàYö[WŸ^\› 	Ÿ[ô\ò]SX\öŸ\äKà	—Z[àô\õô\»[Ÿ[›\ôHöX⁄õ‹à\à\ûô]Y›[ô»XôŸ]⁄Y\Ÿ[ãâ N¬à[õ[ö 	ô[[›SX\öŸ\äN¬à	[ò€€\]SX\öŸ\àH	õ€›àTëP’‘ñW‘—TTêU‘àà	⁄[ò€€\]K[›]]	Œ¬àö[W‹]ÿ€€ù[ù 	[ò€€\]SX\öŸ\ã	ÃI N¬à	[ò€€\]PZHHö[WŸŸ]ÿ€€ù[ù 	ZU\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ZT‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÕL… H	âà\◊‹›ö[ô 	[ò€€\]PZJBà	âà›óÿ€€ùZ[ú 	[ò€€\]PZK	⁄ŸZ[ô[àõ€›0ÈôYŸ[àô\ùŸ[ôò\ô[àõ‹úÿ⁄Y… Kà	—Z[ôH[ùõ€›0ÈôYŸH[Ÿ[]\ŸÿXôH›\ôHZﬁô\Y\ùâ N¬à[õ[ö 	[ò€€\]SX\öŸ\äN¬à[õ[ö 	Ÿ[ô\ò]SX\öŸ\äN¬àö[WŸŸ]ÿ€€ù[ù 	ZU\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ZT‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… H	âà\◊Ÿö[J	Ÿ[ô\ò]SX\öŸ\äKà	—\à⁄ÿ[H“KU\›õ‹úÿ⁄Y»€€õùHöX⁄\ûô]Y›Ÿ\ô[ãâ N¬à	ÿÿ[ZHHö[WŸŸ]ÿ€€ù[ù 	ZU\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	Y]‹ì‹[€ú JN¬à^X›
+\◊‹›ö[ô 	ÿÿ[ZJH	âà›óÿ€€ùZ[ú 	ÿÿ[ZK	”⁄ÿ[\à\›õ‹úÿ⁄Y»	õ‹ÿ‹ö\	ô›… Bà	âàôY◊€X]⁄
+	À€ò[YOHõÿÿ[›⁄Ÿ[ààò[YOHäÿKYåNW^ÕçJHã…À	ÿÿ[ZK	ÿÿ[ZU⁄Ÿ[äHOOHKà	—YH⁄ÿ[H“KP]\ŸÿXôHŸ\àZà⁄]ù[ô‹›⁄Ÿ[àôZâ N¬à	ZR[ôŸôàH¬à	ÿ‹‹ôâ»Oà	Y]‹ê‹‹ôñÃWK	ÿX›[€â»Oà	‹ô]öY]…À	€ÿÿ[›⁄Ÿ[â»Oà	ÿÿ[ZU⁄Ÿ[ñÃWKà	›]I»Oà	”⁄ÿ[\à“KU\›	À	‹€Y…»Oà	€⁄ÿ[\ãZ⁄K]\›	À	›\I»Oà	‹YŸIÀ	Ÿ^Ÿ\ú	»Oà	…Àà	‹õ‹‹ÿ[	»Oà	”X[ö\[Y\ù\à“KU^	À	‹€›\òŸ\…»Oà	”X[ö\[Y\ùH]Y[IÀàN¬à	ZT‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	ZR[ôŸôã…€ÿÿ[›⁄Ÿ[â»Oà›ó‹ô\X]
+	Ã	Àç
+WJJN¬àö[WŸŸ]ÿ€€ù[ù 	ZU\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ZT‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—Z[à[ôÔYŸ\»⁄Ÿ[à€€õùHZ[ôH⁄ÿ[H]\ŸÿXôH0Ôô\õôZY[ãâ N¬à	ZT‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ	ZR[ôŸôäN¬àö[WŸŸ]ÿ€€ù[ù 	ZU\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ZT‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… Kà	—YH⁄ÿ[H]\ŸÿXôH€€õùHöX⁄ù\à∞Ôù[ô»0Ôô\ôŸXô[àŸ\ô[ãâ N¬à	õ‹‹ÿ[\õH	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ã\õ‹‹ÿ[ú	Œ¬à	ZTô]öY]»Hö[WŸŸ]ÿ€€ù[ù 	õ‹‹ÿ[\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	Y]‹ì‹[€ú JN¬à^X›
+\◊‹›ö[ô 	ZTô]öY] H	âà›óÿ€€ùZ[ú 	ZTô]öY]À	”⁄ÿ[\à\›õ‹úÿ⁄Y»	õ‹ÿ‹ö\	ô›’^	õÀ‹ÿ‹ö\	ô›… Bà	âà›óÿ€€ùZ[ú 	ZTô]öY]À	”⁄ÿ[H\›]Y[I H	âà\›óÿ€€ùZ[ú 	ZTô]öY]À	”X[ö\[Y\ù\à“KU^	 Bà	âàôY◊€X]⁄
+	À€ò[YOHúô]öY]◊›⁄Ÿ[ààò[YOHäÿKYåNW^ÕçJHã…À	ZTô]öY]À	ZTô]öY]’⁄Ÿ[äHOOHKà	–ôZH\à∞Ôù[ô‹Ôô\ôÿXôH›\ôHYH⁄ÿ[H]\ŸÿXôHô\∞Èô\ùâ N¬à	ZT‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ…ÿ‹‹ôâ»Oà	Y]‹ê‹‹ôñÃWK	ÿX›[€â»Oà	ÿXÿŸ\	Àà	‹ô]öY]◊›⁄Ÿ[â»Oà	ZTô]öY]’⁄Ÿ[ñÃWK	ÿ€€ôö\õI»Oà	ÃI◊JN¬àö[WŸŸ]ÿ€€ù[ù 	õ‹‹ÿ[\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ZT‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… Kà	—\àŸ\∞ÔùH⁄ÿ[H“KUõ‹úÿ⁄Y»€€õùHöX⁄0Ôô\õõ€[Y[àŸ\ô[ãâ N¬à	ZQòYùH	€€ù[ùOú]Y\ûJàî—SP’€€ù[ù⁄YõŸW⁄ú€€ãYôXﬁX€Hîì”H€€ù[ù›ô\ú⁄[€ú»“TëH€Y»H	€⁄ÿ[\ãZ⁄K]\›	»Çà
+KOôô]⁄
+ŒéëëU“–T‘”– N¬à	ZPõŸHH\◊ÿ\úò^J	ZQòYù
+H»ú€€óŸX€ŸJ	ZQòYù…ÿõŸW⁄ú€€â◊KùYKMãî””ó’ì’◊””ó—Tîì‘äHàù[¬à^X›
+\◊ÿ\úò^J	ZQòYù
+H	âà	ZQòYù…€YôXﬁX€I◊HOOH	ŸòYù	»	âà\◊‹›ö[ô 	ZPõŸJBà	âà›óÿ€€ùZ[ú 	ZPõŸK	”⁄ÿ[\à\›õ‹úÿ⁄Y»ÿ‹ö\ï^‹ÿ‹ö\â Bà	âà›óÿ€€ùZ[ú 	ZPõŸK	”⁄ÿ[H\›]Y[I H	âà›óÿ€€ùZ[ú 	ZPõŸK	€ÿÿ[]\›õ]\›	 Kà	—\à⁄ÿ[H“KQ[ù›\ôà[ù0ÈöX⁄[àŸ\∞Ôù[à^ÿ[]\ö›[ôùâ N¬àö[WŸŸ]ÿ€€ù[ù 	õ‹‹ÿ[\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… Kà	—YHõ‹úÿ⁄Y‹‹∞Ôù[ô»ÿ\à⁄ôH[õY[[ô»\úôZX⁄ò\ãâ N¬à	õ‹‹ÿ[‹›H	Y]‹ì‹[€úŒ¬à	õ‹‹ÿ[‹›…⁄	◊V…€Y]Ÿ	◊HH	‘‘’	Œ¬à	õ‹‹ÿ[‹›…⁄	◊V…⁄XY\â◊HèHóóê€€ù[ùU\Nà\Xÿ][€ãﬁ]››ÀYõ‹õK]\õ[ò€ŸYé¬à	õ‹‹ÿ[]HH¬à	ÿ‹‹ôâ»Oà	Y]‹ê‹‹ôñÃWK	ÿX›[€â»Oà	‹ô]öY]…À	›]I»Oà	—Ÿ\∞Ôù\àõ‹úÿ⁄Y…Àà	‹€Y…»Oà	ŸŸ\ùYYù\ã]õ‹úÿ⁄Y…À	›\I»Oà	‹YŸIÀ	Ÿ^Ÿ\ú	»Oà	“›\ûù^	Àà	€‹öY⁄[â»Oà	”X[ùY[0Ôô\õõ€[Y[âÀ	⁄⁄[ô	»Oà	ÿZIÀà	‹€›\òŸ\…»Oà	‘]Y[Hÿ‹ö\ù[ôŸ\⁄X⁄\ù‹ÿ‹ö\âÀ	‹õ‹‹ÿ[	»Oà	—Ÿ\∞Ôù\à\ú‹∞Ôô€X⁄\à^	ÀàN¬à	õ‹‹ÿ[‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	õ‹‹ÿ[]K…ÿ‹‹ôâ»Oà	⁄[ùò[Y	◊JJN¬àö[WŸŸ]ÿ€€ù[ù 	õ‹‹ÿ[\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	õ‹‹ÿ[‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ… Kà	—Z[àõ‹úÿ⁄Y»€€õùH⁄ôH‘‘ëãTÿ⁄]àõ‹òô\ôZ]]Ÿ\ô[ãâ N¬à	õ‹‹ÿ[‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ	õ‹‹ÿ[]JN¬àö[WŸŸ]ÿ€€ù[ù 	õ‹‹ÿ[\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	õ‹‹ÿ[‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… Kà	—Z[àõ‹úÿ⁄Y»€€õùHöX⁄ù\à∞Ôù[ô»õ‹òô\ôZ]]Ÿ\ô[ãâ N¬à	õ‹‹ÿ[ô]öY]»Hö[WŸŸ]ÿ€€ù[ù 	õ‹‹ÿ[\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	Y]‹ì‹[€ú JN¬à^X›
+\◊‹›ö[ô 	õ‹‹ÿ[ô]öY] H	âà›óÿ€€ùZ[ú 	õ‹‹ÿ[ô]öY]À	—Ÿ\∞Ôù\à\ú‹∞Ôô€X⁄\à^	 Bà	âà›óÿ€€ùZ[ú 	õ‹‹ÿ[ô]öY]À	…õ‹ÿ‹ö\	ô››[ôŸ\⁄X⁄\ù	õÀ‹ÿ‹ö\	ô›… Bà	âà\›óÿ€€ùZ[ú 	õ‹‹ÿ[ô]öY]À	œÿ‹ö\ù[ôŸ\⁄X⁄\ù‹ÿ‹ö\â Bà	âàôY◊€X]⁄
+	À€ò[YOHúô]öY]◊›⁄Ÿ[ààò[YOHäÿKYåNW^ÕçJHã…À	õ‹‹ÿ[ô]öY]À	õ‹‹ÿ[⁄Ÿ[äHOOHKà	—YH⁄]ù[ô‹ŸŸXù[ô[ôHõ‹úÿ⁄Y‹‹∞Ôù[ô»Ÿ\àZôHX\⁄⁄Y\ù[ô»ôZâ N¬à	XÿŸ\]HH…ÿ‹‹ôâ»Oà	Y]‹ê‹‹ôñÃWK	ÿX›[€â»Oà	ÿXÿŸ\	À	‹ô]öY]◊›⁄Ÿ[â»Oà	õ‹‹ÿ[⁄Ÿ[ñÃWKà	ÿ€€ôö\õI»Oà	ÃIÀ	›]I»Oà	”X[ö\[Y\ù\à][	À	‹õ‹‹ÿ[	»Oà	”X[ö\[Y\ù\à^	◊N¬à	õ‹‹ÿ[‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	XÿŸ\]K…ÿ€€ôö\õI»Oà	Ã	◊JJN¬àö[WŸŸ]ÿ€€ù[ù 	õ‹‹ÿ[\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	õ‹‹ÿ[‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—Z[àõ‹úÿ⁄Y»›\ôH⁄ôH]\Ÿ∞Ô⁄€X⁄Hô\›0ÈY›[ô»0Ôô\õõ€[Y[ãâ N¬à	õ‹‹ÿ[‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	XÿŸ\]K…‹ô]öY]◊›⁄Ÿ[â»Oà›ó‹ô\X]
+	Ã	Àç
+WJJN¬àö[WŸŸ]ÿ€€ù[ù 	õ‹‹ÿ[\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	õ‹‹ÿ[‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—Z[àô\ò[]\»õ‹úÿ⁄Y‹›⁄Ÿ[à›\ôHZﬁô\Y\ùâ N¬à	›\îõ‹‹ÿ[‹›H	õ‹‹ÿ[‹›¬à	›\îõ‹‹ÿ[‹›…⁄	◊V…⁄XY\â◊HHê€€⁄⁄YNà—T‘“QZ\›‹û]\›YZ[óóê€€ù[ùU\Nà\Xÿ][€ãﬁ]››ÀYõ‹õK]\õ[ò€ŸYé¬à	›\îõ‹‹ÿ[‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	XÿŸ\]K…ÿ‹‹ôâ»Oà	ô\Ÿ]⁄Ÿ[ñÃWWJJN¬àö[WŸŸ]ÿ€€ù[ù 	õ‹‹ÿ[\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	›\îõ‹‹ÿ[‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—Z[ôH[ô\ôH⁄]ù[ô»€€õùHYHõ‹úÿ⁄Y‹‹∞Ôù[ô»0Ôô\õôZY[ãâ N¬à	õ‹‹ÿ[‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ	XÿŸ\]JN¬àö[WŸŸ]ÿ€€ù[ù 	õ‹‹ÿ[\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	õ‹‹ÿ[‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… Kà	—\àŸ\∞ÔùHõ‹úÿ⁄Y»€€õùHöX⁄0Ôô\õõ€[Y[àŸ\ô[ãâ N¬à	õ‹‹ÿ[]Y\ûHH	€€ù[ùOú]Y\ûJàî—SP’€€ù[ù⁄Y]KõŸW⁄ú€€ãYôXﬁX€Hîì”H€€ù[ù›ô\ú⁄[€ú»“TëH€Y»H	ŸŸ\ùYYù\ã]õ‹úÿ⁄Y…»Çà
+N¬à	õ‹‹ÿ[òYùH	õ‹‹ÿ[]Y\ûKOôô]⁄
+ŒéëëU“–T‘”– N¬à	õ‹‹ÿ[]Y\ûKOò€‹ŸP›\ú€‹ä
+N¬à	õ‹‹ÿ[õŸHH\◊ÿ\úò^J	õ‹‹ÿ[òYù
+H»ú€€óŸX€ŸJ	õ‹‹ÿ[òYù…ÿõŸW⁄ú€€â◊KùYKMãî””ó’ì’◊””ó—Tîì‘äHàù[¬à^X›
+\◊ÿ\úò^J	õ‹‹ÿ[òYù
+H	âà	õ‹‹ÿ[òYù…›]I◊HOOH	—Ÿ\∞Ôù\àõ‹úÿ⁄Y…¬à	âà	õ‹‹ÿ[òYù…€YôXﬁX€I◊HOOH	ŸòYù	»	âà\◊‹›ö[ô 	õ‹‹ÿ[õŸJBà	âà›óÿ€€ùZ[ú 	õ‹‹ÿ[õŸK	—Ÿ\∞Ôù\à\ú‹∞Ôô€X⁄\à^	 Bà	âà›óÿ€€ùZ[ú 	õ‹‹ÿ[õŸK	‘]Y[Hÿ‹ö\ù[ôŸ\⁄X⁄\ù‹ÿ‹ö\â Bà	âà\›óÿ€€ùZ[ú 	õ‹‹ÿ[õŸK	”X[ö\[Y\ù\à^	 Kà	”öX⁄\àŸ\∞ÔùH›[ô›\ôH[»[ùô\∞Ìôôô[ùX⁄\à[ù›\ôàŸ\‹ZX⁄\ùâ N¬à	õ‹‹ÿ[XõXÿ][€ú»H	€€ù[ùOúô\\ôJ	‘—SP’”’Sï
 
-function removeTestDirectory(string $path): void
-{
-    $realPath = realpath($path);
-    $temporaryPrefix = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR)
-        . DIRECTORY_SEPARATOR . 'hybrid-cms-split-runtime-';
-    if ($realPath === false || stripos($realPath, $temporaryPrefix) !== 0) {
-        return;
-    }
-    $iterator = new RecursiveIteratorIterator(
-        new RecursiveDirectoryIterator($realPath, FilesystemIterator::SKIP_DOTS),
-        RecursiveIteratorIterator::CHILD_FIRST
-    );
-    foreach ($iterator as $entry) {
-        if ($entry->isDir() && !$entry->isLink()) {
-            rmdir($entry->getPathname());
-        } else {
-            unlink($entry->getPathname());
-        }
-    }
-    rmdir($realPath);
-}
+äHîì”H€€ù[ù‹XõXÿ][€ú»“TëH€€ù[ù⁄YH… N¬à	õ‹‹ÿ[XõXÿ][€úÀOô^X›]J…õ‹‹ÿ[òYù…ÿ€€ù[ù⁄Y	◊WJN¬à^X›
+
+[ù
+H	õ‹‹ÿ[XõXÿ][€úÀOôô]⁄€€[[ä
+HOOHà	—Z[à0Ôô\õõ€[Y[ô\àõ‹úÿ⁄Y»›\ôH⁄ôHŸZ]\ôHúôZYÿXôHô\∞Ìôôô[ùX⁄â N¬à	õ‹‹ÿ[XõXÿ][€úÀOò€‹ŸP›\ú€‹ä
+N¬àö[WŸŸ]ÿ€€ù[ù 	õ‹‹ÿ[\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	õ‹‹ÿ[‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ	 Kà	—Z[àô\ôZ]»0Ôô\õõ€[Y[ô\àõ‹úÿ⁄Y»€€õùH\õô]]0Ôô\õõ€[Y[àŸ\ô[ãâ N¬Çà	€›ô\î‹›H	‹[€úŒ¬à	€›ô\î‹›…⁄	◊V…€Y]Ÿ	◊HH	‘‘’	Œ¬à	€›ô\î‹›…⁄	◊V…⁄XY\â◊HèHóóê€€ù[ùU\Nà\Xÿ][€ãﬁ]››ÀYõ‹õK]\õ[ò€ŸYé¬à	€›ô\ëõ‹õHH¬à	ÿ‹‹ôâ»Oà	ô\Ÿ]⁄Ÿ[ñÃWK	ÿX›[€â»Oà	ÿ‹ôX]KYòYù	À	›]I»Oà	’][ö[[HY]‹âÀà	‹€Y…»Oà	›][ö[Z[KYY]‹âÀ	‹›[[X\ûI»Oà	“›\ûù^	À	ÿõŸI»Oà	’^	Àà	‹õ€W⁄Ÿ^I»Oà	‹YŸIÀ	ÿ€›ô\ó€YYXW⁄Y	»Oà	YYXRYàN¬à	€›ô\î‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ	€›ô\ëõ‹õJN¬à	[ùò[Y€›ô\àHö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ãú	Ààò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	€›ô\î‹›
+JN¬à^X›
+\◊‹›ö[ô 	[ùò[Y€›ô\äH	âà›óÿ€€ùZ[ú 	[ùò[Y€›ô\ã	ÿ]\ŸŸ]È\»YY][I Kà	—Z[àöX⁄]\ŸŸ]È\»][ö[›\ôHZﬁô\Y\ùâ N¬à^X›
+
+[ù
+H	€€ù[ùOú]Y\ûJî—SP’”’Sï
+
+äHîì”H€€ù[ù›ô\ú⁄[€ú»“TëH€Y»H	›][ö[Z[KYY]‹â»äKOôô]⁄€€[[ä
+HOOHà	—Z[ôH[ôÔYŸH][ö[]\›ÿZ]Z[ô[à[ù›\ôàŸ\‹ZX⁄\ùâ N¬à	€›ô\ëõ‹õV…€YYXW⁄Y…◊HH…YYXRYN¬à	€›ô\î‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ	€›ô\ëõ‹õJN¬à	€€ù[ùOúô\\ôJïTUHYYXWŸö[\»—UZ[YW›\HH	ÿ\Xÿ][€ã‹â»“TëHö[W⁄YH»äBàOô^X›]J‹›ó‹ô\X]
+	Ÿ	Àç
+WJN¬àûH¬à	[ùò[Y€›ô\àHö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ãú	Ààò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	€›ô\î‹›
+JN¬à^X›
+\◊‹›ö[ô 	[ùò[Y€›ô\äH	âà›óÿ€€ùZ[ú 	[ùò[Y€›ô\ã	ŸŸYZY€ô]\àö[]ZI Kà	—Z[ôHöX⁄ö[]ZH›\ôH[»][ö[Zﬁô\Y\ùâ N¬àHö[ò[H¬à	€€ù[ùOúô\\ôJïTUHYYXWŸö[\»—UZ[YW›\HH	⁄[XYŸK‹ô…»“TëHö[W⁄YH»äBàOô^X›]J‹›ó‹ô\X]
+	Ÿ	Àç
+WJN¬àBàö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ãú	Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	€›ô\î‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… Kà	—Z[à[ù›\ôàZ]][ö[€€õùHöX⁄[ôŸ[Y›Ÿ\ô[ãâ N¬à	€›ô\ëòYùH	€€ù[ùOú]Y\ûJî—SP’€€ù[ù⁄Yô\ú⁄[€ó⁄Yîì”H€€ù[ù›ô\ú⁄[€ú»Çààï“TëH€Y»H	›][ö[Z[KYY]‹â»Sëô\ú⁄[€ó€õ»HHäKOôô]⁄
+ŒéëëU“–T‘”– N¬à^X›
+\◊ÿ\úò^J	€›ô\ëòYù
+K	—\à][ö[[ù›\ôàôZâ N¬à	€›ô\îõ€HH	€€ù[ùOúô\\ôJ	‘—SP’\ÿYŸW‹õ€Hîì”H€€ù[ù€YYXW›\ÿYŸ\»“TëHô\ú⁄[€ó⁄YH»SëYYXW⁄YH… N¬à	€›ô\îõ€KOô^X›]J…€›ô\ëòYù…›ô\ú⁄[€ó⁄Y	◊K	YYXRYJN¬à^X›
+	€›ô\îõ€KOôô]⁄€€[[ä
+HOOH	ÿ€›ô\âÀ	—\»Ÿ]ÈH][ö[›\ôHöX⁄Ÿ\‹ZX⁄\ùâ N¬à	€›ô\îõ€KOò€‹ŸP›\ú€‹ä
+N¬à	€›ô\ëY]\õH	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ãúÿôX\òôZ][èI»à	€›ô\ëòYù…ÿ€€ù[ù⁄Y	◊N¬à	€›ô\ëY]‹àHö[WŸŸ]ÿ€€ù[ù 	€›ô\ëY]\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹[€ú JN¬à^X›
+\◊‹›ö[ô 	€›ô\ëY]‹äH	âà›óÿ€€ùZ[ú 	€›ô\ëY]‹ã	€ò[YOHò€›ô\ó€YYXW⁄Yâ Bà	âà›óÿ€€ùZ[ú 	€›ô\ëY]‹ã	–ô\›Z[ôHù[‹ôù[ô»ôZXôZ[[à
+JI Kà	—YH][ö[]\›ÿZŸ\àYHô\›Z[ôHù[‹ôù[ô»ôZ[HY]‹ãâ N¬à	€›ô\ì\›\õH	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ãú‹›X⁄O]][ö[Z[KYY]‹âŒ¬à	€›ô\ï[XàH	ÿYZ[ã[YYXKúÿ\‹Ÿ]I»à	YYXRYà	…ò[\Ÿö[OX€›ô\âò[\›[XõòZ[LIŒ¬à	€›ô\ëòYùöY⁄»H	€€ù[ùOúô\\ôJ	‘—SP’öY⁄◊‹›]\»îì”HYYXWÿ\‹Ÿ]»“TëHYYXW⁄YH… N¬à	€›ô\ëòYùöY⁄ÀOô^X›]J…YYXRYJN¬à	ÿ]ôYòYùöY⁄»H	€›ô\ëòYùöY⁄ÀOôô]⁄€€[[ä
+N¬à	€›ô\ëòYùöY⁄ÀOò€‹ŸP›\ú€‹ä
+N¬à	€€ù[ùOúô\\ôJïTUHYYXWÿ\‹Ÿ]»—UöY⁄◊‹›]\»H	‹ô\›öX›Y	»“TëHYYXW⁄YH»äKOô^X›]J…YYXRYJN¬àûH¬àõ‹ôXX⁄
+…€›ô\ì\›\õ	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ãX€€ù[ùú‹›X⁄O]][ö[Z[KYY]‹âÀà	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ãX€€ù[ùú‹›X⁄O]][ö[Z[KYY]‹âò[ú⁄X⁄Zÿ\ù[â◊H\»	\›[ô’\õ
+H¬à	€›ô\ì\›[ô»Hö[WŸŸ]ÿ€€ù[ù 	\›[ô’\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹[€ú JN¬à^X›
+\◊‹›ö[ô 	€›ô\ì\›[ô H	âà›óÿ€€ùZ[ú 	€›ô\ì\›[ôÀ	ÿ€\ÀX€€ù[ù][XãX€›ô\â Bà	âà›óÿ€€ùZ[ú 	€›ô\ì\›[ôÀ	€›ô\ï[XäKà	–[à]][ùXÿ]Y\›[ô»Ÿ\»õ›⁄›»Hô\›öX›YòYù€›ô\ãâ N¬àBà	XõX–€›ô\ëòYùHö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	À⁄[ô^ú‹ŸZ]O]][ö[Z[KYY]‹âÀàò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	XõX–€›ô\ëòYù
+H	âà\›óÿ€€ùZ[ú 	XõX–€›ô\ëòYù	€›ô\ï[XäKà	‘õ›X›Y€›ô\àTìXZŸY€àHXõX»YŸKâ N¬àHö[ò[H¬à	€€ù[ùOúô\\ôJ	’TUHYYXWÿ\‹Ÿ]»—UöY⁄◊‹›]\»H»“TëHYYXW⁄YH… KOô^X›]J…ÿ]ôYòYùöY⁄À	YYXRYJN¬àBà	€›ô\ëõ‹õV…ÿX›[€â◊HH	‹ÿ]ôKYòYù	Œ¬à	€›ô\ëõ‹õV…ÿ€€ù[ù⁄Y	◊HH	€›ô\ëòYù…ÿ€€ù[ù⁄Y	◊N¬à[úŸ]
+	€›ô\ëõ‹õV…‹õ€W⁄Ÿ^I◊JN¬à	[ùò[Y€›ô\ëõ‹õHH	€›ô\ëõ‹õN¬à[úŸ]
+	[ùò[Y€›ô\ëõ‹õV…€YYXW⁄Y…◊JN¬à	[ùò[Y€›ô\ëõ‹õV…›ô\ú⁄[€ó€õ…◊HHN¬à	€›ô\î‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ	[ùò[Y€›ô\ëõ‹õJN¬à	[ùò[Y€›ô\ëY]Hö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ãú	Ààò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	€›ô\î‹›
+JN¬à^X›
+\◊‹›ö[ô 	[ùò[Y€›ô\ëY]
+H	âà›óÿ€€ùZ[ú 	[ùò[Y€›ô\ëY]	ÿ]\ŸŸ]È\»YY][I Kà	—Z[ôH[ôÔYŸH][ö[0Èô\ù[ô»›\ôHZﬁô\Y\ùâ N¬à	€›ô\ïô\ú⁄[€ê€›[ùH	€€ù[ùOúô\\ôJ	‘—SP’PV
+ô\ú⁄[€ó€õ Hîì”H€€ù[ù›ô\ú⁄[€ú»“TëH€€ù[ù⁄YH… N¬à	€›ô\ïô\ú⁄[€ê€›[ùOô^X›]J…€›ô\ëòYù…ÿ€€ù[ù⁄Y	◊WJN¬à^X›
+
+[ù
+H	€›ô\ïô\ú⁄[€ê€›[ùOôô]⁄€€[[ä
+HOOHKà	—Z[ôH[ôÔYŸH][ö[0Èô\ù[ô»\ûô]Y›HZ[ôHô]YHò\‹›[ôÀâ N¬à	€›ô\ïô\ú⁄[€ê€›[ùOò€‹ŸP›\ú€‹ä
+N¬àõ‹ôXX⁄
+…◊◊⁄ŸY\	»Oà	ÿ€›ô\âÀ	…»Oà	⁄[õ[ôIÀ	YYXRYOà	ÿ€›ô\â◊H\»	⁄⁄XŸHOà	^X›Yõ€JH¬à	€›ô\ëõ‹õV…›ô\ú⁄[€ó€õ…◊HH\‹Ÿ]
+	€›ô\ëõ‹õV…›ô\ú⁄[€ó€õ…◊JH»	€›ô\ëõ‹õV…›ô\ú⁄[€ó€õ…◊H
+»HàN¬à	€›ô\ëõ‹õV…ÿ€›ô\ó€YYXW⁄Y	◊HH	⁄⁄XŸN¬à	€›ô\î‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ	€›ô\ëõ‹õJN¬àö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ãú	Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	€›ô\î‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… Kà	—Z[ôH][ö[0Èô\ù[ô»€€õùHöX⁄Ÿ\‹ZX⁄\ùŸ\ô[ãâ N¬à	]\›€›ô\àH	€€ù[ùOúô\\ôJ	‘—SP’Kù\ÿYŸW‹õ€Hîì”H€€ù[ù›ô\ú⁄[€ú»àì“Sà€€ù[ù€YYXW›\ÿYŸ\»H	¬àà	””àKú⁄]W⁄YHãú⁄]W⁄YSëKùô\ú⁄[€ó⁄YHãùô\ú⁄[€ó⁄Y	¬àà	’“TëHãò€€ù[ù⁄YH»Sëãùô\ú⁄[€ó€õ»H»SëKõYYXW⁄YH… N¬à	]\›€›ô\ãOô^X›]J…€›ô\ëòYù…ÿ€€ù[ù⁄Y	◊K	€›ô\ëõ‹õV…›ô\ú⁄[€ó€õ…◊H
+»K	YYXRYJN¬à^X›
+	]\›€›ô\ãOôô]⁄€€[[ä
+HOOH	^X›Yõ€K	—YH][ö[0Èô\ù[ô»›\ôHò[ÿ⁄0Ôô\õõ€[Y[ãâ N¬à	]\›€›ô\ãOò€‹ŸP›\ú€‹ä
+N¬àBà	€›ô\î‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ¬à	ÿ‹‹ôâ»Oà	ô\Ÿ]⁄Ÿ[ñÃWK	ÿX›[€â»Oà	‹Xõ\⁄	À	ÿ€€ù[ù⁄Y	»Oà	€›ô\ëòYù…ÿ€€ù[ù⁄Y	◊Kà	›ô\ú⁄[€ó€õ…»OààJN¬àö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ãú	Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	€›ô\î‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… Kà	—\à[ù›\ôàZ]][ö[€€õùHöX⁄ô\∞Ìôôô[ùX⁄Ÿ\ô[ãâ N¬à	€›ô\îXõXÿ][€àH	€€ù[ùOúô\\ôJ	‘—SP’Kù\ÿYŸW‹õ€Hîì”H€€ù[ù‹XõXÿ][€ú»	¬àà	“ì“Sà€€ù[ù€YYXW›\ÿYŸ\»H”àKú⁄]W⁄YHú⁄]W⁄YSëKùô\ú⁄[€ó⁄YHùô\ú⁄[€ó⁄Y	¬àà	’“TëHò€€ù[ù⁄YH»SëKõYYXW⁄YH… N¬à	€›ô\îXõXÿ][€ãOô^X›]J…€›ô\ëòYù…ÿ€€ù[ù⁄Y	◊K	YYXRYJN¬à^X›
+	€›ô\îXõXÿ][€ãOôô]⁄€€[[ä
+HOOH	ÿ€›ô\âÀ	—YH][ö[]\›ÿZ⁄[ô»ôZH\àô\∞Ìôôô[ùX⁄[ô»ô\õ‹ô[ãâ N¬à	€›ô\îXõXÿ][€ãOò€‹ŸP›\ú€‹ä
+N¬à	€›ô\î⁄]Pû]\»Hö[WŸŸ]ÿ€€ù[ù 	⁄]P€€ôöY—ö[JN¬à	€›ô\î⁄]P€€ôöY»Hú€€óŸX€ŸJ	€›ô\î⁄]Pû]\ÀùYKMãî””ó’ì’◊””ó—Tîì‘äN¬à	€›ô\î⁄]P€€ôöY÷…‹XõX◊ÿò\ŸW›\õ	◊HH	⁄ŒãÀŸ^[\Kù\››[ù\úŸZ]K…Œ¬à	€›ô\ì€öY⁄»H	€€ù[ùOúô\\ôJ	‘—SP’öY⁄◊‹›]\»îì”HYYXWÿ\‹Ÿ]»“TëHYYXW⁄YH… N¬à	€›ô\ì€öY⁄ÀOô^X›]J…YYXRYJN¬à	€›ô\îöY⁄»H	€›ô\ì€öY⁄ÀOôô]⁄€€[[ä
+N¬à	€›ô\ì€öY⁄ÀOò€‹ŸP›\ú€‹ä
+N¬à^X›
+\◊‹›ö[ô 	€›ô\îöY⁄ K	—YHôX⁄X[ôÿXôH∞Ôà\»][ö[ôZâ N¬àö[W‹]ÿ€€ù[ù 	⁄]P€€ôöY—ö[Kú€€óŸ[ò€ŸJ	€›ô\î⁄]P€€ôöYÀî””ó’ì’◊””ó—Tîì‘äJN¬à	€€ù[ùOúô\\ôJïTUHYYXWÿ\‹Ÿ]»—UöY⁄◊‹›]\»H	ÿ\õ›ôY	»“TëHYYXW⁄YH»äKOô^X›]J…YYXRYJN¬àûH¬àõ‹ôXX⁄
+…€›ô\ì\›\õ	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ãX€€ù[ùú‹›X⁄O]][ö[Z[KYY]‹âÀà	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ãX€€ù[ùú‹›X⁄O]][ö[Z[KYY]‹âò[ú⁄X⁄Zÿ\ù[â◊H\»	\›[ô’\õ
+H¬à	€›ô\ì\›[ô»Hö[WŸŸ]ÿ€€ù[ù 	\›[ô’\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	‹[€ú JN¬à^X›
+\◊‹›ö[ô 	€›ô\ì\›[ô H	âà›óÿ€€ùZ[ú 	€›ô\ì\›[ôÀ	€›ô\ï[XäKà	–[à\õ›ôYXõ\⁄Y€›ô\à\»Z\‹⁄[ô»úõ€H[àYZ[à\›[ôÀâ N¬àBà	Xõ\⁄Y€›ô\îYŸHHö[WŸŸ]ÿ€€ù[ù à	⁄ãÀÃLçÀåååNâ»à	‹ùà	À⁄[ô^ú‹ŸZ]O]][ö[Z[KYY]‹âÀàò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	XõX”‹[€ú Bà
+N¬à^X›
+\◊‹›ö[ô 	Xõ\⁄Y€›ô\îYŸJH	âà›óÿ€€ùZ[ú 	Xõ\⁄Y€›ô\îYŸKà	œY]Hõ‹\ùOHõŸŒö[XYŸHà€€ù[ùHöŒãÀŸ^[\Kù\››[ù\úŸZ]K€YYXKú⁄YI¬àà	YYXRYà	…ò[\Ÿö[OI»à›ó‹ô\X]
+	Ÿ	Àç
+Hà	»èâ Kà	—\»[HY]‹à]\ŸŸ]ÈH][ö[ôZòX⁄\àô\∞Ìôôô[ùX⁄[ô»[à[àY]Y][ãâ N¬àHö[ò[H¬àö[W‹]ÿ€€ù[ù 	⁄]P€€ôöY—ö[K	€›ô\î⁄]Pû]\ N¬à	€€ù[ùOúô\\ôJ	’TUHYYXWÿ\‹Ÿ]»—UöY⁄◊‹›]\»H»“TëHYYXW⁄YH… KOô^X›]J…€›ô\îöY⁄À	YYXRYJN¬àBÇà	ô\Ÿ]‹›H	‹[€úŒ¬à	ô\Ÿ]‹›…⁄	◊V…€Y]Ÿ	◊HH	‘‘’	Œ¬à	ô\Ÿ]‹›…⁄	◊V…⁄XY\â◊HèHóóê€€ù[ùU\Nà\Xÿ][€ãﬁ]››ÀYõ‹õK]\õ[ò€ŸYé¬à	ô\Ÿ]]HH¬à	ÿ‹‹ôâ»Oà	ô\Ÿ]⁄Ÿ[ñÃWK	ÿX›[€â»Oà	‹ô\Ÿ]]\Ÿ\ã\\‹›€‹ô	À	›\Ÿ\ó⁄Y	»Oà	Y]‹ñ…›\Ÿ\ó⁄Y	◊Kà	‹\‹›€‹ô	»Oà	”ô]Y\À\⁄X⁄\ô\ÀU\›Ÿ[õù€‹ùLLå…À	‹\‹›€‹ôÿ€€ôö\õI»Oà	”ô]Y\À\⁄X⁄\ô\ÀU\›Ÿ[õù€‹ùLLå…ÀàN¬à	ô\Ÿ]‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	ô\Ÿ]]K…ÿ‹‹ôâ»Oà	⁄[ùò[Y	◊JJN¬àö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ãú	Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ô\Ÿ]‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	Õ… Kà	—YHŸ[õù€‹ù0Èô\ù[ô»Zﬁô\Y\ùHZ[ô[à[ôÔYŸ[à‘‘ëãU⁄Ÿ[ãâ N¬à	Y]‹îô\Ÿ]H	ô\Ÿ]‹›¬à	Y]‹îô\Ÿ]…⁄	◊V…⁄XY\â◊HHê€€⁄⁄YNà—T‘“QZ\›‹û]\›Y]‹óóê€€ù[ùU\Nà\Xÿ][€ãﬁ]››ÀYõ‹õK]\õ[ò€ŸYé¬à	Y]‹îô\Ÿ]…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	ô\Ÿ]]K…ÿ‹‹ôâ»Oà	Y]‹ê‹‹ôñÃWWJJN¬à	ôZôX›Yô\Ÿ]Hö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ãú	Ààò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	Y]‹îô\Ÿ]
+JN¬à^X›
+\◊‹›ö[ô 	ôZôX›Yô\Ÿ]
+H	âà›óÿ€€ùZ[ú 	ôZôX›Yô\Ÿ]	”ù\àYZ[ú»0Ôôô[àŸ[õùÌúù\àù\∞Ô⁄‹Ÿ]ô[â Kà	—Z[àôYZ›[€ú⁄€€ù»€€õùHYHŸ[õù€‹ùô\ùÿ[[ô»]YúùYô[ãâ N¬àõ‹ôXX⁄
+¬à…‹\‹›€‹ôÿ€€ôö\õI»Oà	–[ô\ô\À\⁄X⁄\ô\ÀRŸ[õù€‹ùLLå…◊Kà…‹\‹›€‹ô	»Oà›ó‹ô\X]
+	ÿIÀÃ K	‹\‹›€‹ôÿ€€ôö\õI»Oà›ó‹ô\X]
+	ÿIÀÃ WKà…‹\‹›€‹ô	»OàåLåÕMçŒLLåÕWã	‹\‹›€‹ôÿ€€ôö\õI»OàåLåÕMçŒLLåÕWóKàH\»	[ùò[Y\‹›€‹ô
+H¬à	ô\Ÿ]‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	ô\Ÿ]]K	[ùò[Y\‹›€‹ô
+JN¬à	ôZôX›Yô\Ÿ]Hö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ãú	Ààò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ô\Ÿ]‹›
+JN¬à^X›
+\◊‹›ö[ô 	ôZôX›Yô\Ÿ]
+H	âà›óÿ€€ùZ[ú 	ôZôX›Yô\Ÿ]	›[ôÔY… Kà	—Z[à[ôÔYŸ\»Ÿ[õù€‹ù›\ôHZﬁô\Y\ùâ N¬àBà	ô\Ÿ]‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ	ô\Ÿ]]JN¬àö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ãú	Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ô\Ÿ]‹›
+JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… Kà	—\»ôYZ›[€ú⁄Ÿ[õù€‹ù€€õùHöX⁄ù\∞Ô⁄ŸŸ\Ÿ]ùŸ\ô[ãâ N¬à	ô]“\⁄H	€\ÀOúô\\ôJ	‘—SP’\‹›€‹ô⁄\⁄îì”H€\◊›\Ÿ\ú»“TëH\Ÿ\ó⁄YH… N¬à	ô]“\⁄Oô^X›]J…Y]‹ñ…›\Ÿ\ó⁄Y	◊WJN¬à	›‹ôY\⁄H	ô]“\⁄Oôô]⁄€€[[ä
+N¬à	ô]“\⁄Oò€‹ŸP›\ú€‹ä
+N¬à^X›
+\◊‹›ö[ô 	›‹ôY\⁄
+H	âà\‹›€‹ô›ô\öYûJ	ô\Ÿ]]V…‹\‹›€‹ô	◊K	›‹ôY\⁄
+Bà	âà\\‹›€‹ô›ô\öYûJ	‹ù[ù[YKYY]‹ã\\‹›€‹ôLLå…À	›‹ôY\⁄
+Kà	—\»Ÿ[õù€‹ù›\ôHöX⁄€‹úôZ›\õô]Y\ùâ N¬àö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ãú	Ààò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	Y]‹ì‹[€ú JN¬à^X›
+›óÿ€€ùZ[ú 
+	‹ô\‹€úŸW⁄XY\àœ»◊JVÃHœ»	…À	ÃÃ… Kà	—Z[ôHô\›Z[ôH⁄]ù[ô»õYXàòX⁄\àŸ[õù€‹ù0Èô\ù[ô»ÔYÀâ N¬à	]Y]H	€\ÀOúô\\ôJî—SP’]Z[◊⁄ú€€àîì”H€\◊ÿ]Y]Ÿ]ô[ù»“TëHX›[€àH	›\Ÿ\ãú\‹›€‹ô‹ô\Ÿ]	»SëÿöôX›⁄YH»äN¬à	]Y]Oô^X›]J…Y]‹ñ…›\Ÿ\ó⁄Y	◊WJN¬à	]Y]]Z[»H	]Y]Oôô]⁄[
+ŒéëëU“–””SSäN¬à^X›
+€›[ù
+	]Y]]Z[ HOOHH	âà\›óÿ€€ùZ[ú 	]Y]]Z[÷ÃK	ô\Ÿ]]V…‹\‹›€‹ô	◊JKà	—YHŸ[õù€‹ù0Èô\ù[ô»›\ôHöX⁄⁄X⁄\àõ›⁄€€Y\ùâ N¬à	ô\Ÿ]‹›…⁄	◊V…ÿ€€ù[ù	◊HHÿùZ[‹]Y\ûJ\úò^W‹ô\XŸJ	ô\Ÿ]]K…›\Ÿ\ó⁄Y	»Oà	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊WJJN¬àö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	ÀÿYZ[ãú	Àò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	ô\Ÿ]‹›
+JN¬à	›€íXY\ú»H[\ŸJóàã	‹ô\‹€úŸW⁄XY\àœ»◊JN¬à^X›
+›óÿ€€ùZ[ú 	›€íXY\úÀ	ÃÃ… H	âà›ö\‹ 	›€íXY\úÀ	”ÿÿ][€éàŸ⁄[ãú‹\‹›€‹ôX⁄[ôŸY	 HOOHò[ŸKà	—YHZYŸ[ôHŸ[õù€‹ù0Èô\ù[ô»\ôõ‹ô\ùHŸZ[ôH\õô]]H[õY[[ôÀâ N¬ÇàÀ»\€€]Yö^\ôNàHò[òX⁄»X^H^‹ŸH€õH[à^X⁄]HXõ\⁄Y€€ùX›[öÀÇà	Yÿ[⁄]HH	€€ù[ùOú]Y\ûJ	‘—SP’⁄]W⁄Yîì”H€€ù[ù⁄][\»SRUI KOôô]⁄€€[[ä
+N¬à	õ›”Yÿ[H€Y]J	÷K[KYöNú◊âÀ[YJ
+HHL
+N¬à	Yÿ[][HH	€€ù[ùOúô\\ôJ	“Sî—TïSï»€€ù[ù⁄][\»
+⁄]W⁄Y€€ù[ù⁄Y‹ôX]Yÿ]
+HêSQT»
+ÀÀ I N¬à	Yÿ[ô\ú⁄[€àH	€€ù[ùOúô\\ôJà	“Sî—TïSï»€€ù[ù›ô\ú⁄[€ú»
+⁄]W⁄Yô\ú⁄[€ó⁄Y€€ù[ù⁄Yô\ú⁄[€ó€õÀõ€W⁄Ÿ^K[\]W⁄Ÿ^K]K	¬àà	‹€YÀ[ô›XYŸKõŸWŸõ‹õX]õŸW⁄ú€€ãY]Y]W⁄ú€€ãYôXﬁX€Kÿ⁄[XW›ô\ú⁄[€ã‹ôX]Yÿ]
+H	¬ààïêSQT»
+ÀÀÀK	‹YŸIÀ	ŸYò][	ÀÀÀ	ŸIÀ	‹Z[âÀÀ	ﬁﬂIÀÀK HÇà
+N¬à	Yÿ[Xõ\⁄H	€€ù[ùOúô\\ôJà	“Sî—TïSï»€€ù[ù‹XõXÿ][€ú»
+⁄]W⁄Y€€ù[ù⁄Yô\ú⁄[€ó⁄YXõ\⁄Yÿ]õ›]JHêSQT»
+ÀÀÀÀ I¬à
+N¬àõ‹ôXX⁄
+¬à…⁄[\ô\‹›[IÀ	“[\ô\‹›[IÀëKSXZ[à‹ôYZ›[€ê^[\Kù\›JXZ[ŒúôYZ›[€ê^[\Kù\›
+WóóóïŸZ]\ôH[ôÿXô[àã	‹Xõ\⁄Y	◊Kà…Ÿ][úÿ⁄]ô\ö€Y\ù[ô…À	—][úÿ⁄]âÀ	’\›][úÿ⁄]âÀ	‹Xõ\⁄Y	◊Kà…⁄€€ùZ›	À	‘ö]ò]\à[ù›\ôâÀ	—KSXZ[à‹ö]ò]^[\Kù\›JXZ[Œúö]ò]^[\Kù\›
+IÀ	ŸòYù	◊KàH\»…Yÿ[€YÀ	Yÿ[]K	Yÿ[õŸK	Yÿ[›]\◊JH¬à	Yÿ[YHö[åö^
+ò[ô€Wÿû]\ MäJN¬à	Yÿ[ô\ú⁄[€íYHö[åö^
+ò[ô€Wÿû]\ MäJN¬à	Yÿ[][KOô^X›]J…Yÿ[⁄]K	Yÿ[Y	õ›”Yÿ[JN¬à	Yÿ[ô\ú⁄[€ãOô^X›]J…Yÿ[⁄]K	Yÿ[ô\ú⁄[€íY	Yÿ[Y	Yÿ[]K	Yÿ[€YÀàú€€óŸ[ò€ŸJ	Yÿ[õŸKî””ó’ì’◊””ó—Tîì‘äK	Yÿ[›]\À	õ›”Yÿ[JN¬àYà
+	Yÿ[›]\»OOH	‹Xõ\⁄Y	 H¬à	Yÿ[Xõ\⁄Oô^X›]J…Yÿ[⁄]K	Yÿ[Y	Yÿ[ô\ú⁄[€íY	õ›”Yÿ[	À…»à	Yÿ[€Y◊JN¬àBàBà	Yÿ[ò[òX⁄»Hö[WŸŸ]ÿ€€ù[ù 	€€ùX›\õò[ŸK›ôX[Wÿ€€ù^ÿ‹ôX]J	€€ùX›XõX”‹[€ú JN¬à^X›
+\◊‹›ö[ô 	Yÿ[ò[òX⁄ H	âà›óÿ€€ùZ[ú 	Yÿ[ò[òX⁄À	⁄ôYèHõXZ[ŒúôYZ›[€ê^[\Kù\›â Bà	âà›óÿ€€ùZ[ú 	Yÿ[ò[òX⁄À	⁄ôYèHö[ô^ú‹ŸZ]OZ[\ô\‹›[Hâ Bà	âà\›óÿ€€ùZ[ú 	Yÿ[ò[òX⁄À	‹ö]ò]^[\Kù\›	 H	âà\›óÿ€€ùZ[ú 	Yÿ[ò[òX⁄À	€ò[YOHõY\‹ÿYŸHâ Kà	—\à⁄X⁄\ôH€€ùZ›ò[òX⁄»ô\òö[ô]ŸZ[ôHô\∞Ìôôô[ùX⁄H€€ùZ›Yô\‹ŸKâ N¬à^X›
+\◊‹›ö[ô ö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	À⁄[ô^ú	 JBà	âà›óÿ€€ùZ[ú 
+›ö[ô Hö[WŸŸ]ÿ€€ù[ù 	⁄ãÀÃLçÀåååNâ»à	‹ùà	À⁄[ô^ú	 K	⁄ôYèHò€€ùX›úâ Kà	—\àô\∞Ìôôô[ùX⁄H€€ùZ›ò[òX⁄»⁄\ôöX⁄ô\õ[ö›â N¬à	[òõﬁàHô]» 	‹‹[]Nâ»à	[òõﬁ]
+N¬à	[òõﬁãOô^X 	’TUH€‹ö‹⁄‹‹Ÿ][ô‹»—U[òXõYHI N¬à	Yÿ[€‹ö‹⁄‹Hö[WŸŸ]ÿ€€ù[ù 	XõX’€‹ö‹⁄‹à	œÿ]YôÿXôOX]YôÿXôK^ùŸZIÀò[ŸKà›ôX[Wÿ€€ù^ÿ‹ôX]J…⁄	»Oà…›[Y[›]	»OàWWJJN¬à^X›
+\◊‹›ö[ô 	Yÿ[€‹ö‹⁄‹
+H	âà›óÿ€€ùZ[ú 	Yÿ[€‹ö‹⁄‹	⁄ôYèHö[ô^ú‹ŸZ]OY][úÿ⁄]ô\ö€Y\ù[ô»â Bà	âà›óÿ€€ùZ[ú 	Yÿ[€‹ö‹⁄‹	—][úÿ⁄]ô\ö€0Èù[ô»ù\àô\ò\òôZ][ô»Zô\àZ[úŸ[ô[ô… Kà	—\à\ôZ›H][úÿ⁄]ö[ùŸZ\»ôZ[HŸ\ö‹›]õ‹õ][\ãâ N¬àHö[ò[H¬àõÿ◊›\õZ[ò]J	Ÿ\ùô\äN¬àõÿ◊ÿ€‹ŸJ	Ÿ\ùô\äN¬àõÿ◊›\õZ[ò]J	[ÿ⁄ N¬àõÿ◊ÿ€‹ŸJ	[ÿ⁄ N¬à][ùä	ô]ö[›\–ZT‹ùOOHò[ŸH»	–”TÃNW””SPW‘‘ï	»à	–”TÃNW””SPW‘‘ïI»à	ô]ö[›\–ZT‹ù
+N¬à][ùä	ô]ö[›\”[ÿ⁄‘õ€›OOHò[ŸH»	–”T◊–RW”S–“◊‘ì”’	»à	–”T◊–RW”S–“◊‘ì”’I»à	ô]ö[›\”[ÿ⁄‘õ€›
+N¬àBüBÇôù[ò›[€àù[îù[ù[YP\‹Ÿ\ù[€ú ›ö[ô»	õ⁄ôX›õ€›
+Nàõ⁄Yû¬àô\]Z\ôW€€òŸH	õ⁄ôX›õ€›àTëP’‘ñW‘—TTêU‘àà	ÿ€‹ôI»àTëP’‘ñW‘—TTêU‘àà	ÿ\	¬ààTëP’‘ñW‘—TTêU‘àà	‹‹]\ù[ù[YKú	Œ¬àô\]Z\ôW€€òŸH	õ⁄ôX›õ€›àTëP’‘ñW‘—TTêU‘àà	ÿ€‹ôI»àTëP’‘ñW‘—TTêU‘àà	ÿ\	¬ààTëP’‘ñW‘—TTêU‘àà	‹‹]X€€ù[ùX\Kú	Œ¬àô\]Z\ôW€€òŸH	õ⁄ôX›õ€›àTëP’‘ñW‘—TTêU‘àà	ÿ€‹ôI»àTëP’‘ñW‘—TTêU‘àà	ÿ\	¬ààTëP’‘ñW‘—TTêU‘àà	‹‹]X€€ù[ùZ\›‹ûKú	Œ¬àô\]Z\ôW€€òŸH	õ⁄ôX›õ€›àTëP’‘ñW‘—TTêU‘àà	ÿ€‹ôI»àTëP’‘ñW‘—TTêU‘àà	ÿ\	¬ààTëP’‘ñW‘—TTêU‘àà	‹‹]X€€ù[ù[\›ú	Œ¬àô\]Z\ôW€€òŸH	õ⁄ôX›õ€›àTëP’‘ñW‘—TTêU‘àà	ÿ€‹ôI»àTëP’‘ñW‘—TTêU‘àà	ÿ\	¬ààTëP’‘ñW‘—TTêU‘àà	‹‹][[öÀX]Y]ú	Œ¬àô\]Z\ôW€€òŸH	õ⁄ôX›õ€›àTëP’‘ñW‘—TTêU‘àà	ÿ€‹ôI»àTëP’‘ñW‘—TTêU‘àà	ÿ\	¬ààTëP’‘ñW‘—TTêU‘àà	‹‹]\Y⁄[úÀú	Œ¬àô\]Z\ôW€€òŸH	õ⁄ôX›õ€›àTëP’‘ñW‘—TTêU‘àà	ÿ€‹ôI»àTëP’‘ñW‘—TTêU‘àà	ÿ\	¬ààTëP’‘ñW‘—TTêU‘àà	‹‹][Ÿ⁄[ã]õ›Kú	Œ¬àô\]Z\ôW€€òŸH	õ⁄ôX›õ€›àTëP’‘ñW‘—TTêU‘àà	ÿ€‹ôI»àTëP’‘ñW‘—TTêU‘àà	ÿ\	¬ààTëP’‘ñW‘—TTêU‘àà	‹‹]\öY⁄À\ô\]Y\›Àú	Œ¬àô\]Z\ôW€€òŸH	õ⁄ôX›õ€›àTëP’‘ñW‘—TTêU‘àà	ÿ€‹ôI»àTëP’‘ñW‘—TTêU‘àà	ÿ\	¬ààTëP’‘ñW‘—TTêU‘àà	‹‹]X€€ùX›ú	Œ¬àô\]Z\ôW€€òŸH	õ⁄ôX›õ€›àTëP’‘ñW‘—TTêU‘àà	ÿ€‹ôI»àTëP’‘ñW‘—TTêU‘àà	ÿ\	¬ààTëP’‘ñW‘—TTêU‘àà	‹‹]]ŸXú⁄]KY[[Y[ùÀú	Œ¬à	⁄]HH‹]⁄]R[ú›[òŸJ
+N¬à^X›
+	⁄]V…‹⁄]W⁄Ÿ^I◊HOOH	‹ù[ù[YK]\›	À	—YH⁄]KR€€ôöY›\ò][€à›\ôHöX⁄Ÿ[Y[ãâ N¬à	€\ïŸXú⁄]HH‹]ŸXú⁄]Q[[Y[ù—Yò][ 
+N¬à	€\ïŸXú⁄]V…⁄€YWÿÿ\ô…◊HH÷…€Xô[	»Oà	–[	À	›\ôŸ]	»Oà	ÿ€€ù[ùâ»à›ó‹ô\X]
+	ÿIÀÃäWWN¬à^X›
+‹]ŸXú⁄]Q[[Y[ù’ò[Y]J	€\ïŸXú⁄]JV…⁄€YWÿÿ\ô…◊VÃV…€YYXW⁄Y	◊HOOH	…Àà	·\ôH›\ùŸZ][öÿ\ù[à⁄ôHö[€€õù[àöX⁄ŸZ]\ùô\ùŸ[ô]Ÿ\ô[ãâ N¬à	]\”ò]öYÿ][€àH‹]ŸXú⁄]Q[[Y[ù—Yò][ 
+N¬à	]\”ò]öYÿ][€ñ…€ò]öYÿ][€â◊HH\úò^W€X\
+›]X»õä›ö[ô»	õ›]JNà\úò^HOÇà…€Xô[	»Oà	õ›]K	›\ôŸ]	»Oà	‹õ›]Nâ»à	õ›]WK…‹XŸ\…À	ÿ⁄õ€õ€ŸﬁIÀ	›‹X‹…À	‹‹›…◊JN¬à^X›
+€›[ù
+‹]ŸXú⁄]Q[[Y[ù’ò[Y]J	]\”ò]öYÿ][€äV…€ò]öYÿ][€â◊JHOOHà	—YH]\ÀpÁô\ú⁄X⁄[à€€õù[àöX⁄[»ôYZ›[€ô[Hò]öYÿ][€àŸ]ÈŸ\ô[ãâ N¬àõ‹à
+	][\H»	][\L»	][\
+  H¬à^X›
+‹]Ÿ⁄[ïõ›J	⁄]V…‹⁄]W⁄Y	◊K	ÃNLãååãåIÀL
+HOOHà	—\à[õY[\ÿ⁄]à‹\úùHùHú∞Ôâ N¬àBà^X›
+‹]Ÿ⁄[ïõ›J	⁄]V…‹⁄]W⁄Y	◊K	ÃNLãååãåIÀL
+HOOHåà	âà‹]Ÿ⁄[ïõ›J	⁄]V…‹⁄]W⁄Y	◊K	ÃNLãååãåâÀL
+HOOHà	âà‹]Ÿ⁄[ïõ›J	€›\ã\⁄]IÀ	ÃNLãååãåIÀL
+HOOHà	âà‹]Ÿ⁄[ïõ›J	⁄]V…‹⁄]W⁄Y	◊K	ÃNLãååãåIÀLå
+HOOHà	–[õY[\‹\úôKô[õù[ô»Ÿ\àXõ]Yàù[ö›[€öY\ô[àöX⁄â N¬à	[ùò[YYô\‹‘ôZôX›YHò[ŸN¬àûH¬à‹]Ÿ⁄[ïõ›J	⁄]V…‹⁄]W⁄Y	◊K	€õ›X[ãXYô\‹…ÀLå
+N¬àHÿ]⁄
+‹]ù[ù[YQ^Ÿ\[€äH¬à	[ùò[YYô\‹‘ôZôX›YHùYN¬àBà^X›
+	[ùò[YYô\‹‘ôZôX›Y	—\à[õY[\ÿ⁄]àZﬁô\Y\ùHZ[ôH[ôÔYŸH€Y[ùYô\‹ŸKâ N¬à	õ›T]H‹]ù[ù[YTõ€›
+
+HàTëP’‘ñW‘—TTêU‘àà	‹ö]ò]I»àTëP’‘ñW‘—TTêU‘àà	‹›]I¬ààTëP’‘ñW‘—TTêU‘àà	€Ÿ⁄[ã]õ›Kú‹[]IŒ¬à	õ›HHô]» 	‹‹[]Nâ»à	õ›T]
+N¬à	õ›KOô^X 	‘êQ”PH\Ÿ\ó›ô\ú⁄[€àHNI N¬à	õ›HHù[¬à	[ùò[Yÿ⁄[XTôZôX›YHò[ŸN¬àûH¬à‹]Ÿ⁄[ïõ›J	⁄]V…‹⁄]W⁄Y	◊K	ÃNLãååãåIÀLå
+N¬àHÿ]⁄
+‹]ù[ù[YQ^Ÿ\[€äH¬à	[ùò[Yÿ⁄[XTôZôX›YHùYN¬àHö[ò[H¬à	õ›HHô]» 	‹‹[]Nâ»à	õ›T]
+N¬à	õ›KOô^X 	‘êQ”PH\Ÿ\ó›ô\ú⁄[€àHI N¬à	õ›HHù[¬àBà^X›
+	[ùò[Yÿ⁄[XTôZôX›Y	—Z[ôH[òôZÿ[õùH[õY[\ÿ⁄]ãQ][òò[ö›ô\ú⁄[€à›\ôHZﬁô\Y\ùâ N¬à	€\»H‹]€\—]Xò\ŸJ
+N¬à	\Ÿ\î]Y\ûHH	€\ÀOúô\\ôJà	‘—SP’\Ÿ\ó⁄Y\‹›€‹ô⁄\⁄îì”H€\◊›\Ÿ\ú»“TëH⁄]W⁄YHú⁄]W⁄YSëŸ⁄[ó€ò[YHHõŸ⁄[ó€ò[YI¬à
+N¬à	\Ÿ\î]Y\ûKOô^X›]J…‹⁄]W⁄Y	»Oà	⁄]V…‹⁄]W⁄Y	◊K	€Ÿ⁄[ó€ò[YI»Oà	‹ù[ù[YKXYZ[â◊JN¬à	\Ÿ\àH	\Ÿ\î]Y\ûKOôô]⁄
+
+N¬à	\‹›€‹ôHŸ][ùä	–”T◊–ì”’’êT‘T‘’”‘ë	 N¬à^X›
+\◊ÿ\úò^J	\Ÿ\äH	âà\◊‹›ö[ô 	\‹›€‹ô
+H	âà\‹›€‹ô›ô\öYûJ	\‹›€‹ô	\Ÿ\ñ…‹\‹›€‹ô⁄\⁄	◊JKà	—\»”KPYZ[ö\›ò]‹ö€€ù»›\ôHöX⁄€‹úôZ›Z[ôŸ\öX⁄]â N¬Çà	€€ù[ùH‹]€€ù[ù]Xò\ŸJ
+N¬à	Y]‹íYH‹]‹ôX]U\Ÿ\äà	‹ù[ù[YKYY]‹âÀà	‘ù[ù[YHY]‹âÀà	…Àà	‹ù[ù[YKYY]‹ã\\‹›€‹ôLLå…Àà	ŸY]‹âÀà	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊Bà
+N¬à^X›
+‹]ò[Y\‹›€‹ô
+›ó‹ô\X]
+	ÿIÀÃäJH	âà\‹]ò[Y\‹›€‹ô
+›ó‹ô\X]
+	ÿIÀÃ JBà	âà‹]ò[Y\‹›€‹ô
+›ó‹ô\X]
+	È	ÀMäJH	âà\‹]ò[Y\‹›€‹ô
+›ó‹ô\X]
+	È	À
+JBà	âà\‹]ò[Y\‹›€‹ô
+åLåÕMçŒLLåÕWäKà	—YHŸ[õù€‹ùò[YY\ù[ô»ôXX⁄]ôZX⁄[ãû]\»Ÿ\àù[û]\»öX⁄â N¬à	[ò]]‹ö^ôYô\Ÿ]Hò[ŸN¬àûH¬à‹]ô\Ÿ]\Ÿ\î\‹›€‹ô
+	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊K	”ù\ãYZ[ã\⁄X⁄\ô\ÀU\›Ÿ[õù€‹ù	À	Y]‹íY
+N¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	[ò]]‹ö^ôYô\Ÿ]HùYN¬àBà^X›
+	[ò]]‹ö^ôYô\Ÿ]	—Z[àôYZ›[€ú⁄€€ù»€€õùHŸ[õùÌúù\à]YàY[ú›YXô[ôHù\∞Ô⁄‹Ÿ]ô[ãâ N¬à^X›
+‹]€€ùX›]Xò\ŸJò[ŸJHOOHù[	—Z[àöX⁄Z[ôŸ\öX⁄]\à€€ùZ›Z[ôÿ[ô»ÿ\àô\ôZ]»Z›]ãâ N¬à‹]€€ùX›Ÿ][òXõY
+ùYKò[ŸK	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à	€€ùX›]Xò\ŸHH‹]€€ùX›]Xò\ŸJò[ŸJN¬à^X›
+	€€ùX›]Xò\ŸH[ú›[òŸ[Ÿà»	âà‹]€€ùX›[òXõY
+	€€ùX›]Xò\ŸK	⁄]V…‹⁄]W⁄Y	◊JKà	—\à€€ùZ›Z[ôÿ[ô»€€õùHöX⁄Z›]öY\ùŸ\ô[ãâ N¬à	€€ùX›Y]‹ë[öYYHò[ŸN¬àûH¬à‹]€€ùX›Y\‹ÿYŸ\ 	€€ùX›]Xò\ŸK	⁄]V…‹⁄]W⁄Y	◊K	Y]‹íY
+N¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	€€ùX›Y]‹ë[öYYHùYN¬àBà^X›
+	€€ùX›Y]‹ë[öYY	—Z[àôYZ›[€ú⁄€€ù»€€õùHö]ò]H€€ùZ›òX⁄öX⁄[à\Ÿ[ãâ N¬à	[ùò[Y€€ùX›ôZôX›YHò[ŸN¬àûH¬à‹]€€ùX››XõZ]
+	€€ùX›]Xò\ŸK	⁄]V…‹⁄]W⁄Y	◊K¬à	€ò[YI»Oà	’\›	À	Ÿ[XZ[	»Oà	⁄[ùò[Y	À	€Y\‹ÿYŸI»Oà	”òX⁄öX⁄	ÀàK[YJ
+JN¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	[ùò[Y€€ùX›ôZôX›YHùYN¬àBà^X›
+	[ùò[Y€€ùX›ôZôX›Y	—Z[ôH[ôÔYŸH€€ùZ›òX⁄öX⁄›\ôHZﬁô\Y\ùâ N¬à‹]€€ùX››XõZ]
+	€€ùX›]Xò\ŸK	⁄]V…‹⁄]W⁄Y	◊K¬à	€ò[YI»Oà	’\›	À	Ÿ[XZ[	»Oà	›\›^[\Kù\›	À	€Y\‹ÿYŸI»Oà	”òX⁄öX⁄	ÀàK[YJ
+JN¬à	€€ùX›Y\‹ÿYŸ\»H‹]€€ùX›Y\‹ÿYŸ\ 	€€ùX›]Xò\ŸK	⁄]V…‹⁄]W⁄Y	◊K	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à^X›
+€›[ù
+	€€ùX›Y\‹ÿYŸ\ HOOHH	âà	€€ùX›Y\‹ÿYŸ\÷ÃV…€Y\‹ÿYŸI◊HOOH	”òX⁄öX⁄	Àà	—Z[ôH€€ùZ›òX⁄öX⁄›\ôHöX⁄ö]ò]Ÿ\‹ZX⁄\ùâ N¬à	ò]R[úŸ\ùH	€€ùX›]Xò\ŸKOúô\\ôJà	“Sî—TïSï»€€ùX›‹›XõZ\‹⁄[€ú»
+⁄]W⁄Y›XõZ]Yÿ]
+HêSQT»
+ú⁄]Kù[YJI¬à
+N¬àõ‹à
+	HHN»	H‘U–””ïP’‘“UW”SRU»	J  H¬à	ò]R[úŸ\ùOô^X›]J…‹⁄]I»Oà	⁄]V…‹⁄]W⁄Y	◊K	›[YI»Oà[YJ
+WJN¬àBà	€ÿò[[Z]ôZôX›YHò[ŸN¬àûH¬à‹]€€ùX››XõZ]
+	€€ùX›]Xò\ŸK	⁄]V…‹⁄]W⁄Y	◊K¬à	€ò[YI»Oà	’\›	À	Ÿ[XZ[	»Oà	›\›^[\Kù\›	À	€Y\‹ÿYŸI»Oà	Áô\à[Z]	ÀàK[YJ
+JN¬àHÿ]⁄
+‹]€€ùX›[Z]^Ÿ\[€äH¬à	€ÿò[[Z]ôZôX›YHùYN¬àBà^X›
+	€ÿò[[Z]ôZôX›Yà	âà€›[ù
+‹]€€ùX›Y\‹ÿYŸ\ 	€€ùX›]Xò\ŸK	⁄]V…‹⁄]W⁄Y	◊K	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JJHOOHKà	—\»€ÿò[H€€ùZ›[Z]›\ôH0Ôô\úÿ⁄ö][ãâ N¬à	€€ùX›]Xò\ŸKOô^X 	—SUHîì”H€€ùX›‹›XõZ\‹⁄[€ú… N¬à	ò]R[úŸ\ùHù[¬à	›[P€€ùX›ôZôX›YHò[ŸN¬àûH¬à‹]€€ùX›Ÿ][òXõY
+ò[ŸKò[ŸK	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	›[P€€ùX›ôZôX›YHùYN¬àBà^X›
+	›[P€€ùX›ôZôX›Y	—Z[ôHô\ò[]H€€ùZ›Z[ú›[[ô»›\ôHZﬁô\Y\ùâ N¬à‹]€€ùX›[]J	€€ùX›]Xò\ŸK	⁄]V…‹⁄]W⁄Y	◊K	€€ùX›Y\‹ÿYŸ\÷ÃV…€Y\‹ÿYŸW⁄Y	◊K	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à‹]€€ùX›Ÿ][òXõY
+ò[ŸKùYK	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à^X›
+‹]€€ùX›Y\‹ÿYŸ\ 	€€ùX›]Xò\ŸK	⁄]V…‹⁄]W⁄Y	◊K	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JHOOH◊Bà	âà\‹]€€ùX›[òXõY
+	€€ùX›]Xò\ŸK	⁄]V…‹⁄]W⁄Y	◊JKà	—Z[ôH€€ùZ›òX⁄öX⁄›\ôHöX⁄Ÿ[0Ìúÿ⁄Ÿ\à\»õ‹õ][\àöX⁄XZ›]öY\ùâ N¬à	€€ùX›]Xò\ŸHHù[¬à	€€ùX›]H‹]ù[ù[YTõ€›
+
+HàTëP’‘ñW‘—TTêU‘àà	‹ö]ò]I»àTëP’‘ñW‘—TTêU‘àà	‹›]I¬ààTëP’‘ñW‘—TTêU‘àà	ÿ€€ùX›ú‹[]IŒ¬à^X›
+ô[ò[YJ	€€ùX›]	€€ùX›]à	Àù\›[Z\‹⁄[ô… K	“€€ùZ›ô\›[ô€€õùH∞Ôà[à\›öX⁄ô\úÿ⁄ÿô[àŸ\ô[ãâ N¬àûH¬àõ‹ôXX⁄
+Ÿò[ŸKùYWH\»	‹ôX]JH¬à	Z\‹⁄[ô‘ôZôX›YHò[ŸN¬àûH¬à‹]€€ùX›]Xò\ŸJ	‹ôX]JN¬àHÿ]⁄
+‹]ù[ù[YQ^Ÿ\[€äH¬à	Z\‹⁄[ô‘ôZôX›YHùYN¬àBà^X›
+	Z\‹⁄[ô‘ôZôX›Y	—Z[àôZ[ô\àZ[ôŸ\öX⁄]\à€€ùZ›Z[ôÿ[ô»›\ôH›[ÿ⁄ŸZYŸ[ô\úŸ]ùâ N¬àBàHö[ò[H¬à^X›
+ô[ò[YJ	€€ùX›]à	Àù\›[Z\‹⁄[ô…À	€€ùX›]
+K	“€€ùZ›ô\›[ô€€õùHöX⁄⁄YY\ö\ôŸ\›[Ÿ\ô[ãâ N¬àBà	öY⁄‘›]HH‹]öY⁄‘ôXY
+
+N¬à^X›
+\◊ÿ\úò^J	öY⁄‘›]JH	âà€›[ù
+	öY⁄‘›]V…‹ô\]Y\›…◊JHOOHKà	—\à\›‹ö\ÿ⁄HôX⁄Xô\›[ô›\ôHöX⁄[\‹ùY\ùâ N¬à	öY⁄—[ùûHH	öY⁄‘›]V…‹ô\]Y\›…◊VÃN¬à	öY⁄‘ô]ö\⁄[€àH‹]öY⁄‘ô]ö\⁄[€ä	öY⁄—[ùûJN¬à	öY⁄“[ú]H¬à	‹›]\…»Oà	ÿ€€ôö\õYY	À	ÿ€€ôö\õX][€â»Oà	‘ÿ⁄öYùX⁄	À	ÿ€€ôö\õX][€óŸ]I»Oà	ÃåçLãLéIÀà	‹ÿ€‹I»Oà	”€õ[ôIÀ	€õ›\…»Oà	—Ÿ\∞Ôù	Àà	€[öŸYÿ€€ù[ù⁄Y	»Oà	…À	€[öŸY€YYXW⁄Y	»Oà	…ÀàN¬à	Y]‹îöY⁄‘ôZôX›YHò[ŸN¬àûH¬à‹]\]TöY⁄‘ô\]Y\›
+K	öY⁄‘ô]ö\⁄[€ã	öY⁄“[ú]	Y]‹íY
+N¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	Y]‹îöY⁄‘ôZôX›YHùYN¬àBà^X›
+	Y]‹îöY⁄‘ôZôX›Y	—Z[ôHôYZ›[€à⁄ôHYZ[úõ€H€€õùHôX⁄X[ôúòYŸ[à0Èô\õãâ N¬à	[ùò[Y]TôZôX›YHò[ŸN¬àûH¬à‹]\]TöY⁄‘ô\]Y\›
+K	öY⁄‘ô]ö\⁄[€ã\úò^W‹ô\XŸJ	öY⁄“[ú]…ÿ€€ôö\õX][€óŸ]I»Oà	ÃååÀLãLéI◊JK	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	[ùò[Y]TôZôX›YHùYN¬àBà^X›
+	[ùò[Y]TôZôX›Y	—Z[à[ôÔYŸ\»ô\›0ÈY›[ô‹Ÿ][H›\ôHZﬁô\Y\ùâ N¬à	[ùò[Y[ö‘ôZôX›YHò[ŸN¬àûH¬à‹]\]TöY⁄‘ô\]Y\›
+K	öY⁄‘ô]ö\⁄[€ã\úò^W‹ô\XŸJà	öY⁄“[ú]…€[öŸYÿ€€ù[ù⁄Y	»Oà›ó‹ô\X]
+	ŸâÀÃäWBà
+K	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	[ùò[Y[ö‘ôZôX›YHùYN¬àBà^X›
+	[ùò[Y[ö‘ôZôX›Y	—Z[à[òôZÿ[õù\à[ö[›\ôHZ[ô\àôX⁄X[ôúòYŸHùYŸ[‹ôô]â N¬à‹]\]TöY⁄‘ô\]Y\›
+K	öY⁄‘ô]ö\⁄[€ã	öY⁄“[ú]	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à	\]YöY⁄»H‹]öY⁄‘ôXY
+
+V…‹ô\]Y\›…◊VÃN¬à^X›
+	\]YöY⁄÷…‹›]\…◊HOOH	ÿ€€ôö\õYY	»	âà	\]YöY⁄÷…€õ›\…◊HOOH	—Ÿ\∞Ôù	¬à	âà	\]YöY⁄÷…€YYXW⁄Y	◊HOOHLà	âà	\]YöY⁄÷…ÿ\ùX€W‹€Y…◊HOOH	›\›ŸZ]I¬à	âà	\]YöY⁄÷…€›€ô\â◊HOOH	’\›\ú€€âÀà	—Z[ôHôX⁄pÈô\ù[ô»ô\ùÿ\ôà\›‹ö\ÿ⁄H[ôÿXô[ãâ N¬à	›[TöY⁄‘ôZôX›YHò[ŸN¬àûH¬à‹]\]TöY⁄‘ô\]Y\›
+K	öY⁄‘ô]ö\⁄[€ã	öY⁄“[ú]	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	›[TöY⁄‘ôZôX›YHùYN¬àBà^X›
+	›[TöY⁄‘ôZôX›Y	—Z[ôHô\ò[]HôX⁄pÈô\ù[ô»›\ôHZﬁô\Y\ùâ N¬à	ô\X][\‹ùôZôX›YHò[ŸN¬àûH¬à‹][\‹ùöY⁄ ‹]ù[ù[YTõ€›
+
+HàTëP’‘ñW‘—TTêU‘àà	€YÿXﬁK\öY⁄Àöú€€â N¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	ô\X][\‹ùôZôX›YHùYN¬àBà^X›
+	ô\X][\‹ùôZôX›Y	âà‹]öY⁄‘ôXY
+
+V…‹ô\]Y\›…◊VÃV…€õ›\…◊HOOH	—Ÿ\∞Ôù	Àà	—Z[à\õô]]\à[\‹ù0Ôô\úÿ⁄öYXà[àô\›Z[ô[àôX⁄Xô\›[ôâ N¬à^X›
+
+[ù
+H	€\ÀOú]Y\ûJàî—SP’”’Sï
+
+äHîì”H€\◊ÿ]Y]Ÿ]ô[ù»“TëHX›[€àSà
+	‹öY⁄Àö[\‹ù‹ô\]Y\›Y	À	‹öY⁄Àö[\‹ùY	ÀÇààâ‹öY⁄Àù\]W‹ô\]Y\›Y	À	‹öY⁄Àù\]Y	 HÇà
+KOôô]⁄€€[[ä
+HOOH	“[\‹ùŸ\à0·ô\ù[ô»\»ôX⁄Xô\›[ô»›\ô[àöX⁄]Y]Y\ùâ N¬à	Y]‹î]Y\ûHH	€\ÀOúô\\ôJà	‘—SP’Kú›]\ÀKú\‹›€‹ô⁄\⁄ãúõ€W⁄Ÿ^Hîì”H€\◊›\Ÿ\ú»H	¬àà	“ì“Sà€\◊›\Ÿ\ó‹õ€\»à”àãú⁄]W⁄YHKú⁄]W⁄YSëãù\Ÿ\ó⁄YHKù\Ÿ\ó⁄Y	¬àà	’“TëHKú⁄]W⁄YHú⁄]W⁄YSëKù\Ÿ\ó⁄YHù\Ÿ\ó⁄Y	¬à
+N¬à	Y]‹î]Y\ûKOô^X›]J…‹⁄]W⁄Y	»Oà	⁄]V…‹⁄]W⁄Y	◊K	›\Ÿ\ó⁄Y	»Oà	Y]‹íYJN¬à	Y]‹àH	Y]‹î]Y\ûKOôô]⁄
+
+N¬à^X›
+\◊ÿ\úò^J	Y]‹äH	âà	Y]‹ñ…‹›]\…◊HOOH	ÿX›]ôI»	âà	Y]‹ñ…‹õ€W⁄Ÿ^I◊HOOH	ŸY]‹â¬à	âà\‹›€‹ô›ô\öYûJ	‹ù[ù[YKYY]‹ã\\‹›€‹ôLLå…À	Y]‹ñ…‹\‹›€‹ô⁄\⁄	◊JKà	—\»ôYZ›[€ú⁄€€ù»›\ôHöX⁄€‹úôZ›Z[ôŸ\öX⁄]â N¬Çà	\Xÿ]U\Ÿ\îôZôX›YHò[ŸN¬àûH¬à‹]‹ôX]U\Ÿ\äà	‹ù[ù[YKYY]‹âÀà	—\Xÿ]HY]‹âÀà	…Àà	‹ù[ù[YKYY]‹ã\\‹›€‹ôMMâÀà	ŸY]‹âÀà	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊Bà
+N¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	\Xÿ]U\Ÿ\îôZôX›YHùYN¬àBà^X›
+	\Xÿ]U\Ÿ\îôZôX›Y	—Z[à‹[\àô[ù]ô\õò[YH›\ôHZﬁô\Y\ùâ N¬Çà	Y]‹êÿ[õõ›X[òYŸU\Ÿ\ú»Hò[ŸN¬àûH¬à‹]‹ôX]U\Ÿ\äà	›[ò]]‹ö^ôY]\Ÿ\âÀà	’[ò]]‹ö^ôY\Ÿ\âÀà	…Àà	›[ò]]‹ö^ôY\\‹›€‹ôLLå…Àà	ŸY]‹âÀà	Y]‹íYà
+N¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	Y]‹êÿ[õõ›X[òYŸU\Ÿ\ú»HùYN¬àBà^X›
+	Y]‹êÿ[õõ›X[òYŸU\Ÿ\úÀ	—Z[àôYZ›[€ú⁄€€ù»€€õùHô[ù]ô\à[õYŸ[ãâ N¬Çà	\›YZ[îõ›X›YHò[ŸN¬àûH¬à‹]Ÿ]\Ÿ\êXÿŸ\‹ 	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊K	ŸY]‹âÀùYK	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	\›YZ[îõ›X›YHùYN¬àBà^X›
+	\›YZ[îõ›X›Y	—\»]ùHZ›]ôHYZ[ãR€€ù»€€õùH\òXôŸ\›YùŸ\ô[ãâ N¬Çà‹]Ÿ]\Ÿ\êXÿŸ\‹ 	Y]‹íY	ÿYZ[âÀùYK	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à‹]Ÿ]\Ÿ\êXÿŸ\‹ 	Y]‹íY	ŸY]‹âÀò[ŸK	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à	Y]‹î]Y\ûKOô^X›]J…‹⁄]W⁄Y	»Oà	⁄]V…‹⁄]W⁄Y	◊K	›\Ÿ\ó⁄Y	»Oà	Y]‹íYJN¬à	Y]‹àH	Y]‹î]Y\ûKOôô]⁄
+
+N¬à^X›
+\◊ÿ\úò^J	Y]‹äH	âà	Y]‹ñ…‹›]\…◊HOOH	Ÿ\ÿXõY	»	âà	Y]‹ñ…‹õ€W⁄Ÿ^I◊HOOH	ŸY]‹âÀà	–ô[ù]ô\úõ€HŸ\àXZ›]öY\ù[ô‹‹›]\»›\ôHöX⁄Ÿ\‹ZX⁄\ùâ N¬à^X›
+
+[ù
+H	€\ÀOú]Y\ûJàî—SP’”’Sï
+
+äHîì”H€\◊ÿ]Y]Ÿ]ô[ù»“TëHX›[€àSà
+	›\Ÿ\ãò‹ôX]Y	À	›\Ÿ\ãòXÿŸ\‹◊ÿ⁄[ôŸY	 HÇà
+KOôô]⁄€€[[ä
+HOOHÀ	–ô[ù]ô\∞Èô\ù[ôŸ[à›\ô[àöX⁄[H]Y]Tõ›⁄€€ô\›ŸZ[[ãâ N¬Çà‹]‹ôX]U\Ÿ\ä	‹ù[ù[YK\ô]öY]Ÿ\âÀ	‘ù[ù[YHô]öY]Ÿ\âÀ	…À	‹ù[ù[YK\ô]öY]Ÿ\ã\\‹›€‹ôLLå…Àà	‹ô]öY]Ÿ\âÀ	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à‹]Ÿ]\Ÿ\êXÿŸ\‹ 	Y]‹íY	ŸY]‹âÀùYK	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à	Y]‹ê€€ù[ùYH‹]‹ôX]QòYù
+	‘ôYZ›[€úŸ[ù›\ôâÀ	‹ôYZ›[€úŸ[ù›\ôâÀ	…À	’^	À	Y]‹íY
+N¬à	Y]‹ïô\ú⁄[€î]Y\ûHH	€€ù[ùOúô\\ôJà	‘—SP’ô\ú⁄[€ó⁄Yîì”H€€ù[ù›ô\ú⁄[€ú»“TëH⁄]W⁄YHú⁄]HSë€€ù[ù⁄YHöY	¬à
+N¬à	Y]‹ïô\ú⁄[€î]Y\ûKOô^X›]J…‹⁄]I»Oà	⁄]V…‹⁄]W⁄Y	◊K	⁄Y	»Oà	Y]‹ê€€ù[ùYJN¬à	Y]‹ïô\ú⁄[€íYH	Y]‹ïô\ú⁄[€î]Y\ûKOôô]⁄€€[[ä
+N¬à‹]Ÿ]\Ÿ\êXÿŸ\‹ 	Y]‹íY	ŸY]‹âÀò[ŸK	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à	õ‹òöY[ì‹\ò][€ú»H¬à›]X»õä
+HOà‹]‹ôX]QòYù
+	’[òô\ôX⁄Y›	À	›[òô\ôX⁄Y›	À	…À	…À	Y]‹íY
+Kà›]X»õä
+HOà‹]\]QòYù
+	Y]‹ê€€ù[ùYK	’[òô\ôX⁄Y›	À	‹ôYZ›[€úŸ[ù›\ôâÀ	…À	…À	Y]‹íY
+Kà›]X»õä
+HOà‹]ô\›‹ôUô\ú⁄[€ê\—òYù
+	Y]‹ê€€ù[ùY	Y]‹ïô\ú⁄[€íYK	Y]‹íY
+Kà›]X»õä
+HOà‹]Xõ\⁄òYù
+	Y]‹ê€€ù[ùY	Y]‹íYJKà›]X»õä
+HOà‹]‹ôX]QòYù
+	’[òôZÿ[õù	À	›[òôZÿ[õù	À	…À	…À›ó‹ô\X]
+	ŸâÀÃäJKàN¬àõ‹ôXX⁄
+	õ‹òöY[ì‹\ò][€ú»\»	‹\ò][€äH¬à	ôZôX›YHò[ŸN¬àûH¬à	‹\ò][€ä
+N¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	ôZôX›YHùYN¬àBà^X›
+	ôZôX›Y	—Z[àöX⁄ô\ôX⁄Y›\àZ›]\à€€õùH[ö[H0Èô\õãâ N¬àBÇà^X›
+‹]Xõ\⁄YYŸ\ 
+HOOH◊K	”öX⁄ô\∞Ìôôô[ùX⁄H[ö[H›\ô[à0Ìôôô[ùX⁄⁄X⁄ò\ãâ N¬à	€€ù[ùYH‹]‹ôX]QòYù
+	’\›ŸZ]IÀ	›\›ŸZ]IÀ	“›\ûù^	À	œÿ‹ö\ò[\ù
+JO‹ÿ‹ö\âÀ	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à	€€ù[ùOúô\\ôJ	’TUH€€ù[ù›ô\ú⁄[€ú»—UY]Y]W⁄ú€€àHõY]Y]H“TëH⁄]W⁄YHú⁄]HSë€€ù[ù⁄YHöY	 BàOô^X›]J…€Y]Y]I»Oà	ﬁ»õYÿXﬁHéû»ù[õX\Yéàúô\Ÿ\ùôHü_IÀ	‹⁄]I»Oà	⁄]V…‹⁄]W⁄Y	◊K	⁄Y	»Oà	€€ù[ùYJN¬à	\]Yô\ú⁄[€àH‹]\]QòYù
+à	€€ù[ùYàKà	Áô\ò\òôZ]]H\›ŸZ]IÀà	›\›ŸZ]IÀà	–Z›X[\⁄Y\ù\à›\ûù^	Àà	œÿ‹ö\ò[\ù
+JO‹ÿ‹ö\âÀà	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊Bà
+N¬à^X›
+	\]Yô\ú⁄[€àOOHã	—Z[ôHôX\òôZ][ô»›\ôHöX⁄[»ô]YHò\‹›[ô»Ÿ\‹ZX⁄\ùâ N¬à	Y]Y]T]Y\ûHH	€€ù[ùOúô\\ôJà	‘—SP’Y]Y]W⁄ú€€àîì”H€€ù[ù›ô\ú⁄[€ú»“TëH⁄]W⁄YHú⁄]HSë€€ù[ù⁄YHöYSëô\ú⁄[€ó€õ»Hâ¬à
+N¬à	Y]Y]T]Y\ûKOô^X›]J…‹⁄]I»Oà	⁄]V…‹⁄]W⁄Y	◊K	⁄Y	»Oà	€€ù[ùYJN¬à^X›
+	Y]Y]T]Y\ûKOôô]⁄€€[[ä
+HOOH	ﬁ»õYÿXﬁHéû»ù[õX\Yéàúô\Ÿ\ùôHü_IÀà	—Z[ôHôX\òôZ][ô»]õ‹ö[ô[ôHò\‹›[ô‹€Y]Y][àô\ù€‹ôô[ãâ N¬à	›[U\]TôZôX›YHò[ŸN¬àûH¬à‹]\]QòYù
+	€€ù[ùYK	’ô\ò[]Hò\‹›[ô…À	›\›ŸZ]IÀ	…À	…À	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	›[U\]TôZôX›YHùYN¬àBà^X›
+	›[U\]TôZôX›Y	—Z[ôHôX\òôZ][ô»Z]ô\ò[]\àô\ú⁄[€ú€ù[[Y\à›\ôHZﬁô\Y\ùâ N¬à^X›
+‹]Xõ\⁄YYŸ\ 
+HOOH◊K	—Z[à[ù›\ôà›\ôHõ‹à\àô\∞Ìôôô[ùX⁄[ô»[ôŸ^ôZY›â N¬à…\T›]\À	\Tô\‹€úŸWHH‹]€€ù[ù\Tô\‹€úŸJ	——U	À◊JN¬à^X›
+	\T›]\»OOHå	âà	\Tô\‹€úŸV…Ÿ]I◊HOOH◊Kà	—YH€€ù[ùPTH]Z[ô[à[ùô\∞Ìôôô[ùX⁄[à[ù›\ôà]\ŸŸYŸXô[ãâ N¬à…\T›]\À	\Tô\‹€úŸWHH‹]€€ù[ù\Tô\‹€úŸJ	——U	À…‹€Y…»Oà	›\›ŸZ]I◊JN¬à^X›
+	\T›]\»OOH	âà	\Tô\‹€úŸV…Ÿ\úõ‹â◊V…ÿ€ŸI◊HOOH	€õ›Ÿõ›[ô	Àà	—YH€€ù[ùPTH]Z[ô[à[ùô\∞Ìôôô[ùX⁄[à[ù›\ôàZ[ûô[à]\ŸŸYŸXô[ãâ N¬à…\T›]\À	\Tô\‹€úŸWHH‹]€€ù[ù\Tô\‹€úŸJ	‘‘’	À◊JN¬à^X›
+	\T›]\»OOHH	âà	\Tô\‹€úŸV…Ÿ\úõ‹â◊V…ÿ€ŸI◊HOOH	€Y]Ÿ€õ›ÿ[›ŸY	Àà	—YH€€ù[ùPTHZﬁô\Y\ù[ô\õ]XùHY]Ÿ[ãâ N¬à…\T›]\À	\Tô\‹€úŸWHH‹]€€ù[ù\Tô\‹€úŸJ	——U	À…‹€Y…»Oà…›\›ŸZ]I◊WJN¬à^X›
+	\T›]\»OOH	âà	\Tô\‹€úŸV…Ÿ\úõ‹â◊V…ÿ€ŸI◊HOOH	⁄[ùò[Y‹€Y…Àà	—YH€€ù[ùPTHZﬁô\Y\ùZ[ô[à[ôÔYŸ[à€YÀâ N¬à	›[TXõ\⁄ôZôX›YHò[ŸN¬àûH¬à‹]Xõ\⁄òYù
+	€€ù[ùY	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊KJN¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	›[TXõ\⁄ôZôX›YHùYN¬àBà^X›
+	›[TXõ\⁄ôZôX›Y	âà‹]Xõ\⁄YYŸ\ 
+HOOH◊Kà	—Z[ôHô\ò[]H[ù›\ôúŸò\‹›[ô»€€õùHô\∞Ìôôô[ùX⁄Ÿ\ô[ãâ N¬à‹]Xõ\⁄òYù
+	€€ù[ùY	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊KäN¬à	YŸ\»H‹]Xõ\⁄YYŸ\ 
+N¬à^X›
+€›[ù
+	YŸ\ HOOHH	âà	YŸ\÷ÃV…‹€Y…◊HOOH	›\›ŸZ]I¬à	âà	YŸ\÷ÃV…›]I◊HOOH	Áô\ò\òôZ]]H\›ŸZ]IÀà	—YHô\∞Ìôôô[ùX⁄Hò\‹›[ô»ôZ[à\à0Ìôôô[ùX⁄[àXôúòYŸKâ N¬à^X›
+‹]Z[êõŸJ	YŸ\÷ÃV…ÿõŸW⁄ú€€â◊JHOOH	œÿ‹ö\ò[\ù
+JO‹ÿ‹ö\âÀà	—\à^Ìúú\à›\ôHôZH\à‹ZX⁄\ù[ô»ô\∞Èô\ùâ N¬à…\T›]\À	\Tô\‹€úŸWHH‹]€€ù[ù\Tô\‹€úŸJ	——U	À…‹€Y…»Oà	›\›ŸZ]I◊JN¬à^X›
+	\T›]\»OOHå	âà	\Tô\‹€úŸV…Ÿ]I◊V…›]I◊HOOH	Áô\ò\òôZ]]H\›ŸZ]I¬à	âà	\Tô\‹€úŸV…Ÿ]I◊V…ÿõŸI◊HOOH	œÿ‹ö\ò[\ù
+JO‹ÿ‹ö\âÀà	—YH€€ù[ùPTHYYô\ùYHô\∞Ìôôô[ùX⁄Hò\‹›[ô»öX⁄€‹úôZ›â N¬à	[H‹]ô[ô\êõŸJ	YŸ\÷ÃV…ÿõŸW⁄ú€€â◊JN¬à^X›
+›óÿ€€ùZ[ú 	[	…õ‹ÿ‹ö\	ô›… H	âà\›óÿ€€ùZ[ú 	[	œÿ‹ö\â Kà	—\àŸZ][ù^⁄\ôöX⁄⁄X⁄\àSY\ÿÿ\Yâ N¬à	›ùX›\ôY[H‹]ô[ô\êõŸJú€€óŸ[ò€ŸJàà»Xúÿ⁄ö]óääëô]
+äà[ô–ô[Y◊JŒãÀŸ^[\Kù\› WóàV–ö[JYYXNåJWóàÇàà	÷”YY][WJYYXNåäHÿ‹ö\ò[\ù
+JO‹ÿ‹ö\âÀàî””ó’ì’◊””ó—Tîì‘Çà
+K	‹›ùX›\ôY	 N¬à^X›
+›óÿ€€ùZ[ú 	›ùX›\ôY[	œàYHòXúÿ⁄ö]LHèêXúÿ⁄ö]⁄èâ Bà	âà›óÿ€€ùZ[ú 	›ùX›\ôY[	œ›õ€ôœëô]‹›õ€ôœâ Bà	âà›óÿ€€ùZ[ú 	›ùX›\ôY[	–ö[ô\ùŸZ\»õÿ⁄öX⁄úôZYŸYŸXô[ãâ Bà	âà›óÿ€€ùZ[ú 	›ùX›\ôY[	÷”YY][WJYYXNåäI Bà	âà›óÿ€€ùZ[ú 	›ùX›\ôY[	…õ‹ÿ‹ö\	ô›… Bà	âà\›óÿ€€ùZ[ú 	›ùX›\ôY[	œÿ‹ö\â Kà	‘›ùZ›\öY\ù\à^›\ôHöX⁄⁄X⁄\à\ôŸ\›[â N¬à^X›
+‹]\]QòYù
+à	€€ù[ùYàÀà	”ô]YH\òôZ]Ÿò\‹›[ô…Àà	€ô]YKXYô\‹ŸIÀà	…Àà	”õÿ⁄[ùô\∞Ìôôô[ùX⁄	Àà	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊Bà
+HOOH	—Z[ôHô\∞Ìôôô[ùX⁄Hò\‹›[ô»€€õùHöX⁄[»ô]YH\òôZ]Ÿò\‹›[ô»ôX\òôZ]]Ÿ\ô[ãâ N¬à	YŸ\»H‹]Xõ\⁄YYŸ\ 
+N¬à^X›
+€›[ù
+	YŸ\ HOOHH	âà	YŸ\÷ÃV…›]I◊HOOH	Áô\ò\òôZ]]H\›ŸZ]IÀà	—Z[ôH[ùô\∞Ìôôô[ùX⁄H0·ô\ù[ô»]YH0Ìôôô[ùX⁄Hò\‹›[ô»\úŸ]ùâ N¬à‹]Xõ\⁄òYù
+	€€ù[ùY	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊K
+N¬à	YŸ\»H‹]Xõ\⁄YYŸ\ 
+N¬à^X›
+€›[ù
+	YŸ\ HOOHH	âà	YŸ\÷ÃV…›]I◊HOOH	”ô]YH\òôZ]Ÿò\‹›[ô…¬à	âà	YŸ\÷ÃV…‹€Y…◊HOOH	€ô]YKXYô\‹ŸIÀà	—YHZ›X[\⁄Y\ùH\òôZ]Ÿò\‹›[ô»›\ôHöX⁄ô\∞Ìôôô[ùX⁄â N¬Çà	€›\òŸUô\ú⁄[€î]Y\ûHH	€€ù[ùOúô\\ôJà	‘—SP’ô\ú⁄[€ó⁄Yîì”H€€ù[ù›ô\ú⁄[€ú»“TëH⁄]W⁄YHú⁄]W⁄Y	¬àà	–Së€€ù[ù⁄YHò€€ù[ù⁄YSëô\ú⁄[€ó€õ»Hâ¬à
+N¬à	€›\òŸUô\ú⁄[€î]Y\ûKOô^X›]J…‹⁄]W⁄Y	»Oà	⁄]V…‹⁄]W⁄Y	◊K	ÿ€€ù[ù⁄Y	»Oà	€€ù[ùYJN¬à	€›\òŸUô\ú⁄[€íYH	€›\òŸUô\ú⁄[€î]Y\ûKOôô]⁄€€[[ä
+N¬à^X›
+\◊‹›ö[ô 	€›\òŸUô\ú⁄[€íY
+K	—YH\›‹ö\ÿ⁄H\›ò\‹›[ô»ôZâ N¬à	›\úô[ùô\ú⁄[€î]Y\ûHH	€€ù[ùOúô\\ôJà	‘—SP’ô\ú⁄[€ó⁄Yîì”H€€ù[ù›ô\ú⁄[€ú»“TëH⁄]W⁄YHú⁄]W⁄Y	¬àà	–Së€€ù[ù⁄YHò€€ù[ù⁄YSëô\ú⁄[€ó€õ»HI¬à
+N¬à	›\úô[ùô\ú⁄[€î]Y\ûKOô^X›]J…‹⁄]W⁄Y	»Oà	⁄]V…‹⁄]W⁄Y	◊K	ÿ€€ù[ù⁄Y	»Oà	€€ù[ùYJN¬à	›\úô[ùô\ú⁄[€íYH	›\úô[ùô\ú⁄[€î]Y\ûKOôô]⁄€€[[ä
+N¬à^X›
+\◊‹›ö[ô 	›\úô[ùô\ú⁄[€íY
+K	—YHZ›Y[H\›ò\‹›[ô»ôZâ N¬à	€€\\ö\€€àH‹]€€\\ôP€€ù[ùô\ú⁄[€ú 	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	€€ù[ùY	€›\òŸUô\ú⁄[€íY	›\úô[ùô\ú⁄[€íY
+N¬à^X›
+	€€\\ö\€€ñ…ÿôYõ‹ôW›ô\ú⁄[€â◊HOOHà	âà	€€\\ö\€€ñ…ÿYù\ó›ô\ú⁄[€â◊HOOHBà	âà[óÿ\úò^J	’][	À\úò^Wÿ€€[[ä	€€\\ö\€€ñ…ÿ⁄[ôŸ\…◊K	€Xô[	 KùYJBà	âà[óÿ\úò^J	’^	À\úò^Wÿ€€[[ä	€€\\ö\€€ñ…ÿ⁄[ôŸ\…◊K	€Xô[	 KùYJKà	—\àò\‹›[ô‹›ô\ô€ZX⁄ôZY›YH^0Èô\ù[ôŸ[àöX⁄€‹úôZ›[ãâ N¬à^X›
+‹]€€\\ôP€€ù[ùô\ú⁄[€ú 	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	€€ù[ùY	€›\òŸUô\ú⁄[€íY	€›\òŸUô\ú⁄[€íY
+V…ÿ⁄[ôŸ\…◊HOOH◊Kà	“Y[ù\ÿ⁄Hò\‹›[ôŸ[à›\ô[à[»[ù\úÿ⁄YYX⁄Ÿ[Y[]â N¬à	›\î⁄]TôZôX›YHò[ŸN¬àûH¬à‹]€€\\ôP€€ù[ùô\ú⁄[€ú 	€€ù[ù	€›\ã\⁄]IÀ	€€ù[ùY	€›\òŸUô\ú⁄[€íY	›\úô[ùô\ú⁄[€íY
+N¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	›\î⁄]TôZôX›YHùYN¬àBà^X›
+	›\î⁄]TôZôX›Y	—\àò\‹›[ô‹›ô\ô€ZX⁄]›[ô‹ùúô[YH][àùYÈô€X⁄Ÿ[XX⁄â N¬à	›[Tô\›‹ôTôZôX›YHò[ŸN¬àûH¬à‹]ô\›‹ôUô\ú⁄[€ê\—òYù
+	€€ù[ùY	€›\òŸUô\ú⁄[€íY	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	›[Tô\›‹ôTôZôX›YHùYN¬àBà^X›
+	›[Tô\›‹ôTôZôX›Y	—Z[ôH⁄YY\ö\ú›[[ô»Z]ô\ò[][H›[ô›\ôHZﬁô\Y\ùâ N¬à^X›
+‹]ô\›‹ôUô\ú⁄[€ê\—òYù
+	€€ù[ùY	€›\òŸUô\ú⁄[€íYK	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JHOOHãà	—YH\›‹ö\ÿ⁄Hò\‹›[ô»›\ôHöX⁄[»ô]Y\à[ù›\ôà⁄YY\ö\ôŸ\›[â N¬à	YŸ\»H‹]Xõ\⁄YYŸ\ 
+N¬à^X›
+€›[ù
+	YŸ\ HOOHH	âà	YŸ\÷ÃV…›]I◊HOOH	”ô]YH\òôZ]Ÿò\‹›[ô…Àà	—YH⁄YY\ö\ú›[[ô»]YHô\∞Ìôôô[ùX⁄Hò\‹›[ô»€Ÿõ‹ù\úŸ]ùâ N¬à‹]Xõ\⁄òYù
+	€€ù[ùY	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊KäN¬à	YŸ\»H‹]Xõ\⁄YYŸ\ 
+N¬à^X›
+€›[ù
+	YŸ\ HOOHH	âà	YŸ\÷ÃV…›]I◊HOOH	Áô\ò\òôZ]]H\›ŸZ]I¬à	âà	YŸ\÷ÃV…‹€Y…◊HOOH	›\›ŸZ]IÀà	—YH⁄YY\ö\ôŸ\›[Hò\‹›[ô»€€õùHöX⁄ô\∞Ìôôô[ùX⁄Ÿ\ô[ãâ N¬Çà	]Y]]Y\ûHH	€\ÀOúô\\ôJà	‘—SP’X›[€ãX›‹ó⁄Y]Z[◊⁄ú€€àîì”H€\◊ÿ]Y]Ÿ]ô[ù»“TëH⁄]W⁄YHú⁄]HSëÿöôX›⁄YHöY	¬à
+N¬à	]Y]]Y\ûKOô^X›]J…‹⁄]I»Oà	⁄]V…‹⁄]W⁄Y	◊K	⁄Y	»Oà	€€ù[ùYJN¬à	]ô[ù»H	]Y]]Y\ûKOôô]⁄[
+
+N¬à	X›[€ú»H\úò^Wÿ€›[ù›ò[Y\ \úò^Wÿ€€[[ä	]ô[ùÀ	ÿX›[€â JN¬àõ‹ôXX⁄
+¬à	ÿ€€ù[ùò‹ôX]W‹ô\]Y\›Y	»OàK	ÿ€€ù[ùò‹ôX]Y	»OàKà	ÿ€€ù[ùù\]W‹ô\]Y\›Y	»Oàã	ÿ€€ù[ùù\]Y	»Oàãà	ÿ€€ù[ùúô\›‹ôW‹ô\]Y\›Y	»OàK	ÿ€€ù[ùúô\›‹ôYÿ\◊ŸòYù	»OàKà	ÿ€€ù[ùúXõ\⁄‹ô\]Y\›Y	»OàÀ	ÿ€€ù[ùúXõ\⁄Y	»OàÀàH\»	X›[€àOà	^X›Y€›[ù
+H¬à^X›
+
+	X›[€ú÷…X›[€óHœ»
+HOOH	^X›Y€›[ù	‘ôYZ›[€úÿZ›[€àöX⁄õ€›0ÈôY»õ›⁄€€Y\ùà	»à	X›[€äN¬àBàõ‹ôXX⁄
+	]ô[ù»\»	]ô[ù
+H¬à	]Z[»Hú€€óŸX€ŸJ	]ô[ù…Ÿ]Z[◊⁄ú€€â◊KùYKMãî””ó’ì’◊””ó—Tîì‘äN¬à^X›
+	]ô[ù…ÿX›‹ó⁄Y	◊HOOH	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊H	âà\‹Ÿ]
+	]Z[÷…›ô\ú⁄[€ó⁄Y	◊K	]Z[÷…›ô\ú⁄[€ó€õ…◊JKà	‘ôYZ›[€úÿ]Y][ù0ÈŸZ[ô[àZ›]\àŸ\àŸZ[ôHò\‹›[ôÀâ N¬àBà	€\ÀOô^X ê‘ëPUHíQ——Tà\›ÿ]Y]ŸòZ[\ôHëQì‘ëHSî—Tï”à€\◊ÿ]Y]Ÿ]ô[ù»Çààï“SàëUÀòX›[€àH	ÿ€€ù[ùù\]W‹ô\]Y\›Y	»ëQ“Sà—SP’êRT—JêRS	ÿ]Y][ò]òZ[XõI N»SëäN¬à	]Y]òZ[\ôTôZôX›YHò[ŸN¬àûH¬à‹]\]QòYù
+	€€ù[ùYÀ	”öX⁄‹ZX⁄\õâÀ	›\›ŸZ]IÀ	…À	…À	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬àHÿ]⁄
+—^Ÿ\[€äH¬à	]Y]òZ[\ôTôZôX›YHùYN¬àHö[ò[H¬à	€\ÀOô^X 	—ì‘íQ——Tà\›ÿ]Y]ŸòZ[\ôI N¬àBà	ô\ú⁄[€ê€›[ùH	€€ù[ùOúô\\ôJ	‘—SP’PV
+ô\ú⁄[€ó€õ Hîì”H€€ù[ù›ô\ú⁄[€ú»“TëH⁄]W⁄YHú⁄]HSë€€ù[ù⁄YHöY	 N¬à	ô\ú⁄[€ê€›[ùOô^X›]J…‹⁄]I»Oà	⁄]V…‹⁄]W⁄Y	◊K	⁄Y	»Oà	€€ù[ùYJN¬à^X›
+	]Y]òZ[\ôTôZôX›Y	âà
+[ù
+H	ô\ú⁄[€ê€›[ùOôô]⁄€€[[ä
+HOOHÀà	—Z[ôH0·ô\ù[ô»›\ôHõ›àôZŸ\ÿ⁄YŸ[ô\à]Y]PXú⁄X⁄Ÿ\‹ZX⁄\ùâ N¬Çà	ôZôX›Y\Xÿ]HHò[ŸN¬àûH¬à‹]‹ôX]QòYù
+	–[ô\ôHŸZ]IÀ	›\›ŸZ]IÀ	…À	…À	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	ôZôX›Y\Xÿ]HHùYN¬àBà^X›
+	ôZôX›Y\Xÿ]K	—‹[HŸZ][òYô\‹Ÿ[à›\ô[àZﬁô\Y\ùâ N¬Çà‹]\Ÿ\ù€€ù[ùöY[Yö[ö][€ä	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	‹\ú€€âÀ	ÿö\ù^YX\âÀ	€ù[Xô\âÀà	—ŸXù\ù⁄òZâÀùYKò[ŸK	‹ô\]Z\ôY	 N¬à‹]\Ÿ\ù€€ù[ùöY[Yö[ö][€ä	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	‹\ú€€âÀ	‹€›\òŸK]\õ	À	›\õ	Àà	‘]Y[[òYô\‹ŸIÀò[ŸKùYK	‹ôX€€[Y[ôY	 N¬à‹]\Ÿ\ù€€ù[ùöY[Yö[ö][€ä	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	‹\ú€€âÀ	›ô\öYöYY	À	ÿõ€€X[âÀà	—Ÿ\∞Ôù	Àò[ŸKò[ŸK	€‹[€ò[	 N¬à‹]\Ÿ\ù€€ù[ùöY[Yö[ö][€ä	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	‹\ú€€âÀ	Ÿ]ô[ùY]IÀ	Ÿ]IÀà	—\ôZY€ö\Ÿ][IÀò[ŸKò[ŸK	€‹[€ò[	 N¬à‹]\Ÿ\ù€€ù[ùöY[Yö[ö][€ä	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	‹\ú€€âÀ	€Y]Y]IÀ	⁄ú€€âÀà	”Y]Y][âÀò[ŸKò[ŸK	€‹[€ò[	 N¬à	Ÿ[ú⁄]]ôTXõX—öY[ôZôX›YHò[ŸN¬àûH¬à‹]\Ÿ\ù€€ù[ùöY[Yö[ö][€ä	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	‹\ú€€âÀ	‹ŸX‹ô]	À	›^	Àà	’ô\ùò][X⁄\àŸ\ù	ÀùYKùYK	€‹[€ò[	 N¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	Ÿ[ú⁄]]ôTXõX—öY[ôZôX›YHùYN¬àBà^X›
+	Ÿ[ú⁄]]ôTXõX—öY[ôZôX›Y	—Z[àô\ùò][X⁄\»ô[›\ôHù\àô\∞Ìôôô[ùX⁄[ô»úôZYŸYŸXô[ãâ N¬à^X›
+[óÿ\úò^J	‹\ú€€âÀ‹]€€ù[ùõ€\ 	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊JKùYJKà	—\àô]YH[ö[›\›\ôHöX⁄ô\ô∞Ôÿò\àŸ[XX⁄â N¬à	\›YYXRYH›ó‹ô\X]
+	ÿ…ÀÃäN¬à	€€ù[ùOúô\\ôJà	“Sî—TïSï»YYXWÿ\‹Ÿ]»	¬àà	 ⁄]W⁄YYYXW⁄Y›‹òYŸW⁄Ÿ^KYYXW›\KZ[YW›\KöY⁄◊‹›]\À‹ôX]Yÿ]Y]Y]W⁄ú€€äH	¬àà	’êSQT»
+ú⁄]W⁄YõYYXW⁄Yú›‹òYŸW⁄Ÿ^KõYYXW›\KõZ[YW›\KúöY⁄◊‹›]\Àò‹ôX]Yÿ]õY]Y]W⁄ú€€äI¬à
+KOô^X›]J¬à	‹⁄]W⁄Y	»Oà	⁄]V…‹⁄]W⁄Y	◊Kà	€YYXW⁄Y	»Oà	\›YYXRYà	‹›‹òYŸW⁄Ÿ^I»Oà	‹ù[ù[YK[YYXIÀà	€YYXW›\I»Oà	⁄[XYŸIÀà	€Z[YW›\I»Oà	⁄[XYŸK‹ô…Àà	‹öY⁄◊‹›]\…»Oà	›[ùô\öYöYY	Àà	ÿ‹ôX]Yÿ]	»Oà€Y]J	÷K[KYöNú◊â Kà	€Y]Y]W⁄ú€€â»Oà	ﬁﬂIÀàJN¬à	öY⁄‘ô]ö\⁄[€àH‹]öY⁄‘ô]ö\⁄[€ä‹]öY⁄‘ôXY
+
+V…‹ô\]Y\›…◊VÃJN¬à‹]\]TöY⁄‘ô\]Y\›
+K	öY⁄‘ô]ö\⁄[€ã\úò^W‹ô\XŸJ	öY⁄“[ú]¬à	€[öŸYÿ€€ù[ù⁄Y	»Oà	€€ù[ùY	€[öŸY€YYXW⁄Y	»Oà	\›YYXRYàJK	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à	[öŸYöY⁄»H‹]öY⁄‘ôXY
+
+V…‹ô\]Y\›…◊VÃN¬à^X›
+	[öŸYöY⁄÷…€[öŸYÿ€€ù[ù⁄Y	◊HOOH	€€ù[ùY	âà	[öŸYöY⁄÷…€[öŸY€YYXW⁄Y	◊HOOH	\›YYXRYà	âà	[öŸYöY⁄÷…€YYXW⁄Y	◊HOOHLà	âà	[öŸYöY⁄÷…ÿ\ùX€W‹€Y…◊HOOH	›\›ŸZ]IÀà	—Z[ôH]\Ÿ∞Ô⁄€X⁄Hù[‹ôù[ô»ô\ùÿ\ôà\›‹ö\ÿ⁄HŸ[õù[ôŸ[ãâ N¬à	€€ù[ùOúô\\ôJà	“Sî—TïSï»YYXWŸö[\»	¬àà	 ⁄]W⁄Yö[W⁄YYYXW⁄Yò\öX[ù⁄Ÿ^K›‹òYŸW⁄Ÿ^KZ[YW›\Kû]W‹⁄^ôK⁄X⁄‹›[JH	¬àà	’êSQT»
+ú⁄]W⁄Yôö[W⁄YõYYXW⁄Yùò\öX[ù⁄Ÿ^Kú›‹òYŸW⁄Ÿ^KõZ[YW›\Kòû]W‹⁄^ôKò⁄X⁄‹›[JI¬à
+KOô^X›]J¬à	‹⁄]W⁄Y	»Oà	⁄]V…‹⁄]W⁄Y	◊Kà	Ÿö[W⁄Y	»Oà›ó‹ô\X]
+	Ÿ	Àç
+Kà	€YYXW⁄Y	»Oà	\›YYXRYà	›ò\öX[ù⁄Ÿ^I»Oà	€‹öY⁄[ò[	Àà	‹›‹òYŸW⁄Ÿ^I»Oà	€YYXK…»à	\›YYXRYà	À€‹öY⁄[ò[úô…Àà	€Z[YW›\I»Oà	⁄[XYŸK‹ô…Àà	ÿû]W‹⁄^ôI»OàKà	ÿ⁄X⁄‹›[I»Oà›ó‹ô\X]
+	ŸIÀç
+KàJN¬à^X›
+€›[ù
+‹]]òZ[XõSYYXJ	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊JJHOOHKà	—Z[àZ›]ô\»YY][HZ]]ZH›\ôHöX⁄]\›Èò\ãâ N¬à	›ùX›\ôYYH‹]‹ôX]QòYù
+à	‘›ùZ›\öY\ù\à][úÿ]âÀà	‹›ùZ›\öY\ù\ãY][úÿ]âÀà	…Àà	…Àà	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊Kà	‹\ú€€âÀà◊Kà…\›YYXRYBà
+N¬à	[ö]X[ô\ú⁄[€î]Y\ûHH	€€ù[ùOúô\\ôJà	‘—SP’ô\ú⁄[€ó⁄Yîì”H€€ù[ù›ô\ú⁄[€ú»“TëH⁄]W⁄YHú⁄]W⁄YSë€€ù[ù⁄YHò€€ù[ù⁄Y	¬àà	–Sëô\ú⁄[€ó€õ»HI¬à
+N¬à	[ö]X[ô\ú⁄[€î]Y\ûKOô^X›]J…‹⁄]W⁄Y	»Oà	⁄]V…‹⁄]W⁄Y	◊K	ÿ€€ù[ù⁄Y	»Oà	›ùX›\ôYYJN¬à	[ö]X[ô\ú⁄[€íYH	[ö]X[ô\ú⁄[€î]Y\ûKOôô]⁄€€[[ä
+N¬à^X›
+€›[ù
+‹]€€ù[ùYYXU\ÿYŸ\ 	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	[ö]X[ô\ú⁄[€íY
+JHOOHKà	—Z[à]\ŸŸ]È\»YY][H›\ôHöX⁄[àYH[ö[Ÿò\‹›[ô»ŸXù[ô[ãâ N¬à	\⁄–€›[ùH	€€ù[ùOúô\\ôJà	‘—SP’”’Sï
+
+äHîì”HY]‹öX[›\⁄‹»“TëH⁄]W⁄YHú⁄]W⁄YSë€€ù[ù⁄YHò€€ù[ù⁄Y	¬àà	–Së›]\»Hú›]\…¬à
+N¬à	\⁄–€›[ùOô^X›]J…‹⁄]W⁄Y	»Oà	⁄]V…‹⁄]W⁄Y	◊K	ÿ€€ù[ù⁄Y	»Oà	›ùX›\ôYY	‹›]\…»Oà	‹[ô[ô…◊JN¬à^X›
+
+[ù
+H	\⁄–€›[ùOôô]⁄€€[[ä
+HOOHã	—ôZ[ôHõX⁄K—[\ôZ[ô‹Ÿô[\à\ûô]YŸ[àŸZ[ôH]YôÿXô[ãâ N¬à	›ùX›\ôYô\ú⁄[€àH‹]\]QòYù
+à	›ùX›\ôYYàKà	‘›ùZ›\öY\ù\à][úÿ]âÀà	‹›ùZ›\öY\ù\ãY][úÿ]âÀà	…Àà	…Àà	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊Kà¬à	ÿö\ù^YX\â»Oà	ÃNN	Àà	‹€›\òŸK]\õ	»Oà	⁄ŒãÀŸ^[\Kù\›‹€›\òŸIÀà	›ô\öYöYY	»Oà	ÃIÀà	Ÿ]ô[ùY]I»Oà	ÃåçLãLéIÀà	€Y]Y]I»Oà	ﬁ»õõ›HéàôŸ\∞ÔùüIÀàBà
+N¬à^X›
+	›ùX›\ôYô\ú⁄[€àOOHã	‘›ùZ›\öY\ùHô[\à€€õù[àöX⁄[»ò\‹›[ô»Ÿ\‹ZX⁄\ùŸ\ô[ãâ N¬à	›ùX›\ôYô\ú⁄[€î]Y\ûHH	€€ù[ùOúô\\ôJà	‘—SP’ô\ú⁄[€ó⁄Yîì”H€€ù[ù›ô\ú⁄[€ú»“TëH⁄]W⁄YHú⁄]W⁄YSë€€ù[ù⁄YHò€€ù[ù⁄Y	¬àà	–Sëô\ú⁄[€ó€õ»Hùô\ú⁄[€ó€õ…¬à
+N¬à	›ùX›\ôYô\ú⁄[€î]Y\ûKOô^X›]J¬à	‹⁄]W⁄Y	»Oà	⁄]V…‹⁄]W⁄Y	◊Kà	ÿ€€ù[ù⁄Y	»Oà	›ùX›\ôYYà	›ô\ú⁄[€ó€õ…»OàãàJN¬à	›ùX›\ôYô\ú⁄[€íYH	›ùX›\ôYô\ú⁄[€î]Y\ûKOôô]⁄€€[[ä
+N¬à	›ùX›\ôYò[Y\»H‹]€€ù[ùöY[ò[Y\ 	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	›ùX›\ôYô\ú⁄[€íY
+N¬à^X›
+	›ùX›\ôYò[Y\÷…ÿö\ù^YX\â◊HOOHNN	âà	›ùX›\ôYò[Y\÷…›ô\öYöYY	◊HOOHùYBà	âà	›ùX›\ôYò[Y\÷…‹€›\òŸK]\õ	◊HOOH	⁄ŒãÀŸ^[\Kù\›‹€›\òŸI¬à	âà	›ùX›\ôYò[Y\÷…Ÿ]ô[ùY]I◊HOOH	ÃåçLãLéI¬à	âà	›ùX›\ôYò[Y\÷…€Y]Y]I◊HOOH…€õ›I»Oà	ŸŸ\∞Ôù	◊Kà	‘›ùZ›\öY\ùHŸ\ùH›\ô[àöX⁄\\⁄Y\ùŸ\‹ZX⁄\ùâ N¬à	Y]‹ê€€\\ö\€€àH‹]€€\\ôP€€ù[ùô\ú⁄[€ú à	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	›ùX›\ôYY	[ö]X[ô\ú⁄[€íY	›ùX›\ôYô\ú⁄[€íYà
+N¬à	YZ[ê€€\\ö\€€àH‹]€€\\ôP€€ù[ùô\ú⁄[€ú à	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	›ùX›\ôYY	[ö]X[ô\ú⁄[€íY	›ùX›\ôYô\ú⁄[€íYùYBà
+N¬à^X›
+›óÿ€€ùZ[ú ú€€óŸ[ò€ŸJ	Y]‹ê€€\\ö\€€ãî””ó’ì’◊””ó—Tîì‘äK	ÃNN	 Bà	âà\›óÿ€€ùZ[ú ú€€óŸ[ò€ŸJ	Y]‹ê€€\\ö\€€ãî””ó’ì’◊””ó—Tîì‘äK	Ÿ^[\Kù\›	 Bà	âà›óÿ€€ùZ[ú ú€€óŸ[ò€ŸJ	YZ[ê€€\\ö\€€ãî””ó’ì’◊””ó—Tîì‘äK	Ÿ^[\Kù\›	 Kà	—\àò\‹›[ô‹›ô\ô€ZX⁄ôZY››ùZ›\öY\ùHŸ\ùHŸ\àô\ùò][X⁄Hô[\àò[ÿ⁄[ãâ N¬à	[ùò[Y›ùX›\ôY\]TôZôX›YHò[ŸN¬àûH¬à‹]\]QòYù
+à	›ùX›\ôYYàãà	’[ôÔYŸ\à][úÿ]âÀà	‹›ùZ›\öY\ù\ãY][úÿ]âÀà	…Àà	…Àà	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊Kà…ÿö\ù^YX\â»Oà	ÃNNIÀ	‹€›\òŸK]\õ	»Oà	⁄ò]ò\ÿ‹ö\ò[\ù
+JI◊Bà
+N¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	[ùò[Y›ùX›\ôY\]TôZôX›YHùYN¬àBà^X›
+	[ùò[Y›ùX›\ôY\]TôZôX›Y	—Z[ôH[ôÔYŸH›ùZ›\öY\ùHTì›\ôHZﬁô\Y\ùâ N¬à	›ùX›\ôYô\ú⁄[€àH‹]\]QòYù
+à	›ùX›\ôYYàãà	‘›ùZ›\öY\ù\à][úÿ]âÀà	‹›ùZ›\öY\ù\ãY][úÿ]âÀà	…Àà	…Àà	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊Kà…ÿö\ù^YX\â»Oà	ÃNNIÀ	›ô\öYöYY	»Oà	Ã	◊Bà
+N¬à^X›
+	›ùX›\ôYô\ú⁄[€àOOHÀ	—Z[ôHôZ[ôHô\ùò][X⁄HZ[ôÿXôHô\ö[ô\ùHYHôX\òôZ][ôÀâ N¬à	›ùX›\ôYô\ú⁄[€î]Y\ûKOô^X›]J¬à	‹⁄]W⁄Y	»Oà	⁄]V…‹⁄]W⁄Y	◊Kà	ÿ€€ù[ù⁄Y	»Oà	›ùX›\ôYYà	›ô\ú⁄[€ó€õ…»OàÀàJN¬à	›ùX›\ôYö[ò[ô\ú⁄[€íYH	›ùX›\ôYô\ú⁄[€î]Y\ûKOôô]⁄€€[[ä
+N¬à	›ùX›\ôYò[Y\»H‹]€€ù[ùöY[ò[Y\ 	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	›ùX›\ôYö[ò[ô\ú⁄[€íY
+N¬à^X›
+	›ùX›\ôYò[Y\÷…‹€›\òŸK]\õ	◊HOOH	⁄ŒãÀŸ^[\Kù\›‹€›\òŸI¬à	âà	›ùX›\ôYò[Y\÷…ÿö\ù^YX\â◊HOOHNNH	âà	›ùX›\ôYò[Y\÷…›ô\öYöYY	◊HOOHò[ŸKà	—Z[ôHöX⁄Y]Y\òò\ôHô\ùò][X⁄HZ[ôÿXôH›\ôHöX⁄⁄X⁄\à0Ôô\õõ€[Y[ãâ N¬à	\⁄–€›[ùOô^X›]J…‹⁄]W⁄Y	»Oà	⁄]V…‹⁄]W⁄Y	◊K	ÿ€€ù[ù⁄Y	»Oà	›ùX›\ôYY	‹›]\…»Oà	‹[ô[ô…◊JN¬à^X›
+
+[ù
+H	\⁄–€›[ùOôô]⁄€€[[ä
+HOOH	’õ€›0ÈôYŸHô[\àXô[àŸôô[ôHôYZ›[€úÿ]YôÿXô[àôZ[[ãâ N¬à	€€ù[ùOúô\\ôJïTUH€€ù[ù€YYXW›\ÿYŸ\»—U\ÿYŸW‹õ€HH	ÿ€›ô\â»Çàà	’“TëH⁄]W⁄YH»Së€€ù[ù⁄YH»Sëô\ú⁄[€ó⁄YH»SëYYXW⁄YH… BàOô^X›]J…⁄]V…‹⁄]W⁄Y	◊K	›ùX›\ôYY	›ùX›\ôYö[ò[ô\ú⁄[€íY	\›YYXRYJN¬àXõ\⁄]\›ù[ù[YQòYù
+	›ùX›\ôYY	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à	ô[][€íYH‹]Y€€ù[ùô[][€äà	€€ù[ùà	⁄]V…‹⁄]W⁄Y	◊Kà	›ùX›\ôYYà	€€ù[ùYà	‹ôYô\ô[òŸ\…Ààãà	–ô[Y‹ŸZ]I¬à
+N¬à	ô[][€ú»H‹]€€ù[ùô[][€ú 	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	›ùX›\ôYY
+N¬à^X›
+€›[ù
+	ô[][€ú HOOHH	âà	ô[][€ú÷ÃV…‹ô[][€ó⁄Y	◊HOOH	ô[][€íYà	âà	ô[][€ú÷ÃV…›\ôŸ]›]I◊HOOH	Áô\ò\òôZ]]H\›ŸZ]I¬à	âà	ô[][€ú÷ÃV…€Xô[	◊HOOH	–ô[Y‹ŸZ]IÀà	—YH[ö[ÿô^öYZ[ô»›\ôHöX⁄õ€›0ÈôY»Ÿ[Y[ãâ N¬à	\Xÿ]Tô[][€îôZôX›YHò[ŸN¬àûH¬à‹]Y€€ù[ùô[][€ä	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	›ùX›\ôYY	€€ù[ùY	‹ôYô\ô[òŸ\…ÀÀ	… N¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	\Xÿ]Tô[][€îôZôX›YHùYN¬àBà^X›
+	\Xÿ]Tô[][€îôZôX›Y	—Z[ôH‹[H[ö[ÿô^öYZ[ô»›\ôHZﬁô\Y\ùâ N¬àÀ»ò]]ôH[\‹ù»ÿ\úûHÿ[Y[Xÿ\ŸHô[][€ú⁄\\\ÀàY][ô»]\›ô]Z[àZ\à^X›Ÿ[X[ùX‹ÀÇà	€€ù[ùOòôY⁄[ïò[úÿX›[€ä
+N¬àûH¬àõ‹ôXX⁄
+…ÿô[€ô‹’…À	‹ô[]Y…À	ÿ⁄]\…◊H\»	\JH¬à	YH‹]Y€€ù[ùô[][€ä	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	›ùX›\ôYY	€€ù[ùY	\K	… N¬à	€⁄›\H	€€ù[ùOúô\\ôJ	‘—SP’ô[][€ó›\Hîì”H€€ù[ù‹ô[][€ú»“TëH⁄]W⁄YH»Sëô[][€ó⁄YH… N¬à	€⁄›\Oô^X›]J…⁄]V…‹⁄]W⁄Y	◊K	YJN¬à^X›
+	€⁄›\Oôô]⁄€€[[ä
+HOOH	\K	”ò]]ôHô^öYZ[ô»›\ôHô\∞Èô\ùà	»à	\JN¬àBà	[ùò[YôZôX›YHò[ŸN¬àûH¬à‹]Y€€ù[ùô[][€ä	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	›ùX›\ôYY	€€ù[ùY	›[ö€õ›€ï\IÀ	… N¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	[ùò[YôZôX›YHùYN¬àBà^X›
+	[ùò[YôZôX›Y	’[òôZÿ[õùHÿ[Y[ÿ\ŸKPô^öYZ[ô»›\ôHZﬁô\Y\ùâ N¬àHö[ò[H¬à	€€ù[ùOúõ€òX⁄ 
+N¬àBà	]öY[òŸRYH‹]Y]öY[òŸS[ö à	€€ù[ùà	⁄]V…‹⁄]W⁄Y	◊Kà	›ùX›\ôYYà	€€ù[ùYà	ÿõŸKLIÀà	‹›\‹ù…Àà	‘ŸZ]H…¬à
+N¬à	[úô]öY]ŸY]öY[òŸHH‹]]öY[òŸS[ö‹ 	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	›ùX›\ôYY
+N¬à	Xõ\⁄YYŸ\»H‹]Xõ\⁄YYŸ\ 
+N¬à	Xõ\⁄Y›ùX›\ôYYŸHH\úò^W›ò[Y\ \úò^WŸö[\äà	Xõ\⁄YYŸ\Àà›]X»õä\úò^H	YŸJNàõ€€Oà	YŸV…‹€Y…◊HOOH	‹›ùZ›\öY\ù\ãY][úÿ]â¬à
+JVÃHœ»ù[¬à^X›
+€›[ù
+	[úô]öY]ŸY]öY[òŸJHOOHH	âà	[úô]öY]ŸY]öY[òŸVÃV…‹ô]öY]◊‹›]\…◊HOOH	›[úô]öY]ŸY	¬à	âà\◊ÿ\úò^J	Xõ\⁄Y›ùX›\ôYYŸJH	âà	Xõ\⁄Y›ùX›\ôYYŸV…‹XõX◊Ÿ]öY[òŸI◊HOOH◊Kà	’[ôŸ\∞ÔùH]Y[[òô^∞ÔŸH›\ô[à0Ìôôô[ùX⁄⁄X⁄ò\ãâ N¬à	\Xÿ]Q]öY[òŸTôZôX›YHò[ŸN¬àûH¬à‹]Y]öY[òŸS[ö 	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	›ùX›\ôYY	€€ù[ùY	ÿõŸKLIÀ	‹›\‹ù…À	‘ŸZ]H… N¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	\Xÿ]Q]öY[òŸTôZôX›YHùYN¬àBà^X›
+	\Xÿ]Q]öY[òŸTôZôX›Y	—Z[à‹[\à]Y[[òô^ùY»›\ôHZﬁô\Y\ùâ N¬à‹]ô]öY]—]öY[òŸS[ö 	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	]öY[òŸRY	›ô\öYöYY	À	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à	Xõ\⁄YYŸ\»H‹]Xõ\⁄YYŸ\ 
+N¬à	Xõ\⁄Y›ùX›\ôYYŸHH\úò^W›ò[Y\ \úò^WŸö[\äà	Xõ\⁄YYŸ\Àà›]X»õä\úò^H	YŸJNàõ€€Oà	YŸV…‹€Y…◊HOOH	‹›ùZ›\öY\ù\ãY][úÿ]â¬à
+JVÃHœ»ù[¬à	XõX—]öY[òŸHH\◊ÿ\úò^J	Xõ\⁄Y›ùX›\ôYYŸJH»	Xõ\⁄Y›ùX›\ôYYŸV…‹XõX◊Ÿ]öY[òŸI◊Hà◊N¬à^X›
+€›[ù
+	XõX—]öY[òŸJHOOHH	âà	XõX—]öY[òŸVÃV…‹€›\òŸW›]I◊HOOH	Áô\ò\òôZ]]H\›ŸZ]I¬à	âà	XõX—]öY[òŸVÃV…‹€›\òŸW‹€Y…◊HOOH	›\›ŸZ]I»	âà	XõX—]öY[òŸVÃV…€ÿÿ]‹â◊HOOH	‘ŸZ]H…Àà	—Ÿ\∞ÔùH]Y[[òô^∞ÔŸHùHô\∞Ìôôô[ùX⁄[à]Y[[à›\ô[àöX⁄[ôŸ^ôZY›â N¬à	\ôŸ]YYŸHH‹]Xõ\⁄YYŸ\ 	‹›ùZ›\öY\ù\ãY][úÿ]â N¬à^X›
+€›[ù
+	\ôŸ]YYŸJHOOHH	âà	\ôŸ]YYŸVÃV…‹XõX◊Ÿ]öY[òŸI◊HOOH	XõX—]öY[òŸKà	—Z[ôHŸ^öY[H[ö[ÿXôúòYŸHô\õ‹à[àô^ùY»ùHZ[ô\à[ô\ô[àô\∞Ìôôô[ùX⁄[à]Y[Kâ N¬à…\T›]\À	\Tô\‹€úŸWHH‹]€€ù[ù\Tô\‹€úŸJ	——U	À…‹€Y…»Oà	‹›ùZ›\öY\ù\ãY][úÿ]â◊JN¬à^X›
+	\T›]\»OOHå	âà€›[ù
+	\Tô\‹€úŸV…Ÿ]I◊V…Ÿ]öY[òŸI◊JHOOHBà	âà	\Tô\‹€úŸV…Ÿ]I◊V…Ÿ]öY[òŸI◊VÃV…‹€Y…◊HOOH	›\›ŸZ]IÀà	—YHŸ^öY[HTKPXôúòYŸHô\õ‹àZ[ô[à0Ìôôô[ùX⁄[à]Y[[òô^ùYÀâ N¬à	€€ù[ùOúô\\ôJ	’TUH€€ù[ù⁄][\»—U[]Yÿ]Hô[]Y“TëH⁄]W⁄YHú⁄]HSë€€ù[ù⁄YHöY	 BàOô^X›]J…Ÿ[]Y	»Oà	ÃåçLKLUååâÀ	‹⁄]I»Oà	⁄]V…‹⁄]W⁄Y	◊K	⁄Y	»Oà	€€ù[ùYJN¬à^X›
+‹]Xõ\⁄YYŸ\ 	‹›ùZ›\öY\ù\ãY][úÿ]â VÃV…‹XõX◊Ÿ]öY[òŸI◊HOOH◊Kà	—Z[ôHŸ[0Ìúÿ⁄H]Y[HõYXà[»0Ìôôô[ùX⁄\à]Y[[òô^ùY»⁄X⁄ò\ãâ N¬à	€€ù[ùOúô\\ôJ	’TUH€€ù[ù⁄][\»—U[]Yÿ]HïS“TëH⁄]W⁄YHú⁄]HSë€€ù[ù⁄YHöY	 BàOô^X›]J…‹⁄]I»Oà	⁄]V…‹⁄]W⁄Y	◊K	⁄Y	»Oà	€€ù[ùYJN¬à	[ò€€\]RYH‹]‹ôX]QòYù
+à	’[ùõ€›0ÈôYŸ\à][úÿ]âÀà	›[ùõ€›Y[ôYŸ\ãY][úÿ]âÀà	…Àà	…Àà	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊Kà	‹\ú€€â¬à
+N¬à‹]Xõ\⁄òYù
+	[ò€€\]RY	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊KJN¬à	[ò€€\]TYŸ\»H‹]Xõ\⁄YYŸ\ 	›[ùõ€›Y[ôYŸ\ãY][úÿ]â N¬à^X›
+€›[ù
+	[ò€€\]TYŸ\ HOOHH	âà	[ò€€\]TYŸ\÷ÃV…‹XõX◊ŸöY[…◊HOOH◊Kà	—ôZ[ôHôYZ›[€ô[H[ôÿXô[àXô[àYHô\∞Ìôôô[ùX⁄[ô»ô\ö[ô\ùŸ\àŸôô[ôŸ[Y›â N¬à…ö\ú››]\À	ö\ú›YŸWHH‹]€€ù[ù\Tô\‹€úŸJ	——U	À…€[Z]	»Oà	ÃI◊JN¬à…ŸX€€ô›]\À	ŸX€€ôYŸWHH‹]€€ù[ù\Tô\‹€úŸJ	——U	À…€[Z]	»Oà	ÃIÀ	€ŸôúŸ]	»Oà	ÃI◊JN¬à^X›
+	ö\ú››]\»OOHå	âà	ŸX€€ô›]\»OOHåà	âà€›[ù
+	ö\ú›YŸV…Ÿ]I◊JHOOHH	âà€›[ù
+	ŸX€€ôYŸV…Ÿ]I◊JHOOHBà	âà	ö\ú›YŸV…Ÿ]I◊VÃV…⁄Y	◊HOOH	ŸX€€ôYŸV…Ÿ]I◊VÃV…⁄Y	◊Bà	âà	ö\ú›YŸV…€Y]I◊HOOH…€[Z]	»OàK	€ŸôúŸ]	»Oà	⁄\◊€[‹ôI»OàùYWKà	—YHTKTŸZ][õò]öYÿ][€àYYô\ùHŸZ[ôHŸ]ô[õù[ãôY‹ô[ûù[à\ôŸXõö\‹ŸKâ N¬à…[\T›]\À	[\TYŸWHH‹]€€ù[ù\Tô\‹€úŸJ	——U	À…€[Z]	»Oà	ÃIÀ	€ŸôúŸ]	»Oà	ÃL	◊JN¬à^X›
+	[\T›]\»OOHå	âà	[\TYŸV…Ÿ]I◊HOOH◊H	âà	[\TYŸV…€Y]I◊V…⁄\◊€[‹ôI◊HOOHò[ŸKà	—Z[ôHY\ôHTKTŸZ]H›\ôHöX⁄€‹úôZ›ŸZŸ[õûôZX⁄ô]â N¬à…ö[\ôY›]\À	ö[\ôYYŸWHH‹]€€ù[ù\Tô\‹€úŸJ	——U	À¬à	›\I»Oà	‹\ú€€âÀ	‹€‹ù	»Oà	›]Wÿ\ÿ…À	€[Z]	»Oà	ÃIÀ	ŸöY[…»Oà	‹€YÀ]IÀàJN¬à…ö[\ôYô^›]\À	ö[\ôYô^HH‹]€€ù[ù\Tô\‹€úŸJ	——U	À¬à	›\I»Oà	‹\ú€€âÀ	‹€‹ù	»Oà	›]Wÿ\ÿ…À	€[Z]	»Oà	ÃIÀ	€ŸôúŸ]	»Oà	ÃIÀ	ŸöY[…»Oà	‹€YÀ]IÀàJN¬à^X›
+	ö[\ôY›]\»OOHå	âà	ö[\ôYô^›]\»OOHåà	âà	ö[\ôYYŸV…Ÿ]I◊HOOH÷…›]I»Oà	‘›ùZ›\öY\ù\à][úÿ]âÀ	‹€Y…»Oà	‹›ùZ›\öY\ù\ãY][úÿ]â◊WBà	âà	ö[\ôYô^…Ÿ]I◊HOOH÷…›]I»Oà	’[ùõ€›0ÈôYŸ\à][úÿ]âÀ	‹€Y…»Oà	›[ùõ€›Y[ôYŸ\ãY][úÿ]â◊WBà	âà	ö[\ôYYŸV…€Y]I◊V…⁄\◊€[‹ôI◊HOOHùYH	âà	ö[\ôYô^…€Y]I◊V…⁄\◊€[‹ôI◊HOOHò[ŸKà	’\ö[\ã€‹ùY\ù[ôÀô[]\›ÿZŸ\àŸZ][õò]öYÿ][€à\àTH⁄[ôôZ\öYùâ N¬à…\ÿŸ[ô[ô‘›]\À	\ÿŸ[ô[ô◊HH‹]€€ù[ù\Tô\‹€úŸJ	——U	À¬à	›\I»Oà	‹\ú€€âÀ	‹€‹ù	»Oà	›]WŸ\ÿ…À	ŸöY[…»Oà	›]IÀàJN¬à^X›
+	\ÿŸ[ô[ô‘›]\»OOHå	âà\úò^Wÿ€€[[ä	\ÿŸ[ô[ô÷…Ÿ]I◊K	›]I BàOOH…’[ùõ€›0ÈôYŸ\à][úÿ]âÀ	‘›ùZ›\öY\ù\à][úÿ]â◊Kà	—YHXú›ZYŸ[ôHTKT€‹ùY\ù[ô»\›ôZ\öYùâ N¬à	€€ù[ùOòôY⁄[ïò[úÿX›[€ä
+N¬àûH¬à	⁄[ôŸQ]HH	€€ù[ùOúô\\ôJ	’TUH€€ù[ù‹XõXÿ][€ú»—UXõ\⁄Yÿ]Hô]H“TëH€€ù[ù⁄YHöY	 N¬à	⁄[ôŸQ]KOô^X›]J…Ÿ]I»Oà	ÃåKLKLUååâÀ	⁄Y	»Oà	›ùX›\ôYYJN¬à	⁄[ôŸQ]KOô^X›]J…Ÿ]I»Oà	ÃåãLKLUååâÀ	⁄Y	»Oà	[ò€€\]RYJN¬à…\ÿ‘›]\À	\ÿ—]\◊HH‹]€€ù[ù\Tô\‹€úŸJ	——U	À¬à	›\I»Oà	‹\ú€€âÀ	‹€‹ù	»Oà	‹Xõ\⁄Yÿ\ÿ…À	ŸöY[…»Oà	‹€Y…ÀàJN¬à…\ÿ‘›]\À	\ÿ—]\◊HH‹]€€ù[ù\Tô\‹€úŸJ	——U	À¬à	›\I»Oà	‹\ú€€âÀ	‹€‹ù	»Oà	‹Xõ\⁄YŸ\ÿ…À	ŸöY[…»Oà	‹€Y…ÀàJN¬à^X›
+	\ÿ‘›]\»OOHå	âà	\ÿ‘›]\»OOHåà	âà\úò^Wÿ€€[[ä	\ÿ—]\÷…Ÿ]I◊K	‹€Y… HOOH…‹›ùZ›\öY\ù\ãY][úÿ]âÀ	›[ùõ€›Y[ôYŸ\ãY][úÿ]â◊Bà	âà\úò^Wÿ€€[[ä	\ÿ—]\÷…Ÿ]I◊K	‹€Y… HOOH…›[ùõ€›Y[ôYŸ\ãY][úÿ]âÀ	‹›ùZ›\öY\ù\ãY][úÿ]â◊Kà	—YH€‹ùY\ù[ô»òX⁄ô\∞Ìôôô[ùX⁄[ô‹ﬁôZ][ö›\›ôZ\öYùâ N¬àHö[ò[H¬à	€€ù[ùOúõ€òX⁄ 
+N¬àBà…⁄[ô€T‹\úŸT›]\À	⁄[ô€T‹\úŸWHH‹]€€ù[ù\Tô\‹€úŸJ	——U	À¬à	‹€Y…»Oà	‹›ùZ›\öY\ù\ãY][úÿ]âÀ	ŸöY[…»Oà	›]K]öY[òŸIÀàJN¬à^X›
+	⁄[ô€T‹\úŸT›]\»OOHå	âà\úò^W⁄Ÿ^\ 	⁄[ô€T‹\úŸV…Ÿ]I◊JHOOH…›]IÀ	Ÿ]öY[òŸI◊Bà	âà	⁄[ô€T‹\úŸV…Ÿ]I◊V…Ÿ]öY[òŸI◊VÃV…‹€Y…◊HOOH	›\›ŸZ]IÀà	—YHô[]\›ÿZ∞ÔàZ[ô[àZ[ûô[ô[à[ö[\›ôZ\öYùâ N¬à…ŸX\ò⁄\T›]\À	ŸX\ò⁄\WHH‹]€€ù[ù\Tô\‹€úŸJ	——U	À¬à	›\I»Oà	‹\ú€€âÀ	‹I»Oà	›[ùõ€›Y[ôY…À	ŸöY[…»Oà	‹€Y…ÀàJN¬à^X›
+	ŸX\ò⁄\T›]\»OOHå	âà	ŸX\ò⁄\V…Ÿ]I◊HOOH÷…‹€Y…»Oà	›[ùõ€›Y[ôYŸ\ãY][úÿ]â◊WKà	‘›X⁄ôY‹öYôà[ô\ö[\à\‹Ÿ[à⁄X⁄öX⁄€€Xö[öY\ô[ãâ N¬à…òYù›]\◊HH‹]€€ù[ù\Tô\‹€úŸJ	——U	À…‹€Y…»Oà	‹ôYZ›[€úŸ[ù›\ôâÀ	ŸöY[…»Oà	›]I◊JN¬à^X›
+	òYù›]\»OOH	—YHô[]\›ÿZXX⁄HZ[ô[à[ù›\ôà0Ìôôô[ùX⁄⁄X⁄ò\ãâ N¬àõ‹ôXX⁄
+¬à…›\I»Oà…‹\ú€€â◊WK…›\I»Oà	‹\ú€€é—ì‘	◊K…‹€‹ù	»Oà	›]N—ì‘	◊Kà…‹€‹ù	»Oà…›]Wÿ\ÿ…◊WK…‹€‹ù	»Oàù[K…ŸöY[…»Oà	…◊K…ŸöY[…»Oà…›]I◊WKà…ŸöY[…»Oà	›]K]I◊K…ŸöY[…»Oà	›]K\‹›€‹ô⁄\⁄	◊Kà…‹€Y…»Oà	›\›ŸZ]IÀ	›\I»Oà	‹YŸI◊K…‹€Y…»Oà	›\›ŸZ]IÀ	‹€‹ù	»Oà	›]Wÿ\ÿ…◊KàH\»	[ùò[Yö[\äH¬à…›]\◊HH‹]€€ù[ù\Tô\‹€úŸJ	——U	À	[ùò[Yö[\äN¬à^X›
+	›]\»OOH	—YHTHZﬁô\Y\ùHZ[ô[à[ôÔYŸ[àö[\àŸ\àZ[ôH[ôÔYŸHô[]\›ÿZâ N¬àBàõ‹ôXX⁄
+¬à…€[Z]	»Oà	Ã	◊K…€[Z]	»Oà	ÃLI◊K…€[Z]	»Oà…ÃI◊WK…€ŸôúŸ]	»Oà	ÀLI◊Kà…€ŸôúŸ]	»Oà	ÃLI◊K…€[Z]	»Oà	ÃI◊K…‹€Y…»Oà	›\›ŸZ]IÀ	€[Z]	»Oà	ÃI◊KàH\»	[ùò[YY⁄[ò][€äH¬à…›]\◊HH‹]€€ù[ù\Tô\‹€úŸJ	——U	À	[ùò[YY⁄[ò][€äN¬à^X›
+	›]\»OOH	—YHTHZﬁô\Y\ùH[ôÔYŸHŸZ][õò]öYÿ][€ãâ N¬àBà	Xõ\⁄Y›ùX›\ôYH	€€ù[ùOúô\\ôJà	‘—SP’ãùô\ú⁄[€ó⁄Yîì”H€€ù[ù‹XõXÿ][€ú»ì“Sà€€ù[ù›ô\ú⁄[€ú»à	¬àà	””àãú⁄]W⁄YHú⁄]W⁄YSëãùô\ú⁄[€ó⁄YHùô\ú⁄[€ó⁄Y	¬àà	’“TëHú⁄]W⁄YHú⁄]W⁄YSëò€€ù[ù⁄YHò€€ù[ù⁄Y	¬à
+N¬à	Xõ\⁄Y›ùX›\ôYOô^X›]J…‹⁄]W⁄Y	»Oà	⁄]V…‹⁄]W⁄Y	◊K	ÿ€€ù[ù⁄Y	»Oà	›ùX›\ôYYJN¬à	Xõ\⁄Yô\ú⁄[€íYH	Xõ\⁄Y›ùX›\ôYOôô]⁄€€[[ä
+N¬à	Xõ\⁄Yò[Y\»H‹]€€ù[ùöY[ò[Y\ 	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	Xõ\⁄Yô\ú⁄[€íY
+N¬à^X›
+	Xõ\⁄Yò[Y\÷…ÿö\ù^YX\â◊HOOHNNBà	âà	Xõ\⁄Yò[Y\÷…‹€›\òŸK]\õ	◊HOOH	⁄ŒãÀŸ^[\Kù\›‹€›\òŸIÀà	—YHô\∞Ìôôô[ùX⁄[ô»]›ùZ›\öY\ùHô[Ÿ\ùHöX⁄0Ôô\õõ€[Y[ãâ N¬à^X›
+€›[ù
+‹]€€ù[ùYYXU\ÿYŸ\ 	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	Xõ\⁄Yô\ú⁄[€íY
+JHOOHKà	—Z[ôHô\ö€∞ÔùHYYY[ô]ZH›\ôHôZ[Hô\∞Ìôôô[ùX⁄[àöX⁄0Ôô\õõ€[Y[ãâ N¬à^X›
+‹]€€ù[ùYYXU\ÿYŸ\ 	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	Xõ\⁄Yô\ú⁄[€íY
+VÃV…›\ÿYŸW‹õ€I◊HOOH	ÿ€›ô\âÀà	—YH][ö[ù[‹ôù[ô»›\ôHôZ[Hô\∞Ìôôô[ùX⁄[àöX⁄0Ôô\õõ€[Y[ãâ N¬à‹]Ÿ]YYXTöY⁄‘›]\ 	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	\›YYXRY	ÿ\õ›ôY	 N¬à	XõX”YYXHH‹]XõX”YYXTôX€‹ô
+	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	\›YYXRY›ó‹ô\X]
+	Ÿ	Àç
+JN¬à^X›
+\◊ÿ\úò^J	XõX”YYXJH	âà	XõX”YYXV…‹›‹òYŸW⁄Ÿ^I◊HOOH	€YYXK…»à	\›YYXRYà	À€‹öY⁄[ò[úô…Àà	—Z[àúôZYŸYŸXô[ô\»YY][HZ[ô\àZ›Y[ô\∞Ìôôô[ùX⁄[àò\‹›[ô»›\ôHöX⁄ô\ô∞Ôÿò\ãâ N¬à	Xõ\⁄YYYXTYŸHH‹]Xõ\⁄YYŸ\ 	‹›ùZ›\öY\ù\ãY][úÿ]â VÃN¬à^X›
+€›[ù
+	Xõ\⁄YYYXTYŸV…‹XõX◊€YYXI◊JHOOHBà	âà	Xõ\⁄YYYXTYŸV…‹XõX◊€YYXI◊VÃV…Ÿö[W⁄Y	◊HOOH›ó‹ô\X]
+	Ÿ	Àç
+Kà	—úôZYŸYŸXô[ôHYYY[à›\ô[àöX⁄[àYH0Ìôôô[ùX⁄HŸZ]HZ[ôŸXù[ô[ãâ N¬à	ô]\ÿXõTXõX“[XYŸT]Y\ûHH‹]XõX”YYXU\ÿYŸT]Y\ûJ	€€ù[ù
+N¬à^X›
+‹]ôXYXõX”YYXU\ÿYŸ\ 	ô]\ÿXõTXõX“[XYŸT]Y\ûK	⁄]V…‹⁄]W⁄Y	◊K	Xõ\⁄Yô\ú⁄[€íY
+BàOOH	Xõ\⁄YYYXTYŸV…‹XõX◊€YYXI◊K	‘ô\\ôY]Y\ûH⁄[ôŸYH\õ›ôYXõX»[XYŸHõ⁄ôX›[€ãâ N¬à‹]Ÿ]YYXTöY⁄‘›]\ 	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	\›YYXRY	‹ô\›öX›Y	 N¬à^X›
+‹]ôXYXõX”YYXU\ÿYŸ\ 	ô]\ÿXõTXõX“[XYŸT]Y\ûK	⁄]V…‹⁄]W⁄Y	◊K	Xõ\⁄Yô\ú⁄[€íY
+HOOH◊Kà	‘ô]\⁄[ô»Hô\\ôY›][Y[ù^‹ŸYô]õ⁄ŸYYYXKâ N¬à^X›
+‹]XõX”YYXTôX€‹ô
+	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	\›YYXRY›ó‹ô\X]
+	Ÿ	Àç
+JHOOHù[à	—Z[àZ[ôŸ\ÿ⁄∞Èö›\»YY][H›\ôH0Ìôôô[ùX⁄ô\ô∞Ôÿò\àŸ[XX⁄â N¬à^X›
+‹]Xõ\⁄YYŸ\ 	‹›ùZ›\öY\ù\ãY][úÿ]â VÃV…‹XõX◊€YYXI◊HOOH◊Kà	—Z[àZ[ôŸ\ÿ⁄∞Èö›\»YY][H›\ôH[à\à0Ìôôô[ùX⁄[àŸZ]H[ôŸ^ôZY›â N¬à‹]\Ÿ\ù€€ù[ùöY[Yö[ö][€ä	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	ÿ\ùX€IÀ	‹€›\òŸK]\õ	À	›\õ	Àà	Âôôô[ùX⁄HYô\‹ŸIÀùYKò[ŸK	€‹[€ò[	 N¬à‹]\Ÿ\ù€€ù[ùöY[Yö[ö][€ä	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	ÿ\ùX€IÀ	ÿö\ù^YX\âÀ	€ù[Xô\âÀà	–[ô\ô\à[ö[›\	ÀùYKò[ŸK	€‹[€ò[	 N¬à	XõX—öY[»H‹]Xõ\⁄YYŸ\ 	‹›ùZ›\öY\ù\ãY][úÿ]â VÃV…‹XõX◊ŸöY[…◊N¬à^X›
+€›[ù
+	XõX—öY[ HOOHH	âà	XõX—öY[÷ÃV…ŸöY[⁄Ÿ^I◊HOOH	ÿö\ù^YX\â¬à	âà	XõX—öY[÷ÃV…›ò[YI◊HOOHNNKà	”ù\à]\Ÿ∞Ô⁄€X⁄0Ìôôô[ùX⁄KöX⁄ô\ùò][X⁄Hô[\à0Ôôô[à\úÿ⁄Z[ô[ãâ N¬à…\T›]\À	\Tô\‹€úŸWHH‹]€€ù[ù\Tô\‹€úŸJ	——U	À…‹€Y…»Oà	‹›ùZ›\öY\ù\ãY][úÿ]â◊JN¬à^X›
+	\T›]\»OOHå	âà€›[ù
+	\Tô\‹€úŸV…Ÿ]I◊V…ŸöY[…◊JHOOHBà	âà	\Tô\‹€úŸV…Ÿ]I◊V…ŸöY[…◊VÃV…ŸöY[⁄Ÿ^I◊HOOH	ÿö\ù^YX\â¬à	âà\›óÿ€€ùZ[ú ú€€óŸ[ò€ŸJ	\Tô\‹€úŸKî””ó’ì’◊””ó—Tîì‘äK	Ÿ^[\Kù\›‹€›\òŸI Kà	—YH€€ù[ùPTH]ô\ùò][X⁄HŸ\àò[ÿ⁄Hô[\à]\ŸŸYŸXô[ãâ N¬à…‹\úŸT›]\À	‹\úŸTô\‹€úŸWHH‹]€€ù[ù\Tô\‹€úŸJ	——U	À¬à	‹€Y…»Oà	‹›ùZ›\öY\ù\ãY][úÿ]âÀ	ŸöY[…»Oà	ŸöY[ÀYYXIÀàJN¬à^X›
+	‹\úŸT›]\»OOHå	âà	‹\úŸTô\‹€úŸV…Ÿ]I◊V…ŸöY[…◊HOOH	\Tô\‹€úŸV…Ÿ]I◊V…ŸöY[…◊Bà	âà	‹\úŸTô\‹€úŸV…Ÿ]I◊V…€YYXI◊HOOH◊Bà	âà\›óÿ€€ùZ[ú ú€€óŸ[ò€ŸJ	‹\úŸTô\‹€úŸKî””ó’ì’◊””ó—Tîì‘äK	Ÿ^[\Kù\›‹€›\òŸI Kà	—YHô[]\›ÿZ[Y⁄[ô»YHúôZYÿXôHô\ùò][X⁄\àô[\àŸ\àZ[ôŸ\ÿ⁄∞Èö›\àYYY[ãâ N¬à‹]Ÿ]YYXTöY⁄‘›]\ 	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	\›YYXRY	ÿ\õ›ôY	 N¬à^X›
+‹]\]QòYù
+à	›ùX›\ôYYàà	‘›ùZ›\öY\ù\à][úÿ]âÀà	‹›ùZ›\öY\ù\ãY][úÿ]âÀà	…Àà	…Àà	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊Kàù[à◊Bà
+HOOHK	—Z[ôHYYY[ùô\ùŸ[ô[ô»€€õùHöX⁄]\»\àô]Y[àò\‹›[ô»[ùô\õùŸ\ô[ãâ N¬à	›ùX›\ôYô\ú⁄[€î]Y\ûKOô^X›]J¬à	‹⁄]W⁄Y	»Oà	⁄]V…‹⁄]W⁄Y	◊K	ÿ€€ù[ù⁄Y	»Oà	›ùX›\ôYY	›ô\ú⁄[€ó€õ…»OàKàJN¬à	⁄]›]YYXRYH	›ùX›\ôYô\ú⁄[€î]Y\ûKOôô]⁄€€[[ä
+N¬à	YYXP€€\\ö\€€àH‹]€€\\ôP€€ù[ùô\ú⁄[€ú à	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	›ùX›\ôYY	[ö]X[ô\ú⁄[€íY	⁄]›]YYXRYà
+N¬à^X›
+[óÿ\úò^J	”YYY[ùô\ö€∞Ôù[ôŸ[âÀ\úò^Wÿ€€[[ä	YYXP€€\\ö\€€ñ…ÿ⁄[ôŸ\…◊K	€Xô[	 KùYJBà	âà›óÿ€€ùZ[ú ú€€óŸ[ò€ŸJ	YYXP€€\\ö\€€ãî””ó’ì’◊””ó—Tîì‘äK	\›YYXRY
+Kà	—Z[ôH[ùô\õùHYYY[ùô\ö€∞Ôù[ô»ôZ[Hò\‹›[ô‹›ô\ô€ZX⁄â N¬àXõ\⁄]\›ù[ù[YQòYù
+	›ùX›\ôYY	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à^X›
+‹]XõX”YYXTôX€‹ô
+	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	\›YYXRY›ó‹ô\X]
+	Ÿ	Àç
+JHOOHù[à	—Z[àYY][H]\»Z[ô\àXôŸ[0Ìú›[àô\∞Ìôôô[ùX⁄[ô»õYXà0Ìôôô[ùX⁄\úôZX⁄ò\ãâ N¬à^X›
+‹]Xõ\⁄YYŸ\ 	‹›ùZ›\öY\ù\ãY][úÿ]â VÃV…‹XõX◊€YYXI◊HOOH◊Kà	—Z[à[\»YY][HõYXà[à\àô]Y[àô\∞Ìôôô[ùX⁄[àò\‹›[ô»⁄X⁄ò\ãâ N¬à	€ô–õŸHH›ó‹ô\X]
+	ÿIÀçL
+N¬à	€ô–€€ù[ùYH‹]‹ôX]QòYù
+	”[ôŸ\à^	À	€[ôŸ\ã]^	À	…À	€ô–õŸK	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à‹]Xõ\⁄òYù
+	€ô–€€ù[ùY	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊KJN¬à…\T›]\À	\Tô\‹€úŸWHH‹]€€ù[ù\Tô\‹€úŸJ	——U	À…‹€Y…»Oà	€[ôŸ\ã]^	◊JN¬à^X›
+	\T›]\»OOHå	âà	\Tô\‹€úŸV…Ÿ]I◊V…ÿõŸI◊HOOH	€ô–õŸKà	—YH€€ù[ùPTH]Z[ô[à0ÈôŸ\ô[àô\∞Ìôôô[ùX⁄[à^XôŸ\ÿ⁄ö][ãâ N¬à^X›
+›óÿ€€ùZ[ú ‹]ô[ô\êõŸJú€€óŸ[ò€ŸJ	€ô–õŸKî””ó’ì’◊””ó—Tîì‘äJK	€ô–õŸJKà	—YH0Ìôôô[ùX⁄H\ú›[[ô»]Z[ô[à0ÈôŸ\ô[à^XôŸ\ÿ⁄ö][ãâ N¬à	›ùX›\ôYõŸRYH‹]‹ôX]QòYù
+	–õÿ⁄⁄[ö[	À	ÿõÿ⁄⁄[ö[	À	…À	–]\Ÿÿ[ô‹›^	À	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à	€€ù[ùOúô\\ôJ	’TUH€€ù[ù›ô\ú⁄[€ú»—UõŸW⁄ú€€àHòõŸH“TëH⁄]W⁄YHú⁄]HSë€€ù[ù⁄YHöY	 BàOô^X›]J¬à	ÿõŸI»Oà	ﬁ»òõÿ⁄‹»éñﬁ»ù^éàë\ö[[àüW_IÀà	‹⁄]I»Oà	⁄]V…‹⁄]W⁄Y	◊Kà	⁄Y	»Oà	›ùX›\ôYõŸRYàJN¬à	›ùX›\ôYõŸTôZôX›YHò[ŸN¬àûH¬à‹]\]QòYù
+	›ùX›\ôYõŸRYK	–õÿ⁄⁄[ö[	À	ÿõÿ⁄⁄[ö[	À	…À	’ô\õ\›	À	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	›ùX›\ôYõŸTôZôX›YHùYN¬àBà^X›
+	›ùX›\ôYõŸTôZôX›Y	—Z[à›ùZ›\öY\ù\à^€€õùHô\õ\›ôZYù]0Ôô\úÿ⁄öYXô[àŸ\ô[ãâ N¬à	[]YYH‹]‹ôX]QòYù
+	—Ÿ[0Ìúÿ⁄\à\›	À	ŸŸ[Ÿ\ÿ⁄\ã]\›	À	…À	’^	À	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à	€€ù[ùOúô\\ôJ	’TUH€€ù[ù⁄][\»—U[]Yÿ]Hô[]Y“TëH⁄]W⁄YHú⁄]HSë€€ù[ù⁄YHöY	 BàOô^X›]J…Ÿ[]Y	»Oà	ÃåçLKLUååâÀ	‹⁄]I»Oà	⁄]V…‹⁄]W⁄Y	◊K	⁄Y	»Oà	[]YYJN¬à	[]YXõXÿ][€îôZôX›YHò[ŸN¬àûH¬à‹]Xõ\⁄òYù
+	[]YY	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊KJN¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	[]YXõXÿ][€îôZôX›YHùYN¬àBà^X›
+	[]YXõXÿ][€îôZôX›Y	—Z[àŸ[0Ìúÿ⁄\à[ö[€€õùHô\∞Ìôôô[ùX⁄Ÿ\ô[ãâ N¬à	[ö–€€ù[ùYH‹]‹ôX]QòYù
+à	”[ö‹∞Ôù[ô…À	‹ùYYúŸZ]IÀ	…Àà	÷—ÔY◊J[ô^ú‹ŸZ]O]\›ŸZ]JH—ôZJ[ô^ú‹ŸZ]O[öX⁄YJH	¬àà	÷—^\õóJŒãÀŸ^[\Kö[ùò[Y‹ö]ò]K]⁄Ÿ[äIÀà	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊Bà
+N¬à	€€ù[ùOúô\\ôJ	’TUH€€ù[ù›ô\ú⁄[€ú»—UõŸWŸõ‹õX]Hôõ‹õX]“TëH⁄]W⁄YHú⁄]HSë€€ù[ù⁄YHöY	 BàOô^X›]J…Ÿõ‹õX]	»Oà	‹›ùX›\ôY	À	‹⁄]I»Oà	⁄]V…‹⁄]W⁄Y	◊K	⁄Y	»Oà	[ö–€€ù[ùYJN¬à‹]Xõ\⁄òYù
+	[ö–€€ù[ùY	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊KJN¬à	€€ù[ùOúô\\ôJà	“Sî—TïSï»€€ù[ù‹ôY\ôX›»
+⁄]W⁄YôY\ôX›⁄YYÿXﬁW€ò[Y\‹XŸKYÿXﬁW‹€›\òŸW⁄Y€‹]ô]◊‹]	¬àà	‹€›\òŸK‹ôX]Yÿ]\ôŸ]ÿ€€ù[ù⁄Yô\€€][€ó‹›]\ HêSQT»
+ú⁄]KöYõò[Y\‹XŸKõYÿXﬁK	¬àà	Œõ€õô]Àú€›\òŸKò‹ôX]YïSú›]\ I¬à
+KOô^X›]J¬à	‹⁄]I»Oà	⁄]V…‹⁄]W⁄Y	◊K	⁄Y	»Oà›ó‹ô\X]
+	Œ	ÀÃäK	€ò[Y\‹XŸI»Oà	€YÿXﬁIÀ	€YÿXﬁI»Oà	ÿ]Y]	Àà	€€	»Oà	À›\›]ŸZ]\õZ][ô…À	€ô]…»Oà	À€öX⁄YIÀ	‹€›\òŸI»Oà	€YÿXﬁIÀà	ÿ‹ôX]Y	»Oà	ÃåçLKLUååâÀ	‹›]\…»Oà	‹ô\€€ôY	ÀàJN¬à	[ö‘ô\‹ùH‹]]Y]XõX”[ö‹ 
+N¬à	[ö—ö[ô[ô‹»H\úò^W›ò[Y\ \úò^WŸö[\ä	[ö‘ô\‹ù…Ÿö[ô[ô‹…◊K›]X»õä\úò^H	[ùûJNàõ€€OÇà	[ùûV…⁄⁄[ô	◊HOOH	€[ö…»	âà	[ùûV…‹€Y…◊HOOH	‹ùYYúŸZ]I JN¬à^X›
+	[ö‘ô\‹ù…ÿ€€\]I◊H	âà	[ö‘ô\‹ù…€⁄…◊HèHH	âà	[ö‘ô\‹ù…ÿúõ⁄Ÿ[â◊HèHÇà	âà	[ö‘ô\‹ù…‹⁄⁄\Y	◊HèHH	âà€›[ù
+	[ö—ö[ô[ô‹ HOOHH	âà	[ö—ö[ô[ô‹÷ÃV…‹‹⁄][€â◊HOOHÇà	âà\›óÿ€€ùZ[ú ú€€óŸ[ò€ŸJ	[ö‘ô\‹ùî””ó’ì’◊””ó—Tîì‘äK	‹ö]ò]K]⁄Ÿ[â Kà	—YH⁄ÿ[H[ö‹∞Ôù[ô»ô]Ÿ\ù][ö‹»Ÿ\àŸZ]\õZ][ôŸ[àò[ÿ⁄â N¬à	\Xÿ]RYH‹]‹ôX]QòYù
+	—‹[\à[[ö[	À	ÿ[\ã]\›	À	…À	’^	À	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à	€€ù[ùOúô\\ôJ	’TUH€€ù[ù›ô\ú⁄[€ú»—U€Y»Hú€Y»“TëH⁄]W⁄YHú⁄]HSë€€ù[ù⁄YHöY	 BàOô^X›]J…‹€Y…»Oà	›\›ŸZ]IÀ	‹⁄]I»Oà	⁄]V…‹⁄]W⁄Y	◊K	⁄Y	»Oà	\Xÿ]RYJN¬à^X›
+‹]\]QòYù
+	\Xÿ]RYK	—‹[\à[[ö[	À	›\›ŸZ]IÀ	…À	—ŸpÈô\ù\à^	À	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JHOOHãà	—Z[àô\ôZ]»€€YY\ô[ô\àYÿXﬁKT€Y»ô\ö[ô\ù\»‹ZX⁄\õàZ[ô\»[ù›\ôúÀâ N¬à	\Xÿ]TXõXÿ][€îôZôX›YHò[ŸN¬àûH¬àXõ\⁄]\›ù[ù[YQòYù
+	\Xÿ]RY	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	\Xÿ]TXõXÿ][€îôZôX›YHùYN¬àBà^X›
+	\Xÿ]TXõXÿ][€îôZôX›Y	÷ùŸZH0Ìôôô[ùX⁄H[ö[H€€õù[àY\Ÿ[ôHYô\‹ŸH\ö[[ãâ N¬à	€€ù[ùOúô\\ôJ	’TUH€€ù[ù›ô\ú⁄[€ú»—U€Y»Hú€Y»“TëH⁄]W⁄YHú⁄]HSë€€ù[ù⁄YHöYSëô\ú⁄[€ó€õ»Hâ BàOô^X›]J…‹€Y…»Oà	›[ôÔYŸHYô\‹ŸIÀ	‹⁄]I»Oà	⁄]V…‹⁄]W⁄Y	◊K	⁄Y	»Oà	\Xÿ]RYJN¬à	[ùò[YXõXÿ][€îôZôX›YHò[ŸN¬àûH¬àXõ\⁄]\›ù[ù[YQòYù
+	\Xÿ]RY	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	[ùò[YXõXÿ][€îôZôX›YHùYN¬àBà^X›
+	[ùò[YXõXÿ][€îôZôX›Y	—Z[ôH[ôÔYŸHYÿXﬁKPYô\‹ŸH€€õùHô\∞Ìôôô[ùX⁄Ÿ\ô[ãâ N¬à	[]Yõ›]RYH‹]‹ôX]QòYù
+	–[HYô\‹ŸIÀ	ŸŸ[Ÿ\ÿ⁄KXYô\‹ŸIÀ	…À	–[	À	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à‹]Xõ\⁄òYù
+	[]Yõ›]RY	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊KJN¬à	€€ù[ùOúô\\ôJ	’TUH€€ù[ù⁄][\»—U[]Yÿ]Hô[]Y“TëH⁄]W⁄YHú⁄]HSë€€ù[ù⁄YHöY	 BàOô^X›]J…Ÿ[]Y	»Oà	ÃåçLKLUååâÀ	‹⁄]I»Oà	⁄]V…‹⁄]W⁄Y	◊K	⁄Y	»Oà	[]Yõ›]RYJN¬à	ô\XŸ[Y[ùYH‹]‹ôX]QòYù
+	”ô]Y\à[ö[	À	Ÿ\úÿ]ãXYô\‹ŸIÀ	…À	”ô]IÀ	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à	€€ù[ùOúô\\ôJ	’TUH€€ù[ù›ô\ú⁄[€ú»—U€Y»Hú€Y»“TëH⁄]W⁄YHú⁄]HSë€€ù[ù⁄YHöY	 BàOô^X›]J…‹€Y…»Oà	ŸŸ[Ÿ\ÿ⁄KXYô\‹ŸIÀ	‹⁄]I»Oà	⁄]V…‹⁄]W⁄Y	◊K	⁄Y	»Oà	ô\XŸ[Y[ùYJN¬à‹]Xõ\⁄òYù
+	ô\XŸ[Y[ùY	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊KJN¬à	ô\XŸ[Y[ùH‹]Xõ\⁄YYŸ\ 	ŸŸ[Ÿ\ÿ⁄KXYô\‹ŸI N¬à^X›
+€›[ù
+	ô\XŸ[Y[ù
+HOOHH	âà	ô\XŸ[Y[ùÃV…ÿ€€ù[ù⁄Y	◊HOOH	ô\XŸ[Y[ùYà	—Z[àŸ[0Ìúÿ⁄\à[ö[õÿ⁄⁄Y\ùHZ[ôHô\ôZ]»ô\›Z[ôH€€YY\ô[ôHYÿXﬁKPYô\‹ŸKâ N¬à	][R[úŸ\ùH	€€ù[ùOúô\\ôJà	“Sî—TïSï»€€ù[ù⁄][\»
+⁄]W⁄Y€€ù[ù⁄YYÿXﬁW€ò[Y\‹XŸKYÿXﬁW‹€›\òŸW⁄Y‹ôX]Yÿ]
+H	¬àà	’êSQT»
+ú⁄]KöYõò[Y\‹XŸKõYÿXﬁKò‹ôX]Y
+I¬à
+N¬à	ô\ú⁄[€í[úŸ\ùH	€€ù[ùOúô\\ôJà	“Sî—TïSï»€€ù[ù›ô\ú⁄[€ú»
+⁄]W⁄Yô\ú⁄[€ó⁄Y€€ù[ù⁄Yô\ú⁄[€ó€õÀõ€W⁄Ÿ^K[\]W⁄Ÿ^K]K	¬àà	‹€YÀ[ô›XYŸKõŸWŸõ‹õX]õŸW⁄ú€€ãY]Y]W⁄ú€€ãYôXﬁX€Kÿ⁄[XW›ô\ú⁄[€ã‹ôX]Yÿ]
+H	¬àà	’êSQT»
+ú⁄]Kùô\ú⁄[€ãöYKúõ€Kù[\]Kù]Kú€YÀõ[ô›XYŸKôõ‹õX]òõŸK	¬àà	ŒõY]Y]KõYôXﬁX€KKò‹ôX]Y
+I¬à
+N¬àõ‹à
+	HH»	HLL»	J  H¬à	YH‹ö[ùä	…LÃû	À	H
+»L
+N¬à	][R[úŸ\ùOô^X›]J¬à	‹⁄]I»Oà	⁄]V…‹⁄]W⁄Y	◊K	⁄Y	»Oà	Y	€ò[Y\‹XŸI»Oà	ÿ€\‹⁄X…Àà	€YÿXﬁI»Oà	‹ŸX\ò⁄I»à	K	ÿ‹ôX]Y	»Oà	ÃåçLKLUååâÀàJN¬à	ô\ú⁄[€í[úŸ\ùOô^X›]J¬à	‹⁄]I»Oà	⁄]V…‹⁄]W⁄Y	◊K	›ô\ú⁄[€â»Oà‹ö[ùä	…LÃû	À	H
+»å
+K	⁄Y	»Oà	Yà	‹õ€I»Oà	‹YŸIÀ	›[\]I»Oà	ŸYò][	À	›]I»Oà	HOOH»	–\ò⁄]à	W»ôZ\‹Y[	»à	–\ò⁄]à	»à	Kà	‹€Y…»Oà	€\›[ôÀI»à	K	€[ô›XYŸI»Oà	ŸIÀ	Ÿõ‹õX]	»Oà	‹Z[âÀ	ÿõŸI»Oà	»àâÀà	€Y]Y]I»Oà	ﬁﬂIÀ	€YôXﬁX€I»Oà	ŸòYù	À	ÿ‹ôX]Y	»Oà	ÃåçLKLUååâÀàJN¬àBà	ö\ú›YŸHH‹]\›€€ù[ù
+	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	–\ò⁄]âÀJN¬à	\ôYŸHH‹]\›€€ù[ù
+	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	–\ò⁄]âÀ N¬à^X›
+	ö\ú›YŸV…››[	◊HOOHLL	âà€›[ù
+	ö\ú›YŸV…⁄][\…◊JHOOHL	âà	ö\ú›YŸV…‹YŸ\…◊HOOH¬à	âà€›[ù
+	\ôYŸV…⁄][\…◊JHOOHLà	—YH[ö[€\›HôZY›öX⁄[HôYôô\àŸZ][ùŸZ\ŸH[ãâ N¬à^X›
+‹]\›€€ù[ù
+	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	…W…ÀJV…››[	◊HOOHKà	‘›X⁄ôZX⁄[à›\ô[à[»]ö[\à›][»^ôZ[ô[â N¬à^X›
+‹]\›€€ù[ù
+	€€ù[ù	⁄]V…‹⁄]W⁄Y	◊K	‹ŸX\ò⁄LLIÀJV…››[	◊HOOHBà	âà‹]\›€€ù[ù
+	€€ù[ù	€›\ã\⁄]IÀ	–\ò⁄]âÀJV…››[	◊HOOHà	”YÿXﬁKRQT›X⁄HŸ\à›[ô‹ùô[õù[ô»\à[ö[€\›H\›ôZ\öYùâ N¬à	€€ù[ùOúô\\ôJà	“Sî—TïSï»€€ù[ù›€‹ö⁄[ô◊ŸòYù»
+⁄]W⁄YòYù⁄YYÿXﬁW€ò[Y\‹XŸKYÿXﬁW‹€›\òŸW⁄Y	¬àà	ÿ€€ù[ù⁄Yò\ŸW›ô\ú⁄[€ó⁄Y€ò\⁄›⁄ú€€ã\]Yÿ]ô\€€][€ó‹›]\ H	¬àà	’êSQT»
+ú⁄]KôòYùõò[Y\‹XŸKõYÿXﬁKò€€ù[ùòò\ŸKú€ò\⁄›ù\]Yú›]\ I¬à
+KOô^X›]J¬à	‹⁄]I»Oà	⁄]V…‹⁄]W⁄Y	◊K	ŸòYù	»Oà›ó‹ô\X]
+	ŸâÀÃäK	€ò[Y\‹XŸI»Oà	ÿ€\‹⁄X…À	€YÿXﬁI»Oà	ÕâÀà	ÿ€€ù[ù	»Oà	€€ù[ùY	ÿò\ŸI»Oà	€›\òŸUô\ú⁄[€íYà	‹€ò\⁄›	»Oàú€€óŸ[ò€ŸJ…ÿõŸI»Oà	œÿ‹ö\õYÿXﬁO‹ÿ‹ö\â◊Kî””ó’ì’◊””ó—Tîì‘äKà	›\]Y	»Oà	ÃåçLKLUååâÀ	‹›]\…»Oà	‹[ô[ôÀ\ô]öY]…ÀàJN¬à	ôX€›ô\ûT€ò\⁄›H¬à	›]I»Oà	’⁄YY\ö\ôŸ\›[\à][	À	‹€Y…»Oà	€\›[ôÀL	À	Ÿ^Ÿ\ú	»Oà	–[R›\ûù^	Àà	ÿõŸI»Oàà»[\à[ù›\ôóóääï^
+äàã	›\I»Oà	‹YŸIÀ	‹›]\…»Oà	‹Xõ\⁄Y	Àà	ÿõŸWŸõ‹õX]	»Oà	‹›ùX›\ôY	À	‹ô[][€ú…»Oà◊K	ÿ€\‹⁄X◊›‹X‹…»Oà…‹ö[X\ûI»Oà	›‹XÀM	◊KàN¬à	€€ù[ùOúô\\ôJà	“Sî—TïSï»€€ù[ù›€‹ö⁄[ô◊ŸòYù»
+⁄]W⁄YòYù⁄YYÿXﬁW€ò[Y\‹XŸKYÿXﬁW‹€›\òŸW⁄Y	¬àà	ÿ€€ù[ù⁄Yò\ŸW›ô\ú⁄[€ó⁄Y€ò\⁄›⁄ú€€ã\]Yÿ]ô\€€][€ó‹›]\ H	¬àà	’êSQT»
+ú⁄]KôòYùõò[Y\‹XŸKõYÿXﬁKò€€ù[ùòò\ŸKú€ò\⁄›ù\]Yú›]\ I¬à
+KOô^X›]J¬à	‹⁄]I»Oà	⁄]V…‹⁄]W⁄Y	◊K	ŸòYù	»Oà›ó‹ô\X]
+	ŸIÀÃäK	€ò[Y\‹XŸI»Oà	ÿ€\‹⁄X…À	€YÿXﬁI»Oà	Õ…Àà	ÿ€€ù[ù	»Oà‹ö[ùä	…LÃû	ÀL
+K	ÿò\ŸI»Oà‹ö[ùä	…LÃû	Àå
+Kà	‹€ò\⁄›	»Oàú€€óŸ[ò€ŸJ	ôX€›ô\ûT€ò\⁄›î””ó’SëT––TQ’SíP”—Hî””ó’ì’◊””ó—Tîì‘äKà	›\]Y	»Oà	ÃåçLKLïååâÀ	‹›]\…»Oà	‹[ô[ôÀ\ô]öY]…ÀàJN¬à‹]Ÿ]\Ÿ\êXÿŸ\‹ 	Y]‹íY	ŸY]‹âÀùYK	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à	[Y\»H‹][YPÿ][Ÿ 
+N¬à^X›
+\‹Ÿ]
+	[Y\÷…€õ‹ôX⁄	◊K	[Y\÷…⁄€\â◊JH	âà‹][YTŸ[X›[€ä
+HOOHù[à	–€‹ôKU[YKTZŸ]HŸ\à›[ô\ô]\›ÿZ⁄[ô[ôÔYÀâ N¬à	ô[X\ŸTò[ôŸHH…€Z[óÿ€‹ôI»Oà	Ããåå	À	€X^ÿ€‹ôI»Oà	ÃÀåå	◊N¬à^X›
+‹][YP€‹ôP€€\]Xö[]Jù[	ô[X\ŸTò[ôŸJHOOH	›[ö€õ›€â¬à	âà‹][YP€‹ôP€€\]Xö[]J	ÃKåå	À	ô[X\ŸTò[ôŸJHOOH	€›]⁄YI¬à	âà‹][YP€‹ôP€€\]Xö[]J	Õåå	À	ô[X\ŸTò[ôŸJHOOH	€›]⁄YI¬à	âà‹][YP€‹ôP€€\]Xö[]J	Ããåå	À	ô[X\ŸTò[ôŸJHOOH	›⁄][â¬à	âà‹][YP€‹ôP€€\]Xö[]J	Ããåå	À…€Z[óÿ€‹ôI»Oàù[	€X^ÿ€‹ôI»Oàù[JHOOH	›[ö€õ›€âÀà	—YH€‹ôKR€€\]Xö[]0È›\ôHò[ÿ⁄ô]Ÿ\ù]â N¬àô\]Z\ôW€€òŸH\õò[YJ◊—Tó◊ HàTëP’‘ñW‘—TTêU‘àà	ÿ€‹ôI»àTëP’‘ñW‘—TTêU‘àà	ÿ\	¬ààTëP’‘ñW‘—TTêU‘àà	‹‹]][YK\Y\úÀú	Œ¬à	€›[ù»H‹][YR€õ›€î⁄]P€›[ù 	€ÿÿ[	À	⁄€\âÀ	ÃKåå	À¬à…‹⁄]W⁄Y	»Oà	‹ô[[›IÀ	›[YW⁄Y	»Oà	€õ‹ôX⁄	À	›ô\ú⁄[€â»Oà	ÃKåå	À	Ÿ\úõ‹â»Oàù[Kà…‹⁄]W⁄Y	»Oà	‹ô[[›IÀ	›[YW⁄Y	»Oà	€õ‹ôX⁄	À	›ô\ú⁄[€â»Oà	ÃKåå	À	Ÿ\úõ‹â»Oàù[Kà…‹⁄]W⁄Y	»Oà	ÿ€€ôõX›	À	›[YW⁄Y	»Oà	⁄€\âÀ	›ô\ú⁄[€â»Oà	ÃKåå	À	Ÿ\úõ‹â»Oàù[Kà…‹⁄]W⁄Y	»Oà	ÿ€€ôõX›	À	›[YW⁄Y	»Oà	⁄€\âÀ	›ô\ú⁄[€â»Oà	Ããåå	À	Ÿ\úõ‹â»Oàù[Kà…Ÿ\úõ‹â»Oà	€öX⁄\úôZX⁄ò\â◊KàJN¬à^X›
+	€›[ù÷…ÿ€›[ù…◊HOOH…⁄€\â»OàK	€õ‹ôX⁄	»OàWH	âà	€›[ù÷…ÿ€€ôõX›…◊HOOH…ÿ€€ôõX›	◊Kà	—‹[HŸ\à⁄Y\ú‹∞Ô⁄X⁄H[YKR\››0ÈôH›\ô[àò[ÿ⁄Ÿ^∞Èâ N¬àõ‹ôXX⁄
+…⁄ãÀÃLçÀåååK›[YK\›]\Àú	À	⁄ŒãÀŸ^[\Kù\››[YK\›]\Àú‹]Y\ûOLI◊H\»	\õ
+H¬à	ôZôX›YHò[ŸN¬àûH¬à‹][YTY\îô\]Y\›
+	\õ›ó‹ô\X]
+	ÿIÀç
+JN¬àHÿ]⁄
+‹]ù[ù[YQ^Ÿ\[€äH¬à	ôZôX›YHùYN¬àBà^X›
+	ôZôX›Y	—Z[ôH[ú⁄X⁄\ôH[YKQŸYŸ[ú›[[òYô\‹ŸH›\ôHZﬁô\Y\ùâ N¬àBà	Y]‹ï[YTôZôX›YHò[ŸN¬àûH¬à‹]ÿ]ôU[YTŸ[X›[€ä	€õ‹ôX⁄	Àù[	Y]‹íY
+N¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	Y]‹ï[YTôZôX›YHùYN¬àBà^X›
+	Y]‹ï[YTôZôX›Y	âà‹][YTŸ[X›[€ä
+HOOHù[	—Z[àY]‹à€€õùH\»[YH0Èô\õãâ N¬à‹]ÿ]ôU[YTŸ[X›[€ä	€õ‹ôX⁄	Àù[	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à^X›
+‹][YTŸ[X›[€ä
+HOOH	€õ‹ôX⁄	À	—YH[YKP]\›ÿZ›\ôHöX⁄Ÿ\‹ZX⁄\ùâ N¬à	›[U[YTôZôX›YHò[ŸN¬àûH¬à‹]ÿ]ôU[YTŸ[X›[€ä	⁄€\âÀù[	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	›[U[YTôZôX›YHùYN¬àBà^X›
+	›[U[YTôZôX›Y	âà‹][YTŸ[X›[€ä
+HOOH	€õ‹ôX⁄	Àà	—Z[ôHô\ò[]H[YKP]\›ÿZ€€õùHZ[ôH0·ô\ù[ô»0Ôô\úÿ⁄ôZXô[ãâ N¬à‹]ÿ]ôU[YTŸ][ô‹ 	€õ‹ôX⁄	À…ÿXÿŸ[ù	»Oà	»ÃLåÕMâ◊K‹][YTŸ][ô‹‘ô]ö\⁄[€ä◊JK	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à	›[TŸ][ô‹‘ôZôX›YHò[ŸN¬àûH¬à‹]ÿ]ôU[YTŸ][ô‹ 	⁄€\âÀ…Ÿõ€ù	»Oà	‹Ÿ\öYâ◊K‹][YTŸ][ô‹‘ô]ö\⁄[€ä◊JK	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	›[TŸ][ô‹‘ôZôX›YHùYN¬àBà^X›
+	›[TŸ][ô‹‘ôZôX›Y	—Z[ôHô\ò[]H[YKR€€ôöY›\ò][€à€€õùHŸ\‹ZX⁄\ùŸ\ô[ãâ N¬à	€€\]Xö[]HH‹][YP€€\]Xö[]J¬à…ÿ€€ù[ù⁄Y	»Oà	›\›	À	›]I»Oà	’[ôÔYŸ\àõÿ⁄…À	ÿõŸWŸõ‹õX]	»Oà	‹›ùX›\ôY	Àà	ÿõŸW⁄ú€€â»Oàú€€óŸ[ò€ŸJéééòõÿ⁄»[òôZÿ[õùﬂWóòéééòõÿ⁄»[òôZÿ[õùﬂWòãî””ó’ì’◊””ó—Tîì‘äWKà…ÿ€€ù[ù⁄Y	»Oà	›ò[Y	À	›]I»Oà	—ÔY…À	ÿõŸWŸõ‹õX]	»Oà	‹›ùX›\ôY	Àà	ÿõŸW⁄ú€€â»Oàú€€óŸ[ò€ŸJ	Œééòõÿ⁄»ò\H»ôúòYŸHéàëúòYŸHãò[ù€‹ùéàê[ù€‹ùüIÀî””ó’ì’◊””ó—Tîì‘äWKàJN¬à^X›
+€›[ù
+	€€\]Xö[]JHOOHH	âà	€€\]Xö[]VÃV…ÿ€€ù[ù⁄Y	◊HOOH	›\›	¬à	âà	€€\]Xö[]VÃV…ÿ€›[ù	◊HOOHK	—YH[YKR€€\]Xö[]0È‹∞Ôù[ô»ô]Ÿ\ù]ù[ö›[€úÿõ0Ìò⁄ŸHò[ÿ⁄â N¬à	öY[ö^\ôHHô]» 	‹‹[]NéõY[[‹ûNâ N¬à	öY[ö^\ôKOúŸ]]öXù]JŒéêUó—TîìS—KŒéëTîìS—W—V—TS”äN¬à	öY[ö^\ôKOô^X 	–‘ëPUHPìH€€ù[ùŸöY[ŸYö[ö][€ú»
+⁄]W⁄YVõ€W⁄Ÿ^HVöY[⁄Ÿ^HVXô[V€€\][ô\‹◊‹€XﬁHVŸ[ú⁄]]ôHSïQ—TàQêUS
+N¬à‘ëPUHPìH€€ù[ùŸöY[›ò[Y\»
+⁄]W⁄YVô\ú⁄[€ó⁄YVöY[⁄Ÿ^HVò[YW‹›]\»V
+N¬àSî—TïSï»€€ù[ùŸöY[ŸYö[ö][€ú»
+⁄]W⁄Yõ€W⁄Ÿ^KöY[⁄Ÿ^KXô[€€\][ô\‹◊‹€XﬁJBàêSQT»
+úù[ù[YK]\›ãúYŸHãö\õ»ãï][ö[ãúô\]Z\ôYäKà
+úù[ù[YK]\›ãúYŸHãõõ›Hãìõ›^àãõ‹[€ò[äN¬àSî—TïSï»€€ù[ùŸöY[›ò[Y\»êSQT»
+úù[ù[YK]\›ãùåHãö\õ»ãõZ\‹⁄[ô»äI N¬à	öY[\‹›Y\»H‹][YP€€\]Xö[]J÷…ÿ€€ù[ù⁄Y	»Oà	›\›	À	›]I»Oà	’\›	À	ÿõŸWŸõ‹õX]	»Oà	‹Z[âÀà	ÿõŸW⁄ú€€â»Oà	»àâÀ	›ô\ú⁄[€ó⁄Y	»Oà	›åIÀ	‹õ€W⁄Ÿ^I»Oà	‹YŸI◊WK	öY[ö^\ôK	‹ù[ù[YK]\›	 N¬à^X›
+€›[ù
+	öY[\‹›Y\ HOOHH	âà	öY[\‹›Y\÷ÃV…€Z\‹⁄[ô◊ŸöY[…◊HOOH…’][ö[	◊Kà	—ôZ[ôHôYZ›[€ô[HõX⁄ô[\à›\ô[àöX⁄€‹úôZ›Ÿ[Y[]â N¬à‹]ÿ]ôU[YTŸ[X›[€ä	⁄€\âÀ	€õ‹ôX⁄	À	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à^X›
+‹][YTŸ[X›[€î›]J
+V…‹ô]ö[›\◊›[YW⁄Y	◊HOOH	€õ‹ôX⁄	¬à	âà‹][YTŸ][ô‹ 
+V…€õ‹ôX⁄	◊V…ÿXÿŸ[ù	◊HOOH	»ÃLåÕMâÀà	‘õ€òX⁄»Ÿ\àŸ\‹ZX⁄\ùH[YKR€€ôöY›\ò][€àôZâ N¬à	[ùò[Y[YTŸ][ô‹‘ôZôX›YHò[ŸN¬àûH¬à‹]ÿ]ôU[YTŸ][ô‹ 	⁄€\âÀ…ÿXÿŸ[ù	»Oà	‹ôY»I◊K‹][YTŸ][ô‹‘ô]ö\⁄[€ä‹][YTŸ][ô‹ 
+JK	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	[ùò[Y[YTŸ][ô‹‘ôZôX›YHùYN¬àBà^X›
+	[ùò[Y[YTŸ][ô‹‘ôZôX›Y	’[ôÔYŸH‘‘ÀUŸ\ùH›\ô[àZﬁô\Y\ùâ N¬à‹]ÿ]ôU[YTŸ[X›[€äù[	⁄€\âÀ	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à^X›
+‹][YTŸ[X›[€ä
+HOOHù[	—YHö\⁄\öYŸH\ú›[[ô»€€õùHöX⁄⁄YY\ö\ôŸ\›[Ÿ\ô[ãâ N¬à‹]ÿ]ôU[YTŸ[X›[€ä	€õ‹ôX⁄	Àù[	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à^X›
+
+[ù
+H	€\ÀOú]Y\ûJî—SP’”’Sï
+
+äHîì”H€\◊ÿ]Y]Ÿ]ô[ù»“TëHX›[€àH	›[YKò⁄[ôŸY	»äKOôô]⁄€€[[ä
+HOOHà	’[YKp·ô\ù[ôŸ[à›\ô[àöX⁄[H]Y]Tõ›⁄€€ô\›ŸZ[[ãâ N¬à	]\àH€Y]J	÷K[KYöNú◊âÀ[YJ
+H
+»Õå
+N¬à‹][YTô\]Y\›⁄[ôŸJ	⁄€\âÀ	€õ‹ôX⁄	À	]\ã	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à	[õôYH‹][YTŸ[X›[€î›]J
+N¬à^X›
+	[õôY…›[YW⁄Y	◊HOOH	€õ‹ôX⁄	»	âà	[õôY…‹[ô[ô◊ÿ⁄[ôŸI◊V…›\ôŸ]	◊HOOH	⁄€\âÀà	—Z[àùZÔôùYŸ\à[YKUŸX⁄Ÿ[›\ôHõ‹ûôZ]Y»Z›]öY\ùŸ\àöX⁄Ÿ\‹ZX⁄\ùâ N¬à	[ô[ô‘ô]ö\⁄[€àH\⁄
+	‹⁄LçMâÀú€€óŸ[ò€ŸJ	[õôY…‹[ô[ô◊ÿ⁄[ôŸI◊Kî””ó’ì’◊””ó—Tîì‘äJN¬à	õÿ⁄ŸYHò[ŸN¬àûH¬à‹]ÿ]ôU[YTŸ[X›[€ä	⁄€\âÀ	€õ‹ôX⁄	À	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	õÿ⁄ŸYHùYN¬àBà^X›
+	õÿ⁄ŸY	—Z[àŸôô[ô\àŸ\[ù\àŸX⁄Ÿ[€€õùH0Ôô\úÿ⁄öYXô[àŸ\ô[ãâ N¬à‹][YQX⁄YP⁄[ôŸJ	ÿÿ[òŸ[	À	[ô[ô‘ô]ö\⁄[€ã	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à^X›
+‹][YTŸ[X›[€ä
+HOOH	€õ‹ôX⁄	»	âà‹][YTŸ[X›[€î›]J
+V…‹[ô[ô◊ÿ⁄[ôŸI◊HOOHù[à	—\àŸ\[ùHŸX⁄Ÿ[€€õùHöX⁄ù\∞Ô⁄ŸŸ^õŸŸ[àŸ\ô[ãâ N¬à‹][YTô\]Y\›⁄[ôŸJ	⁄€\âÀ	€õ‹ôX⁄	À	]\ã	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à	ÿ⁄Y[Yö[HH‹][YTŸ[X›[€î]
+
+N¬à	ÿ⁄Y[Y]HHú€€óŸX€ŸJö[WŸŸ]ÿ€€ù[ù 	ÿ⁄Y[Yö[JKùYKMãî””ó’ì’◊””ó—Tîì‘äN¬à	ÿ⁄Y[Y]V…‹[ô[ô◊ÿ⁄[ôŸI◊V…‹ÿ⁄Y[Yÿ]	◊HH€Y]J	÷K[KYöNú◊âÀ[YJ
+HHL
+N¬àö[W‹]ÿ€€ù[ù 	ÿ⁄Y[Yö[Kú€€óŸ[ò€ŸJ	ÿ⁄Y[Y]Kî””ó’ì’◊””ó—Tîì‘äJN¬à^X›
+‹][YTŸ[X›[€ä
+HOOH	⁄€\â»	âà‹][YTŸ[X›[€î›]J
+V…‹ô]ö[›\◊›[YW⁄Y	◊HOOH	€õ‹ôX⁄	Àà	—Z[à∞ÈYŸ\à[YKUŸX⁄Ÿ[\›öX⁄⁄\ö‹ÿ[Kâ N¬à‹]ÿ]ôU[YTŸ[X›[€ä	€õ‹ôX⁄	À	⁄€\âÀ	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à	Y⁄[êÿ][Ÿ»H‹]Y⁄[êÿ][Ÿ 
+N¬à^X›
+€›[ù
+	Y⁄[êÿ][Ÿ÷…Ÿ[ùöY\…◊JHOOH»	âà	Y⁄[êÿ][Ÿ÷…‹õÿõ[\…◊HOOH◊H	âà‹]Y⁄[î›]J
+HOOH◊Kà	—\àŸ\∞ÔùHY⁄[ãRÿ][Ÿ»Ÿ\à\à]\Ÿÿ[ô‹ﬁù\›[ô\›[ôÔYÀâ N¬à	\SX[öYô\›H\úò^Wÿ€€[[ä	Y⁄[êÿ][Ÿ÷…Ÿ[ùöY\…◊K	€X[öYô\›	À	⁄Y	 V…ÿôZ\‹Y[X\KZ[ôõ…◊N¬à[úŸ]
+	\SX[öYô\›…‹Ÿ][ô‹…◊V…‹XõXÀò\KZ[ôõ…◊V…›]I◊JN¬à^X›
+XúöY€\◊Y⁄[ú◊[ú‹X›X[öYô\›
+	\SX[öYô\›
+V…€X[öYô\›	◊HOOHù[à	—Z[ôHTKR[ôõ‹õX][€à⁄ôH][›\ôHZﬁô\Y\ùâ N¬à	\SX[öYô\›…‹Ÿ][ô‹…◊V…‹XõXÀò\KZ[ôõ…◊V…›]I◊HH›ó‹ô\X]
+	ﬁ	ÀLåJN¬à^X›
+XúöY€\◊Y⁄[ú◊[ú‹X›X[öYô\›
+	\SX[öYô\›
+V…€X[öYô\›	◊HOOHù[à	—Z[àùH[ôŸ\à][\àTKR[ôõ‹õX][€à›\ôHZﬁô\Y\ùâ N¬à	Y⁄[îô]ö\⁄[€àH‹]Y⁄[îô]ö\⁄[€ä‹]Y⁄[î›]J
+JN¬à	Y]‹îY⁄[îôZôX›YHò[ŸN¬àûH¬à‹]⁄[ôŸTY⁄[î›]J	ÿôZ\‹Y[Z[ùŸZ\…À	⁄[ú›[	À	Y⁄[îô]ö\⁄[€ã	Y]‹íY
+N¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	Y]‹îY⁄[îôZôX›YHùYN¬àBà^X›
+	Y]‹îY⁄[îôZôX›Y	âà‹]Y⁄[î›]J
+HOOH◊K	—Z[àY]‹à€€õùHZ[àY⁄[à[ú›[Y\ô[ãâ N¬à‹]⁄[ôŸTY⁄[î›]J	ÿôZ\‹Y[Z[ùŸZ\…À	⁄[ú›[	À	Y⁄[îô]ö\⁄[€ã	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à	›[TY⁄[îôZôX›YHò[ŸN¬àûH¬à‹]⁄[ôŸTY⁄[î›]J	ÿôZ\‹Y[Z[ùŸZ\…À	Ÿ[òXõIÀ	Y⁄[îô]ö\⁄[€ã	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	›[TY⁄[îôZôX›YHùYN¬àBà^X›
+	›[TY⁄[îôZôX›Y	âà‹]X›]ôTY⁄[ú 
+HOOH◊K	—Z[ôHô\ò[]HY⁄[ãP]\›ÿZ›\ôHZﬁô\Y\ùâ N¬à‹]⁄[ôŸTY⁄[î›]J	ÿôZ\‹Y[Z[ùŸZ\…À	Ÿ[òXõIÀ‹]Y⁄[îô]ö\⁄[€ä‹]Y⁄[î›]J
+JK	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à	X›]ôTY⁄[ú»H‹]X›]ôTY⁄[ú 
+N¬à^X›
+€›[ù
+	X›]ôTY⁄[ú HOOHBà	âà›óÿ€€ùZ[ú ‹]Y⁄[î€›
+	X›]ôTY⁄[úÀ	‹XõXÀõXZ[ãòôYõ‹ôI K	–ôZ\‹Y[[ùŸZ\… Bà	âà›óÿ€€ùZ[ú ‹]Y⁄[î€›
+	X›]ôTY⁄[úÀ	‹XõXÀôõ€›\ãõõ›I K	—ùpÁÿô\ôZX⁄R[ùŸZ\… Kà	—\»Z›]öY\ùHY⁄[à⁄\ôöX⁄[à[àõ‹ôŸ\ŸZ[ô[à€›»]\ŸŸYŸXô[ãâ N¬à	[úÿYôTY⁄[àH÷…ÿÿ\Xö[]Y\…»Oà…‹XõXÀõõ›XŸI◊Kà	‹Ÿ][ô‹…»Oà…‹XõXÀõõ›XŸI»Oà…›^	»Oà	œÿ‹ö\ò[\ù
+JO‹ÿ‹ö\â◊WWWN¬à^X›
+›óÿ€€ùZ[ú ‹]Y⁄[î€›
+	[úÿYôTY⁄[ã	‹XõXÀõXZ[ãòôYõ‹ôI K	…õ‹ÿ‹ö\	ô›… Bà	âà\›óÿ€€ùZ[ú ‹]Y⁄[î€›
+	[úÿYôTY⁄[ã	‹XõXÀõXZ[ãòôYõ‹ôI K	œÿ‹ö\â Kà	‘Y⁄[ãU^HŸ\ô[àöX⁄⁄X⁄\à]\ŸŸYŸXô[ãâ N¬à‹]⁄[ôŸTY⁄[î›]J	ÿôZ\‹Y[Z[ùŸZ\…À	Ÿ\ÿXõIÀ‹]Y⁄[îô]ö\⁄[€ä‹]Y⁄[î›]J
+JK	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à^X›
+‹]X›]ôTY⁄[ú 
+HOOH◊K	—Z[àXZ›]öY\ù\»Y⁄[àõYXàZ›]ãâ N¬à	⁄X⁄“YH‹]‹ôX]QòYù
+	—úôZYÿXô\∞Ôù[ô…À	ŸúôZYÿXô\ùYYù[ô…À	…Ààà»»ôZ\óóóóòóà»»€ŸWóòã	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊K	‹YŸIÀ◊K…\›YYXRYJN¬à	€€ù[ùOúô\\ôJ	’TUH€€ù[ù›ô\ú⁄[€ú»—UõŸWŸõ‹õX]HÀY]Y]W⁄ú€€àH»“TëH€€ù[ù⁄YH… BàOô^X›]J…‹›ùX›\ôY	À	ﬁ»õYÿXﬁHéû»ù[õX\Yéàúô\Ÿ\ùôHü_IÀ	⁄X⁄“YJN¬à	ôZôX›YHò[ŸN¬àûH¬à‹]Xõ\⁄òYù
+	⁄X⁄“Y	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊KJN¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€à	^Ÿ\[€äH¬à	ôZôX›YH›óÿ€€ùZ[ú 	^Ÿ\[€ãOôŸ]Y\‹ÿYŸJ
+K	—úôZYÿXôX⁄X⁄… Bà	âà›óÿ€€ùZ[ú 	^Ÿ\[€ãOôŸ]Y\‹ÿYŸJ
+K	Ôô\ú‹ö[ô›	 N¬àBà^X›
+	ôZôX›Y	âà‹]Xõ\⁄YYŸ\ 	ŸúôZYÿXô\ùYYù[ô… HOOH◊Kà	—Z[ôHôZ\öYùH0Áô\úÿ⁄öYù[ôõ€ŸH›\ôHô\∞Ìôôô[ùX⁄â N¬à^X›
+‹]ô\Z\ëõ]XY[ô—òYù
+	⁄X⁄“YK	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JHOOHãà	—\àXôŸ[ZùH[ù›\ôà€€õùHöX⁄€‹úöY⁄Y\ùŸ\ô[ãâ N¬à	€‹úôX›Y]Y\ûHH	€€ù[ùOúô\\ôJ	‘—SP’õŸW⁄ú€€ãY]Y]W⁄ú€€àîì”H€€ù[ù›ô\ú⁄[€ú»“TëH€€ù[ù⁄YH»Sëô\ú⁄[€ó€õ»Hâ N¬à	€‹úôX›Y]Y\ûKOô^X›]J…⁄X⁄“YJN¬à	€‹úôX›YH	€‹úôX›Y]Y\ûKOôô]⁄
+ŒéëëU“–T‘”– N¬à^X›
+\◊ÿ\úò^J	€‹úôX›Y
+H	âàú€€óŸX€ŸJ	€‹úôX›Y…ÿõŸW⁄ú€€â◊KùYKçî””ó’ì’◊””ó—Tîì‘äBàOOHà»ôZ\óóóóòóà»»€ŸWóòÇà	âà	€‹úôX›Y…€Y]Y]W⁄ú€€â◊HOOH	ﬁ»õYÿXﬁHéû»ù[õX\Yéàúô\Ÿ\ùôHü_IÀà	—YH0Áô\úÿ⁄öYù[ö€‹úôZ›\àô\∞Èô\ùH€ŸHŸ\àY]Y][ãâ N¬à	€‹úôX›YYYXHH	€€ù[ùOúô\\ôJ	‘—SP’”’Sï
+
+äHîì”H€€ù[ù€YYXW›\ÿYŸ\»H	¬àà	“ì“Sà€€ù[ù›ô\ú⁄[€ú»à”àãú⁄]W⁄YHKú⁄]W⁄YSëãùô\ú⁄[€ó⁄YHKùô\ú⁄[€ó⁄Y	¬àà	’“TëHãò€€ù[ù⁄YH»Sëãùô\ú⁄[€ó€õ»HàSëKõYYXW⁄YH… N¬à	€‹úôX›YYYXKOô^X›]J…⁄X⁄“Y	\›YYXRYJN¬à^X›
+
+[ù
+H	€‹úôX›YYYXKOôô]⁄€€[[ä
+HOOHKà	—YH0Áô\úÿ⁄öYù[ö€‹úôZ›\àô\ùÿ\ôàZ[ôHYYY[ûù[‹ôù[ôÀâ N¬à	ôZôX›YHò[ŸN¬àûH¬à‹]ô\Z\ëõ]XY[ô—òYù
+	⁄X⁄“YK	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	ôZôX›YHùYN¬àBà^X›
+	ôZôX›Y	—Z[ôHô\ò[]Hò\‹›[ô»€€õùH€‹úöY⁄Y\ùŸ\ô[ãâ N¬à	Z^YYH‹]‹ôX]QòYù
+	—Ÿ[Z\ÿ⁄HXô[ô[âÀ	ŸŸ[Z\ÿ⁄KYXô[ô[âÀ	…Àà»»\ú›\◊óà»ùŸZ]\»ã	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à	€€ù[ùOúô\\ôJ	’TUH€€ù[ù›ô\ú⁄[€ú»—UõŸWŸõ‹õX]H»“TëH€€ù[ù⁄YH… BàOô^X›]J…‹›ùX›\ôY	À	Z^YYJN¬à	ôZôX›YHò[ŸN¬àûH¬à‹]ô\Z\ëõ]XY[ô—òYù
+	Z^YYK	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€äH¬à	ôZôX›YHùYN¬àBà^X›
+	ôZôX›Y	’ô\úÿ⁄YY[ôH0Áô\úÿ⁄öYù[ôXô[ô[à›\ô[à]]€X]\ÿ⁄ô\∞Èô\ùâ N¬à‹]Xõ\⁄òYù
+	⁄X⁄“Y	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊KäN¬à^X›
+€›[ù
+‹]Xõ\⁄YYŸ\ 	ŸúôZYÿXô\ùYYù[ô… JHOOHKà	—Z[ôHÿ\õù[ô»õÿ⁄⁄Y\ùHYHô\∞Ìôôô[ùX⁄[ô»Z[ô\à€‹úöY⁄Y\ù[àò\‹›[ôÀâ N¬à	õÿ⁄’^H	Œééòõÿ⁄»ò\H»ôúòYŸHéàëúòYŸHÿ‹ö\àãò[ù€‹ùéàê[ù€‹ùüI»àóóàÇàà	Œééòõÿ⁄»‹[ö[ôÀZ›\ú»»ù[Y^õ€ôHéàë]\õ‹K–ô\õ[àãùŸYZ»éû»õ[€àéñ÷»ååãåLéåóW__I¬ààóóààà	Œééòõÿ⁄»\ú€€à»õò[YHéàì]\›\àãõXô[úŸ][àéàåNL8†$ÃNNãù^éàêö[Ÿ‹òYöYHãú]Y[Héàñ‘]Y[WJYYXNåäHüI¬ààóóààà	Œééòõÿ⁄»€›\òŸK[õ›H»òô[Y»éàñ—ù[ô›[WJŒãÀŸ^[\Kù\› Hãö[ùŸZ\»éàí[ùŸZ\»üI¬ààóóààà	Œééòõÿ⁄»€€[[ö»»öYéàõöX⁄]ô\ôùYYÿò\àüI¬ààóóààà	Œééòõÿ⁄»ò\H»ôúòYŸHéàù[ùõ€›0ÈôY»üI¬ààóóòààà	Œééòõÿ⁄»ò\H»ôúòYŸHéàê€ŸHãò[ù€‹ùéàê€ŸHüI»àóòé¬à	õÿ⁄”›]]H‹]ô[ô\êõŸJú€€óŸ[ò€ŸJ	õÿ⁄’^î””ó’ì’◊””ó—Tîì‘äK	‹›ùX›\ôY	 N¬à^X›
+›óÿ€€ùZ[ú 	õÿ⁄”›]]	œ›[[X\ûOëúòYŸH	õ‹ÿ‹ö\	ô›œ‹›[[X\ûOâ Bà	âà›óÿ€€ùZ[ú 	õÿ⁄”›]]	Âôôõù[ô‹ﬁôZ][â H	âà›óÿ€€ùZ[ú 	õÿ⁄”›]]	Ãå	 Bà	âà›óÿ€€ùZ[ú 	õÿ⁄”›]]	œèì]\›\è⁄èâ H	âà›óÿ€€ùZ[ú 	õÿ⁄”›]]	÷‘]Y[WJYYXNåäI Bà	âà›óÿ€€ùZ[ú 	õÿ⁄”›]]	œHôYèHöŒãÀŸ^[\Kù\›»èëù[ô›[OÿOâ Bà	âà›óÿ€€ùZ[ú 	õÿ⁄”›]]	—Y\Ÿ\àù[ö›[€úÿõÿ⁄»\›õÿ⁄öX⁄ô\ô∞Ôÿò\ãâ Bà	âà›óÿ€€ùZ[ú 	õÿ⁄”›]]	œôOè€ŸOéééòõÿ⁄»ò\I Bà	âà\›óÿ€€ùZ[ú 	õÿ⁄”›]]	œÿ‹ö\â Kà	—ù[ö›[€úÿõ0Ìò⁄ŸHŸ\ô[àöX⁄⁄X⁄\à[ô€€ù^Xö0Èô⁄Y»Ÿ\ô[ô\ùâ N¬à	ò[Yõÿ⁄»H	Œééòõÿ⁄»\ú€€à»õò[YHéàì]\›\àãõXô[úŸ][àéàåNL8†$ÃNNãù^éàêö[Ÿ‹òYöYHãú]Y[Héàî]Y[HüIŒ¬à	\ú€€îô\‹ùH‹]ô[X\ŸU^ô\‹ù
+	’][	À	…Àú€€óŸ[ò€ŸJ	ò[Yõÿ⁄Àî””ó’ì’◊””ó—Tîì‘äK	‹›ùX›\ôY	 N¬à^X›
+€›[ù
+\úò^WŸö[\ä	\ú€€îô\‹ùOôö[ô[ô‹Àà›]X»õä	ö[ô[ô Nàõ€€Oà	ö[ô[ôÀOúŸ]ô\ö]HOOHXúöY€\◊XÿŸ\‹⁄Xö[]WŸ]ô\ö]Néô\úõ‹äJHOOHà	—Z[à\ú€€ô[òõÿ⁄»\ûô]Y›Z[ôHôZ\öYùH0Áô\úÿ⁄öYù[öY\ò\ò⁄YKâ N¬à	[ùò[Yõÿ⁄‹»Héééòõÿ⁄»[òôZÿ[õùﬂWóàV–ö[JŒãÀŸ^[\Kù\›⁄[XYŸKúô Hé¬à	[ùò[Yô\‹ùH‹]ô[X\ŸU^ô\‹ù
+	’][	À	…Àú€€óŸ[ò€ŸJ	[ùò[Yõÿ⁄‹Àî””ó’ì’◊””ó—Tîì‘äK	‹›ùX›\ôY	 N¬à^X›
+€›[ù
+\úò^WŸö[\ä	[ùò[Yô\‹ùOôö[ô[ô‹Àà›]X»õä	ö[ô[ô Nàõ€€Oà	ö[ô[ôÀOúŸ]ô\ö]HOOHXúöY€\◊XÿŸ\‹⁄Xö[]WŸ]ô\ö]Néô\úõ‹äJHOOHãà	’[ôÔYŸH›ùZ›\öY\ùHö[HŸ\àù[ö›[€úÿõ0Ìò⁄ŸH›\ô[àöX⁄[»ôZ\à\öÿ[õùâ N¬à	€ŸTô\‹ùH‹]ô[X\ŸU^ô\‹ù
+	’][	À	…Àú€€óŸ[ò€ŸJòààà	[ùò[Yõÿ⁄‹»àóòãî””ó’ì’◊””ó—Tîì‘äK	‹›ùX›\ôY	 N¬à^X›
+€›[ù
+\úò^WŸö[\ä	€ŸTô\‹ùOôö[ô[ô‹Àà›]X»õä	ö[ô[ô Nàõ€€Oà	ö[ô[ôÀOúŸ]ô\ö]HOOHXúöY€\◊XÿŸ\‹⁄Xö[]WŸ]ô\ö]Néô\úõ‹äJHOOHà	–ôZ\‹Y[H[à€ŸXõ0Ìò⁄Ÿ[à›\ô[à[»Z›]ôHù[ö›[€úÀHŸ\àö[õ0Ìò⁄ŸHŸ\∞Ôùâ N¬à	Z[îô\‹ùH‹]ô[X\ŸU^ô\‹ù
+	’][	À	…Àú€€óŸ[ò€ŸJ	[ùò[Yõÿ⁄‹Àî””ó’ì’◊””ó—Tîì‘äK	‹Z[â N¬à^X›
+€›[ù
+\úò^WŸö[\ä	Z[îô\‹ùOôö[ô[ô‹Àà›]X»õä	ö[ô[ô Nàõ€€Oà	ö[ô[ôÀOúŸ]ô\ö]HOOHXúöY€\◊XÿŸ\‹⁄Xö[]WŸ]ô\ö]Néô\úõ‹äJHOOHà	“€\ù^›\ôH∞Èÿ⁄X⁄[»›ùZ›\öY\ù\àõÿ⁄»Ÿ\∞Ôùâ N¬à	[ùò[YYH‹]‹ôX]QòYù
+	—ôZ\öYù\àõÿ⁄…À	ŸôZ\öYù\ãXõÿ⁄…À	…À	[ùò[Yõÿ⁄‹Àà	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊KõŸQõ‹õX]à	‹›ùX›\ôY	 N¬à	[ùò[YôZôX›YHò[ŸN¬àûH¬à‹]Xõ\⁄òYù
+	[ùò[YY	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊KJN¬àHÿ]⁄
+[ùò[Y\ô›[Y[ù^Ÿ\[€à	^Ÿ\[€äH¬à	[ùò[YôZôX›YH›óÿ€€ùZ[ú 	^Ÿ\[€ãOôŸ]Y\‹ÿYŸJ
+K	—ù[ö›[€úÿõÿ⁄… N¬àBà^X›
+	[ùò[YôZôX›Y	âà‹]Xõ\⁄YYŸ\ 	ŸôZ\öYù\ãXõÿ⁄… HOOH◊Kà	—Z[àöX⁄[ù\ú›0Ôù\àõÿ⁄»›\ôHõ›àúôZYÿXôYôZ\àô\∞Ìôôô[ùX⁄â N¬à‹]\]QòYù
+	[ùò[YYK	“€‹úöY⁄Y\ù\àõÿ⁄…À	ŸôZ\öYù\ãXõÿ⁄…À	…À	ò[Yõÿ⁄À	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬à‹]Xõ\⁄òYù
+	[ùò[YY	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊KäN¬à^X›
+€›[ù
+‹]Xõ\⁄YYŸ\ 	ŸôZ\öYù\ãXõÿ⁄… JHOOHKà	—Z[à€‹úöY⁄Y\ù\àõÿ⁄»€€õùHöX⁄ô\∞Ìôôô[ùX⁄Ÿ\ô[ãâ N¬à^X›
+›óÿ€€ùZ[ú XúöY€\◊YŸPõÿ⁄‹◊ô[ô\ä	‹\ú€€âÀ¬à	€ò[YI»Oà	”]\›\âÀ	€Xô[úŸ][â»Oà	ÃNL8†$ÃNN	À	›^	»Oà	–ö[Ÿ‹òYöYIÀ	‹]Y[I»Oà	‘]Y[IÀàJK	œœì]\›\è⁄œâ K	—\àö\⁄\öYŸH\ú€€ô[òõÿ⁄ÀTô[ô\ô\à›\ôHô\∞Èô\ùâ N¬à	õ‹õX]€€ù[ùH‹]‹ôX]QòYù
+	—õ‹õX]ŸX⁄Ÿ[	À	Ÿõ‹õX]ŸX⁄Ÿ[	À	…À	ò[Yõÿ⁄À	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊KàõŸQõ‹õX]à	‹›ùX›\ôY	 N¬à^X›
+‹]\]QòYù
+	õ‹õX]€€ù[ùK	—õ‹õX]ŸX⁄Ÿ[	À	Ÿõ‹õX]ŸX⁄Ÿ[	À	…À	ò[Yõÿ⁄Àà	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊KõŸQõ‹õX]à	‹Z[â HOOHã	—\»^õ‹õX]€€õùHöX⁄^^ö]ŸpÈô\ùŸ\ô[ãâ N¬à	õ‹õX]»H	€€ù[ùOúô\\ôJ	‘—SP’õŸWŸõ‹õX]õŸW⁄ú€€àîì”H€€ù[ù›ô\ú⁄[€ú»“TëH€€ù[ù⁄YH»‘ëTàñHô\ú⁄[€ó€õ… N¬à	õ‹õX]ÀOô^X›]J…õ‹õX]€€ù[ùJN¬à	õ‹õX]ô\ú⁄[€ú»H	õ‹õX]ÀOôô]⁄[
+ŒéëëU“–T‘”– N¬à^X›
+€›[ù
+	õ‹õX]ô\ú⁄[€ú HOOHà	âà	õ‹õX]ô\ú⁄[€ú÷ÃV…ÿõŸWŸõ‹õX]	◊HOOH	‹›ùX›\ôY	¬à	âà	õ‹õX]ô\ú⁄[€ú÷ÃWV…ÿõŸWŸõ‹õX]	◊HOOH	‹Z[â»	âà	õ‹õX]ô\ú⁄[€ú÷ÃV…ÿõŸW⁄ú€€â◊HOOH	õ‹õX]ô\ú⁄[€ú÷ÃWV…ÿõŸW⁄ú€€â◊Kà	—\àõ‹õX]ŸX⁄Ÿ[][à^Ÿ\àYH\ú‹∞Ôô€X⁄Hò\‹›[ô»ô\∞Èô\ùâ N¬àô\]Z\ôW€€òŸH	õ⁄ôX›õ€›àTëP’‘ñW‘—TTêU‘àà	ÿ€‹ôI»àTëP’‘ñW‘—TTêU‘àà	ÿ\	¬ààTëP’‘ñW‘—TTêU‘àà	‹‹]X€€ù[ù]\]Kú	Œ¬à	X⁄ÿYŸQ[ùûHH›]X»õä›ö[ô»	€Y Nà\úò^HOà¬à	‹€Y…»Oà	€YÀ	›]I»Oà	’ò[úÿZ›[€âÀ	Ÿ^Ÿ\ú	»Oà	…À	ÿõŸI»Oà	’^	Àà	›\I»Oà	‹YŸIÀ	ÿõŸWŸõ‹õX]	»Oà	‹Z[âÀàN¬à	X⁄ÿYŸHHú€€óŸ[ò€ŸJ…Ÿõ‹õX]	»Oà	⁄XúöYX€\ÀX€€ù[ù]\]K]åIÀ	Ÿ[ùöY\…»Oà¬à	X⁄ÿYŸQ[ùûJ	›XI K	X⁄ÿYŸQ[ùûJ	›YòZ[	 KàWKî””ó’ì’◊””ó—Tîì‘äN¬à	⁄]Xî€›\òŸHH…‹ô\‹⁄]‹ûI»Oà	Ÿ^[\Kÿ€€ù[ù	À	ÿ€€[Z]	»Oà›ó‹ô\X]
+	ÿIÀ
+Kà	‹]	»Oà	ÿ€€ù[ùöú€€âÀ	‹⁄LçMâ»Oà\⁄
+	‹⁄LçMâÀ	X⁄ÿYŸJWN¬à	ô]öY]ôYHXúöY€\◊€€ù[ù\]W[
+	⁄]Xî€›\òŸKà›]X»õä›ö[ô»	\õ[ù	[Z]
+Nà›ö[ô»Oà	X⁄ÿYŸJN¬à^X›
+	ô]öY]ôYOOH	X⁄ÿYŸK	—\»úôZYŸYŸXô[ôH⁄]XãTZŸ]€€õùHöX⁄Ÿ\∞ÔùŸ\ô[ãâ N¬à	YŸ\›ôZôX›YHò[ŸN¬àûH¬àXúöY€\◊€€ù[ù\]W[
+	⁄]Xî€›\òŸKà›]X»õä›ö[ô»	\õ[ù	[Z]
+Nà›ö[ô»Oà	ﬁﬂI N¬àHÿ]⁄
+XúöY€\◊€€ù[ù\]W€€ù[ù\]Q^Ÿ\[€äH¬à	YŸ\›ôZôX›YHùYN¬àBà^X›
+	YŸ\›ôZôX›Y	—Z[à⁄]XãTZŸ]Z]ò[ÿ⁄\à∞Ôú›[[YH›\ôHZﬁô\Y\ùâ N¬à	€€ù[ùOô^X ê‘ëPUHíQ——Tà\›ÿ€€ù[ù›\]WŸòZ[\ôHëQì‘ëHSî—Tï”à€€ù[ù›ô\ú⁄[€ú»Çààï“SàëUÀú€Y»H	›YòZ[	»ëQ“Sà—SP’êRT—JPì‘ï	Ÿö^\ôHòZ[\ôI N»SëäN¬à	òZ[YHò[ŸN¬àûH¬à‹]\P€€ù[ù\]J	X⁄ÿYŸK	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬àHÿ]⁄
+—^Ÿ\[€äH¬à	òZ[YHùYN¬àHö[ò[H¬à	€€ù[ùOô^X 	—ì‘íQ——Tà\›ÿ€€ù[ù›\]WŸòZ[\ôI N¬àBà^X›
+	òZ[Y	âà
+[ù
+H	€€ù[ùOú]Y\ûJàî—SP’”’Sï
+
+äHîì”H€€ù[ù›ô\ú⁄[€ú»“TëH€Y»Sà
+	›XIÀ	›YòZ[	 HÇà
+KOôô]⁄€€[[ä
+HOOH	—Z[àôZ\öYù\»[ö[‹ZŸ]›\ôHZ[ŸZ\ŸH0Ôô\õõ€[Y[ãâ N¬à	ô\‹ùX⁄ÿYŸHHú€€óŸ[ò€ŸJ…Ÿõ‹õX]	»Oà	⁄XúöYX€\ÀX€€ù[ù]\]K]åIÀà	Ÿ[ùöY\…»Oà…X⁄ÿYŸQ[ùûJ	ÿ]Y]Xô\öX⁄X]\Ÿò[	 WWKî””ó’ì’◊””ó—Tîì‘äN¬à	€\ÀOô^X ê‘ëPUHíQ——Tà\›ÿ€€ù[ù›\]Wÿ]Y]ŸòZ[\ôHëQì‘ëHSî—Tï”à€\◊ÿ]Y]Ÿ]ô[ù»Çààï“SàëUÀòX›[€àH	ÿ€€ù[ù›\]Kò\YY	»ëQ“Sà—SP’êRT—JPì‘ï	Ÿö^\ôHòZ[\ôI N»SëäN¬àûH¬à	⁄]›]ô\‹ùH‹]\P€€ù[ù\]J	ô\‹ùX⁄ÿYŸK	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊JN¬àHö[ò[H¬à	€\ÀOô^X 	—ì‘íQ——Tà\›ÿ€€ù[ù›\]Wÿ]Y]ŸòZ[\ôI N¬àBà^X›
+I⁄]›]ô\‹ù…‹ô\‹ù‹ÿ]ôY	◊H	âà	⁄]›]ô\‹ù…ÿ‹ôX]Y	◊HOOH…ÿ]Y]Xô\öX⁄X]\Ÿò[	◊Bà	âà
+[ù
+H	€€ù[ùOú]Y\ûJàî—SP’”’Sï
+
+äHîì”H€€ù[ù›ô\ú⁄[€ú»“TëH€Y»H	ÿ]Y]Xô\öX⁄X]\Ÿò[	»SëYôXﬁX€HH	ŸòYù	»Çà
+KOôô]⁄€€[[ä
+HOOHKà	—Z[à]Y]ôZ\àòX⁄\ôõ€‹ôZX⁄\à0Áô\õòZYH›\ôHöX⁄Z[ô]]Y»Ÿ[Y[]â N¬à‹]ôX€‹ô]Y]
+	€\À	⁄]V…‹⁄]W⁄Y	◊K	\Ÿ\ñ…›\Ÿ\ó⁄Y	◊K	ÿ€€ù[ù›\]Kò\YY	À	ÿ€€ù[ù›\]IÀà›ó‹ô\X]
+	ÿ…Àç
+K…ÿ‹ôX]Y	»OàK	‹⁄⁄\Y	»OàóK€Y]J	÷K[KYöNú◊â JN¬à	€ô\‹ùH‹]\›€€ù[ù\]Tô\‹ù
+
+N¬à^X›
+\◊ÿ\úò^J	€ô\‹ù
+H	âà	€ô\‹ù…ÿ‹ôX]Yÿ€›[ù	◊HOOHH	âà	€ô\‹ù…‹⁄⁄\Yÿ€›[ù	◊HOOHÇà	âà	€ô\‹ù…ÿ‹ôX]Y	◊HOOHù[à	—Z[à0È\ô\à0Áô\õòZYXô\öX⁄⁄ôHYô\‹€\›H€€õùHöX⁄Ÿ[\Ÿ[àŸ\ô[ãâ N¬àô\]Z\ôW€€òŸH	õ⁄ôX›õ€›àTëP’‘ñW‘—TTêU‘àà	ÿ€‹ôI»àTëP’‘ñW‘—TTêU‘àà	ÿ\	¬ààTëP’‘ñW‘—TTêU‘àà	›ô\öYöXÿ][€ãú	Œ¬à	⁄]P€€ôöY»H¬à	⁄Y	»Oà	Ÿ^[\IÀ	ÿò\ŸW›\õ	»Oà	⁄ŒãÀŸ^[\Kù\›…À	ÿÿ[õ€öXÿ[⁄‹›	»Oà	Ÿ^[\Kù\›	Àà	Ÿ^X›Y›]I»Oà	‘›\ù	À	Ÿ]Z[‹YŸ\…»Oà÷…‹]	»Oà	Ÿ]Z[	À	Ÿ^X›Y›]I»Oà	—]Z[	◊WKàN¬à	ô\]Y\›»H◊N¬à	ö[ô[ô‹»HXúöY€\◊ô\öYöXÿ][€óô\öYûT⁄]U⁄]ô\]Y\›\äà	⁄]P€€ôöYÀà	⁄]P€€ôöY÷…ÿò\ŸW›\õ	◊Kà›]X»ù[ò›[€à
+›ö[ô»	\õ
+H\ŸH
+	âô\]Y\› Nà\úò^H¬à	ô\]Y\›÷◊HH	\õ¬à	]Z[H›óŸ[ô◊›⁄]
+	\õ	ÀŸ]Z[	 N¬à	]HH	]Z[»	—]Z[	»à	‘›\ù	Œ¬àô]\õà…‹›]\…»Oàå	€ÿÿ][€â»Oàù[	ÿõŸI»Oà	œ[èXYè]Oâ»à	]Bàà	œ›]Oè[ö»ô[Hòÿ[õ€öXÿ[àôYèHöŒãÀŸ^[\Kù\›»èè⁄XYèõŸOâ¬àà
+	]Z[»	—]Z[[ö[	»à	‘›\ù[ö[	 Hà	œÿõŸOè⁄[â◊N¬àBà
+N¬à^X›
+€›[ù
+	ô\]Y\› HOOHÇà	âàXúöY€\◊ô\öYöXÿ][€óô\öYöXÿ][€î›[[X\ûJ	ö[ô[ô‹ V…›ô\ôX›	◊HOOH	—TîëRP“êTâÀà	—YHŸXú⁄]KT∞Ôù[ô»ô]Ÿ\ù]ÔYŸH›\ùH[ô]Z[ŸZ][àò[ÿ⁄â N¬à^X›
+	€€ù[ùOú]Y\ûJ	‘êQ”PHõ‹ôZY€ó⁄Ÿ^Wÿ⁄X⁄… KOôô]⁄
+
+HOOHò[ŸKà	—\àù[ù[YKTÿ⁄ôZXúòY][ôÔYŸHúô[Yÿ⁄0Ô‹Ÿ[\ûô]Y›â N¬üBÇôù[ò›[€àXõ\⁄]\›ù[ù[YQòYù
+›ö[ô»	€€ù[ùY›ö[ô»	\Ÿ\íY
+Nàõ⁄Yû¬à	]Y\ûHH‹]€€ù[ù]Xò\ŸJ
+KOúô\\ôJà	‘—SP’PV
+ô\ú⁄[€ó€õ Hîì”H€€ù[ù›ô\ú⁄[€ú»“TëH⁄]W⁄YHú⁄]HSë€€ù[ù⁄YHöY	¬à
+N¬à	]Y\ûKOô^X›]J…‹⁄]I»Oà‹]⁄]P€€ôöY 
+V…‹⁄]W⁄Y	◊K	⁄Y	»Oà	€€ù[ùYJN¬à	ô\ú⁄[€àH	]Y\ûKOôô]⁄€€[[ä
+N¬à	]Y\ûKOò€‹ŸP›\ú€‹ä
+N¬à^X›
+	ô\ú⁄[€àOOHò[ŸH	âà	ô\ú⁄[€àOOHù[	’\›[ù›\ôàôZâ N¬à‹]Xõ\⁄òYù
+	€€ù[ùY	\Ÿ\íY
+[ù
+H	ô\ú⁄[€äN¬üBÇôù[ò›[€àù[ê€€[X[ô
+\úò^H	€€[X[ô
+Nàõ⁄Yû¬à	õÿŸ\‹»Hõÿ◊€‹[ä	€€[X[ôÃOà…‹\IÀ	‹â◊KHOà…‹\IÀ	›…◊KàOà…‹\IÀ	›…◊WK	\\ N¬àYà
+Z\◊‹ô\€›\òŸJ	õÿŸ\‹ JH¬àõ›»ô]»ù[ù[YQ^Ÿ\[€ä	—Z[àù[ù[YKU\›õﬁô\‹»€€õùHöX⁄Ÿ\›\ù]Ÿ\ô[ãâ N¬àBàò€‹ŸJ	\\÷ÃJN¬à	››]H›ôX[WŸŸ]ÿ€€ù[ù 	\\÷ÃWJN¬à	›\úàH›ôX[WŸŸ]ÿ€€ù[ù 	\\÷ÃóJN¬àò€‹ŸJ	\\÷ÃWJN¬àò€‹ŸJ	\\÷ÃóJN¬à	€ŸHHõÿ◊ÿ€‹ŸJ	õÿŸ\‹ N¬àYà
+	€ŸHOOH
+H¬àõ›»ô]»ù[ù[YQ^Ÿ\[€ä	—Z[àù[ù[YKU\›õﬁô\‹»\›ôZŸ\ÿ⁄YŸ[éà	»à	››]à	›\úäN¬àBüBÇôù[ò›[€à^X›
+õ€€	€€ô][€ã›ö[ô»	Y\‹ÿYŸJNàõ⁄Yû¬àYà
+I€€ô][€äH¬àõ›»ô]»ù[ù[YQ^Ÿ\[€ä	Y\‹ÿYŸJN¬àBüBÇôù[ò›[€àô[[›ôU\›\ôX›‹ûJ›ö[ô»	]
+Nàõ⁄Yû¬à	ôX[]HôX[]
+	]
+N¬à	[\‹ò\ûTôYö^Hùö[Jﬁ\◊ŸŸ]›[\Ÿ\ä
+KTëP’‘ñW‘—TTêU‘äBààTëP’‘ñW‘—TTêU‘àà	⁄XúöYX€\À\‹]\ù[ù[YKIŒ¬àYà
+	ôX[]OOHò[ŸH›ö\‹ 	ôX[]	[\‹ò\ûTôYö^
+HOOH
+H¬àô]\õé¬àBà	]\ò]‹àHô]»ôX›\ú⁄]ôR]\ò]‹í]\ò]‹äàô]»ôX›\ú⁄]ôQ\ôX›‹ûR]\ò]‹ä	ôX[]ö[\ﬁ\›[R]\ò]‹ééî““T—’ KàôX›\ú⁄]ôR]\ò]‹í]\ò]‹ééê“S—íTî’à
+N¬àõ‹ôXX⁄
+	]\ò]‹à\»	[ùûJH¬àYà
+	[ùûKOö\—\ä
+H	âàI[ùûKOö\”[ö 
+JH¬àõY\ä	[ùûKOôŸ]]ò[YJ
+JN¬àH[ŸH¬à[õ[ö 	[ùûKOôŸ]]ò[YJ
+JN¬àBàBàõY\ä	ôX[]
+N¬üB
