@@ -47,3 +47,41 @@ prüft die exakte ursprüngliche JSON-Serialisierung gegen den im akzeptierten
 Versandversuch gespeicherten Freigabehash und protokolliert die einmalige
 Ergänzung. Die Funktion versendet nichts. Historische Message-IDs werden niemals
 erfunden. Der private Ausgang ist zu sichern, nicht zu veröffentlichen.
+
+## Mehrere E-Mail-Konten (optional)
+
+In **E-Mail → Einstellungen → Weiteres Postfach hinzufügen** ein leeres Konto
+mit eindeutiger Bezeichnung anlegen. Es übernimmt keine Zugänge oder Daten
+des Hauptkontos. IMAP, SMTP, Absender, Testempfänger, Signatur und
+Zustellbestätigung anschließend für dieses Konto getrennt konfigurieren.
+Ab dem zweiten Konto erscheint der Konto-Umschalter in Eingang, Schreiben,
+Ausgang und Einstellungen. Der Absender bleibt in der Vorschau sichtbar.
+Der Wechsel öffnet eine neue Kontoansicht, nicht einen gemischten Posteingang.
+
+* Das Hauptkonto behält alle bisherigen Dateien, Datenbank-Schemata,
+  Passwörter, UID-Stände, Signatur und Versandfreigaben unverändert.
+* Zusätzliche Konten liegen unter `private/state/mail-accounts/<ID>/`;
+  ihre Kennung ist zufällig und an die Website gebunden. Separate
+  verschlüsselte Zugangsdaten liegen im bestehenden externen geschützten
+  Geheimnisspeicher, niemals im Git- oder Website-Inhalt.
+* Kontowahl ist in Links und Formularen explizit gebunden, nicht als
+  gemeinsam veränderlicher Session-Schalter gespeichert. Ein alter Tab
+  kann nicht versehentlich das neu ausgewählte Konto verändern. Entwürfe,
+  automatische Signatur, lokale Ordner, IMAP-UIDs und Versandnachweise
+  werden je Konto unabhängig behandelt.
+* Jede externe Mail benötigt weiterhin den bestätigten Zustelltest des
+  jeweiligen Kontos und eine explizite Versandvorschau. Rechteanfragen
+  verbleiben im Hauptkonto, damit vorhandene einmalige Versandnachweise
+  und Dublettensperren erhalten bleiben. Die vorhandene additive
+  Mail-Wiederherstellung gilt ebenfalls ausschließlich dem Hauptkonto.
+* Es gibt absichtlich keinen kombinierten Posteingang und keine automatische
+  Übernahme von Zugangsdaten. Die vollständige private Instanzsicherung
+  enthält die getrennten Kontodaten; externe Geheimnisse bleiben separat.
+  Bei einer Prüfung der wiederhergestellten Instanz werden auch die
+  zusätzlichen Maildatenbanken auf Integrität und Website-Zuordnung geprüft.
+* Vor Core-Update oder Rollback eine verifizierte private Instanzsicherung
+  erstellen; den externen Geheimnisspeicher nicht verschieben. Ein
+  Rollback auf eine ältere Core-Version lässt die zusätzlichen Verzeichnisse
+  unangetastet, zeigt jedoch nur das ursprüngliche Hauptkonto. Zusätzliche
+  Konten werden auf diesem Core nicht automatisch zusammengeführt oder
+  gelöscht; nach erneuter Aktualisierung sind sie wieder zugänglich.
