@@ -74,8 +74,9 @@ function cmsOauthAuthorize(array $config, string $method): never
         }
         // Keep only one live consent request per browser session, not an unbounded queue.
         $nonce = bin2hex(random_bytes(32));
+        $availableMail=in_array(CMS_MCP_MAIL_SCOPE,$request['scopes'],true)?cmsMcpMailAccountIdentities($site['site_id']):[];
         $_SESSION['mcp_oauth_pending'] = ['nonce' => $nonce, 'request' => $request,
-            'admin' => $admin['user_id'], 'expires' => time() + 600];
+            'admin' => $admin['user_id'], 'expires' => time() + 600,'mail_available'=>$availableMail];
         cmsOauthConsentPage($site, 'MCP-Verbindung freigeben');
         echo '<p>Externe Anwendung: <strong>' . h($request['client_name']) . '</strong></p>'
             . '<p>Rücksprungadresse: <code>' . h($request['redirect_uri']) . '</code></p>'
@@ -84,9 +85,16 @@ function cmsOauthAuthorize(array $config, string $method): never
             . '"><input type="hidden" name="nonce" value="' . h($nonce) . '"><fieldset><legend>Erlaubte Rechte</legend>';
         foreach ($request['scopes'] as $scope) {
             echo '<label><input type="checkbox" name="scopes[]" value="' . h($scope) . '"'
-                . ($scope !== 'content:publish' ? ' checked' : '') . '> ' . h($scope) . '</label>';
+                . (!in_array($scope,['content:publish',CMS_MCP_MAIL_SCOPE],true) ? ' checked' : '') . '> ' . h($scope) . '</label>';
         }
-        echo '</fieldset><button name="decision" value="allow">Verbindung ausdrücklich erlauben</button> '
+        echo '</fieldset>';
+        if(in_array(CMS_MCP_MAIL_SCOPE,$request['scopes'],true)){
+            echo '<fieldset><legend>E-Mail-Lesen gesondert freigeben</legend><p>Nur wenn oben mail:read ausdrücklich ausgewählt wird: Mailtexte und Anlagenmetadaten können an den externen Client übertragen werden. Keine Downloads oder Versand. Wähle ausschließlich benötigte Postfächer; keine Auswahl ist voreingestellt.</p>';
+            foreach($availableMail as $id=>$item)echo '<label><input type="checkbox" name="mail_accounts[]" value="'.h($id).'"> '.h($item['label']).'</label>';
+            if($availableMail===[])echo '<p>Kein eingerichtetes Postfach verfügbar.</p>';
+            echo '<label><input type="checkbox" name="mail_confirm" value="1"> Ich erlaube ausdrücklich das Lesen lokaler E-Mails in den gewählten Postfächern durch diese externe Verbindung.</label></fieldset>';
+        }
+        echo '<button name="decision" value="allow">Verbindung ausdrücklich erlauben</button> '
             . '<button name="decision" value="deny">Ablehnen</button></form>';
         splitHtmlEnd('', true, true);
         exit;
@@ -112,13 +120,20 @@ function cmsOauthAuthorize(array $config, string $method): never
         'redirect_uri' => $request['redirect_uri'], 'response_type' => 'code',
         'code_challenge' => $request['challenge'], 'code_challenge_method' => 'S256',
         'resource' => $request['resource'], 'state' => $request['state'], 'scope' => implode(' ', $request['scopes'])]);
-    $selected = null;
+    $selected = null;$mailSelected=[];$mailIdentities=[];
     if (($_POST['decision'] ?? '') === 'allow') {
         $selected = $_POST['scopes'] ?? null;
         if (!is_array($selected)) {
             throw new CmsMcpOAuthError('invalid_scope');
         }
         cmsMcpOAuthValidateSelection($config, $validated, $selected);
+        $mailSelected=$_POST['mail_accounts']??[];
+        if(!is_array($mailSelected))throw new CmsMcpOAuthError('invalid_scope');
+        if(in_array(CMS_MCP_MAIL_SCOPE,$selected,true)){
+            if(($_POST['mail_confirm']??null)!=='1')throw new CmsMcpOAuthError('invalid_scope');
+            try{$mailIdentities=cmsMcpMailValidateAccounts($site['site_id'],$mailSelected);}catch(InvalidArgumentException){throw new CmsMcpOAuthError('invalid_scope');}
+            foreach($mailIdentities as $id=>$identity)if(!hash_equals($pending['mail_available'][$id]['identity']??'', $identity))throw new CmsMcpOAuthError('invalid_scope');
+        }elseif($mailSelected!==[]||isset($_POST['mail_confirm']))throw new CmsMcpOAuthError('invalid_scope');
     } elseif (($_POST['decision'] ?? '') !== 'deny') {
         throw new CmsMcpOAuthError('invalid_request');
     }
@@ -128,7 +143,7 @@ function cmsOauthAuthorize(array $config, string $method): never
     $continuation = bin2hex(random_bytes(32));
     $_SESSION['mcp_oauth_return'] = ['nonce' => $continuation, 'admin' => $admin['user_id'],
         'base' => $config['redirect'], 'issuer' => $config['issuer'], 'request' => $validated,
-        'selected' => $selected, 'expires' => time() + 120];
+        'selected' => $selected, 'expires' => time() + 120,'mail_selected'=>$mailSelected,'mail_identities'=>$mailIdentities];
     cmsOauthConsentPage($site, $selected !== null ? 'Verbindung freigegeben' : 'Verbindung abgelehnt');
     echo '<a href="mcp-oauth.php?action=complete&amp;nonce=' . h($continuation) . '">Zurück zur Anwendung</a>';
     splitHtmlEnd('', true, true);
@@ -152,7 +167,7 @@ function cmsOauthComplete(array $config, string $method): never
     if ($return['selected'] === null) {
         $response['error'] = 'access_denied';
     } else {
-        $response['code'] = cmsMcpOAuthConsent($config, $request, $return['selected'], $admin['user_id']);
+        $response['code'] = cmsMcpOAuthConsent($config, $request, $return['selected'], $admin['user_id'],$return['mail_selected']??[],$return['mail_identities']??[]);
     }
     header('Location: ' . $config['redirect'] . '?' . http_build_query($response, '', '&', PHP_QUERY_RFC3986), true, 303);
     exit;

@@ -146,6 +146,13 @@ with tempfile.TemporaryDirectory(prefix="cms-oauth-") as work:
         require(uninitialized[0] == 503, f"uninitialized store advertised: {uninitialized[:2]}")
         require(setup_post("init") in (302, 303), "private store initialization failed")
         require(setup_http(metadata_path)[0] == 200, "private setup metadata unavailable")
+        require('mail:read' not in json.loads(setup_http(metadata_path)[1])['scopes_supported'], 'Mail scope enabled by default')
+        require(setup_post('mail_enable',csrf='wrong')==403,'Mail policy bypassed CSRF')
+        require(setup_post('mail_enable',confirm='0')==400,'Mail policy bypassed confirmation')
+        require(setup_post('mail_enable')==303,'Explicit local mail scope offer failed')
+        require('mail:read' in json.loads(setup_http(metadata_path)[1])['scopes_supported'],'Mail scope not offered')
+        require(setup_post('mail_disable')==303,'Global mail policy restriction failed')
+        require('mail:read' not in json.loads(setup_http(metadata_path)[1])['scopes_supported'],'Mail scope still offered after disable')
         require(setup_http(metadata_path, extra={"Host": "evil.example"})[0] == 403, "private setup host mismatch")
         with closing(sqlite3.connect(local_db)) as db, db:
             require(db.execute("SELECT COUNT(*) FROM oauth_grants").fetchone()[0] == 0,
@@ -155,6 +162,30 @@ with tempfile.TemporaryDirectory(prefix="cms-oauth-") as work:
                 "existing config can be overwritten in UI")
         require(setup_http(ui, {"action": "prepare", "nonce": "0"*64, "csrf": "b"*64, "confirm": "1"},
                 session="oauth-fixture-admin")[0] == 400, "existing config accepts forged setup")
+        # Global mail policy reduction preserves old editorial grants and cannot revive mail consent on re-enable.
+        require(setup_post('mail_enable')==303,'Local mail policy second offer')
+        local_fixture=r'''
+require $argv[1];$cfg=cmsMcpOAuthConfig();$root=splitRuntimeRoot();$site=splitSiteConfig()['site_id'];
+splitIncomingSaveConfig($root,$site,'mail.example.test','fixture-policy@example.test',993);
+foreach([['content:read'],['content:read','mail:read'],['mail:read']] as $i=>$scopes){
+ $reg=cmsMcpOAuthRegister($cfg,['client_name'=>'policy-test-'.$i,'redirect_uris'=>[$cfg['redirect']],'scope'=>implode(' ',$scopes)]);
+ $request=['client_id'=>$reg['client_id'],'scopes'=>$scopes,'resource'=>$cfg['resource'],'redirect_uri'=>$cfg['redirect'],'challenge'=>str_repeat('c',43)];
+ $mail=in_array('mail:read',$scopes,true)?['primary']:[];
+ cmsMcpOAuthConsent($cfg,$request,$scopes,$argv[2],$mail,$mail!==[]?cmsMcpMailValidateAccounts($site,$mail):[]);
+}'''
+        php(['-r',local_fixture,str(PROJECT/'core/app/split-mcp-oauth.php'),admin],local_env)
+        def local_grants():
+            with closing(sqlite3.connect(local_db)) as db:
+                return db.execute('SELECT c.name,g.scope_json,g.revoked FROM oauth_grants g JOIN oauth_clients c ON c.client_id=g.client_id ORDER BY c.name').fetchall(),db.execute('SELECT COUNT(*) FROM oauth_mail_accounts').fetchone()[0]
+        before_policy=local_grants()
+        require(before_policy[1]==2 and all(r[2] is None for r in before_policy[0]),'Mail policy fixture consent')
+        require(setup_post('mail_disable')==303,'Disable policy with active mail grants')
+        after_policy=local_grants()
+        require(after_policy[1]==0 and after_policy[0][0]==before_policy[0][0]
+                and json.loads(after_policy[0][1][1])==['content:read'] and after_policy[0][1][2] is None
+                and after_policy[0][2][2] is not None,'Global policy failed to preserve old/editorial grants and revoke mail')
+        require(setup_post('mail_enable')==303 and local_grants()==after_policy,'Reenable revived mail grant or altered editorial grants')
+        require(setup_post('mail_disable')==303 and local_grants()==after_policy,'Repeated disable not idempotent')
         if os.name != "nt":
             require(local_db.stat().st_mode & 0o777 == 0o600, "private DB permissions")
             local_config.chmod(0o644)
@@ -176,7 +207,7 @@ with tempfile.TemporaryDirectory(prefix="cms-oauth-") as work:
 
     env.update(CMS_MCP_OAUTH_ISSUER=issuer, CMS_MCP_OAUTH_DB=str(oauth_db),
                CMS_MCP_OAUTH_REDIRECT_URI=REDIRECT, CMS_MCP_OAUTH_EDITOR=editor,
-               CMS_MCP_OAUTH_TEST_LOOPBACK="1", CMS_MCP_OAUTH_SCOPES="content:read content:draft maintenance:read")
+               CMS_MCP_OAUTH_TEST_LOOPBACK="1", CMS_MCP_OAUTH_SCOPES="content:read content:draft maintenance:read mail:read")
     php([str(bins / "manage-mcp-oauth.php"), "init"], env)
     server = subprocess.Popen([PHP, "-d", f"session.save_path={sessions}", "-S", f"127.0.0.1:{port}",
         "-t", str(PROJECT / "public"), str(PROJECT / "tests" / "mcp-oauth-router.php")],
@@ -266,12 +297,15 @@ with tempfile.TemporaryDirectory(prefix="cms-oauth-") as work:
         status, raw, _ = http(authorize_url(), session="oauth-fixture-editor")
         require(status == 200 and "Admin-Anmeldung erforderlich" in raw, "editor allowed consent")
 
-        def consent(selected, decision="allow", bad_csrf=False):
+        def consent(selected, decision="allow", bad_csrf=False, **mail_fields):
             status, page, _ = http(authorize_url(), session="oauth-fixture-admin")
             require(status == 200, "authorize consent page")
             nonce = re.search(r'name="nonce" value="([a-f0-9]{64})"', page).group(1)
             data = {"csrf": "wrong" if bad_csrf else "b" * 64, "nonce": nonce, "decision": decision,
-                    "scopes[]": selected}
+                    "scopes[]": selected, **mail_fields}
+            if 'mail:read' in fields['scope']:
+                require('name="scopes[]" value="mail:read" checked' not in page and 'name="mail_confirm" value="1" checked' not in page,
+                        'Mail consent was preselected')
             status, page, _ = http("/mcp-oauth.php?action=authorize", body=data, session="oauth-fixture-admin")
             if status != 200:
                 return status, {}
@@ -374,6 +408,106 @@ with tempfile.TemporaryDirectory(prefix="cms-oauth-") as work:
             "action": "revoke", "grant": grant_id}, session="oauth-fixture-admin")
         pair = rotated
         require(status == 303 and rpc(pair["access_token"], "ping")[0] == 401, "admin revocation failed")
+        # Synthetic local mail: two accounts, distinct identity, same UID, private trash, no provider connection.
+        fixture_code=r'''
+require $argv[1];require $argv[2];$root=splitRuntimeRoot();$site=splitSiteConfig()['site_id'];
+$id=splitMailAccountCreate($root,$site,'Second mail account',$argv[3]);
+foreach(['primary',$id] as $idx=>$account){
+ splitMailAccountUse($root,$site,$account);
+ $cfg=splitIncomingSaveConfig($root,$site,'mail.example.test','fixture-'.$idx.'@example.test',993);
+ $db=splitIncomingDatabase($root,true);
+ $q=$db->prepare('INSERT INTO mail_messages(site_id,mailbox_key,validity,uid,imported_at,sender,subject,sent_date,message_id,body,body_status,attachments_json,folder,restore_folder) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+ $attachments=json_encode([['part_id'=>'1.2','filename'=>'fixture.pdf','mime_type'=>'application/pdf','byte_size'=>123,'disposition'=>'attachment','bytes'=>'DO-NOT-EXPOSE-ATTACHMENT']]);
+ $q->execute([$site,splitIncomingMailboxKey($cfg),44,1,'now','local-sender@example.test','Subject account '.$idx,'today','<fixture>','Body account '.$idx,'plain',$attachments,'inbox','inbox']);
+ $q->execute([$site,splitIncomingMailboxKey($cfg),44,2,'now','private@example.test','Private trash','today','<trash>','DO-NOT-EXPOSE-TRASH','plain','[]','trash','inbox']);
+}
+echo $id;'''
+        second=php(['-r',fixture_code,str(runtime),str(PROJECT/'core/app/split-mail-inbox.php'),admin],env)
+        require(re.fullmatch('[a-f0-9]{32}',second) is not None,'Mail fixture account')
+        maildbs=[root/'private/state/mail-inbox.sqlite',root/'private/state/mail-accounts'/second/'mail-inbox.sqlite']
+        before=[hashlib.sha256(path.read_bytes()).hexdigest() for path in maildbs]
+        # An established editorial scope remains unable to list or call mail despite the enabled maximum.
+        _, old_answer=consent(['content:read']);_, old_pair=exchange(client,**dict(token_request,code=old_answer['code'][0]))
+        old_access=old_pair['access_token'];status,result,_=rpc(old_access,'tools/list')
+        require(status==200 and not any(t['name'].startswith('mail_') for t in result['result']['tools']),'Existing editorial grant got mail tools')
+        require('error' in rpc(old_access,'tools/call',{'name':'mail_accounts','arguments':{}})[1],'Editorial token read mail')
+        require(http('/mcp-oauth.php?action=register',json_body={k:v for k,v in dcr.items() if k!='scope'})[0]==201,'Default DCR failed')
+        _,raw,_=http('/mcp-oauth.php?action=register',json_body={k:v for k,v in dcr.items() if k!='scope'})
+        require('mail:read' not in json.loads(raw)['scope'],'Default registration acquired mail:read')
+        status,raw,_=http('/mcp-oauth.php?action=register',json_body=dict(dcr,client_name='Mail scoped connector',scope='content:read mail:read'))
+        require(status==201,'Explicit mail client registration')
+        require(http('/mcp-oauth.php?action=register',json_body=dict(dcr,scope='mail:*'))[0]==400,'Wildcard mail scope accepted')
+        mail_client=json.loads(raw)['client_id'];fields.update(client_id=mail_client,scope='content:read mail:read')
+        require(consent(['mail:read'])[0]==400,'Mail consent without account')
+        require(consent(['mail:read'],**{'mail_accounts[]':['primary']})[0]==400,'Mail consent without separate confirmation')
+        require(consent(['mail:read'],**{'mail_accounts[]':['0'*32],'mail_confirm':'1'})[0]==400,'Foreign account consent')
+        status,ans=consent(['content:read','mail:read'],**{'mail_accounts[]':['primary'],'mail_confirm':'1'})
+        require(status==303,'Explicit mail consent failed')
+        status,mail_pair=exchange(mail_client,**dict(token_request,code=ans['code'][0]))
+        require(status==200,'Mail token grant failed');access=mail_pair['access_token']
+        # Optional cross-version regression against an independently built previous Core. Only synthetic OAuth DB and tokens are used.
+        old_core=os.environ.get('CMS_MCP_PREVIOUS_CORE')
+        if old_core:
+            previous=pathlib.Path(old_core)/'core/app/split-mcp-oauth.php'
+            old_env=dict(env,CMS_MCP_OAUTH_SCOPES='content:read content:draft maintenance:read',TEST_OLD_ACCESS=old_access,TEST_NEW_ACCESS=access)
+            answer=php(['-r',r'''
+require $argv[1];$u=parse_url(getenv('CMS_MCP_OAUTH_ISSUER'));$_SERVER['HTTP_HOST']=$u['host'].':'.$u['port'];
+$old=cmsMcpOAuthAuthenticate('Bearer '.getenv('TEST_OLD_ACCESS'));
+if($old===null||$old['scopes']!==['content:read'])exit(2);
+try{$new=cmsMcpOAuthAuthenticate('Bearer '.getenv('TEST_NEW_ACCESS'));if($new!==null)exit(3);}catch(Throwable){}
+echo 'closed';''',str(previous)],old_env)
+            require(answer=='closed','Previous Core did not fail closed for newly scoped mail grant')
+            print('Actual previous Core: unchanged editorial grant works, new mail grant fails closed.')
+        status,result,_=rpc(access,'tools/list');names={t['name'] for t in result['result']['tools']}
+        require(status==200 and {'mail_accounts','mail_status','mail_list','mail_get'}<=names and not any('send' in x for x in names if x.startswith('mail_')),'Mail scope tool inventory')
+        def mailcall(name,args):
+            _,result,_=rpc(access,'tools/call',{'name':name,'arguments':args})
+            if 'error' in result:return None
+            if result['result']['isError']:return None
+            return json.loads(result['result']['content'][0]['text'])
+        require(mailcall('mail_accounts',{})['accounts']==[{'account_id':'primary','label':'Hauptkonto'}],'Unapproved account in list')
+        require(mailcall('mail_status',{'account_id':'primary'})['local_counts']=={'inbox':1,'archive':0},'Local read counts')
+        require(mailcall('mail_list',{'account_id':'primary'})['messages'][0]['subject']=='Subject account 0','Local primary list')
+        args={'account_id':'primary','validity':44,'uid':1};result=mailcall('mail_get',args)
+        require(result['message']['body']=='Body account 0' and result['message']['attachments']==[{'filename':'fixture.pdf','mime_type':'application/pdf','transfer_size':123}] and result['untrusted_content'],
+                'Redacted mail content/attachment projection')
+        require(mailcall('mail_get',{**args,'account_id':second}) is None and mailcall('mail_get',{**args,'uid':2}) is None
+            and mailcall('mail_get',{**args,'validity':99}) is None,'Cross-account/trash/UID access')
+        require(mailcall('mail_list',{'account_id':'primary','folder':'trash'}) is None,'Trash list')
+        require([hashlib.sha256(path.read_bytes()).hexdigest() for path in maildbs]==before,'MCP changed inbox database')
+        # Revoking only mail must preserve editorial access, then re-consent selects a different account.
+        with closing(sqlite3.connect(oauth_db)) as db:
+            mail_grant=db.execute('SELECT grant_id FROM oauth_grants WHERE client_id=? AND revoked IS NULL',(mail_client,)).fetchone()[0]
+        status,_,_=http('/admin-mcp-oauth.php',body={'csrf':'b'*64,'nonce':admin_nonce(),'confirm':'1','action':'restrict','grant':mail_grant,'scopes[]':['content:read']},session='oauth-fixture-admin')
+        require(status==303 and mailcall('mail_accounts',{}) is None and rpc(access,'tools/list')[0]==200,'Revoked mail scope persisted')
+        status,ans=consent(['mail:read'],**{'mail_accounts[]':[second],'mail_confirm':'1'})
+        require(status==303,'Reconsent of second account')
+        status,mail_pair=exchange(mail_client,**dict(token_request,code=ans['code'][0]));access=mail_pair['access_token']
+        require(mailcall('mail_get',{**args,'account_id':second})['message']['body']=='Body account 1' and mailcall('mail_get',args) is None,'Second-account grant isolation')
+        account_path=root/'private/state/mail-accounts'/second
+        held=root/'private/state/mail-accounts'/('held-'+second)
+        account_path.rename(held)
+        try:
+            require(mailcall('mail_get',{**args,'account_id':second}) is None,'Deleted account still authorized')
+        finally:held.rename(account_path)
+        # Reuse of the same account identifier with different provider identity cannot inherit consent.
+        php(['-r','require $argv[1];require $argv[2];$r=splitRuntimeRoot();$s=splitSiteConfig()["site_id"];splitMailAccountUse($r,$s,$argv[3]);splitIncomingSaveConfig($r,$s,"changed.example.test","other@example.test",993);',str(runtime),str(PROJECT/'core/app/split-mail-inbox.php'),second],env)
+        require(mailcall('mail_get',{**args,'account_id':second}) is None,'Grant reused after account provider identity changed')
+        # Restore fixture's original identity, capture an authenticated request, revoke during it,
+        # then exercise the checked response boundary with the stale in-memory authorization.
+        php(['-r','require $argv[1];require $argv[2];$r=splitRuntimeRoot();$s=splitSiteConfig()["site_id"];splitMailAccountUse($r,$s,$argv[3]);splitIncomingSaveConfig($r,$s,"mail.example.test","fixture-1@example.test",993);',str(runtime),str(PROJECT/'core/app/split-mail-inbox.php'),second],env)
+        stale_env=dict(env,TEST_STALE_ACCESS=access)
+        checked=php(['-r',r'''
+require $argv[1];$u=parse_url(getenv('CMS_MCP_OAUTH_ISSUER'));$_SERVER['HTTP_HOST']=$u['host'].':'.$u['port'];
+$grant=cmsMcpOAuthAuthenticate('Bearer '.getenv('TEST_STALE_ACCESS'));if($grant===null)exit(2);
+$db=cmsMcpOAuthDatabase(cmsMcpOAuthConfig());$db->prepare('UPDATE oauth_grants SET revoked=? WHERE grant_id=?')->execute([time(),$grant['oauth_grant_id']]);
+try{cmsMcpMailCheckedResult($grant,['secret'=>'not returned'],$argv[2]);exit(3);}catch(InvalidArgumentException){echo 'revoked';}
+''',str(PROJECT/'core/app/split-mcp-oauth.php'),second],stale_env)
+        require(checked=='revoked' and rpc(access,'tools/list')[0]==401,'Stale request returned result after revocation')
+        with closing(sqlite3.connect(cms)) as db:
+            audit=json.dumps(db.execute("SELECT action,details_json FROM cms_audit_events WHERE action LIKE 'mcp.%'").fetchall())
+        require(not any(x in audit for x in ['Body account','DO-NOT-EXPOSE','fixture-1@example.test',second,access]),'MCP audit leaked mail, account ID, or token')
+        print('Separate MCP mail consent: old/static grants denied; explicit account and confirm, no wildcard/trash/raw/secret/download/send, deletion/reuse denied, mid-request revocation, redacted audit, inbox bytes unchanged.')
         with closing(sqlite3.connect(cms)) as db, db:
             require(db.execute("SELECT COUNT(*) FROM cms_audit_events WHERE action='mcp.oauth_consent_requested'").fetchone()[0] >= 3,
                     "OAuth consent audit missing")

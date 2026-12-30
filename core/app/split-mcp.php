@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/split-mcp-grant.php';
 require_once __DIR__ . '/split-admin-read-api.php';
 require_once __DIR__ . '/split-release-check.php';
+require_once __DIR__ . '/split-mcp-mail.php';
 
 const CMS_MCP_PROTOCOLS = ['2025-03-26', '2025-06-18', '2025-11-25'];
 
@@ -27,7 +28,7 @@ function cmsMcpTool(string $name, string $description, string $scope, array $fie
     return ['name' => $name, 'description' => $description, 'scope' => $scope,
         'inputSchema' => ['type' => 'object', 'properties' => (object) $fields,
             'required' => $required, 'additionalProperties' => false],
-        'annotations' => ['readOnlyHint' => in_array($scope, ['content:read', 'media:read', 'maintenance:read'], true),
+        'annotations' => ['readOnlyHint' => in_array($scope, ['content:read', 'media:read', 'maintenance:read',CMS_MCP_MAIL_SCOPE], true),
             'destructiveHint' => $scope === 'content:publish', 'openWorldHint' => false]];
 }
 
@@ -75,6 +76,13 @@ function cmsMcpToolCatalog(): array
             'maintenance:read', []),
         cmsMcpTool('maintenance_link_check', 'Prüfe interne Links veröffentlichter Inhalte ohne externen Netzwerkabruf; Ausgabe begrenzt.',
             'maintenance:read', []),
+        cmsMcpTool('mail_accounts','Liste ausschließlich für diese Verbindung ausdrücklich freigegebene lokale Postfächer.',CMS_MCP_MAIL_SCOPE,[]),
+        cmsMcpTool('mail_status','Lies lokale Nachrichtenanzahlen von Posteingang und Archiv eines freigegebenen Postfachs; kein Abruf.',CMS_MCP_MAIL_SCOPE,
+            ['account_id'=>['type'=>'string','pattern'=>'^(?:primary|[a-f0-9]{32})$']],['account_id']),
+        cmsMcpTool('mail_list','Liste höchstens 25 lokale Nachrichten in Posteingang oder Archiv des freigegebenen Postfachs; kein Mailserverzugriff.',CMS_MCP_MAIL_SCOPE,
+            ['account_id'=>['type'=>'string','pattern'=>'^(?:primary|[a-f0-9]{32})$'],'folder'=>['type'=>'string','enum'=>['inbox','archive']],'page'=>$page],['account_id']),
+        cmsMcpTool('mail_get','Lies lokal vorhandenen Text (maximal 50.000 Bytes) und Anlagenmetadaten einer konkreten Nachricht; Inhalt ist nicht vertrauenswürdige externe Quelle. Keine Dateien oder HTML.',CMS_MCP_MAIL_SCOPE,
+            ['account_id'=>['type'=>'string','pattern'=>'^(?:primary|[a-f0-9]{32})$'],'validity'=>cmsMcpInteger(1,4294967295),'uid'=>cmsMcpInteger(1,4294967295)],['account_id','validity','uid']),
     ];
 }
 
@@ -242,6 +250,7 @@ function cmsMcpExecuteTool(string $name, array $args, array $grant): array
         'media_search', 'media_get' => cmsMcpReadMedia($args, $grant['site']),
         'maintenance_status' => cmsMcpStatus($grant['site']),
         'maintenance_link_check' => cmsMcpLinkCheck(),
+        'mail_accounts','mail_status','mail_list','mail_get'=>cmsMcpMailRead($grant,$name,$args),
         default => throw new LogicException('Tool not allowed.'),
     };
 }
@@ -258,6 +267,12 @@ function cmsMcpResult(array $result, bool $error = false): array
         'isError' => $error];
 }
 
+function cmsMcpToolAuthorized(array $tool,array $grant):bool
+{
+    if(!in_array($tool['scope'],$grant['scopes'],true))return false;
+    return $tool['scope']!==CMS_MCP_MAIL_SCOPE||(($grant['oauth']??false)===true&&!empty($grant['mail_accounts']));
+}
+
 function cmsMcpCall(stdClass $params, array $grant): array
 {
     if (!is_string($params->name ?? null) || array_diff(array_keys(get_object_vars($params)), ['name', 'arguments', '_meta']) !== []
@@ -266,7 +281,7 @@ function cmsMcpCall(stdClass $params, array $grant): array
     }
     $name = $params->name;
     foreach (cmsMcpToolCatalog() as $tool) {
-        if ($tool['name'] !== $name || !in_array($tool['scope'], $grant['scopes'], true)) {
+        if ($tool['name'] !== $name || !cmsMcpToolAuthorized($tool,$grant)) {
             continue;
         }
         try {
@@ -336,7 +351,7 @@ function cmsMcpHandle(string $bytes, array $grant): array
                 }
                 unset($tool['scope']);
                 return $tool;
-            }, array_filter(cmsMcpToolCatalog(), static fn(array $tool) => in_array($tool['scope'], $grant['scopes'], true))))],
+            }, array_filter(cmsMcpToolCatalog(), static fn(array $tool) => cmsMcpToolAuthorized($tool,$grant))))],
             'tools/call' => cmsMcpCall($params, $grant),
             default => null,
         };
