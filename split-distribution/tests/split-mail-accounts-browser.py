@@ -76,7 +76,9 @@ def main():
        for i,a in enumerate(bounds):
         for b in bounds[i+1:]:
          assert not (min(a['right'],b['right'])-max(a['x'],b['x'])>1 and min(a['bottom'],b['bottom'])-max(a['y'],b['y'])>1),(w,route,a,b)
-       assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth + 2'),(w,route,'horizontal overflow')
+       if not page.evaluate('document.documentElement.scrollWidth <= window.innerWidth + 2'):
+        offenders=page.evaluate('''() => Array.from(document.querySelectorAll('body *')).map(e=>{const r=e.getBoundingClientRect();return {tag:e.tagName,cls:typeof e.className==='string'?e.className:'',width:r.width,x:r.x,right:r.right,scroll:e.scrollWidth,client:e.clientWidth}}).filter(r=>r.width>0&&r.right>innerWidth+2&&r.x>=0).slice(0,20)''')
+        raise AssertionError((w,route,'horizontal overflow',page.evaluate('document.documentElement.scrollWidth'),offenders))
        if route.endswith('compose.php'):expect(page.locator('.cms-mail-compose-header')).to_contain_text('secondary@example.test')
        assert not errors,errors
       nav.get_by_role('link',name='Hauptkonto',exact=True).click();expect(nav.get_by_role('link',name='Hauptkonto',exact=True)).to_have_attribute('aria-current','page')

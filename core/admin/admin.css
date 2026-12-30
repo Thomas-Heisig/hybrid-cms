@@ -1440,3 +1440,15 @@ html[data-media-dialog="available"] .cms-media-items [data-media-details] { disp
 .cms-admin .cms-mail-accounts a[aria-current="page"]{font-weight:700;text-decoration:underline;text-underline-offset:.2em;border:1px solid currentColor;border-radius:.35rem}
 .cms-mail-account-hint{margin-block:.35rem 1rem;overflow-wrap:anywhere}
 .cms-mail-account-settings{margin-block:1rem}
+/* Native fieldset/select intrinsic widths vary by browser font and OS. Keep mail forms shrinkable at 320 CSS px, without clipping. */
+.cms-admin .cms-mail-settings-grid fieldset,.cms-admin .cms-mail-compose-options{min-width:0;min-inline-size:0;max-width:100%;overflow-wrap:anywhere}
+.cms-admin .cms-mail-settings-grid legend,.cms-admin .cms-mail-compose-options legend{max-width:100%;overflow-wrap:anywhere;white-space:normal}
+@media(max-width:480px){
+  .cms-admin .cms-main:has(.cms-mail-tabs) > section,
+  .cms-admin .cms-main:has(.cms-mail-tabs) form,
+  .cms-admin .cms-main:has(.cms-mail-tabs) label{min-width:0;max-width:100%;overflow-wrap:anywhere}
+  .cms-admin .cms-main:has(.cms-mail-tabs) button{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+  .cms-admin .cms-main:has(.cms-mail-tabs) input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+  .cms-admin .cms-main:has(.cms-mail-tabs) select,
+  .cms-admin .cms-main:has(.cms-mail-tabs) textarea{min-width:0;width:100%;max-width:100%;box-sizing:border-box}
+}
