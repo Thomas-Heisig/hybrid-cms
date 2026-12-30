@@ -4,6 +4,7 @@ require_once __DIR__.'/split-mail.php';
 require_once __DIR__.'/split-mail-inbox.php';
 require_once __DIR__.'/split-mail-signature.php';
 function splitMailComposeReady(array $config): bool {
+    splitMailAccountAssert($config);
     return !empty($config['enabled']) && !empty($config['verified_delivery']) && (splitMailStatus(splitMailDatabase(false),splitMailTestKey($config))['status']??'')==='accepted';
 }
 function splitMailReplyAddress(string $address): string {
@@ -12,6 +13,7 @@ function splitMailReplyAddress(string $address): string {
     try{return splitMailAddress($address);}catch(InvalidArgumentException){return '';}
 }
 function splitMailComposeDraft(array $config,array $input,string $nonce): array {
+    splitMailAccountAssert($config);
     if(!preg_match('/\A[a-f0-9]{32}\z/D',$nonce))throw new InvalidArgumentException('Entwurf ungültig.');
     $reply=$input['in_reply_to']??'';
     if(!is_string($reply)||($reply!==''&&!preg_match('/\A<[a-zA-Z0-9.!#$%&+\/=?^_|~@-]{1,253}>\z/D',$reply)))throw new InvalidArgumentException('Ungültige Nachrichtenreferenz.');
@@ -23,9 +25,10 @@ function splitMailComposeDraft(array $config,array $input,string $nonce): array 
     $signature=$include==='1'?splitMailSignatureText(splitMailSignatureSettings()):'';
     $body=splitMailText($message.($signature===''?'':"\n\n".$signature).($quote===''?'':"\n\n".$quote),20000);
     $draft=['key'=>'message:'.$nonce,'kind'=>'message','id'=>0,'from'=>splitMailAddress($config['from']),'to'=>splitMailAddress($input['to']??null),'subject'=>splitMailText($input['subject']??null,500,true),'body'=>$body,'message_body'=>$message,'quoted_body'=>$quote,'include_signature'=>$include,'signature_text'=>$signature,'format'=>$format,'in_reply_to'=>$reply,'config_key'=>splitMailTestKey($config)];    if (($config['schema']??1)===2) $draft['provider']=splitMailProviderFingerprint($config);
-    $draft['review_hash']=hash('sha256',json_encode($draft,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR));return $draft;
+    $draft=splitMailAccountFields($draft,splitRuntimeRoot());$draft['review_hash']=hash('sha256',json_encode($draft,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR));return $draft;
 }
-function splitMailComposeSend(array $draft,string $reviewHash,string $actorId):string {
+function splitMailComposeSend(array $draft,string $reviewHash,string $actorId,?callable $transport=null):string {
+    splitMailAccountAssert($draft);
     $cms=splitCmsDatabase();$site=splitSiteConfig()['site_id'];splitAssertAdminActor($cms,$site,$actorId);
     $config=splitMailConfig();
     if($config===null||!splitMailComposeReady($config))throw new InvalidArgumentException('Zuerst den Zustelltest bestätigen.');
@@ -39,12 +42,12 @@ function splitMailComposeSend(array $draft,string $reviewHash,string $actorId):s
         $now=gmdate('Y-m-d\TH:i:s\Z');
         $db->prepare("INSERT INTO mail_attempts VALUES (?,?,?,?,'indeterminate',?,NULL)")->execute([$site,$current['key'],$actorId,$reviewHash,$now]);
         splitMailStoreSnapshot($db,$site,$current);
-        splitRecordAudit($cms,$site,$actorId,'mail.send_requested','mail_message',substr($current['key'],8),['kind'=>'message'],$now);$db->exec('COMMIT');
+        splitRecordAudit($cms,$site,$actorId,splitMailAccountSendAction('mail.send_requested'),'mail_message',substr($current['key'],8),splitMailAccountAudit(['kind'=>'message']),$now);$db->exec('COMMIT');
     }catch(Throwable $e){$db->exec('ROLLBACK');throw $e;}
-    try{$accepted=splitMailTransport($current)===true;}catch(Throwable){return 'indeterminate';}
+    try{$accepted=($transport??'splitMailTransport')($current)===true;}catch(Throwable){return 'indeterminate';}
     $status=$accepted?'accepted':'rejected';$now=gmdate('Y-m-d\TH:i:s\Z');
     $db->prepare('UPDATE mail_attempts SET status=?,result_at=? WHERE site_id=? AND send_key=?')->execute([$status,$now,$site,$current['key']]);
-    splitRecordAudit($cms,$site,$actorId,'mail.send_'.$status,'mail_message',substr($current['key'],8),['kind'=>'message'],$now);return $status;
+    splitRecordAudit($cms,$site,$actorId,splitMailAccountSendAction('mail.send_'.$status),'mail_message',substr($current['key'],8),splitMailAccountAudit(['kind'=>'message']),$now);return $status;
 }
 function splitMailStatusLabel(string $status):string {
     return match($status){'accepted'=>'Vom Maildienst angenommen (keine Zustellbestätigung)','rejected'=>'Nicht angenommen',default=>'Versandstatus unklar'};
@@ -63,15 +66,15 @@ function splitRenderMailHistory():void {
         foreach($q->fetchAll() as $item){
             $key=$item['send_key'];$label='Testmail';$link='';
             if(preg_match('/\Arights:([1-9][0-9]*):(thanks|request)\z/D',$key,$m)){
-                $label=($m[2]==='thanks'?'Dankesmail':'Rechteanfrage').' #'.$m[1];$link='<a href="admin-mail.php?rights='.$m[1].'&amp;kind='.$m[2].'">Vorgang öffnen</a>';
+                $label=($m[2]==='thanks'?'Dankesmail':'Rechteanfrage').' #'.$m[1];$link='<a href="'.h(splitMailAccountUrl('admin-mail.php?rights='.$m[1].'&kind='.$m[2])).'">Vorgang öffnen</a>';
             }elseif(str_starts_with($key,'message:'))$label=(string)($item['subject']??'Nachricht');
             echo '<details><summary>'.h($label).' · '.h(splitMailStatusLabel($item['status'])).' · '.h($item['attempted_at']).'</summary>'.$link;
             if(is_string($item['body']??null))echo '<dl class="cms-mail-meta"><dt>Von</dt><dd>'.h($item['sender']).'</dd><dt>An</dt><dd>'.h($item['recipient']).'</dd></dl><div class="cms-mail-message">'.h($item['body']).'</div>';
             echo '</details>';
         }
         echo '<nav aria-label="Versandprotokoll">Seite '.$page.' von '.$pages.' ';
-        if($page>1)echo '<a href="admin-mail.php?history_page='.($page-1).'">Zurück</a> ';
-        if($page<$pages)echo '<a href="admin-mail.php?history_page='.($page+1).'">Weiter</a>';
+        if($page>1)echo '<a href="'.h(splitMailAccountUrl('admin-mail.php?history_page='.($page-1))).'">Zurück</a> ';
+        if($page<$pages)echo '<a href="'.h(splitMailAccountUrl('admin-mail.php?history_page='.($page+1))).'">Weiter</a>';
         echo '</nav>';
     }catch(Throwable){echo '<p role="alert">Versandprotokoll vorübergehend nicht verfügbar.</p>';}
     echo '</section>';

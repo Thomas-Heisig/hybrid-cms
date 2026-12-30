@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/split-mail-provider.php';
+require_once __DIR__ . '/split-mail-accounts.php';
 if(is_file(__DIR__.'/split-mail-mime.php'))require_once __DIR__.'/split-mail-mime.php';
 
 const SPLIT_INCOMING_LIMIT = 10;
@@ -32,21 +33,23 @@ function splitIncomingFailureText(Throwable $error):string {
 
 function splitIncomingConfig(string $root,string $siteId): ?array
 {
-    foreach ([$root.'/private/state/mail-incoming-config.json',$root.'/content-data/site-config/mail-incoming.json'] as $path) {
+    $paths=[splitMailAccountState($root).'/mail-incoming-config.json'];
+    if(splitMailAccountId($root)===SPLIT_MAIL_PRIMARY_ACCOUNT)$paths[]=$root.'/content-data/site-config/mail-incoming.json';
+    foreach ($paths as $path) {
         if(!file_exists($path)&&!is_link($path)) continue;
         if(is_link($path)||!is_file($path)||!is_readable($path)||filesize($path)>4096)throw new RuntimeException('Postfachkonfiguration nicht verfügbar.');
         $data=json_decode((string)file_get_contents($path,false,null,0,4097),true,8,JSON_THROW_ON_ERROR);
         if(!is_array($data)||($data['site_id']??null)!==$siteId||($data['port']??null)!==993||($data['mailbox']??null)!=='INBOX')throw new RuntimeException('Postfachkonfiguration ungültig.');
-        return ['site_id'=>$siteId,'host'=>splitMailProviderHost($data['host']??null),'port'=>993,'mailbox'=>'INBOX','username'=>splitMailProviderUser($data['username']??null)];
+        return splitMailAccountFields(['site_id'=>$siteId,'host'=>splitMailProviderHost($data['host']??null),'port'=>993,'mailbox'=>'INBOX','username'=>splitMailProviderUser($data['username']??null)],$root);
     }
     return null;
 }
 function splitIncomingSaveConfig(string $root,string $siteId,string $host,string $username,int $port=993):array
 {
     if($port!==993||!preg_match('/\A[a-z0-9][a-z0-9._-]{0,62}\z/D',$siteId))throw new InvalidArgumentException('IMAP benötigt TLS auf Port 993.');
-    $state=$root.'/private/state';if(!is_dir($state)||is_link($state))throw new RuntimeException('Privater Konfigurationsbereich nicht verfügbar.');
+    $state=splitMailAccountState($root);if(!is_dir($state)||is_link($state))throw new RuntimeException('Privater Konfigurationsbereich nicht verfügbar.');
     $config=['site_id'=>$siteId,'host'=>splitMailProviderHost($host),'port'=>$port,'mailbox'=>'INBOX','username'=>splitMailProviderUser($username)];
-    splitIncomingAtomicSecret($state.'/mail-incoming-config.json',json_encode($config,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE));return $config;
+    splitIncomingAtomicSecret($state.'/mail-incoming-config.json',json_encode($config,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE));return splitMailAccountFields($config,$root);
 }
 function splitIncomingSecureRequest(array $server): bool
 {
@@ -71,6 +74,14 @@ function splitIncomingSecretDirectory(string $root,bool $create): ?string
     $resolved=realpath($directory);$instance=realpath($root);
     if($resolved===false||$instance===false||$norm($resolved)!==$norm($directory)||$norm($resolved)===$norm($instance)||str_starts_with($norm($resolved),$norm($instance).DIRECTORY_SEPARATOR)
         ||(PHP_OS_FAMILY!=='Windows'&&(fileperms($resolved)&0077)!==0))throw new RuntimeException('Geheimnisspeicher muss privat und außerhalb der Instanz liegen.');
+    $account=splitMailAccountId($root);
+    if($account!==SPLIT_MAIL_PRIMARY_ACCOUNT){
+        $directory=$resolved.DIRECTORY_SEPARATOR.'account-'.hash('sha256',splitMailAccountRoot($root).'|'.$account);
+        if(is_link($directory)||(file_exists($directory)&&!is_dir($directory)))throw new RuntimeException('Kontogeheimnisspeicher ungültig.');
+        if(!is_dir($directory)){if(!$create)return null;$mask=umask(0077);try{if(!mkdir($directory,0700)&&!is_dir($directory))throw new RuntimeException('Kontogeheimnisspeicher fehlt.');}finally{umask($mask);}}
+        $accountPath=realpath($directory);if($accountPath===false||$norm($accountPath)!==$norm($directory)||is_link($directory)||(PHP_OS_FAMILY!=='Windows'&&(fileperms($accountPath)&0077)!==0))throw new RuntimeException('Kontogeheimnisspeicher nicht privat.');
+        return $accountPath;
+    }
     return $resolved;
 }
 function splitIncomingAtomicSecret(string $path,string $value):void
@@ -88,9 +99,10 @@ function splitIncomingSecretReadFile(string $path,int $limit):?string
     if(is_link($path)||!is_file($path)||!is_readable($path)||filesize($path)>$limit||(PHP_OS_FAMILY!=='Windows'&&(fileperms($path)&0077)!==0))throw new RuntimeException('Geschützter Speicher ungültig.');
     $bytes=file_get_contents($path,false,null,0,$limit+1);if($bytes===false||strlen($bytes)>$limit)throw new RuntimeException('Geheimnis nicht lesbar.');return $bytes;
 }
-function splitIncomingAad(array $config):string{return implode('|',[$config['site_id'],$config['host'],$config['username'],'993','INBOX']);}
+function splitIncomingAad(array $config):string{return implode('|',[$config['site_id'],$config['host'],$config['username'],'993','INBOX']).(isset($config['mail_account'])?'|'.$config['mail_account']:'');}
 function splitIncomingStorePassword(string $root,array $config,string $password):void
 {
+    splitMailAccountAssert($config,$root);
     if($password===''||strlen($password)>1024||preg_match('/[\x00-\x1f\x7f]/',$password)||!function_exists('openssl_encrypt'))throw new InvalidArgumentException('Ungültiges Passwort oder Verschlüsselung nicht verfügbar.');
     $dir=splitIncomingSecretDirectory($root,true);if($dir===null)throw new RuntimeException('Geheimnisspeicher fehlt.');
     $keyPath=$dir.'/incoming.key';$secretPath=$dir.'/incoming.enc';$lockPath=$dir.'/incoming.lock';if(is_link($lockPath))throw new RuntimeException('Geheimnisspeicher ungültig.');
@@ -103,6 +115,7 @@ function splitIncomingStorePassword(string $root,array $config,string $password)
 }
 function splitIncomingPassword(string $root,array $config):?string
 {
+    splitMailAccountAssert($config,$root);
     $dir=splitIncomingSecretDirectory($root,false);if($dir===null)return null;
     $secret=splitIncomingSecretReadFile($dir.'/incoming.enc',2048);if($secret===null)return null;
     $key=splitIncomingSecretReadFile($dir.'/incoming.key',32);$raw=base64_decode($secret,true);if($key===null||strlen($key)!==32||$raw===false||strlen($raw)<29)throw new RuntimeException('Gespeichertes Passwort nicht lesbar.');
@@ -365,7 +378,7 @@ function splitIncomingDecodeText(string $bytes,string $encoding,string $charset,
 }
 function splitIncomingDatabase(string $root,bool $create):?PDO
 {
-    $state=$root.'/private/state';$path=$state.'/mail-inbox.sqlite';
+    $state=splitMailAccountState($root);$path=$state.'/mail-inbox.sqlite';
     if(!is_dir($state)||is_link($state)||is_link($path))throw new RuntimeException('Privater Posteingang nicht verfügbar.');
     if(!is_file($path)&&!$create)return null;
     if(file_exists($path)&&!is_file($path))throw new RuntimeException('Privater Posteingang ungültig.');
@@ -424,7 +437,7 @@ function splitIncomingReadAttachment(string $root,array $config,int $validity,in
         if(!is_array($attachments)||!in_array($partId,array_column($attachments,'part_id'),true))throw new InvalidArgumentException('Anhang ist nicht in dieser Mailkopie verzeichnet.');return $client->attachment($uid,$partId);
     });
 }
-function splitIncomingMailboxKey(array $config):string{return hash('sha256',splitIncomingAad($config));}
+function splitIncomingMailboxKey(array $config):string{splitMailAccountAssert($config);return hash('sha256',splitIncomingAad($config));}
 function splitIncomingSync(PDO $db,array $config,object $client):array
 {
     $site=$config['site_id'];$mailbox=splitIncomingMailboxKey($config);$cursor=$db->prepare('SELECT validity,next_uid FROM mail_cursor WHERE site_id=? AND mailbox_key=?');$cursor->execute([$site,$mailbox]);$old=$cursor->fetch();
@@ -450,7 +463,7 @@ function splitIncomingSync(PDO $db,array $config,object $client):array
 }
 function splitIncomingRunSync(string $root,array $config,string $password):array
 {
-    $lockPath=$root.'/private/state/mail-incoming-sync.lock';if(is_link($lockPath))throw new RuntimeException('Posteingangssperre ungültig.');
+    $lockPath=splitMailAccountState($root).'/mail-incoming-sync.lock';if(is_link($lockPath))throw new RuntimeException('Posteingangssperre ungültig.');
     $mask=umask(0077);try{$lock=fopen($lockPath,'c+b');}finally{umask($mask);}if($lock===false)throw new RuntimeException('Posteingangssperre nicht verfügbar.');
     try{if(!flock($lock,LOCK_EX|LOCK_NB))throw new SplitIncomingFailure('busy');$client=SplitReadOnlyImap::connect($config,$password);
         try{try{$db=splitIncomingDatabase($root,true);}catch(Throwable){throw new SplitIncomingFailure('storage');}return splitIncomingSync($db,$config,$client);}finally{$client->close();}

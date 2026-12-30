@@ -104,9 +104,12 @@ function splitMailAdminTabs(string $active): void
         'settings'=>['Einstellungen','admin-mail-settings.php']];
     echo '<nav class="cms-tabs cms-page-tabs cms-mail-tabs" aria-label="E-Mail-Verwaltung">';
     foreach ($tabs as $id=>[$label,$href]) {
+        if(function_exists('splitMailAccountUrl')&&$id!=='rights')$href=splitMailAccountUrl($href);
+        if(function_exists('splitMailAccountId')&&$id==='rights'&&splitMailAccountId()!==SPLIT_MAIL_PRIMARY_ACCOUNT)$label.=' (Hauptkonto)';
         echo '<a href="' . h($href) . '"' . ($active === $id ? ' aria-current="page"' : '') . '>' . h($label) . '</a>';
     }
     echo '</nav>';
+    if(function_exists('splitMailAccountNav'))splitMailAccountNav($active);
 }
 
 /** One diagnosis navigation, existing routes and their own permission/method/CSRF checks. */

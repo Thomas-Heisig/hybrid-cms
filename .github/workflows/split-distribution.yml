@@ -70,6 +70,7 @@ jobs:
           php tests/media-capacity.php
           python3 tests/native-media-provenance.py
           php tests/split-mail.php
+          php tests/split-mail-accounts.php
           php tests/split-mail-inbox.php
           python3 tests/split-mail-http.py
           python3 tests/split-mail-recovery.py
@@ -181,3 +182,25 @@ jobs:
         working-directory: ${{ runner.temp }}/split-instance
         shell: pwsh
         run: ./tests/scheduled-instance-backup.ps1
+
+  mail-account-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite, sqlite3, mbstring, gd, dom, zip, fileinfo, curl
+          coverage: none
+      - name: Build isolated split instance
+        run: python3 tools/build-split-distribution.py "$RUNNER_TEMP/split-mail-browser" --include-tests
+      - name: Install browser fixture dependency
+        run: |
+          python3 -m pip install playwright==1.51.0
+          if ! command -v google-chrome && ! command -v chromium; then python3 -m playwright install --with-deps chromium; fi
+      - name: Verify actual desktop, tablet and mobile account selector
+        working-directory: ${{ runner.temp }}/split-mail-browser
+        run: python3 tests/split-mail-accounts-browser.py

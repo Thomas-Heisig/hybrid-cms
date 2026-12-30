@@ -96,6 +96,19 @@ try {
     $mailInbox=new PDO('sqlite:'.$state.'/mail-inbox.sqlite');$mailInbox->exec("UPDATE mail_messages SET restore_folder='invalid'");$mailInbox=null;
     [$code]=restoreTestCommand($args);restoreTestExpect($code!==0,'Ungültige Mailordnerstruktur wurde akzeptiert.');
     unlink($state.'/mail-inbox.sqlite'); unlink($state.'/mail-outbox.sqlite');
+    // A secondary account is a private, independently checked backup component.
+    $secondaryId=str_repeat('e',32);$relativeAccount='mail-accounts/'.$secondaryId;
+    $secondaryDir=$state.'/'.$relativeAccount;mkdir($secondaryDir,0700,true);
+    file_put_contents($secondaryDir.'/account.json',json_encode(['schema'=>1,'site_id'=>'restore-test','id'=>$secondaryId,'label'=>'Synthetic secondary account'],JSON_THROW_ON_ERROR));chmod($secondaryDir.'/account.json',0600);
+    $secondaryInbox=new PDO('sqlite:'.$secondaryDir.'/mail-inbox.sqlite');
+    $secondaryInbox->exec("CREATE TABLE mail_messages(site_id TEXT,mailbox_key TEXT,validity INTEGER,uid INTEGER,status TEXT,folder TEXT,restore_folder TEXT); CREATE TABLE mail_cursor(site_id TEXT); INSERT INTO mail_messages VALUES('restore-test','fixture',1,2,'working','archive','inbox'); INSERT INTO mail_cursor VALUES('restore-test'); PRAGMA user_version=3");$secondaryInbox=null;
+    $secondaryOutbox=new PDO('sqlite:'.$secondaryDir.'/mail-outbox.sqlite');$secondaryOutbox->exec("CREATE TABLE mail_attempts(site_id TEXT); INSERT INTO mail_attempts VALUES('restore-test'); PRAGMA user_version=0");$secondaryOutbox=null;
+    [$code,$stdout,$error]=restoreTestCommand($args);$secondaryCheck=json_decode($stdout,true,16,JSON_THROW_ON_ERROR);
+    restoreTestExpect($code===0&&in_array(['name'=>$relativeAccount.'/mail-inbox.sqlite','schema_version'=>3],$secondaryCheck['databases'],true)
+        &&in_array(['name'=>$relativeAccount.'/mail-outbox.sqlite','schema_version'=>0],$secondaryCheck['databases'],true),'Secondary mail databases not separately checked: '.$error);
+    $secondaryOutbox=new PDO('sqlite:'.$secondaryDir.'/mail-outbox.sqlite');$secondaryOutbox->exec("UPDATE mail_attempts SET site_id='foreign-site'");$secondaryOutbox=null;
+    [$code]=restoreTestCommand($args);restoreTestExpect($code!==0,'Foreign secondary outbox was accepted.');
+    $secondaryOutbox=new PDO('sqlite:'.$secondaryDir.'/mail-outbox.sqlite');$secondaryOutbox->exec("UPDATE mail_attempts SET site_id='restore-test'");$secondaryOutbox=null;
     // Real offline backup, isolated restore, and replacement with rollback in a disposable deployment.
     $backupPath = $fixture . DIRECTORY_SEPARATOR . 'backup directory';
     $testCopy = $fixture . DIRECTORY_SEPARATOR . 'checked copy';
@@ -124,6 +137,8 @@ try {
         && hash_file('sha256',$testCopy . '/content-data/media/photo.png') === hash_file('sha256',$restored . '/content-data/media/photo.png')
         && in_array(['name'=>'page-metrics.sqlite','schema_version'=>1],$prepared['check']['databases'],true)
         && in_array(['name'=>'editorial-research.sqlite','schema_version'=>1],$prepared['check']['databases'],true)
+        && in_array(['name'=>$relativeAccount.'/mail-inbox.sqlite','schema_version'=>3],$prepared['check']['databases'],true)
+        && hash_file('sha256',$testCopy.'/private/state/'.$relativeAccount.'/mail-inbox.sqlite')===hash_file('sha256',$secondaryDir.'/mail-inbox.sqlite')
         && hash_file('sha256',$testCopy . '/private/state/editorial-research.sqlite')===hash_file('sha256',$restored . '/private/state/editorial-research.sqlite'), 'Isolierte Wiederherstellung fehlgeschlagen: ' . $error);
     [$code, $out, $error] = restoreTestCommand([$restoreTool, 'activate', $live, $backupPath, $rollbackPath, ...$flags,
         '--confirm-application-tested','--confirm-full-state']);
@@ -135,7 +150,9 @@ try {
         && hash_file('sha256',$live . '/private/state/cms.sqlite') === hash_file('sha256',$backupPath . '/private/state/cms.sqlite')
         && hash_file('sha256',$live . '/private/state/page-metrics.sqlite') === hash_file('sha256',$backupPath . '/private/state/page-metrics.sqlite')
         && hash_file('sha256',$live . '/private/state/editorial-research.sqlite') === hash_file('sha256',$backupPath . '/private/state/editorial-research.sqlite')
+        && hash_file('sha256',$live.'/private/state/'.$relativeAccount.'/mail-outbox.sqlite')===hash_file('sha256',$backupPath.'/private/state/'.$relativeAccount.'/mail-outbox.sqlite')
         && file_get_contents($live . '/content-data/site-config/page-options.json') === '{"title":"Original"}', 'Wiederherstellung bestehender Instanz fehlgeschlagen: ' . $error);
+    restoreTestRemove($state.'/mail-accounts');
     // Reset disposable comparison fixture's optional metrics to preserve subsequent pre-existing test expectations.
     unlink($restored . '/private/state/page-metrics.sqlite');
     unlink($restored . '/private/state/editorial-research.sqlite');

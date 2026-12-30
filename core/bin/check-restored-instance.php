@@ -13,7 +13,7 @@ require_once dirname(__DIR__) . DIRECTORY_SEPARATOR . 'app' . DIRECTORY_SEPARATO
 
 function restoreCheckDatabasePath(string $root, string $liveRoot, string $name): string
 {
-    $relative = 'private' . DIRECTORY_SEPARATOR . 'state' . DIRECTORY_SEPARATOR . $name;
+    $relative = 'private' . DIRECTORY_SEPARATOR . 'state' . DIRECTORY_SEPARATOR . str_replace('/',DIRECTORY_SEPARATOR,$name);
     $path = $root . DIRECTORY_SEPARATOR . $relative;
     backupCheckedPath($path);
     if (!is_file($path) || !is_readable($path)) {
@@ -109,12 +109,18 @@ try {
         'mail-inbox.sqlite' => [1, 2, 3],
         'mail-outbox.sqlite' => [0],
     ];
+    require_once dirname(__DIR__).'/app/split-mail-accounts.php';
+    foreach(splitMailAccountList($restored,$site['site_id']) as $account=>$item){
+        if($account===SPLIT_MAIL_PRIMARY_ACCOUNT)continue;
+        $databases['mail-accounts/'.$account.'/mail-inbox.sqlite']=[1,2,3];
+        $databases['mail-accounts/'.$account.'/mail-outbox.sqlite']=[0];
+    }
     $checked = [];
     $optionalMissing = [];
     $contentDatabase = null;
     foreach ($databases as $name => $versions) {
         $path = $restored . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR . 'state'
-            . DIRECTORY_SEPARATOR . $name;
+            . DIRECTORY_SEPARATOR . str_replace('/',DIRECTORY_SEPARATOR,$name);
         if (!file_exists($path) && !is_link($path) && !in_array($name, ['cms.sqlite', 'content.sqlite'], true)) {
             $optionalMissing[] = $name;
             continue;
@@ -169,7 +175,7 @@ try {
             $markers = $content = null;
         } elseif ($name === 'page-metrics.sqlite') {
             $database->query('SELECT site_id, day, content_id, hits FROM page_hits LIMIT 0');
-        } elseif ($name === 'mail-inbox.sqlite' && (int) $database->query('PRAGMA user_version')->fetchColumn() === 3) {
+        } elseif (basename($name) === 'mail-inbox.sqlite' && (int) $database->query('PRAGMA user_version')->fetchColumn() === 3) {
             $database->query('SELECT site_id, mailbox_key, validity, uid, status, folder, restore_folder FROM mail_messages LIMIT 0');
             if ($database->query("SELECT 1 FROM mail_messages WHERE folder IS NULL OR folder NOT IN ('inbox','archive','trash') OR restore_folder IS NULL OR restore_folder NOT IN ('inbox','archive') LIMIT 1")->fetch() !== false) {
                 throw new RuntimeException('Die wiederhergestellte Mailordnerstruktur ist ungültig.');
@@ -179,6 +185,14 @@ try {
         } elseif ($name === 'editor-autosave.sqlite') {
             $database->query('SELECT site_id, user_id, role_key, content_id, version_no, snapshot_json, revision, updated_at '
                 . 'FROM editor_autosaves LIMIT 0');
+        }
+        if(str_starts_with($name,'mail-accounts/')){
+            $tables=basename($name)==='mail-inbox.sqlite'?['mail_messages','mail_cursor']:['mail_attempts'];
+            if(basename($name)==='mail-outbox.sqlite')foreach(['mail_outbound_messages','mail_outbound_references'] as $optional){
+                $exists=$database->prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?");$exists->execute([$optional]);
+                if($exists->fetchColumn()!==false)$tables[]=$optional;
+            }
+            foreach($tables as $table){$scope=$database->prepare('SELECT 1 FROM '.$table.' WHERE site_id<>? LIMIT 1');$scope->execute([$site['site_id']]);if($scope->fetchColumn()!==false)throw new RuntimeException('Fremde Website im wiederhergestellten E-Mail-Konto.');}
         }
         $checked[] = ['name' => $name, 'schema_version' => (int) $database->query('PRAGMA user_version')->fetchColumn()];
         $query = null;
