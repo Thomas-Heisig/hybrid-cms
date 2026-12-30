@@ -49,13 +49,9 @@ try {
         exit('Der Zeitraum ist ungültig.');
     }
 
-    $allPages = [];
-    $offset = 0;
-    do {
-        $batch = splitPublishedPages(null, 100, $offset);
-        $allPages = array_merge($allPages, $batch);
-        $offset += count($batch);
-    } while (count($batch) === 100);
+    // Search ranks the complete current public projection before paging its
+    // results. Repeated OFFSET scans only rebuild the same full catalog.
+    $allPages = splitPublishedPages();
 
     $topicPages = array_values(array_filter(
         $allPages,
@@ -71,6 +67,7 @@ try {
     }
 
     $roleLabels = [
+        'mineral' => splitLocaleText('directory.minerals'),
         'page' => 'Seiten',
         'post' => 'Beiträge',
         'place' => 'Orte',
@@ -176,7 +173,7 @@ try {
         array_pop($pageResults);
     }
 
-    splitHtmlStart($site, splitLocaleText('search.title'));
+    splitHtmlStart($site, splitLocaleText('search.title'), publicPages: $allPages);
     echo '<h1>' . splitL('search.title') . '</h1><form class="public-search public-search-form" method="get" role="search" aria-label="' . splitL('search.advanced') . '">'
         . '<div class="public-search-field public-search-field--query"><label for="q">' . splitL('search.query') . '</label>'
         . '<input type="search" id="q" name="q" maxlength="128" value="' . h($search) . '"></div>'

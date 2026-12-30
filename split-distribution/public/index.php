@@ -24,6 +24,7 @@ require_once dirname(__DIR__) . '/core/app/split-person-directory.php';
 require_once dirname(__DIR__) . '/core/app/split-editorial-themes.php';
 require_once dirname(__DIR__) . '/core/app/split-page-metrics.php';
 require_once dirname(__DIR__) . '/core/app/split-public-html-cache.php';
+require_once dirname(__DIR__) . '/core/app/split-public-directory.php';
 
 $publicHtmlCache = splitPublicHtmlCacheBegin();
 if (isset($publicHtmlCache['hit'])) { splitPublicHtmlCacheServe($publicHtmlCache); return; }
@@ -157,6 +158,18 @@ try {
             http_response_code(404);
         }
     }
+    $invalidDirectory = false;
+    if ($themeId !== 'heimatatlas' && (in_array($view, ['alle','beitraege','sagen','orte','themen','quellen','sammlungen','chronik'], true)
+        || (is_array($page) && $page['role_key'] === 'topic'))
+        && array_intersect(['page','q','sort'], array_keys($_GET)) !== []) {
+        try {
+            splitPublicDirectoryWindow([], $_GET, $view === 'chronik');
+        } catch (InvalidArgumentException $error) {
+            // Validate before the common header writes any bytes.
+            $invalidDirectory = true;
+            http_response_code(400);
+        }
+    }
     splitLocaleInitialize($site,$localization,is_array($page) ? $page['language'] : $language,$language,$explicitLanguage);
     $unlisted = is_array($page) && !empty($page['public_unlisted']);
     $translations = [];
@@ -239,7 +252,9 @@ try {
     // Each overview already provides its own hero; never add a second decorative banner.
     $breadcrumb = $themeId === 'heimatatlas' && $view !== null && !$invalidAtlasOverview
         ? splitAtlasOverviewBreadcrumb($view, $languageQuery) : '';
-    if ($invalidAtlasOverview) {
+    if ($invalidDirectory) {
+        echo '<h1>' . splitL('error.overview') . '</h1><p role="alert">' . splitL('directory.invalid') . '</p>';
+    } elseif ($invalidAtlasOverview) {
         echo '<h1>' . splitL('error.overview') . '</h1><p>' . splitL('error.overview_help') . '</p>';
     } elseif ($view === 'personen') {
         splitRenderPersonDirectory($pages, $language);
@@ -1313,25 +1328,4 @@ function splitRenderAtlasConfiguredCards(array $cards, string $languageQuery = '
         }
         echo '<a href="' . h($href) . '">Entdecken →</a></div></div></article></li>';
     }
-}
-
-function splitRenderTypeListing(array $items, bool $showDate = false): void
-{
-    if ($items === []) {
-        echo '<p>' . splitL('content.empty') . '</p>';
-        return;
-    }
-    echo '<ul class="content-list">';
-    foreach ($items as $item) {
-        echo '<li><article lang="' . h($item['language']) . '" dir="auto">';
-        if ($showDate) {
-            echo '<p>' . h($item['event_date'] === '' ? splitLocaleText('content.no_date') : $item['event_date']) . '</p>';
-        }
-        echo '<h2><a href="index.php?seite=' . rawurlencode($item['slug']) . '">' . h($item['title']) . '</a></h2>';
-        if (is_string($item['summary']) && $item['summary'] !== '') {
-            echo '<p>' . h($item['summary']) . '</p>';
-        }
-        echo '</article></li>';
-    }
-    echo '</ul>';
 }

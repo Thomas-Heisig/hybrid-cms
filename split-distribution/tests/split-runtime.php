@@ -5100,7 +5100,12 @@ function runRuntimeAssertions(string $projectRoot): void
     expect(count($publishedMediaPage['public_media']) === 1
         && $publishedMediaPage['public_media'][0]['file_id'] === str_repeat('d', 64),
         'Freigegebene Medien wurden nicht in die öffentliche Seite eingebunden.');
+    $reusablePublicImageQuery = splitPublicMediaUsageQuery($content);
+    expect(splitReadPublicMediaUsages($reusablePublicImageQuery, $site['site_id'], $publishedVersionId)
+        === $publishedMediaPage['public_media'], 'Prepared query changed the approved public image projection.');
     splitSetMediaRightsStatus($content, $site['site_id'], $testMediaId, 'restricted');
+    expect(splitReadPublicMediaUsages($reusablePublicImageQuery, $site['site_id'], $publishedVersionId) === [],
+        'Reusing a prepared statement exposed revoked media.');
     expect(splitPublicMediaRecord($content, $site['site_id'], $testMediaId, str_repeat('d', 64)) === null,
         'Ein eingeschränktes Medium wurde öffentlich verfügbar gemacht.');
     expect(splitPublishedPages('strukturierter-datensatz')[0]['public_media'] === [],

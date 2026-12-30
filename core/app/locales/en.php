@@ -52,6 +52,7 @@ return [
     'seo.all' => 'Overview of published content',
     'seo.site' => '{description} on {site}.',
     'footer.atlas' => 'Digital local heritage atlas', 'footer.cms' => 'Website CMS',
+    'directory.invalid' => 'Invalid directory parameters.', 'directory.filter' => 'Filter directory', 'directory.query' => 'Search this directory', 'directory.sort' => 'Sort', 'directory.title_asc' => 'Name A–Z', 'directory.title_desc' => 'Name Z–A', 'directory.recent' => 'Newest entries', 'directory.submit' => 'Filter', 'directory.total' => '{count} entries', 'directory.page' => 'Page {page} of {last}', 'directory.pagination' => 'Directory pagination', 'directory.previous' => '← Previous', 'directory.next' => 'Next →', 'directory.last' => 'Last page', 'directory.minerals' => 'Minerals',
     'search.title' => 'Search', 'search.advanced' => 'Advanced search', 'search.query' => 'Search terms',
     'search.area' => 'Area', 'search.topic' => 'Topic', 'search.all_topics' => 'All topics',
     'search.from_year' => 'From year', 'search.to_year' => 'To year', 'search.all_areas' => 'All areas',
