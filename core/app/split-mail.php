@@ -189,7 +189,7 @@ function splitMailDatabase(bool $create): ?PDO
     if (is_link($path) || (file_exists($path) && !is_file($path))) throw new SplitRuntimeException('Das private Versandprotokoll ist ungültig.');
     if (!file_exists($path)) {
         // Any historical send audit means the missing outbox cannot safely be recreated.
-        $q = splitCmsDatabase()->prepare("SELECT 1 FROM cms_audit_events WHERE site_id=? AND action='mail.send_requested' AND (CASE WHEN json_valid(details_json) THEN COALESCE(json_extract(details_json,'$.mail_account'),'primary') ELSE 'primary' END)=? LIMIT 1");
+        $q = splitCmsDatabase()->prepare("SELECT 1 FROM cms_audit_events WHERE site_id=? AND action IN ('mail.send_requested','mail.account_send_requested') AND (CASE WHEN json_valid(details_json) THEN COALESCE(json_extract(details_json,'$.mail_account'),'primary') ELSE 'primary' END)=? LIMIT 1");
         $q->execute([splitSiteConfig()['site_id'],splitMailAccountId()]);
         if ($q->fetchColumn() !== false) throw new SplitRuntimeException('Versandprotokoll fehlt; Versand gesperrt.');
         if (!$create) return null;
@@ -314,12 +314,12 @@ function splitMailSend(int $id,string $kind,string $reviewHash,string $actorId,?
         $now=gmdate('Y-m-d\TH:i:s\Z');
         $db->prepare("INSERT INTO mail_attempts VALUES (?,?,?,?,'indeterminate',?,NULL)")->execute([$siteId,$draft['key'],$actorId,$reviewHash,$now]);
         splitMailStoreSnapshot($db,$siteId,$draft);
-        splitRecordAudit($cms,$siteId,$actorId,'mail.send_requested','rights_request',(string)$id,splitMailAccountAudit(['kind'=>$kind]),$now);
+        splitRecordAudit($cms,$siteId,$actorId,splitMailAccountSendAction('mail.send_requested'),'rights_request',(string)$id,splitMailAccountAudit(['kind'=>$kind]),$now);
         $db->exec('COMMIT');
     } catch(Throwable $e){$db->exec('ROLLBACK');throw $e;}
     try { $accepted=($transport ?? 'splitMailTransport')($draft) === true; } catch(Throwable) { return 'indeterminate'; }
     $status=$accepted?'accepted':'rejected'; $now=gmdate('Y-m-d\TH:i:s\Z');
     $db->prepare('UPDATE mail_attempts SET status=?,result_at=? WHERE site_id=? AND send_key=?')->execute([$status,$now,$siteId,$draft['key']]);
-    splitRecordAudit($cms,$siteId,$actorId,'mail.send_'.$status,'rights_request',(string)$id,splitMailAccountAudit(['kind'=>$kind]),$now);
+    splitRecordAudit($cms,$siteId,$actorId,splitMailAccountSendAction('mail.send_'.$status),'rights_request',(string)$id,splitMailAccountAudit(['kind'=>$kind]),$now);
     return $status;
 }

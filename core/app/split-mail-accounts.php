@@ -121,6 +121,12 @@ function splitMailAccountAssert(array $config,?string $root=null): void
 {
     if(($config['mail_account']??SPLIT_MAIL_PRIMARY_ACCOUNT)!==splitMailAccountId($root))throw new InvalidArgumentException('E-Mail-Konto stimmt nicht überein.');
 }
+/** Distinct secondary audit action prevents an old Core from treating it as missing primary outbox history on rollback. */
+function splitMailAccountSendAction(string $action): string
+{
+    if(!preg_match('/\Amail\.send_(?:requested|accepted|rejected)\z/D',$action))throw new LogicException('Ungültige Mail-Auditaktion.');
+    return splitMailAccountId()===SPLIT_MAIL_PRIMARY_ACCOUNT?$action:str_replace('mail.send_','mail.account_send_',$action);
+}
 function splitMailAccountAudit(array $details): array
 {
     return splitMailAccountFields($details,splitRuntimeRoot());

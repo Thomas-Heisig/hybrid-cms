@@ -44,6 +44,8 @@ try{
     acctExpect(splitMailComposeSend($draft2,$draft2['review_hash'],$actor,fn($d)=>$d['from']==='secondary@example.test')==='accepted','secondary native send');
     acctReject(fn()=>splitMailComposeSend($draft2,$draft2['review_hash'],$actor,$fake));
     $receipt=splitMailReceipt(splitMailDatabase(false),$draft2['key']);acctExpect($receipt['sender']==='secondary@example.test'&&$receipt['subject']==='Secondary unique subject','secondary receipt exact identity');
+    $audit=$cms->prepare("SELECT COUNT(*) FROM cms_audit_events WHERE site_id=? AND action='mail.account_send_requested' AND json_extract(details_json,'$.mail_account')=?");$audit->execute([$site,$secondary]);acctExpect((int)$audit->fetchColumn()===2,'secondary audit distinct for safe old Core rollback');
+    $audit=$cms->prepare("SELECT COUNT(*) FROM cms_audit_events WHERE site_id=? AND action='mail.send_requested'");$audit->execute([$site]);acctExpect((int)$audit->fetchColumn()===2,'primary audit unchanged');$audit=null;
     $secondaryInbox=splitIncomingDatabase($root,true);$mailbox=splitIncomingMailboxKey($imap);
     $secondaryInbox->prepare("INSERT INTO mail_messages(site_id,mailbox_key,validity,uid,imported_at,sender,subject,sent_date,message_id,body,body_status) VALUES (?,?,?,?,?,?,?,?,?,?,'plain')")->execute([$site,$mailbox,44,1,'2026-12-30','sender@example.test','Secondary inbound','2026-12-30','<fixture@example.test>','Secondary fixture body']);
     acctExpect(splitIncomingList($secondaryInbox,$imap,'',1)['total']===1,'secondary message independent');

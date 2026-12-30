@@ -42,12 +42,12 @@ function splitMailComposeSend(array $draft,string $reviewHash,string $actorId,?c
         $now=gmdate('Y-m-d\TH:i:s\Z');
         $db->prepare("INSERT INTO mail_attempts VALUES (?,?,?,?,'indeterminate',?,NULL)")->execute([$site,$current['key'],$actorId,$reviewHash,$now]);
         splitMailStoreSnapshot($db,$site,$current);
-        splitRecordAudit($cms,$site,$actorId,'mail.send_requested','mail_message',substr($current['key'],8),splitMailAccountAudit(['kind'=>'message']),$now);$db->exec('COMMIT');
+        splitRecordAudit($cms,$site,$actorId,splitMailAccountSendAction('mail.send_requested'),'mail_message',substr($current['key'],8),splitMailAccountAudit(['kind'=>'message']),$now);$db->exec('COMMIT');
     }catch(Throwable $e){$db->exec('ROLLBACK');throw $e;}
     try{$accepted=($transport??'splitMailTransport')($current)===true;}catch(Throwable){return 'indeterminate';}
     $status=$accepted?'accepted':'rejected';$now=gmdate('Y-m-d\TH:i:s\Z');
     $db->prepare('UPDATE mail_attempts SET status=?,result_at=? WHERE site_id=? AND send_key=?')->execute([$status,$now,$site,$current['key']]);
-    splitRecordAudit($cms,$site,$actorId,'mail.send_'.$status,'mail_message',substr($current['key'],8),splitMailAccountAudit(['kind'=>'message']),$now);return $status;
+    splitRecordAudit($cms,$site,$actorId,splitMailAccountSendAction('mail.send_'.$status),'mail_message',substr($current['key'],8),splitMailAccountAudit(['kind'=>'message']),$now);return $status;
 }
 function splitMailStatusLabel(string $status):string {
     return match($status){'accepted'=>'Vom Maildienst angenommen (keine Zustellbestätigung)','rejected'=>'Nicht angenommen',default=>'Versandstatus unklar'};
