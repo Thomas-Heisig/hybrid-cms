@@ -63,4 +63,4 @@ try{
     try{acctReject(fn()=>splitMailDatabase(true));}finally{rename($out.'.saved',$out);}
     splitMailAccountUse($root,$site,'primary');acctExpect(splitMailDatabase(false)!==null,'primary outbox remains independent');
     echo "Multi-account mail fixture: unchanged primary files, independent config/secrets/proofs/folders/receipts/preview, role, tenant and missing-outbox guards passed.\n";
-}finally{unset($GLOBALS['split_mail_account_context']);acctRemove($base);}
+}finally{unset($GLOBALS['split_mail_account_context']);if(PHP_OS_FAMILY!=='Windows')acctRemove($base);}
