@@ -40,6 +40,20 @@ function libraryLinks(string $html): array {
     preg_match_all('/href="bilderbibliothek\.php\?id=([a-f0-9]{32})&amp;file=[a-f0-9]{64}">Details anzeigen/', $html, $matches);
     return $matches[1];
 }
+// Run connections in a child so Windows can remove the fixture after all PDO
+// handles have been closed by process exit, including split-runtime statics.
+if (($argv[1] ?? null) !== '--fixture-child') {
+    try {
+        [$output, $stderr] = libraryCommand([PHP_BINARY, __FILE__, '--fixture-child', $root]);
+        echo $output;
+    } finally {
+        libraryRemove($root);
+    }
+    return;
+}
+$root = $argv[2] ?? '';
+libraryCheck(dirname($root)===sys_get_temp_dir() && preg_match('/\Acms-media-library-[a-f0-9]{16}\z/D', basename($root))===1
+    && !file_exists($root), 'Invalid isolated fixture directory');
 try {
     foreach (['/content-data/site-config','/private/state'] as $directory) {
         libraryCheck(mkdir($root.$directory,0700,true), 'Fixture directory failed');
@@ -163,5 +177,4 @@ try {
         $count,$oldTime,$newCount,$newTime,$firstTime,$secondTime,$detailTime);
 } finally {
     putenv($previousRoot===false?'CMS_INSTANCE_ROOT':'CMS_INSTANCE_ROOT='.$previousRoot);
-    libraryRemove($root);
 }
