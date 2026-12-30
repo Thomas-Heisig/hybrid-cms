@@ -21,6 +21,8 @@ function splitMailInboxLink(string $folder,string $filter,int $page,int $validit
 }
 try {
     splitSecurityHeaders(true);header('Referrer-Policy: no-referrer');header('Cache-Control: no-store');
+    // Only this authenticated Mail reader permits data images generated locally by the raster encoder.
+    header("Content-Security-Policy: default-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'");
     $site=splitSiteInstance();$user=splitCurrentUser();if($user===null)redirect('login.php');
     if($user['role_key']!=='admin'){http_response_code(403);exit('Nur Administration.');}
     if(!splitIncomingSecureRequest($_SERVER)){http_response_code(403);exit('Posteingang nur über HTTPS.');}
@@ -56,7 +58,7 @@ try {
                         .($result['more']&&!$result['interrupted']?' Weitere Nachrichten können beim nächsten Abruf importiert werden.':'');
                 }
                 unset($password);
-            }elseif(in_array($action,['update','read_full','download','move_folder'],true)){
+            }elseif(in_array($action,['update','read_full','download','preview_image','move_folder'],true)){
                 $selectedValidity=splitMailInboxNumber($_POST['validity']??null);$selectedUid=splitMailInboxNumber($_POST['uid']??null);
                 $db=splitIncomingDatabase($root,false);
                 if($db===null||splitMailInboxItem($db,$config,$selectedValidity,$selectedUid)===null)throw new InvalidArgumentException('Nachricht nicht gefunden.');
@@ -83,6 +85,14 @@ try {
                     if(!is_string($part)||strlen($part)>80||!preg_match('/\A[1-9][0-9]*(?:\.[1-9][0-9]*)*\z/D',$part))throw new InvalidArgumentException('Ungültiger Anhang.');
                     $attachment=splitIncomingReadAttachment($root,$config,$selectedValidity,$selectedUid,$part);
                     if(!is_string($attachment['bytes']??null)||strlen($attachment['bytes'])>10485760)throw new InvalidArgumentException('Anhang nicht verfügbar.');
+                    if($action==='preview_image'){
+                        $data=splitMailRichRaster($attachment['bytes'],(string)($attachment['mime_type']??''));
+                        if($data===null)throw new InvalidArgumentException('Dieses Bild kann nicht sicher in der Vorschau angezeigt werden. Der Originalanhang kann separat heruntergeladen werden.');
+                        $png=base64_decode(substr($data,strlen('data:image/png;base64,')),true);
+                        if($png===false)throw new InvalidArgumentException('Bildvorschau nicht verfügbar.');
+                        header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'");
+                        header('Content-Type: image/png');header('Content-Disposition: inline; filename="bildvorschau.png"');header('Content-Length: '.strlen($png));echo $png;exit;
+                    }
                     $filename=trim((string)($attachment['filename']??'Anhang'));
                     $filename=preg_replace('/[\x00-\x1f\x7f\/\\\\]/u','_',$filename)?:'Anhang';
                     header('Content-Type: application/octet-stream');header('Content-Disposition: attachment; filename="anhang"; filename*=UTF-8\'\''.rawurlencode($filename));
@@ -149,15 +159,24 @@ try {
         foreach($moves as $move=>$label)echo '<form method="post" action="'.$readerLink.'">'.$hidden.'<input type="hidden" name="action" value="move_folder"><input type="hidden" name="move" value="'.$move.'"><input type="hidden" name="expected_folder" value="'.h($i['folder']).'"><button'.($move==='trash'?' class="cms-secondary-action"':'').'>'.h($label).'</button></form>';
         echo '<form method="post" action="'.$readerLink.'">'.$hidden.'<input type="hidden" name="action" value="read_full"><button'.($ready?'':' disabled').'>Vollständige Nachricht öffnen</button></form></div>';
         $body=is_string($full['text']??null)?$full['text']:(string)$i['body'];
-        if($body!=='')echo '<div class="cms-mail-message">'.h($body).'</div>';
+        $rich=is_array($full['rich']??null)?$full['rich']:null;
+        if($rich!==null){
+            echo '<div class="cms-mail-rich" aria-label="Formatierte Nachricht">'.$rich['html'].'</div>';
+            echo '<p><small>'.(int)$rich['inline_images'].' eingebettete Bilder angezeigt; '.(int)$rich['blocked_images'].' Bilder nicht geladen. Externe Bilder und aktive Inhalte bleiben aus Datenschutzgründen blockiert.</small></p>';
+            if($body!=='')echo '<details><summary>Textversion anzeigen</summary><div class="cms-mail-message">'.h($body).'</div></details>';
+        }elseif($body!=='')echo '<div class="cms-mail-message">'.h($body).'</div>';
         else echo '<p>Keine Textvorschau vorhanden. Öffne die vollständige Nachricht.</p>';
         if(($full['truncated']??false)||$i['body_status']==='truncated'&&$full===null)echo '<p><small>Die Textansicht wurde wegen ihrer Größe gekürzt.</small></p>';
-        echo '<p><small>HTML wird als sicherer lesbarer Text angezeigt. Externe Bilder, Skripte und Tracker werden nicht geladen.</small></p>';
+        if($rich===null)echo '<p><small>'.($full===null?'Bei Bedarf vollständige Nachricht mit sicherer Formatierung und eingebetteten Bildern öffnen.':'Keine sicher darstellbare HTML-Version vorhanden; Textansicht bleibt erhalten.').' Externe Bilder, Skripte und Tracker werden nicht geladen.</small></p>';
         if(is_array($full['attachments']??null)&&$full['attachments']!==[]){
             echo '<section class="cms-mail-attachments"><h3>Anhänge ('.count($full['attachments']).')</h3>';
             foreach($full['attachments'] as $a){
                 if(!is_string($a['part_id']??null)||!is_string($a['filename']??null))continue;
-                echo '<form method="post" action="'.h(splitMailInboxLink($folder,$filter,(int)$list['page'],$validity,$uid)).'">'.$hidden.'<input type="hidden" name="action" value="download"><input type="hidden" name="part_id" value="'.h($a['part_id']).'"><span>'.h($a['filename']).' · '.h((string)($a['mime_type']??'Datei')).'</span><button>Herunterladen</button></form>';
+                $size=(int)($a['byte_size']??0);
+                $sizeText=$size>=1048576?number_format($size/1048576,1,',','.').' MiB':($size>=1024?number_format($size/1024,1,',','.').' KiB':$size.' Bytes');
+                echo '<form method="post" action="'.h(splitMailInboxLink($folder,$filter,(int)$list['page'],$validity,$uid)).'">'.$hidden.'<input type="hidden" name="part_id" value="'.h($a['part_id']).'"><span>'.h($a['filename']).' · '.h((string)($a['mime_type']??'Datei')).' · '.h($sizeText).' Übertragungsgröße'.(($a['disposition']??null)==='inline'?' · eingebettet':'').'</span>';
+                if(in_array($a['mime_type']??null,['image/png','image/jpeg','image/gif','image/webp'],true)&&$size<=SPLIT_MAIL_INLINE_WIRE_LIMIT)echo '<button type="submit" name="action" value="preview_image" formtarget="_blank">Bildvorschau (neuer Tab)</button>';
+                echo '<button type="submit" name="action" value="download"'.($size>14700000?' disabled title="Datei überschreitet das Downloadlimit"':'').'>Herunterladen</button></form>';
             }echo '</section>';
         }elseif($full===null)echo '<p><small>Anhänge erscheinen nach Öffnen der vollständigen Nachricht.</small></p>';
         else echo '<p>Keine Anhänge vorhanden.</p>';

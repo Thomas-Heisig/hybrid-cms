@@ -12,3 +12,15 @@
 .cms-mail-chat-bubble .cms-mail-message{font-size:.95rem;padding:.65rem 0}
 .cms-mail-chat-bubble a{display:inline-flex;align-items:center;min-height:44px}
 @media(max-width:600px){.cms-mail-chat-bubble{max-width:100%;width:100%;padding:.6rem}.cms-mail-chat-row{justify-content:stretch}}
+
+/* Sanitized mail markup shares the admin theme; sender CSS is never loaded. */
+.cms-mail-rich{display:block;max-width:100%;min-width:0;overflow-wrap:anywhere;line-height:1.55;border:1px solid var(--color-border);padding:clamp(.65rem,2vw,1.1rem);border-radius:.5rem;background:var(--color-surface)}
+.cms-mail-rich img{display:block;max-width:100%;height:auto;margin:.65rem auto}
+.cms-mail-rich :is(h1,h2,h3,h4,h5,h6){font-size:clamp(1.05rem,3vw,1.35rem);margin-block:.65rem .3rem}
+.cms-mail-rich pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.cms-mail-rich table{display:block;max-width:100%;overflow-x:auto;border-collapse:collapse}
+.cms-mail-rich :is(th,td){border:1px solid var(--color-border);padding:.35rem;overflow-wrap:anywhere}
+.cms-mail-rich blockquote{margin:1rem 0;padding-inline-start:.85rem;border-inline-start:3px solid var(--color-border)}
+.cms-mail-blocked-image{display:inline-block;color:var(--color-text-muted);font-size:.875em}
+.cms-mail-attachments form{min-width:0;flex-wrap:wrap}
+.cms-mail-attachments form span{min-width:0;overflow-wrap:anywhere}
