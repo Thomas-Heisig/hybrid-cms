@@ -25,39 +25,38 @@ try {
         http_response_code(400);
         exit('Die Adresse des Medienarchivs ist ungültig.');
     }
+    // Both archive views need the current listed public projection, including
+    // per-file rights and independent review. Fetch it once instead of repeatedly
+    // rebuilding the catalog with OFFSET. Reuse it for theme navigation too.
+    $pages = splitPublishedPages();
     if ($mediaId !== null && $fileId !== null) {
         $media = null;
         $sources = []; $captionNative = ''; $captionLinks = [];
-        $offset = 0;
-        do {
-            $pages = splitPublishedPages(null, 100, $offset);
-            $offset += count($pages);
-            foreach ($pages as $source) {
-                foreach (['public_media', 'public_attachments'] as $mediaKey) {
-                    foreach ($source[$mediaKey] as $candidate) {
-                        if ($candidate['media_id'] !== $mediaId || $candidate['file_id'] !== $fileId) {
-                            continue;
-                        }
-                        $media ??= $candidate;
-                        $sources[$source['slug']] = $source['title'];
-                        if (in_array($candidate['mime_type'] ?? null, ['audio/mpeg','video/mp4'], true)
-                            && !array_key_exists($source['slug'], $captionLinks)) {
-                            [$native, $links] = splitCaptionPlayerMarkup($source['slug'], $candidate,
-                                splitCaptionPublicTracks(splitContentDatabase(), $site['site_id'], $source));
-                            if ($captionNative === '' && $native !== '') $captionNative = $native;
-                            $captionLinks[$source['slug']] = $links;
-                        }
+        foreach ($pages as $source) {
+            foreach (['public_media', 'public_attachments'] as $mediaKey) {
+                foreach ($source[$mediaKey] as $candidate) {
+                    if ($candidate['media_id'] !== $mediaId || $candidate['file_id'] !== $fileId) {
+                        continue;
+                    }
+                    $media ??= $candidate;
+                    $sources[$source['slug']] = $source['title'];
+                    if (in_array($candidate['mime_type'] ?? null, ['audio/mpeg','video/mp4'], true)
+                        && !array_key_exists($source['slug'], $captionLinks)) {
+                        [$native, $links] = splitCaptionPlayerMarkup($source['slug'], $candidate,
+                            splitCaptionPublicTracks(splitContentDatabase(), $site['site_id'], $source));
+                        if ($captionNative === '' && $native !== '') $captionNative = $native;
+                        $captionLinks[$source['slug']] = $links;
                     }
                 }
             }
-        } while (count($pages) === 100);
+        }
         if ($media === null) {
             http_response_code(404);
             exit('Dieses Medium ist nicht verfügbar.');
         }
         $title = is_string($media['title']) && $media['title'] !== '' ? $media['title'] : 'Bild';
         $mediaUrl = 'media.php?id=' . rawurlencode($mediaId) . '&file=' . rawurlencode($fileId);
-        splitHtmlStart($site, $title);
+        splitHtmlStart($site, $title, publicPages: $pages);
         $breadcrumb = '<nav class="public-breadcrumb" aria-label="Brotkrumennavigation"><ol>'
             . '<li><a href="index.php">Startseite</a></li>'
             . '<li><a href="bilderbibliothek.php">Bild- und Medienarchiv</a></li><li aria-current="page">'
@@ -146,42 +145,37 @@ try {
     $skip = ((int) $page - 1) * 24;
     $seen = [];
     $items = [];
-    $offset = 0;
-    do {
-        $pages = splitPublishedPages(null, 100, $offset);
-        $offset += count($pages);
-        foreach ($pages as $source) {
-            foreach (['public_media', 'public_attachments'] as $mediaKey) {
-                foreach ($source[$mediaKey] as $media) {
-                    $mediaKeyId = $media['media_id'] . ':' . $media['file_id'];
-                    if (isset($seen[$mediaKeyId])) {
-                        continue;
-                    }
-                    $text = implode(' ', array_filter(
-                        [$media['title'], $media['alt_text'], $media['creator'], $media['license'], $source['title']],
-                        'is_string'
-                    ));
-                    if ($search !== '' && mb_stripos($text, $search, 0, 'UTF-8') === false) {
-                        continue;
-                    }
-                    $seen[$mediaKeyId] = true;
-                    if ($skip > 0) {
-                        $skip--;
-                        continue;
-                    }
-                    $items[] = ['media' => $media, 'title' => $source['title'], 'slug' => $source['slug']];
-                    if (count($items) === 25) {
-                        break 3;
-                    }
+    foreach ($pages as $source) {
+        foreach (['public_media', 'public_attachments'] as $mediaKey) {
+            foreach ($source[$mediaKey] as $media) {
+                $mediaKeyId = $media['media_id'] . ':' . $media['file_id'];
+                if (isset($seen[$mediaKeyId])) {
+                    continue;
                 }
+                $text = implode(' ', array_filter(
+                    [$media['title'], $media['alt_text'], $media['creator'], $media['license'], $source['title']],
+                    'is_string'
+                ));
+                if ($search !== '' && mb_stripos($text, $search, 0, 'UTF-8') === false) {
+                    continue;
+                }
+                $seen[$mediaKeyId] = true;
+                if ($skip > 0) {
+                    $skip--;
+                    continue;
+                }
+                $items[] = ['media' => $media, 'title' => $source['title'], 'slug' => $source['slug']];
+                if (count($items) === 25) {
+                    break 3;
                 }
             }
-    } while (count($pages) === 100 && count($items) < 25);
+        }
+    }
     $hasMore = count($items) > 24;
     if ($hasMore) {
         array_pop($items);
     }
-    splitHtmlStart($site, 'Bild- und Medienarchiv');
+    splitHtmlStart($site, 'Bild- und Medienarchiv', publicPages: $pages);
     echo '<h1>Bild- und Medienarchiv</h1><p>Freigegebene Bilder und Dateien aus aktuell veröffentlichten Inhalten.</p>'
         . '<form class="public-search" method="get" role="search"><label for="gallery-search">Medien suchen</label> '
         . '<input id="gallery-search" name="q" maxlength="128" value="' . h($search) . '"> '

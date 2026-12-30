@@ -24,3 +24,6 @@ foreach (['X-Robots-Tag: noindex, follow', 'splitRankPublicSearchResults($result
     }
 }
 echo "Öffentliche Suche: Ranking, Unicode, Beschriftungen und Indexschutz erfolgreich.\n";
+
+// The archive shares the same public projection, but runs its own package CLI fixture.
+require __DIR__ . '/public-media-library.php';
