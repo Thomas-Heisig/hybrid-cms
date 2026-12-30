@@ -357,10 +357,14 @@ SQL;
         }
     }
     $fieldQuery = splitPublicFieldQuery($database);
+    // Keep SQL prepared only for this projection. Each execution still observes
+    // current asset rights, original file restrictions and independent review.
+    $imageQuery = $pages === [] ? null : splitPublicMediaUsageQuery($database);
+    $attachmentQuery = $pages === [] ? null : splitPublicMediaUsageQuery($database, true);
     $childLookup = null;
     foreach ($pages as &$page) {
-        $page['public_media'] = splitPublishedMediaUsages($database, $siteId, $page['version_id']);
-        $page['public_attachments'] = splitPublishedMediaUsages($database, $siteId, $page['version_id'], true);
+        $page['public_media'] = splitReadPublicMediaUsages($imageQuery, $siteId, $page['version_id']);
+        $page['public_attachments'] = splitReadPublicMediaUsages($attachmentQuery, $siteId, $page['version_id']);
         $page['public_fields'] = splitPublicFields($fieldQuery, $siteId, $page['version_id'], $page['role_key']);
         $metadata = json_decode($page['metadata_json'], false, 64, JSON_THROW_ON_ERROR);
         if (!$metadata instanceof stdClass || (isset($metadata->chronology_event_date)
@@ -1806,7 +1810,7 @@ function splitContentMediaUsages(PDO $database, string $siteId, string $versionI
     return $query->fetchAll();
 }
 
-function splitPublishedMediaUsages(PDO $database, string $siteId, string $versionId, bool $attachments = false): array
+function splitPublicMediaUsageQuery(PDO $database, bool $attachments = false): PDOStatement
 {
     static $attachmentBlockColumn = null;
     $attachmentBlockColumn ??= new WeakMap();
@@ -1819,7 +1823,7 @@ function splitPublishedMediaUsages(PDO $database, string $siteId, string $versio
         ? ', f.mime_type, ' . ($attachmentBlockColumn[$database] ? 'u.block_id' : 'NULL AS block_id') : '';
     $mimeTypes = $attachments ? "'audio/mpeg', 'video/mp4', 'application/pdf'"
         : "'image/jpeg', 'image/png', 'image/gif', 'image/webp'";
-    $query = $database->prepare(
+    return $database->prepare(
         'SELECT u.media_id, u.usage_role, f.file_id, f.storage_key, a.title, a.alt_text, a.creator, a.license'
         . $attachmentColumns . ' FROM content_media_usages u '
         . 'JOIN media_assets a ON a.site_id = u.site_id AND a.media_id = u.media_id '
@@ -1832,6 +1836,16 @@ function splitPublishedMediaUsages(PDO $database, string $siteId, string $versio
         . 'AND a.status = :asset_status AND a.deleted = 0 AND a.rights_status = :rights_status '
         . 'ORDER BY ' . ($attachments ? '' : "CASE WHEN u.usage_role = 'cover' THEN 0 ELSE 1 END, ") . 'u.sort_order, u.usage_id'
     );
+}
+
+function splitPublishedMediaUsages(PDO $database, string $siteId, string $versionId, bool $attachments = false): array
+{
+    return splitReadPublicMediaUsages(splitPublicMediaUsageQuery($database, $attachments), $siteId, $versionId);
+}
+
+/** Execute only the internal public media query on live data, never cache its result. */
+function splitReadPublicMediaUsages(PDOStatement $query, string $siteId, string $versionId): array
+{
     $query->execute([
         'site_id' => $siteId,
         'version_id' => $versionId,

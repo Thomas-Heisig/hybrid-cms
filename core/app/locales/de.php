@@ -52,6 +52,7 @@ return [
     'seo.all' => 'Übersicht der veröffentlichten Inhalte',
     'seo.site' => '{description} auf {site}.',
     'footer.atlas' => 'Digitaler Heimatatlas', 'footer.cms' => 'Website-CMS',
+    'directory.invalid' => 'Ungültige Verzeichnisparameter.', 'directory.filter' => 'Verzeichnis filtern', 'directory.query' => 'Im Verzeichnis suchen', 'directory.sort' => 'Sortierung', 'directory.title_asc' => 'Name A–Z', 'directory.title_desc' => 'Name Z–A', 'directory.recent' => 'Neueste Einträge', 'directory.submit' => 'Filtern', 'directory.total' => '{count} Einträge', 'directory.page' => 'Seite {page} von {last}', 'directory.pagination' => 'Verzeichnisblättern', 'directory.previous' => '← Zurück', 'directory.next' => 'Weiter →', 'directory.last' => 'Letzte Seite', 'directory.minerals' => 'Mineralien',
     'search.title' => 'Suche', 'search.advanced' => 'Erweiterte Suche', 'search.query' => 'Suchbegriff',
     'search.area' => 'Bereich', 'search.topic' => 'Thema', 'search.all_topics' => 'Alle Themen',
     'search.from_year' => 'Von Jahr', 'search.to_year' => 'Bis Jahr', 'search.all_areas' => 'Alle Bereiche',
