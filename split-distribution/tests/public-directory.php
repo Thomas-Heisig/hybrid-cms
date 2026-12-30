@@ -43,10 +43,10 @@ $url = splitPublicDirectoryHref(['seite'=>'mineralien','sprache'=>'de-DE','token
     'preview'=>'private','vorgeschichte'=>'1'],2,'Probe & Feld','title');
 directoryCheck($url==='index.php?seite=mineralien&sprache=de-DE&vorgeschichte=1&q=Probe%20%26%20Feld&sort=title&page=2',
     'Route/language/filter preserved, private inputs excluded');
-foreach ([['page'=>'0'],['page'=>['2']],['sort'=>'unexpected'],['q'=>str_repeat('x',129)]] as $bad) {
+foreach ([['page'=>'0'],['page'=>'999999'],['page'=>'02'],['page'=>['2']],['page'=>'<script>'],['sort'=>'unexpected'],['sort'=>['title']],['q'=>str_repeat('x',129)],['q'=>['x']],['q'=>'x'.chr(0).'y'],['q'=>chr(255)]] as $bad) {
     try {
         splitPublicDirectoryWindow($rows,$bad);
         throw new RuntimeException('Invalid input accepted');
     } catch (InvalidArgumentException $expected) {}
 }
-echo "6,150 records: all pages, exact coverage, sort/filter and route/locale preservation passed.\\n";
+echo "6,150 records: all pages, exact coverage, sort/filter and route/locale preservation passed.\n";

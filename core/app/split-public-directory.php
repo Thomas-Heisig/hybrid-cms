@@ -12,7 +12,10 @@ function splitPublicDirectoryWindow(array $items, array $parameters, bool $showD
     $rawSort = $parameters['sort'] ?? '';
     if (!is_string($rawPage) || preg_match('/\\A[1-9][0-9]{0,4}\\z/D', $rawPage) !== 1
         || !is_string($query) || strlen($query) > 128 || !mb_check_encoding($query, 'UTF-8')
-        || !is_string($rawSort) || (!$showDate && !in_array($rawSort, ['', 'title', 'title_desc', 'recent'], true))) {
+        || preg_match('/[\\x00-\\x1f\\x7f]/', $query) === 1
+        || !is_string($rawSort) || strlen($rawSort) > 32
+        || preg_match('/\\A[a-z_]*\\z/D', $rawSort) !== 1
+        || (!$showDate && !in_array($rawSort, ['', 'title', 'title_desc', 'recent'], true))) {
         throw new InvalidArgumentException('Ungültige Verzeichnisparameter.');
     }
     $query = trim($query);
