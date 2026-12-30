@@ -45,7 +45,7 @@ function splitMailRichRender(string $html,callable $resolveCid): ?array
     $body=$doc->getElementsByTagName('body')->item(0);if(!$body)return null;
     $escape=static fn(string $text):string=>htmlspecialchars($text,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
     $allowed=array_fill_keys(explode(' ','p div span h1 h2 h3 h4 h5 h6 strong b em i u s del small sub sup br hr blockquote pre code ul ol li dl dt dd table thead tbody tfoot tr th td caption'),true);
-    $drop=array_fill_keys(explode(' ','script style head meta link base iframe frame frameset object embed svg math template noscript form input button select textarea option video audio source track picture canvas'),true);
+    $drop=array_fill_keys(explode(' ','script style head meta link base iframe frame frameset object embed svg math template noscript form input button select textarea option video audio source track canvas'),true);
     $count=0;$imageCount=0;$imageBudget=SPLIT_MAIL_INLINE_TOTAL_LIMIT;$blocked=0;$cached=[];
     $walk=function(DOMNode $node,int $depth)use(&$walk,&$count,&$imageCount,&$imageBudget,&$blocked,&$cached,$allowed,$drop,$escape,$resolveCid):string{
         if(++$count>6000||$depth>60)throw new LengthException('HTML zu komplex.');
@@ -60,7 +60,7 @@ function splitMailRichRender(string $html,callable $resolveCid): ?array
                     if(!array_key_exists($cid,$cached)){
                         // Callback returns only a re-encoded PNG data URI; enforce independently.
                         $candidate=$resolveCid($cid);
-                        $cached[$cid]=is_string($candidate)&&strlen($candidate)<=1400000&&preg_match('~\Adata:image/png;base64,[A-Za-z0-9+/]+={0,2}\z/D',$candidate)?$candidate:null;
+                        $cached[$cid]=is_string($candidate)&&strlen($candidate)<=1400000&&preg_match('~\Adata:image/png;base64,[A-Za-z0-9+/]+={0,2}\z~D',$candidate)?$candidate:null;
                     }
                     $data=$cached[$cid];
                 }

@@ -360,7 +360,7 @@ function splitIncomingTextPartType(array $structure,string $format,string $secti
             if($format==='HTML'){
                 $start=splitMailRichCid((string)(splitIncomingParameterMap($params)['start']??''));
                 if($start!==null){
-                    $matches=[];foreach($children as $index=>$child)if(!is_array($child[0]??null)&&splitMailRichCid((string)($child[3]??''))===$start)$matches[$index]=$child;
+                    $matches=[];foreach($children as $index=>$child)if(!is_array($child[0]??null)&&splitMailRichCid(is_string($child[3]??null)?$child[3]:'')===$start)$matches[$index]=$child;
                     if(count($matches)!==1)return null;$children=$matches;
                 }else $children=array_slice($children,0,1,true);
             }
@@ -397,7 +397,7 @@ function splitIncomingAttachments(array $structure,bool $includeEncoding=false,s
     $dispParams=splitIncomingParameterMap(is_array($disp)?($disp[1]??[]):[]);
     $name=function_exists('splitMailMimeParam')?splitMailMimeParam($dispParams,'filename'):($dispParams['filename']??'');
     if($name==='')$name=function_exists('splitMailMimeParam')?splitMailMimeParam($params,'name'):($params['name']??'');
-    $cid=splitMailRichCid((string)($structure[3]??''));
+    $cid=splitMailRichCid(is_string($structure[3]??null)?$structure[3]:'');
     if($disposition!=='attachment'&&$name===''&&$type!=='MESSAGE'&&$disposition!=='inline'&&!($cid!==null&&$type!=='TEXT'))return [];
     // Text bodies with a CID are not attachments merely because they are inline.
     if($type==='TEXT'&&$disposition!=='attachment'&&$name==='')return [];

@@ -263,12 +263,12 @@ final class FixtureSmtpStream {
    pdf,headers=binary(second_reader,{**second_form,'action':'download','part_id':'2'})
    assert pdf==b'%PDF-fixture-secondary' and headers['Content-Type']=='application/octet-stream' and headers['Content-Disposition'].startswith('attachment')
    png,headers=binary(second_reader,{**second_form,'action':'preview_image','part_id':'1.2'})
-   assert png.startswith(b'\\x89PNG\\r\\n\\x1a\\n') and headers['Content-Type']=='image/png' and "default-src 'none'" in headers['Content-Security-Policy']
+   assert png.startswith(b'\x89PNG\r\n\x1a\n') and headers['Content-Type']=='image/png' and "default-src 'none'" in headers['Content-Security-Policy']
    print('Complete mail HTTP: exact account-specific nested HTML/CID, explicit preview/download, metadata, CSRF/guest/editor/account guards, no tracking URLs.')
    if '--browser' in sys.argv:
     from playwright.sync_api import sync_playwright,expect
     with sync_playwright() as pw:
-     candidates=[os.environ.get('CMS_TEST_CHROME'),shutil.which('google-chrome'),shutil.which('chromium'),r'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',r'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe']
+     candidates=[os.environ.get('CMS_TEST_CHROME'),shutil.which('google-chrome'),shutil.which('chromium'),r'C:\Program Files\Google\Chrome\Application\chrome.exe',r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe']
      executable=next((x for x in candidates if x and Path(x).is_file()),None)
      browser=pw.chromium.launch(headless=True,executable_path=executable)
      page=browser.new_page();external=[]
