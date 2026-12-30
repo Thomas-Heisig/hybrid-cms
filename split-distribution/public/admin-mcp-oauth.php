@@ -121,7 +121,7 @@ try {
         $db = cmsMcpOAuthDatabase($config);
         echo '<p>Ressource: <code>' . h($config['resource']) . '</code></p><p>Maximale Berechtigungen: '
             . h(implode(', ', $config['scopes'])) . '</p>';
-        echo '<section><h2>E-Mail-Lesezugriff</h2><p>Standardmäßig kein E-Mail-Zugriff über MCP. Nur eine neue ausdrückliche OAuth-Freigabe mit einzelnen Postfächern erlaubt das Lesen lokal gespeicherter Nachrichten im Posteingang und Archiv. Die Verbindung erhält keine Passwörter, Rohmails, Dateien, externen Bilder oder Versandrechte. E-Mails können private Informationen enthalten: nur erforderliche Postfächer freigeben. Papierkorb bleibt ausgeschlossen.</p>';
+        echo '<section><h2>E-Mail-Lesezugriff</h2><p>Standardmäßig kein E-Mail-Zugriff über MCP. Nur eine neue ausdrückliche OAuth-Freigabe mit einzelnen Postfächern erlaubt das Lesen lokal gespeicherter Nachrichten im Posteingang und Archiv. Der MCP-Client muss mail:read ausdrücklich anfragen; bestehende Verbindungen müssen erneut autorisiert oder bei Bedarf mit diesem Scope neu eingerichtet werden. Die Verbindung erhält keine Passwörter, Rohmails, Dateien, externen Bilder oder Versandrechte. E-Mails können private Informationen enthalten: nur erforderliche Postfächer freigeben. Papierkorb bleibt ausgeschlossen.</p>';
         $mailOffered=in_array(CMS_MCP_MAIL_SCOPE,$config['scopes'],true);
         echo '<p role="status">'.($mailOffered?'E-Mail-Lesen kann bei neuer Autorisierung angefragt werden. Bestehende Freigaben erhalten dadurch keine Rechte.':'E-Mail-Lesen nicht angeboten.').'</p>';
         if(!cmsMcpOAuthEnvironmentPresent()){

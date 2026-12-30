@@ -162,6 +162,30 @@ with tempfile.TemporaryDirectory(prefix="cms-oauth-") as work:
                 "existing config can be overwritten in UI")
         require(setup_http(ui, {"action": "prepare", "nonce": "0"*64, "csrf": "b"*64, "confirm": "1"},
                 session="oauth-fixture-admin")[0] == 400, "existing config accepts forged setup")
+        # Global mail policy reduction preserves old editorial grants and cannot revive mail consent on re-enable.
+        require(setup_post('mail_enable')==303,'Local mail policy second offer')
+        local_fixture=r'''
+require $argv[1];$cfg=cmsMcpOAuthConfig();$root=splitRuntimeRoot();$site=splitSiteConfig()['site_id'];
+splitIncomingSaveConfig($root,$site,'mail.example.test','fixture-policy@example.test',993);
+foreach([['content:read'],['content:read','mail:read'],['mail:read']] as $i=>$scopes){
+ $reg=cmsMcpOAuthRegister($cfg,['client_name'=>'policy-test-'.$i,'redirect_uris'=>[$cfg['redirect']],'scope'=>implode(' ',$scopes)]);
+ $request=['client_id'=>$reg['client_id'],'scopes'=>$scopes,'resource'=>$cfg['resource'],'redirect_uri'=>$cfg['redirect'],'challenge'=>str_repeat('c',43)];
+ $mail=in_array('mail:read',$scopes,true)?['primary']:[];
+ cmsMcpOAuthConsent($cfg,$request,$scopes,$argv[2],$mail,$mail!==[]?cmsMcpMailValidateAccounts($site,$mail):[]);
+}'''
+        php(['-r',local_fixture,str(PROJECT/'core/app/split-mcp-oauth.php'),admin],local_env)
+        def local_grants():
+            with closing(sqlite3.connect(local_db)) as db:
+                return db.execute('SELECT c.name,g.scope_json,g.revoked FROM oauth_grants g JOIN oauth_clients c ON c.client_id=g.client_id ORDER BY c.name').fetchall(),db.execute('SELECT COUNT(*) FROM oauth_mail_accounts').fetchone()[0]
+        before_policy=local_grants()
+        require(before_policy[1]==2 and all(r[2] is None for r in before_policy[0]),'Mail policy fixture consent')
+        require(setup_post('mail_disable')==303,'Disable policy with active mail grants')
+        after_policy=local_grants()
+        require(after_policy[1]==0 and after_policy[0][0]==before_policy[0][0]
+                and json.loads(after_policy[0][1][1])==['content:read'] and after_policy[0][1][2] is None
+                and after_policy[0][2][2] is not None,'Global policy failed to preserve old/editorial grants and revoke mail')
+        require(setup_post('mail_enable')==303 and local_grants()==after_policy,'Reenable revived mail grant or altered editorial grants')
+        require(setup_post('mail_disable')==303 and local_grants()==after_policy,'Repeated disable not idempotent')
         if os.name != "nt":
             require(local_db.stat().st_mode & 0o777 == 0o600, "private DB permissions")
             local_config.chmod(0o644)
