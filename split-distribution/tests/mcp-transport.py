@@ -157,6 +157,12 @@ with tempfile.TemporaryDirectory(prefix="cms-mcp-") as work:
         names = {tool["name"] for tool in response["result"]["tools"]}
         require("content_search" in names and "maintenance_status" in names and "content_publish" not in names,
                 "scope-aware tool catalog")
+        require(not any(name.startswith('mail_') for name in names),'Existing static grant acquired mail access')
+        snapshot=grant_path.read_bytes()
+        denied=subprocess.run([PHP,str(bins/'manage-mcp-token.php'),'issue',editor,'3','mail:read'],env=env,capture_output=True)
+        require(denied.returncode!=0 and grant_path.read_bytes()==snapshot,'Static Mail grant accepted or replaced existing grant')
+        denied=subprocess.run([PHP,str(bins/'manage-mcp-token.php'),'issue',editor,'3','mail:*'],env=env,capture_output=True)
+        require(denied.returncode!=0 and grant_path.read_bytes()==snapshot,'Wildcard scope accepted')
         require(call(read, "maintenance_status", {})[0] is False, "maintenance status")
         example = {"title": "Test", "slug": "test-inhalt", "summary": "Kurztext", "body": "Text", "body_format": "plain"}
         before = count_content()

@@ -101,8 +101,10 @@ function cmsMcpOAuthConfig(): ?array
         || !is_array($config['scopes'])) {
         throw new RuntimeException('OAuth configuration is invalid.');
     }
+    // For browser-managed local setup, a separate mail policy always governs availability.
+    $localScopes=array_values(array_diff($config['scopes'],[CMS_MCP_MAIL_SCOPE]));
     $result=cmsMcpOAuthConfigValues($config['issuer'], $dir . DIRECTORY_SEPARATOR . '.env.cms-mcp-oauth.sqlite',
-        $config['redirect'], $config['actor'], $config['scopes']);
+        $config['redirect'], $config['actor'], $localScopes);
     // Mail scope is never enabled by a Core update. A local admin explicitly enables offering it.
     if(!in_array(CMS_MCP_MAIL_SCOPE,$result['scopes'],true)&&is_file($result['path'])&&!is_link($result['path'])
         &&cmsMcpMailPolicy(cmsMcpOAuthDatabase($result),splitSiteConfig()['site_id']))$result['scopes'][]=CMS_MCP_MAIL_SCOPE;
@@ -579,7 +581,7 @@ function cmsMcpOAuthAuthenticate(string $authorization): ?array
     $scopes=cmsMcpOAuthStoredScopes($grant['scope_json']);
     $mailAccounts=in_array(CMS_MCP_MAIL_SCOPE,$scopes,true)?cmsMcpMailGrantAccounts($db,$grant['grant_id']):[];
     return ['site' => $grant['site_id'], 'actor' => $grant['actor'], 'scopes' => $scopes,
-        'oauth' => true,'mail_accounts'=>$mailAccounts];
+        'oauth' => true,'mail_accounts'=>$mailAccounts,'oauth_grant_id'=>$grant['grant_id'],'oauth_access_digest'=>hash('sha256',$match[1])];
 }
 
 function cmsMcpOAuthRevoke(array $config, string $client, string $token): void

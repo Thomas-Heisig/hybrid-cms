@@ -412,6 +412,7 @@ echo $id;'''
         require('mail:read' not in json.loads(raw)['scope'],'Default registration acquired mail:read')
         status,raw,_=http('/mcp-oauth.php?action=register',json_body=dict(dcr,client_name='Mail scoped connector',scope='content:read mail:read'))
         require(status==201,'Explicit mail client registration')
+        require(http('/mcp-oauth.php?action=register',json_body=dict(dcr,scope='mail:*'))[0]==400,'Wildcard mail scope accepted')
         mail_client=json.loads(raw)['client_id'];fields.update(client_id=mail_client,scope='content:read mail:read')
         require(consent(['mail:read'])[0]==400,'Mail consent without account')
         require(consent(['mail:read'],**{'mail_accounts[]':['primary']})[0]==400,'Mail consent without separate confirmation')
@@ -420,6 +421,19 @@ echo $id;'''
         require(status==303,'Explicit mail consent failed')
         status,mail_pair=exchange(mail_client,**dict(token_request,code=ans['code'][0]))
         require(status==200,'Mail token grant failed');access=mail_pair['access_token']
+        # Optional cross-version regression against an independently built previous Core. Only synthetic OAuth DB and tokens are used.
+        old_core=os.environ.get('CMS_MCP_PREVIOUS_CORE')
+        if old_core:
+            previous=pathlib.Path(old_core)/'core/app/split-mcp-oauth.php'
+            old_env=dict(env,CMS_MCP_OAUTH_SCOPES='content:read content:draft maintenance:read',TEST_OLD_ACCESS=old_access,TEST_NEW_ACCESS=access)
+            answer=php(['-r',r'''
+require $argv[1];$u=parse_url(getenv('CMS_MCP_OAUTH_ISSUER'));$_SERVER['HTTP_HOST']=$u['host'].':'.$u['port'];
+$old=cmsMcpOAuthAuthenticate('Bearer '.getenv('TEST_OLD_ACCESS'));
+if($old===null||$old['scopes']!==['content:read'])exit(2);
+try{$new=cmsMcpOAuthAuthenticate('Bearer '.getenv('TEST_NEW_ACCESS'));if($new!==null)exit(3);}catch(Throwable){}
+echo 'closed';''',str(previous)],old_env)
+            require(answer=='closed','Previous Core did not fail closed for newly scoped mail grant')
+            print('Actual previous Core: unchanged editorial grant works, new mail grant fails closed.')
         status,result,_=rpc(access,'tools/list');names={t['name'] for t in result['result']['tools']}
         require(status==200 and {'mail_accounts','mail_status','mail_list','mail_get'}<=names and not any('send' in x for x in names if x.startswith('mail_')),'Mail scope tool inventory')
         def mailcall(name,args):
@@ -446,9 +460,30 @@ echo $id;'''
         require(status==303,'Reconsent of second account')
         status,mail_pair=exchange(mail_client,**dict(token_request,code=ans['code'][0]));access=mail_pair['access_token']
         require(mailcall('mail_get',{**args,'account_id':second})['message']['body']=='Body account 1' and mailcall('mail_get',args) is None,'Second-account grant isolation')
+        account_path=root/'private/state/mail-accounts'/second
+        held=root/'private/state/mail-accounts'/('held-'+second)
+        account_path.rename(held)
+        try:
+            require(mailcall('mail_get',{**args,'account_id':second}) is None,'Deleted account still authorized')
+        finally:held.rename(account_path)
+        # Reuse of the same account identifier with different provider identity cannot inherit consent.
         php(['-r','require $argv[1];require $argv[2];$r=splitRuntimeRoot();$s=splitSiteConfig()["site_id"];splitMailAccountUse($r,$s,$argv[3]);splitIncomingSaveConfig($r,$s,"changed.example.test","other@example.test",993);',str(runtime),str(PROJECT/'core/app/split-mail-inbox.php'),second],env)
         require(mailcall('mail_get',{**args,'account_id':second}) is None,'Grant reused after account provider identity changed')
-        print('Separate MCP mail consent: old grants denied; explicit account and confirm, no trash/raw/secret/download/send, tenant identity rebind denied, scope revocation, inbox bytes unchanged.')
+        # Restore fixture's original identity, capture an authenticated request, revoke during it,
+        # then exercise the checked response boundary with the stale in-memory authorization.
+        php(['-r','require $argv[1];require $argv[2];$r=splitRuntimeRoot();$s=splitSiteConfig()["site_id"];splitMailAccountUse($r,$s,$argv[3]);splitIncomingSaveConfig($r,$s,"mail.example.test","fixture-1@example.test",993);',str(runtime),str(PROJECT/'core/app/split-mail-inbox.php'),second],env)
+        stale_env=dict(env,TEST_STALE_ACCESS=access)
+        checked=php(['-r',r'''
+require $argv[1];$u=parse_url(getenv('CMS_MCP_OAUTH_ISSUER'));$_SERVER['HTTP_HOST']=$u['host'].':'.$u['port'];
+$grant=cmsMcpOAuthAuthenticate('Bearer '.getenv('TEST_STALE_ACCESS'));if($grant===null)exit(2);
+$db=cmsMcpOAuthDatabase(cmsMcpOAuthConfig());$db->prepare('UPDATE oauth_grants SET revoked=? WHERE grant_id=?')->execute([time(),$grant['oauth_grant_id']]);
+try{cmsMcpMailCheckedResult($grant,['secret'=>'not returned'],$argv[2]);exit(3);}catch(InvalidArgumentException){echo 'revoked';}
+''',str(PROJECT/'core/app/split-mcp-oauth.php'),second],stale_env)
+        require(checked=='revoked' and rpc(access,'tools/list')[0]==401,'Stale request returned result after revocation')
+        with closing(sqlite3.connect(cms)) as db:
+            audit=json.dumps(db.execute("SELECT action,details_json FROM cms_audit_events WHERE action LIKE 'mcp.%'").fetchall())
+        require(not any(x in audit for x in ['Body account','DO-NOT-EXPOSE','fixture-1@example.test',second,access]),'MCP audit leaked mail, account ID, or token')
+        print('Separate MCP mail consent: old/static grants denied; explicit account and confirm, no wildcard/trash/raw/secret/download/send, deletion/reuse denied, mid-request revocation, redacted audit, inbox bytes unchanged.')
         with closing(sqlite3.connect(cms)) as db, db:
             require(db.execute("SELECT COUNT(*) FROM cms_audit_events WHERE action='mcp.oauth_consent_requested'").fetchone()[0] >= 3,
                     "OAuth consent audit missing")
