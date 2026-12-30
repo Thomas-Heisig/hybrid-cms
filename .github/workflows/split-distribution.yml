@@ -204,3 +204,6 @@ jobs:
       - name: Verify actual desktop, tablet and mobile account selector
         working-directory: ${{ runner.temp }}/split-mail-browser
         run: python3 tests/split-mail-accounts-browser.py
+      - name: Verify large public directory controls at mobile, tablet and desktop widths
+        working-directory: ${{ runner.temp }}/split-mail-browser
+        run: python3 tests/public-directory-browser.py

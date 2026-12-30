@@ -158,6 +158,18 @@ try {
             http_response_code(404);
         }
     }
+    $invalidDirectory = false;
+    if ($themeId !== 'heimatatlas' && (in_array($view, ['alle','beitraege','sagen','orte','themen','quellen','sammlungen','chronik'], true)
+        || (is_array($page) && $page['role_key'] === 'topic'))
+        && array_intersect(['page','q','sort'], array_keys($_GET)) !== []) {
+        try {
+            splitPublicDirectoryWindow([], $_GET, $view === 'chronik');
+        } catch (InvalidArgumentException $error) {
+            // Validate before the common header writes any bytes.
+            $invalidDirectory = true;
+            http_response_code(400);
+        }
+    }
     splitLocaleInitialize($site,$localization,is_array($page) ? $page['language'] : $language,$language,$explicitLanguage);
     $unlisted = is_array($page) && !empty($page['public_unlisted']);
     $translations = [];
@@ -240,7 +252,9 @@ try {
     // Each overview already provides its own hero; never add a second decorative banner.
     $breadcrumb = $themeId === 'heimatatlas' && $view !== null && !$invalidAtlasOverview
         ? splitAtlasOverviewBreadcrumb($view, $languageQuery) : '';
-    if ($invalidAtlasOverview) {
+    if ($invalidDirectory) {
+        echo '<h1>' . splitL('error.overview') . '</h1><p role="alert">' . splitL('directory.invalid') . '</p>';
+    } elseif ($invalidAtlasOverview) {
         echo '<h1>' . splitL('error.overview') . '</h1><p>' . splitL('error.overview_help') . '</p>';
     } elseif ($view === 'personen') {
         splitRenderPersonDirectory($pages, $language);
@@ -1313,72 +1327,5 @@ function splitRenderAtlasConfiguredCards(array $cards, string $languageQuery = '
             echo '<p>' . h($card['summary']) . '</p>';
         }
         echo '<a href="' . h($href) . '">Entdecken →</a></div></div></article></li>';
-    }
-}
-
-function splitRenderTypeListing(array $items, bool $showDate = false): void
-{
-    if ($items === []) {
-        echo '<p>' . splitL('content.empty') . '</p>';
-        return;
-    }
-    $isDirectory = count($items) > 24 || isset($_GET['page']) || isset($_GET['q']) || (!$showDate && isset($_GET['sort']));
-    if ($isDirectory) {
-        try {
-            $window = splitPublicDirectoryWindow($items, $_GET, $showDate);
-        } catch (InvalidArgumentException $error) {
-            http_response_code(400);
-            echo '<p role="alert">' . splitL('directory.invalid') . '</p>';
-            return;
-        }
-        $items = $window['items'];
-        $base = splitPublicDirectoryHref($_GET, 1, '', '');
-        $baseQuery = parse_url($base, PHP_URL_QUERY);
-        parse_str(is_string($baseQuery) ? $baseQuery : '', $hidden);
-        echo '<form method="get" action="index.php" role="search" class="public-search public-search-form" aria-label="' . splitL('directory.filter') . '">';
-        foreach ($hidden as $key => $value) echo '<input type="hidden" name="' . h($key) . '" value="' . h($value) . '">';
-        echo '<div class="public-search-field public-search-field--query"><label for="directory-query">' . splitL('directory.query') . '</label>'
-            . '<input type="search" id="directory-query" name="q" maxlength="128" value="' . h($window['query']) . '"></div>';
-        if (!$showDate) {
-            echo '<div class="public-search-field"><label for="directory-sort">' . splitL('directory.sort') . '</label><select name="sort" id="directory-sort">';
-            foreach (['title'=>'directory.title_asc', 'title_desc'=>'directory.title_desc', 'recent'=>'directory.recent'] as $value => $label) {
-                echo '<option value="' . $value . '"' . ($window['sort'] === $value ? ' selected' : '') . '>' . splitL($label) . '</option>';
-            }
-            echo '</select></div>';
-        } elseif ($window['sort'] !== '') {
-            echo '<input type="hidden" name="sort" value="' . h($window['sort']) . '">';
-        }
-        echo '<button>' . splitL('directory.submit') . '</button></form>';
-        echo '<p class="directory-count">' . splitL('directory.total', ['count'=>$window['total']])
-            . ($window['total'] > 0 ? ' · ' . splitL('directory.page', ['page'=>$window['page'],'last'=>$window['last']]) : '') . '</p>';
-        if ($items === []) {
-            echo '<p>' . splitL('content.empty') . '</p>';
-            return;
-        }
-    }
-    echo '<ul class="content-list">';
-    foreach ($items as $item) {
-        echo '<li><article lang="' . h($item['language']) . '" dir="auto">';
-        if ($showDate) {
-            echo '<p>' . h($item['event_date'] === '' ? splitLocaleText('content.no_date') : $item['event_date']) . '</p>';
-        }
-        echo '<h2><a href="index.php?seite=' . rawurlencode($item['slug']) . '">' . h($item['title']) . '</a></h2>';
-        if (is_string($item['summary']) && $item['summary'] !== '') {
-            echo '<p>' . h($item['summary']) . '</p>';
-        }
-        echo '</article></li>';
-    }
-    echo '</ul>';
-    if ($isDirectory && $window['last'] > 1) {
-        echo '<nav class="atlas-pagination" aria-label="' . splitL('directory.pagination') . '">';
-        if ($window['page'] > 1) {
-            echo '<a rel="prev" href="' . h(splitPublicDirectoryHref($_GET, $window['page'] - 1, $window['query'], $window['sort'])) . '">' . splitL('directory.previous') . '</a> ';
-        }
-        echo '<span aria-current="page">' . splitL('directory.page', ['page'=>$window['page'],'last'=>$window['last']]) . '</span>';
-        if ($window['page'] < $window['last']) {
-            echo ' <a rel="next" href="' . h(splitPublicDirectoryHref($_GET, $window['page'] + 1, $window['query'], $window['sort'])) . '">' . splitL('directory.next') . '</a>';
-            if ($window['page'] + 1 < $window['last']) echo ' <a href="' . h(splitPublicDirectoryHref($_GET, $window['last'], $window['query'], $window['sort'])) . '">' . splitL('directory.last') . '</a>';
-        }
-        echo '</nav>';
     }
 }

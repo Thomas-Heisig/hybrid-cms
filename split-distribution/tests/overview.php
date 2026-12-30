@@ -174,6 +174,11 @@ try {
     }
     overviewExpect($ready, 'Testserver nicht erreichbar.');
     $base = 'http://127.0.0.1:' . $port . '/';
+    foreach (['page=999999','page%5B%5D=2','q%5B%5D=bad','sort=unexpected'] as $invalidDirectory) {
+        [$badDirectory, $badDirectoryHeaders] = overviewRequest($base . 'index.php?ansicht=alle&' . $invalidDirectory, '');
+        overviewExpect(str_contains($badDirectoryHeaders[0], '400') && str_contains($badDirectory,'role="alert"'),
+            'Malformed directory parameters accepted or error status was emitted too late.');
+    }
     [, $headers] = overviewRequest($base . 'login.php', 'overviewlogin', [
         'csrf' => $loginToken, 'login_name' => 'overview-admin', 'password' => $password,
     ]);
